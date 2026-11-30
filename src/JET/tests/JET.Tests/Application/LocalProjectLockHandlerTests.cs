@@ -7,9 +7,8 @@ using Xunit;
 namespace JET.Tests.Application;
 
 /// <summary>
-/// 本地案件跨執行個體互斥的 Application 測試。以兩個真 <see cref="HandlerTestHost"/> 共用同一 projects root，
-/// 模擬兩個程序同時開啟同案；oracle 是錯誤碼
-/// project_locked 的語意。
+/// 本機案件在不同 JET 執行個體之間互斥的 Application 測試。兩個真正的 <see cref="HandlerTestHost"/> 共用同一個 projects root，
+/// 模擬兩個程序同時開啟同一個案件；預期結果以錯誤碼 project_locked 的語意判斷。
 /// </summary>
 public sealed class LocalProjectLockHandlerTests
 {
@@ -20,7 +19,7 @@ public sealed class LocalProjectLockHandlerTests
     [InlineData("sqlite")]
     public async Task Create_LocalProjectHoldsLockUntilOwnerReleases(string provider)
     {
-        // State Transition：create 已發布 active session 時就必須持鎖，不能等下一次 project.load 才補取。
+        // 狀態轉換：create 一發布 active session 就必須持有鎖，不能等到下一次 project.load 才補取。
         using var root = new TempProjectRoot();
         using var owner = new HandlerTestHost(projectsRootPath: root.Path);
         using var contender = new HandlerTestHost(projectsRootPath: root.Path);
@@ -105,7 +104,7 @@ public sealed class LocalProjectLockHandlerTests
     [InlineData("sqlite")]
     public async Task Delete_CaseVariantLocalProject_UsesCanonicalIdForSessionAndProviderCache(string provider)
     {
-        // State Transition：Windows 路徑大小寫不敏感；payload casing 不得分裂 session 或 provider cache 身分。
+        // 狀態轉換：Windows 路徑不分大小寫，所以 payload 裡案件 ID 的大小寫不同，也不能讓 session 或 provider cache 變成兩個身分。
         using var root = new TempProjectRoot();
         using var host = new HandlerTestHost(projectsRootPath: root.Path);
         var projectId = $"Local-Lock-{provider}-Canonical-{Guid.NewGuid():N}";

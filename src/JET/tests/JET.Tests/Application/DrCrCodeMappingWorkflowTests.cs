@@ -19,8 +19,8 @@ public sealed class DrCrCodeMappingWorkflowTests
         var oldMapping = Codes(); oldMapping.Remove("drCrCreditCode");
         var folder = new JetProjectFolder(fixture.Host.ProjectsRoot);
         ILocalProjectDatabase database = new SqliteProjectDatabase(folder);
-        // 合成 v2 格式的案件：保留已完成的 D/C 投影，已儲存的 snapshot 沒有貸方代碼。
-        // 不經確認入口猜值，也不改任何 target 列。
+        // 合成一個 v2 格式的案件：已完成的 D/C 投影保留不動，已儲存的 snapshot 沒有貸方代碼。
+        // 這裡不經過確認入口去猜值，也不改動任何 gl 列。
         await new LocalMappingStateStore(database).SaveAsync(fixture.ProjectId,
             new CommittedMapping(DatasetKind.Gl, oldMapping, "side",
                 current.GetProperty("sourceBatchId").GetString()!, current.GetProperty("committedUtc").GetDateTimeOffset()),
@@ -142,7 +142,7 @@ public sealed class DrCrCodeMappingWorkflowTests
         });
         try
         {
-            // 單邊舊草稿也可讀回；確認完整內容且不保存、不投影，不要求杜撰貸方碼。
+            // 只有一側代碼的舊草稿也能讀回。這裡確認讀回的內容完整、不會保存也不會投影，而且不要求補上不存在的貸方代碼。
             var restored = await fixture.Host.DispatchAsync("mapping.restoreDraft", JsonSerializer.Serialize(new { filePath = path }));
             Assert.Equal("D", restored.GetProperty("gl").GetProperty("mapping").GetProperty("drCrDebitCode").GetString());
             if (hasCredit)

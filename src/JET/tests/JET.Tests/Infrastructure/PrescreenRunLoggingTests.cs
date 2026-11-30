@@ -7,17 +7,17 @@ using Xunit;
 namespace JET.Tests.Infrastructure;
 
 /// <summary>
-/// Prescreen repo 診斷日誌（完整 SQL、參數值、duration、provider）。
-/// oracle：規格——facts 介面對 gl 下多條 row-tag COUNT(*) WHERE（述詞動態落地）
-/// 與編製者/科目彙總；後期核准述詞綁定期末日值。斷言鎖「SQL 內容＋綁定值身分」。
-/// 事件數為小常數（無 per-row 執行），不隨母體列數成長。
+/// 預篩選 repository 的診斷日誌測試，日誌要記下完整 SQL、參數值、duration 與 provider。
+/// facts 介面會對 gl 執行多條動態組出 WHERE 的 row-tag COUNT(*)，以及編製者與科目彙總，
+/// 「期末財報準備日起核准之分錄」的述詞則綁定期末財報準備日的值。斷言檢查 SQL 內容與實際綁定的值。
+/// 因為沒有逐列執行的語句，事件數是很小的固定數量，不隨 GL 列數增加。
 /// </summary>
 public sealed class PrescreenRunLoggingTests
 {
-    // SQLite 的指紋取自實際執行的完整命令序列（14 條命令），不由推算得出。
+    // SQLite 的指紋是用實際執行時記下的完整命令序列（14 條命令）算出的。
     private const string SqliteSnapshotDigest = "2005C9DE55FCB5DA4B51DA0FE754C85B3B14BCFDDA240F152443BFCCC5D6221E";
 
-    private const string PeriodStart = "2025-09-30"; // 可辨識的期末日，後期核准述詞綁定後應現身於 parameters
+    private const string PeriodStart = "2025-09-30"; // 可辨識的期末財報準備日。「期末財報準備日起核准之分錄」的述詞綁定這個值後，它應出現在 parameters
 
     // 全部規則都適用的計畫：核准日、建立人員、假日、科目配對、授權清單都有。
     private static PrescreenPlan FullPlan(string projectId) =>
@@ -40,7 +40,7 @@ public sealed class PrescreenRunLoggingTests
             HasAuthorizedPreparers: true,
             NonWorkingDays: null)
         {
-            // 0 的個數照舊版由 GL 算出，請求要帶 0 的個數；這則只核對日誌，帶 6 不影響結果。
+            // 0 的個數照舊版由 GL 算出，請求要帶 0 的個數。這個測試只核對日誌，帶 6 不影響結果。
             ZerosThreshold = 6
         });
 
@@ -62,8 +62,8 @@ public sealed class PrescreenRunLoggingTests
         Assert.NotEmpty(sql);
         Assert.All(sql, e => Assert.Equal(expectedProvider, e.Fields["provider"]?.ToString()));
         Assert.All(sql, e => Assert.True(Convert.ToInt64(e.Fields["duration_ms"]) >= 0));
-        // FullPlan 的每一條 row-tag 述詞各自只跑一次，同一 query 同時回命中行與
-        // 非 null voucher_number 的去重傳票數；每條都只消費同一 is_excluded 母體。
+        // FullPlan 的每一條 row-tag 述詞各自只跑一次，同一個查詢同時回傳命中列數與
+        // voucher_number 不是 null 的不重複傳票數，而且每一條都只讀 is_excluded = 0，也就是納入測試的分錄。
         var pairedRuleCounts = sql
             .Where(e =>
                 e.Fields["sql"]!.ToString()!.Contains(
@@ -88,9 +88,9 @@ public sealed class PrescreenRunLoggingTests
             Assert.DoesNotContain("g.gl_date <= @periodEnd", text, StringComparison.Ordinal);
         });
         Assert.Contains(sql, e => e.Fields["sql"]!.ToString()!.Contains("GROUP BY UPPER(TRIM(COALESCE(created_by, '')"));
-        // 後期核准述詞綁定期末日 → parameters 含可辨識值
+        // 「期末財報準備日起核准之分錄」的述詞綁定期末財報準備日，所以 parameters 應包含這個可辨識的日期
         Assert.Contains(sql, e => e.Fields["parameters"]!.ToString()!.Contains(PeriodStart));
-        // 事件數為小常數（無逐列執行）——遠低於任何母體規模
+        // 沒有逐列執行的語句，事件數是很小的固定數量，遠低於實際 GL 的列數
         Assert.True(sql.Count < 40);
 
         var expectedDigest = expectedProvider switch

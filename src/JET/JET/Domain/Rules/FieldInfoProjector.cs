@@ -2,16 +2,16 @@ namespace JET.Domain;
 
 /// <summary>
 /// 把匯入時記下的來源欄位定義，投影成配對後的欄位定義，內容照舊版配對後的欄位定義。
-/// 只依匯入時保存的來源欄位定義、確認配對用的 spec 與欄位目錄運作；不掃資料列，也不依資料庫 DDL 猜型別。
-/// 每一欄都記下來歷（<see cref="FieldInfoOrigin"/>）與對應的 JET 欄位，底稿與報告照這兩項判斷，
-/// 不從欄名結尾推斷。
+/// 投影只用匯入時保存的來源欄位定義、確認配對用的 spec 與欄位目錄，不掃描資料列，也不從資料庫 DDL 猜型別。
+/// 每一欄都記下來歷（<see cref="FieldInfoOrigin"/>）與對應的 JET 欄位，底稿與報告依這兩項判斷欄位，
+/// 而不是從欄名結尾推斷。
 /// </summary>
 internal static class FieldInfoProjector
 {
     /// <summary>數字型傳票號碼與科目編號轉成文字前，原欄照舊版的叫法加這個後綴。</summary>
     internal const string TempSuffix = "_Temp";
 
-    /// <summary>來源欄本來就叫 JET 輸出欄名時，原始來源欄讓名加上的字樣。</summary>
+    /// <summary>來源欄的名稱剛好和 JET 輸出欄名相同時，原始來源欄改名讓出原名，改名時在後面加上這個字樣。</summary>
     internal const string SourceNameSuffix = "（來源）";
 
     internal static IReadOnlyList<FieldInfoState> ProjectGl(
@@ -19,7 +19,7 @@ internal static class FieldInfoProjector
         GlMappingSpec spec,
         int moneyScale)
     {
-        // 沒有來源欄位定義的批次不回推；配對後的欄位定義留空，直到使用者重新匯入建立新批次。
+        // 沒有來源欄位定義的批次不回頭推算，配對後的欄位定義維持空的，直到使用者重新匯入、建立新批次。
         if (source.Count == 0)
         {
             return [];
@@ -55,13 +55,14 @@ internal static class FieldInfoProjector
             {
                 if (field.SemanticIdentity is JetFieldCatalog.GlVoucherNumber or JetFieldCatalog.GlAccountNumber)
                 {
-                    // 舊版對傳票號碼與科目編號明示數字轉文字：數字型來源欄留下 _Temp 原欄，
-                    // 另外追加轉成文字的欄位；文字型來源欄只在原位置改名。
+                    // 舊版會把傳票號碼與科目編號明確轉成文字。數字型來源欄的原欄改名加 _Temp 留下，
+                    // 另外追加轉成文字的欄位。文字型來源欄只在原位置改名。
                     projection.RenameAsText(sourceName, field.LegacyFieldName, field.SemanticIdentity);
                 }
                 else if (field.SemanticIdentity == JetFieldCatalog.GlManual)
                 {
-                    // 人工/自動的值已由投影器正規化成 0/1；欄位定義描述的是整理後的值，不沿用來源的 y/yes/no 文字型態。
+                    // 「人工/自動分錄」的值已由投影器整理成 0 或 1。欄位定義描述的是整理後的值，
+                    // 所以型態是數字，不沿用來源 y、yes、no 這類文字的型態。
                     projection.RenameAsNumber(
                         sourceName,
                         field.LegacyFieldName,
@@ -105,8 +106,8 @@ internal static class FieldInfoProjector
 
         var amountField = JetFieldCatalog.GlFields.Single(
             static field => field.SemanticIdentity == JetFieldCatalog.GlAmount);
-        // 舊版 JET 的較新版本對單一帶號、金額與借貸別、借貸兩欄三種方式都保留來源欄，另外追加統一的帶號金額；
-        // JET 的第四種（金額與旗標）和金額與借貸別共用同一個形狀。
+        // 舊版 JET 較新的版本，對單一帶號、金額與借貸別、借貸兩欄這三種方式，都保留來源欄並另外追加統一的帶號金額。
+        // JET 的第四種方式（金額與旗標）和金額與借貸別共用同一個形狀。
         projection.AppendDerived(
             amountField.LegacyFieldName!,
             LegacyFieldKind.Number,
@@ -187,11 +188,13 @@ internal static class FieldInfoProjector
         return false;
     }
 
-    // 說明句裡的欄位名稱照來源檔的欄名原樣寫，前後不加任何符號，和前後的文字用半形空白分開；
-    // 借方代碼與過帳判斷值這類值不是欄位，照條件說明的寫法用「」。兩欄相減的減號前後空不空格照舊版：
-    // GL 借貸兩欄寫「借方欄-貸方欄」；TB 借減貸與期末減期初寫「甲 - 乙」；期末與期初各分借貸時，期初那一組寫「期初借-期初貸」。
-    // 欄名本身有連字號時，從底稿帶回配對要靠欄位資訊表列出的來源欄確認切法。
-    // 改名欄位的說明欄存的是來源欄名本身，底稿 step4-1 符合高風險條件傳票明細拿它當讀原始資料的欄名，欄位資訊也照這個名稱顯示。
+    // 說明句裡的欄位名稱照來源檔的欄名原樣寫，前後不加任何符號，和前後的文字用半形空白分開。
+    // 借方代碼與過帳判斷值這類值不是欄位，照條件說明的寫法加「」。兩欄相減的減號前後要不要空格照舊版：
+    // GL 借貸兩欄寫「借方欄-貸方欄」。
+    // TB 借減貸與期末減期初寫「甲 - 乙」。
+    // 期末與期初各分借貸時，期初那一組寫「期初借-期初貸」。
+    // 欄名本身有連字號時，從底稿帶回配對，要靠欄位資訊表列出的來源欄確認從哪裡切開。
+    // 改名欄位的說明欄存的是來源欄名本身。底稿 step4-1 符合高風險條件傳票明細用它當作讀原始資料的欄名，欄位資訊也照這個名稱顯示。
     private static string SourceName(IReadOnlyDictionary<string, string> mapping, string key) =>
         TryMappedSource(mapping, key, out var sourceName) ? sourceName : key;
 
@@ -199,9 +202,9 @@ internal static class FieldInfoProjector
         JetFieldCatalog.GlFields.Single(field => field.SemanticIdentity == semanticIdentity).LegacyFieldName!;
 
     /// <summary>
-    /// 系統產生欄位的說明句，只由確認的配對決定。案件資料庫存的是確認配對當時寫下的句子；
-    /// 讀出欄位定義時依同一份配對重新產生，句子的寫法改變後，已經建立的案件不必重新確認配對。
-    /// 改名欄位的說明是來源欄名本身，不在這裡改；沒有說明句的系統產生欄位（自動編號的傳票文件項次）不寫說明。
+    /// 系統產生欄位的說明句，只由確認的配對決定。案件資料庫存的是確認配對當時寫下的句子。
+    /// 讀出欄位定義時會依同一份配對重新產生，所以句子的寫法改變後，已經建立的案件不必重新確認配對。
+    /// 改名欄位的說明是來源欄名本身，這裡不改。沒有說明句的系統產生欄位，例如自動編號的傳票文件項次，不寫說明。
     /// </summary>
     internal static IReadOnlyList<FieldInfoState> WithCurrentDescriptions(
         IReadOnlyList<FieldInfoState> target,
@@ -213,7 +216,7 @@ internal static class FieldInfoProjector
                 : definition)
             .ToArray();
 
-    /// <summary>TB 只有年度變動金額由系統產生；直接變動金額是在原位置改名的來源欄，沒有說明句。</summary>
+    /// <summary>TB 只有年度變動金額由系統產生。如果直接配對了變動金額欄，它是在原位置改名的來源欄，沒有說明句。</summary>
     internal static IReadOnlyList<FieldInfoState> WithCurrentDescriptions(
         IReadOnlyList<FieldInfoState> target,
         TbMappingSpec spec) =>
@@ -235,7 +238,7 @@ internal static class FieldInfoProjector
     };
 
     /// <summary>
-    /// 傳票核准日選「與總帳日期相同」時追加的欄位，說明句寫兩個 JET 欄名；「同總帳日期_JE來源」照舊版連著寫，不空格。
+    /// 傳票核准日選「與總帳日期相同」時追加的欄位，說明句裡寫兩個 JET 欄名。「同總帳日期_JE來源」照舊版連在一起寫，中間沒有空格。
     /// </summary>
     private static string ApprovalSameAsGlDateDescription() =>
         $"{GlLegacyName(JetFieldCatalog.GlApprovalDate)} 由系統產生 : 同{GlLegacyName(JetFieldCatalog.GlDate)}來源";
@@ -273,7 +276,7 @@ internal static class FieldInfoProjector
 
     /// <summary>
     /// 舊版只寫借方代碼。
-    /// 新版完整寫出已填的兩側代碼，只有一側時只寫該側，讓看得見的表也能帶回相同設定。
+    /// 新版寫出已填的兩側代碼，只填一側時只寫那一側，這樣看得見的表也能帶回相同的設定。
     /// </summary>
     private static string DrCrCodeText(IReadOnlyDictionary<string, string> mapping)
     {
@@ -427,7 +430,7 @@ internal static class FieldInfoProjector
             });
         }
 
-        /// <summary>攸關資料元素在原位置改名，型態照使用者選的值型別，不沿用來源觀察到的型態。</summary>
+        /// <summary>攸關資料元素在原位置改名。型態一律照使用者選的值型別決定，來源資料觀察到的型態不採用。</summary>
         internal void RenameRde(GlRdeFieldMetadata rde, string targetName, int moneyScale)
         {
             var (index, shared) = ClaimSource(rde.SourceColumn);
@@ -463,7 +466,7 @@ internal static class FieldInfoProjector
             });
         }
 
-        // 使用者可以把同一個來源欄配給多個欄位，例如總帳日期與傳票核准日都選同一欄（預設使用者可信，不擋）。
+        // 使用者可以把同一個來源欄配給多個欄位，例如總帳日期與傳票核准日都選同一欄，系統不限制這個做法。
         // 依欄位目錄順序，第一個欄位在來源欄原位置改名，之後的欄位追加在後面。
         private (int Index, bool Shared) ClaimSource(string sourceName)
         {
@@ -510,7 +513,7 @@ internal static class FieldInfoProjector
                 jetField));
         }
 
-        /// <summary>照來源欄複製出一個文字欄，來源欄留在原位；長度照來源欄實際出現過的最長值。</summary>
+        /// <summary>照來源欄複製出一個文字欄，來源欄留在原位。長度取來源欄實際出現過的最長值。</summary>
         internal void AppendTextCopy(string sourceName, string fieldName, string description, string jetField)
         {
             if (!_sourceIndexes.TryGetValue(sourceName, out var index))
@@ -529,8 +532,8 @@ internal static class FieldInfoProjector
         }
 
         /// <summary>
-        /// 來源檔本來就有 JET 輸出欄名時，原始來源欄讓名成「原名（來源）」，說明欄寫原名；
-        /// 原名仍是讀原始資料列的鍵。沒有配對的來源欄不會因為欄名結尾被當成 JET 欄位，所以讓名只為了讓名稱不重複。
+        /// 來源檔本來就有和 JET 輸出欄名相同的欄位時，原始來源欄改名為「原名（來源）」把原名讓出來，說明欄寫原名。
+        /// 讀原始資料列時仍用原名當鍵。沒有配對的來源欄不會因為欄名結尾被當成 JET 欄位，所以改名只是為了讓名稱不重複。
         /// </summary>
         private void YieldCollidingSourceNames()
         {

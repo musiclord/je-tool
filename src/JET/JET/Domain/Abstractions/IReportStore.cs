@@ -1,9 +1,9 @@
 namespace JET.Domain;
 
 /// <summary>
-/// 案件內報告檔的窄儲存介面。實作只做三件事：把內容寫成同目錄暫存檔、完整後改名、在 manifest
-/// 記下 JET 寫了什麼。它不核對檔案內容，也不因為檔案在 JET 之外被改而拒絕任何操作；
-/// Application 只提供報告內容，不得指定任意檔案系統路徑。
+/// 案件內報告檔的儲存介面，只提供必要的幾個操作。實作只做三件事：把內容寫成同一個資料夾裡的暫存檔、寫完後改名，以及在 manifest
+/// 記下 JET 寫了什麼。實作不核對檔案內容，檔案在 JET 之外被修改過，也不會因此拒絕任何操作。
+/// Application 只提供報告內容，不能指定任意的檔案系統路徑。
 /// </summary>
 public interface IReportStore
 {
@@ -14,7 +14,7 @@ public interface IReportStore
 
     /// <summary>
     /// 批次內所有內容都完成暫存後才逐一改名發布。任何一份寫入失敗時，已有的正式檔不會變成半成品，
-    /// 尚未成功的那些不會出現在清單中。
+    /// 尚未成功的那幾份也不會出現在清單中。
     /// </summary>
     Task<IReadOnlyList<Report>> WriteBatchAsync(
         string projectId,
@@ -27,8 +27,8 @@ public interface IReportStore
         CancellationToken cancellationToken);
 
     /// <summary>
-    /// 只供本機 host 使用。回傳值是位於指定案件資料夾內的絕對路徑，不得寫入 manifest 或 wire response。
-    /// 檔案已不在時回 <see cref="JetErrorCodes.FileNotFound"/>，訊息告訴使用者重新匯出即可。
+    /// 只供本機 host 使用。回傳值是位於指定案件資料夾內的絕對路徑，不能寫進 manifest，也不能放進送回前端的回應。
+    /// 檔案已不在時回傳 <see cref="JetErrorCodes.FileNotFound"/>，訊息告訴使用者重新匯出即可。
     /// </summary>
     Task<string> ResolvePathAsync(
         string projectId,
@@ -46,8 +46,8 @@ public interface IReportStore
         CancellationToken cancellationToken);
 
     /// <summary>
-    /// 供 project.delete 在授權通過後取得。lease 位於案件資料夾外，只排除其他報告寫入，
-    /// 並保持到 provider 資料與案件資料夾刪除結束。
+    /// project.delete 在授權通過後取得這個 lease。lease 放在案件資料夾外，只用來擋下其他報告寫入，
+    /// 並一直保持到 provider 資料與案件資料夾都刪除完畢。
     /// </summary>
     Task<IAsyncDisposable> AcquireProjectDeletionLeaseAsync(
         string projectId,
@@ -55,8 +55,8 @@ public interface IReportStore
 }
 
 /// <summary>
-/// 由正式 store 實作的內部能力：匯出可以在檔案改名前收到「即將發布哪一種報告」的回呼，供進度事件用。
-/// 與公開契約分開，是因為回呼只能在暫存檔已完整寫出之後才發出。
+/// 正式 store 另外實作的內部功能，讓匯出在檔案改名前收到「即將發布哪一種報告」的回呼，用來發出進度事件。
+/// 這個介面和公開契約分開，是因為回呼只能在暫存檔完整寫出之後才發出。
 /// </summary>
 internal interface IReportPublishingStore
 {

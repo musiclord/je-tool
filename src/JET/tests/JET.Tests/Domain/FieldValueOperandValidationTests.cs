@@ -43,8 +43,8 @@ public sealed class FieldValueOperandValidationTests
     [Fact]
     public void SingleValueOperator_MissingValueOrExtraCarrier_IsInvalid()
     {
-        // 只有存檔損毀或程式送錯才會出現的錯誤，畫面只寫通用句，原句與英文代碼改記支援日誌；
-        // 改鎖通用句與程式寫死的原因代號，檢查仍逐項區分。
+        // 這類錯誤只有存檔損毀或程式送錯時才會出現，畫面只顯示通用句，原句與英文代碼記在支援日誌。
+        // 所以這裡核對通用句與程式寫死的原因代號，每一種錯誤仍分開檢查。
         Assert.True(HasCorruptReason(Validate(TypedRule(TextFieldId, "equals")), "typed_single_value_missing"));
         Assert.True(HasCorruptReason(
             Validate(TypedRule(TextFieldId, "equals", value: "x", from: "y")), "typed_single_extra_operand"));
@@ -56,8 +56,8 @@ public sealed class FieldValueOperandValidationTests
     [Fact]
     public void Between_RequiresBothBoundsAndForbidsOtherCarriers()
     {
-        // 只有存檔損毀或程式送錯才會出現的錯誤，畫面只寫通用句，原句與英文代碼改記支援日誌；
-        // 改鎖通用句與程式寫死的原因代號，檢查仍逐項區分。
+        // 這類錯誤只有存檔損毀或程式送錯時才會出現，畫面只顯示通用句，原句與英文代碼記在支援日誌。
+        // 所以這裡核對通用句與程式寫死的原因代號，每一種錯誤仍分開檢查。
         Assert.True(HasCorruptReason(
             Validate(TypedRule(DateFieldId, "between", from: "2025-01-01")), "typed_between_bound_missing"));
         Assert.True(HasCorruptReason(
@@ -150,8 +150,8 @@ public sealed class FieldValueOperandValidationTests
         var errors = Validate(TypedRule(
             MoneyFieldId, "equals", value: "1", amountBasis: amountBasis));
 
-        // 只有存檔損毀或程式送錯才會出現的錯誤，畫面只寫通用句，原句與英文代碼改記支援日誌；
-        // 改鎖通用句與程式寫死的原因代號，檢查仍逐項區分。
+        // 這類錯誤只有存檔損毀或程式送錯時才會出現，畫面只顯示通用句，原句與英文代碼記在支援日誌。
+        // 所以這裡核對通用句與程式寫死的原因代號，每一種錯誤仍分開檢查。
         Assert.True(HasCorruptReason(errors, "field_value_amount_basis_missing"));
         Assert.DoesNotContain(errors, error => error.Contains("amountBasis", StringComparison.Ordinal));
     }
@@ -163,8 +163,8 @@ public sealed class FieldValueOperandValidationTests
     {
         var errors = Validate(TypedRule(fieldId, op, value: value, amountBasis: "signed"));
 
-        // 只有存檔損毀或程式送錯才會出現的錯誤，畫面只寫通用句，原句與英文代碼改記支援日誌；
-        // 改鎖通用句與程式寫死的原因代號，檢查仍逐項區分。
+        // 這類錯誤只有存檔損毀或程式送錯時才會出現，畫面只顯示通用句，原句與英文代碼記在支援日誌。
+        // 所以這裡核對通用句與程式寫死的原因代號，每一種錯誤仍分開檢查。
         Assert.True(HasCorruptReason(errors, "field_value_amount_basis_not_amount"));
     }
 

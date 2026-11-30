@@ -4,7 +4,7 @@ using Xunit;
 namespace JET.Tests.Application;
 
 /// <summary>
-/// 傳票清單的第一頁要帶資料庫條件式，草稿與已儲存情境都一樣；換頁與展開分錄不重送。資料是合成的。
+/// 傳票清單的第一頁要帶資料庫條件式，草稿與已儲存情境都一樣。換頁與展開分錄的回應不再帶條件式。資料是合成的。
 /// </summary>
 public sealed class FilterConditionSqlActionTests
 {
@@ -30,7 +30,7 @@ public sealed class FilterConditionSqlActionTests
         Assert.Contains("UPPER(TRIM([摘要])) NOT IN ('甲部門費用報銷', '乙部門費用報銷')", draftSql, StringComparison.Ordinal);
         Assert.Equal(["V1", "V2"], draft.GetProperty("rows").EnumerateArray().Select(row => row.GetProperty("voucherNumber").GetString()).Order());
 
-        // 展開分錄的頁面不重送條件式。
+        // 展開分錄的頁面不再帶條件式。
         var detail = await host.DispatchAsync("query.filterVoucherRowsPage", JsonSerializer.Serialize(new
         { scenario, voucherNumber = "V1", queryRevision = draft.GetProperty("queryRevision").GetString() }));
         Assert.Equal(JsonValueKind.Null, detail.GetProperty("conditionSql").ValueKind);

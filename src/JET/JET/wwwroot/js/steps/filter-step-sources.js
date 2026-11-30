@@ -1,7 +1,8 @@
 /*
-  第五步：進階條件篩選 —— 條件來源的挑選。
-  常用篩選條件的卡片、「預篩選」分頁、欄位條件分頁的欄位與常用查法、右側的情境範例，把條件加進作用中的條件組，以及自動產生的情境名稱與動機。
-  規則目錄與可不可用都讀後端給的表，前端不另算一套。
+  第五步：進階條件篩選的條件來源。
+  這個檔案負責常用篩選條件的卡片、「預篩選」分頁、欄位條件分頁的欄位與常用查法，以及右側的情境範例，
+  把條件加進作用中的條件組，並自動產生情境名稱與動機。
+  規則目錄與條件能不能用，都讀後端給的表，前端不另外算一套。
   第五步分成五個檔案，說明見 filter-step.js 開頭；各檔把自己的函式掛在 JetUi.FilterStep，其他檔案透過它呼叫。
 */
 (function (global) {
@@ -49,49 +50,50 @@
 
   var RETIRED_TYPE_NOTE = '此條件的類型已停用，請刪除此條件';
 
-  // 預篩選條件還缺什麼；鍵已停用時和後端同一句。
+  // 回傳預篩選條件還缺什麼前置條件；鍵已停用時回傳和後端相同的那一句。
   function prescreenRequirementNote(key) {
     var known = Ui.PRESCREEN_RULES.some(function (item) { return item.value === key; });
     return known ? requirementNote([{ type: 'prescreen', prescreenKey: key }]) : RETIRED_TYPE_NOTE;
   }
 
   /* ============================================================================
-     常用篩選條件的卡片和草稿條件之間的對應，集中在下面少數幾個函式處理，其他程式只呼叫它們。
-     一張卡 = 一份「rule 規格」陣列（commonRuleSpecs）。加入 = 把這些規格化成真 rule、
-     在每條 rule 上打一個穩定的身分標記（__commonCard = 卡片代號）併進草稿；已選偵測 =
-     草稿中是否存在帶該卡標記的 rule；移除 = 把所有帶該卡標記的 rule 挑掉。
-     用標記而不用結構簽章判斷：如果用 type(+field/mode/prescreenKey) 的結構簽章猜「這條 rule 是不是這張卡帶進來的」，
-     卡片的簽章會和使用者自訂的同型別條件重疊，例如手動加入的同型別關鍵字條件會讓特定摘要卡被當成已選；
+     常用篩選條件的卡片和草稿條件之間的對應，集中在下面幾個函式處理，其他程式只呼叫它們。
+     一張卡對應一份「rule 規格」陣列（commonRuleSpecs）。加入卡片時，把這些規格做成真正的 rule，
+     在每條 rule 上打一個固定的身分標記（__commonCard，值是卡片代號）再放進草稿；判斷卡片是否已選時，
+     看草稿裡有沒有帶這張卡標記的 rule；移除卡片時，把所有帶這張卡標記的 rule 挑掉。
+     這裡用標記判斷，不用 type 加上 field、mode 或 prescreenKey 組成的結構簽章去猜「這條 rule 是不是這張卡帶進來的」。
+     用簽章猜的話，卡片的簽章會和使用者自訂的同型別條件重疊，例如手動加入的同型別關鍵字條件會讓特定摘要卡被當成已選；
      移除時只刪第一條同簽章的 rule，也可能刪到使用者自己加的條件。自訂條件不帶標記，就不會被當成卡片帶入的條件。
-     __commonCard 是 UI-only 標記（鍵名以雙底線開頭、明示「內部用途、不屬 wire 契約」），絕不可
-     送進後端。所有送出點一律經 toWireScenario() 深拷貝並遞迴剝除；有卡片標記或已存
-     source:'common' 時另送根層 source:'common'，groups 內每條 rule 不含任何 UI-only 鍵。
+     __commonCard 只給畫面使用，鍵名以雙底線開頭，表示它是內部用途、不屬於送往後端的格式，絕不可以送進後端。
+     所有送出的地方一律經過 toWireScenario() 深拷貝並遞迴剝除；有卡片標記或已存 source:'common' 時，
+     另外在根層送 source:'common'，groups 裡每條 rule 都不含只給畫面用的鍵。
      ============================================================================ */
 
-  // rule 身分標記鍵：標示「這條 rule 是哪張卡帶進來的」，值是卡片代號（FILTER_COMMON_CONDITIONS 的 key）。
-  // UI-only，絕不送 wire（由 toWireScenario 剝除）。集中為常數，讓打標記／偵測／剝除三處引用同一事實。
+  // rule 的身分標記鍵，標示這條 rule 是哪張卡帶進來的，值是卡片代號（FILTER_COMMON_CONDITIONS 的 key）。
+  // 它只給畫面使用，絕不送到後端，由 toWireScenario 剝除；定義成常數，讓打標記、偵測與剝除三處共用同一個鍵名。
   var COMMON_CARD_KEY = '__commonCard';
 
-  // 案件檔記錄「條件來自常用篩選條件」的來源代碼（wire scenario.source），鏡像後端 FilterScenarioSources.Common。
+  // 案件檔記錄「條件來自常用篩選條件」的來源代碼（wire scenario.source），和後端 FilterScenarioSources.Common 的值相同。
   var COMMON_SOURCE = 'common';
 
-  // 草稿目前是否仍含卡片的身分標記。來源代碼與自動動機只信任此即時狀態；最後一張卡的條件被移除或改型後，
-  // 不會留下過期的根層 source。
+  // 判斷草稿目前是否還有卡片的身分標記。來源代碼與自動動機只看這個即時狀態，
+  // 所以最後一張卡的條件被移除或改成別的型別後，根層不會留下過期的 source。
   function hasCommonMarker(scenario) {
     return (scenario.groups || []).some(function (group) {
       return (group.conditions || []).some(function (rule) { return !!rule[COMMON_CARD_KEY]; });
     });
   }
 
-  // Wire source 的單一推導點：草稿讀標記；project.load 的 saved summary 已沒有標記，故保留 canonical source。
+  // 送往後端的 source 只在這裡推導。草稿看有沒有卡片標記；project.load 讀回的已存情境摘要已經沒有標記，所以沿用存下的 source。
   // 來源代碼不是 common 的情境，一律當成使用者自訂的情境（見 filter-step-saved 的 editScenario）。
   function scenarioSource(scenario) {
     return hasCommonMarker(scenario) || (scenario.source === COMMON_SOURCE && !scenario.__restoredOrigins) ? COMMON_SOURCE : null;
   }
 
-  // 一張卡會建立的「rule 規格」陣列（純資料；type 必填，其餘為覆寫鍵）。
-  //   kind:'type'   → 單一規格 { type: ref }，落地為 newFilterCondition(ref)。
-  //   kind:'preset' → 沿用 FILTER_COMMON_PRESETS 的單一 overrides 規格。
+  // 一張卡會建立的「rule 規格」陣列。規格是純資料，type 必填，其他鍵用來覆寫預設值：
+  //   kind:'spec' 直接用卡片自己的 overrides 當成單一規格。
+  //   kind:'type' 建立單一規格 { type: ref }，之後用 newFilterCondition(ref) 做成 rule。
+  //   kind:'preset' 沿用 FILTER_COMMON_PRESETS 裡那一項的 overrides 當成單一規格。
   function commonRuleSpecs(item) {
     if (item.kind === 'spec') { return [item.overrides]; }
     if (item.kind === 'preset') {
@@ -101,9 +103,9 @@
     return item.ref ? [{ type: item.ref }] : [];
   }
 
-  // 把一條規格落地成真 rule，並打上該卡的身分標記：以 newFilterCondition(type) 為底，套上規格的
-  // 覆寫鍵（field/mode/prescreenKey/join/conditions…），最後標 __commonCard = 卡片代號（UI-only，剝除後才送 wire）。
-  // 規格先整份深拷貝：特定摘要的關鍵字清單這類陣列，多次加入不得共用同一份。
+  // 把一條規格做成真正的 rule，並打上這張卡的身分標記：以 newFilterCondition(type) 為底，套上規格的覆寫鍵
+  // （例如 field、mode、prescreenKey、join、conditions），最後把 __commonCard 設成卡片代號。這個標記只給畫面用，送出前會剝除。
+  // 規格先整份深拷貝，因為特定摘要的關鍵字清單這類陣列，多次加入時不可以共用同一份。
   function materializeRule(spec, cardKey) {
     var copy = JSON.parse(JSON.stringify(spec));
     var rule = Ui.newFilterCondition(copy.type);
@@ -112,8 +114,8 @@
     return rule;
   }
 
-  // 已選偵測：草稿中是否存在帶該卡標記的 rule。純比對身分標記，不做結構簽章猜測，
-  // 故使用者自訂的同型別條件（不帶標記）永遠不會誤觸已選。空規格＝停用卡，不算已選。
+  // 判斷卡片是否已選：看草稿裡有沒有帶這張卡標記的 rule。這裡只比對身分標記，不用結構簽章去猜，
+  // 使用者自訂的同型別條件沒有標記，所以一定不會被誤判為已選。規格是空的代表卡片已停用，也不算已選。
   function isCommonSelected(draft, item) {
     if (commonRuleSpecs(item).length === 0) { return false; }
     return draft.groups.some(function (g) {
@@ -121,15 +123,15 @@
     });
   }
 
-  // 卡片「已選」判定（組層級）：看「作用中組」是否含該卡。讓同一訊號可在不同組各自存在，
-  // 且在作用中組 toggle 只動該組（避免切換卡片時誤刪其他組的同一訊號）。
+  // 以組為單位判斷卡片是否「已選」：只看作用中的組有沒有這張卡。這樣同一張卡的條件可以分別放在不同組，
+  // 在作用中的組切換卡片時也只動那一組，不會誤刪其他組裡同一張卡的條件。
   function isCommonSelectedActive(draft, item) {
     if (commonRuleSpecs(item).length === 0) { return false; }
     var active = activeEditableGroup(draft);
     return !!active && active.conditions.some(function (r) { return r[COMMON_CARD_KEY] === item.key; });
   }
 
-  // 卡片是否用在其他（非作用中）條件組：用在別組時，名稱下一行寫「也在其他組」。
+  // 判斷卡片是否用在作用中以外的條件組；用在別組時，名稱下一行寫「也在其他組」。
   function isCommonUsedElsewhere(draft, item) {
     var active = activeEditableGroup(draft);
     return draft.groups.some(function (g) {
@@ -137,19 +139,19 @@
     });
   }
 
-  // 卡片視覺狀態（給 commonCardsHtml）：
-  //   'selected'  = 在作用中組（鍵往下凹、寫「已加入」）。
-  //   'elsewhere' = 只在別的（非作用中）組（名稱下一行寫「也在其他組」）。
-  //   'none'      = 未加入。
+  // 卡片在畫面上的狀態，給 commonCardsHtml 使用：
+  //   'selected'  表示在作用中的組，鍵往下凹、寫「已加入」。
+  //   'elsewhere' 表示只在其他組，名稱下一行寫「也在其他組」。
+  //   'none'      表示還沒加入。
   function commonCardState(draft, item) {
     if (isCommonSelectedActive(draft, item)) { return 'selected'; }
     if (isCommonUsedElsewhere(draft, item)) { return 'elsewhere'; }
     return 'none';
   }
 
-  // 加入：把該卡的規格落地成帶標記的 rule 併進草稿（就地修改傳入 draft）。
-  // 每張卡都累積進「作用中」群組（activeEditableGroup）；沒有條件組就新建
-  // 一組、組內連接預設 AND 並設為作用中。新規則 join 取該群組現有組合器以維持群組內一致。
+  // 加入卡片：把這張卡的規格做成帶標記的 rule 放進草稿，直接修改傳入的 draft。
+  // 每張卡都加到作用中的群組（activeEditableGroup）；沒有條件組時新建一組，組內連接預設 AND，並設為作用中。
+  // 新規則的 join 取這個群組現有的連接方式，讓組內保持一致。
   function addCommonToDraft(draft, item) {
     var specs = commonRuleSpecs(item);
     if (specs.length === 0) { return; }
@@ -169,9 +171,9 @@
     });
   }
 
-  // 取消卡片：只從「作用中組」移除該卡的 rule（同訊號在別組不動）；不丟棄變空的作用中組
-  //（使用者正在編輯它，空組於 toWireScenario 送出時才略過）。只刪自身標記者，使用者手動
-  // 加入的同型別條件（無標記）絕不被動到。
+  // 取消卡片：只從作用中的組移除這張卡的 rule，其他組裡同一張卡的條件不動。作用中的組變空也不丟掉，
+  // 因為使用者正在編輯它；空組要到 toWireScenario 送出時才略過。這裡只刪帶這張卡標記的 rule，
+  // 使用者手動加入的同型別條件沒有標記，一定不會被刪到。
   function removeCommonFromActiveGroup(draft, item) {
     var active = activeEditableGroup(draft);
     if (!active) { return; }
@@ -179,9 +181,9 @@
     active.conditions = active.conditions.filter(function (r) { return r[COMMON_CARD_KEY] !== item.key; });
   }
 
-  // 作用中（active）群組：UI-only 標記 __active，標示「上方面板新增的條件要進哪一組」。恆有至多一個
-  // 群組帶 __active；toWireScenario 把 group 重建為 {join, matchScope, conditions}，此鍵自然不外洩。
-  // 取作用中組：帶 __active 的組 → 否則回退最後一組 → 再無則 null。
+  // 作用中（active）群組用只給畫面用的標記 __active，表示上方面板新增的條件要放進哪一組。任何時候最多只有一個
+  // 群組帶 __active；toWireScenario 會把 group 重建成 {join, matchScope, conditions}，所以這個鍵不會送出去。
+  // 取得作用中的條件組：優先找帶有 __active 的組，沒有就退回最後一組，都沒有時回傳 null。
   function activeEditableGroup(draft) {
     var groups = draft.groups || [];
     var active = null;
@@ -190,7 +192,7 @@
     return groups.length ? groups[groups.length - 1] : null;
   }
 
-  // 設作用中：先清掉所有 __active，再標記目標。傳 null 僅清空。
+  // 設定作用中的組：先清掉所有 __active，再標記目標；傳 null 時只清掉標記。
   function setActiveGroup(draft, group) {
     (draft.groups || []).forEach(function (g) { if (g.__active) { delete g.__active; } });
     if (group) { group.__active = true; }
@@ -214,8 +216,9 @@
     return lines.join('\n');
   }
 
-  // 卡片帶入的條件是否仍是那張卡：比對卡片規格裡決定條件種類的鍵（型別、預篩選鍵、欄位、比較方式，
-  // 規格是子條件組時再逐條比對子條件的種類）。天數、清單、尾數等使用者要填的值不算。固定資產與費用的兩種借貸組合型別沿用同一張卡。
+  // 判斷卡片帶入的條件是否還是那張卡：比對卡片規格裡決定條件種類的鍵，也就是型別、預篩選鍵、欄位與比較方式；
+  // 規格是子條件組時，再逐條比對子條件的種類。天數、清單、尾數這些使用者要填的值不列入比對。
+  // 固定資產與費用的兩種借貸組合型別都算同一張卡。
   var COMMON_PAIR_TYPES = ['specialAccountCategoryPair', 'accountPair'];
 
   function sameCommonRuleKind(rule, spec) {
@@ -275,11 +278,11 @@
     if (draft.__templateRationale) { draft.__templateRationale = false; draft.__rationaleDirty = false; }
   }
 
-  // 草稿條件改變後的命名收斂點：先確認卡片帶入的條件仍是原卡，再依目前條件重算自動名稱與動機。
-  // structural 表示加入、移除或換掉條件。就地修改傳入 draft。
-  // 手改保留（名稱與動機都可以手改）：使用者把欄位改成非空值後（__nameDirty／__rationaleDirty，
-  // draft 根層 UI-only 鍵，沿用 __ 慣例；toWireScenario 逐欄挑選 name/rationale/groups，不會外洩），
-  // 自動命名不再覆寫該欄；欄位清空即重設旗標、自動命名恢復接手。
+  // 草稿條件改變後，都在這裡重新整理命名：先確認卡片帶入的條件仍是原卡，再依目前條件重算自動名稱與動機。
+  // structural 表示加入、移除或換掉條件。這個函式直接修改傳入的 draft。
+  // 名稱與動機都可以手改。使用者把欄位改成非空值後，草稿根層會記下 __nameDirty 或 __rationaleDirty
+  // （雙底線開頭、只給畫面用的鍵；toWireScenario 只挑 name、rationale 與 groups，所以不會送出去），
+  // 之後自動命名就不再覆寫那一欄。欄位清空時重設旗標，改回由自動命名接手。
   function refreshAutomaticMetadata(draft, structural) {
     var stripped = reconcileCommonIdentity(draft);
     if (structural || stripped) { releaseTemplateMetadata(draft); }
@@ -293,11 +296,11 @@
   /* ============================================================================
      「常用篩選條件」分頁：十個可複選的常用條件。情境範例在右側條件組合上方，套用後替換整份條件。
      條件總覽的三個分頁用同一種列：名稱在左、右邊一把鍵。常用篩選條件與預篩選的條件還不在作用中的組時寫「加入」，
-     已在這一組時鍵往下凹、寫「已加入」，再按一下就從這一組移出。欄位條件分頁的鍵永遠是「加入」：
-     欄位底下是多層的選單，「已加入」再加上「再加入一條」「移出」反而讓人困惑。
-     內容由 FILTER_COMMON_CONDITIONS 一份資料驅動。已加入與否由身分標記得出（isCommonSelectedActive：
-     作用中組是否有帶該卡標記 __commonCard 的 rule），不做結構簽章猜測。
-     前置條件不足的條件（依規則需求表，含 GL 沒有配對的欄位）：鍵停用，原因寫在名稱下一行，收在「尚不可用」裡。
+     已在這一組時鍵往下凹、寫「已加入」，再按一下就從這一組移出。欄位條件分頁的鍵永遠是「加入」，
+     因為欄位底下是多層的選單，如果再出現「已加入」、「再加入一條」與「移出」，反而讓人困惑。
+     內容只由 FILTER_COMMON_CONDITIONS 這一份資料決定。是否已加入由身分標記判斷，也就是 isCommonSelectedActive
+     檢查作用中的組有沒有帶這張卡 __commonCard 標記的 rule；結構簽章不參與判斷。
+     依規則需求表判斷前置條件不足的條件（包括用到 GL 沒有配對欄位的條件），鍵會停用，原因寫在名稱下一行，並收在「尚不可用」裡。
      ============================================================================ */
   function commonCardsHtml(draft) {
     var available = [], unavailable = [];
@@ -308,9 +311,9 @@
       var note = item.disabled ? item.note : requirement;
       var state = disabled ? 'none' : commonCardState(draft, item);
       var noteId = 'filter-common-note-' + item.key;
-      // 列上只寫名稱、停用原因與「也在其他組」。固定資產與費用組合、收入對方科目兩個條件的說明在加入後的條件列寫一次
-      //（commonDescriptionHtml），列上不重複，免得同一個畫面出現兩次。
-      // 「也在其他組」寫在名稱下一行，但不放進名稱那一格：加入時浮起來的標籤讀的是名稱那一格的字。
+      // 列上只寫名稱、停用原因與「也在其他組」。固定資產與費用組合、收入對方科目這兩個條件的說明，
+      // 在加入後的條件列寫一次（commonDescriptionHtml），列上不再重複，免得同一個畫面出現兩次。
+      // 「也在其他組」寫在名稱下一行，但不放進名稱那一格，因為加入時浮起來的標籤讀的是名稱那一格的字。
       var row = '<li class="filter-check">' +
         '<span class="filter-check__label">' + Ui.esc(item.label) + '</span>' +
         conditionKeyHtml(state === 'selected', ' data-common-card="' + item.key + '"' + (disabled ? ' disabled aria-describedby="' + noteId + '"' : ''), item.label) +
@@ -327,7 +330,7 @@
   }
 
   // 條件總覽三個分頁共用的鍵：還不在作用中的組時寫「加入」，已在這一組時往下凹、寫「已加入」。
-  // 欄位條件分頁的「加入」直接加入或打開選單，不是開關，自己畫按鈕，但同樣掛 condition-key，三個分頁的鍵同一種大小。
+  // 欄位條件分頁的「加入」會直接加入或打開選單，不能切換狀態，所以自己畫按鈕；但它同樣掛 condition-key，讓三個分頁的鍵一樣大。
   // 報讀名稱寫按下會做的事：「加入「名稱」」或「移出「名稱」」。attrs 是識別與停用屬性。
   function conditionKeyHtml(added, attrs, name) {
     return '<button type="button" class="btn btn--ghost btn--tiny condition-key' + (added ? ' condition-key--added' : ' btn--add') + '"' + attrs +
@@ -358,9 +361,9 @@
     Store.setFilterDraft(draft);
   }
 
-  // 換作用中的組時，常用篩選條件與預篩選的「加入」與「已加入」跟著換；欄位條件分頁的鍵不分狀態，不必換。
-  // 只換掉狀態變了的列並重新綁定，不重繪整步，
-  // 右側正在輸入的條件、焦點與捲軸都不動。列的數量和現在對不上（例如配對剛改過）時才整步重繪。
+  // 換作用中的組時，常用篩選條件與預篩選的「加入」與「已加入」要跟著換；欄位條件分頁的鍵沒有狀態之分，所以不用換。
+  // 這裡只換掉狀態變了的列並重新綁定，不重繪整個步驟，右側正在輸入的條件、焦點與捲軸都不受影響。
+  // 只有列的數量和現在對不上時（例如配對剛改過）才整步重繪。
   function refreshConditionKeys(container, draft) {
     var template = document.createElement('template');
     template.innerHTML = commonCardsHtml(draft) + prescreenPickerHtml(draft);
@@ -393,7 +396,7 @@
     var items = Ui.PRESCREEN_RULES.map(function (option) {
       var note = prescreenRequirementNote(option.value);
       var noteId = 'filter-prescreen-note-' + option.value;
-      // 名稱走 prescreenConditionLabel，尾數規則知道個數時寫「金額尾數連續 N 個 0」。
+      // 名稱由 prescreenConditionLabel 產生，尾數規則知道個數時寫「金額尾數連續 N 個 0」。
       var label = Ui.prescreenConditionLabel(option.value);
       return '<li class="filter-check"><span class="filter-check__label">' + Ui.esc(label) + '</span>' +
         conditionKeyHtml(prescreenAdded(current, option.value), ' data-action="add-rule" data-add-prescreen="' + option.value + '"' +
@@ -412,7 +415,7 @@
   // 欄位條件分頁依資料型別分成日期、數字、文字與類別四組，四組寫在同一張白紙上，用小標分開。
   // 列和預篩選分頁的清單同一種寫法：一列一個欄位，名稱在左、「加入」在右，加入一條比較方式待選的條件。
   // 有常用查法的欄位，「加入」打開玻璃選單：第一項同樣加入比較方式待選的條件，後面列出常用查法。
-  // 核心欄位全部列出；GL 沒有配對的照樣列出但不能按，分頁最後寫出是哪些欄位以及回第三步欄位配對補上。
+  // 核心欄位全部列出；GL 沒有配對的照樣列出但不能按，分頁最後寫出是哪些欄位，並提示回第三步欄位配對補上。
   // 攸關資料元素欄位依型別接在核心欄位後面。
   var FIELD_GROUPS = [
     { type: 'date', label: '日期', core: ['glDate', 'approvalDate'] },
@@ -421,9 +424,9 @@
     { type: 'choice', label: '類別', core: ['drCr', 'manualAuto', 'accountCategory'] }
   ];
 
-  // 類別這一組的三個入口不是 GL 欄位，各自帶入一條既有型別的條件：借貸別預設借方、人工/自動分錄預設人工、科目分類不預選分類
-  //（科目分類只加入一條條件，分類留空待選）。能不能按照各自條件的前置條件。
-  // 人工/自動分錄和第三步的欄位同名；借貸別與人工/自動分錄底下不放常用查法。
+  // 類別這一組的三個入口不是 GL 欄位，各自帶入一條既有型別的條件：借貸別預設借方，「人工/自動分錄」預設人工，
+  // 科目分類只加入一條條件，分類先留空讓使用者選。能不能按，依各自條件的前置條件決定。
+  // 「人工/自動分錄」和第三步的欄位同名；借貸別與「人工/自動分錄」底下不放常用查法。
   var CHOICE_FIELDS = [
     { id: 'drCr', label: '借貸別', spec: { type: 'drCrOnly', drCr: 'debit' } },
     { id: 'manualAuto', label: '人工/自動分錄', spec: { type: 'manualAuto', isManual: 'true' } },
@@ -511,7 +514,8 @@
     return '<div class="filter-field-groups">' + groups + '</div>' + note;
   }
 
-  // 欄位的「加入」帶入的條件：比較方式仍在右側條件卡片上選。人員與科目編號預設完整值清單；類別那一組照各自的規格帶入。
+  // 產生欄位的「加入」帶入的條件。比較方式還是在右側的條件卡片上選；人員與科目編號預設用完整值清單比對，
+  // 類別那一組照各自的規格帶入。
   function fieldConditionRule(fieldId) {
     var choice = CHOICE_FIELDS.find(function (item) { return item.id === fieldId; });
     if (choice) { return conditionFromSpec(choice.spec); }
@@ -650,8 +654,8 @@
   // 值編輯與重繪後把自動名稱與動機同步到草稿和畫面；手寫或範例帶入的文字由 refreshAutomaticMetadata 保留。
   function syncSuggestedMetadata(container) {
     var draft = Store.getState().filter.draft;
-    // 正常路徑已在改條件時收斂；這裡只是保險。卡片身分改變時排一次重繪，讓卡片勾選與條件一致；
-    // 不在綁定事件途中同步重繪。
+    // 一般情況下，改條件時就已經確認過卡片身分並重算名稱與動機，這裡只是保險。卡片身分改變時排一次重繪，讓卡片勾選和條件一致；
+    // 重繪排到之後才執行，不在綁定事件的途中同步重繪。
     if (reconcileCommonIdentity(draft)) {
       refreshAutomaticMetadata(draft, true);
       global.setTimeout(function () { Store.touch(); }, 0);
@@ -765,11 +769,11 @@
     bindExampleItems(container);
   }
 
-  // 把範例落地成草稿：規則深拷貝，名稱與動機先當固定文字，條件增減後才改回自動。
-  // 指定 commonCard 的範例先用 addCommonToDraft 帶入那張卡，範例第一組的條件接在同一組卡片條件之後
-  //（例如「非營業日且排除指定日期」是第 1 組第 1 條非營業日、第 2 條排除日期），其餘組另開；
-  // 期末 N 天由查核截止日算起訖。fieldId 空白的條件換成 fieldId（使用者選的文字型攸關資料元素欄位）。
-  // 套用後若有條件還要填值，焦點移到第一個要填的欄位，但不代填任何值。
+  // 把範例做成草稿：規則先深拷貝，名稱與動機先當成固定文字，條件增減後才改回自動。
+  // 指定了 commonCard 的範例先用 addCommonToDraft 帶入那張卡，範例第一組的條件接在同一組的卡片條件後面，其餘組另外開新組。
+  // 例如「非營業日且排除指定日期」是第 1 組第 1 條非營業日、第 2 條排除日期。
+  // 期末 N 天的起訖日由查核截止日往前算。fieldId 空白的條件，換成使用者選的文字型攸關資料元素欄位。
+  // 套用後如果還有條件要填值，焦點移到第一個要填的欄位，但不替使用者填任何值。
   function applyTemplate(key, fieldId) {
     var template = Ui.FILTER_SCENARIO_TEMPLATES.filter(function (item) { return item.key === key; })[0];
     if (!template) { return; }
@@ -811,7 +815,7 @@
     });
     FilterStep.viewState.lastSavedName = null;
     FilterStep.viewState.examplePick = null;
-    // 畫面上馬上看得到結果，不另記訊息。
+    // 套用的結果畫面上馬上看得到，所以不另外寫訊息。
     Store.setFilterDraft(draft);
     var pending = draftRuleProblems(draft)[0];
     if (global.JetFocus) { global.JetFocus.defer(function () {
@@ -850,9 +854,9 @@
         addPrescreenCondition(key);
       });
     });
-    // 常用篩選條件可複選：已加入的再按一下從作用中的組移除，還沒加入的加入；累積成同一情境。
-    // 停用的條件（前置資料不足，例如科目配對未匯入）不綁事件。加入、移除與已選偵測都收在上方少數幾個函式。
-    // 畫面上馬上看得到結果，不另記加入或移除的訊息。
+    // 常用篩選條件可以複選：已加入的再按一下就從作用中的組移除，還沒加入的就加入，全部累積在同一個情境裡。
+    // 停用的條件（前置資料不足，例如科目配對還沒匯入）不綁事件。加入、移除與已選判斷都集中在上方那幾個函式。
+    // 加入或移除的結果畫面上馬上看得到，所以不另外寫訊息。
     root.querySelectorAll('[data-common-card]').forEach(function (btn) {
       if (btn.disabled) { return; }
       btn.addEventListener('click', function () {
@@ -862,12 +866,12 @@
         if (!item) { return; }
         var draft = Store.getState().filter.draft;
         if (isCommonSelectedActive(draft, item)) {
-          // 取消：只從「作用中組」移除（同訊號在別組不動）。
+          // 取消時只從作用中的組移除，其他組裡同一張卡的條件不動。
           removeCommonFromActiveGroup(draft, item);
           refreshAutomaticMetadata(draft, true);
           Store.setFilterDraft(draft);
         } else {
-          addCommonToDraft(draft, item); // 每個條件都加入作用中組
+          addCommonToDraft(draft, item); // 每個條件都加入作用中的組
           var targetGroup = activeEditableGroup(draft);
           var addedRule = targetGroup && targetGroup.conditions.find(function (rule) { return rule[COMMON_CARD_KEY] === item.key; });
           if (addedRule) { revealAddedRule(addedRule); }

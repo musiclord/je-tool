@@ -7,8 +7,8 @@ using Xunit;
 namespace JET.Tests.Architecture;
 
 /// <summary>
-/// AuditCore 不得持有 <see cref="DbCommand"/> 或 System.Data.Common execution seam。
-/// SQL fragment 與 ordered values 是純計畫，命令建立與綁定只屬於 Infrastructure。
+/// AuditCore 不得持有 <see cref="DbCommand"/>，也不得依賴 System.Data.Common 裡執行命令的型別。
+/// AuditCore 產生的 SQL 片段與依序排列的參數值只是計畫，建立命令與綁定參數只在 Infrastructure 做。
 /// </summary>
 public sealed class AuditCoreDataAccessBoundaryTests
 {

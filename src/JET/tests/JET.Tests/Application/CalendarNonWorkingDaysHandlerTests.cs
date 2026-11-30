@@ -6,7 +6,7 @@ namespace JET.Tests.Application;
 
 /// <summary>
 /// calendar.setNonWorkingDays 與 project.load 的非工作日契約。
-/// canonical 編碼 .NET DayOfWeek 週日=0…週六=6;未設定 → 預設週六、週日。
+/// 星期的編碼一律採用 .NET DayOfWeek，週日是 0，週六是 6。未設定時預設週六與週日。
 /// </summary>
 public sealed class CalendarNonWorkingDaysHandlerTests
 {
@@ -29,7 +29,7 @@ public sealed class CalendarNonWorkingDaysHandlerTests
     private static System.Text.Json.JsonElement CalendarState(System.Text.Json.JsonElement loaded) =>
         loaded.GetProperty("importState").GetProperty("calendar");
 
-    // 新案件未設定 → project.load 回預設週日(0)、週六(6)。
+    // 新案件尚未設定時，project.load 回傳預設的週日（0）與週六（6）。
     [Fact]
     public async Task ProjectLoad_FreshProject_ReturnsDefaultSatSun()
     {
@@ -44,7 +44,7 @@ public sealed class CalendarNonWorkingDaysHandlerTests
         Assert.False(CalendarState(loaded).GetProperty("nonWorkingDaysConfigured").GetBoolean());
     }
 
-    // 設定週五(5)、週六(6)→ 去重排序後回傳,且 project.load 反映。
+    // 設定週五（5）與週六（6）後，回傳的值會去除重複並排序，project.load 也讀得到這項設定。
     [Fact]
     public async Task SetNonWorkingDays_FridaySaturday_PersistsAndReflectsInLoad()
     {
@@ -90,7 +90,7 @@ public sealed class CalendarNonWorkingDaysHandlerTests
         Assert.Equal(new[] { 0 }, CalendarNonWorkingDays(loaded));
     }
 
-    // 空集合(整週工作日)是合法設定。
+    // 空集合代表整週都是工作日，這是合法的設定。
     [Fact]
     public async Task SetNonWorkingDays_Empty_PersistsEmpty()
     {
@@ -109,7 +109,7 @@ public sealed class CalendarNonWorkingDaysHandlerTests
         Assert.True(CalendarState(loaded).GetProperty("nonWorkingDaysConfigured").GetBoolean());
     }
 
-    // 負向:越界值 7 → invalid_payload。
+    // 傳入超出範圍的值 7 時，應回報 invalid_payload。
     [Fact]
     public async Task SetNonWorkingDays_OutOfRange_ReturnsInvalidPayload()
     {

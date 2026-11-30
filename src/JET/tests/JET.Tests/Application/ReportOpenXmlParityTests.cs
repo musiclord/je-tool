@@ -6,7 +6,7 @@ using Xunit;
 namespace JET.Tests.Application;
 
 /// <summary>
-/// Structural parity guard for the fixed, self-contained six-report journey.
+/// Structural parity check for the fixed, self-contained six-report journey.
 /// Existing report tests remain the business oracle for individual cells and
 /// conditional sheets; this class proves a same-source re-export is stable after
 /// normalizing package-only volatility.
@@ -210,7 +210,7 @@ public sealed class ReportOpenXmlParityTests(ReportExportFixture fixture)
         var workingPaperReport = workingPaper.GetProperty("publishedReport");
         AddSnapshot(result, ReportKindValues.WorkingPaper, workingPaperReport);
 
-        // 科目配對範本是工作檔，直接以回傳的完整路徑取快照；重新產生後內容同樣要穩定。
+        // 科目配對範本是工作檔，所以直接用回傳的完整路徑取快照，重新產生後內容同樣要維持一致。
         var templatePath = await fixture.ExportAccountMappingTemplatePathAsync();
         Assert.True(
             result.TryAdd(

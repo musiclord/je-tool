@@ -78,7 +78,7 @@ public sealed class PrescreenRunHandler : IApplicationActionHandler
                 CategoryLabels: AccountCategoryLabels.From(categorySnapshot))
             {
                 // 照舊版 R4 由 GL 的借方平均決定 0 的個數。
-                // 確認 GL 配對時控制總數和配對同一個交易寫下，讀不到就是資料庫不完整，明確丟出。
+                // 確認 GL 配對時，控制總數和配對在同一個交易寫下，所以讀不到就表示資料庫不完整，直接丟出例外。
                 ZerosThreshold = TrailingZeroThreshold.FromCommittedGl(glMapping, document.MoneyScale)
                     ?? throw new InvalidOperationException("已確認的 GL 配對讀不到控制總數，無法決定尾數 0 的個數。")
             });
@@ -119,7 +119,7 @@ public sealed class PrescreenRunHandler : IApplicationActionHandler
             {
                 status = preparerSummary.Status!,
                 naReason = preparerSummary.NaReason,
-                // preparers 最多 50 列；人數用查核期間的完整人數（空白人員算一組），不適用時為 null，不以 0 冒充。
+                // preparers 最多 50 列。人數是查核期間的完整人數，空白人員算一組；不適用時是 null，以免看起來像是 0 人。
                 totalPreparerCount = preparerSummary.NaReason is null ? facts.TotalPreparerCount : (long?)null,
                 preparers = result.Preparers.Select(c => new
                 {

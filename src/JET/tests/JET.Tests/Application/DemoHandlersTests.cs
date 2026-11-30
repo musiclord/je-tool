@@ -39,7 +39,7 @@ public sealed class DemoHandlersTests
         Assert.True(File.Exists(filePath));
         Assert.Equal("JE-demo-2025.xlsx", exported.GetProperty("fileName").GetString());
 
-        // 匯出的檔案必須能被正式 import reader 讀出（同一條 pipeline）
+        // 匯出的檔案必須能用正式匯入的 reader 讀出，兩者走同一條 pipeline。
         var columns = await new OpenXmlSaxTableReader().ReadColumnsAsync(
             new JET.Domain.TabularSourceRequest(filePath!), CancellationToken.None);
         // 示範 GL 沒有「傳票日期」欄，共 11 欄。
@@ -83,7 +83,7 @@ public sealed class DemoHandlersTests
         }));
         var projectId = created.GetProperty("projectId").GetString()!;
 
-        // 2. 匯出 demo 檔案 → 走正式 file-based import
+        // 2. 匯出示範檔案，再走正式的檔案匯入流程
         var glFile = await DemoProjectPipeline.DispatchDemoFixtureAsync("demo.exportGlFile");
         var glImport = await host.DispatchAsync("import.gl.fromFile", JsonSerializer.Serialize(new
         {
@@ -100,7 +100,7 @@ public sealed class DemoHandlersTests
         }));
         Assert.Equal(DemoDataFactory.TbAccountCount, tbImport.GetProperty("rowCount").GetInt32());
 
-        // 3. 假日 / 補班日
+        // 3. 假日與補班日
         var holidays = demo.GetProperty("holidays").EnumerateArray().Select(h => h.GetString()).ToList();
         var holidayImport = await host.DispatchAsync(
             "import.holiday", JsonSerializer.Serialize(new { dates = holidays }));
@@ -126,7 +126,7 @@ public sealed class DemoHandlersTests
         }));
         Assert.Equal(DemoDataFactory.TbAccountCount, tbCommit.GetProperty("projectedRowCount").GetInt32());
 
-        // 5. 投影後全 GL scaled 淨額 = 0（逐張平衡的端到端證據）
+        // 5. 投影後整份 GL 的 scaled 淨額為 0，這是示範傳票逐張平衡的端到端佐證。
         var db = new SqliteProjectDatabase(new JetProjectFolder(host.ProjectsRoot));
         await using (var connection = db.CreateConnection(projectId))
         {
@@ -136,7 +136,7 @@ public sealed class DemoHandlersTests
             Assert.Equal(0L, Convert.ToInt64(await command.ExecuteScalarAsync()));
         }
 
-        // 6. resume：project.load 回傳 calendar 計數
+        // 6. 重新開啟案件：project.load 回傳行事曆的假日與補班日筆數
         var loaded = await host.DispatchAsync(
             "project.load", JsonSerializer.Serialize(new { projectId }));
         var calendar = loaded.GetProperty("importState").GetProperty("calendar");

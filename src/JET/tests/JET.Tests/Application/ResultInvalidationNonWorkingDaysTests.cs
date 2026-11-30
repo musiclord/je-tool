@@ -10,12 +10,12 @@ using static JET.Tests.Application.ResultInvalidationTestSupport;
 
 namespace JET.Tests.Application;
 
-/// <summary>結果失效：非工作日設定實際改變時失效，等價改寫時保留。</summary>
+/// <summary>非工作日設定真的改變時，相關結果會失效，只換成等價的寫法時則保留結果。</summary>
 public sealed class ResultInvalidationNonWorkingDaysTests
 {
     /// <summary>
-    /// 狀態轉換：非工作日設定實際改變時，其可觀察狀態必須與重匯行事曆一致。
-    /// oracle：prescreen run 失效、filter 命中惰性補算後為空；validate run 與情境定義保留。
+    /// 非工作日設定真的改變時，能觀察到的狀態必須和重新匯入行事曆時一致。
+    /// 預期驗證結果保留、預篩選結果失效、已存情境被清掉，重新儲存情境後惰性補算出的命中是空的。
     /// </summary>
     [Theory]
     [InlineData("sqlite")]
@@ -57,7 +57,7 @@ public sealed class ResultInvalidationNonWorkingDaysTests
     }
 
     /// <summary>
-    /// 等價分割：排序與重複值不同、正規化集合相同時，不得誤清已有結果。
+    /// 排序與重複值不同，但正規化後的集合相同時，設定仍算等價，這時不能誤清已有的結果。
     /// </summary>
     [Theory]
     [InlineData("sqlite")]

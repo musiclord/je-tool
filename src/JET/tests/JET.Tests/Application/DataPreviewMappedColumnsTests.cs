@@ -7,10 +7,10 @@ namespace JET.Tests.Application;
 
 /// <summary>
 /// 資料預覽的 GL 與 GL(未納入測試) 頁依已確認的配對列欄位：
-/// 核心欄位之後接已配對的選填欄位與攸關資料元素欄位，未配對的不列，借方與貸方金額不分欄；兩頁列同一組欄位，
+/// 核心欄位之後接已配對的選填欄位與攸關資料元素欄位，未配對的不列，借方與貸方金額不分欄。兩頁列同一組欄位，
 /// GL(未納入測試) 最後多一欄未納入原因。欄名和欄位配對畫面相同，回應的 columnDetails 逐欄寫出名稱與型別。
 /// 金額照資料庫存的值換算，保留到小數第四位；來源超過四位時在確認配對時四捨五入。
-/// oracle：下列每個合成來源逐列手算的固定答案；四捨五入的兩格另外直接讀資料庫存的整數核對。
+/// 預期值是下列每個合成來源逐列手算的固定答案，四捨五入的兩格另外直接讀資料庫存的整數核對。
 /// </summary>
 public sealed class DataPreviewMappedColumnsTests
 {
@@ -119,7 +119,7 @@ public sealed class DataPreviewMappedColumnsTests
             },
             Rows(excluded));
 
-        // 預覽的值就是資料庫存的整數除以 10,000，不在讀出時另外進位。
+        // 預覽的值就是資料庫存的整數除以 10,000，讀出時不會再進位一次。
         var database = DatabaseFor(provider, host);
         Assert.Equal(1235L, await ScalarAsync(database, projectId,
             "SELECT amount_scaled FROM gl WHERE voucher_number = 'JV-002' AND line_item = '1';"));

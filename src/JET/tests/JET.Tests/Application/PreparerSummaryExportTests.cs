@@ -5,10 +5,10 @@ using Xunit;
 namespace JET.Tests.Application;
 
 /// <summary>
-/// 不截斷的全編製人員彙總查詢(<see cref="IPreparerSummaryExportRepository.FetchAllAsync"/>,底稿 step1-2 用)。
-/// 和預篩選的編製人員彙總 SQL 相同,但不加 LIMIT 50:step1-2 需要全名單。
-/// oracle:獨立參數化 SQL recount(<see cref="DemoProjectPipeline.QueryScalarAsync"/>);
-/// 斷言鎖住數值與身分:每位編製者的筆數與總名單基數。
+/// 測試底稿 step1-2 使用的完整編製人員彙總查詢（<see cref="IPreparerSummaryExportRepository.FetchAllAsync"/>）。
+/// 查詢邏輯與預篩選的編製人員彙總 SQL 相同，但因為 step1-2 需要完整名單，所以不加 LIMIT 50。
+/// 預期值由獨立的參數化 SQL 重新計算（<see cref="DemoProjectPipeline.QueryScalarAsync"/>），
+/// 並核對每位編製者的筆數與名單總數。
 /// 測試直接建立 SQLite 的 repository 呼叫這個查詢，不經過 action handler。
 /// </summary>
 public sealed class PreparerSummaryExportTests
@@ -17,13 +17,13 @@ public sealed class PreparerSummaryExportTests
         new LocalPreparerSummaryExportRepository(new SqliteProjectDatabase(new JetProjectFolder(host.ProjectsRoot)));
 
     /// <summary>
-    /// 刻意造 60 位不同編製者,超過預篩選彙總的 50 列上限,每位 1 筆。
-    /// 全名單必回 60 筆;加了 LIMIT 50 只會回 50,測試失敗。這是不分頁、不截斷的 oracle。
+    /// 刻意建立 60 位不同編製者，超過預篩選彙總的 50 列上限，每位各 1 筆。
+    /// 查詢必須回傳全部 60 筆。如果查詢加上 LIMIT 50，只會回傳 50 筆，測試就會失敗，所以能確認查詢不分頁也不截斷。
     /// </summary>
     [Fact]
     public async Task FetchAllAsync_DistinctPreparersBeyondLegacyLimit_ReturnsEveryPreparer()
     {
-        const int preparerCount = 60; // > 既有 ConcentrationLimits.CandidateRows(50)
+        const int preparerCount = 60; // 超過既有的 ConcentrationLimits.CandidateRows（50）上限
 
         using var host = new HandlerTestHost();
         var projectId = await InlineWorkbookProject.SetupAsync(host, builder =>
@@ -31,7 +31,7 @@ public sealed class PreparerSummaryExportTests
             builder.WithColumns("傳票號碼", "傳票日期", "科目代號", "科目名稱", "摘要", "建立人員", "金額", "借方旗標");
             for (var i = 0; i < preparerCount; i++)
             {
-                // 每位編製者唯一(P00..P59),各 1 列,借方;科目固定不影響編製者基數。
+                // 編製者 P00..P59 各不相同，每位 1 列借方。科目都一樣，所以不會影響編製者人數。
                 builder.AddRow($"JV-{i:000}", "2025-03-05", "1101", "現金", "說明", $"P{i:00}", "100.00", 1);
             }
         });
@@ -39,21 +39,21 @@ public sealed class PreparerSummaryExportTests
         var rows = await SqliteRepo(host).FetchAllAsync(
             projectId, "2025-01-01", "2025-12-31", CancellationToken.None);
 
-        // 獨立 recount:distinct created_by 基數。
+        // 另外用 SQL 重新計算不重複的 created_by 數量。
         var distinct = await DemoProjectPipeline.QueryScalarAsync(
             host, projectId, "SELECT COUNT(DISTINCT created_by) FROM gl;");
 
-        Assert.Equal(preparerCount, distinct); // 母體前置確認(造了 60 位)
-        Assert.Equal(preparerCount, rows.Count); // 全名單不截斷:60 筆全回(加了 LIMIT 50 只會回 50,測試失敗)
-        // 身分完整:P00..P59 全在,無遺漏無重複。
+        Assert.Equal(preparerCount, distinct); // 前置確認測試 GL 確實建立了 60 位編製者
+        Assert.Equal(preparerCount, rows.Count); // 全名單不截斷，必須回傳全部 60 筆（若加上 LIMIT 50 只會回傳 50 筆）
+        // 確認名單完整：P00..P59 全都在結果中，無遺漏也沒有重複。
         Assert.Equal(
             Enumerable.Range(0, preparerCount).Select(i => $"P{i:00}").OrderBy(s => s, StringComparer.Ordinal),
             rows.Select(r => r.CreatedBy).OrderBy(s => s, StringComparer.Ordinal));
     }
 
     /// <summary>
-    /// 每列數值正確且鎖身分:demo 五位編製者,逐位以獨立 recount 比對筆數/借方/貸方彙總。
-    /// 這鎖住 SUM 不被 COUNT 取代、借貸欄不對調:換了聚合函式或欄位就會失敗。
+    /// 確認每一列的人員與數值都正確：示範案件的五位編製者逐位用獨立的 recount 核對筆數、借方與貸方合計。
+    /// 如果 SUM 被誤換成 COUNT，或借貸欄位對調，測試都會失敗。
     /// </summary>
     [Fact]
     public async Task FetchAllAsync_DemoPopulation_EachRowMatchesIndependentRecount()
@@ -64,9 +64,9 @@ public sealed class PreparerSummaryExportTests
         var rows = await SqliteRepo(host).FetchAllAsync(
             context.ProjectId, "2025-01-01", "2025-12-31", CancellationToken.None);
 
-        // 示範案件配對了人工傳票欄位，照舊版依編製人員加人工旗標分列，
-        // 所以基數是「人員與人工旗標」的組數，每列的 recount 也比對人工旗標。
-        // 全名單基數 == distinct (created_by, is_manual) recount（母體限本期 gl_date；export 已本期界定，recount 同口徑）。
+        // 示範案件配對了人工傳票欄位，照舊版依編製人員與人工旗標分列，
+        // 所以基數是「人員與人工旗標」的組數，每列的 recount 也會比對人工旗標。
+        // 名單列數應等於 distinct (created_by, is_manual) 的 recount。納入測試的分錄限本期 gl_date，匯出查詢與 recount 用相同的期間。
         var distinct = await DemoProjectPipeline.QueryScalarAsync(
             host, context.ProjectId,
             "SELECT COUNT(*) FROM (SELECT DISTINCT created_by, is_manual FROM gl " +
@@ -102,9 +102,9 @@ public sealed class PreparerSummaryExportTests
     }
 
     /// <summary>
-    /// 排序:先按這位人員的總筆數降冪、再按 created_by 升冪,同一位人員照舊版先自動、再人工,未判定放最後。
-    /// 同一位人員的列排在一起。
-    /// demo 編製者以 voucherIndex % 5 輪派 → 筆數非全等,可證 DESC 主鍵生效。
+    /// 確認排序：先依編製人員的總筆數降冪，再依 created_by 升冪。同一位人員的列排在一起，
+    /// 照舊版先排自動、再排人工，未判定的放最後。
+    /// 示範資料的編製者依 voucherIndex % 5 輪流指派，各人筆數不完全相同，所以能驗證第一排序鍵的總筆數降冪有作用。
     /// </summary>
     [Fact]
     public async Task FetchAllAsync_OrdersByPreparerTotalDescThenCreatedByThenManualFlag()

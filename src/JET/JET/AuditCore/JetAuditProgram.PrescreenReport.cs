@@ -3,7 +3,7 @@ using JET.Domain;
 namespace JET.AuditCore;
 
 /// <summary>
-/// 規劃預篩選報告時的輸入。規則是不是 N/A，只看已保存的預篩選摘要裡的原因；
+/// 規劃預篩選報告時的輸入。規則是不是 N/A，只看已保存的預篩選摘要裡的原因。
 /// 資料庫查回的筆數、工作表名稱與 OpenXML 版面都不放進這份輸入。
 /// </summary>
 internal sealed record PrescreenReportRequest(
@@ -26,8 +26,8 @@ internal enum PrescreenReportDetailKind
 }
 
 /// <summary>
-/// 一類明細要怎麼寫進報告。Pending 只出現在 Plan 之後、還沒查回筆數之前；NotApplicable 不讀筆數也不讀明細；
-/// Omit 是有執行但 0 筆；Emit 是 1 到 9,999 筆；SummaryOnly 是 10,000 筆以上。
+/// 一類明細要怎麼寫進報告。Pending 只出現在 Plan 之後、還沒查回筆數之前。NotApplicable 表示不適用，筆數和明細都不讀。
+/// Omit 表示有執行但 0 筆，Emit 表示 1 到 9,999 筆，SummaryOnly 表示 10,000 筆以上。
 /// </summary>
 internal enum PrescreenReportDetailDisposition
 {
@@ -53,8 +53,8 @@ internal sealed record PrescreenReportDetailPlan(
 }
 
 /// <summary>
-/// Infrastructure 用集合式 SQL 查回的各類明細筆數。字典的鍵用 AuditCore 的 <see cref="PrescreenReportDetailKind"/>，
-/// 不用 action 回應裡的規則鍵，這段流程就不依賴回應的字串。
+/// Infrastructure 用集合式 SQL 查回的各類明細筆數。字典的鍵直接用 AuditCore 的 <see cref="PrescreenReportDetailKind"/>，
+/// 所以這段流程不必依賴 action 回應裡的規則鍵字串。
 /// </summary>
 internal sealed record PrescreenReportPlanningFacts(
     IReadOnlyDictionary<PrescreenReportDetailKind, PrescreenHitCounts> Counts);
@@ -79,8 +79,8 @@ internal sealed record PrescreenReportPlan(
 }
 
 /// <summary>
-/// 規劃預篩選報告時查筆數的介面，由 Infrastructure 實作。實作只查不重複的傳票張數與 GL 分錄筆數；
-/// 分頁讀明細與取回來源檔原始列不在這個介面。
+/// 規劃預篩選報告時查筆數的介面，由 Infrastructure 實作。實作只查不重複的傳票張數與 GL 分錄筆數，
+/// 分頁讀取明細與取回來源檔原始列都不由這個介面負責。
 /// </summary>
 internal interface IPrescreenReportPlanningFactsPort
 {
@@ -129,7 +129,7 @@ public static partial class JetAuditProgram
 
     /// <summary>
     /// 依分錄筆數決定每類明細要怎麼寫：0 筆不寫明細，1 到 9,999 筆寫明細，10,000 筆以上只寫摘要。
-    /// N/A 的類別不需要筆數；Infrastructure 如果回傳了 N/A 類別的筆數，會當成錯誤丟出。
+    /// N/A 的類別不需要筆數。如果 Infrastructure 回傳了 N/A 類別的筆數，會當成錯誤丟出例外。
     /// </summary>
     internal static PrescreenReportPlan Finalize(
         PrescreenReportPlan plan,

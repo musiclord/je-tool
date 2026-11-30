@@ -6,7 +6,7 @@ using Xunit;
 
 namespace JET.Tests.Application;
 
-/// <summary>發布已成功之後，清單讀取失敗只能影響清單，不能把已完成的匯出改報失敗。</summary>
+/// <summary>發布已成功之後，清單讀取失敗只能影響清單，不能將已完成的匯出改判為失敗。</summary>
 public sealed class PublicationCatalogReadTests
 {
     private const string Warning = "檔案已產生，但報告清單沒有更新；重新開啟案件就會更新，不必重新產生。";
@@ -77,7 +77,7 @@ public sealed class PublicationCatalogReadTests
         });
         try
         {
-            // 此測試自身的 1 秒 deadline 只防止產品沒有自行逾時時測試無限等待；產品應在獨立的 20ms 期限內回覆。
+            // 測試自己設的 1 秒期限，只是在產品沒有自行逾時的情況下避免測試一直等下去。產品應該在它自己的 20ms 期限內回覆。
             var result = await ReportExportSupport.ReadReportCatalogAfterPublicationAsync(store, "synthetic-project", TimeSpan.FromMilliseconds(20))
                 .WaitAsync(TimeSpan.FromSeconds(1));
             var wire = JsonSerializer.SerializeToElement(result, new JsonSerializerOptions(JsonSerializerDefaults.Web));
@@ -213,7 +213,7 @@ public sealed class PublicationCatalogReadTests
     private sealed class TestProjectStore(ProjectDocument project) : IProjectStore
     {
         public Task CreateAsync(ProjectDocument document, CancellationToken cancellationToken) => throw new NotSupportedException();
-        // 測試替身沿用原本的正常清單，不在產品介面提供相容實作。
+        // 替身由原本的正常清單組出清單項目，產品介面不另外提供相容用的實作。
         public Task<IReadOnlyList<ProjectStoreEntry>> ListEntriesAsync(CancellationToken cancellationToken) =>
             ProjectStoreTestEntries.FromAsync(ListAsync(cancellationToken));
 
@@ -258,7 +258,7 @@ public sealed class PublicationCatalogReadTests
         }
         public Task<string> ResolvePathAsync(string projectId, string reportId, CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<int> MarkStaleAsync(string projectId, ReportKind kind, CancellationToken cancellationToken) => throw new NotSupportedException();
-        // 清單刷新包含重判索引。
+        // 更新報告清單時，也會依條件重新判斷清單裡哪些報告過期。
         public Task<int> MarkStaleAsync(string projectId, Func<Report, bool> predicate, CancellationToken cancellationToken)
         {
             var changed = Published.Count(report => !report.Stale && predicate(report));

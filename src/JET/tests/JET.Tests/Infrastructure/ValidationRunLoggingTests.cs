@@ -8,28 +8,28 @@ using Xunit;
 namespace JET.Tests.Infrastructure;
 
 /// <summary>
-/// Validation repo 診斷日誌（SQL、參數值、rows_affected、duration；transaction 共享 id）。
-/// oracle：規格——TB mapping 存在時，ExecuteAsync 在單一交易內跑 stats / completeness（count + reader）/
-/// unbalanced count / unbalanced detail / INF 抽樣 / null count / source-quality count / null detail /
-/// 存入筆數與合計核對的控制總數 / amount distribution / 同號多日期計數，共 12 條 SQL；TB mapping 不存在時只略過
-/// 逐科目比對的兩條，保留其餘 10 條。INF 為 INSERT，rows_affected 反映抽出列數。
-/// 斷言鎖 SQL 內容、rows_affected、共享 id、綁定期間值。
-/// 母體以固定 3 列直接播種（值可手算）。
+/// Validation repo 的診斷日誌測試。日誌記錄 SQL、參數值、rows_affected 與 duration，同一個交易共用一個 id。
+/// 預期值來自規格：有 TB mapping 時，ExecuteAsync 在單一交易內依序執行 stats、completeness（count 與 reader）、
+/// unbalanced count、unbalanced detail、INF 抽樣、null count、source-quality count、null detail、
+/// 存入筆數與合計核對的控制總數、amount distribution 與同號多日期計數，共 12 條 SQL。沒有 TB mapping 時只略過
+/// 逐科目比對的兩條，保留其餘 10 條。INF 是 INSERT，rows_affected 代表抽出的列數。
+/// 斷言核對 SQL 內容、rows_affected、共用的交易 id 與綁定的期間值。
+/// GL 直接寫入固定的 3 列，值都可以手算。
 /// </summary>
 public sealed class ValidationRunLoggingTests
 {
-    // v2 INF PRF 是 SQLite 方言渲染後的 SQL，所以 command-sequence digest 跟著實際執行的 SQL 文字走；SQL 文字改變時 digest 要依新 SQL 更新。
-    // 驗證規則與 INF 只讀 GL 的分錄；原始統計、存入筆數與合計核對，以及總帳日期空白的檢查不受這個範圍限制。
+    // v2 INF PRF 是依 SQLite 方言組出來的 SQL，所以 command-sequence digest 跟著實際執行的 SQL 文字計算。SQL 文字改變時，digest 要依新的 SQL 更新。
+    // 驗證規則與 INF 只讀 GL 的分錄。原始統計、存入筆數與合計核對，以及總帳日期空白的檢查，都不受這個範圍限制。
     // 空白紀錄述詞的去空白走 SQLite 方言的 Trim（字元集合和 .NET 相同）。
     // 第 1 條命令的日期不符筆數是四種日期原因的合計，原因清單由 GlExcludedPopulation.ExcludedByPeriodSqlPredicate 產生並嵌入 SQL。
-    // 第 9 條命令數總帳日期空白的列，不含來源有內容卻讀不成日期的列。
-    // 核准日空白照舊版也算成不在期間；這個情境有配對核准日，所以沒有出現核准日不可用時的 `(1 = 0)`。
+    // 第 9 條命令計算總帳日期空白的列數，不含來源有內容卻讀不成日期的列。
+    // 核准日空白照舊版也算成不在期間。這個情境有配對核准日，所以沒有出現核准日不可用時的 `(1 = 0)`。
     // 第 10 條命令的空值明細在旗標後面多讀傳票核准日 `, approval_date`。
     // 第 12 條命令是傳票號碼跨日重用的檢查，「不是空白」的片段走 AuditCore 的 SqlBlankText。
     // 第 3、4 條命令是完整性測試的逐科目比對，總帳與試算表的科目名稱走 AuditCore 的 ValidationProcedures.AccountNamePerAccount。
     private const string SqliteSnapshotDigest = "90D793C78BC346F42A5809411EFB0800AB565C25624CE44F85F10407649A93E2";
 
-    // 只填 NOT NULL + 少數欄，entry_id 為自增。
+    // 只填 NOT NULL 欄位與少數幾欄，entry_id 自動編號。
     private static string SeedThreeGlRows(string schemaPrefix = "") =>
         $"""
         INSERT INTO {schemaPrefix}gl
@@ -83,14 +83,14 @@ public sealed class ValidationRunLoggingTests
         Assert.All(sql, e => Assert.Equal(expectedProvider, e.Fields["provider"]?.ToString()));
         Assert.All(sql, e => Assert.True(Convert.ToInt64(e.Fields["duration_ms"]) >= 0));
 
-        // INF 抽樣為 INSERT：rows_affected 反映抽出列數（母體 3 列、SampleSize 5 → 3）
+        // INF 抽樣是 INSERT，rows_affected 代表抽出的列數。GL 只有 3 列，SampleSize 是 5，所以抽出 3 列。
         var insert = sql.Single(e => e.Fields["sql"]!.ToString()!.Contains($"INSERT INTO {schemaPrefix}inf_sample"));
         Assert.Equal(3, Convert.ToInt32(insert.Fields["rows_affected"]));
 
-        // null 記錄 SELECT 綁定查核期間 → parameters 含 2025-01-01（使用者值參數綁定）
+        // 空值紀錄的 SELECT 會綁定查核期間，所以 parameters 含有 2025-01-01。使用者設定的值都以參數綁定。
         Assert.Contains(sql, e => e.Fields["parameters"]!.ToString()!.Contains("2025-01-01"));
 
-        // 金額級距為單一參數化、只讀 GL、set-based GROUP BY CASE。
+        // 金額級距是一條參數化的 SQL，只讀 GL，用 set-based 的 GROUP BY CASE 計算。
         var amountDistribution = sql.Single(e =>
             e.Fields["sql"]!.ToString()!.Contains("@amount1k", StringComparison.Ordinal));
         var amountDistributionSql = amountDistribution.Fields["sql"]!.ToString()!;
@@ -101,7 +101,7 @@ public sealed class ValidationRunLoggingTests
         Assert.DoesNotContain("@periodStart", amountDistributionSql, StringComparison.Ordinal);
         Assert.DoesNotContain("2025-01-01", amountDistribution.Fields["parameters"]!.ToString(), StringComparison.Ordinal);
 
-        // sourceQuality 是第 9 個 site：不收進 blankRecords，也不套「只看納入測試的分錄」的述詞。
+        // sourceQuality 是第 9 個 site，它不收進 blankRecords，也不套用「只看納入測試的分錄」的述詞。
         var sourceQuality = sql[8];
         var sourceQualitySql = sourceQuality.Fields["sql"]!.ToString()!;
         Assert.Contains("gl_date IS NULL", sourceQualitySql, StringComparison.Ordinal);
@@ -114,7 +114,7 @@ public sealed class ValidationRunLoggingTests
         Assert.Contains("voucher_number IS NOT NULL", dateReuse.Fields["sql"]!.ToString());
         Assert.Equal(string.Empty, dateReuse.Fields["parameters"]?.ToString());
 
-        // transaction：begin + commit 共享 id；所有 SQL 全在同一交易內
+        // 交易的 begin 與 commit 共用同一個 id，所有 SQL 都在同一個交易內
         var begin = entries.Single(e => e.EventName == "tx.begin");
         var commit = entries.Single(e => e.EventName == "tx.commit");
         Assert.NotNull(begin.TransactionId);

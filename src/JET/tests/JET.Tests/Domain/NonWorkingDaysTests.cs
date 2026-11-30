@@ -4,40 +4,40 @@ using Xunit;
 namespace JET.Tests.Domain;
 
 /// <summary>
-/// NonWorkingDays:讀取解析(Resolve)與寫入驗證(Validate)。
-/// canonical 編碼 .NET DayOfWeek 週日=0…週六=6;預設週六(6)、週日(0)。
+/// NonWorkingDays 的讀取解析（Resolve）與寫入驗證（Validate）測試。
+/// 採用 .NET DayOfWeek 編碼（週日為 0 到週六為 6），預設每週休息日為週六（6）與週日（0）。
 /// </summary>
 public sealed class NonWorkingDaysTests
 {
-    // 等價類:未設定(null)→預設週六、週日。
+    // 未設定（null）時回傳預設的週六與週日。
     [Fact]
     public void Resolve_Null_ReturnsDefaultSatSun()
     {
         Assert.Equal(new[] { 0, 6 }, NonWorkingDays.Resolve(null));
     }
 
-    // 顯式空集合 ≠ null:代表整週工作日,Resolve 保留空。
+    // 明確傳入空集合不同於 null，代表整週皆為工作日，Resolve 應保留空集合。
     [Fact]
     public void Resolve_Empty_ReturnsEmpty()
     {
         Assert.Empty(NonWorkingDays.Resolve(System.Array.Empty<int>()));
     }
 
-    // 去重 + 排序 + 防禦性過濾越界值(寫入端已驗證,此處為縱深):{5,1,3,1,9,-2} → {1,3,5}。
+    // 移除重複、排序並過濾越界值（寫入端已先驗證，這裡作為防禦性保護）：{5, 1, 3, 1, 9, -2} 應整理為 {1, 3, 5}。
     [Fact]
     public void Resolve_UnsortedDuplicatesOutOfRange_NormalizesAndDropsInvalid()
     {
         Assert.Equal(new[] { 1, 3, 5 }, NonWorkingDays.Resolve(new[] { 5, 1, 3, 1, 9, -2 }));
     }
 
-    // 合法 0–6 全保留(去重排序)。
+    // 合法的 0 到 6 全部保留，並移除重複且排序。
     [Fact]
     public void Validate_FullWeekUnsorted_KeepsAllSortedDistinct()
     {
         Assert.Equal(new[] { 0, 1, 2, 3, 4, 5, 6 }, NonWorkingDays.Validate(new[] { 6, 5, 4, 3, 2, 1, 0 }));
     }
 
-    // BVA 下界鄰:-1 拒絕。
+    // 低於下界的 -1 應拒絕。
     [Fact]
     public void Validate_BelowMin_ThrowsInvalidPayload()
     {
@@ -45,7 +45,7 @@ public sealed class NonWorkingDaysTests
         Assert.Equal(JetErrorCodes.InvalidPayload, ex.Code);
     }
 
-    // BVA 上界鄰:7 拒絕。
+    // 超過上界的 7 應拒絕。
     [Fact]
     public void Validate_AboveMax_ThrowsInvalidPayload()
     {
@@ -53,7 +53,7 @@ public sealed class NonWorkingDaysTests
         Assert.Equal(JetErrorCodes.InvalidPayload, ex.Code);
     }
 
-    // 空集合是合法寫入(整週工作日)。
+    // 空集合屬於合法寫入，代表整週都是工作日。
     [Fact]
     public void Validate_Empty_ReturnsEmpty()
     {

@@ -8,8 +8,8 @@ using Xunit;
 namespace JET.Tests.Infrastructure;
 
 /// <summary>
-/// 審計結果的固定答案：同一份合成資料經正式查詢路徑要得到下面的結果；
-/// 預期值依 SQLite 與 .NET 的共用定義手算。
+/// 查詢結果的固定答案。同一份合成資料經過正式的查詢路徑，要得到下面各測試寫明的結果，
+/// 預期值依 SQLite 與 .NET 共用的定義手算。
 /// </summary>
 public sealed class CrossDatabaseConsistencyTests
 {
@@ -139,9 +139,9 @@ public sealed class CrossDatabaseConsistencyTests
             await FilterPredicateProviderFixture.CreateLocalAsync(provider, PreCenturyApprovalSeed),
             ApprovalWeekendRule, "weekend", PreCenturyWeekendHits);
 
-    // 文字欄有上限，超過就回列錯誤、整批不寫入；
-    // 剛好等於上限時完整保存。上限：傳票號碼與科目編號 450 字，項次、科目名稱、
-    // 來源模組、編製者與核准者 400 字，摘要不限。
+    // 文字欄有長度上限。超過上限時回報該列的錯誤，整批都不寫入。剛好等於上限時則完整保存。
+    // 各欄的上限是傳票號碼與科目編號 450 字，項次、科目名稱、來源模組、編製者與核准者 400 字，
+    // 摘要不限長度。
     [Theory]
     [InlineData("sqlite")]
     public async Task GlProjection_TextStorageLimit_IsSharedByAllDatabases(string provider)
@@ -156,8 +156,8 @@ public sealed class CrossDatabaseConsistencyTests
             string.Empty);
     }
 
-    // GL 必填文字欄整欄空白的提醒由欄位目錄產生查詢。
-    // 提醒依欄位配對畫面的順序列出；只有空白字元的欄也算空白，有值的必填欄不提醒。
+    // 檢查 GL 必填文字欄是否整欄空白的查詢由欄位目錄產生，提醒依欄位配對畫面的順序列出。
+    // 只有空白字元的欄也算空白，有值的必填欄不會出現提醒。
     [Theory]
     [InlineData("sqlite")]
     public async Task GlProjection_BlankRequiredTextColumns_WarnInCatalogOrder(string provider)

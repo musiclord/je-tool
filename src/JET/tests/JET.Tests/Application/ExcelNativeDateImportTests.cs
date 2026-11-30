@@ -28,7 +28,7 @@ public sealed class ExcelNativeDateImportTests
         var path = WriteSource(format);
         try
         {
-            // 控制列直接驗讀取器，確定 1904 fixture 確實啟用且日期樣式不是普通數字。
+            // 控制列直接用讀取器核對，確認 1904 日期系統的測試檔確實照 1904 日期系統換算，而且儲存格套用的是日期樣式而非普通數字。
             if (format != "csv")
             {
                 ITabularFileReader reader = format.StartsWith("xlsx", StringComparison.Ordinal)
@@ -129,7 +129,7 @@ public sealed class ExcelNativeDateImportTests
     }
 
     // 其他程式產生的 xlsx 可能用儲存格型別 t="d" 寫日期的文字。PBC-GL 照原文存下，確認配對時才由日期規則判讀：
-    // 帶時差的日期時間取文字裡寫的那一天；只有時間的 13:45 與只有數字的 1.25 都不是日期，不補上今天或今年，
+    // 帶時差的日期時間取文字裡寫的那一天。只有時間的 13:45 與只有數字的 1.25 都不是日期，程式不會替它們補上今天或今年，
     // 配成傳票核准日時這兩格當成沒有日期，並列進日期提醒。
     [Fact]
     public async Task DateTypedCell_IsKeptInPbcGlAndReadByTheDateRules()
@@ -194,14 +194,14 @@ public sealed class ExcelNativeDateImportTests
     private static string WriteSource(string format, int badOaSerial = 73416)
     {
         var date1904 = format.EndsWith("1904", StringComparison.Ordinal);
-        // 73416 = 2101-01-01；45292 = 2024-01-01。1904 制原序列各少 1462 天。
+        // 1900 日期系統的序列值 73416 是 2101-01-01，45292 是 2024-01-01。改用 1904 日期系統時，序列值各少 1462 天。
         var bad = date1904 ? badOaSerial - 1462 : badOaSerial;
         var good = date1904 ? 43830 : 45292;
         string[] header = ["Document", "Date", "Account", "Name", "Description", "Amount", "NativeDate"];
         if (format == "csv")
         {
             // 文字檔沒有日期型儲存格，第 3 列用文字日期 2024-01-01 當控制列。
-            // 純數字不當成日期，第 2 列的 240115 是無法辨識。
+            // 純數字不會被當成日期，所以第 2 列的 240115 是無法辨識的日期。
             var csv = Path.Combine(Path.GetTempPath(), $"jet-date-{Guid.NewGuid():N}.csv");
             File.WriteAllText(csv, string.Join(',', header) + "\nV1,2025-03-05,A,Synthetic,Normal,1,240115\nV2,2025-03-05,A,Synthetic,Normal,1,2024-01-01\n", new UTF8Encoding(false));
             return csv;
@@ -258,7 +258,7 @@ public sealed class ExcelNativeDateImportTests
         {
             string[] values = [$"V{row}", "2025-03-05", "A", "Synthetic", "Normal", "1"];
             for (ushort column = 0; column < values.Length; column++) Label(row, column, values[column]);
-            // BIFF2 NUMBER: 三個 attribute bytes 的第二個是 number-format index；14 為日期。
+            // BIFF2 NUMBER：三個 attribute bytes 的第二個是 number-format index，14 代表日期格式。
             // 來源：ExcelDataReader/Core/BinaryFormat/XlsBiffBlankCell.cs 的 Format 與 XlsBiffNumberCell.Value。
             Record(0x0003, data => { data.Write(row); data.Write((ushort)6); data.Write(new byte[] { 0, 14, 0 }); data.Write(row == 1 ? bad : good); });
         }

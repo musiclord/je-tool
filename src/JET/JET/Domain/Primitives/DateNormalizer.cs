@@ -4,7 +4,7 @@ using System.Text.RegularExpressions;
 namespace JET.Domain;
 
 /// <summary>
-/// 日期解析選項。RocYearEnabled 對應案件設定的 rocDateEnabled（預設啟用），作業用案件資料庫記的值。
+/// 日期解析選項。RocYearEnabled 對應案件設定的 rocDateEnabled（預設啟用），實際作業時用案件資料庫記的值。
 /// </summary>
 public sealed record DateParseOptions(bool RocYearEnabled)
 {
@@ -28,7 +28,7 @@ public enum DateProblemKind
 
     /// <summary>
     /// 年份在前但只有三位數，例如民國年選項關閉時的 114/6/11，民國年開啟時不在民國 100 到 199 年的 200/6/11，
-    /// 或後面接時間的 114/6/11 08:30；民國年的寫法不接時間，所以這種值不論民國年選項開或關都算這一種。
+    /// 或後面接時間的 114/6/11 08:30。民國年的寫法不接時間，所以這種值不論民國年選項開或關都算這一種。
     /// </summary>
     YearTooShort,
 
@@ -43,14 +43,15 @@ public enum DateProblemKind
 public readonly record struct DateProblem(DateProblemKind Kind, int MarkStart, int MarkLength);
 
 /// <summary>
-/// 日期字串正規化的唯一實作。純函式、provider 無關；輸出一律 "yyyy-MM-dd"。
-/// 判定順序固定：補零成四位數的民國年（開關）→ ISO → 顯式西元（yyyy-M-d、yyyy/M/d、yyyy.M.d、yyyyMMdd，年份 0001 到 9999）→
-/// 民國年（開關，1xx-M-D、1xx/M/D、1xx.M.D、1xxMMdd）→ 純數字一律拒絕 → 短年份三段式與年份在後的寫法一律拒絕 →
-/// 寬鬆 fallback（帶時間、年月日、英文月份等寫法；年份 1900 到 2100 的 sanity guard，且原文要寫出四位數年份與日；
-/// 帶時差或 Z 的日期時間取文字裡寫的那一天，不換成電腦的時間）。
-/// 純數字不當成 Excel 序列值：日期型儲存格由讀取器依儲存格格式換成 ISO，
-/// 走到這裡的數字是沒套日期格式的儲存格或文字檔裡的數字，分不出是年份還是序列值，一律視為無法辨識。
-/// 前端 filter-values.js 的日期清單鏡像同一套規則；兩邊共用 tests/JET.Tests/Fixtures/date-normalization.json 的固定答案。
+/// 日期字串正規化的唯一實作。這是純函式，不依賴特定資料庫，輸出一律是 "yyyy-MM-dd"。
+/// 判定順序固定：先看補零成四位數的民國年，再看 ISO 格式，接著看明確寫出四位數西元年的
+/// yyyy-M-d、yyyy/M/d、yyyy.M.d、yyyyMMdd（年份 0001 到 9999），然後看三位數民國年 1xx-M-D、1xx/M/D、1xx.M.D、1xxMMdd。
+/// 兩種民國年的寫法都要開啟民國年選項才會判定。之後純數字、短年份三段式與年份在後的寫法一律拒絕。
+/// 最後才用寬鬆解析讀帶時間、年月日或英文月份等寫法，年份要在 1900 到 2100 之間，原文也要寫出四位數年份與日。
+/// 帶時差或 Z 的日期時間直接取文字裡寫的那一天，結果不會隨電腦的時區改變。
+/// 純數字不當成 Excel 序列值。日期型儲存格已由讀取器依儲存格格式換成 ISO，
+/// 走到這裡的數字是沒套日期格式的儲存格或文字檔裡的數字，分不出是年份還是序列值，所以一律視為無法辨識。
+/// 前端 filter-values.js 的日期清單照同一套規則，兩邊共用 date-normalization.json 的固定答案。
 /// </summary>
 public static partial class DateNormalizer
 {
@@ -59,7 +60,7 @@ public static partial class DateNormalizer
     [GeneratedRegex(@"^[0-9]{4}-[0-9]{2}-[0-9]{2}$")]
     private static partial Regex IsoPattern();
 
-    // 年份在前的四位數年份，月日用 -、/ 或 . 分隔，三種符號可以混用；年份照寫出來的讀，不限 1900 到 2100 年。
+    // 年份在前的四位數年份，月日用 -、/ 或 . 分隔，三種符號可以混用。年份照寫出來的數字讀，不限 1900 到 2100 年。
     [GeneratedRegex(@"^([0-9]{4})[-/.]([0-9]{1,2})[-/.]([0-9]{1,2})$")]
     private static partial Regex ExplicitWesternPattern();
 
@@ -80,12 +81,12 @@ public static partial class DateNormalizer
     [GeneratedRegex(@"^[0-9]{1,3}[-/.][0-9]{1,2}[-/.][0-9]{1,2}$")]
     private static partial Regex AmbiguousShortYearPattern();
 
-    // 日期旁邊即使帶時間或星期文字，也不能交給 fallback 猜月日順序。
-    // 數字邊界避免從 2025/01/02 的年份中間開始配對。
+    // 日期旁邊即使帶時間或星期文字，也不能交給寬鬆解析去猜月日順序。
+    // 前後的數字邊界是為了避免從 2025/01/02 的年份中間開始配對。
     [GeneratedRegex(@"(?<![0-9])[0-9]{1,2}\s*[-/.]\s*[0-9]{1,2}\s*[-/.]\s*[0-9]{1,4}(?![0-9])")]
     private static partial Regex NumericYearLastPattern();
 
-    // 原文裡寫出來的數字；和冒號相鄰的是時間，不算日期的一部分。
+    // 找出原文裡寫出來的數字。和冒號相鄰的數字是時間，所以排除在日期之外。
     [GeneratedRegex(@"(?<![0-9:])[0-9]+(?![0-9:])")]
     private static partial Regex DatePartNumberPattern();
 
@@ -94,7 +95,7 @@ public static partial class DateNormalizer
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex MonthNamePattern();
 
-    /// <summary>空白視為「無日期」（合法，isoDate = null）；非空但無法判定 → false。</summary>
+    /// <summary>空白視為沒有日期，回傳 true，isoDate 是 null。不是空白但無法判定時回傳 false。</summary>
     public static bool TryNormalize(string? raw, DateParseOptions options, out string? isoDate)
     {
         isoDate = null;
@@ -106,9 +107,9 @@ public static partial class DateNormalizer
 
         var text = raw.Trim();
 
-        // 0. 補零的民國年（開關）：有些系統把民國年補成四位數，0114 是民國 114 年。要排在西元的判定前面，
-        // 否則 0114/06/11 會被當成西元 114 年存進資料庫。只認 0100 到 0199，和三位數民國年的範圍相同；
-        // 其他 0 開頭的年份照寫出來的年份處理。月日不合法時直接視為無法辨識，不再往下猜。
+        // 0. 補零的民國年，要開啟民國年選項：有些系統把民國年補成四位數，0114 是民國 114 年。這一步要排在西元的判定前面，
+        // 否則 0114/06/11 會被當成西元 114 年存進資料庫。只認 0100 到 0199，和三位數民國年的範圍相同，
+        // 其他 0 開頭的年份照寫出來的年份處理。月日不合法時直接視為無法辨識，不再交給後面的判定。
         if (options.RocYearEnabled)
         {
             var rocPadded = RocPaddedSeparatedPattern().Match(text);
@@ -127,7 +128,7 @@ public static partial class DateNormalizer
             }
         }
 
-        // 1. ISO 直通
+        // 1. ISO 格式直接採用
         if (IsoPattern().IsMatch(text)
             && DateTime.TryParseExact(text, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _))
         {
@@ -135,7 +136,7 @@ public static partial class DateNormalizer
             return true;
         }
 
-        // 2. 顯式西元：yyyy-M-d、yyyy/M/d、yyyy.M.d
+        // 2. 明確寫出四位數的西元年：yyyy-M-d、yyyy/M/d、yyyy.M.d
         var western = ExplicitWesternPattern().Match(text);
         if (western.Success)
         {
@@ -146,7 +147,7 @@ public static partial class DateNormalizer
                 out isoDate);
         }
 
-        // 2. 顯式西元：8 位數 yyyyMMdd
+        // 2. 明確寫出四位數的西元年：8 位數的 yyyyMMdd
         if (text.Length == 8
             && DateTime.TryParseExact(text, "yyyyMMdd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var compact))
         {
@@ -154,7 +155,7 @@ public static partial class DateNormalizer
             return true;
         }
 
-        // 3. 民國年（開關關閉時，7 位數 1140611 落到下面的純數字而拒絕）
+        // 3. 民國年。民國年選項關閉時，7 位數的 1140611 會落到下面的純數字判定而被拒絕。
         if (options.RocYearEnabled)
         {
             var rocSeparated = RocSeparatedPattern().Match(text);
@@ -180,23 +181,23 @@ public static partial class DateNormalizer
 
         // 4. 純數字一律拒絕：把 1 到 2,958,465 的數字當 Excel 序列值換算的話，
         // 2025 會變成 1905-07-17、2025.12 也是 1905 年。沒套日期格式的數字儲存格與文字檔裡的數字，
-        // 都在確認配對時列為無法辨識的日期，不當成日期使用。
+        // 在確認配對時都列為無法辨識的日期，不會換算成某一天。
         // 帶千分位的數字與逗號不在三位一組位置的數字（「12,31」「1,2024」）同樣在這裡拒絕，
-        // 不能交給下面的寬鬆解析讀成今年的月日或某年的 1 月 1 日。讀取器對換算不出日期的日期型儲存格
-        // 交給投影的序列文字（例如 -5.0）也在這裡拒絕。前端 filter-values.js 的日期清單照同一規則。
+        // 以免下面的寬鬆解析把它們讀成今年的月日或某年的 1 月 1 日。日期型儲存格換算不出日期時，
+        // 讀取器交給投影的序列文字（例如 -5.0）也在這裡拒絕。前端 filter-values.js 的日期清單照同一套規則。
         if (decimal.TryParse(text, NumberStyles.Number, CultureInfo.InvariantCulture, out _))
         {
             return false;
         }
 
-        // 兩位數年等短年份三段式（11/05/06、11-05-06）無法分辨民國/西元/日月序，一律拒絕。
-        // 民國年關閉時，3 位數年三段式（114/6/11、114-6-11）也落入此處被拒絕，而非被吞成西元 0114。
+        // 兩位數年份這類短年份三段式（11/05/06、11-05-06）分不出是民國還是西元，也分不出日月順序，所以一律拒絕。
+        // 民國年選項關閉時，三位數年份的三段式（114/6/11、114-6-11）也在這裡拒絕，不會被當成西元 0114 年。
         if (AmbiguousShortYearPattern().IsMatch(text) || NumericYearLastPattern().IsMatch(text))
         {
             return false;
         }
 
-        // 5. 寬鬆 fallback + 年份 sanity guard
+        // 5. 寬鬆解析，並檢查年份在 1900 到 2100 年之間
         if (TryReadLoose(text, out var parsed) && parsed.Year is >= 1900 and <= 2100)
         {
             isoDate = parsed.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
@@ -206,8 +207,8 @@ public static partial class DateNormalizer
         return false;
     }
 
-    // 寬鬆解析讀出的日期，年份範圍由呼叫端判斷；TryNormalize 與 DescribeUnrecognized 共用，兩邊的判斷才不會分歧。
-    // 帶時差或 Z 的日期時間取文字裡寫的那一天，不換成這台電腦的時間，結果才不會隨電腦的時區改變；
+    // 用寬鬆解析讀出日期，年份範圍由呼叫端判斷。TryNormalize 與 DescribeUnrecognized 共用這個方法，兩邊的判斷才不會分歧。
+    // 帶時差或 Z 的日期時間取文字裡寫的那一天，不換成這台電腦的時間，結果才不會隨電腦的時區改變。
     // 沒寫時差的值當成 UTC，同樣不受電腦時區影響。原文還要寫出四位數年份與日。
     private static bool TryReadLoose(string text, out DateTime parsed)
     {
@@ -224,7 +225,7 @@ public static partial class DateNormalizer
 
     // 寬鬆解析會自行補上缺少的部分：沒寫年份補成執行當年，沒寫日補成 1 日，一兩位數也會被讀成年份。
     // 這些都視為無法辨識的日期，所以解析出的年份要是原文另寫的四位數，
-    // 日也要是原文另寫的數字；月份用數字寫時，日不能和月份共用同一個數字。
+    // 日也要是原文另寫的數字。月份用數字寫時，日不能和月份共用同一個數字。
     private static bool WritesYearAndDay(string text, DateTime parsed)
     {
         var numbers = new List<string>();
@@ -258,11 +259,11 @@ public static partial class DateNormalizer
             number.Length <= 2 && int.Parse(number, CultureInfo.InvariantCulture) == value;
     }
 
-    // 只給 .xls 讀取器檢查 ExcelDataReader 換好的日期：1900 年以後的日期直接交出 yyyy-MM-dd，最晚到 9999-12-31。
-    // 更早的日期由呼叫端處理，1899-12-31 存成 Excel 顯示的 1900-01-00，其他交出序列值的文字。
+    // 只給 .xls 讀取器檢查 ExcelDataReader 換好的日期。1900 年以後的日期直接交出 yyyy-MM-dd，最晚到 9999-12-31。
+    // 更早的日期由呼叫端處理：1899-12-31 存成 Excel 顯示的 1900-01-00，其他日期交出序列值的文字。
     internal static bool IsReadableExcelDate(DateTime date) => date.Year >= 1900;
 
-    // 讀取器對換算不出日期的日期型儲存格交給投影的文字，例如負的序列值。小數點保留數值身分，避免七位數的序列值被讀成民國年月日文字；
+    // 日期型儲存格換算不出日期時，讀取器交給投影的文字，例如負的序列值。保留小數點讓它仍看得出是數值，避免七位數的序列值被讀成民國年月日。
     // TryNormalize 把它當成純數字，確認配對時這個值列為無法辨識的日期。
     internal static string ExcelSerialText(double serial) => serial.ToString("0.0################", CultureInfo.InvariantCulture);
 
@@ -272,7 +273,7 @@ public static partial class DateNormalizer
 
     /// <summary>
     /// 寫出的活頁簿都用 1900 日期系統，日期換成的序列值從這一天起才和 Excel 顯示的日期一致：Excel 把 1900 年當成閏年，
-    /// 更早的日期會差一天，1900 年以前的日期 Excel 沒有序列值。更早的日期在底稿寫成文字，不寫成日期儲存格。
+    /// 更早的日期會差一天，1900 年以前的日期在 Excel 也沒有序列值，所以早於這一天的日期在底稿寫成文字儲存格。
     /// 寫底稿與確認配對後的日期提醒都用這一天判斷。
     /// </summary>
     internal static readonly DateOnly FirstExcelFaithfulDate = new(1900, 3, 1);
@@ -291,8 +292,8 @@ public static partial class DateNormalizer
     [GeneratedRegex(@"^([0-9]{5,})[-/.][0-9]{1,2}[-/.][0-9]{1,2}" + TimeSuffix + "$")]
     private static partial Regex LongYearFirstPattern();
 
-    // 以下三個樣式只給 DescribeUnrecognized 找出哪一段有問題。四位數與三位數年份在前的寫法後面可以接時間，
-    // 帶時間的值由寬鬆解析讀，日期那一段寫錯時一樣標出月或日，年份只有三位數時一樣標出年份。
+    // 以下三個樣式只給 DescribeUnrecognized 找出哪一段有問題。四位數與三位數年份在前的寫法後面可以接時間。
+    // 帶時間的值雖然由寬鬆解析讀，日期那一段寫錯時一樣標出月或日，年份只有三位數時也一樣標出年份。
     [GeneratedRegex(@"^([0-9]{4})[-/.]([0-9]{1,2})[-/.]([0-9]{1,2})" + TimeSuffix + "$")]
     private static partial Regex FourDigitYearFirstPattern();
 
@@ -304,10 +305,12 @@ public static partial class DateNormalizer
 
     /// <summary>
     /// 無法辨識的日期哪裡有問題，給畫面標示用：問題的種類，以及要標出的那一段在去掉頭尾空白的原文裡的位置。
-    /// 只在 <see cref="TryNormalize"/> 回 false 之後呼叫，<paramref name="options"/> 要和讀日期時相同。判斷的順序和讀日期相同：
-    /// 年份寫成五位數以上、後面用 -、/ 或 . 寫月日時標出年份，不猜是哪一年；讀得出年月日三段、但那一天在那一年的日曆上不存在時，
-    /// 標出月或日，年份是 0 時標出年份；年份在前卻只有三位數時標出年份；寬鬆解析讀得出日期、年份卻不在 1900 到 2100 年時標出年份；
-    /// 其他情形標出整個值。
+    /// 只在 <see cref="TryNormalize"/> 回 false 之後呼叫，<paramref name="options"/> 要和讀日期時相同。判斷的順序和讀日期相同，依序是：
+    ///   年份寫成五位數以上、後面用 -、/ 或 . 寫月日時，標出年份，不去猜是哪一年。
+    ///   讀得出年月日三段、但那一天在那一年的日曆上不存在時，標出月或日。年份是 0 時改標出年份。
+    ///   年份在前卻只有三位數時，標出年份。
+    ///   寬鬆解析讀得出日期、年份卻不在 1900 到 2100 年時，標出年份。
+    ///   其他情形標出整個值。
     /// </summary>
     internal static DateProblem DescribeUnrecognized(string raw, DateParseOptions options)
     {
@@ -355,7 +358,7 @@ public static partial class DateNormalizer
             return new DateProblem(DateProblemKind.AmbiguousOrder, 0, text.Length);
         }
 
-        // 寬鬆解析讀得出日期卻沒有收，就是年份不在 1900 到 2100 年之間。標出原文裡寫的四位數年份，找不到時標整個值。
+        // 寬鬆解析讀得出日期卻沒有採用，表示年份不在 1900 到 2100 年之間。標出原文裡寫的四位數年份，找不到時標整個值。
         if (TryReadLoose(text, out var loose))
         {
             var year = loose.Year.ToString("D4", CultureInfo.InvariantCulture);
@@ -368,8 +371,8 @@ public static partial class DateNormalizer
         return new DateProblem(DateProblemKind.NotDate, 0, text.Length);
     }
 
-    // 年月日三段讀得出來時，用那一年實際的天數查那一天存不存在；不存在時交出要標的那一段，存在或樣式不符時交出 null。
-    // 年份是 0 時標出年份，只看有分隔符號的寫法；沒有分隔符號的一串數字照純數字處理。
+    // 年月日三段讀得出來時，用那一年實際的天數查那一天存不存在。不存在時交出要標的那一段，存在或樣式不符時交出 null。
+    // 年份是 0 時標出年份，但只限有分隔符號的寫法，沒有分隔符號的一串數字照純數字處理。
     private static DateProblem? MissingCalendarPart(Match parts, int yearOffset, bool separated)
     {
         if (!parts.Success)

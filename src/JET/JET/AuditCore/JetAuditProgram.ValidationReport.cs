@@ -1,9 +1,9 @@
 namespace JET.AuditCore;
 
 /// <summary>
-/// 規劃驗證報告時的輸入。各項筆數取自已確認仍然有效的那一次資料驗證結果；
-/// 不帶 action 的 JSON、GL 與 TB 的資料列，也不帶 OpenXML 版面。
-/// <see cref="ApprovalDateNotInPeriodCount"/> 為 null 表示驗證時傳票核准日不可用，沒有明細可讀。
+/// 規劃驗證報告時的輸入。各項筆數取自已確認仍然有效的那一次資料驗證結果。
+/// 這份輸入不包含 action 的 JSON、GL 與 TB 的資料列，也不包含 OpenXML 版面。
+/// <see cref="ApprovalDateNotInPeriodCount"/> 為 null 表示驗證時傳票核准日不可用，所以沒有明細可讀。
 /// </summary>
 internal sealed record ValidationReportRequest(
     string ProjectId,
@@ -16,8 +16,8 @@ internal sealed record ValidationReportRequest(
     long? ApprovalDateNotInPeriodCount);
 
 /// <summary>
-/// 驗證報告裡有哪幾類明細，不綁特定資料庫。舊版格式的工作表名稱、欄位與寫入位置仍由 Infrastructure 的寫出程式決定；
-/// AuditCore 只判定每類明細要不要讀、要不要寫。
+/// 驗證報告裡有哪幾類明細，和使用哪種資料庫無關。照舊版格式的工作表名稱、欄位與寫入位置由 Infrastructure 的寫出程式決定，
+/// AuditCore 只決定每類明細要不要讀、要不要寫。
 /// </summary>
 internal enum ValidationReportDetailKind
 {
@@ -30,8 +30,8 @@ internal enum ValidationReportDetailKind
 }
 
 /// <summary>
-/// <see cref="Omit"/> 表示零筆而不建表；<see cref="Emit"/> 表示可讀取並輸出；
-/// <see cref="SummaryOnly"/> 表示只保留摘要上的筆數，寫 Excel 時不得讀明細。
+/// <see cref="Omit"/> 表示零筆，所以不建立明細表。<see cref="Emit"/> 表示可以讀取明細並寫出。
+/// <see cref="SummaryOnly"/> 表示只保留摘要上的筆數，寫 Excel 時不能讀明細。
 /// </summary>
 internal enum ValidationReportDetailDisposition
 {
@@ -53,13 +53,13 @@ internal sealed record ValidationReportDetailPlan(
 }
 
 /// <summary>
-/// 規劃驗證報告時 Infrastructure 查回的數字：借貸不平的傳票接回本期 GL 之後的明細列數。
-/// 它不是不平傳票的張數，也不屬於對外的資料驗證結果。
+/// 規劃驗證報告時 Infrastructure 查回的數字，也就是借貸不平的傳票接回本期 GL 之後的明細列數。
+/// 這個數字算的是列數而不是不平傳票的張數，也不會放進對外的資料驗證結果。
 /// </summary>
 internal sealed record ValidationReportPlanningFacts(long UnbalancedDetailRowCount);
 
 /// <summary>
-/// 驗證報告的計畫，只留在記憶體裡。Plan 先記下輸入；
+/// 驗證報告的計畫，只留在記憶體裡。Plan 先記下輸入，
 /// Finalize 才依資料庫查回的明細列數，照固定順序定出每類明細要怎麼寫。
 /// </summary>
 internal sealed record ValidationReportPlan(
@@ -80,8 +80,8 @@ internal sealed record ValidationReportPlan(
 }
 
 /// <summary>
-/// 規劃驗證報告時查列數的介面，由 Infrastructure 實作。實作只用參數化的集合式 SQL 算明細列數；
-/// 分頁讀明細、取回來源檔原始列與 OpenXML 都不在這個介面。
+/// 規劃驗證報告時查列數的介面，由 Infrastructure 實作。實作只用參數化的集合式 SQL 算明細列數，
+/// 分頁讀取明細、取回來源檔原始列與 OpenXML 都不由這個介面負責。
 /// </summary>
 internal interface IValidationReportPlanningFactsPort
 {
@@ -99,7 +99,7 @@ public static partial class JetAuditProgram
         Array.AsReadOnly(Array.Empty<ValidationReportDetailPlan>());
 
     /// <summary>
-    /// 記下已保存的資料驗證筆數；這一步不查資料庫，也不重算資料驗證結果。
+    /// 記下已保存的資料驗證筆數。這一步不查詢資料庫，也不重新計算資料驗證結果。
     /// </summary>
     internal static ValidationReportPlan Plan(ValidationReportRequest request)
     {
@@ -145,7 +145,7 @@ public static partial class JetAuditProgram
             InclusiveDetail(ValidationReportDetailKind.BlankAccountNumber, request.BlankAccountNumberCount),
             InclusiveDetail(ValidationReportDetailKind.BlankVoucherNumber, request.BlankVoucherNumberCount),
             InclusiveDetail(ValidationReportDetailKind.BlankDescription, request.BlankDescriptionCount),
-            // 傳票核准日不可用時沒有檢查，不讀明細；摘要的 N/A 由寫出器依同一個結果寫。
+            // 傳票核准日不可用時沒有做這項檢查，所以不讀明細。摘要上的 N/A 由寫出程式依同一個結果寫入。
             InclusiveDetail(
                 ValidationReportDetailKind.ApprovalDateNotInPeriod,
                 request.ApprovalDateNotInPeriodCount ?? 0L),

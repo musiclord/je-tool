@@ -108,7 +108,7 @@ public sealed class WorkingPaperExportReportContentTests
         Assert.True(workbook.TryGetWorksheet(WorkingPaperSheetCatalog.PostClosingEntries, out _));
     }
 
-    // 底稿的週末表照案件設定的每週休息日寫 Y，不固定寫星期六、星期日。
+    // 底稿的週末表依案件設定的每週休息日寫 Y，這裡把休息日設成星期五與星期日來確認。
     // Step 3 的 B7、B9 寫舊版原文，JET 寫的查核期間與排除範圍另起一行接在後面。
     [Fact]
     public async Task Export_WeekendTableFollowsProjectNonWorkingDays_AndHighRiskSummaryWritesLegacyScopeText()

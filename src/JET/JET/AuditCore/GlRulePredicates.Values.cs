@@ -5,10 +5,10 @@ namespace JET.AuditCore;
 internal sealed partial class GlRulePredicates
 {
     /// <summary>
-    /// 通用值條件（fieldValue）。欄位空白（文字 NULL 或 TRIM 為空、日期與金額 NULL）預設不列入，除非
-    /// `includeBlank` 為真；其餘比較都在 UPPER(TRIM()) 文字、ISO 日期字串或 scaled 金額上進行，
-    /// 值全部參數綁定。每月幾日用 <see cref="ISqlDialect.DayOfMonth"/>；文字的包含比對接受多個關鍵字（OR 串接），
-    /// 空白、週末、假日、補班日、包含與尾數連續多個 0 都呼叫預篩選規則同一組方法。
+    /// 通用值條件（fieldValue）。欄位空白的分錄預設不列入，只有 `includeBlank` 為真時才列入。文字欄位的空白是指
+    /// NULL 或 TRIM 後為空字串，日期與金額欄位的空白是指 NULL。其餘比較都拿 UPPER(TRIM()) 後的文字、ISO 日期字串或
+    /// scaled 金額來比，值一律用參數綁定。每月幾日用 <see cref="ISqlDialect.DayOfMonth"/> 取得。文字的包含比對可以接受
+    /// 多個關鍵字，用 OR 串接。空白、週末、假日、補班日、包含與尾數連續多個 0 都呼叫預篩選規則用的同一組方法。
     /// </summary>
     public string FieldValue(FilterSqlParameterPlanBuilder parameters, FilterConditionSpec rule,
         FilterConditionContext context, string schemaPrefix)
@@ -29,7 +29,7 @@ internal sealed partial class GlRulePredicates
             rdeFieldParameter = NextParam(parameters, field.FieldId);
             column = $"v.{valueColumn}";
         }
-        // RDE 的整個判定放在同一次相關查詢內；關鍵字再多，也不逐詞重查同一個值。
+        // RDE 欄位的整個判斷放在同一個相關子查詢裡，所以關鍵字再多，同一個值也只查一次。
         string Complete(string predicate, bool missingMatches) => rdeFieldParameter is null ? predicate
             : $"(COALESCE((SELECT CASE WHEN ({predicate}) THEN 1 ELSE 0 END "
               + $"FROM {schemaPrefix}gl_rde_value v WHERE v.entry_id = g.entry_id "
@@ -61,14 +61,14 @@ internal sealed partial class GlRulePredicates
         }
         else if (FieldValueConditions.IsDigitContains(op))
         {
-            // 整數部分包含任一串數字：和整數尾數一樣只看絕對值的整數部分，不接金額比較基準。
+            // 「整數部分包含任一串數字」和整數尾數一樣只看絕對值的整數部分，所以不套用金額比較基準。
             positive = IntegerPartContains(parameters, FieldValueConditions.TailPatterns(rule), context.MoneyScale, originalColumn);
             if (FieldValueConditions.IsNegative(op)) positive = $"NOT ({positive})";
         }
         else if (FieldValueConditions.IsZeroRun(op))
         {
-            // 尾數連續 N 個 0和第四步預篩選規則「分錄金額中有連續 0 的尾數」用同一個 ZeroRun，
-            // 0 的個數由使用者指定，加入時預設是由 GL 算出的個數。結果和子條件組
+            // 尾數連續 N 個 0 與第四步預篩選規則「分錄金額中有連續 0 的尾數」共用同一個 ZeroRun。
+            // 0 的個數由使用者指定，加入條件時預設填入由 GL 算出的個數。結果和子條件組
             // 「整數尾數符合 N 個 0 且金額絕對值大於或等於 1」相同。
             if (!FieldValueConditions.TryParseZeroRun(rule.TypedValue, out var zeros))
                 throw Invalid("field_value_zero_run_invalid");
@@ -77,7 +77,7 @@ internal sealed partial class GlRulePredicates
         }
         else if (FieldValueConditions.IsCalendar(op))
         {
-            // 和第四步的週末、假日規則同一組方法；補班日是同一張假日檔的另一種日期。
+            // 這裡和第四步的週末、假日規則用同一組方法。補班日也記在同一張假日檔裡，只是日期種類不同。
             var weekend = Weekend(column, context.NonWorkingDays);
             var holiday = Holiday(column, schemaPrefix);
             var makeup = MakeupDay(column, schemaPrefix);
@@ -123,19 +123,19 @@ internal sealed partial class GlRulePredicates
         {
             var keywords = FieldValueConditions.ContainsKeywords(rule);
             if (keywords.Count == 0) throw Invalid("field_value_keywords_empty");
-            // 和第四步摘要特定描述同一個比對：逐字、不分大小寫、關鍵字去頭尾空白。
+            // 比對方式和第四步的摘要特定描述相同：關鍵字先去掉頭尾空白，再逐字、不分大小寫比對。
             positive = ContainsAnyKeyword(parameters, originalColumn, keywords);
             if (op == "notContains") positive = $"NOT ({positive})";
         }
         else if (FieldValueConditions.IsAffix(op))
         {
-            // 開頭符合與結尾符合接受多個值，OR 串接；排除時每一個都不能符合。
-            // 只有一個值時 SQL 不多包括號。
+            // 開頭符合與結尾符合可以接受多個值，用 OR 串接；排除時每一個值都不能符合。
+            // 只有一個值時，SQL 不另外加括號。
             var values = FieldValueConditions.AffixValues(rule);
             if (values.Count == 0) throw Invalid("field_value_value_invalid");
             var clauses = values.Select(raw => (string)Normalize(raw)).Distinct(StringComparer.Ordinal).Select(value =>
             {
-                // 跳脫字元、%、_ 與 [ 都先加上跳脫，值裡的這些字元照字面比對。
+                // 值裡的跳脫字元、%、_ 與 [ 都先加上跳脫字元，讓這些字元照字面比對。
                 var escaped = value.Replace("\\", "\\\\", StringComparison.Ordinal)
                     .Replace("%", "\\%", StringComparison.Ordinal).Replace("_", "\\_", StringComparison.Ordinal)
                     .Replace("[", "\\[", StringComparison.Ordinal);
@@ -156,17 +156,17 @@ internal sealed partial class GlRulePredicates
             };
             positive = $"{column} {comparison} {Param(rule.TypedValue)}";
         }
-        // 日期（與其他欄位）空白的分錄不列入，除非使用者勾選「空白也符合」。
-        // 文字欄位的否定比較在畫面上預設勾選，畫面一律送出勾選結果；沒有帶這個值時當成不列入。
+        // 日期和其他欄位空白的分錄不列入，除非使用者勾選「空白也符合」。
+        // 文字欄位的否定比較在畫面上預設勾選，畫面一律會送出勾選結果；沒有帶這個值時當成不列入。
         var includeBlank = rule.IncludeBlank ?? false;
         return Complete($"(CASE WHEN ({blank}) THEN {(includeBlank ? 1 : 0)} WHEN ({positive}) THEN 1 ELSE 0 END = 1)", includeBlank);
     }
 
     /// <summary>
     /// 借貸科目分類（accountSide）：結果只有「屬於」與「不屬於」兩種。科目配對檔裡分類留白的科目，照舊版與
-    /// `AccountMappingContracts` 的整理方式歸到 Others；`Selected` 只看科目的分類，不看 `classification_explicit`。
-    /// 不在配對檔的科目不屬於任何分類。`is` 與 `isNot` 只判斷本列；要限定借方或貸方時另加借貸限定條件。
-    /// 值全部參數綁定。
+    /// `AccountMappingContracts` 的整理方式歸到 Others。`Selected` 只看科目的分類，不看 `classification_explicit`。
+    /// 不在配對檔的科目不屬於任何分類。`is` 與 `isNot` 只判斷本列，要限定借方或貸方時另外加上借貸限定條件。
+    /// 值一律用參數綁定。
     /// </summary>
     public string AccountSide(FilterSqlParameterPlanBuilder parameters, FilterConditionSpec rule,
         FilterConditionContext context, string schemaPrefix)

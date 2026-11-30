@@ -8,7 +8,7 @@ namespace JET.Infrastructure;
 
 /// <summary>
 /// project_setting 這一列的讀寫語句。建案、改期末財報準備日與改每週休息日都在呼叫端自己的交易裡執行，
-/// 所以這裡只收連線與交易，不自己開交易。建案後不能改的欄位由資料表的觸發器擋下修改，
+/// 所以這裡只接收呼叫端的連線與交易，不另外開交易。建案後不能改的欄位由資料表的觸發器擋下修改，
 /// 這裡的更新語句也只列出可以改的欄位：SQLite 的 UPDATE OF 觸發器只看 SET 列了哪些欄位，不看值有沒有變。
 /// </summary>
 internal static class LocalProjectSettingSql

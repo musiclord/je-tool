@@ -6,8 +6,8 @@ using Xunit;
 namespace JET.Tests.Infrastructure;
 
 /// <summary>
-/// 案件資料庫的 project_setting 只有一列：建案時和資料表在同一個交易裡寫入；建案後不能改的欄位與刪除整列由觸發器擋下，
-/// 期末財報準備日與每週休息日可以改。沒有這一列或記的值不合法時，讀取回資料庫損壞，不從設定檔補造。
+/// 案件資料庫的 project_setting 只有一列，建案時和資料表在同一個交易裡寫入。建案後不能改的欄位與刪除整列由觸發器擋下，
+/// 期末財報準備日與每週休息日可以改。沒有這一列或記的值不合法時，讀取會回報資料庫損壞，不會改用設定檔的值補上。
 /// </summary>
 public sealed class ProjectSettingTableTests
 {

@@ -17,7 +17,7 @@ internal static class TestProjectRepositories
     }
 
     /// <summary>
-    /// 用同一批替身組出只有 SQLite 一組的 catalog；適合不在意資料庫種類的 handler 測試。
+    /// 用同一批替身組出只有 SQLite 一組的 catalog，適合不在意資料庫種類的 handler 測試。
     /// </summary>
     public static ProjectRepositoryCatalog CatalogWithSameObjects(ProjectRepositories template) =>
         new(template with { Provider = ProjectDocument.DefaultDatabaseProvider });

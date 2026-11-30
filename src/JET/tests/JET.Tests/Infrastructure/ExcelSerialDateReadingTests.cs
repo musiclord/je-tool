@@ -12,8 +12,8 @@ namespace JET.Tests.Infrastructure;
 
 /// <summary>
 /// Excel 日期型儲存格的序列值要讀成 Excel 顯示的日期。Excel 的 1900 日期系統把 1900 年當成閏年：
-/// 序列值 1 顯示 1900-01-01，59 顯示 1900-02-28，60 顯示日曆上沒有的 1900-02-29，61 起才和一般的日期換算一致；
-/// 序列值 0 顯示 1900 年 1 月 0 日。.xlsx 與 .xls 讀出來的要一樣；.xls 由 ExcelDataReader 換算，
+/// 序列值 1 顯示 1900-01-01，59 顯示 1900-02-28，60 顯示日曆上沒有的 1900-02-29，61 起才和一般的日期換算一致。
+/// 序列值 0 顯示 1900 年 1 月 0 日。.xlsx 與 .xls 讀出來的要一樣，但 .xls 由 ExcelDataReader 換算，
 /// 套件換不對的幾個值在測試裡另外寫出預期，並寫明原因。
 /// </summary>
 public sealed class ExcelSerialDateReadingTests
@@ -30,15 +30,15 @@ public sealed class ExcelSerialDateReadingTests
         (60, "1900-02-29"),
         (61, "1900-03-01"),
         (45292, "2024-01-01"),
-        // 45657 連加十次 0.1 得到的值，離隔天不到半毫秒；Excel 與 DateTime.FromOADate 都先四捨五入到毫秒，算成隔天。
+        // 45657 連加十次 0.1 得到的值離隔天不到半毫秒，Excel 與 DateTime.FromOADate 都會先四捨五入到毫秒，所以算成隔天。
         (45657.999999999985, "2025-01-01"),
         (2958465, "9999-12-31"),
         (-5, "-5.0"),
         (2958466, "2958466.0"),
     ];
 
-    // 1904 日期系統的序列值 0 是 1904-01-01，沒有 1900 年閏年的問題。負數往前數到 1900-01-01 為止；
-    // 更早的日期與晚於 9999-12-31 的值換不出日期，.xlsx 的讀取器交出加 1,462 後的序列值文字。
+    // 1904 日期系統的序列值 0 是 1904-01-01，沒有 1900 年閏年的問題。負數往前數到 1900-01-01 為止，
+    // 更早的日期與晚於 9999-12-31 的值換不出日期，.xlsx 的讀取器會交出加 1,462 後的序列值文字。
     private static readonly (double Serial, string Shown)[] Dates1904 =
     [
         (-1461, "1.0"),
@@ -64,14 +64,14 @@ public sealed class ExcelSerialDateReadingTests
         var cases = date1904 ? Dates1904 : Dates1900;
         if (format == "xls" && !date1904)
         {
-            // .xls 由 ExcelDataReader 換成日期，它把序列值 60 換成和 59 同一天的 1900-02-28，讀取器分不出來；這是套件的限制。
+            // .xls 由 ExcelDataReader 換成日期，它把序列值 60 換成和 59 同一天的 1900-02-28，讀取器分不出來，這是套件的限制。
             cases = cases.Select(item => item.Serial == 60 ? (item.Serial, "1900-02-28") : item).ToArray();
         }
 
         if (format == "xls" && date1904)
         {
-            // ExcelDataReader 換算 1904 日期系統時先加 1,462，序列值 -1461 以上、-1460 未滿換出 1899-12-31；
-            // 套件不公開日期系統，讀取器照 1900 日期系統的序列值 0 存成 1900-01-00。換不出日期時，套件交回原本的序列值。
+            // ExcelDataReader 換算 1904 日期系統時先加 1,462，序列值 -1461 以上、-1460 未滿會換出 1899-12-31。
+            // 套件不公開日期系統，所以讀取器照 1900 日期系統的序列值 0 存成 1900-01-00。換不出日期時，套件交回原本的序列值。
             // 這兩點和 .xlsx 不同，是套件的限制。
             cases = cases.Select(item => item.Serial switch
             {
@@ -98,9 +98,9 @@ public sealed class ExcelSerialDateReadingTests
         finally { File.Delete(path); }
     }
 
-    // 日曆上沒有的 1900-02-29 與 1900-01-00 列在確認配對後的日期提醒，標出日，原因是日曆上沒有這一天；
-    // 序列值 1 的 1900-01-01 早於 1900-03-01，底稿寫成文字，另列一則底稿寫成文字，標出整個值；
-    // 序列值 45292 的 2024-01-01 是一般的日期，不列。
+    // 日曆上沒有的 1900-02-29 與 1900-01-00 會列在確認配對後的日期提醒，標出日的部分，原因是日曆上沒有這一天。
+    // 序列值 1 的 1900-01-01 早於 1900-03-01，在底稿會寫成文字，所以另外列在 textInWorkingPaper 那一則提醒，標出整個值。
+    // 序列值 45292 對應的 2024-01-01 是一般的日期，所以不會列進提醒。
     [Theory]
     [InlineData("xlsx")]
     [InlineData("xls")]
@@ -119,8 +119,8 @@ public sealed class ExcelSerialDateReadingTests
             var committed = JsonSerializer.SerializeToElement(await host.DispatchAsync("mapping.commit.gl",
                 JsonSerializer.Serialize(new { mapping, amountMode = "signed" })));
 
-            // .xls 的序列值 60 由 ExcelDataReader 換成 1900-02-28，是讀得成的日期，不列為日曆上沒有這一天，
-            // 和 1900-01-01 一起列在底稿寫成文字那一則；這是套件的限制。
+            // .xls 的序列值 60 由 ExcelDataReader 換成 1900-02-28，是讀得出來的日期，所以不會列為日曆上沒有這一天，
+            // 而是和 1900-01-01 一起列在 textInWorkingPaper 那一則。這是套件的限制。
             string[] expected = format == "xls"
                 ? ["1900-01-00|noSuchDate|8|2|3"]
                 : ["1900-02-29|noSuchDate|8|2|2", "1900-01-00|noSuchDate|8|2|3"];
@@ -156,8 +156,8 @@ public sealed class ExcelSerialDateReadingTests
         finally { File.Delete(path); }
     }
 
-    // 內建格式 32 在繁體中文版 Excel 顯示「13時30分」這類只有時間的寫法，JET 一樣當成日期格式讀。
-    // 只有時間、沒有日期部分的值不換成日期，交出序列值的文字，不同的時間仍分得出來；帶日期的值只取日期。
+    // 內建格式 32 在繁體中文版 Excel 顯示成「13時30分」這類只有時間的寫法，JET 一樣把它當成日期格式讀取。
+    // 只有時間、沒有日期部分的值不換成日期，而是交出序列值的文字，所以不同的時間仍然分得出來。帶日期的值只取日期。
     [Fact]
     public async Task TraditionalChineseTimeFormat_TimeOnlyValueIsKeptAsSerialText()
     {

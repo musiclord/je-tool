@@ -3,14 +3,14 @@ using System.Text.RegularExpressions;
 namespace JET.Domain;
 
 /// <summary>
-/// 案件名稱 / projectId 的字元規則。projectId 即案件名稱、即資料夾名(見 JetProjectFolder),
-/// 故本規則同時是 path-traversal 守衛:白名單預設拒絕,排除 . / \ : * ? " &lt; &gt; | 等。
+/// 案件名稱（projectId）的字元規則。projectId 就是案件名稱，也是資料夾名稱（見 JetProjectFolder），
+/// 所以這組規則同時負責防止路徑穿越：只允許白名單裡的字元，其餘一律拒絕，. / \ : * ? " &lt; &gt; | 等字元都會被擋下。
 /// </summary>
 public static partial class ProjectNameRules
 {
     public const int MaxLength = 100;
 
-    // 允許:Unicode 文字/數字、空白、_ - 半形與全形括號。其餘(含 . / \ : * ? " < > |)一律拒絕。
+    // 只允許 Unicode 文字、數字、空白、底線、連字號以及半形與全形括號；其餘字元（含 . / \ : * ? " < > |）一律拒絕。
     [GeneratedRegex(@"^[\p{L}\p{N} _\-()（）]+$")]
     private static partial Regex AllowedPattern();
 
@@ -23,7 +23,7 @@ public static partial class ProjectNameRules
 
     public static bool IsValid(string? name) => Validate(name) is null;
 
-    /// <summary>合法回 null;否則回中文錯誤理由(供 project.create 提示使用者)。</summary>
+    /// <summary>名稱合法時回傳 null；不合法時回傳中文錯誤說明，供 project.create 提示使用者。</summary>
     public static string? Validate(string? name)
     {
         if (string.IsNullOrWhiteSpace(name))

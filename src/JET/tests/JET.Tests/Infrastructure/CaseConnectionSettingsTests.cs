@@ -7,11 +7,11 @@ using Xunit;
 namespace JET.Tests.Infrastructure;
 
 /// <summary>
-/// 匯入與確認 GL 配對時投影用的連線設定，只留在那一條連線上。
-/// 案件連線進連線池，SQLite 的連線設定跟著連線走，放回連線池時不會重設；
+/// 匯入資料與確認 GL 配對時的投影各自有專用的連線設定，這些設定只能留在當次用的那一條連線上。
+/// 案件連線會放進連線池，SQLite 的連線設定跟著連線走，放回連線池時不會重設。
 /// 設定要是留給下一個拿到同一條連線的動作，那個動作的記憶體用量與寫入磁碟的時機，就取決於剛好拿到哪一條連線。
-/// 連線池先給最近放回的那條連線，所以每個測試都在動作結束後立刻開一條案件連線，讀回設定，
-/// 和一般案件連線應有的設定比對：SQLite 給新連線的設定，只有快取換成一般案件連線每次開啟時設的 256 MiB。
+/// 連線池會先給最近放回的那條連線，所以每個測試都在動作結束後立刻開一條案件連線，讀回設定，
+/// 和一般案件連線應有的設定比對。應有的設定就是 SQLite 給新連線的設定，只有快取換成一般案件連線每次開啟時設的 256 MiB。
 /// </summary>
 public sealed class CaseConnectionSettingsTests
 {
@@ -91,7 +91,7 @@ public sealed class CaseConnectionSettingsTests
 
         await using var connection = await database.OpenGlProjectionConnectionAsync(projectId, CancellationToken.None);
 
-        // temp_store=FILE 是 1；快取 16 MiB 寫成 -16384。synchronous 不改，和從沒用過的連線相同。
+        // temp_store=FILE 是 1，快取 16 MiB 寫成 -16384。synchronous 不改，和從沒用過的連線一樣。
         Assert.Equal(fresh with { TempStore = 1, CacheSize = -16384 }, await ReadSettingsAsync(connection));
     }
 
@@ -117,7 +117,7 @@ public sealed class CaseConnectionSettingsTests
             await shrink.ExecuteNonQueryAsync();
         }
 
-        // 連線池先給剛放回、快取被改成約 2 MiB 的那一條；開啟時要重新設回 256 MiB。
+        // 連線池會先給剛放回、快取被改成約 2 MiB 的那一條，開啟時要重新設回 256 MiB。
         Assert.Equal(-262144, (await ReadNextConnectionSettingsAsync(database, projectId)).CacheSize);
     }
 
@@ -128,7 +128,7 @@ public sealed class CaseConnectionSettingsTests
         await CreateProjectAsync(root);
 
         // 上限是整個程序共用一個值：一條不經過 JET、從沒用過的記憶體資料庫連線也讀到 1 GiB。
-        // 只設盡量不超過的上限；會讓配置直接失敗的硬上限維持 0，表示沒有設。
+        // 程式只設盡量不超過的上限，會讓配置直接失敗的硬上限維持 0，也就是沒有設定。
         await using var unrelated = new SqliteConnection("Data Source=:memory:;Pooling=False");
         await unrelated.OpenAsync();
         Assert.Equal(1L << 30, await ReadPragmaAsync(unrelated, "soft_heap_limit"));

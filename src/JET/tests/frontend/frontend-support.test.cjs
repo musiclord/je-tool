@@ -1,6 +1,6 @@
 'use strict';
 // 前端情境測試共用夾具的自我測試。
-// support/frontend-fixtures.cjs 是各情境測試的基礎；這裡確認它的假 DOM 能力與各夾具照設計運作。
+// support/frontend-fixtures.cjs 是各情境測試的基礎，這裡確認它的假 DOM 與各個夾具照設計運作。
 // 夾具壞了，情境測試的通過或失敗都不可信，所以這些測試和情境測試一起執行。
 // 全部使用程式生成的合成資料。
 const { test } = require('node:test');
@@ -20,7 +20,7 @@ test('fake DOM matches unquoted, single-quoted and double-quoted attribute selec
   assert.equal(elapsed.tagName, 'SPAN');
   assert.ok(dom.content.querySelector('[data-bind="busy-elapsed"]') === elapsed, 'quoted and unquoted forms find the same node');
   assert.ok(dom.content.querySelector("[data-kind='note']") === dom.content.querySelector('p'));
-  // 不帶引號的選擇器也要照值比對，不能當成沒有條件而回傳第一個元素；這裡必須找不到。
+  // 不帶引號的選擇器也要照值比對，不能當成沒有條件而回傳第一個元素，所以這裡要找不到。
   assert.equal(dom.content.querySelector('[data-bind=missing]'), null);
   assert.equal(dom.document.querySelector('[data-bind=busy-label]').textContent, '處理中');
   // :not(...) 照規則判斷，「>」只認直接子元素。
@@ -201,7 +201,7 @@ test('data preview fixture runs the real panel: loading on entry and the other-d
   const f = support.dataPreviewFixture();
   assert.equal(f.requests.length, 0, 'nothing loads before a case is open');
   f.enterWorkflow(); await settle();
-  // 所有來源預覽都用 200 筆的有界分頁，首次請求明確送出 offset 0。
+  // 來源預覽一律每頁 200 筆，第一次請求也明確送出 offset 0。
   assert.deepEqual(plain(f.requests.map(request => [request.action, request.payload])), [['queryDataPreview', { dataset: 'pbcGl', limit: 200, offset: 0 }]]);
   assert.equal(f.body().getAttribute('aria-busy'), 'true');
   f.request('queryDataPreview').resolve({ columns: ['Doc'], rows: [['JV-1']], totalCount: 1 }); await settle();
@@ -248,7 +248,7 @@ test('message panel fixture binds the real copy button and falls back to execCom
 
 test('fake DOM elements keep links and computed properties out of what a failure report walks through', () => {
   // 測試失敗時，Node 的報表會逐項展開失敗值的可列舉內容。元件的父子連結、事件監聽與每次讀取都重新計算的屬性
-  // 必須不可列舉，否則失敗值是元件時會沿著整個畫面展開而停不下來；這些屬性照樣能讀寫。
+  // 都要設成不可列舉，否則失敗值是元件時，報表會沿著整個畫面一路展開停不下來。這些屬性照樣能讀寫。
   const dom = treeDom();
   dom.content.innerHTML = '<section class="scenario-set"><div class="rule-row"><select data-rule-bind="field"><option value="a">A</option></select><button type="button">移除</button></div></section>';
   const created = dom.document.createElement('div');
@@ -268,7 +268,7 @@ test('fake DOM elements keep links and computed properties out of what a failure
   assert.equal(row.textContent, '已改', 'computed properties still write and read');
 });
 
-// parentNode 與 removeChild 一律提供，第五步欄位提示（setFieldError 經 input.parentNode）才看得到。
+// 假 DOM 的元素一律提供 parentNode 與 removeChild。第五步的 setFieldError 要經 input.parentNode 找到那一列，才畫得出欄位提示。
 test('fake DOM elements have parentNode and removeChild like the browser, without listing the link', () => {
   const dom = treeDom();
   dom.content.innerHTML = '<div class="form__row"><input name="scenario-name"></div>';
@@ -297,7 +297,7 @@ test('flush waits several settle rounds and noDunderKeys rejects payloads carryi
 });
 
 // app.js 用 typeof 檢查 JetApi 有沒有 onRequestStarted 與 onRequestFinished 再訂閱。假後端沒有提供時要讀到 undefined，
-// 有提供時原樣交出；兩者都不是 action，不能被當成沒有紀錄的 action 包起來。
+// 有提供時原樣交出。兩者都不是 action，不能被當成沒有紀錄的 action 包起來。
 test('the contract wrapper hands back the request tracking members of jet-api.js as they are, not as actions', () => {
   const { contractJetApi } = require('./support/action-contract.cjs');
   const bare = contractJetApi({}, []);
@@ -330,7 +330,7 @@ test('resource guard stops a test process that keeps growing or keeps running, a
   delete env.JET_TEST_MAX_SECONDS;
   const run = (body, limits) => spawnSync(process.execPath, ['-e', 'require(' + JSON.stringify(guardPath) + ');\n' + body],
     { env: { ...env, ...limits }, encoding: 'utf8', timeout: 30000 });
-  // 記憶體：每次配置 32 MB，到 768 MB 停住 3 秒。上限 256 MB 時必須在途中被停掉；合成程序自己有天花板，保護失效也不會失控。
+  // 記憶體：程序每次配置 32 MB，到 768 MB 就停住 3 秒。上限設 256 MB 時，它要在途中被停掉。程序自己會停在 768 MB，就算保護失效也不會失控。
   const growing = run("const keep = []; (function step() { if (keep.length * 32 >= 768) { setTimeout(() => console.log('survived'), 3000); return; }" +
     ' keep.push(Buffer.alloc(32 * 1024 * 1024, 1)); setImmediate(step); })();', { JET_TEST_MAX_RSS_MB: '256' });
   assert.notEqual(growing.status, 0);
@@ -341,12 +341,12 @@ test('resource guard stops a test process that keeps growing or keeps running, a
   assert.equal(stuck.error, undefined, 'the guard, not the outer spawn timeout, stopped the process');
   assert.notEqual(stuck.status, 0);
   assert.ok(stuck.stderr.includes(MARKER + ' running for'), stuck.stderr);
-  // 正常結束的程序不受影響，監看執行緒也不會拖住結束。
+  // 正常結束的程序不受影響，監看執行緒也不會拖住程序結束。
   const normal = run("console.log('done')", {});
   assert.equal(normal.status, 0, normal.stderr);
   assert.equal(normal.stdout.trim(), 'done');
   assert.equal(normal.stderr, '');
-  // 上限寫錯時直接停下，不默默改用預設值。
+  // 上限的值寫錯時，程序會直接停下，不會默默改用預設值。
   const wrong = run("console.log('ran')", { JET_TEST_MAX_RSS_MB: 'lots' });
   assert.notEqual(wrong.status, 0);
   assert.match(wrong.stderr, /JET_TEST_MAX_RSS_MB must be a positive number/);

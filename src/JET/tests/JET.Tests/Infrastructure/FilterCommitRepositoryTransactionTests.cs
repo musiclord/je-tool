@@ -8,9 +8,9 @@ using Xunit;
 namespace JET.Tests.Infrastructure;
 
 /// <summary>
-/// filter.commit 的 provider transaction 邊界：definitions 與 materialized hits 必須在同一
-/// transaction 發布。故障於第一筆新 hit INSERT 已執行、transaction 尚未 commit 時注入，
-/// 證明 SQLite 會精確保留前一 revision，且同 payload 可安全重試。
+/// filter.commit 的 provider transaction 邊界：definitions 與 materialized hits 必須在同一個
+/// transaction 裡發布。測試在第一筆新 hit 的 INSERT 已執行、transaction 還沒 commit 時注入故障，
+/// 證明 SQLite 會完整保留前一個 revision，而且同一份 payload 可以安全重試。
 /// </summary>
 public sealed class FilterCommitRepositoryTransactionTests
 {

@@ -17,9 +17,9 @@ namespace JET.Tests.Application;
 /// Step4-1 照舊版語意的固定答案：
 /// fixture 刻意讓 source entry 順序不同於舊版依傳票號碼與項次的排序，並同時涵蓋
 /// 舊版十二個標準欄的固定欄序、compact TAG 與 signed amount。
-/// 指紋只包含 Step4-1 的 logical cells／欄寬／BestFit，不納入 package timestamp 等揮發值。
+/// 指紋只包含 Step4-1 每個儲存格的值與種類、欄寬與 BestFit，不納入 package timestamp 這類每次產生都會變的值。
 /// step4-1 依欄位的來歷挑 JET 欄位，fixture 裡沒有配對、只是欄名以 _JE 結尾的
-/// ROW_TOKEN_JE 等六欄不進表；列的順序用傳票摘要_JE 檢查。
+/// ROW_TOKEN_JE 等六欄不進表。列的順序用傳票摘要_JE 檢查。
 /// </summary>
 public sealed class WorkingPaperHighRiskVoucherDetailFixedAnswerTests(ITestOutputHelper output)
 {
@@ -80,7 +80,7 @@ public sealed class WorkingPaperHighRiskVoucherDetailFixedAnswerTests(ITestOutpu
         "C1_TAG"
     ];
 
-    // 傳票摘要_JE 的值，依 Legacy 文件／項次／entry_id 排序。
+    // 傳票摘要_JE 的值，照舊版依傳票號碼與項次排序，再依 entry_id 排列。
     private static readonly string[] ExpectedTokens =
     [
         "命中 A-null",
@@ -216,7 +216,7 @@ public sealed class WorkingPaperHighRiskVoucherDetailFixedAnswerTests(ITestOutpu
                 "人工傳票",
                 "金額",
                 "借方旗標")
-            // source entry 順序刻意不同於最終 doc／line／entry_id 排序。
+            // source entry 的順序刻意和最終依傳票號碼、項次與 entry_id 的排序不同。
             .AddRow(
                 "B-02", 40, 40.12m, new TimeSpan(6, 0, 0), true, 1E+100, "DOC-B", "02",
                 new DateTime(2025, 2, 1), new DateTime(2025, 2, 2), "建立乙", "核准乙",
@@ -271,11 +271,11 @@ public sealed class WorkingPaperHighRiskVoucherDetailFixedAnswerTests(ITestOutpu
 
         for (var sourceOrdinal = 1; sourceOrdinal <= 205; sourceOrdinal++)
         {
-            // 1E-20／2E-20 在 XLSX/reader 的 double→decimal normalization 後仍是
+            // 1E-20 與 2E-20 經過 XLSX 讀取器的 double 轉 decimal 正規化後仍是
             // 彼此不同且精確的 20 位小數，不依賴 Excel 無法保存的 28 位近 1 小數。
-            // 較大的值刻意先匯入，避免 DECIMAL(38,18)+entry_id 假排序誤打誤撞通過；
-            // 其後的 1E+100..4E+100 則鎖住超出 System.Decimal/DECIMAL(38,18)
-            // 仍屬合法 finite XLSX Number 的排序行為。
+            // 較大的值刻意先匯入，避免用 DECIMAL(38,18) 加 entry_id 的錯誤排序碰巧通過。
+            // 後面的 1E+100 到 4E+100 超出 System.Decimal 與 DECIMAL(38,18) 的範圍，
+            // 但仍是合法的有限 XLSX Number，用來固定這類值的排序行為。
             object line = sourceOrdinal switch
             {
                 1 => 2E-20,

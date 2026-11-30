@@ -5,7 +5,7 @@ namespace JET.Tests.Architecture;
 
 /// <summary>
 /// 動作成功後案件要推進到哪一步，由推進它的 handler 自己宣告（常數 AdvancesTo，型別是步驟列舉 WorkflowStep），
-/// 不用動作名字串在另一張表查。改了動作名或漏登錄，建置與這則測試會先擋下，不是執行到才丟例外。
+/// 不用動作名字串在另一張表查。改了動作名或漏登錄時，建置與這則測試會先攔下來，不必等到執行時才丟出例外。
 /// </summary>
 public sealed class WorkflowMilestoneOwnershipTests
 {

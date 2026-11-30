@@ -6,9 +6,9 @@ using Xunit;
 namespace JET.Tests.Infrastructure;
 
 /// <summary>
-/// TB 投影診斷日誌（SQL；per-row 不逐筆記；transaction 共享 id；projection.milestone）。
-/// oracle：規格——只逐筆記一次性 clear DELETE + staging SELECT；逐列 INSERT 不記 → 事件數常數 2；
-/// 投影結束記一筆 projection.milestone phase=tb-projection。斷言鎖 SQL 內容、共享 id、phase、列數。
+/// TB 投影的診斷日誌：只記一次性的 SQL，逐列寫入不另記事件，同一個交易的事件共用 TransactionId，最後記一筆 projection.milestone。
+/// 一次性的 SQL 只有 clear DELETE 與 staging SELECT，逐列 INSERT 不記，所以 sql.executed 固定是 2 筆。
+/// 投影結束時記一筆 phase=tb-projection 的 projection.milestone。斷言核對 SQL 內容、共用的 TransactionId、phase 與處理列數。
 /// </summary>
 public sealed class TbProjectionLoggingTests
 {
@@ -59,7 +59,7 @@ public sealed class TbProjectionLoggingTests
         var entries = diagnostic.Snapshot();
         var sql = entries.Where(e => e.EventName == "sql.executed").ToList();
 
-        // 一次性 SQL 僅 clear DELETE + staging SELECT；逐列 INSERT 不記事件（不隨母體列數成長）
+        // 一次性 SQL 只有 clear DELETE 與 staging SELECT，逐列 INSERT 不記事件，所以筆數不會隨資料列數增加
         Assert.Equal(2, sql.Count);
         Assert.All(sql, e => Assert.Equal(expectedProvider, e.Fields["provider"]?.ToString()));
         Assert.Contains(sql, e => e.Fields["sql"]!.ToString()!.Contains($"DELETE FROM {schemaPrefix}tb"));

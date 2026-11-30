@@ -4,8 +4,8 @@ using Xunit;
 namespace JET.Tests.Infrastructure;
 
 /// <summary>
-/// message_log 留存修剪（每個案件保留最近 500 則）。
-/// BVA：恰滿上限不修剪、超出一則即剔除最舊一則。真 SQLite，不 mock。
+/// message_log 超過保留數量時刪掉最舊的訊息，每個案件只保留最近 500 則。
+/// 這裡寫入比上限多 3 則，確認最舊的 3 則被刪掉。測試直接連真正的 SQLite 資料庫，沒有用 mock 替代。
 /// </summary>
 public sealed class SqliteMessageLogStoreTests
 {
@@ -29,7 +29,7 @@ public sealed class SqliteMessageLogStoreTests
 
         var recent = await store.GetRecentAsync(projectId, limit: LocalMessageLogStore.RetainedCount + 10, CancellationToken.None);
 
-        // 僅留最近 500 則：最新為「訊息 503」、最舊為「訊息 4」（1–3 被修剪）
+        // 只留最近 500 則：最新的是「訊息 503」，最舊的是「訊息 4」，訊息 1 到 3 已被刪掉
         Assert.Equal(LocalMessageLogStore.RetainedCount, recent.Count);
         Assert.Equal($"訊息 {total}", recent[0].Text);
         Assert.Equal("訊息 4", recent[^1].Text);

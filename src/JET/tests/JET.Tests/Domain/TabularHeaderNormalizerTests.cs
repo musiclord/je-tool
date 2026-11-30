@@ -5,9 +5,8 @@ using Xunit;
 namespace JET.Tests.Domain;
 
 /// <summary>
-/// TabularHeaderNormalizer 測試。
-/// oracle：OpenXmlSaxTableReaderTests 鎖定的整合行為（golden）。
-/// 設計技術：等價分割——一般標頭 / 待 trim / 空白 / 重複 / 混合。
+/// TabularHeaderNormalizer 測試，預期結果對齊 OpenXmlSaxTableReaderTests 鎖定的整合行為。
+/// 涵蓋一般標頭、前後帶空白、空白標頭、重複標頭與混合標頭等情境。
 /// </summary>
 public sealed class TabularHeaderNormalizerTests
 {
@@ -56,7 +55,7 @@ public sealed class TabularHeaderNormalizerTests
     [Fact]
     public void Normalize_TrimsBlanksAndDeduplicates()
     {
-        // 與 OpenXmlSaxTableReaderTests.ReadsSparseAndTypedCellsWithNormalizedHeaders 同形狀（golden）
+        // 與 OpenXmlSaxTableReaderTests.ReadsSparseAndTypedCellsWithNormalizedHeaders 採用相同的範例結構。
         var result = TabularHeaderNormalizer.Normalize(
         [
             (1, "日期"),
@@ -100,9 +99,9 @@ public sealed class TabularHeaderNormalizerTests
         Assert.Empty(TabularHeaderNormalizer.Normalize([]));
     }
 
-    // IsPlaceholder：佔位欄名 = Normalize 對空白標頭產生的 COL_{欄號}。
-    // 等價類：固定格式（COL_ 接純數字）true；前綴缺數字 / 小寫 / 去重字尾 / 一般欄名 / 空字串 false。
-    // COL_3_2 是「重複標頭去重」的產物（視為具名），不是佔位欄。
+    // IsPlaceholder 用來判斷欄位名稱是否為 Normalize 針對空白標頭產生的預留位置欄名（COL_{欄號}）。
+    // 只有固定格式（COL_ 接純數字）回傳 true；前綴缺數字、小寫、重複標頭流水號字尾、一般欄名與空字串都回傳 false。
+    // COL_3_2 是重複標頭加上流水號後的結果（視為具名欄），不屬於預留位置欄名。
     [Theory]
     [InlineData("COL_1", true)]
     [InlineData("COL_20", true)]
@@ -118,9 +117,9 @@ public sealed class TabularHeaderNormalizerTests
         Assert.Equal(expected, TabularHeaderNormalizer.IsPlaceholder(name));
     }
 
-    // FinalizeBatchColumns（欄位集合收斂）。oracle：規格手算。
-    // 等價類：具名空欄保留 / 無資料佔位欄剔除 / 有資料佔位欄保留 /
-    //         範圍外 lazy 佔位欄附加 / 防衛性未知 key 仍納入。
+    // FinalizeBatchColumns（欄位集合收斂）測試：
+    // 涵蓋保留具名空欄、剔除無資料的預留位置欄、保留有資料的預留位置欄、
+    // 附加超出標頭範圍的延遲產生預留位置欄，以及保留非預期未知欄位鍵等情境。
 
     [Fact]
     public void FinalizeBatchColumns_NamedEmptyColumnIsKept()
@@ -136,7 +135,7 @@ public sealed class TabularHeaderNormalizerTests
     [Fact]
     public void FinalizeBatchColumns_PlaceholderWithoutDataIsDropped()
     {
-        // 雙工作表稀疏標頭合成案例：標頭縫隙佔位欄 COL_2 整欄無資料 → 不屬於批次欄位
+        // 雙工作表稀疏標頭合成案例：標頭縫隙的預留位置欄 COL_2 整欄無資料，應從批次欄位中剔除。
         var result = TabularHeaderNormalizer.FinalizeBatchColumns(
             ["A", "COL_2", "C"],
             new HashSet<string>(StringComparer.Ordinal) { "A", "C" });
@@ -157,7 +156,7 @@ public sealed class TabularHeaderNormalizerTests
     [Fact]
     public void FinalizeBatchColumns_LazyPlaceholdersAppendedByColumnNumber()
     {
-        // 標頭範圍外的資料欄（reader lazy 合成）：依欄號升冪附加在具名欄之後
+        // 標頭範圍外的資料欄（reader 延遲合成）：依欄號升冪附加在具名欄之後。
         var result = TabularHeaderNormalizer.FinalizeBatchColumns(
             ["A", "B"],
             new HashSet<string>(StringComparer.Ordinal) { "A", "COL_7", "COL_5" });
@@ -168,7 +167,7 @@ public sealed class TabularHeaderNormalizerTests
     [Fact]
     public void FinalizeBatchColumns_UnknownObservedKeyIsKept()
     {
-        // 防衛性：遇到既不在標頭、也不是佔位欄形式的 key（理論上不會發生）時照樣納入，不默默丟掉。
+        // 防禦性處理：遇到既不在標頭、也不是預留位置欄形式的 key（理論上不會發生）時照樣納入，不默默丟掉。
         var result = TabularHeaderNormalizer.FinalizeBatchColumns(
             ["A"],
             new HashSet<string>(StringComparer.Ordinal) { "A", "幽靈欄" });

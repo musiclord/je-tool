@@ -103,7 +103,7 @@ public static class ExcelDateFormatDetector
 
             switch (char.ToLowerInvariant(ch))
             {
-                // 不含地區年代記號 'e'：會與科學記號 0.00E+00 的 E 衝突，且 y/d 已涵蓋實務日期格式
+                // 不含地區年代記號 'e'：會與科學記號 0.00E+00 的 E 衝突，且 y 與 d 已涵蓋常見日期格式
                 case 'y' or 'd':
                     hasYearOrDay = true;
                     break;
@@ -123,7 +123,7 @@ public static class ExcelDateFormatDetector
 
         if (hasHourOrSecond)
         {
-            return ExcelNumberKind.Time; // m 與 h/s 同現時是「分」，不是「月」
+            return ExcelNumberKind.Time; // m 與 h 或 s 同時出現時代表「分」，不是「月」
         }
 
         return hasMonth ? ExcelNumberKind.Date : ExcelNumberKind.None;

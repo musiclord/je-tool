@@ -56,7 +56,7 @@ internal static class ValidationReportProjectionParser
 
     /// <summary>
     /// 讀出這次驗證抽樣實際使用的隨機種子，資料可靠性抽樣清單與底稿 Step 2 寫出這個值。
-    /// 不讀案件設定檔：設定檔在抽樣之後被改過、沒有重新執行資料驗證時，樣本仍是這個種子抽出來的。
+    /// 這裡不讀案件設定檔，因為設定檔可能在抽樣之後被改過；只要沒有重新執行資料驗證，樣本仍是這個種子抽出來的。
     /// </summary>
     internal static long ParseSampleSeed(string summaryJson)
     {

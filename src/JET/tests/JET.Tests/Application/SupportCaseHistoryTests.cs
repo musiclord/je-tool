@@ -60,7 +60,7 @@ public sealed class SupportCaseHistoryTests
         Assert.Equal(expected.Length, Number(history, "lines"));
         Assert.Equal(2, Number(history, "openings"));
         Assert.Equal(2, Number(history, "processes"));
-        // 第一個程式記到了正常離開案件；匯出的程式本身不列入。
+        // 第一個程式記到了正常離開案件，所以不列入 processesNotClosed，匯出的程式本身也不列入。
         Assert.Empty(history.GetProperty("processesNotClosed").EnumerateArray());
         Assert.Equal(0, Number(history, "unsavedEvents"));
         Assert.Equal(0, Number(history, "gapMarkers"));
@@ -147,7 +147,7 @@ public sealed class SupportCaseHistoryTests
         var failure = history.GetProperty("lastWriteFailure");
         if (condition == "held")
         {
-            // 別的程式獨占紀錄檔時連讀都讀不到：只匯出寫不進去的事件，並寫出讀取失敗的原因。
+            // 其他程式獨占紀錄檔時連讀都讀不到，所以只匯出寫不進去的事件，並寫出讀取失敗的原因。
             Assert.Equal(during, Story(blocked));
             Assert.Equal("read_failed", Text(history, "status"));
             Assert.Equal("System.IO.IOException", Text(history.GetProperty("readFailure"), "error_type"));
@@ -164,7 +164,7 @@ public sealed class SupportCaseHistoryTests
             Assert.Equal("System.UnauthorizedAccessException", Text(failure, "error_type"));
         }
 
-        // 恢復之後，匯出前先補寫，事件依原順序進到紀錄檔，不算缺口。
+        // 紀錄檔恢復可寫入後，匯出前會先補寫，事件依原本的順序寫進紀錄檔，所以不算缺口。
         var log = await ExportAsync(host, id);
         Assert.Equal([.. saved, .. during], Story(log));
         Assert.Equal("saved", Text(log.History, "status"));
@@ -277,10 +277,10 @@ public sealed class SupportCaseHistoryTests
         await second.DispatchAsync("project.load", Json(new { projectId = id }), correlationId: "reopen");
         var log = await ExportAsync(second, id);
 
-        // 第一個程式開另一個案件時已經離開這個案件，和記到 project.releaseLock 一樣不列入；匯出的程式本身也不列入。
+        // 第一個程式開另一個案件時已經離開這個案件，和記到 project.releaseLock 一樣不列入 processesNotClosed。匯出的程式本身也不列入。
         Assert.Empty(log.History.GetProperty("processesNotClosed").EnumerateArray());
 
-        // 載入另一個案件的操作屬於那個案件；建立案件的操作沒有案件代號，記在當時開著的這個案件。
+        // 載入另一個案件的操作記在那個案件。建立案件的操作沒有案件代號，所以記在當時開著的這個案件。
         // 離開事件帶著開另一個案件的那次操作識別碼，只寫進離開的這個案件。
         string[] switching = opening == "load"
             ? ["P1 support.case_left project.load switch"]
@@ -343,7 +343,7 @@ public sealed class SupportCaseHistoryTests
         await host.DispatchAsync("log.recent", correlationId: "after-open");
         var log = await ExportAsync(host, id);
 
-        // 載入開始時還沒有紀錄資料夾：那一筆先保留，開啟案件後依原順序補寫。
+        // 載入開始時還沒有紀錄資料夾，所以那一筆先保留，開啟案件後再依原本的順序補寫。
         string[] expected =
         [
             "P1 support.history_started", "P1 support.history_process", .. Load("P1", "first-open"),
@@ -372,12 +372,12 @@ public sealed class SupportCaseHistoryTests
                 Story(log));
             Assert.Equal("not_started", Text(log.History, "status"));
             Assert.Equal(2, Number(log.History, "unsavedEvents"));
-            // 案件沒有開啟成功，不算寫入失敗。
+            // 案件沒有開啟成功時，事件只是先保留、還沒寫進紀錄檔，這不算寫入失敗。
             Assert.False(log.History.TryGetProperty("lastWriteFailure", out _));
             Assert.False(Directory.Exists(directory));
         }
 
-        // 程式結束時再補寫一次，也只開啟既有紀錄檔，不建立資料夾。
+        // 程式結束時會再補寫一次，但也只開啟既有的紀錄檔，不會建立資料夾。
         Assert.False(Directory.Exists(directory));
     }
 
@@ -446,7 +446,7 @@ public sealed class SupportCaseHistoryTests
         using var store = new SupportCaseHistoryStore(new JetProjectFolder(root.Path));
         store.Prepare(id, createdNow: true);
         store.Enqueue(Entry(id, 1));
-        // 自己包含自己的清單寫不成 JSON；模擬日後某個欄位放進這種物件，寫入器不能因此停下。
+        // 包含自己的清單無法寫成 JSON。這裡模擬日後某個欄位放進這種物件，寫入器不能因此停下來。
         var cycle = new List<object>();
         cycle.Add(cycle);
         store.Enqueue(Entry(id, 2) with
@@ -461,7 +461,7 @@ public sealed class SupportCaseHistoryTests
             .Select(line => JsonDocument.Parse(line).RootElement.Clone()).ToArray();
         var names = lines.Select(line => line.GetProperty("eventName").GetString()).ToArray();
         Assert.Equal(["support.history_started", "support.history_process"], names.Take(2));
-        // 寫入器分幾批處理這三筆事件由時機決定：缺口行寫在放棄之後的下一次寫入，所以一定在第 3 筆之前，可能在第 1 筆之後。
+        // 寫入器分幾批處理這三筆事件要看當時的時機。缺口行會寫在放棄之後的下一次寫入，所以一定在第 3 筆之前，也可能在第 1 筆之後。
         Assert.Equal(5, lines.Length);
         Assert.Equal([1L, 3L], lines.Where(line => line.GetProperty("eventName").GetString() == "action.start")
             .Select(line => line.GetProperty("sequence").GetInt64()));
@@ -492,7 +492,7 @@ public sealed class SupportCaseHistoryTests
         $"{process} action.end project.load {correlationId}",
     ];
 
-    /// <summary>每一行寫成「第幾個程式、事件、操作、操作識別碼」；程式依第一次出現的順序編號。</summary>
+    /// <summary>每一行寫成「第幾個程式、事件、操作、操作識別碼」，程式依第一次出現的順序編號。</summary>
     internal static string[] Story(ExportedLog log)
     {
         var processes = new Dictionary<string, int>(StringComparer.Ordinal);

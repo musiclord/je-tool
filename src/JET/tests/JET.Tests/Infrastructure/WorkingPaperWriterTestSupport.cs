@@ -14,17 +14,18 @@ using Xunit;
 namespace JET.Tests.Infrastructure;
 
 /// <summary>
-/// 匯出底稿 SAX 寫出器測試共用的組裝、合成母體與讀回工具。
-/// 寫到 MemoryStream,再用 ClosedXML 讀回斷言;測試端可以用 ClosedXML,寫出器本身不用。
+/// 匯出底稿 SAX 寫出器測試共用的組裝、合成資料與讀回工具。
+/// 寫出器把底稿寫到 MemoryStream，再用 ClosedXML 讀回來斷言。測試端可以用 ClosedXML，寫出器本身不用。
 ///
-/// 預期值的來源:
-///   - 封面/固定文字:測試裡寫死的 cell 內容、合併範圍、表名。
-///   - step1 家族資料列:獨立參數化 SQL recount(DemoProjectPipeline.QueryScalarAsync),
-///     核對數值與對象（科目差異、名單筆數、差異不為 0 的科目），不只確認有資料。
+/// 預期值的來源：
+///   - 封面與固定文字：測試裡寫死的儲存格內容、合併範圍與表名。
+///   - step1 系列的資料列：另外用參數化 SQL 重新計算（DemoProjectPipeline.QueryScalarAsync），
+///     不只確認有資料，還核對數值與對象，例如科目差異、名單筆數與差異不為 0 的科目。
 ///
-/// 母體以 InlineWorkbookProject(flag 金額模式:借方旗標 1=借/0=貸 → amount_scaled ±|金額|)自造,
-/// 借貸平衡 vs 不平衡、完整性 diff=0 vs diff≠0 皆可控,證實條件表(step1-1 例外、step1-3)的存在性。
-/// 寫出器以真 SQLite repo 注入(比照 PreparerSummaryExportTests 直接建 repo)。
+/// 測試用的 GL 以 InlineWorkbookProject 自行建立，金額用旗標模式：借方旗標 1 是借方、0 是貸方，
+/// amount_scaled 依旗標取 |金額| 的正負號。借貸平衡與否、完整性差異是否為 0 都可以控制，
+/// 用來確認 step1-1 的例外表與 step1-3 這些條件表會不會出現。
+/// 寫出器直接注入真的 SQLite repository，做法和 PreparerSummaryExportTests 直接建立 repository 相同。
 /// </summary>
 internal static class WorkingPaperWriterTestSupport
 {
@@ -46,7 +47,7 @@ internal static class WorkingPaperWriterTestSupport
 
     internal const int MoneyScale = 10_000;
 
-    // ---- 寫出器組裝(直接建立真 SQLite repo 注入,不經過 DI)----
+    // ---- 寫出器組裝（直接建立真的 SQLite repository 注入，不經過 DI）----
 
     internal static WorkingPaperWriter BuildWriter(
         HandlerTestHost host,
@@ -61,7 +62,7 @@ internal static class WorkingPaperWriterTestSupport
         ReportTemplateCatalog? templatesOverride = null)
     {
         var database = new SqliteProjectDatabase(new JetProjectFolder(host.ProjectsRoot));
-        // 寫出程式只接一個查詢讀完的讀取介面；同一個資料庫類別同時實作畫面的分頁查詢，這裡明確取匯出用的那一種。
+        // 寫出程式只接受用一個查詢讀完的讀取介面。同一個資料庫類別也實作了畫面的分頁查詢，所以這裡明確取匯出用的那一種。
         ICompletenessAccountStreamRepository completenessAccounts = new LocalCompletenessAccountPageRepository(database);
         var completenessDiffs = completenessDiffsOverride
             ?? new LocalCompletenessDiffPageRepository(database);
@@ -154,7 +155,7 @@ internal static class WorkingPaperWriterTestSupport
         return context with
         {
             ValidationResultId = validation?.ResultId ?? string.Empty,
-            // 和匯出底稿時一樣，取驗證結果記下的種子；還沒有驗證結果時沿用固定的合成種子。
+            // 和匯出底稿時一樣，取驗證結果記下的種子。還沒有驗證結果時，沿用固定的合成種子。
             SampleSeed = validation is null
                 ? context.SampleSeed
                 : ValidationReportProjectionParser.ParseSampleSeed(validation.SummaryJson),
@@ -254,13 +255,13 @@ internal static class WorkingPaperWriterTestSupport
         await command.ExecuteNonQueryAsync();
     }
 
-    // ---- 母體建構 ----
+    // ---- 建立測試資料 ----
 
     /// <summary>
-    /// 不平衡母體:刻意造一個完整性差異科目 + 一張借貸不平傳票,使條件表(step1-1 例外、step1-3)均出現。
-    /// - 1101:JV1 借 100/貸 100(GL 淨 0),TB 變動 0 → diff=0(平衡科目,只在 step1 全科目列出)
-    /// - 2201:JV2 借 80/貸 80(GL 淨 0),TB 變動 500 → diff=500≠0(step1-3 出)
-    /// - 3301:JV3 借 300/貸 100(GL 淨 200,傳票借貸不平),TB 變動 200 → diff=0(只進 step1-1 例外)
+    /// 借貸不平衡的資料：刻意做出一個有完整性差異的科目與一張借貸不平的傳票，讓 step1-1 的例外表與 step1-3 這兩張條件表都出現。
+    /// - 1101：JV1 借 100、貸 100，GL 淨額 0，TB 變動 0，差異為 0。這是平衡科目，只在 step1 的全科目表列出。
+    /// - 2201：JV2 借 80、貸 80，GL 淨額 0，TB 變動 500，差異 500 不為 0，會出現在 step1-3。
+    /// - 3301：JV3 借 300、貸 100，GL 淨額 200，傳票借貸不平，TB 變動 200，差異為 0，只進 step1-1 的例外表。
     /// </summary>
     internal static Task<string> SetupUnbalancedAsync(HandlerTestHost host) =>
         InlineWorkbookProject.SetupAsync(
@@ -283,8 +284,8 @@ internal static class WorkingPaperWriterTestSupport
             });
 
     /// <summary>
-    /// 全平衡母體:每張傳票借貸相等、每科目 TB 變動 == GL 淨額 → 無完整性差異、無借貸不平。
-    /// 用於條件表「不出現」的對照(step1-1 無例外表、step1-3 不存在)。
+    /// 全部平衡的資料：每張傳票借貸相等，每個科目的 TB 變動等於 GL 淨額，所以沒有完整性差異，也沒有借貸不平。
+    /// 用來對照條件表不出現的情況：step1-1 沒有例外表，step1-3 不存在。
     /// </summary>
     internal static Task<string> SetupBalancedAsync(HandlerTestHost host) =>
         InlineWorkbookProject.SetupAsync(
@@ -292,17 +293,17 @@ internal static class WorkingPaperWriterTestSupport
             gl =>
             {
                 gl.WithColumns("傳票號碼", "傳票日期", "科目代號", "科目名稱", "摘要", "建立人員", "金額", "借方旗標");
-                // 1101 借 100、6101 貸 100:同傳票借貸相等;各科目 GL 淨額由 TB 對齊
+                // 1101 借 100、6101 貸 100，同一張傳票借貸相等。TB 照各科目的 GL 淨額填，兩邊一致
                 gl.AddRow("JV1", "2025-03-01", "1101", "現金", "說明", "甲", "100.00", 1);
                 gl.AddRow("JV1", "2025-03-01", "6101", "費用", "說明", "甲", "100.00", 0);
             },
             configureTb: tb =>
             {
-                tb.AddRow("1101", "現金", 100);   // GL 1101 淨 +100
-                tb.AddRow("6101", "費用", -100);  // GL 6101 淨 -100
+                tb.AddRow("1101", "現金", 100);   // GL 1101 淨額 +100
+                tb.AddRow("6101", "費用", -100);  // GL 6101 淨額 -100
             });
 
-    /// <summary>命中(nonAuthorizedPreparer=傳票層+行層)+ 命中(借方行=行層子集)+ 0 命中(天價金額);position 1/2/3。</summary>
+    /// <summary>三個情境的 position 依序是 1、2、3：非授權編製人員（nonAuthorizedPreparer）在傳票層與行層都命中，借方行只命中一部分的分錄行，天價金額沒有命中。</summary>
     internal static string ConditionColumnScenarioPayload() =>
         JsonSerializer.Serialize(new
         {
@@ -312,7 +313,7 @@ internal static class WorkingPaperWriterTestSupport
                 new {
                     name = "非授權編製人員", rationale = "編製人員不在授權清單內",
                     groups = new[] { new { join = "and", conditions = new object[] {
-                        // 用非授權編製人員；示範資料裡它整張傳票兩列皆命中。
+                        // 用非授權編製人員，示範資料裡這個條件命中整張傳票的兩列。
                         new { join = "and", type = "prescreen", prescreenKey = "nonAuthorizedPreparer" } } } } },
                 new {
                     name = "借方行", rationale = "借方側可靠性較高之子集",
@@ -327,7 +328,7 @@ internal static class WorkingPaperWriterTestSupport
 
     /// <summary>
     /// 兩個互斥傳票情境：C1 只命中 DOC-C1，C2 只命中 DOC-C2 的第一條借方行。
-    /// DOC-C2 另有一條未命中借方 30，所以 step4 完整傳票借方總額手算是 10+30=40。
+    /// DOC-C2 另有一條沒有命中的借方行，金額是 30，所以 step4 整張傳票的借方總額手算是 10+30=40。
     /// </summary>
     internal static Task<string> SetupSelectedScenarioProjectAsync(HandlerTestHost host) =>
         InlineWorkbookProject.SetupAsync(
@@ -470,7 +471,7 @@ internal static class WorkingPaperWriterTestSupport
         : ICompletenessDiffPageRepository,
           ICompletenessDiffStreamRepository
     {
-        // 正式輸出一次讀完差異科目；和分頁逐頁讀完一樣，依科目編號交出全部科目。
+        // 正式輸出一次讀完差異科目，結果和分頁逐頁讀完一樣，依科目編號交出全部科目。
         public async IAsyncEnumerable<CompletenessDiffAccount> StreamAsync(
             string projectId,
             [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken)
@@ -549,9 +550,9 @@ internal static class WorkingPaperWriterTestSupport
         }
     }
 
-    // ---- 讀回小工具(不含分支邏輯;掃描欄至首個空白)----
+    // ---- 讀回用的小工具（不含分支邏輯）----
 
-    /// <summary>自 startRow 起讀 column 欄連續非空字串值,遇空白即止(資料表自欄標下一列起為密集列,無內部空隙)。</summary>
+    /// <summary>從 startRow 開始讀 column 欄連續的非空字串值，遇到空白就停。資料表從欄標的下一列起是連續的資料列，中間沒有空列。</summary>
     internal static List<string> ReadColumnFrom(IXLWorksheet sheet, string column, int startRow)
     {
         var values = new List<string>();
@@ -568,7 +569,7 @@ internal static class WorkingPaperWriterTestSupport
     internal static int CountColumnFrom(IXLWorksheet sheet, string column, int startRow) =>
         ReadColumnFrom(sheet, column, startRow).Count;
 
-    /// <summary>讀整欄(row 1 → LastRowUsed)的非空字串值;欄內可有空列(欄標/區段之間),不以首空白中止。</summary>
+    /// <summary>讀整欄從第 1 列到 LastRowUsed 的非空字串值。欄標與區段之間可以有空列，遇到空白也繼續往下讀。</summary>
     internal static List<string> ReadEntireColumn(IXLWorksheet sheet, string column)
     {
         var values = new List<string>();
@@ -585,8 +586,8 @@ internal static class WorkingPaperWriterTestSupport
     }
 
     /// <summary>
-    /// 回傳 column 欄等於 value 的列號(掃描整張表已用列,容忍表頭/資料間的空列);找不到回 0。
-    /// 用 LastRowUsed 而非「連續非空」是因條件表上方有共同表頭(A 欄)造成 B 欄非連續。
+    /// 回傳 column 欄等於 value 的列號，找不到時回傳 0。從 startRow 掃到最後一個已用列，表頭與資料之間有空列也找得到。
+    /// 這裡用 LastRowUsed，而不是讀到第一個空白為止，因為條件表上方有 A 欄的共同表頭，B 欄因此不連續。
     /// </summary>
     internal static int FindRowByColumnValue(IXLWorksheet sheet, string column, string value, int startRow)
     {
@@ -603,7 +604,7 @@ internal static class WorkingPaperWriterTestSupport
         return 0;
     }
 
-    /// <summary>回傳兩欄同時相符的列號(step4-1 行以「傳票號+項次」唯一定位);找不到回 0。</summary>
+    /// <summary>回傳兩欄同時相符的列號，找不到時回傳 0。step4-1 的每一行由傳票號碼與項次唯一定位。</summary>
     internal static int FindRowByTwoColumns(
         IXLWorksheet sheet, string columnA, string valueA, string columnB, string? valueB, int startRow)
     {
@@ -724,13 +725,13 @@ internal static class WorkingPaperWriterTestSupport
         Assert.False(format.Protection?.Locked?.Value ?? true);
     }
 
-    // 照 Excel 決定格子樣式的順序判斷鎖定，檔案裡沒有的格子也能判斷：有格子就看格子的樣式；
+    // 照 Excel 決定格子樣式的順序判斷鎖定，檔案裡沒有的格子也能判斷。有格子就看格子的樣式。
     // 沒有格子時先看設了 customFormat 的列樣式，再看欄的預設樣式，都沒有時用第 0 號樣式。
     // 樣式沒有保護設定時算鎖定。
     internal static bool IsCellLocked(WorkbookPart workbookPart, Worksheet worksheet, string cellReference) =>
         EffectiveCellFormat(workbookPart, worksheet, cellReference).Protection?.Locked?.Value ?? true;
 
-    // 一格實際套用的樣式，判斷順序同上；檔案裡沒有的格子也查得到。
+    // 回傳一格實際套用的樣式，判斷順序和上面相同，檔案裡沒有的格子也查得到。
     internal static CellFormat EffectiveCellFormat(WorkbookPart workbookPart, Worksheet worksheet, string cellReference)
     {
         var letters = new string(cellReference.TakeWhile(char.IsAsciiLetterUpper).ToArray());

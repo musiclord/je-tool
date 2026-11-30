@@ -5,7 +5,7 @@ using Xunit;
 
 namespace JET.Tests.Application;
 
-/// <summary>合成案件的報告公司表頭、案件資料修改與既有輸出保留。</summary>
+/// <summary>用合成案件檢查報告的公司表頭，並確認修改案件資料時既有的輸出檔會保留下來。</summary>
 public sealed class ReportClientNameHeaderTests
 {
     private const string ProjectName = "報告表頭合成案件";
@@ -167,7 +167,7 @@ public sealed class ReportClientNameHeaderTests
 
     private static void AssertHeaders(IReadOnlyDictionary<string, string> reports, string companyName)
     {
-        // 固定工作表、儲存格與顯示格式，不呼叫產品 fallback 來計算預期值。
+        // 預期的工作表、儲存格與顯示格式都直接寫死，不靠產品的 fallback 算出預期值。
         var cells = new (string Kind, string Sheet, string Cell, string Expected)[]
         {
             ("validationReport", "ValidationReport", "E1", $"Client: {companyName}"),

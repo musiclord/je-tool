@@ -5,8 +5,8 @@ using Xunit;
 namespace JET.Tests.Architecture;
 
 /// <summary>
-/// 日期欄位的前後端鏡像守衛。Domain 的 GL 欄位白名單是正本；前端 <c>ui-core.js</c> 的 <c>GL_FIELDS</c> 與
-/// <c>FILTER_DATE_FIELDS</c> 只做顯示鏡像，日期欄位集合不得漂移。
+/// 檢查日期欄位在前後端的鏡像是否一致。Domain 的 GL 欄位白名單是正本，前端 <c>ui-core.js</c> 的 <c>GL_FIELDS</c> 與
+/// <c>FILTER_DATE_FIELDS</c> 只做顯示鏡像，日期欄位集合不得出現落差。
 /// 組內 AND 與 OR 混用的讀回句子由前端測試與共用夾具
 /// <c>tests/JET.Tests/Fixtures/filter-readback-sentences.json</c> 以行為核對。
 /// </summary>

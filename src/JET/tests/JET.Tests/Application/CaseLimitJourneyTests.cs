@@ -13,8 +13,8 @@ namespace JET.Tests.Application;
 public sealed class CaseLimitJourneyTests
 {
     /// <summary>
-    /// 案件資料庫缺少一張不能補上的資料表時，開啟要被拒絕：寫出無法開啟，並請使用者刪除後重建，
-    /// 資料庫檔保持原狀，案件照樣可以從清單刪除。
+    /// 案件資料庫缺少一張不能補上的資料表時，開啟要被拒絕，訊息寫出無法開啟，並請使用者刪除後重建。
+    /// 資料庫檔保持原狀，案件仍然可以從清單刪除。
     /// </summary>
     [Theory]
     [InlineData(ProjectDocument.DefaultDatabaseProvider)]

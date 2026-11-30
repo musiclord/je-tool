@@ -216,7 +216,7 @@ internal sealed class TempProjectRoot : IDisposable
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {
-                // 只把當下開著剩下檔案的程序附進訊息，照樣失敗、不重試；原因見 FileHolderDiagnostics。
+                // 刪不掉時只把當下開著剩下檔案的程序附進訊息，清理照樣失敗，也不重試；原因寫在 FileHolderDiagnostics。
                 var message = exception.Message + "\n" + FileHolderDiagnostics.Describe(Path);
                 throw exception is IOException
                     ? new IOException(message, exception)

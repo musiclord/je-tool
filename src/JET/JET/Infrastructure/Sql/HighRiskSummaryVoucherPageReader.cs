@@ -92,7 +92,7 @@ internal static class HighRiskSummaryVoucherPageReader
         var rows = page.Rows;
         var next = page.NextCursor;
 
-        // 這一頁沒有傳票，就沒有命中位置可讀，不執行第二個查詢。
+        // 這一頁沒有傳票時沒有命中位置可讀，所以不執行第二個查詢。
         if (rows.Count == 0)
         {
             return (

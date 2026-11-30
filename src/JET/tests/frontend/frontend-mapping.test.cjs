@@ -6,7 +6,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-// 共用夾具在 support/frontend-fixtures.cjs。本檔的 fixture() 就是模組的 mappingFixture：載入整份正式腳本，
+// 共用夾具在 support/frontend-fixtures.cjs。本檔的 fixture() 就是模組裡的 mappingFixture，它載入整份正式腳本，
 // 只有 DOM 管線與後端時序是替身，畫面、事件綁定、快取與狀態轉換都執行正式程式。
 const { root, copy, settle, profile, mappingFixture: fixture } = require('./support/frontend-fixtures.cjs');
 
@@ -26,8 +26,8 @@ test('both views omit permanent date notes and offer one debit-credit amount mod
   }
 });
 
-// 欄位配對沿用舊版 JET 的金額方式名稱，名稱裡沒有「＋」，避免被讀成相加；
-// 選取後只有要相減或依正負號判斷的方式顯示計算說明，直接取用一欄的「設定年度變動金額」不顯示。
+// 欄位配對沿用舊版 JET 的金額方式名稱，名稱裡沒有加號，以免被讀成相加。
+// 選取後只有要相減或依正負號判斷的方式會顯示計算說明，直接取用一欄的「設定年度變動金額」不顯示。
 test('amount modes use legacy names and explain only calculated modes in both views', () => {
   const f = fixture(), ui = f.window.JetUi;
   f.store.setImportResult('tb', { batchId: 'tb-1', columns: ['Opening', 'Closing'], rowCount: 2 });
@@ -69,7 +69,7 @@ test('amount modes use legacy names and explain only calculated modes in both vi
       }
     }
   }
-  // 已確認的摘要沿用方式名稱，不重複計算說明。
+  // 已確認配對的摘要沿用方式名稱，不再重複寫計算說明。
   f.store.setMappingMode('tb', 'openClose');
   f.store.setMappingCommitted('tb', { mapping: {}, mode: 'openClose', projectedRowCount: 2 });
   const summary = f.render().html;
@@ -127,7 +127,7 @@ for (const [kind, mode, amountKeys] of [
   });
 }
 
-// 傳票核准日只有一處設定；選來源欄即代表由來源欄提供，另有「沒有核准日」與「與總帳日期相同」。
+// 傳票核准日只有一處設定。選了來源欄就代表由來源欄提供，另外還有「沒有核准日」與「與總帳日期相同」。
 // 下列兩個測試核對兩種介面都只有一套控制項，以及切換不會誤刪共用來源。
 // 對照表格只從表頭指定來源，另有與總帳日期相同的選項。
 test('approval date has one source control per view and all three states survive switching views', () => {
@@ -212,7 +212,7 @@ test('free text code drafts preserve raw Unicode and do not guess equivalence be
   form.addCode('manual');
   assert.deepEqual(copy(f.store.getState().mapping.gl.options.manualAutoPolicy.manualValues), ['ß', '\uFEFF M\u0085']);
   assert.deepEqual(copy(f.store.getState().mapping.gl.options.manualAutoPolicy.automaticValues), ['SS']);
-  // 手輸代碼後立即做純文字 metadata 比較，不得因為加入代碼就讀取母體。
+  // 手輸代碼後立即只做純文字的 metadata 比較，加入代碼時不會去讀完整的來源資料。
   assert.equal(f.pending.length, 1, 'adding once schedules one bounded metadata request');
   assert.equal(f.pending[0].payload.comparisonOnly, true);
   assert.notEqual(f.pending[0].payload.checkSourceValues, true);
@@ -265,8 +265,8 @@ test('comparison metadata pages do not cap the number of saved policy codes', as
     assert.ok(f.pending[i].payload.comparisonValues.length <= 100);
     f.pending[i].resolve({ sourceColumn: 'Manual' }); await settle(); f.render();
   }
-  // 另查完整來源的代碼存在性，不能把比較文字的 metadata 回應當成來源證據。
-  // 前三次是初次概況與兩次 comparisonOnly；之後另外分兩批，完成剩下 106 個代碼的來源核對。
+  // 代碼在完整來源裡是否存在要另外查，不能把比較文字的 metadata 回應當成來源的證據。
+  // 前三次是初次概況與兩次 comparisonOnly，之後另外分兩批，完成剩下 106 個代碼的來源核對。
   assert.deepEqual(f.pending.slice(0, 3).map(request => request.payload.comparisonOnly === true), [false, true, true]);
   assert.equal(f.pending.filter(request => request.payload.comparisonOnly === true).length, 2);
   assert.equal(f.pending.length, 4);
@@ -472,8 +472,8 @@ test('one-sided manual policy and explicit blank choice survive editing and load
   assert.deepEqual(copy(f.store.getState().mapping.gl.options.manualAutoPolicy), { manualValues: ['1'], automaticValues: ['0'] });
 });
 
-// 人工/自動區只顯示「如何區分人工與自動」需要的那一側代碼，
-// 順序固定為「如何區分人工與自動」、代碼、來源值、來源空白時；預設政策不寫入兩項補集設定。
+// 人工與自動分錄的設定區，只顯示「如何區分人工與自動」需要的那一側代碼。
+// 順序固定為「如何區分人工與自動」、來源空白時、代碼、來源值。預設政策不寫入兩項補集設定。
 test('manual policy shows only the code side its mode needs and keeps the default policy untouched', () => {
   const f = fixture();
   f.store.setMappingDraft('gl', 'isManual', 'Manual');
@@ -630,7 +630,7 @@ test('projection error is escaped, shown locally and discarded after replacing t
   assert.ok(!f.render().html.includes('data-bind="mapping-commit-error-gl"'), 'previous source error must not accuse replacement data');
 });
 
-// 同一種問題只說一次，依值列列號；能對到設定位置的組附「前往設定」。
+// 同一種問題只說一次，並依值列出列號。能對應到設定位置的組，附上「前往設定」。
 test('grouped projection failure shows the lead once and one item per problem with a jump to its setting', async () => {
   const f = fixture();
   const mapping = { voucherNumber: 'Doc', glDate: 'Date', accountNumber: 'Account', accountName: 'Name', description: 'Memo', debitAmount: 'Debit', creditAmount: 'Credit', isManual: 'Manual' };
@@ -678,9 +678,9 @@ test('reimport keeps the current draft, drops missing columns and names them', (
   assert.deepEqual(copy(gl.options.manualAutoPolicy), { manualValues: ['1'], automaticValues: ['0'] }, 'codes of a dropped source are cleared');
   assert.deepEqual(copy(gl.options.rdeFields), [{ fieldId: 'rde.keep', sourceColumn: 'Dept', label: '部門', valueType: 'text' }]);
   const html = f.render().html;
-  // 同次開啟保留目前草稿，只有重開 previousMapping 才是上次確認配對。
+  // 同一次開啟裡保留的是目前草稿，只有重開案件時帶回的 previousMapping 才是上次確認的配對。
   assert.equal(gl.reimportDraftOrigin, 'current');
-  // 黃色提示不過度解釋，不寫保留的是哪一份；保留目前草稿由上面的 reimportDraftOrigin 與 draft 斷言核對。
+  // 黃色提示不多做解釋，也不寫保留的是哪一份。保留目前草稿這件事，由上面對 reimportDraftOrigin 與 draft 的斷言核對。
   assert.ok(html.includes('來源資料已變更，請檢查配對後按「確認配對」。'));
   assert.ok(html.includes('新資料沒有這些來源欄，請重新選擇：總帳日期（原為「Date」）、人工/自動分錄（原為「Manual」）。'));
   f.store.setMappingCommitted('gl', { mapping: gl.draft, mode: gl.amountMode, options: gl.options });
@@ -767,7 +767,7 @@ test('grid displays shared source uses without clearing either mapping', () => {
 // deliberately resets caret position and scroll when replacing nodes, as browsers do.
 function contentFixture(type = 'text', stepId = 'mapping') {
   const source = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
-  // 重繪後也放回沒標 data-focus-key 的控制項（身分在重繪前後都唯一才放回），這段程式從焦點身分的常數開始。
+  // 重繪後也會把焦點放回沒有標 data-focus-key 的控制項，但只有身分在重繪前後都唯一時才放回。這段程式從焦點身分的常數開始。
   const begin = source.indexOf('  var FOCUS_CANDIDATES');
   const end = source.indexOf('  /* ---- 訊息區', begin);
   assert.ok(begin >= 0 && end > begin);
@@ -869,7 +869,7 @@ test('a lost IME focus without compositionend cannot freeze later content update
   assert.equal(f.replacements, 2);
 });
 
-// 第三步的下拉、借方代碼、逐值選項與兩個「加入」按鈕都要有可分辨的名稱。
+// 第三步的下拉選單、借方代碼、逐值選項與兩個「加入」按鈕，都要有能分辨的名稱。
 test('mapping controls carry names from the field catalog and source values in both views', async () => {
   const f = fixture();
   f.store.setImportResult('tb', { batchId: 'tb-names', columns: ['Account', 'Value'], rowCount: 2 });
@@ -882,7 +882,7 @@ test('mapping controls carry names from the field catalog and source values in b
   assert.ok(html.includes('<input class="form__input mapping-table__input" type="text" data-mapping-key="drCrDebitCode" aria-label="借方代碼"'));
   assert.ok(html.includes('aria-label="' + tbLabel('accountNumber') + '的來源欄"'), 'TB uses the same naming');
   assert.equal((html.match(/<select class="mapping-table__select"(?![^>]*aria-label=)/g) || []).length, 0, 'every classic source select is named');
-  // 打開右側資料預覽的檢視一律寫「資料預覽」。
+  // 打開右側資料預覽的按鈕一律寫「資料預覽」。
   assert.ok(html.includes('>資料預覽</button>'));
   assert.ok(!html.includes('預覽來源資料'));
   assert.ok(html.includes('data-code-group="manual" aria-label="加入人工代碼"'));
@@ -1038,7 +1038,7 @@ test('reimport distinguishes the current in-session draft from a reloaded previo
   f.store.setMappingDraft('gl', 'description', 'Other');
   f.store.setImportResult('gl', { batchId: 'new-import', columns: Object.values(f.mapping).concat(['Other']), rowCount: 1 });
   assert.equal(f.store.getState().mapping.gl.draft.description, 'Other');
-  // 黃色提示不過度解釋，不分辨保留的是目前草稿或上次確認的配對；兩種來源由狀態與草稿內容核對。
+  // 黃色提示不多做解釋，不分辨保留的是目前草稿還是上次確認的配對。兩種來源改由狀態與草稿內容核對。
   assert.equal(f.store.getState().mapping.gl.reimportDraftOrigin, 'current');
   assert.match(f.render().html, /來源資料已變更，請檢查配對後按「確認配對」。/);
   f.store.restorePreviousMapping('gl', { mapping: f.mapping, mode: 'dual' }, Object.values(f.mapping));
@@ -1275,7 +1275,7 @@ test('late whoAmI updates only the create operator line and preserves the same d
   f.context.Ui.registerWorkflowReset = () => {};
   f.context.Ui.registerStep = () => {};
   f.context.Ui.esc = value => String(value);
-  // create-step.js 用共用查找 findLive；夾具載入 ui-core.js 的正式輔助函式。
+  // create-step.js 用共用的查找函式 findLive，所以夾具載入 ui-core.js 裡正式的輔助函式。
   const core = fs.readFileSync(path.join(root, 'ui-core.js'), 'utf8');
   vm.runInContext(core.slice(core.indexOf('  function findLive('), core.indexOf('  /* ---- 共用契約')), f.context);
   f.context.Ui.findLive = f.context.findLive;
@@ -1318,8 +1318,8 @@ test('late whoAmI does not rebuild other workflow steps or overwrite the recorde
   assert.equal(create.operator.outerHTML, 'recorded original-preparer');
 });
 
-// 只指定一側的代碼時，清單代碼還沒和來源核對就要在確認前提醒，而且不擋確認。
-// 讀取來源值後，由「來源裡沒有這個值」接手。
+// 只指定一側的代碼時，清單代碼還沒和來源核對，就要在確認前提醒，但仍然可以確認。
+// 讀取來源值後，改由「來源裡沒有這個值」的提醒接手。
 test('single-side codes not yet checked against the source are named before confirming without blocking', async () => {
   const f = readyGlMappingFixture();
   const preflight = html => html.match(/data-bind="mapping-preflight-gl"[\s\S]*?<\/div>/)?.[0] || '';
@@ -1327,7 +1327,7 @@ test('single-side codes not yet checked against the source are named before conf
     unlistedValueKind: 'automatic', blankValueKind: 'automatic' } });
   let html = f.render().html;
   // 一個代碼寫「此代碼」，多個寫「這些代碼」。
-  // 黃色提示不過度解釋，不另外提示先按「讀取來源值」，按鈕就在旁邊。
+  // 黃色提示不多做解釋。「讀取來源值」按鈕就在旁邊，所以不另外提示先按它。
   assert.match(preflight(html),
     /人工分錄代碼「1」尚未與來源核對；來源沒有此代碼時，有值的列都會視為自動分錄。<\/li>/);
   assert.ok(html.includes('data-action="commit-gl">'), 'the reminder does not add a frontend gate');
@@ -1365,7 +1365,7 @@ test('single-side codes not yet checked against the source are named before conf
   assert.ok(html.includes('data-action="commit-gl">'));
 });
 
-// 只改案件文字資料時，已讀取的來源值摘要保留，不重新查詢。
+// 只改案件的文字資料時，已讀取的來源值摘要會保留，也不會重新查詢。
 test('loaded source values survive a text-only project metadata edit', async () => {
   const f = readyGlMappingFixture();
   f.render().click('load-manual-profile');
@@ -1442,7 +1442,7 @@ test('reopening preserves an existing RDE field id through confirmation', async 
     previousMapping: { gl: { mapping: { voucherNumber: 'Doc', glDate: 'Date', accountNumber: 'Account', accountName: 'Name', description: 'Memo', amount: 'Amount' },
       amountMode: 'signed', approvalDateMode: 'unmapped', rdeFields: [field] } } });
   const gl = f.store.getState().mapping.gl; assert.equal(gl.committed, null); assert.deepEqual(copy(gl.options.rdeFields), [field]);
-  // 黃色提示不過度解釋；保留上次確認的配對由狀態核對。
+  // 黃色提示不說明保留的是哪一份配對，保留上次確認的配對這件事改由狀態核對。
   assert.equal(gl.reimportDraftOrigin, 'previous');
   const page = f.render(); assert.match(page.html, /來源資料已變更，請檢查配對後按「確認配對」。/);
   f.window.JetApi.mappingCommitGl = payload => { sent.push(payload); return Promise.resolve({ projectedRowCount: 1 }); };
@@ -1450,7 +1450,7 @@ test('reopening preserves an existing RDE field id through confirmation', async 
 });
 
 
-// 配對畫面沒有泛用提示「選擇各欄位的資料來源，標示 * 的欄位為必填。」；報表欄名與必填行為由其他測試核對。
+// 配對畫面不顯示「選擇各欄位的資料來源，標示 * 的欄位為必填。」這句泛用提示。報表欄名與必填行為由其他測試核對。
 test('mapping keeps one compact toolbar without generic hints or an empty warning spacer', () => {
   const f = fixture();
   for (const view of ['classic', 'grid']) {
@@ -1476,7 +1476,7 @@ test('layout distinguishes system numbering from a source column with the same n
   const f = fixture(); f.store.setMappingUiMode('classic');
   f.store.setImportResult('gl', { batchId: 'numbering-groups', columns: ['自動編號', '由 JET 自動編號', '項次<&>'], rowCount: 2 });
   function select() { return f.render().html.match(/<select[^>]*data-mapping-key="lineItem"[\s\S]*?<\/select>/)[0]; }
-  // 群組標題「系統產生」已和來源欄位區隔，選項只寫「自動編號」；同名來源欄仍以欄名為值，和空值的系統選項分得開。
+  // 群組標題「系統產生」已經和來源欄位分開，所以選項只寫「自動編號」。同名的來源欄仍以欄名為值，和值為空的系統選項分得開。
   assert.match(select(), /<optgroup label="系統產生"><option value="">自動編號<\/option><\/optgroup>/);
   assert.match(select(), /<optgroup label="來源欄位"><option value="自動編號">自動編號<\/option>/);
   assert.match(select(), /<option value="項次&lt;&amp;&gt;">項次&lt;&amp;&gt;<\/option>/);
@@ -1570,8 +1570,8 @@ test('a source-list failure keeps the code editor and changing source resets the
   f.render().click('manual-entry-codes');
   f.store.setMappingDraft('gl', 'isManual', 'Other');
   assert.match(f.render().html, /data-action="load-manual-profile"/);
-  // 為了讓讀取後焦點不掉落，「讀取來源值」按鈕的 data-focus-successor 寫著接替焦點的選擇器，文字裡有 [data-manual-assign]；
-  // 這條斷言要查的是沒有畫出指派控制項，所以比對屬性本身（前面是空白、後面接 ="）。
+  // 為了讓讀取後焦點不掉落，「讀取來源值」按鈕的 data-focus-successor 寫著接替焦點的選擇器，文字裡有 [data-manual-assign]。
+  // 這條斷言要查的是沒有畫出指派控制項，所以比對屬性本身：前面是空白，後面接 ="。
   assert.doesNotMatch(f.render().html, / data-manual-assign="/);
 });
 

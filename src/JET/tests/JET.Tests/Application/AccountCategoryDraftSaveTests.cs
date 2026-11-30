@@ -14,7 +14,7 @@ public sealed class AccountCategoryDraftSaveTests
         using var host = new HandlerTestHost();
         var projectId = await AccountCategoryDraftTestSupport.CreateProjectAsync(host, provider);
         var rows = AccountCategoryDraftTestSupport.BuiltIns();
-        // 子列排在上層之前，避免實作只支援逐列向前尋找。
+        // 子列刻意排在上層之前。如果實作只在前面已處理過的列裡找上層，這裡就會失敗。
         rows.Add(AccountCategoryDraftTestSupport.Item("draft-2", "合成下層", 5, "others", "draft-1"));
         rows.Add(AccountCategoryDraftTestSupport.Item("draft-1", "合成上層", 6, "cash", "builtin.cash"));
         var saved = await AccountCategoryDraftTestSupport.SaveAsync(host, 1, rows);
@@ -42,7 +42,7 @@ public sealed class AccountCategoryDraftSaveTests
         var retryRows = JsonNode.Parse(categorySnapshot.GetProperty("categories").GetRawText())!.AsArray();
         var stale = await Assert.ThrowsAsync<JetActionException>(() => AccountCategoryDraftTestSupport.SaveAsync(host, 1, retryRows));
         Assert.Equal(JetErrorCodes.CategoryRevisionConflict, stale.Code);
-        // 呼叫端省略上層欄位時，已存的階層保留，角色不因上層而改寫。
+        // 呼叫端省略上層欄位時，保留已存的階層，角色也不會因為上層而改寫。
         foreach (var row in retryRows) row!.AsObject().Remove("parentCategoryId");
         saved = await AccountCategoryDraftTestSupport.SaveAsync(host, 2, retryRows);
         Assert.Equal(3, saved.GetProperty("revision").GetInt32());
@@ -116,7 +116,7 @@ public sealed class AccountCategoryDraftSaveTests
         Assert.Equal(parentId, AccountCategoryDraftTestSupport.Category(unchanged.GetProperty("accountCategory"), "受影響的合成子層")
             .GetProperty("parentCategoryId").GetString());
 
-        // 前端確認移除後明確送出改接祖父；後端不擅自移動任何分類。
+        // 前端確認移除後，會明確把子層改接到祖父分類再送出，後端不會自行移動任何分類。
         rows[6]!["parentCategoryId"] = grandId;
         saved = await AccountCategoryDraftTestSupport.SaveAsync(host, 3, rows);
         var child = AccountCategoryDraftTestSupport.Category(saved, "受影響的合成子層");

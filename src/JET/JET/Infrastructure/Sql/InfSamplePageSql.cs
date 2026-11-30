@@ -1,7 +1,7 @@
 namespace JET.Infrastructure;
 
 /// <summary>
-/// infSamplePage 的 SQL 片段(參數化)。
+/// infSamplePage 的參數化 SQL 片段。
 /// </summary>
 internal static class InfSamplePageSql
 {

@@ -9,9 +9,9 @@ using Xunit;
 namespace JET.Tests.Application;
 
 /// <summary>
-/// prescreen.run 的全期規則命中分布（rulePeriod）wire 契約。
-/// Oracle 來自四列手算母體；前置不足與「已執行但零命中」刻意分開，
-/// 不依賴既有 count DTO 反推預期值。
+/// 測試 prescreen.run 回傳的全期規則命中分布（rulePeriod）欄位。
+/// 預期值是用四列 GL 資料手算出來的，不從既有的 count DTO 反推。
+/// 前置條件不足與「已執行但零命中」這兩種情形刻意分開核對。
 /// </summary>
 public sealed class PrescreenRulePeriodTests
 {
@@ -26,7 +26,7 @@ public sealed class PrescreenRulePeriodTests
         "holidayPosting",
         "holidayApproval",
         "blankDescription",
-        // 規則清單沒有 backdatedPosting；第四步照舊版也沒有 rarePreparer 與 rareAccount。
+        // 規則清單沒有 backdatedPosting。第四步照舊版也沒有 rarePreparer 與 rareAccount。
         "nonAuthorizedPreparer"
     ];
 
@@ -69,7 +69,7 @@ public sealed class PrescreenRulePeriodTests
                 validateForDownstream: true));
 
         Assert.Equal(JetErrorCodes.EmptyGl, exception.Code);
-        // 使用者會看到的用語是「儲存」，不是「保存」。
+        // 使用者看到的錯誤訊息要寫「儲存」，避免寫成「保存」。
         Assert.Contains("本次配對未儲存", exception.Message, StringComparison.Ordinal);
     }
 
@@ -90,11 +90,13 @@ public sealed class PrescreenRulePeriodTests
         var rulePeriod = data.GetProperty("rulePeriod");
         var rules = ReadRules(rulePeriod);
 
-        // 四列來源只有兩個閉區間邊界列屬母體；兩個界外列都刻意會改變下列 oracle。
+        // 四列來源中，只有落在期間兩端邊界上的兩列屬於納入測試的分錄。
+        // 另外兩列在期間外，刻意設計成一旦被納入，就會改變下列預期值。
         Assert.Equal(2, rulePeriod.GetProperty("population").GetInt64());
         AssertApplicable(rules["prepPeriodApproval"], new RuleOracle(1, 1, 50.0m));
         AssertApplicable(rules["blankDescription"], new RuleOracle(1, 1, 50.0m));
-        // 第四步照舊版沒有編製分錄較少的人員與使用較少的科目；期間邊界由上面兩條與下面兩條零命中的規則核對。
+        // 第四步照舊版沒有編製分錄較少的人員與使用較少的科目，所以期間邊界改用上面兩條規則，
+        // 以及下面兩條零命中的規則核對。
         AssertApplicable(rules["suspiciousKeywords"], new RuleOracle(0, 0, 0.0m));
         AssertApplicable(rules["weekendPosting"], new RuleOracle(0, 0, 0.0m));
     }
@@ -141,10 +143,10 @@ public sealed class PrescreenRulePeriodTests
             validateForDownstream: true);
 
     /// <summary>
-    /// 手算母體共四列、兩張傳票：
-    /// A 兩列同時命中期末後核准、關鍵字、六位連續零、週末／假日過帳；
-    /// B 兩列命中週末核准，且只有第一列摘要空白；兩張傳票的核准日都是假日。
-    /// 所有建立人與科目使用次數都不超過 11，故兩個較少使用規則命中四列。
+    /// 建立手算用的 GL 資料，共四列、兩張傳票。
+    /// A 的兩列同時命中期末後核准、關鍵字、六位連續零，以及週末與假日過帳。
+    /// B 的兩列命中週末核准，只有第一列摘要空白。兩張傳票的核准日都是假日。
+    /// 所有建立人員與科目的使用次數都不超過 11。第四步的規則清單沒有兩條較少使用規則，所以這裡不核對它們。
     /// </summary>
     private static void BuildFourRowGl(InlineGlWorkbookBuilder builder)
     {
@@ -218,8 +220,8 @@ public sealed class PrescreenRulePeriodTests
             AssertApplicable(rules[key], expected);
         }
 
-        // 第四步與第五步要對同一條規則給同一個原因，句子寫出缺什麼、到哪裡補，
-        // 預期值用規則需求表的句子。
+        // 第四步與第五步對同一條規則要給同一個不適用原因，句子要寫出缺什麼、到哪裡補。
+        // 預期值直接用規則需求表裡的句子。
         AssertNotApplicable(
             rules["unexpectedAccountPair"],
             "科目配對中尚無任何科目設定分類，請先在第四步設定。");

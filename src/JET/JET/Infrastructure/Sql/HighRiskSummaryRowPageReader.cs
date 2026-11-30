@@ -98,7 +98,7 @@ internal static class HighRiskSummaryRowPageReader
         var entryIds = page.Rows.Select(static item => item.EntryId).ToArray();
         var next = page.NextCursor;
 
-        // 這一頁沒有分錄，就沒有命中位置可讀，不執行第二個查詢。
+        // 這一頁沒有分錄時沒有命中位置可讀，所以不執行第二個查詢。
         if (entryIds.Length == 0)
         {
             return (
@@ -151,12 +151,12 @@ internal static class HighRiskSummaryRowPageReader
 
     /// <summary>
     /// 條件篩選報告讀一個情境的整張傳票分錄：一個查詢從頭讀到尾，命中傳票的子查詢只執行一次。
-    /// 讀出的分錄和 <see cref="ReadAsync"/> 只指定這個情境時逐頁讀完相同：母體條件與命中傳票的寫法共用同一段 SQL。
+    /// 讀出的分錄和 <see cref="ReadAsync"/> 只指定這個情境時逐頁讀完相同，因為限定納入測試分錄的條件與命中傳票的寫法共用同一段 SQL。
     /// 順序照舊版的明細表：依傳票號碼升冪，傳票號碼依字元碼比較；同一張傳票照原本的列順序，也就是 entry_id 升冪。
-    /// 第二欄是這筆分錄本身有沒有命中這個情境，和逐頁讀的第二個查詢相同；列出的分錄都已在母體裡。
+    /// 第二欄是這筆分錄本身有沒有命中這個情境，和逐頁讀的第二個查詢相同；列出的分錄都已納入測試。
     /// 結果由只能往前讀的 reader 逐列交出，不像逐頁讀那樣每一頁都重算整個情境的命中傳票。
     ///
-    /// 查詢先從傳票號碼索引取出命中傳票的全部 entry_id 並排好，再依 entry_id 順序回 gl 檢查母體條件與命中，
+    /// 查詢先從傳票號碼索引取出命中傳票的全部 entry_id 並排好，再依 entry_id 順序回 gl 檢查分錄是否納入測試與是否命中，
     /// 最後才依傳票號碼排序。總帳依科目或其他欄位排序匯入時，同一張傳票的分錄散在整張表；
     /// 直接依傳票號碼逐張讀會到處跳讀，先依 entry_id 依序讀完，再只排序 entry_id、傳票號碼與命中三個值。
     /// </summary>

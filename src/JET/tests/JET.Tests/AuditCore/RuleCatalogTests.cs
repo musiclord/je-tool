@@ -90,7 +90,7 @@ public sealed class RuleCatalogTests
     [Fact]
     public void All_DisplayNames_AreNonEmptyAndCodeFree()
     {
-        // 中文名不得為空，也不得含 V/R/A 代號字樣。
+        // 中文名不得為空，也不得包含 V、R、A 等代號字樣。
         Assert.All(RuleCatalog.All, r =>
         {
             Assert.False(string.IsNullOrWhiteSpace(r.DisplayName));

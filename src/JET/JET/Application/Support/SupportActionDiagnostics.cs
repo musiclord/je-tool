@@ -23,7 +23,7 @@ public static partial class SupportPayloadShape
     // 值是程式代碼的請求欄位與各欄位認得的代碼。欄位依 tests/JET.Tests/Fixtures/action-shapes.json 的請求欄位挑選，
     // 代碼取自解析這些欄位的程式。表外的值只記型別：前端錯誤送來的未知值，以及 C# 接受任意文字的 scenario.source、
     // semanticRole 與案件載入的 databaseProvider，都不照記。同名欄位在不同 action 意思不同時，合併各處的代碼。
-    // field 只放 JET 欄位代號；自訂欄位另用 fieldId，不在這份清單。
+    // field 只放 JET 欄位代號。自訂欄位另外用 fieldId，不列在這份清單。
     private static readonly Dictionary<string, HashSet<string>> CodeValues = new(StringComparer.Ordinal)
     {
         // 條件篩選情境，見 FilterScenarioPayloadParser 與 FilterScenario 的驗證。
@@ -210,8 +210,8 @@ public static partial class SupportResultRefs
         "staleState.validation", "staleState.prescreen", "staleState.filter",
     };
 
-    // 計數：只取整數，不取金額。名稱以 Count 結尾的整數另由 CountNamePattern 認；這裡列名稱不以 Count 結尾的計數，
-    // 例如預篩選規則的命中分錄與命中傳票、規則期間的母體列數，以及資料可靠性抽樣的筆數。
+    // 計數：只取整數，不取金額。名稱以 Count 結尾的整數另由 CountNamePattern 辨識；這裡列出名稱不以 Count 結尾的計數，
+    // 例如預篩選規則的命中分錄與命中傳票、規則期間內納入測試的分錄筆數，以及資料可靠性抽樣的筆數。
     private static readonly HashSet<string> CountKeys = new(StringComparer.Ordinal)
     {
         "count", "bytes", "hitLines", "hitVouchers", "population", "sampleSize", "requestedSampleSize",
@@ -457,7 +457,7 @@ internal static partial class SupportStepDiagnostics
 /// <summary>
 /// 建立或載入案件後的支援紀錄：先讓案件紀錄檔可以寫入，再記一筆開啟事件，帶 JET 版本與資料庫種類，
 /// 不記電腦、帳號或路徑，只記啟動代號與版本。開另一個案件時由後端離開的前一個案件，另記一筆離開事件。
-/// 都不丟例外，不擋開案。
+/// 這兩個方法都不丟例外，所以不會擋住開案。
 /// </summary>
 internal static partial class SupportCaseDiagnostics
 {
@@ -509,7 +509,7 @@ internal static partial class SupportCaseDiagnostics
 
     /// <summary>
     /// 開啟或建立另一個案件時，後端已經放掉前一個案件鎖並離開它：在前一個案件的紀錄記一筆離開事件。
-    /// 這種離開沒有 project.releaseLock，匯出時靠這一筆認出這個程式正常離開了案件。不丟例外，不擋開案。
+    /// 這種離開沒有 project.releaseLock，匯出支援日誌時靠這一筆認出這個程式正常離開了案件。這個方法不丟例外，所以不會擋住開案。
     /// </summary>
     public static void CaseLeft(ILogger? logger, string projectId)
     {

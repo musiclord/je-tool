@@ -38,7 +38,7 @@ public sealed class OperationMonitorDispatchTests
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var dispatcher = Dispatcher(factory, monitor, new StagedHandler(cancellationToken => release.Task.WaitAsync(cancellationToken)));
 
-        // 操作一直進行到定時紀錄出現為止，不靠固定的等待時間。
+        // 操作要等定時紀錄出現後才放行，所以測試不必靠固定的等待時間。
         var dispatched = Dispatch(dispatcher, CancellationToken.None);
         await WaitForAsync(provider, "action.still_running");
         release.SetResult();

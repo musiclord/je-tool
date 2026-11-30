@@ -41,8 +41,8 @@ internal sealed record ReportExportResult(
     string? OperationLogWarning = null);
 
 /// <summary>
-/// 發布報告的介面，只照計畫執行，不做判斷。Application 提供已經備好的內容寫出程式；
-/// 實作依 <see cref="ReportExportPlan"/> 的 <c>UseAtomicBatch</c>，用報告儲存區的單份發布或整批發布。
+/// 發布報告的介面，實作只照計畫執行，自己不做判斷。Application 提供內容已經備好的寫出程式，
+/// 實作再依 <see cref="ReportExportPlan"/> 的 <c>UseAtomicBatch</c> 選用報告儲存區的單份發布或整批發布。
 /// </summary>
 internal interface IReportExportFactsPort
 {
@@ -83,7 +83,7 @@ public static partial class JetAuditProgram
 
         var (kinds, sourceRef, useAtomicBatch) = request.ActionName switch
         {
-            // 科目配對範本是工作檔，不在報告匯出計畫裡；驗證批次只有兩份報告。
+            // 科目配對範本是工作檔，不在報告匯出計畫裡，所以驗證批次只有兩份報告。
             ValidationReportsAction => (
                 Kinds(
                     ReportKind.ValidationReport,

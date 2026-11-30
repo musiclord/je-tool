@@ -89,7 +89,7 @@ internal sealed class OperationWatch : IDisposable
 
     internal string? CurrentStage => Volatile.Read(ref _currentStage);
 
-    /// <summary>開始前就已經要求取消；這種操作沒有執行過程，不算執行中要求取消。</summary>
+    /// <summary>開始前就已經要求取消。這種操作沒有執行過程，所以不算是執行中要求取消。</summary>
     internal bool CancelledBeforeStart { get; private set; }
 
     internal void WatchCancellation(CancellationToken cancellationToken)
@@ -174,7 +174,7 @@ internal sealed class OperationWatch : IDisposable
                 _longestStatementTicks = sqlTicks;
             }
 
-            // 批量寫入每一列都用同一個命令執行同一段 SQL；和上一條是同一個字串時不再查表，省下整段 SQL 的雜湊。
+            // 批次寫入每一列都用同一個命令執行同一段 SQL；和上一條是同一個字串時不再查表，省下整段 SQL 的雜湊。
             SqlTextStats stats;
             if (ReferenceEquals(sql, _lastSql) && _lastSqlStats is not null)
             {

@@ -7,8 +7,8 @@ namespace JET.Tests.Infrastructure;
 
 /// <summary>
 /// EncodingDetector 測試。
-/// oracle：手寫 bytes fixture 與 encoding 白名單（utf-8、big5、utf-16）。
-/// 設計技術：等價分割——覆寫值（utf-8 / big5 / utf-16 / invalid）與偵測鏈（BOM / 嚴格 UTF-8 / Big5 fallback）。
+/// 預期值來自手寫的位元組與允許的編碼清單（utf-8、big5、utf-16）。
+/// 涵蓋明確指定的編碼（utf-8、big5、utf-16 與無效值），以及自動偵測的順序：BOM、嚴格 UTF-8，最後退回 Big5。
 /// </summary>
 public sealed class EncodingDetectorTests
 {
@@ -29,8 +29,8 @@ public sealed class EncodingDetectorTests
         Assert.Equal(Encoding.Unicode.CodePage, encoding.CodePage);
     }
 
-    // BOM 偵測出的 UTF-8 與 UTF-16 也是嚴格編碼，遇到壞位元組丟例外；
-    // 前導位元組和 BOM 相同，StreamReader 才會沿用它，不換成默默替換字元的預設編碼。
+    // BOM 偵測出的 UTF-8 與 UTF-16 也是嚴格編碼，遇到壞位元組會丟例外。
+    // 前導位元組要和 BOM 相同，StreamReader 才會沿用這個編碼，否則會換成默默替換字元的預設編碼。
     [Theory]
     [InlineData(new byte[] { 0xEF, 0xBB, 0xBF, 0x61 }, 65001, new byte[] { 0xEF, 0xBB, 0xBF })]
     [InlineData(new byte[] { 0xFF, 0xFE, 0x61, 0x00 }, 1200, new byte[] { 0xFF, 0xFE })]
@@ -77,8 +77,8 @@ public sealed class EncodingDetectorTests
             () => EncodingDetector.Resolve("shift-jis", filePath: "unused.csv"));
 
         Assert.Equal(JetErrorCodes.InvalidPayload, ex.Code);
-        // 畫面只送三種編碼，
-        // 其他值只有程式送錯資料才會出現：顯示非預期錯誤那一句，檢查代號記進支援日誌，送出的值不出現。
+        // 畫面只會送這三種編碼，其他值只有在程式送錯資料時才會出現。
+        // 這時顯示非預期錯誤的那一句，檢查代號記進支援日誌，訊息裡不出現送出的值。
         Assert.Equal(JetPayloadRejection.UnexpectedErrorMessage, ex.Message);
         Assert.Equal("encoding_invalid", JetPayloadRejection.CheckOf(ex));
         Assert.DoesNotContain("shift-jis", ex.Message, StringComparison.Ordinal);
@@ -139,7 +139,7 @@ public sealed class EncodingDetectorTests
         }
         catch (IOException)
         {
-            // temp 檔清不掉不影響測試結果
+            // 暫存檔刪不掉不影響測試結果
         }
     }
 }

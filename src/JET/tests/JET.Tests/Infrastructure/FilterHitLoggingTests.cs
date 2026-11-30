@@ -6,19 +6,19 @@ using Xunit;
 namespace JET.Tests.Infrastructure;
 
 /// <summary>
-/// Filter repo 診斷日誌（完整 SQL、參數值、duration、rows_affected、provider）。
-/// oracle：規格——PreviewAsync 對 gl 下 COUNT 與預覽 SELECT；動態 WHERE 由 WhereBuilder
-/// 落地、使用者值參數綁定，故應出現在 sql.executed 的 sql/parameters 欄位。
-/// 斷言鎖「SQL 內容＋綁定值身分」（非筆數）。
+/// 篩選 repository 的診斷日誌測試，日誌要記下完整 SQL、參數值、duration、rows_affected 與 provider。
+/// PreviewAsync 會對 gl 執行 COUNT 與預覽用的 SELECT。動態 WHERE 由 WhereBuilder 組出，使用者輸入的值用參數綁定，
+/// 所以兩者都應出現在 sql.executed 的 sql 與 parameters 欄位。
+/// 斷言檢查 SQL 內容與實際綁定的值，不以事件筆數判斷。
 /// </summary>
 public sealed class FilterHitLoggingTests
 {
-    // 篩選範圍由 AuditCore「只看納入測試的分錄」的 predicate 唯一限定。
+    // 篩選範圍只由 AuditCore「只看納入測試的分錄」的 predicate 決定。
     private const string SqliteSnapshotDigest = "9DECDF0EBE15762DFE21E88F02A808E544665A4CEB318821FDA2FC8A9893F46C";
 
     private const long DistinctiveAmount = 123_456L; // 可辨識的下限值，應原樣出現在 parameters
 
-    // 單一欄位值條件：金額絕對值大於或等於 1,234.56。值參數綁定 → parameters 應含 DistinctiveAmount。
+    // 單一欄位值條件：金額絕對值大於或等於 1,234.56。這個值用參數綁定，所以 parameters 應包含 DistinctiveAmount。
     private static FilterScenarioSpec AmountFromScenario() =>
         new("logging", "amount lower bound",
         [
@@ -51,8 +51,8 @@ public sealed class FilterHitLoggingTests
         Assert.NotEmpty(sql);
         Assert.All(sql, e => Assert.Equal(expectedProvider, e.Fields["provider"]?.ToString()));
         Assert.All(sql, e => Assert.True(Convert.ToInt64(e.Fields["duration_ms"]) >= 0));
-        Assert.All(sql, e => Assert.Equal(-1, Convert.ToInt32(e.Fields["rows_affected"]))); // SELECT → -1（非寫入）
-        // 預覽下兩種 SELECT：COUNT 與逐欄預覽，皆作用於 gl
+        Assert.All(sql, e => Assert.Equal(-1, Convert.ToInt32(e.Fields["rows_affected"]))); // SELECT 不寫入資料，所以 rows_affected 是 -1
+        // 預覽會執行 COUNT 與逐欄預覽兩種 SELECT，都查詢 gl
         Assert.Contains(sql, e => e.Fields["sql"]!.ToString()!.Contains($"FROM {schemaPrefix}gl"));
         Assert.Contains(sql, e => e.Fields["sql"]!.ToString()!.Contains("voucher_number"));
         Assert.All(sql, e =>
@@ -60,7 +60,7 @@ public sealed class FilterHitLoggingTests
             Assert.Contains("g.is_excluded = 0", e.Fields["sql"]!.ToString()!, StringComparison.Ordinal);
             Assert.DoesNotContain("@periodStart", e.Fields["sql"]!.ToString()!, StringComparison.Ordinal);
         });
-        // 動態 WHERE 的使用者值參數綁定（WhereBuilder 落地處）→ parameters 含可辨識下限值
+        // WhereBuilder 產生的動態 WHERE 用參數綁定使用者輸入的值，所以 parameters 應包含可辨識的下限值
         Assert.Contains(sql, e => e.Fields["parameters"]!.ToString()!.Contains(DistinctiveAmount.ToString()));
 
         var expectedDigest = expectedProvider switch

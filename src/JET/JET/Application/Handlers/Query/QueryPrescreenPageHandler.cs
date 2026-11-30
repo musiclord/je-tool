@@ -35,7 +35,7 @@ public sealed class QueryPrescreenPageHandler(
         }
         else
         {
-            // 尾零規則的 0 的個數和第四步預篩選同一個來源：已確認 GL 配對的控制總數。
+            // 尾零規則要求幾個 0，和第四步預篩選一樣，由已確認 GL 配對的控制總數算出。
             var glMapping = ruleKey == PrescreenRuleKeys.TrailingZeros
                 ? await repositories.MappingStates.FindAsync(projectId, DatasetKind.Gl, cancellationToken)
                 : null;

@@ -58,11 +58,11 @@ public sealed class ProviderDiagnosticLabelTests
         var entries = diagnostic.Snapshot();
         var labeled = entries.Where(e => e.Fields.ContainsKey("provider")).ToList();
 
-        // 非空證據（避免「沒有事件」時看似通過）：至少一筆 sql.executed 與一筆 tx.begin。
+        // 先確認至少有一筆 sql.executed 與一筆 tx.begin，避免完全沒有事件時下面的檢查看似通過。
         Assert.Contains(entries, e => e.EventName == "sql.executed");
         Assert.Contains(entries, e => e.EventName == "tx.begin");
 
-        // 每一個帶 provider 的事件都標成期望引擎（含 sql.executed／tx.begin／tx.commit）。
+        // 每一個帶 provider 的事件都標成預期的引擎，包含 sql.executed、tx.begin 與 tx.commit。
         Assert.All(labeled, e => Assert.Equal(expectedProvider, e.Fields["provider"]?.ToString()));
     }
 }

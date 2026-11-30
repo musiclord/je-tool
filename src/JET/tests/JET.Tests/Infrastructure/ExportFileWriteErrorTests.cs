@@ -12,13 +12,13 @@ namespace JET.Tests.Infrastructure;
 
 /// <summary>
 /// 匯出時檔案寫不進去：案件所在磁碟已滿、案件資料夾不能寫，或 Windows 暫存資料夾所在磁碟已滿、暫存資料夾不能寫。
-/// 這幾種情形重新下載 JET 也沒有用，訊息要寫出是哪裡、原因與使用者接下來能做什麼，不能說成範本無法讀取或填入；
+/// 這幾種情形重新下載 JET 也沒有用，所以訊息要寫出是哪裡出問題、原因，以及使用者接下來能做什麼，不能說成範本無法讀取或填入，
 /// 也不能把暫存資料夾的問題說成案件資料夾的問題。暫存檔寫到一半失敗後，緩衝區裡還沒寫出的內容在關檔時會再寫一次，
 /// 所在磁碟已滿時又會失敗，這時仍要回報第一次的錯誤。
-/// 能在這台電腦上真的做出來的情形就用真的做：磁碟已滿是在超過所在磁碟剩餘空間的位置寫一個位元組，
-/// Windows 回報磁碟已滿，檔案大小不變；案件資料夾與案件位置不能寫，是在資料夾權限加上拒絕建立檔案的規則，
-/// 測試結束時移除。做不出來的情形改用合成的例外或記憶體裡的替身，各測試的說明寫明是哪一種：
-/// 寫資料列途中才磁碟已滿、逐一核對輸出檔的每項操作、取鎖與發布時磁碟已滿，以及暫存資料夾不能寫。資料都由程式產生。
+/// 能在這台電腦上真的做出來的情形就實際做出來。磁碟已滿的做法是在超過所在磁碟剩餘空間的位置寫一個位元組，
+/// 讓 Windows 回報磁碟已滿，檔案大小不會改變。案件資料夾與案件位置不能寫的做法，是在資料夾權限加上拒絕建立檔案的規則，
+/// 測試結束時移除。做不出來的情形改用合成的例外或記憶體裡的替身，包括寫資料列途中才磁碟已滿、逐一核對輸出檔的每項操作、
+/// 取鎖與發布時磁碟已滿，以及暫存資料夾不能寫，各測試的說明會寫明用的是哪一種。資料都由程式產生。
 /// </summary>
 public sealed class ExportFileWriteErrorTests
 {
@@ -35,7 +35,7 @@ public sealed class ExportFileWriteErrorTests
     [Fact]
     public async Task ReportStagingFile_DiskFullOnFirstWrite_TellsToFreeSpace()
     {
-        // 填範本第一次碰到輸出檔就遇到磁碟已滿；寫資料列途中才滿的情形由下一則測試看。
+        // 填範本時第一次碰到輸出檔就遇到磁碟已滿。寫資料列途中才滿的情形，由下一則測試檢查。
         using var root = new TempProjectRoot();
         var (store, directory) = CreateStore(root);
 
@@ -145,7 +145,7 @@ public sealed class ExportFileWriteErrorTests
     [Fact]
     public void CaseLocationTranslation_DiskFull_TellsToFreeSpace()
     {
-        // 取報告鎖時在案件位置建立鎖檔；真的磁碟已滿無法在建立空檔時重現，所以直接核對取鎖用的轉換。
+        // 取報告鎖時會在案件位置建立鎖檔。建立空檔時重現不出真的磁碟已滿，所以直接核對取鎖時用的錯誤轉換。
         var translated = ExportFileWriteErrors.TryTranslateCaseLocation(new IOException("磁碟已滿（合成）", DiskFullHResult));
 
         Assert.NotNull(translated);
@@ -231,7 +231,7 @@ public sealed class ExportFileWriteErrorTests
             output,
             () =>
             {
-                // 寫出程式把明細先放進 Windows 暫存資料夾的暫存檔；這裡照同樣的開法建一個，寫到剩餘空間之外。
+                // 寫出程式會先把明細放進 Windows 暫存資料夾的暫存檔，這裡用同樣的方式開一個暫存檔，寫到剩餘空間之外的位置。
                 using var spool = new FileStream(
                     Path.Combine(Path.GetTempPath(), $"jet-export-error-spool-{Guid.NewGuid():N}.tmp"),
                     FileMode.CreateNew,
@@ -270,7 +270,7 @@ public sealed class ExportFileWriteErrorTests
 
     /// <summary>
     /// 填範本途中遇到磁碟已滿與沒有權限以外的讀寫錯誤，例如網路磁碟斷線。這和範本無關，重新下載 JET 也沒有用，
-    /// 所以不說成範本無法填入，和其他沒有歸類的意外錯誤顯示同一句。測試不切斷這台電腦的磁碟，用合成的讀寫錯誤代替。
+    /// 所以不說成範本無法填入，而是和其他沒有歸類的意外錯誤顯示同一句。測試不切斷這台電腦的磁碟，改用合成的讀寫錯誤代替。
     /// </summary>
     [Fact]
     public async Task FillingTemplate_OtherFileError_ShowsTheCommonUnexpectedError()
@@ -355,7 +355,7 @@ public sealed class ExportFileWriteErrorTests
     [Fact]
     public async Task ReportLease_CaseLocationDeniesNewFiles_TellsToCheckCaseLocationAccess()
     {
-        // 報告的鎖檔放在案件位置的根目錄、案件資料夾旁邊；案件位置不能建立檔案時，在取得這把鎖時就失敗。
+        // 報告的鎖檔放在案件位置的根目錄，在案件資料夾旁邊。案件位置不能建立檔案時，取得這把鎖時就會失敗。
         // 案件資料夾本身照常可以寫，所以訊息要指向案件位置，不能叫使用者去檢查案件資料夾。
         using var root = new TempProjectRoot();
         var (store, directory) = CreateStore(root);
@@ -385,8 +385,8 @@ public sealed class ExportFileWriteErrorTests
     [Fact]
     public async Task Publishing_DiskFull_TellsToFreeSpace()
     {
-        // 發布時備份同名舊檔、寫報告清單索引與改名，失敗都走同一段處理。備份與寫索引沒有替換點，
-        // 這裡讓改名報告清單索引這一步回報 Windows 的磁碟已滿。
+        // 發布時備份同名舊檔、寫報告清單索引與改名，任何一步失敗都走同一段處理。備份與寫索引沒有可以替換的地方，
+        // 所以這裡讓報告清單索引改名的那一步回報 Windows 的磁碟已滿。
         using var root = new TempProjectRoot();
         var folder = new JetProjectFolder(root.Path);
         var directory = folder.GetProjectDirectory(CaseId);
@@ -444,8 +444,8 @@ public sealed class ExportFileWriteErrorTests
             CancellationToken.None);
 
     /// <summary>
-    /// 在超過所在磁碟剩餘空間的位置寫一個位元組。這個位元組先留在緩衝區，之後寫出、定位或關檔時，Windows 會回報磁碟已滿；
-    /// 檔案大小不變，不會真的占用磁碟。
+    /// 在超過所在磁碟剩餘空間的位置寫一個位元組。這個位元組先留在緩衝區，之後寫出、定位或關檔時，Windows 會回報磁碟已滿。
+    /// 檔案大小維持不變，所以不會真的占用磁碟空間。
     /// </summary>
     private static void WriteByteBeyondFreeSpace(Stream output, string directory)
     {
@@ -454,7 +454,7 @@ public sealed class ExportFileWriteErrorTests
         output.WriteByte(0);
     }
 
-    /// <summary>先確認把緩衝區寫出時，案件資料夾的輸出檔回報磁碟已滿；這個位元組仍留在緩衝區，關檔時會再失敗一次。</summary>
+    /// <summary>先確認把緩衝區寫出時，案件資料夾的輸出檔會回報磁碟已滿。這個位元組仍留在緩衝區，所以關檔時會再失敗一次。</summary>
     private static void AssertFlushReportsCaseDiskFull(Stream output)
     {
         var flush = Record.Exception(() => output.Flush());
@@ -468,7 +468,7 @@ public sealed class ExportFileWriteErrorTests
         FileSystemRights.CreateFiles,
         AccessControlType.Deny);
 
-    /// <summary>在這個資料夾本身加上拒絕目前帳號建立檔案的規則，不往子資料夾繼承。</summary>
+    /// <summary>在這個資料夾本身加上拒絕目前帳號建立檔案的規則，這條規則不會繼承到子資料夾。</summary>
     private static void DenyCreatingFiles(string directory)
     {
         var info = new DirectoryInfo(directory);

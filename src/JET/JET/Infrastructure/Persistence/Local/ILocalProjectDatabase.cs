@@ -16,7 +16,7 @@ public interface ILocalProjectDatabase : IProjectDatabaseInitializer, IProjectDa
     string GetDatabasePath(string projectId);
 
     /// <summary>
-    /// repository 每次讀寫前呼叫，不建立新的資料庫。SQLite 實作在同一程序內
+    /// repository 每次讀寫前呼叫，這個方法不會建立新的資料庫。SQLite 實作在同一程序內
     /// 對每個資料庫檔只做一次完整檢查（見 <see cref="LocalSchemaReadiness"/>）；未覆寫的實作沿用開案時的完整檢查。
     /// </summary>
     Task EnsureReadyAsync(string projectId, CancellationToken cancellationToken) =>
@@ -29,7 +29,7 @@ public interface ILocalProjectDatabase : IProjectDatabaseInitializer, IProjectDa
     /// </summary>
     DbConnection CreateConnection(string projectId);
 
-    /// <summary>開發用的唯讀檢視工具專用的連線：唯讀、私有快取、不進連線池。資料庫檔不存在時開啟就失敗，不建檔。</summary>
+    /// <summary>開發用的唯讀檢視工具專用的連線，唯讀、使用私有快取，也不進連線池。資料庫檔不存在時開啟會失敗，不會自動建立新檔。</summary>
     DbConnection CreateReadOnlyConnection(string projectId);
 
     /// <summary>這種資料庫的 SQL 寫法：LIMIT、週末判定、不分大小寫的包含比對與參數命名。</summary>

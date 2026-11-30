@@ -9,10 +9,10 @@ using Xunit;
 namespace JET.Tests.Application;
 
 /// <summary>
-/// 後端儲存時只保留該條件類型用得到的欄位，存檔格式只在一個地方決定；
-/// 已存的情境在下次儲存時整理。前端送出的條件可以帶該類型用不到的屬性，整理只在後端做。
-/// 這裡核對 <see cref="FilterConditionWireFields"/>：每種條件只留 type、join 與該類型用得到的屬性，情境層與條件組層原樣保留；
-/// 整理前後的驗證結果、編譯出的 SQL 與參數、讀回文字完全相同；表上的類型和解析器認得的類型一一對應。
+/// 後端儲存時只保留這種條件類型用得到的欄位，存檔格式只在一個地方決定，已存的情境會在下次儲存時整理。
+/// 前端送出的條件可以帶這種類型用不到的屬性，整理只在後端做。
+/// 這裡核對 <see cref="FilterConditionWireFields"/>：每種條件只留 type、join 與這種類型用得到的屬性，情境層與條件組層原樣保留。
+/// 整理前後的驗證結果、編譯出的 SQL 與參數、讀回文字都完全相同，表上的類型也和解析器認得的類型一一對應。
 /// 「完整版」照前端 ui-core.js newFilterCondition 給多數條件類型的共同預設值補上用不到的屬性，模擬畫面實際送出的內容。
 /// </summary>
 public sealed class FilterConditionWireFieldsTests
@@ -39,7 +39,7 @@ public sealed class FilterConditionWireFieldsTests
          "amountBasis":"absolute","value":"","windowDays":""}
         """;
 
-    // 每種目前可儲存的條件一條合格的精簡寫法，只帶 type、join 與該類型用得到的屬性；整理完整版後應該剛好得到它。
+    // 每種目前可儲存的條件各有一條合格的精簡寫法，只帶 type、join 與這種類型用得到的屬性。完整版整理後應該剛好得到它。
     public static TheoryData<string> CompactValidRules() => new()
     {
         """{"join":"AND","type":"prescreen","prescreenKey":"blankDescription"}""",
@@ -47,7 +47,7 @@ public sealed class FilterConditionWireFieldsTests
         """{"join":"AND","type":"manualAuto","isManual":"false"}""",
         """{"join":"AND","type":"accountPair","pairMode":"debitAnchor","categorySelection":"subtree","debitCategoryIds":["builtin.cash"],"creditCategoryIds":["builtin.revenue"]}""",
         """{"join":"AND","type":"specialAccountCategoryPair","pairMode":"drNotCr","categorySelection":"subtree","debitCategoryIds":["builtin.cash"],"creditCategoryIds":["builtin.cash"]}""",
-        // 兩種舊式筆數條件已列為停用寫法（驗證回「已停用」），不是可儲存的條件；精簡寫法的檢查仍涵蓋「科目與人員統計」。
+        // 兩種舊式筆數條件已經停用，驗證會回「已停用」，不能再儲存，所以不在這份清單裡。精簡寫法的檢查仍涵蓋「科目與人員統計」。
         """{"join":"AND","type":"entityFrequency","field":"accountNumber","countUnit":"entries","countOperator":"lessThanOrEqual","countFrom":"11","countTo":""}""",
         """{"join":"AND","type":"revenueDebitNearQuarterEnd","windowDays":"10"}""",
         """{"join":"AND","type":"revenueWithoutNormalCounterpart"}""",
@@ -102,7 +102,7 @@ public sealed class FilterConditionWireFieldsTests
         var fullSpec = FilterScenarioPayloadParser.Parse(full.RootElement, 100);
         var trimmedSpec = FilterScenarioPayloadParser.Parse(trimmed.RootElement, 100);
 
-        // 完整版本身合格，整理只會碰到合格的條件；沒有科目配對與分類時，兩邊列出相同的原因。
+        // 完整版本身合格，所以整理只會碰到合格的條件。沒有科目配對與分類時，兩邊列出的原因也要相同。
         Assert.Empty(FilterScenarioValidator.Validate(fullSpec, Validation(mapped: true), forSave: true));
         foreach (var mapped in new[] { true, false })
         {
@@ -140,7 +140,7 @@ public sealed class FilterConditionWireFieldsTests
         var root = trimmed.RootElement;
         Assert.Equal(["name", "unknownTop", "groups", "editorOrigins", "source"], root.EnumerateObject().Select(property => property.Name));
         Assert.Equal("1e2", root.GetProperty("unknownTop").GetRawText());
-        // 編輯來源是第 2 版、來源代碼是 common；核對的是原文照樣保留。
+        // 編輯來源是第 2 版、來源代碼是 common，這裡核對兩者的原文照樣保留。
         Assert.Equal("""{"version":2,"groups":[{"cards":[null,null]}]}""", root.GetProperty("editorOrigins").GetRawText());
         var group = root.GetProperty("groups")[0];
         Assert.Equal(["join", "unknownGroup", "matchScope", "conditions"], group.EnumerateObject().Select(property => property.Name));
@@ -157,8 +157,8 @@ public sealed class FilterConditionWireFieldsTests
     [Fact]
     public void ARuleWhoseTypeIsNotInTheTableIsKeptAsItIs()
     {
-        // 驗證過的條件不會走到這裡；認不得的類型不猜要留哪些屬性。
-        // 用其他條件認得的 windowDays：認不得的類型連這種屬性也照留。
+        // 驗證過的條件不會走到這裡。遇到認不得的類型時，程式不猜要留哪些屬性，全部照留。
+        // 這裡用其他條件認得的 windowDays 核對，認不得的類型連這種屬性也照留。
         using var source = Scenario("""{"join":"AND","type":"noSuchCondition","windowDays":"10"}""");
 
         var rule = FirstRule(FilterConditionWireFields.KeepUsedRuleFields(source.RootElement));
@@ -183,7 +183,7 @@ public sealed class FilterConditionWireFieldsTests
     private static JsonDocument Scenario(string rule) =>
         JsonDocument.Parse("""{"name":"合成情境","rationale":"B1 整理","groups":[{"join":"AND","matchScope":"row","conditions":[""" + rule + "]}]}");
 
-    // 只補這個類型沒有保留的共同預設值，所以補上的屬性都不會改變判定；group 與 voucher 的子條件也照補。
+    // 只補這個類型沒有保留的共同預設值，所以補上的屬性都不會改變判定。group 與 voucher 的子條件也照樣補上。
     private static string WithUnusedDefaults(string compact)
     {
         var rule = JsonNode.Parse(compact)!.AsObject();
@@ -221,7 +221,7 @@ public sealed class FilterConditionWireFieldsTests
         HasRevenueCategory: mapped,
         HasCounterpartCategory: mapped)
     {
-        // 由規則需求表讀可用欄位清單；這裡不帶清單就不檢查欄位。
+        // 可用欄位清單由規則需求表讀取。這裡沒有帶這份清單，所以不會檢查欄位。
         RdeFields = RdeFields,
         MoneyScale = 100
     };

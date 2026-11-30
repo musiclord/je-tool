@@ -13,10 +13,10 @@ internal sealed partial class WorkingPaperWriter
     // ================= step2、step3、step4 與 step4-1：可靠性測試與高風險條件彙總的工作表 =================
 
     /// <summary>
-    /// 「step2 可靠性測試」:樣本以上的說明、測試程序與欄標都是範本的原字。JET 只寫 A1、A2、
+    /// 「step2 可靠性測試」：樣本以上的說明、測試程序與欄標都是範本的原字。JET 只寫 A1、A2、
     /// A4 範本原句後的隨機種子序號、配對了傳票核准人員時的 L51，以及 U 欄起攸關資料元素欄的標題。
     /// 樣本從第 53 列起寫；樣本用一個查詢讀完，再每批讀原始 GL 列與攸關資料元素的值。
-    /// A 欄的樣本序號是列的順序 1 到 N；J 欄分錄來源與 E 欄借貸代號由 InfSampleDisplayValues 決定；T 欄說明留給使用者填寫。
+    /// A 欄的樣本序號是列的順序 1 到 N。J 欄分錄來源與 E 欄借貸代號由 InfSampleDisplayValues 決定，T 欄說明留給使用者填寫。
     /// </summary>
     private async Task EmitInfSamplingAsync(
         WorkingPaperWriteSession session, List<SheetStat> stats,
@@ -109,7 +109,7 @@ internal sealed partial class WorkingPaperWriter
         // 範本原句後接上這批樣本實際使用的隨機種子序號；這一格照範本 A4 的格式，傳入的樣式不會用到。
         sheet.WriteFixedRow(4, [sheet.TextCell(4, 1, InfSampling.SampleSeedSentence(context.SampleSeed), WorkingPaperStyles.Default)]);
 
-        // 第 49 與 51 列只寫範本沒有的欄標;資料第 53 列起。
+        // 第 49 與 51 列只寫範本沒有的欄標；資料從第 53 列開始。
         WriteInfSamplingColumnHeaders(sheet, rdeHeaders, approverMapped);
         var rows = 0L;
         foreach (var projected in spool.ReadRows(cancellationToken))
@@ -229,8 +229,8 @@ internal sealed partial class WorkingPaperWriter
 
     /// <summary>
     /// 「step3 高風險條件彙總」：上面是固定的測試說明，下面是情境清單。欄標在第 18 列，資料從第 19 列起，依情境的 position 由小到大排。
-    /// B 欄是代號 C{position}；C 欄是條件描述，內容是情境名稱，有條件內容時下面再接「篩選條件：」與條件內容；
-    /// D 欄是選擇此條件的原因；E 欄是符合條件的傳票數。看得到的表格只到 E 欄。
+    /// B 欄是代號 C{position}。C 欄是條件描述，內容是情境名稱，有條件內容時下面再接「篩選條件：」與條件內容。
+    /// D 欄是選擇此條件的原因，E 欄是符合條件的傳票數。看得到的表格只到 E 欄。
     /// 情境的名稱、原因與傳票數都取自底稿計畫，由 <see cref="TagColumnSet"/> 整理好。
     /// 條件描述超過一個儲存格放得下的長度時分成幾列，後面幾列的代號加「（續）」。
     /// </summary>
@@ -292,7 +292,7 @@ internal sealed partial class WorkingPaperWriter
             sheet.AddMerge(range);
         }
 
-        // 第 18 列欄標(B 欄無欄標,直接是代號;C/D/E 有欄標)。
+        // 第 18 列欄標：B 欄沒有欄標，直接放代號；C、D、E 欄有欄標。
         sheet.WriteFixedRow(18,
         [
             sheet.TextCell(18, 3, "高風險範圍條件", WorkingPaperStyles.Bold),
@@ -478,7 +478,7 @@ internal sealed partial class WorkingPaperWriter
     }
 
     /// <summary>
-    /// step4-1 的明細。資料庫只開一個依序往前讀的查詢，整個母體只掃一次，記憶體用量有上限。
+    /// step4-1 的明細。資料庫只開一個依序往前讀的查詢，要寫出的分錄只讀一次，記憶體用量有上限。
     /// 沒有攸關資料元素欄時，一邊讀一邊把每一列轉成要寫的儲存格、記下各欄最寬的內容，寫進關閉時自動刪除的暫存檔。
     /// 有攸關資料元素欄時，先把讀到的來源列寫進另一個暫存檔，等查詢與它的交易結束後，再分批讀攸關資料元素的值；
     /// 這樣不會在查詢還開著、占著資料庫的時候另開一條連線。
@@ -825,7 +825,7 @@ internal sealed partial class WorkingPaperWriter
 
     // 欄位型態是匯入時照儲存格型別記下的，來源的內容本來就可能不合這個型態，例如數值儲存格寫了 NaN，
     // 或其他程式在 t="d" 的儲存格寫了不是日期的文字。值合乎型態才寫成數值、日期或時間儲存格，
-    // 其他照存下來的文字寫成文字儲存格，匯出照常完成；這不是案件資料庫損壞。
+    // 其他照存下來的文字寫成文字儲存格，匯出照常完成，因為這種情形不代表案件資料庫損壞。
     private static HighRiskVoucherDetailProjectedValue Typed(
         string? value,
         WorkingPaperHighRiskVoucherDetailColumn column)
@@ -1040,7 +1040,7 @@ internal sealed partial class WorkingPaperWriter
 
     /// <summary>
     /// 有攸關資料元素欄時暫放 step4-1 來源列的暫存檔，關閉時自動刪除。查詢進行中只往檔案寫，
-    /// 查詢的交易結束後才從頭逐列讀回。這樣不必把 step4-1 的母體放進記憶體，
+    /// 查詢的交易結束後才從頭逐列讀回。這樣不必把 step4-1 的全部來源列放進記憶體，
     /// 也不會在資料庫查詢還開著的時候，為了讀攸關資料元素的值另開第二條連線。
     /// </summary>
     private sealed class HighRiskVoucherDetailSourceSpool : IDisposable
@@ -1858,7 +1858,7 @@ internal sealed partial class WorkingPaperWriter
         ];
     }
 
-    /// <summary>step3 固定文字合併範圍,範本裡也有這幾個。</summary>
+    /// <summary>step3 固定文字合併範圍，範本裡也有這幾個。</summary>
     private static readonly IReadOnlyList<string> HighRiskSummaryHeaderMerges =
     [
         "B5:E5", "B7:E7", "A9:A12", "B9:E12", "B15:E15", "B16:E16"
@@ -1876,7 +1876,7 @@ internal sealed partial class WorkingPaperWriter
         (10, 19, "有無舞弊\n或不實表達\n(Yes/No)"),
     ];
 
-    /// <summary>step4 固定文字合併範圍,範本裡也有這幾個。</summary>
+    /// <summary>step4 固定文字合併範圍，範本裡也有這幾個。</summary>
     private static readonly IReadOnlyList<string> HighRiskVoucherHeaderMerges =
     [
         "B5:E5", "B7:E7", "P10:R10", "S10:S11"

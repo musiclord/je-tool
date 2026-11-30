@@ -60,9 +60,9 @@ public sealed class AccountMappingImportSummaryTests
         finally { TestWorkbookBuilder.Delete(path); }
     }
 
-    // 匯入已提交後讀不回結果狀態時，回應仍成功；結果狀態與報告清單回 null，
-    // 前端保留畫面上的值，提醒變更已儲存、重新開啟案件就會更新。這條路徑是所有變更動作共用的提交後讀取。
-    // 也核對支援日誌：讀不回狀態時回報成功，錯誤紀錄不能跟著消失。
+    // 匯入已提交後讀不回結果狀態時，回應照樣成功，結果狀態與報告清單回傳 null。
+    // 前端保留畫面上的值，並提醒變更已儲存、重新開啟案件就會更新。所有變更動作提交後都走這條共用的讀取路徑。
+    // 這則也核對支援日誌：讀不回狀態時雖然回報成功，錯誤紀錄仍要留下。
     [Fact]
     public async Task CommittedImportSurvivesAStateReadFailure()
     {

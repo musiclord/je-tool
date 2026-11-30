@@ -10,7 +10,7 @@ using static JET.Tests.Application.ResultInvalidationTestSupport;
 
 namespace JET.Tests.Application;
 
-/// <summary>結果失效矩陣：SQLite 提供者的九種上游改寫。</summary>
+/// <summary>結果失效矩陣：用 SQLite 提供者核對九種上游改寫各會讓哪些結果失效。</summary>
 public sealed class ResultInvalidationMatrixSqliteTests
 {
     public static IEnumerable<object[]> SqliteMatrixCases() => LocalMatrixCases("sqlite");

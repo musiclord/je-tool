@@ -4,7 +4,7 @@ namespace JET;
 
 /// <summary>
 /// 管理 <c>AppCompositionRoot</c> 建好的 dispatcher 與資源，從啟動到關閉都由它負責。
-/// 啟動工作在背景執行，不擋住視窗出現。關閉時先取消啟動工作與進行中的請求並等它們結束，再釋放 logger；
+/// 啟動工作在背景執行，視窗不必等它完成就能出現。關閉時先取消啟動工作與進行中的請求，等它們結束後再釋放 logger；
 /// 這樣背景工作不會在安裝程式或測試開始清除資源之後回頭寫入。
 /// </summary>
 public sealed class JetApplicationRuntime : IDisposable
@@ -38,7 +38,7 @@ public sealed class JetApplicationRuntime : IDisposable
     public ActionDispatcher Dispatcher { get; }
 
     /// <summary>
-    /// 關閉視窗前用來取得共用的閘；取不到時立刻回 null，不等待。
+    /// 關閉視窗前用來取得共用的執行閘。目前有作業正在執行而取不到時不等待，立刻回傳 null。
     /// 這把閘和 dispatcher、<c>ProjectReleaseLockHandler</c> 用的是同一個。
     /// 呼叫端取得 lease 之後，要持有到 <see cref="Dispose"/> 返回才釋放。
     /// </summary>
@@ -86,7 +86,7 @@ public sealed class JetApplicationRuntime : IDisposable
         }
         catch (AggregateException)
         {
-            // 啟動探測與 request 取消都不得讓關閉失敗；Wait 已觀察 fault。
+            // 啟動探測與請求取消出錯時都不能讓關閉失敗。Wait 已經觀察過這些例外，所以這裡直接略過。
         }
         finally
         {

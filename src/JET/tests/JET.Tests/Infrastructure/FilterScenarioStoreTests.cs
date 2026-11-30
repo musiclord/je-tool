@@ -6,8 +6,8 @@ using Xunit;
 namespace JET.Tests.Infrastructure;
 
 /// <summary>
-/// 篩選情境 replace-all 的混版防護。規格 oracle：情境定義換版時，舊的
-/// filter_hit 必須在同一交易清除；若新情境寫入失敗，兩張表都必須回復舊版。
+/// 篩選情境 replace-all 不會留下新舊版混在一起的資料。情境定義換版時，舊的
+/// filter_hit 必須在同一個交易裡清除；新情境寫入失敗時，兩張表都要回到舊版。
 /// </summary>
 public sealed class FilterScenarioStoreTests
 {
@@ -27,7 +27,7 @@ public sealed class FilterScenarioStoreTests
     private static async Task ReplaceAllClearsPreviousFilterHitsAsync(
         Func<JetProjectFolder, ILocalProjectDatabase> databaseFactory)
     {
-        // 狀態轉換：舊定義＋舊命中 → replace-all → 新定義＋空命中。
+        // 狀態轉換：原本有舊定義與舊命中，經過 replace-all 後變成新定義與空命中。
         using var root = new TempProjectRoot();
         var projectId = Guid.NewGuid().ToString("N");
         var database = databaseFactory(new JetProjectFolder(root.Path));
@@ -51,7 +51,7 @@ public sealed class FilterScenarioStoreTests
     private static async Task InsertFailureRollsBackDefinitionsAndHitsAsync(
         Func<JetProjectFolder, ILocalProjectDatabase> databaseFactory)
     {
-        // 原子性 oracle：重複 position 使第二筆 INSERT 失敗，兩張表都必須回復交易前狀態。
+        // 原子性檢查：刻意以重複 position 讓第二筆 INSERT 失敗，兩張表都必須回復交易前的狀態。
         using var root = new TempProjectRoot();
         var projectId = Guid.NewGuid().ToString("N");
         var database = databaseFactory(new JetProjectFolder(root.Path));

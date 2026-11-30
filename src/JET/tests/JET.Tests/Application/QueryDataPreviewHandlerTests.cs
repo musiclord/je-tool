@@ -9,7 +9,7 @@ namespace JET.Tests.Application;
 
 /// <summary>
 /// query.dataPreview 契約測試。
-/// oracle：手算的 5 列固定資料集（金額/日期皆可人工推導）。
+/// 預期值來自 5 列固定資料，金額與日期都能用手算出來。
 /// </summary>
 public sealed class QueryDataPreviewHandlerTests
 {
@@ -61,7 +61,7 @@ public sealed class QueryDataPreviewHandlerTests
         }
         """;
 
-    /// <summary>5 列、兩張平衡傳票；r2 貸方欄刻意留空（稀疏 cell → 預覽 null）。</summary>
+    /// <summary>5 列、兩張借貸平衡的傳票。r2 的貸方欄刻意留空，這種不存在的儲存格在預覽時回傳 null。</summary>
     private static string WriteGlWorkbook()
     {
         return TestWorkbookBuilder.WriteWorkbook(ws =>
@@ -116,7 +116,7 @@ public sealed class QueryDataPreviewHandlerTests
         using var host = new HandlerTestHost();
         await host.DispatchAsync("project.create", CreatePayload);
 
-        // 白名單之外（含實體資料表名）一律拒絕——使用者預覽不暴露資料表
+        // dataset 不在白名單內就一律拒絕，實體資料表名稱也一樣，使用者的預覽不會直接看到資料表。
         var ex = await Assert.ThrowsAsync<JetActionException>(
             () => host.DispatchAsync("query.dataPreview", """{ "dataset": "schema_info" }"""));
 
@@ -143,7 +143,7 @@ public sealed class QueryDataPreviewHandlerTests
             data.GetProperty("columns").EnumerateArray().Select(column => column.GetString()).ToList());
         Assert.Equal(0, data.GetProperty("rows").GetArrayLength());
         Assert.Equal(0, data.GetProperty("totalCount").GetInt64());
-        // 日期不符分成三種原因，計數共四個。
+        // 日期不符分成三種原因，加上過帳狀態，計數共四個。
         var stats = data.GetProperty("stats");
         Assert.Equal(0, stats.GetProperty("blankGlDateCount").GetInt64());
         Assert.Equal(0, stats.GetProperty("beforePeriodCount").GetInt64());
@@ -157,7 +157,7 @@ public sealed class QueryDataPreviewHandlerTests
         using var host = new HandlerTestHost();
         await host.DispatchAsync("project.create", CreatePayload);
 
-        // 尚未匯入/投影 → 空狀態（前端顯示提示），不是錯誤
+        // 尚未匯入或投影時，回應照常成功並回傳空的結果，讓前端顯示提示。
         var data = await host.DispatchAsync("query.dataPreview", """{ "dataset": "gl" }""");
 
         Assert.Equal(0, data.GetProperty("totalCount").GetInt64());
@@ -175,7 +175,7 @@ public sealed class QueryDataPreviewHandlerTests
 
             var data = await host.DispatchAsync("query.dataPreview", """{ "dataset": "pbcGl" }""");
 
-            // columns = 正規化來源欄名（與欄位配對下拉一字不差）
+            // columns 是正規化後的來源欄名，和欄位配對下拉選單的文字完全相同。
             var columns = data.GetProperty("columns").EnumerateArray().Select(c => c.GetString()).ToList();
             Assert.Equal(["日期", "傳票號碼", "會計項目", "項目名稱", "摘要", "借方金額", "貸方金額"], columns);
 
@@ -183,7 +183,7 @@ public sealed class QueryDataPreviewHandlerTests
             var rows = data.GetProperty("rows").EnumerateArray().ToList();
             Assert.Equal(5, rows.Count);
 
-            // 值＋身分：第一列傳票號碼 D001、貸方欄缺 cell → null
+            // 第一列的傳票號碼是 D001，確認讀到的是正確的列。這一列的貸方欄沒有儲存格，所以回傳 null。
             Assert.Equal("D001", rows[0][columns.IndexOf("傳票號碼")].GetString());
             Assert.Equal(JsonValueKind.Null, rows[0][columns.IndexOf("貸方金額")].ValueKind);
             Assert.Equal(JsonValueKind.Null, data.GetProperty("stats").ValueKind);
@@ -209,15 +209,15 @@ public sealed class QueryDataPreviewHandlerTests
             Assert.Equal("voucherNumber", data.GetProperty("columns")[0].GetString());
             Assert.Equal("drCr", data.GetProperty("columns")[7].GetString());
 
-            // 金額為帶號顯示值：借方 100.5、貸方 −100.5（dual 模式）
+            // GL 金額方式是 dual，金額以帶正負號的值顯示：借方 100.5、貸方 −100.5。
             var rows = data.GetProperty("rows").EnumerateArray().ToList();
             Assert.Equal("100.5", rows[0][6].GetString());
             Assert.Equal("-100.5", rows[1][6].GetString());
             Assert.Equal("DEBIT", rows[0][7].GetString());
 
-            // stats（手算 oracle）：|金額| ∈ [50, 250]、日期 01-01～01-05、傳票 2 張
-            // 資料預覽的金額固定顯示四位小數：統計列的金額用字串照存下的值傳，
-            // 畫面補四位時不經過浮點數。
+            // stats 的預期值是手算的：金額絕對值介於 50 到 250，日期從 01-01 到 01-05，傳票 2 張。
+            // 資料預覽的金額固定顯示四位小數，所以統計列的金額照存下的值以字串傳送，
+            // 畫面補到四位時不經過浮點數。
             var stats = data.GetProperty("stats");
             Assert.Equal("50", stats.GetProperty("amountAbsMin").GetString());
             Assert.Equal("250", stats.GetProperty("amountAbsMax").GetString());
@@ -282,8 +282,8 @@ public sealed class QueryDataPreviewHandlerTests
         Assert.Equal("JV-200", firstRow[0].GetString());
         // 資料預覽依配對列欄位：過帳狀態是選填欄位，接在核心八欄後面。
         Assert.Equal("VOID", firstRow[8].GetString());
-        // 日期不符分成三種原因：JV-200 的總帳日期在 2024 年查核期間之後，讀成 afterPeriod；
-        // 計數共四個。
+        // 日期不符分成三種原因，JV-200 的總帳日期在 2024 年查核期間之後，所以原因是 afterPeriod。
+        // 加上過帳狀態，計數共四個。
         Assert.Equal("afterPeriod", firstRow[9].GetString());
         var stats = excluded.GetProperty("stats");
         Assert.Equal(0, stats.GetProperty("blankGlDateCount").GetInt64());
@@ -294,8 +294,8 @@ public sealed class QueryDataPreviewHandlerTests
 
     /// <summary>
     /// GL(未納入測試) 的「日期不符」分成總帳日期空白、早於查核期間、晚於查核期間三種原因，
-    /// 各自計數，資料預覽可以只看其中一種；這個分法不影響 GL 範圍與驗證結果。
-    /// oracle：查核期間 2025-01-01 到 2025-12-31，下列 12 列逐列手算原因。日期先於過帳狀態判斷，
+    /// 各自計數，資料預覽可以只看其中一種。這個分法不影響 GL 範圍與驗證結果。
+    /// 預期值：查核期間 2025-01-01 到 2025-12-31，下列 12 列逐列手算原因。日期先於過帳狀態判斷，
     /// 所以日期不符又是草稿的列算日期原因。四種原因的筆數刻意各不相同（1、2、3、4），計數放錯欄位就會失敗。
     /// </summary>
     [Theory]
@@ -402,7 +402,7 @@ public sealed class QueryDataPreviewHandlerTests
             """{ "dataset": "glExcluded", "exclusionReason": "postingStatus", "limit": 3, "offset": 3 }""");
         Assert.Equal(new string?[] { "JV-12" }, VoucherNumbers(secondPage));
 
-        // 原因只能是四種之一，也只適用於 GL(未納入測試)；period 不接受。
+        // 原因只能是四種之一，也只適用於 GL(未納入測試)，所以 period 和用在 gl 上的原因都會被拒絕。
         foreach (var payload in new[]
         {
             """{ "dataset": "glExcluded", "exclusionReason": "period" }""",
@@ -482,7 +482,7 @@ public sealed class QueryDataPreviewHandlerTests
             Assert.Equal(2, data.GetProperty("totalCount").GetInt64());
             Assert.Equal("changeAmount", data.GetProperty("columns")[2].GetString());
 
-            // 變動 = 借 − 貸（手算）：110201 → 0、110202 → −1491
+            // 變動金額等於借方減貸方，手算結果是 110201 為 0、110202 為 −1491。
             var rows = data.GetProperty("rows").EnumerateArray().ToList();
             Assert.Equal("0", rows[0][2].GetString());
             Assert.Equal("-1491", rows[1][2].GetString());
@@ -495,7 +495,7 @@ public sealed class QueryDataPreviewHandlerTests
     }
 
     // TB 與 PBC-TB 也帶 columnDetails。PBC-TB 的欄名是來源欄名，確認配對前全部是文字，
-    // 確認後只有配到金額位置的來源欄是金額；TB 的欄名和欄位配對畫面相同，科目編號是文字。
+    // 確認後只有配到金額位置的來源欄是金額。TB 的欄名和欄位配對畫面相同，科目編號是文字。
     [Fact]
     public async Task Preview_TbAndPbcTb_DescribeColumnsAndMarkOnlyMappedAmountSourcesAsAmounts()
     {
@@ -568,7 +568,7 @@ public sealed class QueryDataPreviewHandlerTests
         {
             using var host = await CreateImportedHostAsync(glPath);
 
-            // 有界預覽：rows 受 limit 夾擠、totalCount 仍回完整母體大小
+            // 預覽回傳的 rows 筆數受 limit 限制，totalCount 仍回傳全部筆數。
             var data = await host.DispatchAsync(
                 "query.dataPreview", """{ "dataset": "pbcGl", "limit": 2 }""");
 
@@ -593,7 +593,7 @@ public sealed class QueryDataPreviewHandlerTests
         Assert.Equal(["preparerName"],
             data.GetProperty("columns").EnumerateArray().Select(c => c.GetString()).ToList());
 
-        // oracle：獨立 recount authorized_preparer（demo 授權名單）。
+        // 預期值是另外用 SQL 直接數 authorized_preparer 的筆數，也就是示範資料的授權名單。
         var expected = await DemoProjectPipeline.QueryScalarAsync(
             host, context.ProjectId, "SELECT COUNT(*) FROM authorized_preparer;");
         Assert.True(expected > 0);
@@ -618,13 +618,13 @@ public sealed class QueryDataPreviewHandlerTests
             data.GetProperty("columns").EnumerateArray().Select(c => c.GetString()).ToList());
         Assert.Equal(JsonValueKind.Null, data.GetProperty("stats").ValueKind);
 
-        // oracle：獨立 recount calendar_day（demo 假日 + 補班日）。
+        // 預期值是另外用 SQL 直接數 calendar_day 的筆數，包含示範資料的假日與補班日。
         var expected = await DemoProjectPipeline.QueryScalarAsync(
             host, context.ProjectId, "SELECT COUNT(*) FROM calendar_day;");
         Assert.True(expected > 0);
         Assert.Equal(expected, data.GetProperty("totalCount").GetInt64());
 
-        // dayType cell 為原值（holiday/makeup），中文化屬前端顯示層。
+        // dayType 欄回傳原始值 holiday 或 makeup，轉成中文由前端顯示時處理。
         var rows = data.GetProperty("rows").EnumerateArray().Select(r => r[1].GetString()).ToList();
         Assert.All(rows, t => Assert.Contains(t, new[] { "holiday", "makeup" }));
     }
@@ -645,7 +645,7 @@ public sealed class QueryDataPreviewHandlerTests
     [Fact]
     public async Task Preview_SchemaOverview_ListsCatalogExposedEntriesWithoutImportingData()
     {
-        // schemaOverview 由 catalog 驅動：剛建案件、未匯入任何資料也恆有列。
+        // schemaOverview 的列來自 catalog，所以剛建立的案件即使還沒匯入任何資料也有列。
         using var host = new HandlerTestHost();
         await host.DispatchAsync("project.create", CreatePayload);
 
@@ -661,7 +661,7 @@ public sealed class QueryDataPreviewHandlerTests
         Assert.Equal(expected, data.GetProperty("totalCount").GetInt64());
         Assert.Equal(expected, data.GetProperty("rows").GetArrayLength());
 
-        // 審計用名稱出現、Hidden 不出現（負向）。
+        // Audience 是 DataView 或 StructureOnly 的資料名稱會出現，Hidden 的不會出現。
         var canonicalNames = data.GetProperty("rows").EnumerateArray().Select(r => r[0].GetString()).ToList();
         // 資料名稱寫成 PBC-GL。
         Assert.Contains("PBC-GL", canonicalNames);

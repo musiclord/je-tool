@@ -24,7 +24,7 @@ public sealed class TaiwanSmeLargeCaseTests
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {
-                // 清不掉只會留下合成檔案，不影響測試結果。
+                // 刪不掉時只會留下合成的檔案，測試結果不受影響。
             }
         };
         return (smeCase, SmeWorkbookWriter.Write(smeCase, directory), new SmeOracle(smeCase));

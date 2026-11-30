@@ -138,8 +138,8 @@ public sealed class PrescreenProgramTests
     [Fact]
     public void Finalize_Concentration_DerivesSharesFromWholePopulationNotListedRows()
     {
-        // 手算母體：彙總列出 12 位（40、30、20、15、10、8、7、6、5、4、3、2＝150 列），
-        // 但期間全母體是 200 列、30 位——占比一律以全母體為分母，不得改用列出者合計。
+        // 手算測試資料：彙總列出 12 位（40、30、20、15、10、8、7、6、5、4、3、2，合計 150 列），
+        // 但期間內全部 GL 分錄是 200 列、30 位，占比一律以全部 GL 為分母，不得改用列出者合計。
         var facts = ConcentrationFacts(
             [40, 30, 20, 15, 10, 8, 7, 6, 5, 4, 3, 2],
             totalPreparerCount: 30,
@@ -161,7 +161,7 @@ public sealed class PrescreenProgramTests
         Assert.Equal(57.5m, preparers.Top[4].CumulativePct);
         Assert.Equal(72.5m, preparers.Top[9].CumulativePct);
 
-        // 其他＝全母體 200 − 前 10 名 145；前五佔比＝115／200。
+        // 其他列數等於全部 GL 200 筆扣除前 10 名的 145 筆，前五占比為 115 除以 200。
         Assert.Equal(55, preparers.OthersEntryCount);
         Assert.Equal(57.5m, preparers.Top5SharePct);
         Assert.Equal(3, preparers.Top[2].ManualCount);
@@ -170,7 +170,7 @@ public sealed class PrescreenProgramTests
     [Fact]
     public void Finalize_Concentration_RoundsHalfAwayFromZeroToOneDecimal()
     {
-        // 1／16 ＝ 6.25%：一位小數的中點一律遠離零（6.3），不採銀行家捨入（6.2）。
+        // 1 除以 16 等於 6.25%：取一位小數的中點一律遠離零（6.3），不採銀行家捨入（6.2）。
         var facts = ConcentrationFacts([1], totalPreparerCount: 1, totalEntryCount: 16);
 
         var result = JetAuditProgram.Finalize(JetAuditProgram.Plan(Request()), facts);
@@ -183,7 +183,7 @@ public sealed class PrescreenProgramTests
     [Fact]
     public void Finalize_Concentration_ZeroPopulation_ReturnsNullSharesInsteadOfZeroPercent()
     {
-        // 分母為 0 → 占比 null（前端顯示「—」）；不得以 0% 冒充已計算。
+        // 分母為 0 時占比應為 null（前端顯示「—」），不得以 0% 冒充已計算結果。
         var facts = ConcentrationFacts([3], totalPreparerCount: 1, totalEntryCount: 0);
 
         var result = JetAuditProgram.Finalize(JetAuditProgram.Plan(Request()), facts);
@@ -233,7 +233,7 @@ public sealed class PrescreenProgramTests
     [Fact]
     public void Finalize_Concentration_EmptyPreparerSummary_IsNotApplicableWithoutReason()
     {
-        // 前置齊備但期間無分錄：preparer_summary 依既有規則為 na 且無 N/A 原因，集中度同步。
+        // 前置條件齊備但期間內沒有分錄時，preparer_summary 依既有規則是 na 且沒有 N/A 原因，集中度也一樣。
         var result = JetAuditProgram.Finalize(JetAuditProgram.Plan(Request()), Facts());
 
         Assert.Equal("na", result.Concentration.Status);

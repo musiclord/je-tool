@@ -3,7 +3,7 @@ using Xunit;
 
 namespace JET.Tests.Domain;
 
-/// <summary>六種正式報告的 manifest 字串鎖；oracle 是報告 store 固定契約。</summary>
+/// <summary>核對六種正式報告的 manifest 種類字串與報告儲存契約一致。</summary>
 public sealed class ReportKindValuesTests
 {
     [Theory]

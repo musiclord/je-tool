@@ -15,7 +15,7 @@ namespace JET.Infrastructure;
 /// - 標頭：先略過 request.LeadingRowsToSkip 筆記錄，也就是使用者指定的「欄名在第幾列」，空白列也算；再略過空白列。
 ///   第一個有內容的列是標頭，和 Excel 讀取器相同。標頭由這裡讀出後交給 TabularHeaderNormalizer 正規化，
 ///   重複的欄名加上 _2、_3。
-/// - 欄數：資料列比標頭多出來的欄只要有資料，就補一個 COL_n 佔位欄，不會丟掉有資料的欄，和 Open XML 讀取器相同。
+/// - 欄數：資料列比標頭多出來的欄只要有資料，就補一個 COL_n 預留欄，不會丟掉有資料的欄，和 Open XML 讀取器相同。
 ///   資料列比標頭少的欄當成空白。
 /// - SourceRowNumber 以記錄計算，空白列與標頭之前的空白列都算一列。引號內含換行時，它和檔案的實際行號可能對不上，
 ///   這是已知限制。
@@ -42,7 +42,7 @@ public sealed class CsvTableReader : ITabularFileReader
 
     public Task<TabularFileInspection> InspectAsync(string filePath, CancellationToken cancellationToken)
     {
-        // 檢視檔案時回報的是自動偵測出的編碼與分隔符，不套用指定值。
+        // 檢視檔案時一律自動偵測編碼與分隔符，回報偵測出來的值。
         // 匯入精靈會把這兩個值帶進 import.*.fromFile 的 encoding 與 delimiter 欄位。
         var encoding = EncodingDetector.Detect(filePath);
         var sampleText = ReadSampleText(filePath, encoding);
@@ -133,7 +133,7 @@ public sealed class CsvTableReader : ITabularFileReader
 
     private static string? ReaderVersion => typeof(CsvTableReader).Assembly.GetName().Version?.ToString();
 
-    /// <summary>把一筆記錄的值對到欄名。超出標頭範圍的欄有資料時才補上佔位欄，規則和 Open XML 讀取器相同。</summary>
+    /// <summary>把一筆記錄的值對到欄名。超出標頭範圍的欄有資料時才補上預留欄，規則和 Open XML 讀取器相同。</summary>
     private static Dictionary<string, string> ReadRowValues(
         List<string> fields, List<string> columns, HashSet<string> usedNames)
     {
@@ -173,8 +173,9 @@ public sealed class CsvTableReader : ITabularFileReader
 
     /// <summary>
     /// 先略過 leadingRowsToSkip 筆記錄（空白列也算一筆，和 Excel 讀取器以實際列號計算相同），再略過空白列，
-    /// 讀第一個有內容的記錄作為標頭並正規化；整個檔都是空白列時以 empty_workbook 回報，
-    /// 使用者指定了欄名列卻略過到檔尾時同一個代碼，訊息改說那一列起沒有內容；略過列數是版面固定的，就說檔案是空的。
+    /// 讀第一個有內容的記錄作為標頭並正規化。整個檔都是空白列時以 empty_workbook 回報。
+    /// 使用者指定了欄名列，卻一路略過到檔尾時，回報同一個代碼，但訊息改說從那一列起沒有內容；
+    /// 略過的列數是版面固定的時候，訊息仍說找不到標頭列。
     /// </summary>
     private static (IReadOnlyList<string> Columns, int RowNumber) ReadHeader(
         CsvRecordReader records, string filePath, Encoding encoding, int leadingRowsToSkip = 0, bool fixedLeadingRows = false)
@@ -240,7 +241,7 @@ public sealed class CsvTableReader : ITabularFileReader
         }
 
         var detected = CsvDialectDetector.DetectDelimiter(sampleText);
-        return (encoding, detected ?? DefaultDelimiter); // null = 單欄檔，分隔符無作用
+        return (encoding, detected ?? DefaultDelimiter); // null 表示單欄檔，分隔符沒有作用
     }
 
     private static string ReadSampleText(string filePath, Encoding encoding)
@@ -256,7 +257,7 @@ public sealed class CsvTableReader : ITabularFileReader
         }
         catch (DecoderFallbackException ex)
         {
-            // 自動偵測時，檢視、預覽與匯入的呼叫端不知道選了哪個編碼；這裡記下實際用來解碼的編碼，支援日誌才不是 unknown。
+            // 自動偵測時，檢視、預覽與匯入的呼叫端不知道選了哪個編碼，所以這裡記下實際用來解碼的編碼，支援日誌才不會記成 unknown。
             ImportFailureDiagnostics.Attach(ex, new ImportFailureContext(ImportFailureStage.Header,
                 Encoding: EncodingDetector.WireNameOf(encoding), ReaderVersion: ReaderVersion));
             throw SourceFileErrors.CannotDecode(filePath, encoding, ex);

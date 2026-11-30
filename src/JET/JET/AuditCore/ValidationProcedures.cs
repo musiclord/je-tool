@@ -14,7 +14,7 @@ namespace JET.AuditCore;
 /// <see cref="InfSampleInsert"/> 是 INF 抽樣唯一的 INSERT。資料缺漏輔助檢視四個類別的條件集中在
 /// <c>BlankRecordsCategoryPredicate</c>，計數、明細與分頁三種查詢共用。</para>
 ///
-/// <para><see cref="CompletenessDiffCte"/> 是算出每個科目 GL 彙總與 TB 彙總差異的 CTE。GL 那一側只取有效分錄；
+/// <para><see cref="CompletenessDiffCte"/> 是算出每個科目 GL 彙總與 TB 彙總差異的 CTE。GL 那一側只取有效分錄，
 /// TB 那一側取全部，因為 TB 本身就是本期變動。CTE 用 LEFT JOIN 加 UNION ALL 做出 FULL OUTER JOIN 的結果。
 /// 執行資料驗證的 repository、完整性差異與全科目兩個分頁查詢，以及科目配對匯出都共用它。
 /// 輸出欄：account_number、account_name、tb_s、gl_s、not_in_tb。
@@ -27,8 +27,8 @@ public static class ValidationProcedures
     public const string MissingTbMappingReason = AccountComparisonProcedure.MissingTbMappingReason;
 
     /// <summary>
-    /// 總帳日期空白的條件，連未納入測試的分錄一起看。這是來源資料品質的發現，不併進資料缺漏輔助檢視。
-    /// 來源有內容卻讀不成日期的列也沒有存日期，但它不是空白，另有自己的未納入原因，所以排除在外。
+    /// 總帳日期空白的條件，連未納入測試的分錄一起看。這屬於來源資料品質的發現，所以不併入資料缺漏輔助檢視。
+    /// 來源有內容卻讀不成日期的列同樣沒有存日期，但它不算空白，而且另有自己的未納入原因，所以排除在外。
     /// </summary>
     public const string BlankGlDateSourceQualityPredicate =
         "gl_date IS NULL AND (exclusion_reason IS NULL OR exclusion_reason <> '"
@@ -51,8 +51,8 @@ public static class ValidationProcedures
         "GROUP BY voucher_number HAVING SUM(amount_scaled) <> 0";
 
     /// <summary>
-    /// 同一號碼跨不同入帳日的提醒，只讀有效分錄。傳票的認定與其他程序只看號碼；空白的傳票號碼和
-    /// 空白傳票號碼類別用同一個判定（去掉頭尾空白後是空字串也算空白），不列入提醒。
+    /// 「同一傳票號碼出現在不同總帳日期」的提醒，只讀有效分錄。和其他程序一樣，傳票只依號碼認定。
+    /// 傳票號碼空白的分錄不列入提醒，空白的判定和空白傳票號碼類別相同，去掉頭尾空白後是空字串也算空白。
     /// </summary>
     internal static string VoucherNumberAcrossGlDatesSummary(
         ISqlDialect dialect,
@@ -67,8 +67,8 @@ public static class ValidationProcedures
     /// <summary>
     /// 驗證報告借貸不平明細共用的 SQL：先用 <see cref="UnbalancedCore"/> 找出納入測試分錄裡的不平傳票，
     /// 再回接 GL 裡納入測試的每一列。
-    /// 匯出前算列數的查詢和匯出時讀明細的查詢必須共用這個片段。這樣 10,000 列的明細上限，
-    /// 比的是寫出程式真正會讀到的明細列數，不是不平傳票的張數。
+    /// 匯出前算列數的查詢和匯出時讀明細的查詢必須共用這個片段。共用之後，和 10,000 列明細上限比較的，
+    /// 就是寫出程式實際會讀到的明細列數，而不是不平傳票的張數。
     /// </summary>
     public static string UnbalancedDetailCore(string schemaPrefix = "") =>
         $"FROM {schemaPrefix}gl g " +
@@ -89,9 +89,9 @@ public static class ValidationProcedures
         "ORDER BY g.voucher_number, g.gl_date";
 
     /// <summary>
-    /// INF 抽樣唯一的 INSERT。母體只含有效分錄。排序時用 gl 的 source_row_number 當每一列的識別，
-    /// 它在同一批匯入裡依序遞增、固定不變；不用 entry_id，因為重新整理分錄後 entry_id 會重編。
-    /// entry_id 只在排序鍵相同時用來分先後。排序鍵由 <see cref="InfSamplingPrf"/> 算出，是抽樣演算法第 2 版。
+    /// INF 抽樣唯一的 INSERT，只從有效分錄抽樣。排序時用 gl 的 source_row_number 識別每一列，
+    /// 因為它在同一批匯入裡依序遞增、固定不變。entry_id 在重新整理分錄後會重新編號，
+    /// 所以只在排序鍵相同時用來決定先後。排序鍵由 <see cref="InfSamplingPrf"/> 算出，是抽樣演算法第 2 版。
     /// </summary>
     public static string InfSampleInsert(
         string schemaPrefix,
@@ -110,15 +110,15 @@ public static class ValidationProcedures
         """;
     }
 
-    /// <summary>完整性差異 CTE：GL 側只取 GL，不含 GL(未納入測試)；科目名稱先取 TB，TB 沒有名稱時取 GL。</summary>
+    /// <summary>完整性差異 CTE。GL 那一側只取 GL，不含 GL(未納入測試)。科目名稱先取 TB 的，TB 沒有名稱時取 GL 的。</summary>
     public static string CompletenessDiffCte(ISqlDialect dialect) => CompletenessDiffCteFor(dialect, "");
 
     /// <summary>
-    /// 完整性測試裡一個科目在一份來源顯示哪一個科目名稱，只有這一個定義；GL 與 TB 各自依科目編號分組時都用它。
-    /// 同一個科目編號有多列時，先排除空白的名稱，也就是 NULL、空字串與只有空白字元的名稱，再取文字升冪排序的第一個；
+    /// 完整性測試裡，一個科目在一份來源要顯示哪一個科目名稱，只由這裡定義，GL 與 TB 各自依科目編號分組時都用它。
+    /// 同一個科目編號有多列時，先排除空白的名稱，也就是 NULL、空字串與只有空白字元的名稱，再取文字升冪排序的第一個。
     /// 每一列的名稱都空白時結果是 NULL，表示這個科目在這份來源沒有名稱。
-    /// 升冪照文字的編碼逐位元組由小到大比較，不看語系、筆畫或注音，大小寫與全形半形都算不同的字；
-    /// 一個名稱是另一個名稱的開頭時，短的排在前面。取到的名稱照來源存的樣子回傳，不去頭尾空白。
+    /// 升冪是照文字編碼逐位元組由小到大比較，不考慮語系、筆畫或注音，大小寫與全形半形也都算不同的字。
+    /// 一個名稱是另一個名稱的開頭時，短的排在前面。取到的名稱照來源存的樣子回傳，頭尾空白也會保留。
     /// </summary>
     /// <param name="nameExpression">分組查詢裡科目名稱的欄位或運算式。</param>
     internal static string AccountNamePerAccount(ISqlDialect dialect, string nameExpression)
@@ -134,12 +134,12 @@ public static class ValidationProcedures
     /// GL 與 TB 各自的科目名稱都由 <see cref="AccountNamePerAccount"/> 決定，沒有名稱時是 NULL。
     /// </summary>
     /// <param name="dialect">空白名稱的判定照它的寫法。</param>
-    /// <param name="schemaPrefix">資料表名稱前的限定詞；SQLite 使用空字串。</param>
+    /// <param name="schemaPrefix">資料表名稱前的限定詞，SQLite 用空字串。</param>
     /// <param name="useTbAccountNames">
     /// 全科目表、差異表與畫面上可配對的科目清單用預設值：先取 TB 的名稱，TB 沒有名稱或科目只在 GL 時取 GL 的名稱，
     /// 兩邊都沒有時留白。
     /// 科目配對範本與畫面分類時要存的名稱傳 true：科目名稱只取 TB，TB 沒有名稱或科目只在 GL 時是 NULL，
-    /// 範本在這種科目寫固定文字，不寫 GL 的名稱。
+    /// 這種科目在範本上寫固定文字，所以不取 GL 的名稱。
     /// </param>
     public static string CompletenessDiffCteFor(ISqlDialect dialect, string schemaPrefix, bool useTbAccountNames = false)
     {
@@ -174,7 +174,7 @@ public static class ValidationProcedures
     }
 
     /// <summary>
-    /// 完整性測試的差異條件，只有這一個定義：同一科目的 TB 年度變動金額合計與 GL 金額合計不相等就列為差異，不設容許誤差。
+    /// 完整性測試的差異條件只在這裡定義：同一科目的 TB 年度變動金額合計與 GL 金額合計只要不相等，就列為差異，沒有容許誤差。
     /// 接在完整性差異 CTE 的 diff 後面使用。
     /// </summary>
     public const string CompletenessDifferencePredicate = "tb_s <> gl_s";
@@ -189,7 +189,7 @@ public static class ValidationProcedures
         return difference > 0.01m ? difference : 0m;
     }
 
-    /// <summary>完整性測試的程序定義；slug 取自 <see cref="RuleCatalog"/>。</summary>
+    /// <summary>完整性測試的程序定義，slug 取自 <see cref="RuleCatalog"/>。</summary>
     public static ProcedureDefinition Definition => AccountComparisonProcedure.Definition;
 
     /// <summary>沒有匯入 TB 或 TB 欄位配對還沒確認時，只有 GL 與 TB 逐科目比對判為 N/A，其他資料驗證程序照常執行。</summary>
@@ -201,7 +201,7 @@ public static class ValidationProcedures
 /// INF 抽樣排序鍵（演算法第 2 版）的 C# 實作，以及產生同一個算式的 SQL。兩邊算出的值必須相同。
 /// 模數 p 是 2^31-1。做法是把正整數的來源列號用 p 進位拆成左右兩半，再做三輪帶金鑰的 Feistel 運算。
 /// 每一輪只有一個乘法，是一個小於 p 的數自乘；每輪金鑰的乘數也遠小於 p，所以所有中間值都不會超出有號 BIGINT。
-/// 輸出是 0 以上、小於 p² 的 62 位元排序鍵，用 BIGINT 存放。
+/// 輸出的排序鍵是 0 以上、小於 p² 的整數，p² 約為 2^62，用 BIGINT 存放。
 /// </summary>
 internal static class InfSamplingPrf
 {
@@ -216,8 +216,8 @@ internal static class InfSamplingPrf
         long? persistedSeed,
         int? persistedVersion)
     {
-        // 只接受目前的抽樣演算法版本；缺版本或版本不同都是設定檔損壞，讀設定檔時就擋下，
-        // 也不替缺種子的案件補固定種子。
+        // 只接受目前的抽樣演算法版本。缺版本或版本不同都視為設定檔損壞，讀設定檔時就攔下。
+        // 缺種子的案件也一樣攔下，不會替它補一個固定種子。
         if (persistedVersion is null)
         {
             return InfSamplingSeedResolution.Invalid("缺少 sampleSeedVersion");

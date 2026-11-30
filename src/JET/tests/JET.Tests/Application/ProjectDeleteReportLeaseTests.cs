@@ -5,7 +5,7 @@ using Xunit;
 
 namespace JET.Tests.Application;
 
-/// <summary>project.delete 的報告租約編排：授權後取得，並持有到 DB 與資料夾處理結束。</summary>
+/// <summary>project.delete 在授權通過後才取得報告租約，並一直持有到資料庫與資料夾都處理完。</summary>
 public sealed class ProjectDeleteReportLeaseTests
 {
     [Fact]
@@ -190,7 +190,7 @@ public sealed class ProjectDeleteReportLeaseTests
         var response = await handler.HandleAsync(payload.RootElement, CancellationToken.None);
         var responseJson = JsonSerializer.SerializeToElement(response);
 
-        // 刪除會移除整個案件資料夾，報告與底稿不是快取。
+        // 刪除案件會移除整個案件資料夾。報告與底稿不是快取，所以資料夾沒刪乾淨時，要請使用者自己確認並刪除剩下的檔案。
         Assert.Equal(
                         "案件已刪除，但案件資料夾未能完全刪除，請自行確認並刪除剩餘的檔案。",
             responseJson.GetProperty("message").GetString());
@@ -244,7 +244,7 @@ public sealed class ProjectDeleteReportLeaseTests
         public Task CreateAsync(ProjectDocument value, CancellationToken cancellationToken) =>
             throw new NotSupportedException();
 
-        // 測試替身沿用原本的正常清單，不在產品介面提供相容實作。
+        // 這個測試替身的 ListEntriesAsync 由 ListAsync 的結果換算而來，產品介面本身沒有提供這種相容實作。
         public Task<IReadOnlyList<ProjectStoreEntry>> ListEntriesAsync(CancellationToken cancellationToken) =>
             ProjectStoreTestEntries.FromAsync(ListAsync(cancellationToken));
 

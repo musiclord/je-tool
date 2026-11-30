@@ -9,7 +9,7 @@ public sealed record ReportDocumentContext(
     string? PrepStartDate,
     int MoneyScale);
 
-/// <param name="PreparedDate">報告的編製日期，寫按下匯出那一天的本機日期，不寫執行資料驗證的時間。</param>
+/// <param name="PreparedDate">報告的編製日期，取按下匯出那一天的本機日期，和執行資料驗證的時間無關。</param>
 public sealed record ValidationReportContext(
     ReportDocumentContext Project,
     string ResultId,
@@ -17,8 +17,8 @@ public sealed record ValidationReportContext(
     string SummaryJson);
 
 /// <summary>
-/// Validation report 實際需要的有界摘要值。此型別不攜帶明細列、wire JSON
-/// 或 provider 資訊，且只在 Application 與 Infrastructure 的內部縫流動。
+/// 驗證報告實際需要的摘要值，數量有上限。這個型別不帶明細列、回應用的 JSON
+/// 或 provider 資訊，只在 Application 與 Infrastructure 之間內部傳遞。
 /// <see cref="ApprovalDateNotInPeriodCount"/> 為 null 表示驗證時傳票核准日不可用，報告照這個結果寫 N/A。
 /// <see cref="CompletenessNaNote"/> 有值表示驗證時無法執行 GL 與 TB 逐科目比對，報告寫 N/A 並附這段註記。
 /// </summary>
@@ -43,7 +43,7 @@ public sealed record InfReportContext(
     DateTimeOffset GeneratedUtc,
     long SampleSeed);
 
-/// <param name="PreparedDate">報告的編製日期，寫按下匯出那一天的本機日期，不寫執行預篩選的時間。</param>
+/// <param name="PreparedDate">報告的編製日期，取按下匯出那一天的本機日期，和執行預篩選的時間無關。</param>
 public sealed record PrescreenReportContext(
     ReportDocumentContext Project,
     string ResultId,
@@ -51,9 +51,9 @@ public sealed record PrescreenReportContext(
     string SummaryJson);
 
 /// <summary>
-/// Prescreen report 內單一規則摘要的 provider-neutral、bounded 投影。
-/// <paramref name="ItemCount"/> 是預篩選結果記下的筆數或項目數。摘要頁照舊版原句不寫這個數字，
-/// 報告寫出程式不讀它，報告測試用它組出計畫的筆數；命中規則的傳票數與分錄數由 IPrescreenReportPlanningFactsPort 用集合式 SQL 查詢。
+/// 預篩選報告裡單一規則的摘要，和資料庫種類無關，大小也有上限。
+/// <paramref name="ItemCount"/> 是預篩選結果記下的筆數或項目數。摘要頁照舊版的原句寫，句子裡沒有這個數字，所以報告寫出程式不讀它，
+/// 只有報告測試用它組出計畫的筆數。命中規則的傳票數與分錄數由 IPrescreenReportPlanningFactsPort 用集合式 SQL 查詢。
 /// </summary>
 internal sealed record PrescreenReportRuleProjection(
     string Status,
@@ -61,8 +61,8 @@ internal sealed record PrescreenReportRuleProjection(
     long ItemCount = 0);
 
 /// <summary>
-/// Prescreen report 實際需要的七個具名摘要區段。此型別不攜帶 wire JSON、
-/// 完整 GL 列集或 provider 資訊。
+/// 預篩選報告實際需要的七個摘要區段，每個區段各有名稱。這個型別不帶回應用的 JSON、
+/// 完整的 GL 資料列或 provider 資訊。
 /// </summary>
 internal sealed record PrescreenReportProjection(
     PrescreenReportRuleProjection PrepPeriodApproval,
@@ -74,7 +74,7 @@ internal sealed record PrescreenReportProjection(
     PrescreenReportRuleProjection BlankDescription)
 {
     /// <summary>
-    /// 那次預篩選「分錄金額中有連續 0 的尾數」用的 0 的個數（回應的 zerosThreshold）。
+    /// 那次預篩選「分錄金額中有連續 0 的尾數」用的 0 的個數，也就是回應裡的 zerosThreshold。
     /// 報告的「設定連續0的位數為：N」與 [R4] 工作表的明細都用這個數字，和那次預篩選的筆數一致。
     /// </summary>
     public required int ZerosThreshold { get; init; }
@@ -92,7 +92,7 @@ public sealed record CriteriaSelectionReportContext(
 
 /// <summary>
 /// INF 報告的唯一寫出入口。工作簿中繼資料與要一起輸出的攸關資料元素欄位由 Application 決定，
-/// 寫出器只填固定範本。
+/// 寫出程式只填固定範本。
 /// </summary>
 internal interface IInfReportWriter
 {

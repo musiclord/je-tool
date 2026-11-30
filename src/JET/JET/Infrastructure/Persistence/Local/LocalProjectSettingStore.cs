@@ -3,7 +3,7 @@ using JET.Domain;
 namespace JET.Infrastructure;
 
 /// <summary>
-/// 讀本機案件資料庫 project_setting 這一列的設定。只讀，不寫；寫入見 <see cref="LocalProjectSettingSql"/>。
+/// 讀本機案件資料庫 project_setting 這一列的設定。這個類別只讀不寫，寫入在 <see cref="LocalProjectSettingSql"/>。
 /// </summary>
 internal sealed class LocalProjectSettingStore(ILocalProjectDatabase database) : IProjectSettingStore
 {

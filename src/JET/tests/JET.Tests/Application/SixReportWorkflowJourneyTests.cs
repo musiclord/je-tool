@@ -7,8 +7,8 @@ using Xunit;
 namespace JET.Tests.Application;
 
 /// <summary>
-/// 五份報告與科目配對工作檔的完整旅程：驗證、填回範本原檔、重新匯出驗證報告，再完成篩選與底稿。
-/// 全程使用自含合成資料，不讀外部範本或真實帳務資料。
+/// 五份報告與科目配對工作檔的完整流程：驗證、填回範本原檔、重新匯出驗證報告，再完成篩選與底稿。
+/// 全程使用測試自己建立的合成資料，不讀外部範本或真實帳務資料。
 /// </summary>
 public sealed partial class SixReportWorkflowJourneyTests
 {
@@ -19,23 +19,23 @@ public sealed partial class SixReportWorkflowJourneyTests
         var journey = await RunAccountMappingHandoffAsync(host);
         var projectDirectory = Path.Combine(host.ProjectsRoot, journey.ProjectId);
 
-        // 路徑、查核期間與 V_Report 5 可讀性須沿完整旅程核對。
+        // 報告路徑、查核期間與 V_Report 5 的可讀性，都要在走完整個流程後核對。
         Assert.All(journey.Reports, report =>
         {
             Assert.Contains("_20250101-20251231_", report.GetProperty("fileName").GetString());
             Assert.Equal(Path.Combine(projectDirectory, report.GetProperty("fileName").GetString()!),
                 report.GetProperty("fullPath").GetString());
         });
-        // 所有 10 點明細頁的列高統一為 15 點，V_Report 5 也一樣；15 點不會切到微軟正黑體 10 點。
+        // 所有 10 點字的明細頁列高都統一為 15 點，V_Report 5 也一樣。列高 15 點不會切到 10 點的微軟正黑體。
         using var readableValidation = new XLWorkbook(ReportPath(journey.Reports, projectDirectory, "validationReport"));
         Assert.Equal(15D, readableValidation.Worksheet("V_Report 5").RowHeight);
         Assert.All(readableValidation.Worksheet("V_Report 5").RowsUsed(), row => Assert.Equal(15D, row.Height));
-        // 科目配對範本工作檔走完整個旅程後仍在產生時回傳的位置。
+        // 走完整個流程後，科目配對範本工作檔仍在產生時回傳的位置。
         Assert.True(File.Exists(journey.AccountMappingTemplatePath));
     }
 
     /// <summary>
-    /// 走完驗證、填回範本原檔、重新匯出驗證報告、篩選與底稿，途中逐步核對；
+    /// 走完驗證、填回範本原檔、重新匯出驗證報告、篩選與底稿，途中逐步核對。
     /// 回傳案件名稱、五份報告的回應，以及科目配對範本工作檔的完整路徑。
     /// </summary>
     private static async Task<AccountMappingHandoffJourney> RunAccountMappingHandoffAsync(HandlerTestHost host)
@@ -57,7 +57,7 @@ public sealed partial class SixReportWorkflowJourneyTests
 
         Assert.Equal(2, validationBatch.GetProperty("publishedReports").GetArrayLength());
         var projectDirectory = Path.Combine(host.ProjectsRoot, projectId);
-        // 科目配對範本是工作檔，由第四步卡片單獨產生，不在驗證報告批次裡。
+        // 科目配對範本是工作檔，由第四步的卡片另外產生，所以不在驗證報告批次裡。
         var template = await host.DispatchAsync(
             "export.accountMappingTemplate",
             JsonSerializer.Serialize(new { resultId = validationResultId }));
@@ -118,8 +118,8 @@ public sealed partial class SixReportWorkflowJourneyTests
                {"type":"voucher","quantifier":"all","conditions":[{"type":"drCrOnly","drCr":"credit"},
                  {"type":"accountSide","join":"OR","categoryMode":"is","categoryIds":["builtin.cash"],"categorySelection":"subtree"}]}]}]}]
           """).RootElement;
-        // 除了上面兩個各自獨立的情境，再加入 2024 年舊表條件目錄的 A 與 D，讓原生 Excel 來回也涵蓋它們的預篩選說明；
-        // 目錄放在測試夾具。
+        // 除了上面兩個各自獨立的情境，再加入 2024 年舊版表單條件目錄的 A 與 D，讓原生 Excel 來回測試也涵蓋它們的預篩選說明。
+        // 這份目錄放在測試夾具裡。
         var scenarios = JsonNode.Parse(originalScenarios.GetRawText())!.AsArray();
         var legacy = Architecture.LegacyFormCatalogTests.ReadCatalog()["conditions"]!.AsArray();
         foreach (var letter in new[] { "A", "D" })
@@ -137,7 +137,7 @@ public sealed partial class SixReportWorkflowJourneyTests
         var selectionPreview = await host.DispatchAsync("filter.preview",JsonSerializer.Serialize(new { scenario = scenarios[1] }));
         Assert.Equal(0, await DemoProjectPipeline.QueryScalarAsync(host, projectId,
             "SELECT classification_explicit FROM account_mapping WHERE account_number='5101';"));
-        // 兩值語意：5101 分類留白視為 Others，兩張傳票都直接命中。
+        // 5101 的分類留白時視為 Others，所以兩張傳票都直接命中。
         Assert.Equal(2,selectionPreview.GetProperty("scenario").GetProperty("count").GetInt64());
         Assert.Equal(2,selectionPreview.GetProperty("scenario").GetProperty("voucherCount").GetInt64());
         var committed = await host.DispatchAsync("filter.commit",JsonSerializer.Serialize(new { scenarios }));
@@ -190,12 +190,12 @@ public sealed partial class SixReportWorkflowJourneyTests
             Assert.DoesNotContain(texts, text => text.Contains("待判定", StringComparison.Ordinal));
             Assert.Contains(texts, text => text.Contains("2025-03-05", StringComparison.Ordinal) && text.Contains("2025-06-06", StringComparison.Ordinal));
             Assert.Contains(texts, text => text.Contains("全部符合（至少有一筆）", StringComparison.Ordinal));
-            // 選的分類都沒有下層時讀回不寫選取依據；這個案件的現金沒有下層分類，報告不寫「包含下層分類」。
-            // 這裡核對報告仍寫出會納入其他分類的「相同分類用途」，並確認不寫包含下層分類。
+            // 選取的分類都沒有下層分類時，讀回文字不寫選取依據。這個案件的現金沒有下層分類，所以報告不寫「包含下層分類」。
+            // 這裡核對報告仍寫出會納入其他分類的「相同分類用途」，而且沒有寫「包含下層分類」。
             Assert.Contains(texts, text => text.Contains("相同分類用途", StringComparison.Ordinal));
             Assert.DoesNotContain(texts, text => text.Contains("包含下層分類", StringComparison.Ordinal));
             Assert.Contains(texts, text => text.Contains("財報準備日起核准", StringComparison.Ordinal));
-            // 預篩選條件的名稱寫出 0 的個數；核對條件篩選報告與工作底稿的實際內容。
+            // 預篩選條件的名稱會寫出 0 的個數，這裡核對條件篩選報告與工作底稿的實際內容。
             // 0 的個數照舊版由 GL 算出：借方 2,000,000 與 100 合計 2,000,100，除以 4 列，平均 500,025 是 6 位數，
             // 所以是 5 個 0。
             Assert.Contains(texts, text => text.Contains("金額尾數連續 5 個 0", StringComparison.Ordinal));
@@ -206,7 +206,7 @@ public sealed partial class SixReportWorkflowJourneyTests
         {
             var selected = workingPaper.Worksheet(WorkingPaperSheetCatalog.HighRiskSummary).RowsUsed()
                 .Single(row => row.Cell(2).GetString() == "C2");
-            // 兩值語意：分類留白的貸方視為 Others，C2 命中兩張傳票（與上方預覽的 voucherCount 一致）。
+            // 分類留白的貸方視為 Others，所以 C2 命中兩張傳票，和上方預覽的 voucherCount 一致。
             Assert.Equal(2, selected.Cell(5).GetValue<long>());
         }
 
@@ -223,7 +223,7 @@ public sealed partial class SixReportWorkflowJourneyTests
             JsonSerializer.Serialize(new { filePath = workingPaperPath }));
 
         Assert.Equal(MappingMetadataFormat.CurrentVersion, fromValidation.GetProperty("formatVersion").GetInt32());
-        // 回應的 unmatchedFields 列出報告裡選了、目前資料找不到的來源欄；這份報告和目前資料一致，所以是空的。
+        // 回應的 unmatchedFields 列出報告裡選了、但目前資料找不到的來源欄。這份報告和目前資料一致，所以是空的。
         Assert.Equal(
             ["formatVersion", "gl", "tb", "unmatchedFields"],
             fromValidation.EnumerateObject().Select(property => property.Name).ToArray());
@@ -261,7 +261,7 @@ public sealed partial class SixReportWorkflowJourneyTests
         return new AccountMappingHandoffJourney(projectId, reports, mappingPath);
     }
 
-    /// <summary>完整旅程的案件名稱、五份報告的回應，以及科目配對範本工作檔的完整路徑。</summary>
+    /// <summary>完整流程的案件名稱、五份報告的回應，以及科目配對範本工作檔的完整路徑。</summary>
     private sealed record AccountMappingHandoffJourney(
         string ProjectId,
         JsonElement[] Reports,

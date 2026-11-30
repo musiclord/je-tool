@@ -26,7 +26,7 @@ public sealed class FilterOperandParsingTests
     }
 
     // 第五步的日期操作元也不把純數字當成 Excel 序列值。
-    // 「45292」在兩種條件寫法、兩種民國年開關下都寫出那個值無法辨識。
+    // 「45292」不論用哪一種條件寫法、民國年開關是開或關，錯誤訊息都寫出這個值無法辨識。
     [Theory]
     [InlineData("45292", true)]
     [InlineData("45292", false)]
@@ -66,7 +66,7 @@ public sealed class FilterOperandParsingTests
             """{"type":"fieldValue","field":"glDate","operator":"in","values":["114/6/11","20250611"]}"""), Context(true)));
         var reversed = FilterScenarioValidator.Validate(Parse(
             """{"type":"fieldValue","field":"glDate","operator":"between","from":"2025/6/12","to":"114/6/11"}"""), Context(true));
-        // 起日晚於迄日時，只寫條件位置與原因，不附其他說明。
+        // 起日晚於迄日時，訊息只寫條件位置與原因，不附其他說明。
         Assert.Equal(["第 1 組第 1 條：起日晚於迄日"], reversed);
     }
 
@@ -102,7 +102,7 @@ public sealed class FilterOperandParsingTests
     public void MoneyListErrors_UsePlainLanguageAndPreserveTheExactRulePosition()
     {
         var errors = FilterScenarioValidator.Validate(Parse(
-            // 核心金額只比較絕對值；這裡核對數字格式的錯誤。
+            // 核心金額只比較絕對值。這裡核對的是數字格式錯誤時的訊息。
             """{"type":"fieldValue","field":"amount","operator":"in","amountBasis":"absolute","values":["10","abc"]}"""), Context(true));
         Assert.Equal(["第 1 組第 1 條：清單第 2 個值：金額「abc」不是數字"], errors);
         var detail = Assert.Single(FilterScenarioErrorDetails.Parse(errors));
@@ -111,7 +111,7 @@ public sealed class FilterOperandParsingTests
         Assert.Equal("清單第 2 個值：金額「abc」不是數字", detail.Message);
     }
 
-    // 預期句區分缺上限與上下限顛倒。
+    // 預期的句子要區分缺少上限與上下限顛倒兩種情形。
     [Theory]
     [InlineData(null, "上限須為 0 以上的整數")]
     [InlineData(-1, "上限須為 0 以上的整數")]

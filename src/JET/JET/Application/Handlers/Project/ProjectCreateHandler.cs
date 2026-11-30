@@ -70,8 +70,8 @@ public sealed class ProjectCreateHandler : IApplicationActionHandler
                     JetErrorFields.ProjectName);
             }
 
-            // 同名資料夾即視為重複。DuckDB 或 SQL Server 的案件不列在案件清單，
-            // 撞到它時先說清楚是哪一種資料夾、使用者能怎麼做；它的設定檔讀不通時也不報那個看不到的案件的錯誤。
+            // 有同名資料夾就算重複。DuckDB 或 SQL Server 的案件不列在案件清單，名稱撞到這種資料夾時，
+            // 先說清楚是哪一種資料夾、使用者能怎麼做。這種案件的設定檔讀不出來時，也不回報那個在清單上看不到的案件的錯誤。
             SupportOperationStage.Enter("name_check");
             if (await _projectStore.IsRetiredProviderCaseAsync(projectName, cancellationToken))
             {
@@ -96,8 +96,8 @@ public sealed class ProjectCreateHandler : IApplicationActionHandler
             projectId = Guid.NewGuid().ToString("N");
         }
 
-        // 案件編號與客戶名稱是選填 metadata，沒有填時存空字串，清單與報告照樣讀得到；
-        // 不能為了空白顯示資訊阻擋建案。
+        // 案件編號與客戶名稱是選填 metadata，沒有填時存空字串，清單與報告照樣讀得到。
+        // 這兩欄只是顯示用的資訊，空白時也不能擋住建案。
         var projectCode = PayloadReader.GetOptionalString(payload, "projectCode")?.Trim() ?? string.Empty;
         var clientName = PayloadReader.GetOptionalString(payload, "clientName")?.Trim() ?? string.Empty;
 
@@ -197,7 +197,7 @@ public sealed class ProjectCreateHandler : IApplicationActionHandler
     }
 
     /// <summary>
-    /// 新案件的 INF 抽樣種子，只在建案時用亂數產生一次；開案補完中斷的建案時也用這裡。
+    /// 新案件在資料可靠性測試抽樣用的隨機種子，只在建案時用亂數產生一次；開案補完中斷的建案時也用這裡。
     /// Domain 不產生亂數，只規定種子的範圍。
     /// </summary>
     internal static long NewSampleSeed() =>

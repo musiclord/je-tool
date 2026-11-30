@@ -135,7 +135,7 @@ public sealed class LocalFileLockServiceTests
     }
 
     /// <summary>
-    /// 鎖檔的位置被資料夾占住時，開案寫出原因與下一步，不鎖定這個案件；資料夾移走後照常鎖定。
+    /// 鎖檔的位置被資料夾占住時，開案會寫出原因與下一步，這個案件不會被鎖定；資料夾移走後就照常鎖定。
     /// </summary>
     [Fact]
     public async Task Acquire_WhenTheLockLocationIsAFolder_ReportsTheReason_AndWorksOnceTheFolderIsGone()
@@ -159,7 +159,7 @@ public sealed class LocalFileLockServiceTests
     }
 
     /// <summary>
-    /// 案件清單列出之後，案件資料夾被移走或刪掉，再鎖定這個案件時寫出資料夾已不在，不替它建出空的資料夾。
+    /// 案件清單列出之後，案件資料夾被移走或刪掉時，再鎖定這個案件會回報資料夾已經不在，也不會替它建出空的資料夾。
     /// </summary>
     [Fact]
     public async Task Acquire_WhenTheCaseFolderIsGone_ReportsThatTheCaseIsMissing_WithoutCreatingIt()

@@ -69,7 +69,7 @@ public static partial class AppCompositionRoot
         var highRiskSummaryScenarios = new LocalHighRiskSummaryScenariosRepository(database);
         var highRiskSummaryVoucherPages = new LocalHighRiskSummaryVoucherPageRepository(database);
         var highRiskSummaryRowPages = new LocalHighRiskSummaryRowPageRepository(database);
-        // 本機案件寫操作紀錄失敗不讓已完成的作業失敗；報告清單與 handler 共用同一個包裝。
+        // 本機案件寫入操作紀錄失敗時，已完成的作業仍然算成功。報告清單與 handler 共用同一層包裝。
         IProjectOperationLog projectOperationLog = new BestEffortProjectOperationLog(
             new LocalProjectOperationLog(database),
             loggers.CreateLogger<BestEffortProjectOperationLog>());

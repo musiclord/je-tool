@@ -6,8 +6,8 @@ using Xunit;
 namespace JET.Tests.Application;
 
 /// <summary>
-/// 篩選情境的編輯來源只檢查結構，不影響條件的判斷。
-/// 編輯來源是第 2 版，逐條記卡片代號；只接受第 2 版，第 1 版當成損毀。
+/// 篩選情境的編輯來源只檢查結構，不會影響條件怎麼判斷。
+/// 編輯來源是第 2 版，逐條記下卡片代號。只接受第 2 版，第 1 版當成損毀。
 /// </summary>
 public sealed class FilterEditorOriginsParserTests
 {
@@ -61,7 +61,7 @@ public sealed class FilterEditorOriginsParserTests
             FilterScenarioCorruption.ReasonsOf(exception));
     }
 
-    // 第 1 版編輯來源不讀回，由下一則當成損毀。
+    // 第 1 版的編輯來源不讀回，由下一個測試確認它被當成損毀。
     [Theory]
     [InlineData("""{"version":2,"groups":[{"cards":["blankDescription"]}]}""")]
     public void Parse_VersionOneKeepsAnyLegacySourceValue_AndVersionTwoAcceptsCardKeys(string origins)

@@ -4,8 +4,8 @@ using Xunit;
 namespace JET.Tests.Application;
 
 /// <summary>
-/// 建立案件時，案件代號與客戶名稱可以留白；建案者記目前 Windows 使用者的全名，沒有全名時記帳號短名，
-/// 不採用請求帶來的 operatorId。
+/// 建立案件時，案件代號與客戶名稱可以留白。建案者記的是目前 Windows 使用者的全名，沒有全名時記帳號短名，
+/// 請求裡帶來的 operatorId 一律不採用。
 /// </summary>
 public sealed class ProjectCreatorNameTests
 {

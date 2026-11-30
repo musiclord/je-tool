@@ -15,7 +15,7 @@ public sealed class FilterReadbackSentenceTests
         foreach (var item in file.RootElement.EnumerateArray())
             data.Add(item.GetProperty("id").GetString()!, item.GetProperty("scenario").GetRawText(),
                 item.GetProperty("rdeFields").GetRawText(), item.GetProperty("expected").GetString()!,
-                // 有些句子要帶案件裡一定有值的欄位才寫得出來；夾具沒有這一項時傳 null。
+                // 有些句子要帶入案件裡一定有值的欄位才寫得出來，夾具沒有這一項時傳 null。
                 item.TryGetProperty("neverBlankGlFields", out var neverBlank) ? neverBlank.GetRawText() : null);
         return data;
     }
@@ -30,8 +30,8 @@ public sealed class FilterReadbackSentenceTests
         var labels = fields.RootElement.EnumerateArray().ToDictionary(
             field => field.GetProperty("fieldId").GetString()!, field => field.GetProperty("label").GetString()!);
         // 夾具裡非營業日兩句寫「非營業日」「在非營業日」。
-        // 夾具裡兩句科目分類不寫「（包含下層分類）」：選的分類都沒有下層時讀回不寫選取依據，
-        // 夾具沒有分類設上層。
+        // 夾具裡兩句科目分類不寫「（包含下層分類）」，因為選的分類都沒有下層時讀回不寫選取依據，
+        // 而夾具裡沒有任何分類設定上層。
         var neverBlankGlFields = neverBlankJson is null ? null : JsonSerializer.Deserialize<string[]>(neverBlankJson);
         Assert.Equal(expected, FilterConditionRenderer.Render(scenario.RootElement, null, labels, neverBlankGlFields: neverBlankGlFields));
     }

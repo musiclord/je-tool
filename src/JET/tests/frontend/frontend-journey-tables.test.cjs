@@ -1,21 +1,21 @@
 'use strict';
 // 明細表與右側資料預覽的情境測試。
-// 資料明細每頁 200 筆，可往前或往後換頁。
+// 資料明細每頁 200 筆，可以往前或往後換頁。
 //
-// 本檔分兩部分，每個測試都載入正式的 wwwroot 腳本，操作畫面後看送出的請求、畫出的節點與 Store 狀態。
+// 本檔分成兩部分。每個測試都載入正式的 wwwroot 腳本，操作畫面後檢查送出的請求、畫出的節點與 Store 狀態。
 //
-// 第一部分　「明細表：翻頁、排序、查號碼與金額」
-//   使用者在第四步與第五步的各種明細表點表頭排序、輸入號碼查看、按清除；讀取中又按了兩次「搜尋」；讀取失敗；
-//   看各處的金額；看各處一頁讀幾筆。
+// 第一部分：明細表的翻頁、排序、查號碼與金額
+//   使用者在第四步與第五步的各種明細表點表頭排序、輸入號碼查看或按清除，也會在讀取中又按兩次「搜尋」，
+//   或遇到讀取失敗。另外檢查各處的金額顯示，以及各處一頁讀幾筆。
 //
-// 第二部分　「右側資料預覽」
-//   使用者切換資料表；讀取失敗後重試；讀取途中切到別的資料表；重新匯入或換案件時舊請求晚到；
-//   視窗縮窄再拉寬，期間自己收合或展開；用鍵盤操作「其他資料」選單。
+// 第二部分：右側資料預覽
+//   使用者切換資料表、讀取失敗後重試、讀取途中切到別的資料表，或在重新匯入、換案件時遇到舊請求晚到。
+//   也會把視窗縮窄再拉寬，期間自己收合或展開，以及用鍵盤操作「其他資料」選單。
 //
-// 斷言原則：只有固定的畫面用字逐字比對；其他畫面文字只比對意思。
-// 預期值一律寫字面值（例如明細每頁 200 筆），不讀正式常數；action payload 精確比對。
-// 全部用合成資料。這個檔不碰訊息面板的句子、後端原因句子與第五步的儲存、移除、重新檢查流程。
-// 測試程序的記憶體與時間上限，見 support/resource-guard.cjs。
+// 斷言原則是固定的畫面用字逐字比對，其他畫面文字只比對意思。
+// 預期值一律寫字面值，例如明細每頁 200 筆，不讀正式常數。action payload 精確比對。
+// 全部用合成資料。訊息面板的句子、後端回傳的原因句子，以及第五步的儲存、移除、重新檢查流程，不在這個檔測試。
+// 測試程序的記憶體與時間上限見 support/resource-guard.cjs。
 require('./support/resource-guard.cjs');
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
@@ -77,7 +77,7 @@ function filterJourney({ saved = [] } = {}) {
   return { ...f, requestsOf: action => f.requests.filter(request => request.action === action) };
 }
 
-// columns 是傳票頁帶的欄位資訊；傳票與分錄在同一張表，攸關資料元素的自訂欄由這一頁決定。
+// columns 是傳票頁帶回的欄位資訊。傳票與分錄在同一張表，攸關資料元素的自訂欄由這一頁決定。
 async function draftVoucherList(f, rows = [{ voucherNumber: 'SYN-B', glDate: '2025-01-02', hitRowCount: 1, totalRowCount: 2, voucherTotal: 1234.5 },
   { voucherNumber: 'SYN-A', glDate: '2025-01-01', hitRowCount: 1, totalRowCount: 1, voucherTotal: -10 }], columns = null) {
   f.click('[data-common-card="blankDescription"]'); f.click('[data-action="preview-scenario"]');
@@ -88,7 +88,7 @@ async function draftVoucherList(f, rows = [{ voucherNumber: 'SYN-B', glDate: '20
 }
 
 // ===========================================================================
-// 第一部分　明細表
+// 第一部分：明細表
 // ===========================================================================
 
 // 第四步的分頁明細表：點表頭排序、輸入號碼查看，都把排序與搜尋送給後端並從第一頁重讀。
@@ -108,7 +108,7 @@ const VALIDATION_TABLES = [
   ['completeness', 'queryCompletenessDiffPage', 'accountNumber', {}],
   ['voucherBalance', 'queryVoucherBalancePage', 'voucherNumber', {}],
   ['null-approvalDateNotInPeriod', 'queryBlankRecordsPage', 'voucherNumber', { category: 'approvalDateNotInPeriod' }],
-  // 一條規則一個定義：第四步的空白摘要只在預篩選訊號那一處，資料缺漏輔助檢視沒有它的明細頁。
+  // 同一條規則只有一個定義。第四步的空白摘要只放在預篩選訊號那一處，資料缺漏輔助檢視沒有它的明細頁。
   ['null-blankVoucherNumber', 'queryBlankRecordsPage', 'voucherNumber', { category: 'blankVoucherNumber' }],
   ['null-blankAccountNumber', 'queryBlankRecordsPage', 'voucherNumber', { category: 'blankAccountNumber' }],
   ['sourceQuality', 'querySourceQualityPage', 'sourceRowNumber', {}]
@@ -177,7 +177,7 @@ test('approval dates outside the period load the first 200 rows on opening even 
 });
 
 // 「核准日不在期間」的明細裡，讀不成日期的傳票核准日寫「無法辨識：」加上來源原文，空白的核准日照樣空白，
-// 使用者分得出是哪一種；異常類別兩者都是「核准日不在期間」。後端只在讀不成時帶原文，由 ApprovalDateOutOfPeriodBlankTests 核對。
+// 使用者分得出是哪一種。兩者的異常類別都是「核准日不在期間」。後端只在讀不成時帶原文，由 ApprovalDateOutOfPeriodBlankTests 核對。
 test('approval date out of period detail marks unreadable source text apart from blank', async () => {
   const f = validationJourney(data => { data.blankRecordsTest.approvalDateNotInPeriodCount = 3; data.blankRecordsTest.blankRows = []; });
   const detail = f.detailOf('null-approvalDateNotInPeriod');
@@ -216,7 +216,7 @@ test('a continuation page without a total keeps the first page count on a step f
   assert.equal(detail.querySelector('.table-pager').hidden, false);
 });
 
-// 一頁最多 200 筆，超過 200 筆才分頁。只有一頁時不顯示分頁列；讀取完成前也不先顯示空的頁碼。
+// 一頁最多 200 筆，超過 200 筆才分頁。只有一頁時不顯示分頁列，讀取完成前也不會先顯示空的頁碼。
 test('a detail table with at most 200 rows shows no pager, and the pager stays hidden until the first page arrives', async () => {
   const f = validationJourney(data => { data.blankRecordsTest.approvalDateNotInPeriodCount = 150; data.blankRecordsTest.blankRows = []; });
   const detail = f.detailOf('null-approvalDateNotInPeriod');
@@ -298,7 +298,7 @@ test('step five voucher list sorts, searches and clears on the backend from the 
 test('step five saved scenario lists read two hundred vouchers and two hundred entries per page', async () => {
   const f = filterJourney({ saved: [F.savedBlankDescription()] });
   f.click('[data-action="toggle-scenario"][data-index="0"]');
-  // 有可用版本時展開只讀一次傳票頁，不先送即時預覽；第一頁帶符合的傳票數與分錄筆數。
+  // 有可用版本時，展開只讀一次傳票頁，不先送即時預覽。第一頁帶回符合的傳票數與分錄筆數。
   // 傳票與分錄在同一張表，點傳票那一列展開分錄。
   assert.equal(f.requestsOf('filterPreview').length, 0);
   // 已儲存情境的傳票清單一頁 200 張（字面值），帶情境位置與版本。
@@ -312,7 +312,7 @@ test('step five saved scenario lists read two hundred vouchers and two hundred e
     { scenarioPosition: 1, scenarioRevision: 'r1', populationScope: 'auditPeriod', voucherNumber: 'SAVED-1', cursor: null, pageSize: 200, queryRevision: 'q1' });
 });
 
-// 分錄的傳票文件項次自成一欄，表頭寫短表頭「項次」；分錄列只寫數字，傳票列這一格留白。
+// 分錄的傳票文件項次自成一欄，表頭用短表頭「項次」。分錄列只寫數字，傳票列這一格留白。
 test('step five voucher table shows each entry line item as a bare number in its own column', async () => {
   const f = filterJourney({ saved: [F.savedBlankDescription()] });
   f.click('[data-action="toggle-scenario"][data-index="0"]');
@@ -366,7 +366,7 @@ test('voucher pages replace 200 rows, restore the previous page and retry a fail
   assert.equal(host.querySelectorAll('tbody tr').length, 200); assert.equal(host.querySelector('[data-page-position]').textContent, '1/2');
 });
 
-// 第五步傳票清單的續頁同樣不回總筆數；換頁後仍顯示第一頁算出的總頁數。
+// 第五步傳票清單的續頁同樣不回傳總筆數，換頁後仍顯示第一頁算出的總頁數。
 test('a voucher continuation page without a total keeps the first page count', async () => {
   const f = filterJourney();
   f.click('[data-common-card="blankDescription"]'); f.click('[data-action="preview-scenario"]');
@@ -440,7 +440,7 @@ test('the high-risk summary retains the full long scenario title and has no entr
   assert.ok(header); assert.equal(header.getAttribute('title'), name);
   assert.equal(header.querySelector('.filter-high-risk-summary-name').textContent, name);
   assert.equal(header.querySelector('b'), null, 'title text never becomes markup');
-  // 交叉表表頭只顯示代號：名稱只留給停留提示與輔助技術，不佔欄寬。
+  // 交叉表表頭只顯示條件代號，完整名稱只放在滑鼠停留提示與給輔助技術讀的隱藏文字，所以不占欄寬。
   assert.match(header.getAttribute('class'), /preview-table__tag/);
   assert.match(header.querySelector('.filter-high-risk-summary-name').getAttribute('class'), /visually-hidden/);
   assert.equal(header.textContent.slice(0, header.textContent.length - name.length), 'C1');
@@ -477,8 +477,8 @@ test('searching while a table is reading waits for the current read and keeps on
   assert.deepEqual(plain(f.requestsOf('queryVoucherBalancePage')[3].payload), { cursor: null, pageSize: 200, sort: null, search: null });
 });
 
-// 重試保留原請求，不受失敗後退回的畫面狀態影響。排序或查看失敗時表頭與輸入框退回上一次成功的狀態，
-// 表格裡仍是舊列；換了驗證結果後晚到的列不顯示，讀取中記住的查看也不送出。
+// 重試時送出原本的請求，不受失敗後退回的畫面狀態影響。排序或查看失敗時，表頭與輸入框退回上一次成功的狀態，
+// 表格裡仍是舊列。換了驗證結果之後，晚到的列不顯示，讀取中記住的查看也不會送出。
 test('a failed sort or search keeps the old rows, restores the header and box, and retry resends the exact request', async () => {
   const f = validationJourney(), detail = f.detailOf('voucherBalance');
   const table = detail.querySelector('[data-page-query]').closest('table'), input = detail.querySelector('[data-page-search-input]');
@@ -503,7 +503,7 @@ test('a failed sort or search keeps the old rows, restores the header and box, a
   assert.match(detail.querySelector('[data-page-query]').textContent, /JV-404/);
   assert.equal(f.store.getState().busy, false);
 
-  // 讀取中換了驗證結果：晚到的列不顯示，讀取中按下的查看也不送出。
+  // 讀取中換了驗證結果時，晚到的列不顯示，讀取中按下的查看也不會送出。
   sortButton.fire('click'); submitSearch(detail, 'LATER');
   const count = f.requests.length, shown = detail.querySelector('[data-page-query]').textContent;
   f.store.setResult('validate', F.validationResultData('v-new'));
@@ -513,7 +513,7 @@ test('a failed sort or search keeps the old rows, restores the header and box, a
   assert.equal(f.requests.length, count, 'the remembered search is dropped with the old result');
 });
 
-// 金額顯示：畫面統一兩位小數加千分位；這個格式不套用到報表與底稿。
+// 畫面上的金額統一顯示兩位小數加千分位，這個格式不套用到報表與底稿。
 // 1,234.50、-10.00 這類顯示結果是這個格式的直接例子，逐字比對。
 test('money shows two decimals with thousands separators on step four tables, the overview and step four queried pages', async () => {
   const f = validationJourney();
@@ -531,7 +531,7 @@ test('money shows two decimals with thousands separators on step four tables, th
   // 摘要列與第一頁的差額另由 frontend-workflow.test.cjs「tiny nonzero differences stay visible ...」測試。
   assert.match(loaded, /不足 0\.01/);
 
-  // 第一頁的差額欄同樣不顯示成 0.00；負的極小差額說明是負值（只比對意思，不看表格上方的說明句）。
+  // 第一頁的差額欄同樣不顯示成 0.00，負的極小差額會寫明是負值。這裡只比對意思，不看表格上方的說明句。
   const tiny = validationJourney(data => {
     data.completenessTest.diffAccounts[0].diff = 0.003; data.voucherBalanceTest.unbalancedVouchers[0].diff = -0.003;
   });
@@ -577,7 +577,7 @@ test('money shows two decimals on step five voucher lists, entry details and the
   assert.match(totals, /1,234\.50/); assert.match(totals, /-10\.00/);
 
   host.querySelector('[data-voucher-row="0"]').onclick();
-  // 正式後端的分錄金額一定有值；第二列刻意給 null，確認畫面寫「—」而不是 0.00，所以這份假回應不和 action 契約核對。
+  // 正式後端的分錄金額一定有值。第二列刻意給 null，確認畫面寫「—」而不是 0.00，所以這份假回應不和 action 契約核對。
   f.request('queryFilterVoucherRowsPage').resolve(unchecked('分錄金額刻意給 null，確認缺值的寫法', { columns,
     rows: [{ lineItem: '1', isHit: true, amount: -10, customValues: { 'rde.extra': 1234.5 } }, { lineItem: '2', isHit: false, amount: null, customValues: { 'rde.extra': null } }], nextCursor: null }));
   await settle();
@@ -587,7 +587,7 @@ test('money shows two decimals on step five voucher lists, entry details and the
   assert.match(rows[1].textContent, /—/, 'a missing amount shows a dash instead of 0.00');
   assert.doesNotMatch(rows[1].textContent, /0\.00/);
 
-  // 已儲存情境：條件讀回保留使用者輸入的值，不加千分位、不補小數；高風險條件彙總的金額照畫面格式。
+  // 已儲存情境的條件讀回時保留使用者輸入的值，不加千分位也不補小數。高風險條件彙總的金額則照畫面格式。
   const s = F.savedBlankDescription('合成金額'); s.source = 'custom'; delete s.editorOrigins;
   s.groups = [{ join: 'AND', matchScope: 'row', conditions: [{ type: 'fieldValue', join: 'AND', field: 'amount', operator: 'greaterThanOrEqual',
     value: '1234.5', amountBasis: 'absolute' }] }];
@@ -626,7 +626,7 @@ test('report history shows fifty files per page and the mapping value sample rea
 });
 
 // ===========================================================================
-// 第二部分　右側資料預覽
+// 第二部分：右側資料預覽
 // ===========================================================================
 
 async function previewOpened(options) {
@@ -661,7 +661,7 @@ test('switching the preview dataset replaces the old table with a named loading 
   assert.equal(f.body().getAttribute('aria-busy'), null);
 });
 
-// 前端不露出系統用詞，GL 與未納入測試的分錄，借貸欄和結果表格一樣寫「借」「貸」。
+// 前端不顯示資料裡存的英文值。GL 與未納入測試的分錄兩頁的借貸欄，和結果表格一樣寫「借」「貸」。
 test('the GL preview shows debit and credit as 借 and 貸 instead of the stored English values', async () => {
   const f = await previewOpened();
   f.request('queryDataPreview').resolve({ columns: ['voucherNumber'], rows: [['FIRST']], totalCount: 1 }); await settle();
@@ -675,9 +675,9 @@ test('the GL preview shows debit and credit as 借 and 貸 instead of the stored
   }
 });
 
-// 資料預覽依配對列欄位、欄名和欄位配對畫面相同，金額固定顯示四位小數。
-// GL 與 GL(未納入測試) 的欄名與型別讀回應的 columnDetails：金額欄靠右並補成四位小數，傳票文件項次、科目編號這類
-// 看起來像數字的文字照樣靠左；人工或自動分錄兩頁都寫中文。
+// 資料預覽照欄位配對列出欄位，欄名和欄位配對畫面相同，金額固定顯示四位小數。
+// GL 與 GL(未納入測試) 的欄名與型別讀回應的 columnDetails。金額欄靠右並補成四位小數，傳票文件項次、科目編號這類
+// 看起來像數字的文字照樣靠左。人工或自動分錄在兩頁都寫成中文。
 test('the GL pages take column names and alignment from the column details and show amounts with four decimals', async () => {
   const f = await previewOpened();
   f.request('queryDataPreview').resolve({ columns: ['voucherNumber'], rows: [['FIRST']], totalCount: 1 }); await settle();
@@ -718,8 +718,8 @@ test('the GL pages take column names and alignment from the column details and s
   }
 });
 
-// TB、科目配對與 PBC 兩頁也讀回應的 columnDetails。科目編號這類看起來像數字的文字靠左，只有金額靠右；
-// PBC 兩頁的金額欄只靠右，數值照來源文字；沒有欄位型別的回應全部靠左，不逐格判斷是不是數字。
+// TB、科目配對與 PBC 兩頁也讀回應的 columnDetails。科目編號這類看起來像數字的文字靠左，只有金額靠右。
+// PBC 兩頁的金額欄只靠右，數值照來源文字顯示。沒有欄位型別的回應全部靠左，畫面不逐格判斷是不是數字。
 test('TB, account mapping and both PBC pages take names and alignment from the column details and never guess numbers', async () => {
   const f = await previewOpened();
   const text = (key, label) => ({ key, label: label || key, valueType: 'text' });
@@ -732,7 +732,7 @@ test('TB, account mapping and both PBC pages take names and alignment from the c
     assert.deepEqual(tds.map(cell => cell.textContent), cells, dataset);
     assert.deepEqual(tds.map(cell => cell.classList.contains('num')), alignedRight, dataset);
   };
-  // 打開資料預覽先停在 PBC-GL：配到借方金額的來源欄靠右，數值照原樣；會計科目、分錄序號整欄都是數字也靠左。
+  // 打開資料預覽時先停在 PBC-GL。配到借方金額的來源欄靠右，數值照原樣顯示，會計科目、分錄序號即使整欄都是數字也靠左。
   const pbcGl = [text('傳票編號'), text('分錄序號'), text('會計科目'), amount('借方金額')];
   f.request('queryDataPreview').resolve({ dataset: 'pbcGl', columns: pbcGl.map(column => column.key), columnDetails: pbcGl,
     rows: [['GL-1', '1', '6206', '8640']], totalCount: 1 }); await settle();
@@ -751,7 +751,7 @@ test('TB, account mapping and both PBC pages take names and alignment from the c
     await settle();
     check(dataset, details, rows, headers, cells, alignedRight);
   }
-  // 沒有欄位型別的回應：全部靠左，整欄都是數字也一樣。
+  // 沒有欄位型別的回應全部靠左，整欄都是數字也一樣。
   tab(f, 'pbcGl').fire('click');
   previewRequests(f).at(-1).resolve({ dataset: 'pbcGl', columns: ['分錄序號', '借方金額'], rows: [['1', '8640'], ['2', '0']], totalCount: 2 });
   await settle();
@@ -818,7 +818,7 @@ test('source preview uses 200-row offset pages for 201 rows and previous returns
   assert.equal(f.body().querySelector('.th-sort'), null, 'the preview does not offer sorting only the current page');
 });
 
-// 資料預覽的總筆數與統計只在 offset 0 計算，續頁兩者都是 null；畫面沿用第一頁的頁數、列數與統計。
+// 資料預覽的總筆數與統計只在 offset 0 計算，續頁兩者都是 null，畫面沿用第一頁的頁數、列數與統計。
 test('a preview continuation page without a total or stats keeps the first page count and summary', async () => {
   const f = await previewOpened();
   f.request('queryDataPreview').resolve({ columns: ['voucherNumber'], rows: [['PBC-ROW']], totalCount: 1 }); await settle();
@@ -859,7 +859,7 @@ test('source preview next-page failure retains rows and page number while retry 
 });
 
 test('a late preview response is dropped after switching dataset, re-importing or switching case', async () => {
-  // 切到別的資料表：A 還沒回來就切到 B，A 晚到的結果（成功或失敗）都不顯示。
+  // 切到別的資料表時，A 還沒回來就切到 B，A 晚到的結果不論成功或失敗都不顯示。
   const f = await previewOpened();
   tab(f, 'gl').fire('click'); tab(f, 'tb').fire('click');
   const [, a, b] = previewRequests(f);
@@ -869,7 +869,7 @@ test('a late preview response is dropped after switching dataset, re-importing o
   b.resolve({ columns: ['accountNumber'], rows: [['FROM-TB']], totalCount: 1 }); await settle();
   assert.match(f.body().textContent, /FROM-TB/);
 
-  // 重新匯入：舊請求晚到不顯示，畫面自動重讀新資料。
+  // 重新匯入後，舊請求晚到也不顯示，畫面會自動重讀新資料。
   tab(f, 'gl').fire('click');
   const beforeImport = previewRequests(f).at(-1);
   f.store.setImportResult('gl', { batchId: 'reimported', columns: [], rowCount: 1 }); await settle();
@@ -881,7 +881,7 @@ test('a late preview response is dropped after switching dataset, re-importing o
   afterImport.resolve({ columns: ['voucherNumber'], rows: [['AFTER-IMPORT']], totalCount: 1 }); await settle();
   assert.match(f.body().textContent, /AFTER-IMPORT/);
 
-  // 換案件：回到案件清單時清掉舊內容與底部說明，舊案件的請求晚到（成功或失敗）都不顯示在新案件。
+  // 換案件時，回到案件清單就清掉舊內容與底部說明。舊案件的請求晚到時，不論成功或失敗都不顯示在新案件。
   const note = () => f.aside().querySelector('.data-preview__note');
   assert.notEqual(note().textContent, '', 'the shown table has a row-count note');
   f.ui.goBackToPicker();
@@ -904,7 +904,7 @@ test('a late preview response is dropped after switching dataset, re-importing o
 });
 
 test('asking twice for the same dataset shows only the latest answer, and a re-import or case switch while folded drops the old answer', async () => {
-  // 同一份資料表連按兩次：後一次的結果先回來，前一次晚到也不覆蓋。
+  // 同一份資料表連按兩次，後一次的結果先回來時，前一次晚到也不會覆蓋。
   const f = await previewOpened();
   tab(f, 'gl').fire('click'); tab(f, 'gl').fire('click');
   const [, first, second] = previewRequests(f);
@@ -913,7 +913,7 @@ test('asking twice for the same dataset shows only the latest answer, and a re-i
   assert.match(f.body().textContent, /LATEST/);
   assert.doesNotMatch(f.body().textContent, /EARLIER/);
 
-  // 讀取途中收合面板，接著重新匯入：收合時不重讀，舊請求晚到也不顯示；展開後才讀新資料。
+  // 讀取途中收合面板後重新匯入，收合期間不重讀，舊請求晚到也不顯示，展開後才讀新資料。
   tab(f, 'tb').fire('click');
   const beforeImport = previewRequests(f).at(-1), count = previewRequests(f).length;
   f.$('.data-preview__collapse').fire('click');
@@ -925,7 +925,7 @@ test('asking twice for the same dataset shows only the latest answer, and a re-i
   assert.equal(previewRequests(f).length, count + 1, 'expanding reads the new data once');
   assert.deepEqual(plain(previewRequests(f).at(-1).payload), { dataset: 'tb', offset: 0, limit: 200 });
 
-  // 讀取途中收合面板，接著換案件：新案件收合時不讀，舊案件的結果晚到也不顯示在新案件。
+  // 讀取途中收合面板後換案件，新案件在收合時不讀資料，舊案件的結果晚到也不顯示在新案件。
   tab(f, 'gl').fire('click');
   const oldCase = previewRequests(f).at(-1), before = previewRequests(f).length;
   f.$('.data-preview__collapse').fire('click');
@@ -938,9 +938,9 @@ test('asking twice for the same dataset shows only the latest answer, and a re-i
   assert.deepEqual(plain(previewRequests(f).at(-1).payload), { dataset: 'pbcGl', offset: 0, limit: 200 }, 'expanding reads the new case from the first tab');
 });
 
-// 資料預覽的金額固定顯示四位小數，例如 1,234.5000；其他畫面是兩位小數。
+// 資料預覽的金額固定顯示四位小數，例如 1,234.5000，其他畫面是兩位小數。
 // 後端照存下的值傳精確的字串，超大金額補零時不經過浮點數。
-// TB 也由後端帶 columnDetails，畫面不依欄位 id 認變動金額；這裡的 TB 回應和正式後端一樣帶欄位型別。
+// TB 也由後端帶 columnDetails，畫面不依欄位 id 認變動金額。這裡的 TB 回應和正式後端一樣帶欄位型別。
 test('preview amounts on standardized data show four decimals exactly as stored while PBC source values stay as imported', async () => {
   const f = await previewOpened();
   // 資料預覽的每一格都是字串，和正式後端相同。
@@ -958,7 +958,7 @@ test('preview amounts on standardized data show four decimals exactly as stored 
 });
 
 test('the preview folds at 1360 pixels and keeps the auditor\'s own choice until the window crosses the boundary again', async () => {
-  // 視窗本來就窄：自動收合；拉寬就自動展開，再縮窄又自動收合。
+  // 視窗一開始就窄時自動收合，拉寬就自動展開，再縮窄又自動收合。
   const narrow = F.dataPreviewFixture({ compact: true });
   assert.deepEqual(narrow.media.queries(), ['(max-width: 1360px)']);
   const media = narrow.media.lists[0], collapsed = () => narrow.store.getState().dataPreviewCollapsed;
@@ -966,9 +966,9 @@ test('the preview folds at 1360 pixels and keeps the auditor\'s own choice until
   media.change(false); assert.equal(collapsed(), false);
   media.change(true); assert.equal(collapsed(), true);
 
-  // 自動收合後自己展開：留在展開；拉寬仍展開；再縮窄才自動收合。
+  // 自動收合後使用者自己展開，就維持展開，拉寬也一樣，再縮窄才自動收合。
   narrow.$('.data-preview__rail').fire('click'); assert.equal(collapsed(), false);
-  // 自己展開後又自己收合：這是使用者的選擇，拉寬也不自動展開。
+  // 使用者自己展開後又自己收合，這是使用者的選擇，所以拉寬也不自動展開。
   narrow.$('.data-preview__collapse').fire('click'); assert.equal(collapsed(), true);
   media.change(false); assert.equal(collapsed(), true, "the auditor's own fold survives widening");
   narrow.$('.data-preview__rail').fire('click'); assert.equal(collapsed(), false);
@@ -977,7 +977,7 @@ test('the preview folds at 1360 pixels and keeps the auditor\'s own choice until
   media.change(false); assert.equal(collapsed(), false);
   media.change(true); assert.equal(collapsed(), true);
 
-  // 寬畫面自己收合：縮窄、再拉寬都維持收合，直到自己展開。
+  // 寬畫面時使用者自己收合，之後縮窄再拉寬都維持收合，直到使用者自己展開。
   const wide = F.dataPreviewFixture({ compact: false }), wideMedia = wide.media.lists[0];
   const wideCollapsed = () => wide.store.getState().dataPreviewCollapsed;
   assert.equal(wideCollapsed(), false);
@@ -992,7 +992,7 @@ test('the other-data menu works from the keyboard on the same toggle with matchi
   const tabs = f.aside().querySelector('.data-preview__tabs'), toggle = tabs.querySelector('[data-more-toggle]');
   const menu = tabs.querySelector('[role="menu"]'), items = () => tabs.querySelectorAll('[role="menuitem"]');
   const active = () => f.dom.document.activeElement;
-  // 逐條 aria 標記：toggle 是開選單的按鈕，指向同一個選單；選單裡是 menuitem。
+  // 逐一核對 aria 標記：toggle 是開選單的按鈕，指向同一個選單，選單裡的項目是 menuitem。
   assert.equal(toggle.tagName, 'BUTTON');
   assert.match(toggle.textContent, /其他資料/);
   assert.equal(toggle.getAttribute('aria-haspopup'), 'menu');
@@ -1037,8 +1037,8 @@ test('the other-data menu works from the keyboard on the same toggle with matchi
   for (const main of tabs.querySelectorAll('[role="tab"]')) assert.equal(main.getAttribute('aria-selected'), 'false');
 });
 
-// 同功能的元件只有一套，資料預覽的主要資料表用共用頁籤，外層是 role="tablist"，
-// 只有選中的頁籤留在 Tab 鍵順序裡，方向鍵左右、Home、End 直接換資料表；「其他資料」是頁籤後面的共用選單，不在方向鍵裡。
+// 同樣功能的元件只做一套，資料預覽的主要資料表用共用頁籤，外層是 role="tablist"。
+// 只有選中的頁籤留在 Tab 鍵順序裡，方向鍵左右、Home、End 直接換資料表。「其他資料」是頁籤後面的共用選單，方向鍵不會移到它。
 test('data preview tabs switch datasets with arrow keys, Home and End, keep one tab in the Tab order, and leave the other-data menu out of the arrows', async () => {
   const f = await previewOpened();
   const list = f.aside().querySelector('.data-preview__tabs [role="tablist"]');

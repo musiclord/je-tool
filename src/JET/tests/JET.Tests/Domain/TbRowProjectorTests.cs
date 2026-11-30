@@ -83,8 +83,7 @@ public sealed class TbRowProjectorTests
             },
             TbChangeMode.DebitCredit);
 
-        // 會計格式輸出的 TB：零以單獨連字號顯示，
-        // 借 "-"、貸 "100" → 變動 = 0 - 100 = -100。
+        // 會計格式輸出的 TB：零以單獨連字號顯示，借方為 "-"、貸方為 "100"，變動為 0 - 100 = -100。
         var row = new StagingRow(5, new Dictionary<string, string>
         {
             ["總帳科目"] = "70110000",
@@ -101,7 +100,7 @@ public sealed class TbRowProjectorTests
     [Fact]
     public void DebitCredit_SubScaleInputs_RoundsOnlyFinalDifference()
     {
-        // BVA：0.00005 在單欄定標時會進位，0.00004 不會；先做 decimal 差額 0.00001 後才定標應為 0。
+        // 進位邊界：0.00005 在單欄定標時會進位，0.00004 不會。先用 decimal 算出差額 0.00001 再定標，結果應為 0。
         var spec = new TbMappingSpec(
             new Dictionary<string, string>
             {
@@ -196,8 +195,8 @@ public sealed class TbRowProjectorTests
         Assert.Equal((TbChangeMode)999, exception.ActualValue);
     }
 
-    // OpenClose：本期變動 = 期末 − 期初。BVA/等價分割：正變動、負變動、
-    // 零期初、零期末、零變動。oracle：規格手算（closing − opening）× scale。
+    // OpenClose 模式：本期變動 = 期末 − 期初，並依（closing − opening）× scale 手算預期值，
+    // 涵蓋正變動、負變動、零期初、零期末與零變動等情境。
     [Theory]
     [InlineData("1000", "1500", 5_000_000L)]    // 正變動 +500
     [InlineData("800", "300", -5_000_000L)]     // 負變動 −500
@@ -232,7 +231,7 @@ public sealed class TbRowProjectorTests
     [Fact]
     public void OpenClose_SubScaleInputs_RoundsOnlyFinalDifference()
     {
-        // BVA：先算期末 0.00005 − 期初 0.00004，再做一次 away-from-zero 定標。
+        // 進位邊界：先算期末 0.00005 減期初 0.00004，再做一次遠離零（away-from-zero）定標。
         var spec = new TbMappingSpec(
             new Dictionary<string, string>
             {
@@ -251,8 +250,8 @@ public sealed class TbRowProjectorTests
         Assert.Equal(0L, projected!.ChangeAmountScaled);
     }
 
-    // OpenCloseBySide：本期變動 = (期末借 − 期末貸) − (期初借 − 期初貸)。
-    // 決策表：借方科目、貸方科目、借貸交叉、全零、負變動。oracle：規格手算 × scale。
+    // OpenCloseBySide 模式：本期變動 = (期末借 − 期末貸) − (期初借 − 期初貸)，預期值依規格手算後乘以 scale。
+    // 涵蓋借方科目、貸方科目、借貸交叉、全零與負變動等情境。
     [Theory]
     [InlineData("1000", "0", "1500", "0", 5_000_000L)]     // 借方科目 +500
     [InlineData("0", "800", "0", "300", 5_000_000L)]       // 貸方科目 (0-300)-(0-800)=+500
@@ -292,7 +291,7 @@ public sealed class TbRowProjectorTests
     [Fact]
     public void OpenCloseBySide_SubScaleInputs_RoundsOnlyFinalNetChange()
     {
-        // BVA：四欄先以 decimal 組成淨變動 0.00001，最後一次定標才不會製造一個 scaled unit。
+        // 進位邊界：四欄先以 decimal 組成淨變動 0.00001，最後一次定標才不會多出一個 scaled unit。
         var spec = new TbMappingSpec(
             new Dictionary<string, string>
             {
@@ -315,8 +314,8 @@ public sealed class TbRowProjectorTests
         Assert.Equal(0L, projected!.ChangeAmountScaled);
     }
 
-    // 正負號語意一致性（metamorphic）：OpenClose(opening=A, closing=A+delta) 與 DirectChange(delta)
-    // 產生相同的 ChangeAmountScaled（借正貸負的本期變動同一基準）。
+    // 正負號語意一致性：OpenClose(opening = A, closing = A + delta) 與 DirectChange(delta)
+    // 必須產生相同的 ChangeAmountScaled，確保借正貸負的本期變動基準一致。
     [Theory]
     [InlineData("500")]
     [InlineData("-500")]
@@ -345,7 +344,7 @@ public sealed class TbRowProjectorTests
                 [TbMappingKeys.ClosingBalance] = "closing"
             },
             TbChangeMode.OpenClose);
-        // 期初固定 1000、期末 = 1000 + delta → 本期變動恰為 delta。
+        // 期初固定 1000、期末為 1000 + delta，本期變動即為 delta。
         var closing = (1000m + decimal.Parse(delta, System.Globalization.CultureInfo.InvariantCulture))
             .ToString(System.Globalization.CultureInfo.InvariantCulture);
         var openCloseRow = new StagingRow(2, new Dictionary<string, string>
@@ -358,7 +357,7 @@ public sealed class TbRowProjectorTests
         Assert.Equal(direct!.ChangeAmountScaled, openClose!.ChangeAmountScaled);
     }
 
-    // OpenCloseBySide 任一欄非法金額 → 逐列錯誤（鏡射 DebitCredit 的負向處理）。
+    // OpenCloseBySide 任一欄出現非法金額時應回報逐列錯誤，與 DebitCredit 的錯誤處理一致。
     [Fact]
     public void OpenCloseBySide_InvalidClosingCreditBalance_ReturnsRowError()
     {
@@ -416,7 +415,7 @@ public sealed class TbRowProjectorTests
         Assert.Equal("金額超出可儲存的範圍。請確認來源金額是否正確，或改選正確的金額欄", error.Reason);
     }
 
-    // 文字欄長度：科目編號上限 450 字、科目名稱 400 字；超過就回列錯誤，不截斷。
+    // 文字欄長度：科目編號最多 450 字、科目名稱最多 400 字。超過時不截斷，直接回報這一列的錯誤。
     [Fact]
     public void TextOverStorageLimit_ReturnsRowError_AndAtLimitProjects()
     {

@@ -70,7 +70,7 @@ public sealed class JetApplicationRuntimeTests
         await Assert.ThrowsAnyAsync<OperationCanceledException>(
             () => exportTask.WaitAsync(TimeSpan.FromSeconds(5)));
 
-        // 規格 oracle：報告 store 的正式檔只能在完整寫入後發布；關窗取消不得留下半成品。
+        // 依規格，報告 store 的正式檔只能在完整寫入後發布，關閉視窗造成的取消不能留下寫到一半的檔案。
         Assert.True(cancelledByShutdown);
         Assert.True(cleanupCompleted);
         Assert.Equal(originalBytes, await File.ReadAllBytesAsync(finalPath, CancellationToken.None));
@@ -146,7 +146,7 @@ public sealed class JetApplicationRuntimeTests
             await disposeTask.WaitAsync(TimeSpan.FromSeconds(5));
         }
 
-        // 邊界值：連 cancellation callback 都卡住時，也不能繞過測試注入的 100ms deadline。
+        // 即使連 cancellation callback 都卡住，也不能超過測試注入的 100ms 期限。
         Assert.Same(disposeTask, completedWithinLimit);
         Assert.InRange(stopwatch.Elapsed, TimeSpan.FromMilliseconds(80), TimeSpan.FromSeconds(2));
         Assert.Equal(1, resource.DisposeCount);

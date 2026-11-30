@@ -71,8 +71,8 @@ internal static class ExcelWorksheetConstraints
 }
 
 /// <summary>
-/// 測試可縮小大型明細的換頁列上限；正式執行預設使用 Excel 1,048,576 列硬上限。
-/// 此選項只控制有續頁策略的明細，不會把其他固定版面誤縮到測試上限。
+/// 測試可以縮小大型明細換到續頁的列數上限；正式執行預設用 Excel 的列數上限 1,048,576 列。
+/// 這個選項只影響會換到續頁的明細，其他固定版面不會跟著縮到測試的上限。
 /// </summary>
 internal sealed record WorkingPaperWriterOptions(uint ContinuationRowLimit = ExcelWorksheetConstraints.MaxRows)
 {
@@ -90,8 +90,8 @@ internal sealed record WorkingPaperWriterOptions(uint ContinuationRowLimit = Exc
 }
 
 /// <summary>
-/// 報告寫出程式給測試用的設定。測試可縮小 ValidationReport step1-3 條件表的換頁列上限；正式執行仍使用 Excel 硬上限。
-/// 該表固定骨架占至第 16 列，因此至少保留第 17 列給一筆資料。測試也可以改報告收尾時的寫法，見 <see cref="Layout"/>。
+/// 報告寫出程式給測試用的設定。測試可以縮小 ValidationReport step1-3 條件表換到續頁的列數上限；正式執行仍用 Excel 的列數上限。
+/// 這張表的固定版面占到第 16 列，所以至少要留第 17 列給一筆資料。測試也可以改報告收尾時的寫法，見 <see cref="Layout"/>。
 /// </summary>
 internal sealed record LegacyReportWriterOptions(uint ContinuationRowLimit = ExcelWorksheetConstraints.MaxRows)
 {

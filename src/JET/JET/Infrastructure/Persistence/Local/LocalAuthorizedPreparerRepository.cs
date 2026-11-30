@@ -79,7 +79,7 @@ public sealed class LocalAuthorizedPreparerRepository(ILocalProjectDatabase data
             await cleanup.ExecuteNonQueryAsync(cancellationToken);
         }
 
-        // 授權清單換版,非授權編製人員等規則結果即失效。
+        // 授權清單整份換新後，非授權編製人員等規則的結果跟著失效，在同一個交易裡清除。
         await ResultReset.ClearWithinAsync(
             connection,
             transaction,

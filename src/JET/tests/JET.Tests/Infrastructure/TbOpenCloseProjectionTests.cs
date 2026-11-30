@@ -11,8 +11,9 @@ namespace JET.Tests.Infrastructure;
 
 /// <summary>
 /// TB 金額模式 OpenClose 與 OpenCloseBySide 寫進 tb 的測試，兩種模式的換算照舊版。
-/// 投影純函式是 <see cref="TbRowProjector"/>，此處驗「值真的寫進 tb」。
-/// oracle：規格手算（closing−opening；(cdr−ccr)−(odr−ocr)）× scale=10000。斷言鎖值＋身分（科目碼）。
+/// 投影純函式由 <see cref="TbRowProjector"/> 負責，這裡驗證換算後的值確實寫進 tb。
+/// 預期值依規格手算：OpenClose 是 closing−opening，OpenCloseBySide 是 (cdr−ccr)−(odr−ocr)，再乘上 scale=10000。
+/// 斷言同時核對科目編號與金額。
 /// </summary>
 public sealed class TbOpenCloseProjectionTests
 {

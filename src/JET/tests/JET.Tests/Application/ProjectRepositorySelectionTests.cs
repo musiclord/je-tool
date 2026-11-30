@@ -8,7 +8,7 @@ using Xunit;
 namespace JET.Tests.Application;
 
 /// <summary>
-/// 同一個 host 內切換案件時，建案、載入與刪除都必須用該案件自己的資料庫。
+/// 同一個 host 內切換案件時，建案、載入與刪除都必須用那個案件自己的資料庫。
 /// 斷言只看檔案、錯誤碼與 session 是否仍指向原案件，不看內部物件。
 /// 作用中案件與另一個案件都是 SQLite 案件。
 /// </summary>
@@ -82,7 +82,7 @@ public sealed class ProjectRepositorySelectionTests
         using var host = new HandlerTestHost(projectsRootPath: root.Path);
         await host.DispatchAsync("project.create", CreatePayload(activeCase, ProjectDocument.DefaultDatabaseProvider));
 
-        // 另一個執行個體持有案件鎖時，仍先回報資料庫種類不支援，不回報案件被鎖定。
+        // 即使另一個執行個體持有案件鎖，也會先回報資料庫種類不支援，不會回報案件被鎖定。
         using (var external = new LocalFileLockService(new JetProjectFolder(root.Path)))
         {
             Assert.IsType<LockOutcome.Acquired>(

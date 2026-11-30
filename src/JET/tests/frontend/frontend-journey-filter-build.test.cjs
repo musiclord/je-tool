@@ -16,8 +16,8 @@ require('./support/resource-guard.cjs');
 // 在假 DOM 上畫出第五步並用點擊與選單操作；合成資料只控制邊界。
 // 第五步的儲存、另存、移除與重新檢查在 frontend-journey-filter-saved.test.cjs，這個檔不寫那些流程的斷言。
 //
-// 斷言規則：固定的用字逐字比對，其他文字只比對意思；預期值寫死，不由被測程式算出；
-// 送出的 payload 精確比對，而且不得帶 `__` 開頭的鍵。
+// 斷言時，固定的用字逐字比對，其他文字只比對意思。預期值都直接寫死在測試裡，不由被測程式算出。
+// 送出的 payload 要精確比對，而且不能帶 `__` 開頭的鍵。
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const vm = require('node:vm');
@@ -26,23 +26,23 @@ const { contractJetApi } = require('./support/action-contract.cjs');
 
 const ALL_MAPPED = { hasAnyCategory: true, hasRevenue: true, hasCounterpart: true };
 
-// 本檔自己的夾具：和共用模組的 filterOperationFixture 相同，執行正式腳本並訂閱重繪；
-// 另外掛出 toWireDraft（自訂條件與條件組的測試要看草稿送出的形狀），並記下預覽與傳票分頁的請求。
+// 本檔自己的夾具和共用模組的 filterOperationFixture 一樣，執行正式腳本並訂閱重繪。
+// 另外它掛出 toWireDraft，讓自訂條件與條件組的測試看草稿送出的形狀，並記下預覽與傳票分頁的請求。
 // 只服務這個檔的夾具留在這裡，沒有收進共用模組。
-// availableGlFields 是後端 project.load 與 mapping.commit.gl 回傳的可用欄位清單（欄位可用性只在後端算一次）；
+// availableGlFields 是後端 project.load 與 mapping.commit.gl 回傳的可用欄位清單，欄位可用性只在後端算一次。
 // 沒給時已確認的配對不帶清單，畫面不檢查欄位，和後端沒有清單時相同。
 function buildFixture(options = {}) {
   // zerosThreshold 模擬後端照 GL 借方平均算出、跟著已確認 GL 配對帶回的尾數 0 的個數。
-  // 沒有國定假日清單時，第五步的假日條件停用並寫原因；補班日清單也比照。
-  // 這個夾具代表兩份清單都已上傳的案件，預設帶 3 天國定假日與 1 天補班日；要看沒有清單的畫面時傳 calendar: null 或只帶其中一份。
-  // features 是預設關閉的功能開關（Ui.FEATURES），在第一次畫出第五步之前設定；沒給時照正式程式的預設。
+  // 沒有國定假日清單時，第五步的假日條件停用並寫原因，沒有補班日清單時也一樣。
+  // 這個夾具代表兩份清單都已上傳的案件，預設帶 3 天國定假日與 1 天補班日。要看沒有清單的畫面時傳 calendar: null 或只帶其中一份。
+  // features 是預設關閉的功能開關（Ui.FEATURES），在第一次畫出第五步之前設定。沒給時照正式程式的預設。
   const { accountMapping = ALL_MAPPED, glMapping = null, rdeFields = [], accountCategory = null, saved = [], availableGlFields = null, neverBlankGlFields = null, zerosThreshold = 4,
     calendar = { holidayCount: 3, makeupDayCount: 1 }, features = {},
     project = { projectId: 'filter-build-synthetic', periodStart: '2025-01-01', periodEnd: '2025-12-31', prepStartDate: '2025-12-01' } } = options;
   const dom = treeDom(), requests = [];
   const window = { setTimeout: () => 0, clearTimeout() {}, JetFocus: { defer() {} } };
   const context = vm.createContext({ window, document: dom.document });
-  // 第五步分成五個檔案：前四個先載入，主檔再掛三個函式；syncViewState 在主檔是轉呼叫，名稱仍看得到。
+  // 第五步分成五個檔案：前四個先載入，主檔載入時再掛出三個函式。syncViewState 在主檔只是轉呼叫，但名稱仍看得到。
   for (const file of ['state.js', 'ui-core.js', 'filter-values.js', 'filter-vouchers.js', ...FILTER_STEP_PARTS])
     vm.runInContext(readWwwroot('js/' + file), context, { filename: file });
   Object.assign(window.JetUi.FEATURES, features);
@@ -93,7 +93,7 @@ const cardNotes = (f, key) => cardRow(f, key).querySelectorAll('.filter-check__n
 const cardReason = (f, key) => cardNotes(f, key).at(-1).textContent;
 const rulesOf = f => plain(f.draft().groups.map(group => group.conditions.map(rule => rule.type)));
 
-// 畫面上的文字與 title、aria-label 逐項列出（用換行隔開，避免相鄰節點的字黏在一起湊出代號）；skip 內的節點略過。
+// 逐項列出畫面上的文字與 title、aria-label，skip 內的節點略過。呼叫端用換行把各項接起來，避免相鄰節點的字黏在一起湊出代號。
 function screenTexts(node, skip) {
   const out = [];
   (function walk(current) {
@@ -179,7 +179,7 @@ test('the pattern menu offers revenue-only common conditions only when the mappi
 // 常用查法掛在欄位底下：類別組的「科目分類」欄位底下排著「借方與貸方分類組合」，同組另有「借貸別」欄位。
 // 欄位本身不能用時，欄位的「加入」與底下的常用查法一起停用，原因寫在分頁最後那一段，和 GL 欄位沒有配對時同一處。
 // 這裡核對科目分類的「加入」與「借方與貸方分類組合」都在科目分類那一列、都連到分頁最後那一段，
-// 那一段和固定資產與費用那張卡同一句，按了都不加入；借貸別不受科目配對影響。
+// 那一段和固定資產與費用那張卡同一句，按了都不加入。另外核對借貸別不受科目配對影響。
 test('without categories the account category field and its pair shortcut are disabled, point to the closing note with the fixed-asset card reason and add nothing', () => {
   for (const mapping of [null, { hasAnyCategory: false, hasRevenue: false, hasCounterpart: false }]) {
     const f = fieldPane({ accountMapping: mapping });
@@ -216,7 +216,7 @@ test('without categories the account category field and its pair shortcut are di
 
 // 收入對方科目那張卡的說明逐字是這一句。
 const COUNTERPART_CASH_NOTE = '現金不算一般對方科目；要排除現金銷貨，改用預篩選條件『未預期借貸組合』。';
-// 這句只寫在條件列，卡片上不寫：條件列和卡片同在第五步的畫面上，兩處都寫，同一句會出現兩次。
+// 這句只寫在條件列。條件列和卡片同在第五步的畫面上，卡片也寫的話，同一句會出現兩次。
 test('the revenue counterpart condition row explains cash and the card shows only its name', () => {
   const f = buildFixture();
   assert.equal(cardNotes(f, COUNTERPART).length, 0, 'the card shows only its name');
@@ -241,7 +241,7 @@ test('the fixed-asset card shows only its name and the condition row shows its s
 });
 
 // 另一張卡的說明在條件列直接看得到，這張卡的說明卻只在「查找說明」裡，上面那則測試分不出來。
-// 借貸組合的說明收在「查找說明」，免得條件列下方多出來的註解讓版面顯得雜亂；
+// 借貸組合的說明收在「查找說明」，免得條件列下方多出來的註解讓版面顯得雜亂。
 // 固定資產與在建工程的說明也在其中，所以收在「查找說明」、只出現一次。
 test('the fixed-asset setup note appears once in the condition row, inside the lookup help folded for account pairs', () => {
   const f = buildFixture();
@@ -286,7 +286,7 @@ test('the common tab reads 常用篩選條件, lists the ten cards in order with
   assert.equal(f.$('[data-condition-pane="common"] .filter-source-block__title'), null, 'the tab has no subtitle');
   assert.doesNotMatch(screenTexts(f.$('[data-condition-pane="common"]')).join('\n'), /單項條件/);
   const cards = f.$$('[data-condition-pane="common"] [data-common-card]');
-  // 名稱寫在列上，鍵上寫「加入」；一列只有名稱和鍵，沒有字母。
+  // 名稱寫在列上，鍵上寫「加入」。一列只有名稱和鍵，沒有字母。
   assert.deepEqual(cards.map(node => [node.getAttribute('data-common-card'), cardName(f, node.getAttribute('data-common-card'))]), COMMON_CARDS);
   for (const node of cards) {
     const key = node.getAttribute('data-common-card'), name = COMMON_CARDS.find(item => item[0] === key)[1];
@@ -307,7 +307,7 @@ test('common and prescreen keys show 加入 or 已加入 for the active group, f
   const f = buildFixture();
   const state = node => [node.textContent, node.getAttribute('aria-pressed'), node.getAttribute('aria-label'), node.classList.contains('condition-key--added'), node.classList.contains('btn--add')];
 
-  // 常用篩選條件：加入後寫「已加入」、沒有加號，報讀名稱改成移出；再按一下移出。
+  // 常用篩選條件：加入後寫「已加入」、沒有加號，報讀名稱改成移出。再按一下就移出。
   assert.deepEqual(state(card(f, 'blankDescription')), ['加入', 'false', '加入「空白摘要」', false, true]);
   f.click('[data-common-card="blankDescription"]');
   assert.deepEqual(state(card(f, 'blankDescription')), ['已加入', 'true', '移出「空白摘要」', true, false]);
@@ -324,7 +324,7 @@ test('common and prescreen keys show 加入 or 已加入 for the active group, f
   f.click('[data-add-prescreen="suspiciousKeywords"]');
   assert.deepEqual(rulesOf(f), [[]]);
 
-  // 欄位條件：加入後那一列照樣寫「加入」，再按一下就再加一條；常用查法也一樣。
+  // 欄位條件：加入後那一列照樣寫「加入」，再按一下就再加一條，常用查法也一樣。
   f.click('[data-condition-source="field"]');
   const fieldKey = id => f.$('[data-add-field="' + id + '"]').closest('.filter-field').querySelector('.condition-key');
   f.click('[data-add-field="voucherNumber"]');
@@ -336,7 +336,7 @@ test('common and prescreen keys show 加入 or 已加入 for the active group, f
   assert.equal(fieldKey('accountNumber').textContent, '加入');
   assert.equal(f.dom.content.querySelectorAll('.filter-field .condition-key--added, [data-remove-field]').length, 0);
 
-  // 換作用中的組：新的一組什麼都沒有，回到第一組時預篩選又是「已加入」；狀態沒變的列不換，換上的鍵照樣能按。
+  // 換作用中的組：新的一組什麼都沒有，回到第一組時預篩選又是「已加入」。狀態沒變的列不換，換上的鍵照樣能按。
   f.click('[data-add-prescreen="weekendPosting"]');
   f.click('[data-action="add-set"]');
   assert.equal(f.$('[data-add-prescreen="weekendPosting"]').textContent, '加入', 'the new empty group has nothing added');
@@ -380,7 +380,7 @@ const EXAMPLE_READY = { glMapping: { approvedBy: 'Checker', createdBy: 'Maker' }
   rdeFields: [{ fieldId: 'rde.dept', sourceColumn: 'Dept', label: '部門', valueType: 'text' }] };
 const EXAMPLE_KEYS = ['cashDebitNonCashCredit', 'cashCreditNonCashDebit', 'nonBusinessDayExcludingDates', 'periodEndManual', 'blankDescriptionOrApprover',
   'preparerLargeAmount', 'weekendManualDescription', 'manualDepartment', 'accountNumberPair', 'accountPairLargeAmount', 'preparationManualHoliday'];
-// 條件畫面不能出現目錄代號，例如「舊表」、「範例1」或「P+S」這類字母串接；這些代號在畫面上顯得不專業。
+// 條件畫面不能出現目錄代號，例如「舊表」、「範例1」或「P+S」這類字母串接，因為這些代號在畫面上顯得不專業。
 const CATALOGUE_CODES = /舊表|A 到 U|A–U|範例 ?\d|工作簿範例|[A-U](\+[A-U])+/;
 
 // 每個範例都在新的案件畫面套用（空白草稿直接套用，不會跳出「還沒儲存」的詢問，那屬於 frontend-journey-filter-saved.test.cjs 的儲存流程）。
@@ -427,14 +427,14 @@ test('every example applies under its own name and the condition screens never s
     }
   }
 
-  // 已有同名情境時，範例名稱後面加數字，不加任何代號。
+  // 已有同名情境時，範例名稱後面只加上數字，例如「借現金、貸非現金 2」。
   const named = buildFixture(withExamples({ ...EXAMPLE_READY, saved: [{ name: '借現金、貸非現金', rationale: 'r', groups: [] }] }));
   named.click('[data-template-key="cashDebitNonCashCredit"]');
   assert.equal(named.draft().name, '借現金、貸非現金 2');
 });
 
 // 「從情境範例開始」預設隱藏，開關 Ui.FEATURES.scenarioTemplates 預設關著：第五步沒有托盤，也沒有任何範例，
-// 畫面上不出現「範例」兩個字；條件總覽是「常用篩選條件」「預篩選」「欄位條件」三個分頁，三個分頁都能加入條件。
+// 畫面上不出現「範例」兩個字。條件總覽是「常用篩選條件」「預篩選」「欄位條件」三個分頁，三個分頁都能加入條件。
 // 開關打開並重畫後，托盤回到條件組合上方，十一個範例照原順序列出，套用照常。
 test('the example tray is hidden by default and comes back with its eleven examples when the feature switch is on', () => {
   const f = buildFixture({ glMapping: { approvedBy: 'Checker', createdBy: 'Maker' },
@@ -471,9 +471,9 @@ test('the example tray is hidden by default and comes back with its eleven examp
 
 // 範例隱藏時，下面四個範例也能用畫面上的入口逐條組出來：欄位條件分頁各欄位的「加入」與常用查法、
 // 條件組標頭的「整張傳票」，以及整張傳票條件裡的「加入子條件」。這裡不打開開關，組完核對每一條的型別、欄位與比較方式，
-// 同一組內都用 AND 連接。預期值照四個範例的條件逐條寫死；範例把其中兩條包在子條件組，這裡直接加在同一組。
+// 同一組內都用 AND 連接。預期值照四個範例的條件逐條寫死。範例把其中兩條包在子條件組裡，這裡直接加在同一組。
 test('with the example tray hidden the four examples from the 2024 form are composed from the field tab and the group buttons', () => {
-  // 新條件帶著每種型別共用的預設屬性，這裡只取該型別自己用的那一個：欄位條件看欄位與比較方式，其他型別看各自的設定。
+  // 新條件帶著每種型別共用的預設屬性，這裡只取這種型別自己用的那一個：欄位條件看欄位與比較方式，其他型別看各自的設定。
   const shape = rule => rule.type === 'fieldValue' ? [rule.type, rule.field || rule.fieldId, rule.operator]
     : rule.type === 'voucher' ? [rule.type, rule.quantifier, null, rule.conditions.map(shape)]
     : [rule.type, { manualAuto: rule.isManual, drCrOnly: rule.drCr, prescreen: rule.prescreenKey }[rule.type], null];
@@ -499,7 +499,7 @@ test('with the example tray hidden the four examples from the 2024 form are comp
   department.choose(at(1) + '[data-value-kind]', 'contains');
   assert.deepEqual(composed(department), [['manualAuto', 'true', null], ['fieldValue', 'rde.dept', 'contains']]);
 
-  // 指定借貸科目組合的大額分錄：借方與貸方各一個「至少一筆符合」的整張傳票條件，裡面是借貸別與會計科目編號；再加金額「大額」。
+  // 指定借貸科目組合的大額分錄：借方與貸方各一個「至少一筆符合」的整張傳票條件，裡面是借貸別與會計科目編號，最後再加金額「大額」。
   const pair = fieldPane(EXAMPLE_READY);
   for (const [index, side] of [[0, 'debit'], [1, 'credit']]) {
     pair.click('[data-add-compound="voucher"]');
@@ -535,8 +535,8 @@ test('with the example tray hidden the four examples from the 2024 form are comp
 // 自訂條件與條件組
 // ------------------------------------------------------------------------------------------------
 
-// 連接只寫 AND 與 OR，是兩格的分段切換（一組單選鈕），選項字沒有「全部符合」「任一符合」；選項值是送出的契約，精確比對。
-// 要比對同一張傳票時用整張傳票條件；條件組沒有比對範圍的選單，也沒有設為主要條件的按鈕。
+// 連接只寫 AND 與 OR，是兩格的分段切換（一組單選鈕），選項字沒有「全部符合」「任一符合」。選項值就是送出的契約值，所以精確比對。
+// 要比對同一張傳票時用整張傳票條件。條件組沒有比對範圍的選單，也沒有設為主要條件的按鈕。
 test('two conditions offer AND or OR and explicit voucher conditions replace the scope menu', () => {
   const f = fieldPane();
   f.click('[data-add-field="description"]');
@@ -570,7 +570,7 @@ test('two conditions offer AND or OR and explicit voucher conditions replace the
   assert.match(f.$('.rule-row--compound').textContent, /同一筆分錄.*整張傳票/);
 });
 
-// 組內與組間連接的分段切換前面不寫「組內條件」「組與組之間」，只留 AND、OR；
+// 組內與組間連接的分段切換前面不寫「組內條件」「組與組之間」，只留 AND、OR。
 // 連接的是什麼由版面呈現，螢幕報讀仍讀得到各自的名稱。組內的切換在兩條條件之間的第一條分隔線 .rule-join--switch 上。
 test('the join toggles inside and between groups show only AND and OR, and keep their accessible names', () => {
   const f = fieldPane();
@@ -584,7 +584,7 @@ test('the join toggles inside and between groups show only AND and OR, and keep 
   }
 });
 
-// 連接條件的 AND、OR 兩格一樣寬；只靠左右留白撐開時 AND 比 OR 寬，切換鍵看起來一邊長一邊短。
+// 連接條件的 AND、OR 兩格一樣寬。如果只靠左右留白撐開，AND 會比 OR 寬，切換鍵看起來一邊長一邊短。
 // 組內與組間的切換鍵都只有兩格，由同一條規則排成等寬的兩欄。
 test('the AND and OR halves of every join toggle are equally wide', () => {
   assert.match(readWwwroot('css/app.css'), /\n\.join-toggle \{\n  display: inline-grid;\n  grid-template-columns: 1fr 1fr;\n/);
@@ -598,8 +598,8 @@ test('the AND and OR halves of every join toggle are equally wide', () => {
 });
 
 // 移除鈕的名稱不逐字比對，只比對有「移除」。
-// 類別組的「科目分類」欄位只加入一條科目分類條件，借貸方向從同組的「借貸別」加入；人工分錄從「人工/自動分錄」欄位加入，
-// 「金額尾數連續多個 0」是一條條件。每個入口各加一列，共 5 列；移除第 1 組的借貸別那一列，
+// 類別組的「科目分類」欄位只加入一條科目分類條件，借貸方向從同組的「借貸別」加入。人工分錄從「人工/自動分錄」欄位加入，
+// 「金額尾數連續多個 0」是一條條件。每個入口各加一列，共 5 列。移除第 1 組的借貸別那一列後，
 // 排在它後面的科目分類條件不變。另核對借貸別那一列與尾數連續多個 0 那一列。
 test('each family adds a one-sentence row without a type menu, and removing one row leaves every other condition', () => {
   const f = fieldPane();
@@ -659,7 +659,7 @@ test('"add conditions to" moves the target group and the groups never embed the 
   assert.equal(f.dom.content.querySelectorAll('.scenario-set [data-select-group]').length, 0);
 });
 
-// AND、OR 放在被連接的兩者之間的分隔線上。組內第一條分隔線是這一組的分段切換，後面的只寫同一個字；
+// AND、OR 放在被連接的兩者之間的分隔線上。組內第一條分隔線是這一組的分段切換，後面的只寫同一個字。
 // 兩組之間與子條件之間也是分隔線上的切換。組標頭沒有切換，條件列也沒有只給連接詞用的 data-join。
 // 多組時「加入到第 1、2 組」和條件總覽的標題同一列，組號是同一種分段切換，點右側的組時選中的組號跟著換。
 test('AND and OR sit on the dividers between what they join, and the group numbers choose where conditions go', () => {
@@ -742,7 +742,7 @@ const ACCOUNT_CATEGORIES = { revision: 3, categories: [
   { categoryId: 'builtin.cash', label: 'Cash', ordinal: 1, semanticRole: 'cash', isBuiltIn: true },
   { categoryId: 'custom.ppe', label: '固定資產', ordinal: 2, semanticRole: 'others', isBuiltIn: false }] };
 // 類別組的「科目分類」欄位只加入一條科目分類條件，分類留空待選，也不帶借貸別的子條件。
-// 這裡核對一開始沒有勾選，先勾現金再勾固定資產，分類條件就是第 1 組第 1 條；另核對重複勾選、改名與讀回。
+// 這裡核對一開始沒有勾選，先勾現金再勾固定資產，分類條件就是第 1 組第 1 條。另外也核對重複勾選、改名與讀回。
 test('category ticks store each identity once and a renamed category keeps the condition and reads back the new name', () => {
   const f = fieldPane({ accountCategory: ACCOUNT_CATEGORIES });
   f.click('[data-add-field="accountCategory"]');
@@ -771,7 +771,7 @@ test('category ticks store each identity once and a renamed category keeps the c
   assert.equal(box('custom.ppe').checked, true);
   assert.match(f.$('.scenario-readback').textContent, /不動產廠房設備/);
   assert.doesNotMatch(f.$('.scenario-readback').textContent, /固定資產/);
-  // 借貸科目組合的讀回同樣寫分類名稱，不寫分類身分。
+  // 借貸科目組合的讀回也寫分類名稱，讀回裡不會出現分類身分。
   f.click('[data-add-shortcut="categoryPair"]');
   const pairBox = f.$('.rule-row[data-gi="0"][data-ri="2"] [data-category-bind="debitCategoryIds"][value="custom.ppe"]');
   pairBox.checked = true; pairBox.fire('change');
@@ -790,7 +790,7 @@ test('category ticks store each identity once and a renamed category keeps the c
 
 // 「金額尾數連續多個 0」是一條條件，用自己的比較方式，排在篩選方式的「尾數」那一組。
 // 使用者從欄位條件加入金額，篩選方式選「尾數連續多個 0」，個數預設帶第四步預篩選的個數，輸入框只收 1 到 12，後面寫「個 0」，
-// 條件列寫出整數部分為 0 的金額不符合；改成「排除」換成沒有連續的比較方式；個數填 0 時說要填 1 到 12 的整數。
+// 條件列寫出整數部分為 0 的金額不符合。改成「排除」時換成尾數沒有連續多個 0 的比較方式，個數填 0 時提示要填 1 到 12 的整數。
 // 這個比較方式不看正負號，攸關資料元素的金額選它時不出現比較基準。
 // 0 的個數照舊版由 GL 算出、跟著已確認的 GL 配對帶回，預設是這個案件的個數，夾具帶 4。
 test('the trailing-zero comparison defaults to the case zero count, takes one to twelve and has no amount basis', () => {
@@ -827,7 +827,7 @@ test('the trailing-zero comparison defaults to the case zero count, takes one to
 });
 
 // 日期與金額只比一邊的比較各有四個選項，每個選項只對一種比較方式，含門檻的排在不含門檻的前面。
-// 每一項依序是篩選方式的選項值、條件的比較方式、選單上的字；選單上的字和條件讀回的比較方式是同一個詞。
+// 每一項依序是篩選方式的選項值、條件的比較方式、選單上的字。選單上的字和條件讀回的比較方式是同一個詞。
 const ONE_SIDED_COMPARISONS = {
   amount: { field: 'amount', group: '指定金額', before: ['exact', 'range'], value: '100', readback: '金額絕對值', choices: [
     ['greaterThanOrEqual', 'greaterThanOrEqual', '大於或等於'], ['above', 'greaterThan', '大於'],
@@ -840,7 +840,7 @@ const chosenKind = row => row.querySelector('[data-value-kind]').querySelectorAl
   .filter(option => option.getAttribute('selected') !== null).map(option => [option.getAttribute('value'), option.textContent]);
 
 // 使用者加入金額或總帳日期，在篩選方式選單看到四個只比一邊的選項，接在指定值與區間後面。
-// 逐一選取後，條件的比較方式就是選到的那一種，選單停在那一項，讀回用同一個詞；
+// 逐一選取後，條件的比較方式就是選到的那一種，選單停在那一項，讀回用同一個詞。
 // 含不含門檻直接寫在選項上，畫面沒有另外的勾選框。
 test('amount and date offer four one-sided comparisons each, inclusive first, worded like the readback and without an inclusive checkbox', () => {
   for (const [type, spec] of Object.entries(ONE_SIDED_COMPARISONS)) {
@@ -867,7 +867,7 @@ test('amount and date offer four one-sided comparisons each, inclusive first, wo
 });
 
 // 已儲存的情境用到任何一種只比一邊的比較時，開啟後篩選方式選單停在同名的選項，
-// 不落到「其他比較方式」；條件的比較方式和送出的內容照原樣。
+// 不會落到「其他比較方式」。條件的比較方式和送出的內容也照原樣。
 test('a saved one-sided comparison opens on the menu choice with the same name and keeps its operator', () => {
   for (const [type, spec] of Object.entries(ONE_SIDED_COMPARISONS)) {
     for (const [key, operator, label] of spec.choices) {
@@ -888,7 +888,7 @@ test('a saved one-sided comparison opens on the menu choice with the same name a
 });
 
 // 日期區間與金額區間都包含兩端，編輯區在兩個輸入框後面寫出來：日期寫「含起迄日」，金額寫「含上下限」。
-// 只比一邊的比較不寫這個提示；「查核期末最後幾天」原本就在起迄日後面寫含起迄日，只寫一次。
+// 只比一邊的比較不寫這個提示。「查核期末最後幾天」原本就在起迄日後面寫了含起迄日，所以只寫一次。
 test('date and amount ranges say beside the two inputs that both ends are included', () => {
   const f = fieldPane();
   const at = index => '.rule-row[data-gi="0"][data-ri="' + index + '"] ';
@@ -933,10 +933,10 @@ function comparisonSwitcher(f) {
 }
 
 // 金額條件的單一值那一格，在不同篩選方式下裝的東西不一樣：金額本身、逗號分隔的數字串，或 0 的個數。
-// 使用者加入金額，選「大於或等於」填 300000，換成「大於」時 300000 留著；換成「整數部分的特定尾數」時那一格清空，
-// 不把 300000 當成尾數，條件列請使用者填值。尾數填 000,999 後換成「整數部分的特定數字」留著，兩種都是數字串；
-// 換成「大於」清空，不把 000,999 讀成金額 999。金額填 5 後換成「尾數連續多個 0」，個數帶本案由 GL 算出的 4，不沿用 5；
-// 改成「排除」個數留著；再換成「整數部分的特定尾數」或「小於」都清空。中間經過「金額區間」也一樣不沿用。
+// 使用者加入金額，選「大於或等於」填 300000，換成「大於」時 300000 留著。換成「整數部分的特定尾數」時那一格清空，
+// 不把 300000 當成尾數，條件列請使用者填值。尾數填 000,999 後換成「整數部分的特定數字」時留著，因為兩種都是數字串。
+// 換成「大於」時清空，不把 000,999 讀成金額 999。金額填 5 後換成「尾數連續多個 0」，個數帶本案由 GL 算出的 4，不沿用 5。
+// 改成「排除」時個數留著，再換成「整數部分的特定尾數」或「小於」都清空。中間經過「金額區間」也一樣不沿用。
 test('an amount typed for one comparison is kept only while it still means the same thing', () => {
   // 0 的個數跟著已確認的 GL 配對帶回，夾具帶 4。
   const f = fieldPane({ glMapping: {} });
@@ -977,10 +977,10 @@ test('an amount typed for one comparison is kept only while it still means the s
 });
 
 // 日期條件的單一值那一格裝的是日期或每月天數，值清單裝的是日期或每月幾日。
-// 使用者加入總帳日期，選「每月月初幾天」填 5，換成「每月月底幾天」時 5 留著；換成「早於」時清空，
-// 日期框是空的，條件列請使用者填值，不寫「日期「5」無法辨識」。填 2025-03-01 後換成「當日或以後」留著，
-// 再換成「每月月初幾天」回到預設的 2 天。天數填 7 後經過「日期區間」再選「晚於」，也不沿用。
-// 「指定日期」貼上兩個日期後換成「每月幾日」，清單清空；填 28,31 後改成「排除」留著，換回「指定日期」清空。
+// 使用者加入總帳日期，選「每月月初幾天」填 5，換成「每月月底幾天」時 5 留著。換成「早於」時清空，
+// 日期框是空的，條件列請使用者填值，不寫「日期「5」無法辨識」。填 2025-03-01 後換成「當日或以後」時留著，
+// 再換成「每月月初幾天」就回到預設的 2 天。天數填 7 後經過「日期區間」再選「晚於」，也不沿用。
+// 「指定日期」貼上兩個日期後換成「每月幾日」時清單清空。填 28,31 後改成「排除」時留著，換回「指定日期」時清空。
 test('a date condition keeps a typed value only while it still means the same thing', () => {
   const f = fieldPane();
   const s = comparisonSwitcher(f);
@@ -1097,7 +1097,7 @@ test('an extra amount field added from the overview or inside a sub-condition gr
 
 // GL 中每一筆都有值的欄位沒有空白可篩：金額來源空白時存成 0，總帳日期空白的分錄不納入 GL，
 // 傳票文件項次自動編號、傳票核准日沿用總帳日期時也一定有值。哪些欄位屬於這一類由後端算好帶回。
-// 這些欄位的篩選方式不列「空白」，也沒有「空白也列入」的勾選框，讀回不寫空白怎麼處理；
+// 這些欄位的篩選方式不列「空白」，也沒有「空白也列入」的勾選框，讀回不寫空白怎麼處理。
 // 有來源欄的文字欄位與攸關資料元素的金額欄位照舊。
 test('fields that always have a value offer no blank choice, no include-blank box and no blank note, while other fields keep them', () => {
   const f = fieldPane({ neverBlankGlFields: ['lineItem', 'glDate', 'amount'],
@@ -1121,7 +1121,7 @@ test('fields that always have a value offer no blank choice, no include-blank bo
   assert.equal(kinds(1).includes('blank'), false, 'the GL date offers no blank choice');
   assert.equal(blank(1), null);
 
-  // 自動編號的傳票文件項次是文字欄位；改成「排除」時不會暗中帶上「空白也列入」。
+  // 自動編號的傳票文件項次是文字欄位，但改成「排除」時不會暗中帶上「空白也列入」。
   f.click('[data-add-field="lineItem"]');
   f.choose(at(2) + '[data-value-kind]', 'exact');
   f.choose(at(2) + '[data-value-polarity]', 'exclude');
@@ -1141,7 +1141,7 @@ test('fields that always have a value offer no blank choice, no include-blank bo
 });
 
 // 已存的情境可能有對金額選「空白」的條件，但畫面不提供這個選項。這種條件一定是 0 筆，畫面照樣顯示選的是哪一項，
-// 並寫出原因與改法；「非空白」不改變結果，不提示。
+// 並寫出原因與改法。選「非空白」不會改變結果，所以不提示。
 test('a saved blank choice on a field that always has a value stays visible and says what to do instead', () => {
   const blankRule = (field, operator) => ({ type: 'fieldValue', join: 'AND', field, operator, includeBlank: false, ...(field === 'amount' ? { amountBasis: 'absolute' } : {}) });
   const f = fieldPane({ neverBlankGlFields: ['glDate', 'amount'] });
@@ -1167,10 +1167,10 @@ test('without the list from the backend the blank choices stay as they were', ()
   assert.equal(kinds.includes('blank'), true);
 });
 
-// 文字欄位的否定比較，例如「不包含」「不在清單中」，照舊版預設把欄位空白的分錄也列入，使用者可以取消；日期欄位不列入。
+// 文字欄位的否定比較，例如「不包含」「不在清單中」，照舊版預設把欄位空白的分錄也列入，使用者可以取消。日期欄位不列入。
 // 後端收到沒帶這個值的條件時當成不列入，所以這個預設只在畫面上。
-// 傳票摘要改成「排除」時自動勾選空白也列入，改回「符合」時取消；
-// 「完整內容相同」改成排除就是「不在清單中」，使用者取消勾選後照實送出，換到另一種排除的比較方式也保留這個選擇；傳票核准日與金額改成「排除」時不勾選。
+// 傳票摘要改成「排除」時自動勾選空白也列入，改回「符合」時取消勾選。
+// 「完整內容相同」改成排除就是「不在清單中」，使用者取消勾選後照實送出，換到另一種排除的比較方式也保留這個選擇。傳票核准日與金額改成「排除」時不勾選。
 test('excluding text values counts blank entries by default and the auditor can untick it, while dates and amounts stay unticked', () => {
   const f = fieldPane();
   const ui = f.window.JetUi;
@@ -1204,7 +1204,7 @@ test('excluding text values counts blank entries by default and the auditor can 
 });
 
 // 科目分類不顯示上下層級，新案件的分類都是平的一層。分類都是平的時，科目分類條件的分類清單
-// 不畫展開鈕的空位，從科目樹選取時不寫「包含下層分類」；案件已有分類設上層時，兩處仍畫出展開鈕、寫出包含下層分類。
+// 不畫展開鈕的空位，從科目樹選取時不寫「包含下層分類」。案件已有分類設上層時，兩處仍畫出展開鈕、寫出包含下層分類。
 // 開關關著，兩種情形都沒有「選取依據」。
 test('with flat categories the category list leaves no chevron slots and the account tree does not mention subcategories', () => {
   const f = fieldPane({ accountCategory: ACCOUNT_CATEGORIES });
@@ -1227,7 +1227,7 @@ test('with flat categories the category list leaves no chevron slots and the acc
 });
 
 // 科目樹的讀取還沒回來，使用者就把這條條件的比較方式換成沒有科目樹的那一種，回應在這段時間回來。
-// 換回「完整內容相同」後，科目樹回到還沒讀取的樣子，不會一直寫「正在載入科目…」，也沒有把晚到的科目列出來；再選一次分類照常讀取。
+// 換回「完整內容相同」後，科目樹回到還沒讀取的樣子，不會一直寫「正在載入科目…」，也沒有把晚到的科目列出來。再選一次分類就照常讀取。
 test('an account-tree answer that returns while the condition has no tree leaves no loading text behind', async () => {
   const f = fieldPane({ accountCategory: ACCOUNT_CATEGORIES });
   f.window.JetApi.queryAccountMappingPage = payload => new Promise((resolve, reject) => f.requests.push({ action: 'queryAccountMappingPage', payload, resolve, reject }));
@@ -1281,7 +1281,7 @@ test('an account-tree page answer that comes back after the tree was replaced le
 });
 
 // 使用者勾了「勾選此分類的科目」，科目還沒讀回來就換到第四步。回應在第四步回來：不改第五步的條件，也不重畫第四步。
-// 回到第五步時科目樹不寫「正在載入科目…」，條件仍是空的；再勾一次就照常選入。
+// 回到第五步時，科目樹不會寫著「正在載入科目…」，條件也還是空的。再勾一次就照常選入。
 test('an account-tree answer that returns after the auditor left step five changes no condition and redraws nothing', async () => {
   const CASE = { projectId: '合成科目樹案', databaseProvider: 'sqlite' };
   const f = await bootFullApp([CASE]);
@@ -1334,7 +1334,7 @@ test('an account-tree answer that returns after the auditor left step five chang
   assert.deepEqual(values(), ['1101'], 'the accounts are chosen once the answer comes back on step five');
 });
 
-// 預覽送出的 payload：精確比對、不帶 `__` 鍵、空的組不送；錯誤標在畫面上對應的條件列（不比對原因句子）。
+// 預覽送出的 payload 要精確比對，不能帶 `__` 鍵，空的組也不送出。後端回報的錯誤標在畫面上對應的條件列，原因的句子不比對。
 test('preview sends the composed groups exactly and marks a rejected condition on its row', async () => {
   const f = buildFixture();
   f.click('[data-common-card="blankDescription"]');
@@ -1424,12 +1424,12 @@ test('a condition added from the field tab stays selected after every pending ti
 // ------------------------------------------------------------------------------------------------
 
 // 用畫面上的按鈕逐一加入及移除每一項常用查法，核對加入的條件型別。
-// 常用查法掛在各欄位底下；傳票核准日底下也有週末、國定假日與日期區間，「財報準備日起核准」也放在這裡。
+// 常用查法掛在各欄位底下。傳票核准日底下也有週末、國定假日與日期區間，「財報準備日起核准」也放在這裡。
 // 借貸別、人工/自動分錄與科目分類是類別組的欄位，「借方與貸方科目編號組合」在情境範例，「未預期借貸組合」只在預篩選分頁，
 // 「金額尾數連續多個 0」是一條條件。這裡核對每一項排在所屬欄位那一列、鍵上寫短名稱、完整名稱在滑鼠提示與螢幕報讀，
 // 畫面上的常用查法依序就是這張清單，也沒有分類的展開鈕。
 // 類別組的三個欄位另外逐一加入與移除，借方與貸方科目編號組合從情境範例核對借方與貸方各一個子條件。
-// 欄位、鍵上的字、完整名稱與型別逐字照 ui-core.js 的 FIELD_SHORTCUT_GROUPS 寫死，不從畫面推導。
+// 欄位、鍵上的字、完整名稱與型別的預期值，都逐字照 ui-core.js 的 FIELD_SHORTCUT_GROUPS 寫死，沒有從畫面推導。
 test('every field shortcut sits on its field row, is added by its own button with the exact type and can be removed', () => {
   const checks = [
     ['glDate', 'glDateWeekend', '週末', '總帳日期在週末', 'fieldValue'],
@@ -1493,8 +1493,8 @@ test('every field shortcut sits on its field row, is added by its own button wit
 // 欄位「加入」打開的選單
 // ------------------------------------------------------------------------------------------------
 
-// 有常用查法的欄位，「加入」鍵打開選單，第一項是這個欄位的一般條件、寫欄位名稱，下面是常用查法；欄位名稱只是文字。
-// 使用者按「加入」打開選單，按一項只加入那一條，選單隨即收起；也可以在「加入」上按方向鍵下打開，用方向鍵選，Esc 收起並回到「加入」。
+// 有常用查法的欄位，「加入」鍵打開選單，第一項是這個欄位的一般條件、寫欄位名稱，下面是常用查法。欄位名稱只是文字。
+// 使用者按「加入」打開選單，按一項只加入那一條，選單隨即收起。也可以在「加入」上按方向鍵下打開，用方向鍵選，Esc 收起並回到「加入」。
 // 沒有常用查法的欄位按「加入」直接加入。選單是共用的 .jet-menu，一次只開一個。
 test('a field\'s add key opens its menu with the general condition first, adds one condition per choice and closes again', () => {
   const f = fieldPane({ glMapping: { createdBy: 'Maker', approvedBy: 'Checker', isManual: 'Manual' } });
@@ -1582,9 +1582,9 @@ test('a field\'s add key opens its menu with the general condition first, adds o
   assert.equal(menu('description').hidden, false);
 });
 
-// 欄位不能用時打不開選單，原因是分頁最後那一段；
+// 欄位不能用時打不開選單，原因是分頁最後那一段。
 // 欄位能用但常用查法另有前置條件時，那一項在選單裡停用，原因寫在那一項的下一行，只寫一次。
-// 選單的開關 .jet-menu__toggle 是「加入」；欄位不能用時，選單第一項的一般條件也停用，連到同一段原因。
+// 選單的開關 .jet-menu__toggle 是「加入」。欄位不能用時，選單第一項的一般條件也停用，連到同一段原因。
 test('a field that cannot be used keeps its menu shut and a shortcut that needs more data says why right under it in the menu', () => {
   const everyField = ['voucherNumber', 'lineItem', 'glDate', 'approvalDate', 'accountNumber', 'accountName', 'description', 'sourceModule', 'createdBy', 'approvedBy', 'isManual', 'amount'];
   const f = fieldPane({ availableGlFields: everyField.filter(field => field !== 'createdBy'),
@@ -1615,8 +1615,9 @@ test('a field that cannot be used keeps its menu shut and a shortcut that needs 
 // 預篩選分頁
 // ------------------------------------------------------------------------------------------------
 
-// 條件總覽有三個分頁；使用者常直接套用預篩選條件，所以預篩選分頁條列每一條規則，按「加入」直接帶入那一條。
-// 名稱逐字照預篩選規則的畫面名稱（ui-core.js 的 PRESCREEN_RULES，鏡像 Domain 標籤表），不從畫面推導。
+// 條件總覽有三個分頁。使用者常直接套用預篩選條件，所以預篩選分頁條列每一條規則，按「加入」直接帶入那一條。
+// 預期的名稱逐字照預篩選規則的畫面名稱寫死，沒有從畫面推導。
+// 畫面名稱定義在 ui-core.js 的 PRESCREEN_RULES，內容和 Domain 的標籤表一致。
 // 清單共十條，第四步照舊版不含編製分錄較少的人員與使用較少的科目。
 const PRESCREEN_RULES = [
   ['prepPeriodApproval', '財報準備日起核准'], ['suspiciousKeywords', '摘要特定描述'], ['unexpectedAccountPair', '未預期借貸組合'],
@@ -1636,7 +1637,7 @@ test('the prescreen tab lists every prescreen rule and each add button brings in
   assert.equal(f.$('[data-condition-pane="prescreen"]').hidden, false);
   assert.deepEqual(f.$$('[data-add-prescreen]').map(button =>
     [button.getAttribute('data-add-prescreen'), button.closest('.filter-check').querySelector('.filter-check__label').textContent]), PRESCREEN_RULES);
-  // 和「常用篩選條件」分頁一樣，每一列只有名稱與「加入」，不另加說明。
+  // 和「常用篩選條件」分頁一樣，每一列只有名稱與「加入」，沒有另外的說明。
   for (const item of f.$('[data-condition-pane="prescreen"]').querySelectorAll('.filter-check')) {
     assert.equal(item.querySelector('[data-add-prescreen]').textContent, '加入');
     assert.deepEqual(item.children.filter(child => !child.matches('.filter-check__label') && !child.matches('[data-add-prescreen]')), []);
@@ -1650,8 +1651,8 @@ test('the prescreen tab lists every prescreen rule and each add button brings in
   }
 });
 
-// 前置不足時按鈕停用，原因寫在該項下方並由 aria-describedby 連到按鈕，和常用篩選條件同一種做法；後端一定會擋的條件不會被帶入。
-// 前端讀後端算好的可用欄位，這裡給一份沒有傳票建立人員的可用欄位清單，表示傳票建立人員未配對；
+// 前置不足時按鈕停用，原因寫在那一項下方並由 aria-describedby 連到按鈕，和常用篩選條件同一種做法。後端一定會擋的條件不會被帶入。
+// 前端讀後端算好的可用欄位，這裡給一份沒有傳票建立人員的可用欄位清單，表示傳票建立人員未配對。
 // 欄位的原因接上和第四步相同的下一步，寫出可以回欄位配對補上。
 const WITHOUT_CREATED_BY = ['voucherNumber', 'lineItem', 'glDate', 'approvalDate', 'accountNumber', 'accountName', 'description', 'sourceModule', 'approvedBy', 'isManual', 'amount'];
 test('a prescreen rule the backend would reject is disabled with its reason and adds nothing when pressed', () => {
@@ -1675,10 +1676,10 @@ test('a prescreen rule the backend would reject is disabled with its reason and 
   assert.equal(reason('nonAuthorizedPreparer'), '「傳票建立人員」尚未選擇來源欄，請回第三步欄位配對補上');
 });
 
-// 沒有上傳國定假日清單時，第五步的假日條件比照未配對的欄位停用並寫原因，和第四步同一句；
+// 沒有上傳國定假日清單時，第五步的假日條件比照未配對的欄位停用並寫原因，和第四步同一句。
 // 「非營業日」也看週末，沒有清單時照常可用。上傳清單之後全部恢復可用。
 // 這裡只缺國定假日清單。範例「財報準備期間的人工假日分錄」也排除補班日，還要補班日清單，
-// 所以補班日清單照常帶著，範例的原因才只寫國定假日這一句；只缺補班日清單的情況見下一個測試。
+// 所以補班日清單照常帶著，範例的原因才只寫國定假日這一句。只缺補班日清單的情況見下一個測試。
 test('without a holiday list every holiday condition is disabled with the step-2 reason while non-business-day stays available', () => {
   const holidayReason = '尚未上傳國定假日清單，請先在第二步「國定假日與補班日」上傳';
   const f = buildFixture(withExamples({ ...EXAMPLE_READY, calendar: { makeupDayCount: 1 } }));
@@ -1717,12 +1718,12 @@ test('without a holiday list every holiday condition is disabled with the step-2
   for (const key of ['glDateHoliday', 'approvalDateHoliday']) assert.equal(f.$('[data-add-shortcut="' + key + '"]').disabled, false, key + ' after upload');
 });
 
-// 沒有補班日清單時，「補班日」比照國定假日停用並在名稱後寫原因，用到補班日的範例也一起停用；
+// 沒有補班日清單時，「補班日」比照國定假日停用並在名稱後寫原因，用到補班日的範例也一起停用。
 // 兩份清單各自判斷。
 test('without a make-up day list the make-up choice is disabled with its own reason while holidays stay available', () => {
   const makeupReason = '尚未上傳補班日清單，請先在第二步「國定假日與補班日」上傳';
   const f = buildFixture(withExamples({ ...EXAMPLE_READY, calendar: { holidayCount: 3 } }));
-  // 範例「財報準備期間的人工假日分錄」排除補班日，所以也要補班日清單；只缺這份清單時原因只寫這一句。
+  // 範例「財報準備期間的人工假日分錄」排除補班日，所以也要補班日清單。只缺這份清單時，原因只寫這一句。
   const example = () => f.$('[data-template-key="preparationManualHoliday"]');
   assert.equal(example().disabled, true, 'the example needs the make-up list');
   assert.equal(f.$('#filter-example-note-preparationManualHoliday').textContent, makeupReason);
@@ -1740,7 +1741,7 @@ test('without a make-up day list the make-up choice is disabled with its own rea
 });
 
 // 從預篩選分頁一次加入「未預期借貸組合」，再查看符合的傳票。
-// 摘要分開寫傳票數量與分錄筆數；分錄筆數照後端的 summaryRowCount，只用這一個條件時是整張傳票的分錄數，
+// 摘要分開寫傳票數量與分錄筆數。分錄筆數照後端的 summaryRowCount，只用這一個條件時是整張傳票的分錄數，
 // 例如直接符合 3 列、整張傳票 7 列時寫 7，和條件篩選報告的摘要相同，畫面不自己換算。
 test('an auditor adds the unexpected account pair from the prescreen tab and sees the voucher count and the whole-voucher entry count', async () => {
   const f = buildFixture();
@@ -1756,14 +1757,14 @@ test('an auditor adds the unexpected account pair from the prescreen tab and see
   await settle(); await settle();
   const pane = f.$('[data-bind="preview-pane-body"]').textContent;
   assert.match(pane, /1符合條件的傳票數量7符合條件的分錄筆數/);
-  // 口徑說明只在這種情形出現，寫成一句，免得常駐的說明太多。
+  // 分錄筆數怎麼算的說明只在這種情形出現，而且只寫一句，免得常駐的說明太多。
   assert.match(pane, /分錄筆數包含整張傳票的分錄/);
   assert.doesNotMatch(pane, /標示為參考的分錄不計入/);
   assert.match(pane, /SYN-1/);
 });
 
-// 值清單一開始就是固定的多行輸入框，免得輸入時框突然變高、顯得突兀；
-// 貼上以逗號分隔的人員、拆成多行後重繪，框的高度都不由內容決定；單行輸入（每月幾日、單值）才隨內容調整。
+// 值清單一開始就是固定高度的多行輸入框，免得輸入時框突然變高，顯得突兀。
+// 貼上以逗號分隔的人員、拆成多行後重繪時，框的高度也不由內容決定。只有單行輸入（每月幾日、單值）才隨內容調整。
 test('a pasted comma list keeps the value list at its fixed height instead of stretching the box', () => {
   const f = fieldPane({ glMapping: { createdBy: 'Maker' } });
   f.store.setFilterDraft({ name: '合成條件', rationale: '合成', groups: [{ join: 'AND', matchScope: 'row', conditions: [
@@ -1789,9 +1790,9 @@ test('a pasted comma list keeps the value list at its fixed height instead of st
 
 // GL 沒有配對的欄位停用並寫原因：欄位按鈕照樣列出但不能按，下方寫出原因以及可以回欄位配對補上，
 // 常用篩選條件與情境範例用同一套判斷。
-// 可用欄位照後端在「傳票核准日、分錄來源模組、傳票建立人員、傳票核准人員與人工/自動分錄都沒有選來源欄」時送的清單寫死；
+// 可用欄位照後端在「傳票核准日、分錄來源模組、傳票建立人員、傳票核准人員與人工/自動分錄都沒有選來源欄」時送的清單寫死。
 // 傳票文件項次沒有來源欄時系統自動編號，算已配對，所以在清單裡。
-// 原因是後端第五步的句子；GL 欄位的句子接上和第四步相同的下一步，同一個入口缺幾個欄位就寫在同一句。
+// 原因是後端第五步的句子。GL 欄位的句子接上和第四步相同的下一步，同一個入口缺幾個欄位就寫在同一句。
 const PARTLY_MAPPED = ['voucherNumber', 'lineItem', 'glDate', 'accountNumber', 'accountName', 'description', 'amount'];
 const EVERY_GL_FIELD = ['voucherNumber', 'lineItem', 'glDate', 'approvalDate', 'accountNumber', 'accountName', 'description', 'sourceModule', 'createdBy', 'approvedBy', 'isManual', 'amount'];
 const DEPARTMENT = [{ fieldId: 'rde.dept', sourceColumn: 'Dept', label: '部門', valueType: 'text' }];
@@ -1809,7 +1810,7 @@ function mapEverything(f) {
   f.store.setMappingCommitted('gl', { ...committed, availableGlFields: EVERY_GL_FIELD });
 }
 
-// 欄位條件分成日期、數字、文字、類別四組，類別組放借貸別、人工/自動分錄與科目分類，三個入口也用 data-add-field；
+// 欄位條件分成日期、數字、文字、類別四組，類別組放借貸別、人工/自動分錄與科目分類，三個入口也用 data-add-field。
 // 人工/自動分錄要 GL 的人工/自動分錄欄位，這個夾具沒有配對，跟著停用並寫進同一句。原因那一段放在欄位條件分頁的最後。
 // 這裡核對四組依序列出的十四個入口、五個停用，原因是欄位條件分頁的最後一段。
 test('every field button stays listed, the unmapped ones cannot be pressed and the note under them names each field and where to fill it', () => {
@@ -1841,7 +1842,7 @@ test('every field button stays listed, the unmapped ones cannot be pressed and t
 });
 
 // 常用查法掛在各欄位底下：欄位沒有配對時，底下的常用查法跟著停用，原因是分頁最後那一段，寫出每個沒有配對的欄位。
-// 這裡核對傳票核准日底下五項與編製分錄較少的人員停用、都連到分頁最後那一段；人工/自動分錄是類別組的欄位，核對它的「加入」。
+// 這裡核對傳票核准日底下五項與編製分錄較少的人員停用、都連到分頁最後那一段。人工/自動分錄是類別組的欄位，核對它的「加入」。
 // 範例在右側托盤，需要未配對欄位的範例也停用並寫出原因。
 test('field shortcuts, examples, common cards and prescreen rules that need an unmapped field are disabled with the same reason until it is mapped', () => {
   const f = fieldPane(withExamples({ availableGlFields: PARTLY_MAPPED, rdeFields: DEPARTMENT }));
@@ -1875,7 +1876,7 @@ test('field shortcuts, examples, common cards and prescreen rules that need an u
   assert.equal(cardReason(f, 'specificPreparer'), unmapped('傳票建立人員'));
   assert.equal(cardReason(f, 'preparerEqualsApprover'), unmapped('傳票建立人員', '傳票核准人員'));
 
-  // 預篩選分頁：週末核准與假日核准也要傳票核准日；缺授權編製人員清單的句子照後端的順序排在欄位前面。
+  // 預篩選分頁：週末核准與假日核准也要傳票核准日。缺授權編製人員清單的句子照後端的順序排在欄位前面。
   f.click('[data-condition-source="prescreen"]');
   // 第四步照舊版不含編製分錄較少的人員與使用較少的科目，預篩選分頁沒有這兩條。
   assert.deepEqual(disabledKeys(f, 'data-add-prescreen'), ['prepPeriodApproval', 'weekendApproval', 'holidayApproval', 'nonAuthorizedPreparer']);
@@ -1944,8 +1945,8 @@ test('the field menus on condition cards disable unmapped fields and a condition
   assert.equal(f.requests.filter(request => request.action === 'filterPreview').length, 1, 'once mapped the scenario can be previewed');
 });
 
-// 範例的前置條件由條件內容查和後端同一張需求表。沒有科目分類時兩個現金範例停用，原因和固定資產與費用那張卡同一句；
-// 不停用的話，套用後要到預覽才被後端擋下。
+// 範例的前置條件由條件內容查和後端同一張需求表。沒有科目分類時兩個現金範例停用，原因和固定資產與費用那張卡同一句。
+// 如果不停用，套用後要到預覽時才會被後端擋下。
 test('the two cash examples stay disabled until the account mapping has categories and give the fixed-asset card reason', () => {
   for (const mapping of [null, { hasAnyCategory: false, hasRevenue: false, hasCounterpart: false }]) {
     const f = buildFixture(withExamples({ accountMapping: mapping }));

@@ -6,10 +6,10 @@ using Xunit;
 namespace JET.Tests.Infrastructure;
 
 /// <summary>
-/// 驗證結果與預篩選結果各存一張表（validation_result、prescreen_result）：
-/// 各自取最新一筆、同一時間以結果編號較大者為準、兩種結果互不看見，
-/// 只清除上游真的變更的那一種，失效旗標只在有結果被清掉時立起，存入新結果時放下。資料全為合成。
-/// 這裡把兩種結果放在一起核對它們不會互相干擾。
+/// 驗證結果與預篩選結果各存在一張表（validation_result 與 prescreen_result）。
+/// 兩種結果各自取最新一筆，同一時間的以結果編號較大的為準，彼此讀不到對方。
+/// 只清除上游真的有變更的那一種結果，失效旗標只在有結果被清掉時立起，存入新結果時放下。
+/// 資料全部是合成的，這裡把兩種結果放在一起，確認它們不會互相干擾。
 /// </summary>
 public sealed class ResultStoreSeparationTests
 {
@@ -68,7 +68,7 @@ public sealed class ResultStoreSeparationTests
         Assert.Equal(new AuditResultStaleState(false, false, false), await stale.ReadAsync(projectId, CancellationToken.None));
         Assert.Equal("p-fresh", (await store.FindLatestAsync(projectId, ResultKind.Prescreen, CancellationToken.None))!.ResultId);
 
-        // GL 重新投影兩種都清，抽樣也一起清，兩種都標成過期。
+        // GL 重新投影時兩種結果都清除，抽樣也一起清，兩種都標成過期。
         await SeedSampleAsync(database.CreateConnection(projectId), "v-new");
         await ResetAsync(database.CreateConnection(projectId), AuditMutation.GlProjection);
         Assert.Null(await store.FindLatestAsync(projectId, ResultKind.Validation, CancellationToken.None));

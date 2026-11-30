@@ -25,7 +25,7 @@ public sealed record GlProjectedRow(
     /// <summary>來源的總帳日期有內容卻讀不成日期。<see cref="GlDate"/> 這時是 null，這一列列入 GL(未納入測試)。</summary>
     public bool GlDateUnrecognized { get; init; }
 
-    /// <summary>這一列的日期欄位裡，讀不成日期、年份不在 1900 到 2100 年之間，或早於 1900-03-01 的值；沒有時是空的。</summary>
+    /// <summary>這一列的日期欄位裡，讀不成日期、年份不在 1900 到 2100 年之間，或早於 1900-03-01 的值。沒有時是空清單。</summary>
     public IReadOnlyList<GlDateIssue> DateIssues { get; init; } = [];
 }
 
@@ -37,9 +37,9 @@ public sealed record GlProjectedRdeValue(
     long? AmountScaled);
 
 /// <summary>
-/// 一列投影錯誤。SourceRowNumber = 來源檔內的實際列號。
-/// SourceLabel 由 repository 在多來源批次補上（如「JE-q2.csv [Q2]」），
-/// 單來源批次是 null，訊息不帶來源名稱；投影純函式本身不知道來源概念。
+/// 一列投影錯誤。SourceRowNumber 是來源檔裡的實際列號。
+/// 多來源批次時，SourceLabel 由 repository 補上，例如「JE-q2.csv [Q2]」。
+/// 單來源批次時是 null，訊息不帶來源名稱。投影的純函式本身不知道有來源這回事。
 /// </summary>
 public sealed record RowProjectionError(
     int SourceRowNumber,
@@ -53,8 +53,8 @@ public sealed record RowProjectionError(
 
 /// <summary>
 /// 依欄位配對，把匯入暫存表的一列轉成標準化的 GL 分錄。
-/// 這是純函式：一列失敗時回傳錯誤，要不要整批 rollback 由呼叫端決定。
-/// 日期讀不成日期時不算失敗：總帳日期與傳票核准日記成沒有日期，日期型別的攸關資料元素不產生值，
+/// 這是純函式，一列失敗時回傳錯誤，要不要整批回復由呼叫端決定。
+/// 日期讀不成時不算失敗：總帳日期與傳票核准日記成沒有日期，日期型別的攸關資料元素不產生值，
 /// 並把原文記在 <see cref="GlProjectedRow.DateIssues"/>，由呼叫端決定怎麼提醒使用者。
 /// </summary>
 public static class GlRowProjector
@@ -68,7 +68,7 @@ public static class GlRowProjector
             .First(slot => slot.Key == key)
             .Label;
 
-    /// <summary>便利 overload：日期解析採預設選項（民國年啟用）。</summary>
+    /// <summary>方便呼叫的多載，日期用預設選項讀取，會辨識民國年。</summary>
     public static bool TryProject(
         StagingRow row,
         GlMappingSpec spec,
@@ -119,8 +119,8 @@ public static class GlRowProjector
         }
 
         // long.MinValue 本身存得進 BIGINT，但轉不成非負的借方或貸方控制總數：-long.MinValue 還是會溢位。
-        // 所以要在產生衍生欄之前，就把這一列判成投影錯誤；
-        // 不能讓資料庫那一層帶著負的貸方金額，或溢位後繞回去的控制總數繼續提交。
+        // 所以要在產生衍生欄之前就把這一列判成投影錯誤，
+        // 免得資料庫那一層帶著負的貸方金額，或溢位後繞回去的控制總數繼續提交。
         if (amountScaled == long.MinValue)
         {
             error = CreateControlTotalOverflowError(row, spec, amountScaled);
@@ -151,7 +151,7 @@ public static class GlRowProjector
         }
 
         // 衍生欄一律由標準化後的 AmountScaled 計算，
-        // 不直接取原始借/貸欄，確保四種金額模式語意一致。
+        // 不直接取原始的借方或貸方欄，四種金額模式的意義才會一致。
         var debitScaled = amountScaled >= 0 ? amountScaled : 0;
         var creditScaled = amountScaled < 0 ? -amountScaled : 0;
         var drCr = amountScaled >= 0 ? "DEBIT" : "CREDIT";
@@ -207,8 +207,8 @@ public static class GlRowProjector
                     return false;
                 }
 
-                // 借方與貸方代碼都是字面值；side / flag 兩模式共用
-                // trim + 不分大小寫的文字相等比對（涵蓋 "D"/"d" 與 "1"/"0"）。
+                // 借方與貸方代碼都是字面值。side 與 flag 兩種模式都先去掉頭尾空白，
+                // 再不分大小寫比對文字是否相等，所以 "D" 與 "d" 視為相同，"1"、"0" 這類代碼也照同樣方式比對。
                 var dcValue = GetMappedValue(row, spec, GlMappingKeys.DrCr);
                 spec.Mapping.TryGetValue(GlMappingKeys.DrCrDebitCode, out var debitCode);
                 spec.Mapping.TryGetValue(GlMappingKeys.DrCrCreditCode, out var creditCode);
@@ -228,7 +228,7 @@ public static class GlRowProjector
                     debitCode?.Trim(),
                     StringComparison.OrdinalIgnoreCase);
                 var isCredit = hasCreditCode && string.Equals(dcValue?.Trim(), creditCode?.Trim(), StringComparison.OrdinalIgnoreCase);
-                // 只設單邊代碼時，其餘的值都歸另一側，空白也算；兩邊都設時仍拒絕未定義的值。
+                // 只設一邊的代碼時，其餘的值都歸到另一邊，空白也算在內。兩邊都設時，沒有列在代碼裡的值仍會被拒絕。
                 if (hasDebitCode && !hasCreditCode) { isCredit = !isDebit; }
                 if (hasCreditCode && !hasDebitCode) { isDebit = !isCredit; }
                 if (!isDebit && !isCredit)
@@ -240,7 +240,7 @@ public static class GlRowProjector
                 }
 
                 // 照舊版 JET 保留來源金額的正負號，借方代碼的列照原金額，其他列乘以 -1。
-                // 紅字沖銷（借方代碼的列寫 -100）因此算成貸方 100；資料本來就用正負號表示借貸時改選「單一帶號金額欄」。
+                // 紅字沖銷，例如借方代碼的列寫 -100，因此會算成貸方 100。資料本來就用正負號表示借貸時，要改選「單一帶號金額欄」。
                 amount = isDebit ? magnitude : -magnitude;
                 return true;
             }
@@ -262,7 +262,7 @@ public static class GlRowProjector
         }
     }
 
-    /// <summary>缺 cell / 未配對 / 空白皆視為 0（稀疏借貸欄常態）；非空但不可解析才是錯誤。</summary>
+    /// <summary>缺少儲存格、沒有配對或空白時都當成 0，因為借貸欄常常只有一邊有值。有內容但讀不成金額時才是錯誤。</summary>
     private static bool TryParseAmountCell(
         StagingRow row,
         GlMappingSpec spec,
@@ -271,8 +271,8 @@ public static class GlRowProjector
         out RowProjectionError? error) =>
         MappedAmountCell.TryParse(row, spec.Mapping, key, out value, out error);
 
-    // 空白是沒有日期。有內容卻讀不成日期時也回 null，並記下原文；讀得成但年份不在 1900 到 2100 年之間，
-    // 或早於 1900-03-01、在底稿寫成文字的日期，照樣回日期，也記下來。
+    // 空白表示沒有日期。有內容卻讀不成日期時也回傳 null，並記下原文。讀得成，但年份不在 1900 到 2100 年之間，
+    // 或早於 1900-03-01、在底稿會寫成文字的日期，照樣回傳日期，也會記下來。
     private static string? ProjectDate(
         StagingRow row,
         GlMappingSpec spec,
@@ -301,7 +301,7 @@ public static class GlRowProjector
         return null;
     }
 
-    // 讀得成、照來源資料保留的日期要讓使用者知道的情形。年份早於 1900 的日期也早於 1900-03-01，只記年份不尋常，不重複記。
+    // 讀得成、照來源資料保留，但要讓使用者知道的日期情形。年份早於 1900 的日期也早於 1900-03-01，這種日期只記成年份不尋常。
     private static GlDateIssueKind? KeptDateIssue(string isoDate) =>
         DateNormalizer.HasUnusualYear(isoDate) ? GlDateIssueKind.UnusualYear
         : DateNormalizer.IsBeforeFirstExcelFaithfulDate(isoDate) ? GlDateIssueKind.TextInWorkingPaper
@@ -321,7 +321,7 @@ public static class GlRowProjector
             case ApprovalDateModeNames.Mapped:
                 return ProjectDate(row, spec, GlMappingKeys.ApprovalDate, ApprovalDateLabel, dateOptions, ref issues, out _);
             case ApprovalDateModeNames.SameAsGlDate:
-                // 沿用總帳日期，總帳日期的情形已經記過一次，不重複記。
+                // 核准日沿用總帳日期。總帳日期的情形已經記過一次，這裡不再重複記。
                 return glDate;
             default:
                 throw new InvalidOperationException(
@@ -329,7 +329,7 @@ public static class GlRowProjector
         }
     }
 
-    /// <summary>人工/自動來源值先去掉頭尾空白；投影與 <see cref="ManualAutoListedCodeAudit"/> 共用。</summary>
+    /// <summary>人工與自動分錄的來源值先去掉頭尾空白，投影與 <see cref="ManualAutoListedCodeAudit"/> 共用這個規則。</summary>
     internal static string NormalizeManualSourceValue(string? raw) => raw?.Trim() ?? string.Empty;
 
     /// <summary>非空白的來源值不分大小寫等於清單上任一代碼。</summary>
@@ -443,7 +443,7 @@ public static class GlRowProjector
                 case RdeFieldValueTypeNames.Date:
                     if (!DateNormalizer.TryNormalize(raw, dateOptions, out var dateValue))
                     {
-                        // 讀不成日期的值不存成攸關資料元素，這一格等同沒有日期；原文記下來給提醒用。
+                        // 讀不成日期的值不存成攸關資料元素，這一格等同沒有日期。原文會記下來供提醒使用。
                         (dateIssues ??= []).Add(new GlDateIssue(
                             field.FieldId, field.Label, field.SourceColumn, raw, GlDateIssueKind.Unrecognized, null));
                         break;
@@ -491,7 +491,7 @@ public static class GlRowProjector
         return true;
     }
 
-    /// <summary>標準文字欄的共用上限（<see cref="TextStorageLimits"/>）；摘要沒有上限，不列入。</summary>
+    /// <summary>標準文字欄的共用長度上限（<see cref="TextStorageLimits"/>）。摘要沒有長度上限，所以不在這張表裡。</summary>
     private static readonly (string Key, int Limit)[] TextLengthLimits =
     [
         (GlMappingKeys.VoucherNumber, TextStorageLimits.KeyUtf16CodeUnits),

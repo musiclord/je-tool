@@ -1,8 +1,8 @@
 namespace JET.Domain;
 
 /// <summary>
-/// 匯入文字上限，以 .NET UTF-16 字元數計算。
-/// SQLite 沒有欄寬，投影時先套用這個上限：超過就回列錯誤，不截斷。
+/// 匯入文字的長度上限，以 .NET UTF-16 字元數計算。
+/// 因為 SQLite 沒有欄寬限制，投影時會先檢查這個上限。文字超過上限的列直接回報列錯誤，文字本身不會被截斷。
 /// </summary>
 public static class TextStorageLimits
 {

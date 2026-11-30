@@ -27,8 +27,8 @@ internal sealed partial class WorkingPaperWriter
         completenessDiffs.StreamAsync(context.ProjectId, cancellationToken);
 
     /// <summary>
-    /// 「step1 完整性測試」:A1-A4 共同表頭 + Step1 程序固定文字 + 結論 + 第 19 列欄標 +
-    /// completenessAccounts 的全科目清單(科目編號/名稱/TB 變動(A)/GL 彙總(C)/差異(B)-(A))。
+    /// 寫出「step1 完整性測試」，包含 A1 到 A4 共同表頭、Step1 程序固定文字、結論、第 19 列欄標，
+    /// 以及 completenessAccounts 的全科目清單，欄位依序為科目編號、名稱、TB 變動 (A)、GL 彙總 (C) 與差異 (B)-(A)。
     /// 清單用一個查詢依序讀完，各科目的彙總只算一次。
     /// 差異欄用 repo 的 DiffScaled（tb_s 減 gl_s），step1 與 step1-3 用同一個定義，兩張表的差異金額才會一致。
     /// </summary>
@@ -131,7 +131,7 @@ internal sealed partial class WorkingPaperWriter
     }
 
     /// <summary>
-    /// 「step1-1 借貸不平測試」:A1-A4 共同表頭 + Step1-1 程序固定文字 + 依結果二選一的結論。
+    /// 寫出「step1-1 借貸不平測試」，包含 A1 到 A4 共同表頭、Step1-1 程序固定文字，以及依結果二選一的結論。
     /// 有不平傳票時照舊版 JET 的版面：B14 說明、第 16 列五欄表頭、
     /// 第 17 列起依傳票號碼與總帳日期彙總的明細，最後一欄留給使用者填寫理由。
     /// </summary>
@@ -229,9 +229,10 @@ internal sealed partial class WorkingPaperWriter
     internal const string MissingCreatedByNotice = "請注意，該測試作業於總帳資料欄位配對作業程序並挑選編制人員欄位。";
 
     /// <summary>
-    /// 「step1-2 分錄編製人員說明」:A1-A4 共同表頭 + Step1-2 程序固定文字 + 第 11 列欄標 +
-    /// FetchAllAsync 全名單(B 編製人員/D 傳票數/E 金額彙總自動;C 自動或人工、F 部門、G 職稱、H 說明留空)。
-    /// repository 契約未設筆數上限，因此寫出時仍依 Excel 列容量自動續頁，不假設名單必然少於單頁。
+    /// 寫出「step1-2 分錄編製人員說明」，包含 A1 到 A4 共同表頭、Step1-2 程序固定文字、第 11 列欄標，
+    /// 以及 FetchAllAsync 取得的全名單。B 欄編製人員、D 欄傳票數與 E 欄金額彙總由程式寫入，C 欄能判定時寫人工或自動，
+    /// F 欄部門、G 欄職稱與 H 欄說明留空。
+    /// repository 沒有限制名單的筆數，所以寫出時照樣依 Excel 的列數上限自動續頁，不假設名單一定放得進一頁。
     /// </summary>
     private async Task EmitPreparerSummaryAsync(
         WorkingPaperWriteSession session, List<SheetStat> stats,
@@ -333,8 +334,8 @@ internal sealed partial class WorkingPaperWriter
     }
 
     /// <summary>
-    /// 「step1-3 完整性測試之差異說明」只在有差異金額不為 0 的科目時寫出：A1-A4 共同表頭、Step1-3 程序固定文字、
-    /// 結論、第 16 列欄標，以及差異不為 0 的科目；B 科目編號、C 名稱、D 差異金額自動寫入，E 原因、F 調節、G 調節後差異留空。
+    /// 「step1-3 完整性測試之差異說明」只在有差異金額不為 0 的科目時寫出，內容是 A1 到 A4 共同表頭、Step1-3 程序固定文字、
+    /// 結論、第 16 列欄標，以及差異不為 0 的科目。B 科目編號、C 名稱與 D 差異金額由程式寫入，E 原因、F 調節與 G 調節後差異留空。
     /// 差異科目用一個查詢依序讀完，各科目的彙總只算一次。
     /// 要不要寫出這張表由底稿計畫決定；沒有底稿計畫時，共用的續頁寫法先讀第一列，沒有差異科目就不建立、也不註冊這張工作表。
     /// </summary>
@@ -444,8 +445,8 @@ internal sealed partial class WorkingPaperWriter
     }
 
     /// <summary>
-    /// A1-A4 共同表頭(四張 step1 表共用):公司名 / 測試期間 / 財報準備開始日 / 各表傳入的斜體說明。
-    /// A3 照舊版 JET 只取 <see cref="WorkingPaperContext.PrepStartDate"/>；缺值時明示 N/A，不得改用 PeriodEnd。
+    /// 四張 step1 工作表共用的 A1 到 A4 表頭，依序寫入公司名、測試期間、財報準備開始日，以及各表傳入的斜體說明。
+    /// A3 照舊版 JET 只取 <see cref="WorkingPaperContext.PrepStartDate"/>，缺值時寫 N/A，不改用 PeriodEnd 代替。
     /// </summary>
     private static void WriteCommonHeader(
         SheetWriter sheet,
@@ -492,7 +493,7 @@ internal sealed partial class WorkingPaperWriter
         ProjectBlank(WorkingPaperStyles.Editable)
     ];
 
-    /// <summary>step1-2 編製人員列:B 人員 / C 空(自動或人工) / D 傳票數 / E 借方彙總 / F-H 空(部門/職稱/說明)。</summary>
+    /// <summary>寫出 step1-2 編製人員列，包含 B 欄人員、C 欄自動或人工、D 欄傳票數、E 欄借方彙總，以及留空的 F 到 H 欄（部門、職稱與說明）。</summary>
     internal static IReadOnlyList<WorkingPaperDisplayCell> ProjectPreparerRow(
         PreparerSummaryExportRow preparer,
         int moneyScale) =>
@@ -510,7 +511,7 @@ internal sealed partial class WorkingPaperWriter
         ProjectBlank(WorkingPaperStyles.Editable)
     ];
 
-    /// <summary>step1-3 差異說明列:B 編號 / C 名稱 / D 差異金額 / E-G 空(原因/調節/調節後差異)。</summary>
+    /// <summary>寫出 step1-3 差異說明列，包含 B 欄編號、C 欄名稱、D 欄差異金額，以及留空的 E 到 G 欄（原因、調節與調節後差異）。</summary>
     private static IReadOnlyList<WorkingPaperDisplayCell> ProjectDiffExplanationRow(
         CompletenessDiffAccount acc,
         int moneyScale) =>

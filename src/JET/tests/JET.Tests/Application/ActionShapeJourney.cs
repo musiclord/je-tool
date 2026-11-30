@@ -13,7 +13,7 @@ namespace JET.Tests.Application;
 
 /// <summary>
 /// 照使用者操作的順序，用正式的 dispatcher 走一遍合成案件，記下每個 action 收到的資料與回應的形狀。
-/// 送出的資料照前端畫面實際組出來的格式寫（各 action 旁註明前端的出處）；前端測試再用記下的形狀核對自己送出的資料，
+/// 送出的資料照前端畫面實際組出來的格式寫，各 action 旁註明前端的出處。前端測試再用記下的形狀核對自己送出的資料，
 /// 兩邊對不上就失敗，所以這裡的格式寫錯時會被前端測試抓到。
 /// 合成資料刻意放進幾種有問題的列，匯出後也回頭修改上游資料，讓差異清單、警告與條件失效這些畫面會遇到的回應都有紀錄。
 /// </summary>
@@ -21,7 +21,7 @@ internal static class ActionShapeJourney
 {
     private static readonly JsonSerializerOptions Wire = new(JsonSerializerDefaults.Web);
 
-    /// <summary>欄位名稱是資料的物件。路徑格式是「action request|response」加上 .欄位、[] 表示陣列元素。</summary>
+    /// <summary>列出以資料當鍵的物件路徑。路徑格式是「action request|response」，後面接 .欄位，[] 表示陣列元素。</summary>
     internal static readonly IReadOnlySet<string> MapPaths = new HashSet<string>(StringComparer.Ordinal)
     {
         // 攸關資料元素的值以後端產生的欄位識別（rde.…）為鍵。
@@ -31,22 +31,22 @@ internal static class ActionShapeJourney
     };
 
     /// <summary>
-    /// 正式後端會回、但這個流程穩定走不到的型別。每一項寫明哪段程式會產生它、為什麼走不到；產生契約時加進那一層。
-    /// 流程之後走到了，宣告會被判定多餘而失敗，要從這裡拿掉。前端測試刻意假造正式後端根本不會回的資料時，
-    /// 改用 action-contract.cjs 的 unchecked，不列在這裡。
+    /// 列出正式後端會回傳、但這個流程沒辦法穩定走到的型別。每一項都寫明哪段程式會產生它、為什麼走不到，產生契約時再加進對應的路徑。
+    /// 如果流程之後走到了，這項宣告會被判定為多餘而失敗，這時要從這裡拿掉。前端測試如果要刻意假造正式後端根本不會回傳的資料，
+    /// 請改用 action-contract.cjs 的 unchecked，不要列在這裡。
     /// </summary>
     internal static readonly IReadOnlyList<(string Path, string Kind)> UnreachedKinds =
     [
-        // 情境寫入完成後才讀取結果狀態；合成流程無法穩定在這個時間點使資料庫讀取失敗。
-        // FilterScenarioBatchWriter 保留成功結果並回既有提醒，staleState 為 null。
+        // 情境寫入完成後才讀取結果狀態，合成流程沒辦法穩定在這個時間點讓資料庫讀取失敗。
+        // 讀取失敗時，FilterScenarioBatchWriter 保留成功的結果並回傳既有提醒，staleState 為 null。
         ("filter.scenario.save response.staleState", "null"),
         ("filter.scenario.save response.reportWarning", "string"),
         ("filter.scenario.remove response.staleState", "null"),
         ("filter.scenario.remove response.reportWarning", "string"),
         ("filter.scenario.recheck response.staleState", "null"),
         ("filter.scenario.recheck response.reportWarning", "string"),
-        // ReportExportSupport.ReadReportCatalogAfterPublicationAsync：檔案發布之後讀報告清單失敗或超過 3 秒，回 null 與警告。
-        // 發布與讀清單之間沒有可以介入的時間點；這段流程也把清單更新期限固定成不會到期（見 RecordAsync），所以走不到。
+        // ReportExportSupport.ReadReportCatalogAfterPublicationAsync 在檔案發布之後讀報告清單，失敗或超過 3 秒時回 null 與警告。
+        // 發布與讀清單之間沒有可以介入的時間點，這段流程也把清單更新期限固定成不會到期（見 RecordAsync），所以走不到。
         ("export.validationReports response.reports", "null"),
         ("export.validationReports response.reportWarning", "string"),
         ("export.prescreenReport response.reports", "null"),
@@ -55,7 +55,7 @@ internal static class ActionShapeJourney
         ("export.criteriaSelectionReport response.reportWarning", "string"),
         ("export.workingPaperStream response.reports", "null"),
         ("export.workingPaperStream response.reportWarning", "string"),
-        // ImportAccountMappingFromFileHandler：匯入完成後計算兩種差異數失敗才回 null，匯入本身已完成；失敗無法穩定重現。
+        // ImportAccountMappingFromFileHandler 只在匯入完成後計算兩種差異數失敗時回 null，這時匯入本身已經完成。這種失敗無法穩定重現。
         ("import.accountMapping.fromFile response.mappingOnlyCount", "null"),
         ("import.accountMapping.fromFile response.unmappedCount", "null"),
     ];
@@ -64,9 +64,9 @@ internal static class ActionShapeJourney
 
     internal static async Task<ActionShapeRecorder> RecordAsync()
     {
-        // 報告清單更新的 3 秒期限是給畫面的時間上限，不是資料形狀的一部分。這段流程固定走到清單更新完成，
+        // 報告清單更新有 3 秒期限，這是給畫面的時間上限，和資料形狀無關。這段流程固定等到清單更新完成，
         // 記到的形狀才不會隨機器快慢改變。
-        // 只影響這個非同步流程，同時執行的其他測試仍用系統時間。報告清單檔被其他程式占用的情況照常走到，見 accountCategory.save。
+        // 這個設定只影響這個非同步流程，同時執行的其他測試仍用系統時間。報告清單檔被其他程式占用的情況照常走得到，見 accountCategory.save。
         ReportExportSupport.CatalogRefreshClock.Value = NeverExpiringClock.Instance;
         var recorder = new ActionShapeRecorder(MapPaths);
         var shell = new JourneyHostShell();
@@ -100,7 +100,7 @@ internal static class ActionShapeJourney
             return response;
         }
 
-        // 後端會擋下的送出：只記收到的資料，畫面在那種情形送出的欄位才有紀錄（例如舊情境的條件用到已拿掉的攸關金額欄，沒改掉就儲存）。
+        // 送出後端會擋下的資料時只記錄請求，讓畫面在這種情形送出的欄位也留下紀錄（例如舊情境的條件用到已拿掉的攸關金額欄，沒改掉就儲存）。
         async Task SendRejected(string action, JsonObject payload, string expectedCode)
         {
             var json = payload.ToJsonString();
@@ -139,15 +139,15 @@ internal static class ActionShapeJourney
             await Send("system.whoAmI");
             await Send("project.listLocal");
 
-            // 第一步建案：create-step.js 的建案表單。期末財報準備日先填和查核期間不相符的年份，後端回警告；
-            // 之後修改案件資料時清空、再填錯一次，最後改回示範值。
+            // 第一步建案：create-step.js 的建案表單。期末財報準備日先填和查核期間不相符的年份，後端會回警告。
+            // 之後修改案件資料時先清空、再填錯一次，最後改回示範值。
             var demo = await Demo("project.loadDemo");
             var project = demo.GetProperty("project");
             var clientName = project.GetProperty("clientName").GetString();
             var projectCode = project.GetProperty("projectCode").GetString();
             var prepStartDate = project.GetProperty("prepStartDate").GetString();
             const string mismatchedPrepStartDate = "2020-01-01";
-            // create-step.js 允許先不填期末財報準備日（送 null），之後在案件資料補上；這裡先建一個這樣的案件。
+            // create-step.js 允許先不填期末財報準備日（送 null），之後在案件資料補上。這裡先建一個這樣的案件。
             var undatedProject = await Send("project.create", new
             {
                 projectName = "合成未填準備日",
@@ -167,10 +167,10 @@ internal static class ActionShapeJourney
                 prepStartDate = mismatchedPrepStartDate,
             });
             var projectId = created.GetProperty("projectId").GetString()!;
-            // 每個新案件的抽樣種子是隨機的；合成總帳有總帳日期空白的列，抽到與沒抽到時抽樣明細的形狀不同。
+            // 每個新案件的抽樣種子是隨機的，而合成總帳有總帳日期空白的列，抽到和沒抽到這些列時，抽樣明細的形狀不同。
             // 這裡把種子固定下來，每次產生的契約才會相同。
             await FixSampleSeedAsync(projectId);
-            // ui-core.js 開案只送案件名稱，之後回案件清單時重讀本機案件。
+            // ui-core.js 開案只送案件識別 projectId，之後回案件清單時重讀本機案件。
             await Send("project.load", new { projectId });
             // 使用者在 JET 以外改了設定檔的建案者：重新開案時照案件資料庫改回，回應列出改回的項目。
             await EditSettingsFileAsync(projectId, document => document["operatorId"] = "合成的另一位建案者");
@@ -194,7 +194,7 @@ internal static class ActionShapeJourney
             shell.NextFiles = [glPath];
             await Send("host.selectFiles", new { title = "選擇 GL 來源檔（可多選）", extensions = SourceExtensions });
             await ImportAsync("import.gl.fromFile", glPath, "合成總帳.xlsx");
-            // 先用文字檔版本的總帳，在待匯入清單指定編碼與分隔符整批取代；之後再換回 Excel 版。
+            // 先用文字檔版本的總帳，在待匯入清單指定編碼與分隔符整批取代，之後再換回 Excel 版。
             var glCsvPath = Track(WorkbookCsv(glPath, [], _ => []));
             await Send("import.gl.fromFile", new
             {
@@ -242,7 +242,7 @@ internal static class ActionShapeJourney
             // 右側資料預覽與第三步的原始資料預覽：data-preview.js、mapping-step.js。
             foreach (var dataset in new[] { "pbcGl", "pbcTb" })
             {
-                // 欄位配對用有界的 200 筆分頁，offset 是實際送出的頁起點。
+                // 欄位配對每頁最多讀 200 筆，offset 是實際送出的頁起點。
                 await Send("query.dataPreview", new { dataset, limit = 200, offset = 0 });
                 // 換到下一頁：總筆數與統計只在第一頁計算，續頁回 null。
                 await Send("query.dataPreview", new { dataset, limit = 1, offset = 1 });
@@ -265,7 +265,7 @@ internal static class ActionShapeJourney
             await Send("mapping.valueProfile", new
             {
                 dataset = "gl", sourceColumn = profileColumn, comparisonOnly = true,
-                // mapping-step.js 只濾掉空字串；使用者輸入只有空白的代碼時照樣送出，後端回的比對鍵是 null。
+                // mapping-step.js 只濾掉空字串，所以使用者輸入只有空白的代碼時照樣會送出，後端回的比對鍵是 null。
                 comparisonValues = profile.GetProperty("values").EnumerateArray()
                     .Select(value => value.GetProperty("value").GetString()).Append("新代碼").Append(" ").ToArray(),
             });
@@ -277,13 +277,13 @@ internal static class ActionShapeJourney
                 [GlMappingKeys.ApprovedBy] = "合成核准人員",
             };
             var amountMode = demo.GetProperty("gl").GetProperty("amountMode").GetString()!;
-            // 攸關資料元素：新欄位不帶 fieldId，由後端配置；再確認配對時沿用後端給的識別。
+            // 新的攸關資料元素欄位不帶 fieldId，由後端配置識別，之後再確認配對時沿用後端給的識別。
             var newRdeFields = new JsonArray
             {
                 new JsonObject { ["sourceColumn"] = "合成部門", ["label"] = "合成部門", ["valueType"] = "text" },
                 new JsonObject { ["sourceColumn"] = "合成金額欄", ["label"] = "合成金額欄", ["valueType"] = "amount" },
             };
-            // 傳票摘要先配到整欄空白的欄，後端回警告；再改回「摘要」欄確認一次。
+            // 傳票摘要先配到整欄空白的欄，後端回警告，之後再改回「摘要」欄確認一次。
             var misMapped = new Dictionary<string, string>(syntheticGlMapping, StringComparer.Ordinal)
             {
                 [GlMappingKeys.Description] = "合成空白欄",
@@ -291,13 +291,13 @@ internal static class ActionShapeJourney
             var firstGlCommit = await Send("mapping.commit.gl", GlCommit(misMapped, amountMode, newRdeFields));
             var rdeFields = CommittedRdeFields(firstGlCommit);
             // 來源有一欄到期日，裡面有讀不成日期的值，也有年份不尋常的日期。使用者把它配成日期型別的攸關資料元素，
-            // 回應帶日期提醒；看過之後不留這個欄位，照原本的攸關資料元素繼續。
+            // 回應帶日期提醒。看過之後不留這個欄位，照原本的攸關資料元素繼續。
             var withDueDate = (JsonArray)rdeFields.DeepClone();
             withDueDate.Add(new JsonObject { ["sourceColumn"] = "合成到期日", ["label"] = "合成到期日", ["valueType"] = "date" });
             await Send("mapping.commit.gl", GlCommit(syntheticGlMapping, amountMode, withDueDate));
             // 先試借方、貸方金額分開的配對，不配傳票項次，另配分錄來源與過帳狀態（只認列已過帳，空白也算），
             // 人工/自動分錄只指定自動代碼、其餘算人工，空白不分類。重開案件看一次，再改回單一金額欄的配對。
-            // mapping-step.js 有配過帳狀態時一併送 postingStatusPolicy；沒有配傳票核准日時 approvalDateMode 送 unmapped。
+            // mapping-step.js 有配過帳狀態時一併送 postingStatusPolicy，沒有配傳票核准日時 approvalDateMode 送 unmapped。
             var dualMapping = new[]
             {
                 GlMappingKeys.VoucherNumber, GlMappingKeys.GlDate, GlMappingKeys.AccountNumber, GlMappingKeys.AccountName, GlMappingKeys.Description,
@@ -318,7 +318,7 @@ internal static class ActionShapeJourney
             };
             await Send("mapping.commit.gl", dualCommit);
             await Send("project.load", new { projectId });
-            // 勾選傳票號碼與總帳日期往下填補空白；回應帶回勾選的欄位與填了幾格。
+            // 勾選傳票號碼與總帳日期往下填補空白，回應會帶回勾選的欄位與填了幾格。
             var glCommit = await Send(
                 "mapping.commit.gl",
                 GlCommit(syntheticGlMapping, amountMode, rdeFields, fillDownFields: new JsonArray(GlMappingKeys.VoucherNumber, GlMappingKeys.GlDate)));
@@ -332,7 +332,7 @@ internal static class ActionShapeJourney
                 [TbMappingKeys.AccountName] = "合成空白欄",
             }, changeMode));
             // 變動金額另有三種給法：直接給年度變動、給期初與期末餘額、給期初與期末的借貸方（見 TrialBalanceCsv）。
-            // 使用者依來源檔的欄位選一種；這裡三種都確認一次，最後改回示範資料的借方、貸方金額。
+            // 使用者依來源檔的欄位選一種，這裡三種都確認一次，最後改回示範資料的借方、貸方金額。
             foreach (var (mode, columns) in new (string, Dictionary<string, string>)[]
             {
                 (TbChangeModeNames.Direct, new() { [TbMappingKeys.ChangeAmount] = "合成年度變動" }),
@@ -360,7 +360,7 @@ internal static class ActionShapeJourney
                 await Send("query.dataPreview", new { dataset });
             }
 
-            // GL(未納入測試) 只看一種未納入原因，換頁時沿用同一種（日期不符分成三種原因）。
+            // GL(未納入測試) 只看一種未納入原因，換頁時沿用同一種（日期不符分成四種原因）。
             await Send("query.dataPreview", new { dataset = "glExcluded", limit = 200, offset = 0, exclusionReason = "afterPeriod" });
             await Send("query.dataPreview", new { dataset = "glExcluded", limit = 1, offset = 1, exclusionReason = "afterPeriod" });
 
@@ -416,8 +416,8 @@ internal static class ActionShapeJourney
                 await Send("query.dataPreview", new { dataset });
             }
 
-            // 同一階段：改用前面那份沒有傳票核准日與傳票建立人員的借貸分欄配對，再跑一次驗證與預篩選。
-            // 用到這兩欄的規則無法執行；週末與假日卡照常有總帳日期那一側，核准側只帶「只檢查了總帳日期」的說明。看完改回原本的配對。
+            // 在同一段流程裡，改用前面那份沒有傳票核准日與傳票建立人員的借貸分欄配對，再跑一次驗證與預篩選。
+            // 用到這兩欄的規則無法執行。週末與假日卡照常有總帳日期那一側的結果，核准日那一側只帶「只檢查了總帳日期」的說明。看完再改回原本的配對。
             await Send("mapping.commit.gl", dualCommit);
             await Send("validate.run");
             await Send("prescreen.run");
@@ -427,10 +427,10 @@ internal static class ActionShapeJourney
             await Send("query.accountMappingPage", new { cursor = (string?)null, pageSize = 100, search = "" });
             var accountExport = await Demo("demo.exportAccountMappingFile");
             var accountPath = Track(SyntheticAccountMapping(accountExport.GetProperty("filePath").GetString()!));
-            // 先匯入一份欄名不是標準名稱的科目配對檔：後端依欄位順序對應並提醒，之後改用正確的檔案再匯入。
+            // 先匯入一份欄名不是標準名稱的科目配對檔，後端會依欄位順序對應並提醒，之後再改用正確的檔案匯入。
             var renamedAccountPath = Track(SyntheticAccountMapping(accountExport.GetProperty("filePath").GetString()!, renameHeaders: true));
             await Send("import.accountMapping.fromFile", new { filePath = renamedAccountPath, fileName = "合成科目配對（欄名不同）.xlsx" });
-            // 再改用文字檔匯入，其中一個科目名稱用引號包住、內含換行：匯入照常完成並附上提醒。
+            // 再改用文字檔匯入，其中一個科目名稱用引號包住、內含換行，匯入照常完成並附上提醒。
             var accountCsvPath = Track(AccountMappingCsvWithLineBreak(accountPath));
             await Send("import.accountMapping.fromFile", new { filePath = accountCsvPath, fileName = "合成科目配對.csv" });
             await Send("import.accountMapping.fromFile", new { filePath = accountPath, fileName = "合成科目配對.xlsx" });
@@ -592,7 +592,7 @@ internal static class ActionShapeJourney
             await PreviewAsync(voucherDraft);
             await SaveAsync(voucherDraft, null);
             // 情境範例：applyTemplate 照原樣深拷貝範例的條件，條件本身沒有 join（ui-core.js FILTER_SCENARIO_TEMPLATES 的
-            // 借現金、貸非現金）；名稱與動機算使用者給的。
+            // 借現金、貸非現金）。名稱與動機算是使用者給的。
             var templateDraft = Scenario("借現金、貸非現金", "借方為現金，而整張傳票沒有貸方現金的分錄。", new JsonArray
             {
                 new JsonObject
@@ -646,11 +646,11 @@ internal static class ActionShapeJourney
             amountDraft["rationale"] = "合成：修改後的動機。";
             await SaveAsync(amountDraft, 1);
             await Send("project.load", new { projectId });
-            // 重新檢查會產生新的結果版本；filter-step.js 之後的查詢都帶畫面上最新的 resultRef.revision。
+            // 重新檢查會產生新的結果版本，filter-step.js 之後的查詢都帶畫面上最新的 resultRef.revision。
             var rechecked = await Send("filter.scenario.recheck", new { populationScope = Scope });
             var revision = rechecked.GetProperty("resultRef").GetProperty("revision").GetString()!;
             await PagedAsync("query.filterHitsPage", new JsonObject { ["scenarioPosition"] = 1 }, "voucherNumber", "SHAPE");
-            // 用到攸關資料元素的情境，命中明細多出那個欄位；多種條件的情境（第 6 個）搜尋 SHAPE，命中列的攸關金額有空白。
+            // 用到攸關資料元素的情境，命中明細會多出那個欄位。多種條件的情境（第 6 個）搜尋 SHAPE，命中列的攸關金額有空白。
             await Send("query.filterHitsPage", new
             {
                 scenarioPosition = 4, cursor = (string?)null, pageSize = 200, sort = (object?)null, search = (string?)null,
@@ -690,7 +690,7 @@ internal static class ActionShapeJourney
             // 匯出後回頭修改上游資料。上游修改會清除下游：
             // 已匯出的報告標成過期，已存情境全部清掉（AuditDependencyPolicy）。之後每個修改的回應都帶已匯出報告的狀態。
             await Send("calendar.setNonWorkingDays", new { days = new[] { 0 } });
-            // 這一段的再匯入，來源檔都用 Excel 的開檔方式佔住：後端照樣匯入，回應多開著檔案的提醒，
+            // 這一段的再匯入，來源檔都用 Excel 的開檔方式占住。後端照樣匯入，回應會多一則檔案正被開著的提醒，
             // 契約才錄得到 warnings 與 openElsewhereWarnings 有內容時的形狀。
             using (HoldLikeExcel(holidayFile))
             {
@@ -715,7 +715,7 @@ internal static class ActionShapeJourney
                 await Send("accountCategory.save", categoryAfterExport);
             }
 
-            // 總帳再加入同一份檔案時，後端提醒可能重複匯入；之後改用示範的原始總帳整批取代，試算表也重新匯入。
+            // 總帳再加入同一份檔案時，後端提醒可能重複匯入。之後改用示範的原始總帳整批取代，試算表也重新匯入。
             // 加入的那份總帳也正被 Excel 開著：回應同時有開著檔案與重複來源兩則提醒，只有前一則另列在 openElsewhereWarnings。
             using (HoldLikeExcel(glPath))
             {
@@ -741,10 +741,10 @@ internal static class ActionShapeJourney
                 await Send("import.accountMapping.fromFile", new { filePath = accountPath, fileName = "合成科目配對.xlsx" });
             }
             await Send("project.load", new { projectId });
-            // 欄位配對改了，驗證結果跟著失效；這裡重跑資料驗證（原始總帳沒有差異），再存情境。
+            // 欄位配對改了，驗證結果也跟著失效，所以這裡重跑資料驗證（原始總帳沒有差異），再存情境。
             var revalidated = await Send("validate.run");
-            // 情境已被上游修改清掉，這時也能匯出底稿，第三步與第四步留空；
-            // export-step.js 沒有已存情境時送 null 的篩選版本與空的情境清單。
+            // 情境已被上游修改清掉，這時仍能匯出底稿，第三步與第四步留空。
+            // export-step.js 沒有已存情境時，送 null 的篩選版本與空的情境清單。
             await Send("export.workingPaperStream", new
             {
                 validationResultId = revalidated.GetProperty("resultRef").GetProperty("resultId").GetString(),
@@ -774,12 +774,12 @@ internal static class ActionShapeJourney
             });
 
             // 較早版本的 JET 留下的案件：第三個情境改成用較早的規則版本存下、條件用到已拿掉的攸關金額欄。開案、重新檢查、
-            // 新增與修改其他情境時都列在條件失效提示；使用者先移除新增的情境，最後移除失效的情境。
+            // 新增與修改其他情境時，它都列在條件失效提示裡。使用者先移除新增的情境，最後移除失效的情境。
             await RewriteAsOlderScenarioAsync(projectId, 3, moneyFieldId);
             var reopened = await Send("project.load", new { projectId });
-            // 使用者打開這個舊情境，沒改掉用到已拿掉欄位的條件就按儲存：後端擋下並寫出原因。
+            // 使用者打開這個舊情境，沒改掉用到已拿掉欄位的條件就按儲存，後端擋下並寫出原因。
             var olderScenario = reopened.GetProperty("filterScenarios")[2];
-            // 這裡要測的是已移除的欄位，條件結構與來源標記仍須完整，不可因壞結構回空條件而誤通過。
+            // 這裡要測的是已移除的欄位，條件結構與來源標記仍要完整。結構壞掉時讀回來會是空條件，測試就會誤判通過。
             Assert.Equal(moneyFieldId, olderScenario.GetProperty("groups")[0].GetProperty("conditions")[1].GetProperty("fieldId").GetString());
             await SendRejected("filter.scenario.save", new JsonObject
             {
@@ -821,7 +821,7 @@ internal static class ActionShapeJourney
             await Send("support.log.export");
 
             // 回到案件清單後移除案件：app.js。案件資料夾裡還有被其他程式開著的檔案時，資料庫照樣刪除，回應提醒資料夾
-            // 沒有清乾淨；使用者自己刪掉剩下的檔案後再讀清單。
+            // 沒有清乾淨。使用者自己刪掉剩下的檔案後，再讀一次清單。
             await Send("project.deletePreview", new { projectId });
             var projectDirectory = new JetProjectFolder(host.ProjectsRoot).GetProjectDirectory(projectId);
             var openFile = Path.Combine(projectDirectory, "合成開啟中的檔案.txt");
@@ -834,12 +834,12 @@ internal static class ActionShapeJourney
             Directory.Delete(projectDirectory, recursive: true);
             await Send("project.listLocal");
 
-            // 使用者打開一開始建的另一個案件，只匯入了總帳就從前面那份底稿帶入配對：只帶入 GL，tb 回 null。
+            // 使用者打開一開始建的另一個案件，只匯入了總帳就從前面那份底稿帶入配對，這時只帶入 GL，tb 回 null。
             var undatedProjectId = undatedProject.GetProperty("projectId").GetString();
             await Send("project.load", new { projectId = undatedProjectId });
             await ImportAsync("import.gl.fromFile", glPath, "合成總帳.xlsx");
             await Send("mapping.restoreDraft", new { filePath = workingPaperCopy });
-            // 使用者改匯入另一份總帳，其中一筆傳票核准日讀不成日期，確認配對後重開案件：GL 配對帶回這次確認的日期提醒。
+            // 使用者改匯入另一份總帳，其中一筆傳票核准日讀不成日期。確認配對後重開案件，GL 配對會帶回這次確認的日期提醒。
             // 第四步「核准日不在期間」的明細裡，這一列的傳票核准日是空的，另帶來源那一格的原文。
             await ImportAsync("import.gl.fromFile", unreadableApprovalGlPath, "合成總帳（核准日讀不成）.xlsx");
             await Send("mapping.commit.gl", GlCommit(syntheticGlMapping, amountMode, new JsonArray()));
@@ -856,8 +856,8 @@ internal static class ActionShapeJourney
             await Send(action, new { mode, sources = new[] { new { filePath = path, fileName, sheetName = sheet } } });
         }
 
-        // ui-core.js 的分頁表格：先讀第一頁；點欄位標題排序後從第一頁重讀；換到下一頁時帶上一頁的 nextCursor 與同一個排序；
-        // 「依號碼查看明細」帶搜尋文字。fixedFields 是各頁固定帶的欄位（例如 ruleKey）。
+        // ui-core.js 的分頁表格：先讀第一頁，點欄位標題排序後從第一頁重讀，換到下一頁時帶上一頁的 nextCursor 與同一個排序，
+        // 「依號碼查看明細」則帶搜尋文字。fixedFields 是每一頁都固定帶的欄位（例如 ruleKey）。
         async Task PagedAsync(string action, JsonObject fixedFields, string sortKey, string search)
         {
             JsonObject Page(string? cursor, int pageSize, bool sorted, string? text)
@@ -896,7 +896,7 @@ internal static class ActionShapeJourney
             }
         }
 
-        // filter-vouchers.js 的傳票清單：換頁、點表頭排序與輸入號碼查看都帶第一頁的 queryRevision，游標綁定排序；
+        // filter-vouchers.js 的傳票清單：換頁、點表頭排序與輸入號碼查看都帶第一頁的 queryRevision，游標和排序綁在一起。
         // 展開傳票讀分錄時也帶 queryRevision。voucherRequest 是草稿（scenario）或已存情境（位置與版本）。
         async Task VoucherPagesAsync(JsonObject voucherRequest)
         {
@@ -939,8 +939,8 @@ internal static class ActionShapeJourney
             }
         }
 
-        // filter-step.js 的預覽：先算命中，再讀第一頁命中傳票；展開第一張傳票讀它的分錄。
-        // filter-step.js 預覽草稿後讀傳票清單；使用者在清單搜尋合成傳票 SHAPE-9999 並展開，搜尋不到時展開第一張。
+        // filter-step.js 的預覽：先算命中，再讀第一頁命中傳票，展開一張傳票讀它的分錄。
+        // 使用者在傳票清單搜尋合成傳票 SHAPE-9999 並展開，搜尋不到時展開第一頁的第一張。
         async Task PreviewAsync(JsonObject scenario)
         {
             await Send("filter.preview", new JsonObject { ["populationScope"] = Scope, ["scenario"] = scenario.DeepClone() });
@@ -999,7 +999,7 @@ internal static class ActionShapeJourney
             {
                 ["join"] = "AND", ["type"] = "fieldValue", ["fieldId"] = missingFieldId, ["operator"] = "isBlank",
             });
-            // 新增的條件要補逐條來源標記，null 表示手動條件；沒補會變成結構損壞，掩蓋要測的已移除欄位。
+            // 新增的條件要補上逐條的來源標記，null 表示手動條件。沒補的話情境會變成結構損壞，蓋過這裡要測的已移除欄位。
             definition["editorOrigins"]!["groups"]![0]!["cards"]!.AsArray().Add((JsonNode?)null);
             await using var write = connection.CreateCommand();
             write.CommandText = "UPDATE filter_scenario SET definition_json = @definition WHERE position = @position;";
@@ -1053,7 +1053,7 @@ internal static class ActionShapeJourney
 
     private static readonly string[] SourceExtensions = [".xlsx", ".xlsm", ".xls", ".csv", ".txt", ".mdb", ".accdb"];
 
-    /// <summary>import-step.js 預設選 import.inspectFile 回應的第一個工作表；文字檔沒有工作表。</summary>
+    /// <summary>import-step.js 預設選 import.inspectFile 回應的第一個工作表，文字檔沒有工作表時回傳 null。</summary>
     private static string? FirstSheet(JsonElement inspected) =>
         inspected.TryGetProperty("worksheets", out var sheets) && sheets.ValueKind == JsonValueKind.Array && sheets.GetArrayLength() > 0
             ? sheets[0].GetProperty("name").GetString()
@@ -1071,7 +1071,7 @@ internal static class ActionShapeJourney
             ["manualAutoPolicy"] = new JsonObject { ["manualValues"] = new JsonArray("1"), ["automaticValues"] = new JsonArray("0") },
             ["rdeFields"] = rdeFields.DeepClone(),
         };
-        // mapping-step.js 只在使用者勾選了往下填補的欄位時才送 fillDownFields；沒勾選時不帶這個鍵。
+        // mapping-step.js 只在使用者勾選了往下填補的欄位時才帶 fillDownFields 這個鍵。
         if (fillDownFields is not null)
         {
             payload["fillDownFields"] = fillDownFields.DeepClone();
@@ -1080,7 +1080,7 @@ internal static class ActionShapeJourney
         return payload;
     }
 
-    /// <summary>確認配對的回應裡，後端替攸關資料元素配置的識別；mapping-step.js 之後送出時沿用。</summary>
+    /// <summary>從確認配對的回應取出後端替攸關資料元素配置的識別，mapping-step.js 之後送出時會沿用。</summary>
     private static JsonArray CommittedRdeFields(JsonElement commit) => new(commit.GetProperty("rdeFields").EnumerateArray()
         .Select(field => (JsonNode?)new JsonObject
         {
@@ -1122,7 +1122,7 @@ internal static class ActionShapeJourney
         ["editorOrigins"] = Origins(automatic, cards ?? rules.Select(_ => (string?)null).ToArray()),
     };
 
-    /// <summary>filter-step.js projectWireScenario 的 editorOrigins 第 2 版：每組一份卡片代號清單，不是卡片帶進來的條件為 null。</summary>
+    /// <summary>filter-step.js projectWireScenario 的 editorOrigins 第 2 版：每組一份卡片代號清單，沒有對應卡片的條件記為 null。</summary>
     private static JsonObject Origins(bool automatic, params string?[][] groups) => new()
     {
         ["version"] = 2,
@@ -1149,10 +1149,10 @@ internal static class ActionShapeJourney
     }
 
     /// <summary>
-    /// 示範 GL 加工成合成檔：加核准人員欄（每四筆有一筆和建立人員相同）、兩個攸關資料元素用的欄（文字與金額，金額每五筆有一筆空白）、
-    /// 一個整欄空白的欄，以及另一種配對方式用的借方金額、貸方金額、分錄來源與過帳狀態（每七筆有一筆未過帳）；三筆資料的總帳日期清空
-    /// （來源資料品質）；另外三筆金額加 1（借貸不平與完整性差異）；再加一張借記 9999 的傳票 SHAPE-9999，這個科目不在試算表與
-    /// 科目配對檔（完整性差異與科目配對差異），貸方那一列的攸關金額空白。每種差異都超過一筆，清單才有第二頁。
+    /// 把示範 GL 加工成合成檔，加上核准人員欄（每四筆有一筆和建立人員相同）、兩個攸關資料元素用的欄（文字與金額，金額每五筆有一筆空白）、
+    /// 一個整欄空白的欄，以及另一種配對方式用的借方金額、貸方金額、分錄來源與過帳狀態（每七筆有一筆未過帳）。
+    /// 另外清空三筆的總帳日期（來源資料品質），再把另外三筆的金額加 1（借貸不平與完整性差異），最後加一張借記 9999 的傳票 SHAPE-9999。
+    /// 這個科目不在試算表與科目配對檔裡（完整性差異與科目配對差異），這張傳票貸方那一列的攸關金額是空白。每種差異都超過一筆，清單才有第二頁。
     /// <paramref name="unreadableApprovalDate"/> 為 true 時，另把一筆傳票核准日改成讀不成的日期，只給最後那個另建的案件用，
     /// 前面整段流程的資料不變。
     /// </summary>
@@ -1328,7 +1328,7 @@ internal static class ActionShapeJourney
     }
 
     /// <summary>
-    /// 工作簿第一個工作表轉成 UTF-8、逗號分隔的文字檔；日期寫成 yyyy-MM-dd。extraHeaders 與 extraCells 在每列後面多加的欄。
+    /// 把工作簿的第一個工作表轉成 UTF-8、逗號分隔的文字檔，日期寫成 yyyy-MM-dd。extraHeaders 與 extraCells 是加在每列後面的欄。
     /// </summary>
     private static string WorkbookCsv(string workbookPath, IReadOnlyList<string> extraHeaders, Func<IXLRow, IReadOnlyList<string>> extraCells)
     {
@@ -1359,7 +1359,7 @@ internal static class ActionShapeJourney
             : cell;
     }
 
-    /// <summary>檔案對話框改成依序回傳指定的路徑；開資料夾與關閉視窗不做事。</summary>
+    /// <summary>檔案對話框改成回傳測試事先指定的路徑，開資料夾與關閉視窗什麼都不做。</summary>
     private sealed class JourneyHostShell : IHostShell
     {
         public string? NextFile { get; set; }
@@ -1379,7 +1379,7 @@ internal static class ActionShapeJourney
         public Task RevealInExplorerAsync(string path, CancellationToken cancellationToken) => Task.CompletedTask;
     }
 
-    /// <summary>計時器永遠不到期：報告清單更新一定等到完成。</summary>
+    /// <summary>計時器永遠不會到期，所以報告清單更新一定會等到完成。</summary>
     private sealed class NeverExpiringClock : TimeProvider
     {
         public static readonly NeverExpiringClock Instance = new();

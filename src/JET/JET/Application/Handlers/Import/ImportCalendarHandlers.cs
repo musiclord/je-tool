@@ -65,7 +65,7 @@ public abstract class ImportCalendarHandler : IApplicationActionHandler
         if (document.CalendarImported != true)
         {
             // 日期清單已經整份取代並提交。接著把 CalendarImported 記成 true，這一步不理會呼叫端的取消要求；
-            // 否則匯入零筆的清單已經生效，案件卻因為取消而一直停在「從未匯入」。存檔失敗仍往外丟；重新匯入一次，結果相同。
+            // 否則匯入零筆的清單已經生效，案件卻會因為取消而一直停在「從未匯入」。存檔失敗時例外照樣往外丟，重新匯入一次會得到相同的結果。
             await _projectStore.SaveAsync(updated, CancellationToken.None);
         }
     }
@@ -280,8 +280,8 @@ public sealed class CalendarSetNonWorkingDaysHandler : IApplicationActionHandler
                 requested));
 
         // 設定檔與案件資料庫無法共用交易，所以把存檔放進清除結果的交易裡：先清掉依休息日算出的結果、
-        // 在資料庫記下新的休息日，存好設定檔後才提交。存檔失敗時交易回復，結果與舊的休息日都還在，重送即可；
-        // 提交失敗時把舊設定寫回，不留下新休息日搭配舊命中的狀態。
+        // 在資料庫記下新的休息日，存好設定檔後才提交。存檔失敗時交易回復，結果與舊的休息日都還在，重送即可。
+        // 提交失敗時把舊設定寫回設定檔，以免留下新休息日搭配舊命中的狀態。
         var result = JetAuditProgram.Finalize(plan);
         if (plan.ShouldExecute)
         {

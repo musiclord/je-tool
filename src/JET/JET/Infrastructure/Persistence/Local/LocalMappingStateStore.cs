@@ -57,7 +57,7 @@ public sealed class LocalMappingStateStore(ILocalProjectDatabase database) : IMa
 
     /// <summary>
     /// 確認 GL 配對時存下的日期提醒放在 <c>schema_info</c> 的這一列，值是日期提醒清單的 JSON。
-    /// 日期提醒只是讓使用者回頭看的說明，不參與任何計算，也不寫進報告與底稿，所以放在 schema_info，不另建資料表。
+    /// 日期提醒只是讓使用者回頭看的說明，不參與任何計算，也不寫進報告與底稿，所以放在 schema_info，沒有另建資料表。
     /// </summary>
     internal const string GlDateNoticesKey = "gl_date_notices";
 
@@ -156,9 +156,9 @@ public sealed class LocalMappingStateStore(ILocalProjectDatabase database) : IMa
         CancellationToken cancellationToken) =>
         ReadAsync(projectId, kind, previous: false, cancellationToken);
 
-    // 上次確認的配對只用來帶回草稿；那一列讀不出來（例如格式版本不是現行版本）時當作沒有，不能因此擋住開案，
-    // 也不擋住確認 GL 配對（見 TryReadRow）。開不了資料庫這類錯誤照常往外丟，和讀有效配對（FindAsync）一樣；
-    // 有效配對那一列讀不出來時也照常往外丟。
+    // 上次確認的配對只用來帶回草稿。那一列讀不出來時（例如格式版本不是現行版本）當作沒有，不能因此擋住開案，
+    // 也不擋住確認 GL 配對，見 TryReadRow。開不了資料庫這類錯誤照常往外丟，和讀目前配對的 FindAsync 一樣；
+    // 目前配對那一列讀不出來時也照常往外丟。
     public Task<CommittedMapping?> FindPreviousAsync(
         string projectId,
         DatasetKind kind,
@@ -191,7 +191,7 @@ public sealed class LocalMappingStateStore(ILocalProjectDatabase database) : IMa
     }
 
     /// <summary>
-    /// 用呼叫端已開好的連線讀目前已確認的配對，不帶控制總數。讀配對後欄位定義的程式用它和欄位定義讀同一份資料庫。
+    /// 用呼叫端已開好的連線讀目前已確認的配對，不讀控制總數。讀取配對後欄位定義的程式用這個方法，讓配對和欄位定義在同一條連線上讀出。
     /// </summary>
     internal static Task<CommittedMapping?> FindCommittedWithinAsync(
         DbConnection connection,
@@ -346,7 +346,7 @@ internal static class MappingStateSerialization
             reader.GetInt64(5));
     }
 
-    // 目前版本只寫入第 2 版；其他版本是較早版本的 JET 保存的配對，不照當時的語意讀取。
+    // 目前版本只寫入第 2 版。其他版本是較早版本的 JET 保存的配對，不照當時的語意讀取，一律回報成較早版本的案件。
     private static void EnsureReadableVersion(int formatVersion)
     {
         if (formatVersion != MappingMetadataFormat.CurrentVersion)

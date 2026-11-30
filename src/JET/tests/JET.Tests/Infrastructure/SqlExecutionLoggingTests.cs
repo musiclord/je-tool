@@ -6,8 +6,9 @@ using Xunit;
 namespace JET.Tests.Infrastructure;
 
 /// <summary>
-/// SQL 與 transaction 診斷日誌（SQL 完整命令/參數/rows_affected、transaction 三事件共享 id）。
-/// 對真 SQLite temp DB + ring buffer logger 跑匯入,斷言 ring buffer 內的 sql.executed / tx.* 結構化欄位。
+/// SQL 與交易的診斷日誌測試。日誌要記下完整的 SQL 命令、參數與 rows_affected，
+/// 交易的 tx.begin 和之後的 tx.commit 或 tx.rollback 共用同一個 transaction_id。
+/// 測試在真的 SQLite 暫存資料庫上搭配 ring buffer logger 執行匯入，再核對 ring buffer 裡 sql.executed 與 tx.* 的結構化欄位。
 /// </summary>
 public sealed class SqlExecutionLoggingTests
 {
@@ -71,10 +72,10 @@ public sealed class SqlExecutionLoggingTests
         Assert.NotEmpty(sql);
         Assert.All(sql, e => Assert.Equal("sqlite", e.Fields["provider"]?.ToString()));
 
-        // staging 逐列 INSERT 只記 milestone，不逐筆記事件
+        // staging 逐列 INSERT 只記 milestone，不會每一筆都記事件
         Assert.DoesNotContain(sql, e => e.Fields["sql"]!.ToString()!.Contains("INSERT INTO pbc_gl"));
 
-        // 一次性語句仍逐筆記錄：INSERT import_batch 帶 @columnsJson 參數值（欄名）、rows_affected=1
+        // 一次性的語句仍然每句都記錄，例如 INSERT import_batch 帶有 @columnsJson 的參數值（欄名），rows_affected 是 1
         var batchInsert = sql.First(e => e.Fields["parameters"]!.ToString()!.Contains("@columnsJson"));
         var parameters = batchInsert.Fields["parameters"]!.ToString()!;
         Assert.Contains("@batchId", parameters);          // 參數名稱
@@ -96,7 +97,7 @@ public sealed class SqlExecutionLoggingTests
 
         Assert.NotNull(begin.TransactionId);
         Assert.Equal(begin.TransactionId, commit.TransactionId);
-        // 其間的 SQL 也共享同一 transaction_id（BeginScope 跨 SQL）
+        // BeginScope 涵蓋交易期間的 SQL，所以這些 SQL 也共用同一個 transaction_id
         Assert.Contains(entries, e => e.EventName == "sql.executed" && e.TransactionId == begin.TransactionId);
     }
 
@@ -105,7 +106,7 @@ public sealed class SqlExecutionLoggingTests
     {
         using var env = new Env();
 
-        // 空來源 → rollback
+        // 空來源會觸發 rollback
         await Assert.ThrowsAsync<JetActionException>(() => env.Repo.ReplaceBatchAsync(
             env.ProjectId, DatasetKind.Gl, [new ImportSourceInput(Src(), new[] { "科目", "金額" }, Stream([]))], CancellationToken.None));
 
@@ -127,7 +128,7 @@ public sealed class SqlExecutionLoggingTests
             CancellationToken.None);
 
         var milestones = env.Diagnostic.Snapshot().Where(e => e.EventName == "import.milestone").ToList();
-        // staging 階段 + replace 總結兩筆 milestone
+        // staging 階段與 replace 總結各有一筆 milestone
         Assert.Contains(milestones, e => e.Fields["phase"]?.ToString() == "staging");
         var replace = milestones.Single(e => e.Fields["phase"]?.ToString() == "replace");
         Assert.Equal(2, Convert.ToInt32(replace.Fields["rows_processed"]));     // 處理列數
@@ -136,9 +137,9 @@ public sealed class SqlExecutionLoggingTests
     }
 
     /// <summary>
-    /// metamorphic：staging 逐列 INSERT 不逐筆記事件——單來源的 sql.executed 固定為 6
-    /// （cleanup、batch、source、columns、counts，以及交易內讀回來源中繼資料），與母體列數無關。
-    /// 故百萬列亦遠 &lt; 100 筆事件，不會灌爆 ring buffer。
+    /// staging 逐列 INSERT 時不會每一筆都記事件。單一來源的 sql.executed 固定是 6 筆，分別是 cleanup、batch、source、
+    /// columns、counts，以及交易內讀回來源中繼資料，和匯入的列數無關。
+    /// 所以即使匯入百萬列，事件也遠少於 100 筆，不會塞滿 ring buffer。
     /// </summary>
     [Theory]
     [InlineData(20)]
@@ -155,7 +156,7 @@ public sealed class SqlExecutionLoggingTests
 
         // 正式 batch 入口在 commit 前只查一次 import_batch_source。
         var sql = env.Diagnostic.Snapshot().Where(e => e.EventName == "sql.executed").ToList();
-        Assert.Equal(6, sql.Count); // 20 與 200 列皆為 6，不因 staging 列數增加。
+        Assert.Equal(6, sql.Count); // 20 列與 200 列都是 6，不會隨 staging 列數增加。
         // 每個來源存有欄名在第幾列，這一句查詢也讀 header_row。
         const string expectedSourceQuery = """
             SELECT source_no, source_file_name, sheet_name, encoding, delimiter, row_count, imported_utc, header_row

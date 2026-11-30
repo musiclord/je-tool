@@ -206,7 +206,7 @@ internal sealed class DirectTemplateStreamingSheetWriter : IDisposable
         }
     }
 
-    /// <summary>寫到一半的輸出之後不再補結束標記。取消不是寫入失敗，不記工作表位置。</summary>
+    /// <summary>把輸出標成寫到一半，之後不再補結束標記。取消不算寫入失敗，所以不記工作表位置。</summary>
     private bool Fault(Exception error, IEnumerable<Cell> cells)
     {
         _faulted = true;
@@ -230,7 +230,7 @@ internal sealed class DirectTemplateStreamingSheetWriter : IDisposable
     /// 寫完結尾並關閉這張工作表。寫結尾、把緩衝寫出去或關閉壓縮檔項目失敗時往外丟，因為這時失敗代表工作表不完整，
     /// 例如輸出檔所在磁碟剛好滿了。失敗後資源已經放掉，呼叫端在 finally 再 Dispose 一次時，往外丟的仍是第一次的錯誤。
     /// 寫列時丟出例外後 XML 停在半途，再寫結束標記只會丟出新的例外，所以那之後不補結尾。
-    /// 寫出的格子比開頁時宣告的範圍少時，dimension 已經寫錯了，不補結尾，丟出程式錯誤。
+    /// 寫出的格子比開頁時宣告的範圍少時，dimension 已經寫錯了，所以不補結尾，直接丟出程式錯誤。
     /// </summary>
     private void Close()
     {
@@ -253,7 +253,7 @@ internal sealed class DirectTemplateStreamingSheetWriter : IDisposable
     }
 
     /// <summary>
-    /// 只放掉資源，不補寫結尾，也不丟出例外。沒有先關閉就釋放，表示匯出已經失敗或取消，這張工作表的內容不要了。
+    /// 只釋放資源，不補寫結尾，也不丟出例外。沒有先關閉就釋放，表示匯出已經失敗或取消，這張工作表的內容不會再用到。
     /// </summary>
     public void Dispose()
     {

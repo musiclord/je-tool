@@ -4,9 +4,8 @@ using Xunit;
 namespace JET.Tests.Domain;
 
 /// <summary>
-/// CsvDialectDetector 測試（分隔符偵測規則）。
-/// oracle：手工 fixture（取樣文字可人工數出各候選的引號外出現次數）。
-/// 設計技術：決策表——候選 × 引號干擾 × 一致性 × 並列。
+/// CsvDialectDetector 分隔符偵測規則測試。
+/// 使用手工取樣文字（可人工計算各候選分隔符在引號外的出現次數），涵蓋候選字元、引號干擾、每列一致性與並列優先序。
 /// </summary>
 public sealed class CsvDialectDetectorTests
 {
@@ -32,7 +31,7 @@ public sealed class CsvDialectDetectorTests
     [Fact]
     public void DetectDelimiter_QuotedNewlineKeepsLogicalLineTogether()
     {
-        // 第二列的摘要含換行：仍是一個邏輯列，tab 每列 2 個 → tab 勝出
+        // 第二列的摘要含換行時仍屬於同一個邏輯列，每列都有 2 個 tab，應選出 tab。
         var sample = "a\tb\tc\n1\t\"x\ny\"\t3";
 
         Assert.Equal('\t', CsvDialectDetector.DetectDelimiter(sample));
@@ -50,7 +49,7 @@ public sealed class CsvDialectDetectorTests
     [Fact]
     public void DetectDelimiter_InconsistentCounts_FallsBackToHeaderMax()
     {
-        // 逗號每列數量不一致（2,1）→ 一致性檢查失敗；fallback 取標頭列出現最多者（逗號 2）
+        // 逗號每列數量不一致（分別為 2 與 1），一致性檢查不通過，退回取標頭列出現次數最多的逗號（2 次）。
         var sample = "a,b,c\n1,2";
 
         Assert.Equal(',', CsvDialectDetector.DetectDelimiter(sample));

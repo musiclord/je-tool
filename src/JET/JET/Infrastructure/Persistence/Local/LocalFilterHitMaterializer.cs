@@ -6,9 +6,9 @@ using Microsoft.Extensions.Logging.Abstractions;
 namespace JET.Infrastructure;
 
 /// <summary>
-/// 結果過期後重算已存情境的本地引擎實作。命中與符合第幾組第幾條的寫法和儲存情境共用
-/// <see cref="FilterHitInsertSql"/>；本類只負責連線、交易與清除範圍。
-/// 全案重算在同交易替換全部結果；所選重算只替換指定情境，且不清除全案失效旗標。
+/// 結果過期後重算已存情境，這是本機資料庫的實作。命中與符合第幾組第幾條的寫法和儲存情境共用
+/// <see cref="FilterHitInsertSql"/>，這個類別只負責連線、交易與清除範圍。
+/// 全案重算在同一個交易裡替換全部結果。只重算所選情境時，只替換這些情境的結果，也不清除全案的過期標記。
 /// </summary>
 public sealed class LocalFilterHitMaterializer(ILocalProjectDatabase database, ILogger<LocalFilterHitMaterializer>? logger = null)
     : IFilterHitMaterializer

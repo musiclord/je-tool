@@ -2,7 +2,7 @@ namespace JET.Domain;
 
 /// <summary>
 /// 欄位值條件共用的幾個比較方式代號，以及判斷比較方式要帶哪一種比較值的規則。
-/// 各欄位種類能用哪些比較方式見 <see cref="FieldValueConditions.Operators"/>；代號比對區分大小寫。
+/// 各欄位種類能用哪些比較方式見 <see cref="FieldValueConditions.Operators"/>。代號比對時區分大小寫。
 /// </summary>
 public static class TypedFieldOperatorSets
 {
@@ -30,9 +30,9 @@ public static class TypedAmountBasisNames
 
 /// <summary>
 /// 欄位值條件比較值的正規化規則只寫在這裡。Domain 的檢查與 AuditCore 組 SQL 都用它，兩邊才不會各算各的。
-/// 文字：去掉頭尾空白、不分大小寫，和 SQL 那一側用的 UPPER(TRIM(...)) 相同；正規化後不能是空字串。
+/// 文字：去掉頭尾空白、不分大小寫，和 SQL 那一側用的 UPPER(TRIM(...)) 相同。正規化後不能是空字串。
 /// 日期：依案件的日期選項，用 GL 同一個 <see cref="DateNormalizer"/> 解析。
-/// 金額：用 <see cref="MoneyScaling"/> 以 invariant culture 解析成 decimal，再依案件的 MoneyScale 放大成整數；
+/// 金額：用 <see cref="MoneyScaling"/> 以 invariant culture 解析成 decimal，再依案件的 MoneyScale 放大成整數。
 /// GL 投影時攸關資料元素金額的轉換，用的是同一套解析。
 /// </summary>
 internal static class TypedFieldOperandRules
@@ -43,7 +43,7 @@ internal static class TypedFieldOperandRules
         return normalized.Length > 0;
     }
 
-    /// <summary>文字的比較鍵，規則在 <see cref="SourceText.ComparisonKey"/>；SQL 那一側用 UPPER(TRIM(...))，兩邊做法相同。</summary>
+    /// <summary>文字的比較鍵，規則寫在 <see cref="SourceText.ComparisonKey"/>。SQL 那一側用 UPPER(TRIM(...))，兩邊做法相同。</summary>
     internal static string TextComparisonKey(string normalized) => SourceText.ComparisonKey(normalized);
 
     internal static bool TryNormalizeDate(string? raw, out string isoDate) =>

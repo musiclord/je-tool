@@ -40,8 +40,8 @@ public sealed class ImportCalendarHandlersTests
             () => host.DispatchAsync("import.holiday", """{ "dates": ["2025/01/01"] }"""));
 
         Assert.Equal(JetErrorCodes.InvalidPayload, ex.Code);
-        // 畫面只送檔案，不送日期清單；
-        // 只有程式送錯資料才會走到，畫面顯示非預期錯誤那一句，送出的值不出現在訊息。
+        // 畫面只送檔案、不送日期清單，所以只有程式送錯資料才會走到這裡。
+        // 畫面顯示非預期錯誤的那一句，送出的值不會出現在訊息裡。
         Assert.Equal(JetPayloadRejection.UnexpectedErrorMessage, ex.Message);
         Assert.Equal("calendar_date_invalid", JetPayloadRejection.CheckOf(ex));
         Assert.DoesNotContain("2025/01/01", ex.Message);
@@ -85,13 +85,13 @@ public sealed class ImportCalendarHandlersTests
             ws.Cell(2, 1).Value = "Date_of_Holiday";               // 第 2 列標頭
             ws.Cell(2, 2).Value = "Holiday_Name";
             ws.Cell(2, 3).Value = "IS_Holiday";
-            ws.Cell(3, 1).Value = new DateTime(2024, 1, 1);        // 跨年度(2024)
+            ws.Cell(3, 1).Value = new DateTime(2024, 1, 1);        // 跨年度（2024）
             ws.Cell(3, 2).Value = "元旦";
             ws.Cell(3, 3).Value = "Y";
             ws.Cell(4, 1).Value = new DateTime(2025, 2, 28);
             ws.Cell(4, 2).Value = "228 紀念日";
             ws.Cell(4, 3).Value = "Y";
-            ws.Cell(5, 1).Value = new DateTime(2025, 3, 1);        // IS_Holiday=N → 略過
+            ws.Cell(5, 1).Value = new DateTime(2025, 3, 1);        // IS_Holiday 為 N 時略過
             ws.Cell(5, 2).Value = "非假日";
             ws.Cell(5, 3).Value = "N";
         });
@@ -109,7 +109,7 @@ public sealed class ImportCalendarHandlersTests
             var data = await host.DispatchAsync(
                 "import.holiday.fromFile", JsonSerializer.Serialize(new { filePath = path }));
 
-            // 2 筆 Y(跨 2024/2025);N 列略過。
+            // 共匯入 2 筆標記為 Y 的假日（跨 2024 與 2025 年），標記為 N 的列會略過。
             Assert.Equal(2, data.GetProperty("count").GetInt32());
         }
         finally
@@ -173,8 +173,8 @@ public sealed class ImportCalendarHandlersTests
         Assert.Equal(JetErrorCodes.UnsupportedFileType, ex.Code);
     }
 
-    // 行事曆範本的欄名固定在第 2 列，畫面不能改欄名列，所以空的工作表不寫
-    // 「從第 2 列起沒有內容，找不到欄名。請確認欄名所在的列。」；固定版面的匯入說工作表是空的。
+    // 行事曆範本的欄名固定在第 2 列，畫面不能改欄名列。所以遇到空的工作表時，訊息照固定版面的匯入說工作表是空的，
+    // 不會出現「從第 2 列起沒有內容，找不到欄名。請確認欄名所在的列。」這一句。
     [Fact]
     public async Task ImportHolidayFromFile_EmptySheet_SaysTheSheetIsEmptyWithoutAskingForAHeaderRow()
     {

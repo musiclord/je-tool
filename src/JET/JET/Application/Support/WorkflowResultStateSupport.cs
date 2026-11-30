@@ -38,14 +38,14 @@ internal static partial class WorkflowResultStateSupport
         "變更已儲存，但畫面上的結果狀態與報告清單沒有更新；重新開啟案件就會更新，不必重做變更。";
 
     /// <summary>
-    /// 變更已提交、但讀不回畫面要用的狀態：不能把已提交的變更報成失敗。結果狀態與報告清單回 null，
+    /// 變更已提交、但讀不回畫面要用的狀態時，不能把已提交的變更報成失敗。結果狀態與報告清單回 null，
     /// 前端保留畫面上的值並顯示提醒，重新開啟案件時全部重讀。
     /// </summary>
     internal static MutationState StateUnavailable(Invalidation invalidation) =>
         new(invalidation, null, null, MutationStateWarning);
 
     /// <summary>
-    /// 讀不回狀態時仍回報成功，所以不會留下失敗動作的錯誤紀錄；這裡在支援日誌補記讀取階段與錯誤類型，
+    /// 讀不回狀態時仍回報成功，所以不會留下失敗動作的錯誤紀錄。這裡在支援日誌補記讀取階段與錯誤類型，
     /// 不記訊息內容。phase 是 result_state 或 authorized_preparer_state。
     /// </summary>
     [LoggerMessage(EventName = "workflow_state.read_failed", Level = LogLevel.Warning,

@@ -5,7 +5,7 @@ using Microsoft.Data.Sqlite;
 namespace JET.Tests.Application;
 
 /// <summary>
-/// 量測試裡資料庫的工作量，結果只看資料與查詢，不受機器快慢影響。
+/// 計算測試中資料庫做了多少工作。結果只取決於資料與查詢，和機器快慢無關。
 /// 每條語句執行前，把那條連線的 SQLite 進度回呼換成這條語句所屬類別的計數器，每執行 16 個虛擬機指令加 1；
 /// 讀取器之後逐列讀資料的工作量也算在同一類，直到同一條連線執行下一條語句。
 /// <paramref name="classify"/> 依 SQL 文字回傳類別名稱；回傳 null 的語句不算進任何具名類別，只算進 <see cref="TotalSteps"/>。

@@ -17,7 +17,7 @@ internal static class WrittenCellText
             .ToArray()
         ?? [];
 
-    /// <summary>文字格寫進檔案的文字；不是文字格時回傳 null。共用字串的編號不在表裡時丟出例外，不當成空白。</summary>
+    /// <summary>文字格寫進檔案的文字；不是文字格時回傳 null。共用字串的編號不在表裡時丟出例外，不會把它當成空白。</summary>
     internal static string? Of(Cell cell, IReadOnlyList<string> sharedItems)
     {
         if (cell.DataType?.Value == CellValues.InlineString)

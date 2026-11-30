@@ -7,12 +7,12 @@ namespace JET.Tests.Infrastructure;
 
 /// <summary>
 /// 完整性測試每個科目顯示哪一個科目名稱。同一個科目編號在試算表或總帳有多列、各列名稱不同時，
-/// 先排除空白的名稱（NULL、空字串、只有空白字元），再取文字升冪排序的第一個；升冪照編碼由小到大比較。
-/// 全科目表與差異表先取試算表的名稱，試算表沒有名稱或科目只在總帳時取總帳的名稱；兩邊都沒有名稱時是 null。
+/// 先排除空白的名稱（NULL、空字串、只有空白字元），再取文字升冪排序的第一個，升冪是照編碼由小到大比較。
+/// 全科目表與差異表先取試算表的名稱，試算表沒有名稱或科目只在總帳時取總帳的名稱。兩邊都沒有名稱時是 null。
 /// 畫面上的科目配對清單與「配對檔未列的科目」也是這個名稱。
-/// 科目配對範本的名稱欄只看試算表的名稱，試算表沒有名稱或科目只在總帳時寫「Not in TB」，不寫總帳的名稱。
-/// 在畫面分類時存下的名稱和範本匯回時相同，只存試算表的名稱；已儲存的名稱有內容時保留。
-/// 底稿「自動化工具-科目配對資訊」寫已儲存的名稱，沒有名稱時寫「Not in TB」；資料預覽的科目配對沒有名稱時照全科目表的取法顯示。
+/// 科目配對範本的名稱欄只看試算表：試算表沒有名稱或科目只在總帳時一律寫「Not in TB」，總帳的名稱不會出現在範本上。
+/// 在畫面分類時存下的名稱和範本匯回時一樣，只存試算表的名稱。已儲存的名稱有內容時會保留。
+/// 底稿「自動化工具-科目配對資訊」寫已儲存的名稱，沒有名稱時寫「Not in TB」。資料預覽的科目配對沒有名稱時，照全科目表的取法顯示。
 ///
 /// 合成資料，預期值由下面的資料直接看出：
 ///
@@ -167,7 +167,7 @@ public sealed class CompletenessAccountNameTests
             rows.Where(row => row.NotInTb).Select(row => row.AccountNumber));
     }
 
-    /// <summary>畫面上的科目配對清單與「配對檔未列的科目」不是範本：試算表沒有名稱時照樣顯示總帳的名稱。</summary>
+    /// <summary>畫面上的科目配對清單與「配對檔未列的科目」和範本的取法不同，試算表沒有名稱時會顯示總帳的名稱。</summary>
     [Fact]
     public async Task AccountMappingLists_ShowTheTbNameThenTheGlName()
     {
@@ -208,7 +208,7 @@ public sealed class CompletenessAccountNameTests
     /// <summary>
     /// 使用者上傳的科目配對檔匯入後存下的名稱，照匯入的規則寫：範本上的「Not in TB」與空白都存成沒有名稱。
     /// 1101 存的「庫存現金」和試算表的「現金」不同，用來核對已儲存的名稱排在試算表的名稱前面。
-    /// 1105 存的是三個半形空白，同樣算沒有名稱。5102 只在總帳，使用者在範本自己填了名稱；
+    /// 1105 存的是三個半形空白，同樣算沒有名稱。5102 只在總帳，使用者在範本自己填了名稱。
     /// 9001 與 9002 只在科目配對檔出現，試算表與總帳都沒有這兩個科目。
     /// </summary>
     private const string UploadedMappingSql =
@@ -228,7 +228,7 @@ public sealed class CompletenessAccountNameTests
 
     /// <summary>
     /// 在畫面分類全部科目後，底稿寫的名稱和範本的名稱欄相同：畫面分類只存試算表的名稱。
-    /// 1102 與 1105 的試算表沒有名稱、總帳有名稱，底稿同樣寫「Not in TB」，不寫總帳的名稱。
+    /// 1102 與 1105 的試算表沒有名稱，總帳雖然有名稱，底稿一樣寫「Not in TB」。
     /// </summary>
     [Fact]
     public async Task AccountMappingSavedOnScreen_WritesTheTemplateNamesToTheWorkingPaper()
@@ -247,8 +247,8 @@ public sealed class CompletenessAccountNameTests
     }
 
     /// <summary>
-    /// 使用者上傳的檔案裡有名稱的科目，底稿照檔案寫這個名稱，只在總帳的 5102 也一樣；檔案沒有名稱的科目寫「Not in TB」。
-    /// 之後在畫面把這些科目改成別的分類，名稱照樣保留：1101 仍是檔案的「庫存現金」，不換成試算表的「現金」。
+    /// 使用者上傳的檔案裡有名稱的科目，底稿照檔案寫這個名稱，只在總帳的 5102 也一樣。檔案沒有名稱的科目寫「Not in TB」。
+    /// 之後在畫面把這些科目改成別的分類，名稱照樣保留，例如 1101 仍是檔案的「庫存現金」，不會換成試算表的「現金」。
     /// </summary>
     [Fact]
     public async Task NamesFromTheUploadedFile_AreKept_AlsoForGlOnlyAccountsAndAfterReclassifyingOnScreen()
@@ -281,9 +281,9 @@ public sealed class CompletenessAccountNameTests
     }
 
     /// <summary>
-    /// 資料預覽的科目配對：已儲存的名稱有內容時顯示它，1101 顯示檔案的「庫存現金」，不顯示試算表的「現金」；
-    /// 沒有名稱時照全科目表的取法，先取試算表的名稱，再取總帳的名稱，
-    /// 所以 1102、1105 與 5101 顯示總帳的名稱。1103 在試算表與總帳都沒有名稱，9002 只在科目配對檔出現，兩個沒有名稱可以顯示。
+    /// 資料預覽的科目配對在已儲存的名稱有內容時顯示這個名稱，所以 1101 顯示檔案的「庫存現金」，而不是試算表的「現金」。
+    /// 沒有已儲存的名稱時照全科目表的取法，先取試算表的名稱，再取總帳的名稱，
+    /// 所以 1102、1105 與 5101 顯示總帳的名稱。1103 在試算表與總帳都沒有名稱，9002 只在科目配對檔出現，這兩個科目都沒有名稱可以顯示。
     /// </summary>
     [Fact]
     public async Task DataPreview_SavedAccountMappingWithoutAName_ShowsTheTbNameThenTheGlName()
@@ -310,10 +310,10 @@ public sealed class CompletenessAccountNameTests
     }
 
     /// <summary>
-    /// 資料預覽的科目配對超過一頁時逐頁讀到底：總筆數正確，各頁接起來照科目編號排列，不重複也不遺漏，
-    /// 每個科目的名稱都是已儲存的名稱，沒有存名稱時先取試算表的名稱，再取總帳的名稱。
-    /// 兩千個科目照編號輪流安排：偶數有已儲存的名稱；每三個一輪，試算表依序是有名稱、名稱空白、沒有這個科目；
-    /// 每五個一輪，總帳依序是沒有這個科目、名稱是 NULL、其餘三個有名稱。
+    /// 資料預覽的科目配對超過一頁時，逐頁讀到底。總筆數要正確，各頁接起來照科目編號排列，不重複也不遺漏。
+    /// 每個科目的名稱是已儲存的名稱，沒有存名稱時先取試算表的名稱，再取總帳的名稱。
+    /// 兩千個科目照編號輪流安排資料。編號是偶數的科目有已儲存的名稱。試算表每三個一輪，依序是有名稱、名稱空白、沒有這個科目。
+    /// 總帳每五個一輪，依序是沒有這個科目、名稱是 NULL，其餘三個有名稱。
     /// </summary>
     [Fact]
     public async Task DataPreview_SavedAccountMappingAcrossPages_ReadsEveryAccountOnceInOrderWithItsName()
@@ -367,7 +367,7 @@ public sealed class CompletenessAccountNameTests
             pages.SelectMany(page => page.Rows).Select(row => (row[0], row[1])));
     }
 
-    /// <summary>一個名稱是另一個名稱的開頭時，短的排前面；兩列誰先匯入都不影響。</summary>
+    /// <summary>一個名稱是另一個名稱的開頭時，短的排前面，和兩列誰先匯入無關。</summary>
     [Theory]
     [InlineData("現金", "現金及約當現金")]
     [InlineData("現金及約當現金", "現金")]

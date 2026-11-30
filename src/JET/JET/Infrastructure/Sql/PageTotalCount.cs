@@ -5,14 +5,14 @@ using JET.Domain;
 
 namespace JET.Infrastructure;
 
-/// <summary>以同一份查詢母體計算總列數；保留搜尋條件，不包含游標及每頁上限。請求沒有要求總數（第一頁以外）時回 null。</summary>
+/// <summary>用分頁查詢的同一段 SQL 計算總列數，保留搜尋條件，拿掉游標條件與每頁上限。請求沒有要求總數（第一頁以外）時回傳 null。</summary>
 internal static class PageTotalCount
 {
     public static Task<long?> ReadKeysetAsync(DbCommand pageCommand, PageRequest request,
         KeysetPagePlan paging, ISqlDialect dialect, CancellationToken cancellationToken, string cte = "")
     {
         if (!request.IncludeTotalCount) return Task.FromResult<long?>(null);
-        // 僅移除本程式產生的固定分頁尾段，不解析任意 SQL。
+        // 只移除本程式產生的固定分頁尾段，不解析任意 SQL。
         var suffix = paging.Predicate + " " + paging.OrderBy + " " + dialect.LimitClause("@pageSize");
         var sql = pageCommand.CommandText.TrimEnd(';');
         if (!sql.StartsWith(cte, StringComparison.Ordinal) || !sql.EndsWith(suffix, StringComparison.Ordinal))

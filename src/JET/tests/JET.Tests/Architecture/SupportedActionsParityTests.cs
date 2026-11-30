@@ -6,13 +6,13 @@ using Xunit;
 namespace JET.Tests.Architecture;
 
 /// <summary>
-/// 前後端 action 清單的漂移守衛：前端 <c>jet-api.js</c> 的
+/// 檢查前後端 action 清單是否一致：前端 <c>jet-api.js</c> 的
 /// <c>SUPPORTED_ACTIONS</c> 必須涵蓋後端 dispatcher 的 <c>RegisteredActions</c>。
 /// action 改名或新增只改一邊時，前端會拿到 unknown action 的 bridge_error；
 /// 這個測試比對兩邊的清單，讓不一致在測試時就失敗。
-/// 後端以 enableDevTools:true 組裝（dev.* 只在 Debug 註冊；前端清單含 dev.*，由 system.ping 的
-/// devToolsEnabled 在 Release 隱藏面板，而非從清單移除）。五個 demo facade method 同樣靜態保留，
-/// 但 Release composition 不註冊其 handler；Release 的前端單邊差異必須精確等於這五項。
+/// 後端以 enableDevTools:true 組裝。dev.* 只在 Debug 註冊，但前端清單仍包含 dev.*，Release 由 system.ping 的
+/// devToolsEnabled 把面板藏起來，不從清單移除。五個 demo facade method 也同樣留在前端清單，
+/// 但 Release 組裝時不註冊它們的 handler，所以 Release 只出現在前端清單的 action 必須剛好是這五項。
 /// </summary>
 public sealed class SupportedActionsParityTests
 {
@@ -106,7 +106,7 @@ public sealed class SupportedActionsParityTests
             .ToList();
     }
 
-    /// <summary>從測試程式所在的資料夾往上找 `JET.slnx`，回傳方案檔所在的資料夾。</summary>
+    /// <summary>從測試程式所在的資料夾往上找 <c>JET.slnx</c>，回傳方案檔所在的資料夾。</summary>
     private static string SolutionRoot()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);

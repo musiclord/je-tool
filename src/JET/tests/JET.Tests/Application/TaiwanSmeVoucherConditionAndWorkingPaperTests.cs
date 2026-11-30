@@ -8,13 +8,13 @@ using static JET.Tests.Application.TaiwanSmeScenarioSupport;
 namespace JET.Tests.Application;
 
 /// <summary>
-/// 傳票層條件（任一、全部、不存在；借方、貸方或整張）、巢狀括號混用「且」「或」、同一傳票佐證、
-/// 多組以「或」相連，以及同時儲存多個情境後匯出工作底稿。資料是一組七月份的費用與零用金傳票。
+/// 測試傳票層條件（任一、全部、不存在，以及借方、貸方或整張）、巢狀括號混用「且」「或」、同一傳票佐證、
+/// 多組以「或」相連，以及同時儲存多個情境後匯出工作底稿。資料是一組七月份的費用與零用金傳票，
 /// 預期值依規則手算。
 /// </summary>
 public sealed class TaiwanSmeVoucherConditionAndWorkingPaperTests
 {
-    // N1 租金；N2 調整租金；N3 調整加修繕；N4 零用金；另有一筆沒有傳票號碼的「調整」借方分錄 X1。
+    // N1 是租金，N2 是調整租金，N3 是調整加修繕，N4 是零用金，另有一筆沒有傳票號碼、摘要為「調整」的借方分錄 X1。
     private static Task<string> SetupAsync(HandlerTestHost host, string provider) =>
         InlineWorkbookProject.SetupAsync(host, b => b
             .WithColumns("傳票號碼", "傳票項次", "傳票日期", "科目代號", "科目名稱", "摘要", "建立人員", "金額", "借方旗標")
@@ -41,7 +41,7 @@ public sealed class TaiwanSmeVoucherConditionAndWorkingPaperTests
     private static JsonObject NoAdjustingLine() => OneRule("整張傳票沒有調整字樣",
         """{"type":"voucher","quantifier":"none","conditions":[{"type":"fieldValue","field":"description","operator":"contains","values":["調整"]}]}""");
 
-    // 租金科目，且（摘要含調整 或 金額至少 3,000）；括號內的「或」先算。
+    // 租金科目，且（摘要含調整 或 金額至少 3,000），括號內的「或」先算。
     private static JsonObject NestedRentAdjustment() => Scenario("租金且調整或大額", """
         [{"join":"AND","matchScope":"row","conditions":[
           {"type":"fieldValue","field":"accountNumber","operator":"equals","value":"6112"},
@@ -81,25 +81,25 @@ public sealed class TaiwanSmeVoucherConditionAndWorkingPaperTests
         var everyLineRent = OneRule("每一列摘要都含租金",
             """{"type":"voucher","quantifier":"all","conditions":[{"type":"fieldValue","field":"description","operator":"contains","values":["租金"]}]}""");
 
-        // 括號版命中 N2 第 1 列、N3 第 1 列與 X1；具名傳票只有 N2、N3 兩張，空白號碼不算一張。
+        // 加括號的版本命中 N2 第 1 列、N3 第 1 列與 X1。具名傳票只有 N2、N3 兩張，空白號碼不算一張傳票。
         Assert.Equal((3L, 2L), await PreviewAsync(host, NestedRentAdjustment()));
         var hits = await CommitAndReadHitsAsync(host, AllDebitsAreExpenses(), NoAdjustingLine(), NestedRentAdjustment(),
             flatLeftFold, creditBankLarge, sameVoucher, orGroups, everyLineRent);
-        // 借方全部是 6112 或 6125：N1、N2、N3 成立，列出整張；N4 借方是現金；X1 沒有號碼，不屬於任何傳票。
+        // 借方全部是 6112 或 6125：N1、N2、N3 成立，列出整張傳票。N4 的借方是現金，所以不成立。X1 沒有號碼，不屬於任何傳票。
         Assert.Equal(Keys("N1:1,2;N2:1,2;N3:1,2,3"), hits[0]);
         // 整張傳票沒有任何一列摘要含「調整」：N1、N4。
         Assert.Equal(Keys("N1:1,2;N4:1,2"), hits[1]);
-        // 6112 且（調整 或 >= 3,000）：N2 第 1 列、N3 第 1 列、X1；N1 第 1 列兩者皆非。
+        // 6112 且（調整 或 >= 3,000）：命中 N2 第 1 列、N3 第 1 列與 X1。N1 第 1 列沒有調整，金額也不到 3,000。
         Assert.Equal(Keys("N2:1;N3:1;-:X1"), hits[2]);
         // 不加括號時由左到右：(6112 且 調整) 或 >= 3,000，多出 N3 第 3 列的 3,500 貸方。
         Assert.Equal(Keys("N2:1;N3:1,3;-:X1"), hits[3]);
         // 貸方至少一列「1102 且 >= 3,000」（同一列）：只有 N3 的 3,500，列出 N3 整張。
         Assert.Equal(Keys("N3:1,2,3"), hits[4]);
-        // 同一傳票：第一條決定命中列（借方 6112），第二條佐證同張要有 6125；只有 N3 第 1 列。
+        // 同一傳票佐證：第一條決定命中列（借方 6112），第二條要求同一張傳票有 6125，所以只有 N3 第 1 列命中。
         Assert.Equal(Keys("N3:1"), hits[5]);
         // 第一組「摘要含零用金」或第二組「科目 6125」：N4 兩列與 N3 第 2 列。
         Assert.Equal(Keys("N3:2;N4:1,2"), hits[6]);
-        // 整張每一列都含「租金」：N1（七月租金）、N2（調整租金）；N3 有「修繕」「付款」。
+        // 整張每一列都含「租金」的是 N1（七月租金）與 N2（調整租金）。N3 有「修繕」「付款」，所以不成立。
         Assert.Equal(Keys("N1:1,2;N2:1,2"), hits[7]);
     }
 
@@ -144,7 +144,7 @@ public sealed class TaiwanSmeVoucherConditionAndWorkingPaperTests
                 row => row.Cell(2).IsEmpty() ? BlankVoucherNumber : row.Cell(2).GetString(),
                 row => (Total: row.Cell(5).GetDouble(),
                     Tags: string.Concat(tagColumns.Select(column => row.Cell(column).IsEmpty() ? "-" : "Y"))));
-        // 每張傳票標記符合的情境，傳票總金額是借方合計；空白號碼列的金額是該筆借方金額。
+        // 每張傳票標記它符合的情境，傳票總金額是借方合計。空白號碼那一列的金額是那筆分錄的借方金額。
         Assert.Equal(5, rows.Count);
         Assert.Equal((1000D, "YY-"), rows["N1"]);
         Assert.Equal((2000D, "Y-Y"), rows["N2"]);

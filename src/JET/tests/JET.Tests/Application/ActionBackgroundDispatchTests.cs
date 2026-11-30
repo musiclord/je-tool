@@ -14,7 +14,7 @@ public sealed class ActionBackgroundDispatchTests
     [Fact]
     public async Task SynchronousLongOperation_ReturnsToCallerSoCancelCanReleaseGateAfterCheckpoint()
     {
-        // 驗 SQLite 的記錄檔併回：取消後照樣併回一次，之後閘也放開。
+        // 檢查 SQLite 記錄檔的併回：取消後仍照樣併回一次，之後閘也會放開。
         var registry = new RequestCancellationRegistry();
         using var request = registry.Begin("sync-request");
         var handler = new SynchronousBlockingHandler();
@@ -74,7 +74,7 @@ public sealed class ActionBackgroundDispatchTests
     [MemberData(nameof(DatabaseActions))]
     public async Task CancellableAndDatabaseActions_MoveSynchronousHandlerAndCheckpointOffCallerThread(string action)
     {
-        // 驗 SQLite 的記錄檔併回也不在呼叫端執行緒。
+        // 檢查 SQLite 記錄檔的併回同樣不在呼叫端的執行緒上執行。
         var probe = new ProbeHandler(action);
         var checkpoint = new CheckpointProbe();
         var session = new ProjectSession();

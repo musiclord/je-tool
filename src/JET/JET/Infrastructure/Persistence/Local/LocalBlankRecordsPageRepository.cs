@@ -94,7 +94,7 @@ public sealed class LocalBlankRecordsPageRepository(ILocalProjectDatabase databa
     /// 「核准日不在期間」這一頁裡沒有核准日的列，補上來源那一格的原文：讀不成日期的核准日在 GL 也是空的，
     /// 只看 GL 分不出是讀不成還是空白。只查這一頁的分錄，分頁、總筆數與排序都不變；
     /// 傳票核准日沒有配對來源欄時（沒有配對或與總帳日期相同），沒有原文可查，照原樣回傳。
-    /// 原文去掉前後空白後是空的，就是空白，不帶原文。
+    /// 原文去掉前後空白後沒有內容時，這一格算空白，不帶回原文。
     /// </summary>
     private static async Task<PageResult<BlankRecordRow>> WithApprovalDateRawValuesAsync(
         System.Data.Common.DbConnection connection,

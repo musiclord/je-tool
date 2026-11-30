@@ -6,7 +6,7 @@ namespace JET.Infrastructure;
 
 /// <summary>
 /// 處理紀錄的檔案：每個案件 GL 與 TB 各一份，放在案件資料夾，檔名是「案件名稱_GL處理紀錄.txt」與「案件名稱_TB處理紀錄.txt」。
-/// 和舊版的歷程紀錄一樣用 UTF-8 加 BOM、Windows 換行，記事本與 Excel 都能直接開；檔案只往後加，不改寫已經寫下的內容。
+/// 和舊版的歷程紀錄一樣使用 UTF-8 加 BOM 與 Windows 換行，一般的純文字編輯工具與 Excel 都能直接開啟。檔案只會往後附加，不會改寫已經寫下的內容。
 /// </summary>
 internal static class ProcessingLogFile
 {
@@ -19,7 +19,7 @@ internal static class ProcessingLogFile
     private static readonly UTF8Encoding Utf8WithoutBom = new(encoderShouldEmitUTF8Identifier: false);
     private static readonly byte[] Bom = [0xEF, 0xBB, 0xBF];
 
-    // 另一個程式短暫開著檔案（例如防毒軟體掃描）時稍候重試；總共等不到半秒就當成這次寫不進去。
+    // 其他程式短暫占用檔案時稍候再試，重試的等待加起來不到半秒，之後仍寫不進去就當成這次寫入失敗。
     private static readonly int[] RetryDelaysMilliseconds = [20, 80, 240];
 
     internal static string FileName(string projectId, ProcessingLogTarget target) =>

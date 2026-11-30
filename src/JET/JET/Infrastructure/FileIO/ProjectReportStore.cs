@@ -10,8 +10,8 @@ namespace JET.Infrastructure;
 
 /// <summary>
 /// 案件內報告檔的儲存：把內容寫成同目錄暫存檔、完整後改名，再在 <c>reports.json</c> 記下
-/// JET 寫了什麼。它不核對檔案內容，不擋載入；使用者在 JET 之外改了檔案，<see cref="ListAsync"/> 只在
-/// <see cref="Report.FileState"/> 回報。
+/// JET 寫了什麼。它不核對檔案內容，也不阻擋案件載入。使用者在 JET 之外改了檔案時，<see cref="ListAsync"/> 只在
+/// <see cref="Report.FileState"/> 回報狀態。
 ///
 /// JET 預設使用者可信，所以這裡不核對檔案內容，也不在載入案件時拒絕。reports.json 讀不出來時改名保留，以空的清單繼續。
 /// 工作底稿每次匯出寫新版本檔，其餘報告覆蓋同名檔。
@@ -438,7 +438,7 @@ public sealed class ProjectReportStore : IReportStore, IReportPublishingStore
     }
 
     /// <summary>
-    /// 任何讀寫前先把上一次沒清掉的暫存檔刪掉。清不掉也不擋人；下次再試。
+    /// 任何讀寫前先刪掉上一次沒清掉的暫存檔。刪不掉時不影響這次的作業，下次再試。
     /// </summary>
     private static void PrepareProjectDirectory(ProjectPaths paths)
     {
@@ -455,7 +455,7 @@ public sealed class ProjectReportStore : IReportStore, IReportPublishingStore
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            // 暫存檔清不掉不是使用者的問題，也不影響這次要做的事。
+            // 暫存檔清不掉時使用者不需要處理，也不影響這次要做的事。
         }
     }
 
@@ -661,7 +661,7 @@ public sealed class ProjectReportStore : IReportStore, IReportPublishingStore
         }
         catch (JsonException)
         {
-            // 清單壞了不擋人：改名保留給支援人員看，以空清單繼續；檔案都還在，重新匯出就會回來。
+            // 清單損壞時不阻擋作業。原檔改名保留，方便事後查原因，再以空的清單繼續。報告檔本身都還在，重新匯出後清單就會再記下它們。
             var quarantineName = $"reports.unreadable-{_timeProvider.GetUtcNow():yyyyMMdd-HHmmss}.json";
             try
             {

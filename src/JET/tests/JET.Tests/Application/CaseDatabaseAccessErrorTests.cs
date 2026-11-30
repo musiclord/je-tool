@@ -13,7 +13,7 @@ using Xunit;
 namespace JET.Tests.Application;
 
 /// <summary>
-/// 唯讀、防毒軟體這類程式占用檔案與磁碟已滿時，重試也不會成功，畫面不能只寫「發生非預期的錯誤」。
+/// 遇到檔案唯讀、其他程式占用檔案或磁碟已滿時，重試也不會成功，畫面不能只寫「發生非預期的錯誤」。
 /// 這裡用合成資料在真正的檔案上重現這幾種情形，核對使用者看到的原因與下一步，以及案件資料保持原狀、排除後可以繼續。
 /// </summary>
 public sealed class CaseDatabaseAccessErrorTests
@@ -74,7 +74,7 @@ public sealed class CaseDatabaseAccessErrorTests
         // 從唯讀的位置複製回來的案件資料夾，裡面每個檔案都是唯讀。
         var caseDirectory = Path.Combine(projects, name);
         var files = Directory.GetFiles(caseDirectory, "*", SearchOption.AllDirectories);
-        // 支援紀錄是 JET 自己的操作紀錄，照常追加，不列入比對。案件設定檔平常就由 JET 設成唯讀，開案時照常寫回最近開啟時間，
+        // 支援紀錄是 JET 自己的操作紀錄，開案後會照常追加，所以不列入比對。案件設定檔平常就由 JET 設成唯讀，開案時照常寫回最近開啟時間，
         // 所以另外比對最近開啟時間以外的內容。
         var projectJson = Path.Combine(caseDirectory, JetProjectFolder.ProjectJsonFileName);
         var before = files
@@ -89,7 +89,7 @@ public sealed class CaseDatabaseAccessErrorTests
 
         try
         {
-            // SQLite 遇到唯讀的資料庫檔仍然可以讀，所以照樣開得了案；第一次寫入資料庫時才擋下並說明原因。
+            // SQLite 遇到唯讀的資料庫檔仍然可以讀，所以案件照樣開得起來，要等第一次寫入資料庫時才擋下並說明原因。
             await host.DispatchAsync("project.load", LoadPayload(name));
             var rejected = await Assert.ThrowsAsync<JetActionException>(() => ImportAsync(host, next));
             Assert.Equal(JetErrorCodes.DatabaseReadOnly, rejected.Code);
@@ -127,7 +127,7 @@ public sealed class CaseDatabaseAccessErrorTests
         await ImportAsync(host, gl);
         await host.DispatchAsync("project.releaseLock");
 
-        // 防毒軟體或備份程式獨占資料庫檔時，其他程式都打不開它。
+        // 用 FileShare.None 開著資料庫檔，模擬另一個程式獨占這個檔案，這時別的程式都打不開它。
         var databasePath = DatabasePath(projects, name, provider);
         using (new FileStream(databasePath, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
         {
@@ -225,7 +225,7 @@ public sealed class CaseDatabaseAccessErrorTests
         Path.GetRelativePath(caseDirectory, path)
             .StartsWith(SupportCaseHistoryStore.DirectoryName + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>案件設定檔裡最近開啟時間以外的內容，包括抽樣種子；開案時寫回最近開啟時間是正常的。</summary>
+    /// <summary>取出案件設定檔裡最近開啟時間以外的內容，包括抽樣種子。開案時寫回最近開啟時間是正常的，所以把它排除。</summary>
     private static string SettingsOtherThanLastOpened(string projectJson)
     {
         var settings = JsonNode.Parse(Encoding.UTF8.GetString(ReadShared(projectJson)).TrimStart('\uFEFF'))!.AsObject();
@@ -296,7 +296,7 @@ public sealed class CaseDatabaseAccessErrorTests
             }.ToString());
         await connection.OpenAsync();
         await using var command = connection.CreateCommand();
-        // 表名都是上面固定的幾個，不來自外部輸入。
+        // 表名只會是這個測試寫死的幾個名稱，沒有外部輸入，所以可以直接組進 SQL。
         command.CommandText = $"SELECT COUNT(*) FROM {table};";
         return Convert.ToInt64(await command.ExecuteScalarAsync(), CultureInfo.InvariantCulture);
     }

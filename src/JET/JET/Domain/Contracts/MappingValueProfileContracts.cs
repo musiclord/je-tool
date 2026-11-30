@@ -1,11 +1,11 @@
 namespace JET.Domain;
 
-/// <summary>來源欄位非空值的一筆有界頻率摘要。</summary>
+/// <summary>來源欄位裡一個非空值與它出現的次數。整份摘要只會列出有限筆數的值。</summary>
 public sealed record MappingValueProfileValue(string Value, long Count);
 
 /// <summary>
-/// GL 匯入暫存表裡一個來源欄的值統計，只帶有限筆數的值。BlankCount 包含缺欄、null，以及去掉頭尾空白後是空字串的值；
-/// DistinctCount 依去掉頭尾空白、不分大小寫後的值分組，用 <see cref="MappingCodeIdentity"/>（.NET 的 OrdinalIgnoreCase）。
+/// GL 匯入暫存表裡一個來源欄的值統計，只帶有限筆數的值。BlankCount 包含缺欄、null，以及去掉頭尾空白後是空字串的值。
+/// DistinctCount 依去掉頭尾空白後不分大小寫的值分組，比較方式用 <see cref="MappingCodeIdentity"/>，也就是 .NET 的 OrdinalIgnoreCase。
 /// </summary>
 public sealed record MappingValueProfile(
     string SourceColumn,
@@ -21,7 +21,7 @@ public sealed record MappingValueProfile(
 public interface IMappingValueProfileRepository
 {
     /// <param name="fillDown">
-    /// 這個來源欄勾了往下填補時為 true：先在每份來源內依列序把空白補成上一列的值再計數，和確認配對時的填補同一規則，
+    /// 這個來源欄勾了往下填補時為 true。計數前先在每份來源內依列序把空白補成上一列的值，規則和確認配對時的填補相同，
     /// 每份來源開頭的空白仍算空白。
     /// </param>
     Task<MappingValueProfile> GetAsync(
@@ -33,7 +33,8 @@ public interface IMappingValueProfileRepository
         CancellationToken cancellationToken);
 
     /// <summary>
-    /// 明確要求時核對完整來源；回傳原請求中查無的值。往下填補只複製來源裡已有的值，非空白的值存不存在不受它影響，所以這裡照原樣核對。
+    /// 明確要求時才核對完整的來源，回傳請求的值裡在來源查不到的那些。往下填補只會複製來源裡已有的值，
+    /// 不影響非空白的值存不存在，所以這裡照原樣核對。
     /// </summary>
     Task<IReadOnlyList<string>> FindMissingValuesAsync(
         string projectId,
@@ -56,6 +57,6 @@ public interface IMappingValueProfileRepository
 }
 
 /// <summary>
-/// 值概況與來源值核對一起算出的結果。<c>MissingValues</c> 是要核對的值裡在來源找不到的，依請求的順序。
+/// 值概況與來源值核對一起算出的結果。<c>MissingValues</c> 是要核對的值裡在來源找不到的那些，順序和請求相同。
 /// </summary>
 public sealed record CheckedMappingValueProfile(MappingValueProfile Profile, IReadOnlyList<string> MissingValues);

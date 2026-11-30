@@ -8,8 +8,8 @@ using JET.Tests.Infrastructure;
 namespace JET.Tests.Application;
 
 /// <summary>
-/// 兩種診斷匯出在案件載入失敗時仍可使用，
-/// 目的地只能是合法 projectId 的既有非連結目錄，不以 project.json 能否解析為前提。
+/// 案件載入失敗時，兩種診斷匯出仍然可以使用。
+/// 匯出的目的地必須是合法 projectId 對應、已經存在而且不是連結的目錄，project.json 能不能解析則不影響匯出。
 /// </summary>
 public sealed class SupportLogUnavailableProjectTests
 {

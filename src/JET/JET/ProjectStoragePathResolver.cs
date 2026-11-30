@@ -2,7 +2,7 @@ namespace JET;
 
 internal sealed record ProjectStorageConfiguration(string ProjectsRootPath);
 
-/// <summary>案件位置根目錄的單一解析點；不使用 process working directory。</summary>
+/// <summary>案件根目錄只在這裡解析，不使用程序的工作目錄。</summary>
 internal static class ProjectStoragePathResolver
 {
     internal const string ProjectsRootEnvironmentVariable = "JET_PROJECTS_ROOT";

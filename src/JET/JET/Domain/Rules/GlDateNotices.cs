@@ -10,14 +10,14 @@ public enum GlDateIssueKind
     UnusualYear,
 
     /// <summary>
-    /// 讀得成日期、年份也在 1900 到 2100 年之內，但早於 1900-03-01，底稿把這個日期寫成文字，不寫成日期儲存格。
-    /// 日期照來源資料保留；年份早於 1900 的日期已經列為年份不尋常，不再列這一種。
+    /// 讀得成日期，年份也在 1900 到 2100 年之間，但早於 1900-03-01。底稿會把這種日期寫成文字儲存格。
+    /// 日期照來源資料保留。年份早於 1900 的日期已經列為年份不尋常，所以不會再列成這一種。
     /// </summary>
     TextInWorkingPaper
 }
 
 /// <summary>
-/// 一列裡一個日期欄位的情形。<paramref name="Field"/> 是配對鍵 <c>glDate</c>、<c>approvalDate</c>，或攸關資料元素的欄位代號；
+/// 一列裡一個日期欄位的情形。<paramref name="Field"/> 是配對鍵 <c>glDate</c>、<c>approvalDate</c>，或攸關資料元素的欄位代號。
 /// <paramref name="IsoDate"/> 只在讀得成日期時有值。
 /// </summary>
 public sealed record GlDateIssue(
@@ -29,8 +29,8 @@ public sealed record GlDateIssue(
     string? IsoDate);
 
 /// <summary>
-/// 確認 GL 配對後給畫面的日期提醒，一個欄位的一種情形一則。<paramref name="Kind"/> 是 <c>unrecognized</c>、<c>unusualYear</c>
-/// 或 <c>textInWorkingPaper</c>（早於 1900-03-01、底稿寫成文字的日期）；
+/// 確認 GL 配對後給畫面的日期提醒，每個欄位的每一種情形各一則。<paramref name="Kind"/> 是 <c>unrecognized</c>、<c>unusualYear</c>
+/// 或 <c>textInWorkingPaper</c>（早於 1900-03-01、底稿寫成文字的日期）。
 /// <paramref name="Handling"/> 說明 JET 怎麼處理：<c>excluded</c> 是整列列入 GL(未納入測試)，<c>notUsed</c> 是這一格當成沒有日期，
 /// <c>kept</c> 是日期照來源資料保留。值與列號只列一部分，筆數是全部。
 /// </summary>
@@ -45,7 +45,7 @@ public sealed record GlDateNotice(
     long OmittedValueRowCount);
 
 /// <summary>
-/// 提醒裡的一個值。<paramref name="MarkStart"/> 與 <paramref name="MarkLength"/> 是要標出的那一段在 <paramref name="Value"/> 裡的位置；
+/// 提醒裡的一個值。<paramref name="MarkStart"/> 與 <paramref name="MarkLength"/> 是要標出的那一段在 <paramref name="Value"/> 裡的位置。
 /// <paramref name="Problem"/> 只有無法辨識的日期才有，是 <c>number</c>、<c>noSuchDate</c>、<c>ambiguousOrder</c>、<c>yearTooLong</c>、
 /// <c>yearTooShort</c>、<c>looseYearOutOfRange</c> 或 <c>notDate</c>。
 /// </summary>
@@ -61,7 +61,7 @@ public sealed record GlDateNoticeValue(
 public sealed record GlDateNoticeRow(string? Source, int Row);
 
 /// <summary>
-/// 確認配對時逐列收集日期的情形，只保留有界的值與列號，筆數照全部計算。
+/// 確認配對時逐列收集日期的情形，值與列號只保留有限的數量，筆數則照全部計算。
 /// <paramref name="dateOptions"/> 是讀日期時用的案件設定，判斷無法辨識的原因時用同一份，原因才會和讀日期的結果一致。
 /// </summary>
 internal sealed class GlDateNoticeCollector(DateParseOptions dateOptions)
@@ -72,8 +72,8 @@ internal sealed class GlDateNoticeCollector(DateParseOptions dateOptions)
     internal const int MaxDisplayedValueLength = 50;
 
     /// <summary>
-    /// 原文顯示出來的長度：超過 <see cref="MaxDisplayedValueLength"/> 個字時只留開頭，不把一個字拆成半個，
-    /// 截斷處是代理字組的前半時少取一格。日期提醒與「核准日不在期間」明細的原文用同一個長度。
+    /// 原文顯示出來的長度：超過 <see cref="MaxDisplayedValueLength"/> 個字時只留開頭。截斷處如果是代理字組的前半，
+    /// 就少取一格，免得把一個字拆成兩半。日期提醒與「核准日不在期間」明細的原文用同一個長度。
     /// </summary>
     internal static int DisplayedLength(string text) =>
         text.Length <= MaxDisplayedValueLength
@@ -91,7 +91,7 @@ internal sealed class GlDateNoticeCollector(DateParseOptions dateOptions)
 
     private readonly Dictionary<(string Field, GlDateIssueKind Kind), Group> _groups = [];
 
-    /// <summary>無法辨識的總帳日期有幾列；這些列都列入 GL(未納入測試)。</summary>
+    /// <summary>無法辨識的總帳日期有幾列。這些列都列入 GL(未納入測試)。</summary>
     internal long UnrecognizedGlDateCount { get; private set; }
 
     internal void Observe(GlDateIssue issue, int sourceRowNumber, string? sourceLabel)
@@ -129,7 +129,7 @@ internal sealed class GlDateNoticeCollector(DateParseOptions dateOptions)
         }
     }
 
-    /// <summary>順序是總帳日期、傳票核准日，再依攸關資料元素第一次出現的先後；同一個欄位先列無法辨識的日期。</summary>
+    /// <summary>順序是總帳日期、傳票核准日，再依攸關資料元素第一次出現的先後。同一個欄位先列無法辨識的日期。</summary>
     internal IReadOnlyList<GlDateNotice> Notices() => _groups.Values
         .OrderBy(static group => group.First.Field switch
         {

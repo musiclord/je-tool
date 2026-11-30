@@ -5,7 +5,7 @@ using JET.Domain;
 
 namespace JET.Infrastructure;
 
-/// <summary>唯讀 BIFF .xls，不啟動 Excel、不執行巨集、不建立全量 DataSet。</summary>
+/// <summary>以唯讀方式讀取 BIFF 格式的 .xls。不啟動 Excel、不執行巨集，也不把整份檔案讀成 DataSet。</summary>
 public sealed class BinaryExcelTableReader : ITabularFileReader
 {
     public bool Supports(string filePath) => Path.GetExtension(filePath).Equals(".xls", StringComparison.OrdinalIgnoreCase);

@@ -31,7 +31,7 @@ internal static class FilterScenarioRuleMessages
 /// <summary>開案時檢查已儲存篩選情境能否改用目前規則的四種結果。</summary>
 internal enum FilterScenarioUpgradeStatus
 {
-    /// <summary>沒有情境，或每個情境都已是目前規則版本、母體為查核期間，而且用目前規則檢查合格。</summary>
+    /// <summary>沒有情境，或每個情境都已是目前規則版本、篩選範圍為查核期間，而且用目前規則檢查合格。</summary>
     Current,
 
     /// <summary>全部情境都能改用目前規則；<see cref="FilterScenarioUpgradeResult.Scenarios"/> 是改版後的整批。</summary>
@@ -70,7 +70,7 @@ internal sealed record FilterScenarioReviewItem(
     internal bool HasProblem => Messages.Count > 0;
 }
 
-/// <summary>一次只存、刪或重新檢查一個情境時，其他情境怎麼處理。</summary>
+/// <summary>存、刪或重新檢查情境時，沒有正在編輯的其他情境怎麼處理。</summary>
 internal enum FilterScenarioWriteMode
 {
     /// <summary>儲存或移除：正在編輯的那一個由呼叫端蓋好版本，其他情境的名稱、動機與定義原文一字不改。</summary>
@@ -81,7 +81,7 @@ internal enum FilterScenarioWriteMode
 }
 
 /// <summary>
-/// 一次處理一個情境後要寫回的整批。<see cref="AllValid"/> 為 true 時每一筆都已是目前規則版本，
+/// 存、刪或重新檢查情境後要寫回的整批。<see cref="AllValid"/> 為 true 時每一筆都已是目前規則版本，
 /// 可以連同命中一起發布；否則只寫定義，命中清空，結果維持鎖住。
 /// <see cref="KeepsOtherResults"/> 為 true 時，其他情境的定義、保存時間與存好的結果都照原樣，只寫這次存或刪的那一個。
 /// </summary>
@@ -98,8 +98,8 @@ internal sealed record FilterScenarioBatchWrite(
 /// 規則版本升級後，判斷已儲存情境能否直接改用目前規則。這是純函式：不讀寫資料庫，
 /// 檢查與 <see cref="FilterHitMaterializeService"/> 補算前相同（Parse 加 Validate，forSave 為 false），
 /// 避免「判斷可改版、補算卻失敗」。開案時只要一筆不符合，整批都不改版。
-/// 母體不是查核期間的情境不自動改版，因為改版會把母體默默改成查核期間。
-/// 逐筆檢查 <see cref="Review"/> 由開案與一次處理一個情境的三個動作共用。
+/// 篩選範圍不是查核期間的情境不會自動改版，避免改版時默默把篩選範圍改成查核期間。
+/// 逐筆檢查 <see cref="Review"/> 由開案，以及儲存、移除、重新檢查情境這三個動作共用。
 /// </summary>
 internal static partial class FilterScenarioRuleUpgrade
 {
@@ -119,7 +119,7 @@ internal static partial class FilterScenarioRuleUpgrade
         "條件內容無法讀取";
 
     /// <param name="scenarios">資料庫中已儲存的整批情境。</param>
-    /// <param name="validationContext">用目前案件事實建立、母體為查核期間的驗證環境。</param>
+    /// <param name="validationContext">用目前案件狀況建立、篩選範圍為查核期間的驗證環境。</param>
     /// <param name="moneyScale">案件金額小數位數，供解析金額條件。</param>
     /// <param name="nowUtc">改版後整批共用的新保存時間。</param>
     internal static FilterScenarioUpgradeResult Evaluate(
@@ -164,7 +164,7 @@ internal static partial class FilterScenarioRuleUpgrade
     }
 
     /// <summary>
-    /// 逐筆檢查：條件內容讀不出來、母體不是查核期間、版本認不得或比目前新，以及用目前規則（forSave 為 false）
+    /// 逐筆檢查：條件內容讀不出來、篩選範圍不是查核期間、版本無法辨識或比目前版本新，以及用目前規則（forSave 為 false）
     /// 檢查條件內容。已是目前版本的情境也一樣檢查；要不要略過由呼叫端決定。
     /// </summary>
     internal static IReadOnlyList<FilterScenarioReviewItem> Review(
@@ -185,8 +185,8 @@ internal static partial class FilterScenarioRuleUpgrade
     }
 
     /// <summary>
-    /// 一次只存、刪或重新檢查一個情境後要寫回的整批。依 <paramref name="batch"/> 現有順序重新編號為 1 到 n，
-    /// 每一筆都逐筆檢查，讀不出來的情境算成一筆問題，不擋住其他情境。
+    /// 存、刪或重新檢查情境後要寫回的整批。依 <paramref name="batch"/> 現有順序重新編號為 1 到 n，
+    /// 每一筆都逐筆檢查，讀不出來的情境算成一筆問題，其他情境照樣檢查。
     /// 儲存或移除時，全部沒問題、其他情境都已是目前規則版本，而且 <paramref name="othersResultsCurrent"/>
     /// （存好的結果沒有過期）時，其他情境的定義、保存時間與結果都照原樣，只寫這次存或刪的那一個。
     /// 其餘情形照整批處理：全部換成同一個保存時間 <paramref name="nowUtc"/>，全部沒問題時整批改用目前規則
@@ -247,7 +247,7 @@ internal static partial class FilterScenarioRuleUpgrade
         try
         {
             // 定義裡任何一處的文字讀不出來（不成對代理字元的跳脫寫法）也算在這裡，見 JetJsonStorage.Parse；
-            // 之後讀母體與版本、檢查條件、改版寫回與放進回應，都不會再因為文字丟例外。
+            // 之後讀取篩選範圍與版本、檢查條件、改版寫回與放進回應時，都不會再因為字元問題丟出例外。
             document = JetJsonStorage.Parse(scenario.DefinitionJson);
         }
         catch (JsonException)
@@ -286,7 +286,7 @@ internal static partial class FilterScenarioRuleUpgrade
                 && versionElement.ValueKind == JsonValueKind.String
                     ? versionElement.GetString()
                     : null;
-            // 目前版本只缺母體欄位時，改版只是補上查核期間，與讀取時的預設相同。
+            // 目前版本只缺篩選範圍欄位時，改版只是補上查核期間，和讀取時的預設相同。
             var number = version is null ? null : VersionNumber(version);
             if (number is null || number > currentNumber)
             {
@@ -301,7 +301,7 @@ internal static partial class FilterScenarioRuleUpgrade
 
     /// <summary>
     /// 待修正清單用的原因：損毀條件的通用句不論幾條，換成一次「條件內容無法讀取」，放在第一條損毀條件的位置；
-    /// 其他原因照原樣。開案、一次處理一個情境與重新計算共用。
+    /// 其他原因照原樣。開案、儲存、移除、重新檢查情境與重新計算都用這裡。
     /// </summary>
     internal static IReadOnlyList<string> ListReasons(IReadOnlyList<string> messages)
     {

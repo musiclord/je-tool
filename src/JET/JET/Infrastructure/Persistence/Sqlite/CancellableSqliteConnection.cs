@@ -8,7 +8,7 @@ namespace JET.Infrastructure;
 /// 讓 SQLite 執行中的語句可以取消。Microsoft.Data.Sqlite 的 <see cref="SqliteCommand.Cancel"/> 不做任何事，
 /// 非同步執行也只在開始前檢查一次取消，長語句要跑完才停。
 /// 這條連線建立的命令改用 <see cref="CancellableSqliteCommand"/>；設定與基底的 <c>CreateCommand</c> 相同。
-/// 有傳入監看模組時，命令在執行前後通知它，監看模組只記錄，不改變語句的執行與結果。
+/// 有傳入監看模組時，命令在執行前後通知它。監看模組只做記錄，語句的執行與結果都不受影響。
 /// 有傳入 <paramref name="openSettings"/> 時，每次開啟都先執行這段設定。
 /// </summary>
 internal sealed class CancellableSqliteConnection(
@@ -20,7 +20,7 @@ internal sealed class CancellableSqliteConnection(
     /// <summary>
     /// 連線池給回的連線保留上一次用過的設定，所以每次開啟都重新執行 <c>openSettings</c>，
     /// 不論這條連線先前被誰改過，開好時的設定都一樣。非同步開啟也經過這裡。
-    /// 這段設定不是哪一個作業的語句，所以用基底的命令執行，不通知監看模組。
+    /// 這段設定不屬於任何一個作業，所以用基底的命令執行，也不通知監看模組。
     /// </summary>
     public override void Open()
     {
@@ -80,7 +80,7 @@ internal sealed class CancellableSqliteCommand(ISqlStatementObserver? statementO
 
     /// <summary>
     /// 經由 <see cref="System.Data.Common.DbCommand"/> 取得的讀取器：逐列讀取時也接上中斷，見 <see cref="CancellableSqliteDataReader"/>。
-    /// 本地 repository 都經這個入口讀資料。
+    /// 本機的 repository 都經這個入口讀資料。
     /// </summary>
     protected override async Task<System.Data.Common.DbDataReader> ExecuteDbDataReaderAsync(
         CommandBehavior behavior,
@@ -104,7 +104,7 @@ internal sealed class CancellableSqliteCommand(ISqlStatementObserver? statementO
             var reader = ExecuteWithInterrupt(() => ExecuteReader(behavior), cancellationToken, statement, SqlStep.Execute);
             if (cancellationToken.IsCancellationRequested)
             {
-                // 取消在第一步剛完成時才送達，讀取器的語句仍帶著中斷旗標；不交出這個讀取器，直接回報取消。
+                // 取消如果在第一步剛完成時才送達，讀取器的語句還帶著中斷旗標，所以不交出這個讀取器，直接回報取消。
                 DisposeAfterInterrupt(reader);
                 throw new OperationCanceledException(cancellationToken);
             }
@@ -193,7 +193,7 @@ internal sealed class CancellableSqliteCommand(ISqlStatementObserver? statementO
         }
         catch (SqliteException exception) when (exception.SqliteErrorCode == SqliteInterrupt)
         {
-            // 關閉時剩下的語句也被同一次取消中斷；結果本來就不再使用。
+            // 關閉時剩下的語句也被同一次取消中斷了；這時結果已經不會再用到，所以忽略這個錯誤。
         }
     }
 }
@@ -230,7 +230,7 @@ internal sealed class CancellableSqliteDataReader(
             var advanced = command.ExecuteWithInterrupt(step, cancellationToken, statement, SqlStep.Read);
             if (cancellationToken.IsCancellationRequested)
             {
-                // 取消在這一列剛讀完時才送達，語句仍帶著中斷旗標；不交出這一列，直接回報取消。
+                // 取消如果在這一列剛讀完時才送達，語句還帶著中斷旗標，所以不交出這一列，直接回報取消。
                 _interrupted = true;
                 SqlStatementObservation.Failed(statement, new OperationCanceledException(cancellationToken), cancellationToken);
                 return Task.FromCanceled<bool>(cancellationToken);

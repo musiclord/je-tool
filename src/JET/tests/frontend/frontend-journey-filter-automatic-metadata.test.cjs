@@ -1,15 +1,14 @@
 'use strict';
 require('./support/resource-guard.cjs');
-// 第五步留白的情境名稱與動機。
+// 第五步情境名稱與動機留白時自動補上的文字。
 //
-// 使用者在第五步編輯一個已儲存的情境，名稱與動機仍是依條件自動帶入的文字，按「儲存情境」。畫面送出的名稱與動機，
-// 要和後端在名稱或動機留白時補上的文字相同，前後端不能各自產生不同的文字。
-// 預期文字寫死在 tests/JET.Tests/Fixtures/filter-scenario-automatic-metadata.json，前後端共用同一份：
-//   - 後端：tests/JET.Tests/Application/FilterScenarioAutomaticMetadataTests.cs 留白儲存後讀回名稱與動機；
-//   - 前端：這個檔用正式第五步畫面編輯已存情境，按儲存後讀送出的名稱與動機。
-// 預期文字照第五步現在的自動帶入規則逐字寫下，不由程式算出。全部資料都是程式生成的合成資料。
-// 夾具也涵蓋同一組裡混用且與或（只有這一組、旁邊另有一組）。
-// 文字條件那一則帶重複的關鍵字，前端讀回和送出時用同一寫法。
+// 使用者在第五步編輯已儲存的情境時，如果名稱與動機仍是依條件自動帶入的文字，按下「儲存情境」後，
+// 前端送出的名稱與動機必須和後端在名稱或動機留白時補上的文字一字不差。
+// 預期文字寫在 tests/JET.Tests/Fixtures/filter-scenario-automatic-metadata.json，前後端共用同一份：
+//   - 後端：tests/JET.Tests/Application/FilterScenarioAutomaticMetadataTests.cs 在留白儲存後讀回名稱與動機；
+//   - 前端：這個檔用正式的第五步畫面編輯已儲存情境，按下儲存後讀取送出的名稱與動機。
+// 預期文字照第五步現行的自動帶入規則逐字寫成固定值，測試時不用程式重新計算。所有測試資料都是程式產生的合成資料。
+// 夾具也涵蓋同一組裡混用「且」與「或」的兩種情況：只有這一組，以及旁邊另有一組。
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');

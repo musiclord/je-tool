@@ -79,9 +79,9 @@ public sealed partial class ImportAccountMappingFromFileHandler : IApplicationAc
                 }
                 catch (JetActionException) when (extension == ".xlsx")
                 {
-                    // 舊版 JET 的科目配對範本，標頭在第 3 列、資料從第 4 列開始；
-                    // 標頭在第 1 列的檔案（例如工作底稿的「自動化工具-科目配對資訊」工作表、一般 CSV）照第 1 列讀。只在第 1 列無法辨識時回退兩列。
-                    // 這兩列是舊範本固定的版面，不是使用者指定的欄名列。
+                    // 舊版 JET 的科目配對範本，標頭在第 3 列、資料從第 4 列開始。
+                    // 標頭在第 1 列的檔案（例如工作底稿的「自動化工具-科目配對資訊」工作表、一般 CSV）照第 1 列讀，只在第 1 列無法辨識時才改成略過兩列。
+                    // 略過的兩列是舊範本固定的版面，使用者沒有在畫面上指定欄名列，所以標成 FixedLeadingRows。
                     effectiveRequest = request with { LeadingRowsToSkip = 2, FixedLeadingRows = true };
                     columns = await _reader.ReadColumnsAsync(effectiveRequest, cancellationToken);
                     projection = JetAuditProgram.PrepareAccountMappingProjection(columns, categorySnapshot);
@@ -114,7 +114,7 @@ public sealed partial class ImportAccountMappingFromFileHandler : IApplicationAc
         }
         catch (Exception error)
         {
-            // 寫入已完成。摘要可從清單重算，不能讓畫面誤以為匯入失敗。
+            // 寫入已經完成，摘要之後可以從清單重算，所以這裡不能讓畫面誤以為匯入失敗。
             if (_logger is not null) DifferenceSummaryFailed(_logger, error.GetType().Name);
         }
         return new

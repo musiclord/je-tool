@@ -8,12 +8,12 @@ using Xunit;
 namespace JET.Tests.Infrastructure;
 
 /// <summary>
-/// 操作監看模組：跑太久、被中斷或出錯的 SQL，長時間的操作、匯出進度與每次操作的摘要都寫進日誌；
-/// 監看模組本身出錯時，查詢結果與例外不變。用真的 SQLite 案件資料庫與縮短的門檻執行。
+/// 操作監看模組會把跑太久、被中斷或出錯的 SQL，以及長時間的操作、匯出進度與每次操作的摘要寫進日誌。
+/// 監看模組本身出錯時，查詢結果與例外都不受影響。測試用真的 SQLite 案件資料庫與縮短的門檻執行。
 /// </summary>
 public sealed class OperationMonitorTests
 {
-    /// <summary>算 1 加到 n 的遞迴查詢；n 夠大時要在 SQLite 裡跑上一段時間，不讀任何資料表。</summary>
+    /// <summary>從 1 加到 n 的遞迴查詢，不讀任何資料表。n 夠大時，這個查詢要在 SQLite 裡跑上一段時間。</summary>
     private static string CountingSql(long n) =>
         $"WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM c WHERE x < {n}) SELECT SUM(x) FROM c;";
 
@@ -46,7 +46,7 @@ public sealed class OperationMonitorTests
 
         Assert.Equal(12_500_002_500_000L, Convert.ToInt64(sum));
         // 建表的語句沒有這個 correlation，機器慢時它們也可能超過門檻，所以只看這次查詢的紀錄。
-        // 還在跑的那一筆由背景計時器寫，查詢結束前不一定輪得到；那一筆在取消查詢的測試裡等到出現再檢查。
+        // 還在跑的那一筆由背景計時器寫，查詢結束前不一定輪得到，所以留到取消查詢的測試裡，等它出現再檢查。
         var slow = env.Diagnostic.Snapshot().Where(e => e.EventName == "sql.slow" && e.CorrelationId == "corr-slow").ToList();
         var finished = Assert.Single(slow, e => Equals(e.Fields["still_running"], false));
         Assert.True(Convert.ToInt64(finished.Fields["sql_ms"]) >= 100);
@@ -77,7 +77,7 @@ public sealed class OperationMonitorTests
             var command = connection.CreateCommand();
             command.CommandText = CountingSql(2_000_000_000);
             running = Task.Run(() => command.ExecuteScalarAsync(cancellation.Token));
-            // 等監看模組記下語句已在 SQLite 裡超過門檻才取消，經過時間的下限才固定，不靠等待的長短。
+            // 等監看模組記下語句在 SQLite 裡已經超過門檻後才取消，經過時間的下限才會固定，不必依賴等待多久。
             await env.WaitForAsync("sql.slow", "corr-cancel");
             await cancellation.CancelAsync();
             await Assert.ThrowsAnyAsync<OperationCanceledException>(() => running);
@@ -171,7 +171,8 @@ public sealed class OperationMonitorTests
     }
 
     /// <summary>
-    /// 步驟很多或名稱很長時，支援日誌的步驟路徑仍保留第一個與最後一個步驟；省略的步驟在中間標明個數，不在半途截斷。
+    /// 步驟很多或名稱很長時，支援日誌的步驟路徑仍會保留第一個與最後一個步驟。
+    /// 省略的步驟在中間標明個數，路徑不會從半途直接截斷。
     /// </summary>
     [Theory]
     [InlineData(12)]
@@ -220,7 +221,7 @@ public sealed class OperationMonitorTests
             using (env.Monitor.BeginOperation("test.still", CancellationToken.None))
             {
                 SupportOperationStage.Enter("report_write");
-                // 操作一直進行到定時紀錄出現為止，不靠固定的等待時間。
+                // 讓操作一直進行到定時紀錄出現為止，不必依賴固定的等待時間。
                 await env.WaitForAsync("action.still_running", "corr-still");
             }
         }
@@ -289,7 +290,7 @@ public sealed class OperationMonitorTests
     }
 
     /// <summary>
-    /// 支援日誌會交給開發者，不帶工作表名稱；進度靠階段、完成幾張表與寫了幾列判斷。
+    /// 支援日誌會交給開發者，所以不帶工作表名稱。進度改從階段、完成幾張表與寫了幾列來判斷。
     /// </summary>
     [Theory]
     [InlineData("JE WorkingPaper說明")]
@@ -313,8 +314,8 @@ public sealed class OperationMonitorTests
         Assert.DoesNotContain(sheetName, support.Message, StringComparison.Ordinal);
     }
 
-    // 下面幾個情境和 SqliteCancellationBoundaryTests 相同，改用接上監看模組的資料庫：取消、錯誤與多段結果照舊，
-    // 監看模組記下停在哪一步與讀了幾列。用 SQL 裡執行的函式按下取消，時間點固定，不靠等待。
+    // 下面幾個情境和 SqliteCancellationBoundaryTests 相同，只是改用接上監看模組的資料庫。取消、錯誤與多段結果的行為照舊，
+    // 監看模組另外記下停在哪一步與讀了幾列。取消由 SQL 裡執行的函式觸發，所以時間點固定，不必依賴等待。
     private const string TwoRowsCallingOnTheSecond =
         "WITH RECURSIVE r(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM r WHERE x < 2) "
         + "SELECT CASE WHEN x = 1 THEN 0 ELSE {0} END FROM r;";
@@ -371,7 +372,7 @@ public sealed class OperationMonitorTests
         var cancelled = Assert.Single(env.Diagnostic.Snapshot(), e => e.EventName == "sql.cancelled");
         Assert.Equal("read", cancelled.Fields["sql_step"]?.ToString());
         Assert.Equal(1L, Convert.ToInt64(cancelled.Fields["rows_read"]));
-        // 第二列出來時已經要求取消，這一列不交給呼叫端，也不算讀到；之後的純量查詢不逐列讀取。
+        // 第二列出來時已經要求取消，所以這一列不交給呼叫端，也不算讀到。之後的純量查詢不會逐列讀取。
         var summary = Assert.Single(env.Diagnostic.Snapshot(), e => e.EventName == "action.summary");
         Assert.Equal(2L, Convert.ToInt64(summary.Fields["sql_statements"]));
         Assert.Equal(1L, Convert.ToInt64(summary.Fields["sql_rows_read"]));
@@ -566,7 +567,7 @@ public sealed class OperationMonitorTests
             return connection;
         }
 
-        /// <summary>等到診斷日誌出現這次操作的某種紀錄；計時器與執行計畫在背景執行緒寫，最多等 30 秒。</summary>
+        /// <summary>等到診斷日誌出現這次操作的某種紀錄。計時器與執行計畫的紀錄由背景執行緒寫入，最多等 30 秒。</summary>
         public async Task<DiagnosticLogEntry> WaitForAsync(string eventName, string correlationId)
         {
             var deadline = DateTime.UtcNow.AddSeconds(30);

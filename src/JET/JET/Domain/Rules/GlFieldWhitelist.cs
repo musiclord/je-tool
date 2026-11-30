@@ -10,10 +10,10 @@ public enum GlFieldKind
 public sealed record GlFieldColumn(string Column, GlFieldKind Kind);
 
 /// <summary>
-/// 進階篩選 AST 的邏輯欄位 id → gl 實體欄位白名單。
-/// SQL 識別字永遠只來自這份對照（參數化查詢的識別字防線）；
-/// 使用者輸入的值一律以參數綁定。amount 對應 amount_scaled，
-/// SQL builder 端以 ABS() 包裹並以 scaled 整數比較。
+/// 把進階篩選 AST 的邏輯欄位 id 對應到 gl 實體欄位的白名單。
+/// SQL 識別字只會取自這份對照，參數化查詢裡的識別字靠它把關，
+/// 使用者輸入的值則一律用參數綁定。amount 對應 amount_scaled，
+/// SQL builder 會用 ABS() 包住它，再用 scaled 整數比較。
 /// </summary>
 public static class GlFieldWhitelist
 {

@@ -21,7 +21,7 @@ public sealed class CommittedOperationLogTests
         Assert.Equal("變更已儲存，但這次變更沒有寫入操作紀錄。", warning);
     }
 
-    // 本機案件的包裝把寫入失敗吞下、只記支援日誌；提醒仍要出現。
+    // 本機案件的包裝會吞下寫入失敗、只記到支援日誌，但提醒仍要出現。
     [Fact]
     public async Task LocalWrapperSwallowsTheFailure_StillReturnsTheConfirmedWarning()
     {

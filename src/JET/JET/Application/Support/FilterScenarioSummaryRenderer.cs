@@ -18,9 +18,9 @@ internal static class FilterScenarioSummaryRenderer
         }
         catch (JsonException)
         {
-            // 條件內容讀不出來的情境仍列在清單上，名稱與動機照存，條件組是空的；
-            // 待修正清單會寫出原因，使用者可以移除它。
-            // 定義裡有讀不出來的文字時也走這裡（JetJsonStorage.Parse），條件組才不會原樣放進回應、到序列化時才失敗。
+            // 條件內容讀不出來的情境仍然列在清單上，名稱與動機照存，條件組留空。
+            // 待修正清單會寫出原因，使用者可以把它移除。
+            // 定義裡有讀不出來的文字時也會走到這裡（JetJsonStorage.Parse），這樣條件組才不會原樣放進回應，等到序列化時才失敗。
         }
 
         using (document)
@@ -45,7 +45,7 @@ internal static class FilterScenarioSummaryRenderer
                 ["rationale"] = scenario.Rationale,
                 ["groups"] = groups,
                 // 回給前端的篩選範圍一律寫 auditPeriod。已儲存情境裡的其他範圍值由
-                // FilterPopulationScopeParser.RequireCurrentRevision 判成過期，不送回前端再拿來執行。
+                // FilterPopulationScopeParser.RequireCurrentRevision 判成過期，所以不會送回前端再被拿來執行。
                 ["populationScope"] = GlPopulationScopeValues.AuditPeriod,
                 ["savedUtc"] = scenario.SavedUtc
             };

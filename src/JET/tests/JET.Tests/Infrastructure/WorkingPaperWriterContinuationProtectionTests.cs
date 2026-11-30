@@ -20,7 +20,7 @@ public sealed class WorkingPaperWriterContinuationProtectionTests
     // 列上限 25 時，第 2 頁的資料列如下：
     // step1 是第 20 到 25 列，step1-1 與 step1-3 是第 17 到 25 列，
     // step1-2 是第 12 到 23 列，step4 是第 13 到 25 列。
-    // 下面的格子都在鎖定資料區外，或在最後一筆資料下面；第一頁這兩類位置都可以填。
+    // 下面的格子都在鎖定資料區外，或在最後一筆資料下面。第一頁這兩類位置都可以填。
     [Fact]
     public async Task ProtectedContinuationPages_UnwrittenCellsOutsideLockedArea_AreFillable()
     {
@@ -46,7 +46,7 @@ public sealed class WorkingPaperWriterContinuationProtectionTests
         }
     }
 
-    // 第一頁這兩段是範本原有的格子，照鎖定資料區鎖住；續頁沒有範本格，沒寫值的位置也要一樣鎖住。
+    // 第一頁這兩段是範本原有的格子，照鎖定資料區鎖住。續頁沒有範本格，沒寫值的位置也要一樣鎖住。
     [Fact]
     public async Task ProtectedContinuationPages_CompletenessAndVoucherBalanceHeaderRanges_StayLockedLikeFirstPage()
     {
@@ -70,8 +70,8 @@ public sealed class WorkingPaperWriterContinuationProtectionTests
         }
     }
 
-    // 沒寫值的格子用欄的預設樣式。第一頁的欄樣式來自範本：垂直置中，step1-2 的 D、E 欄與 step1-3 的 D 欄另外靠右；
-    // 續頁每一欄要和第一頁同一欄相同。第 5000 列在兩頁都沒有格子。
+    // 沒寫值的格子用欄的預設樣式。第一頁的欄樣式來自範本：垂直置中，step1-2 的 D、E 欄與 step1-3 的 D 欄另外靠右。
+    // 續頁每一欄都要和第一頁同一欄相同。第 5000 列在兩頁都沒有格子。
     [Fact]
     public async Task ProtectedContinuationPages_UnwrittenCells_UseTheFirstPageColumnStyle()
     {

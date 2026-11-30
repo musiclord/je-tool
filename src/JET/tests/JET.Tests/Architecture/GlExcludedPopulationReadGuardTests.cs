@@ -16,7 +16,7 @@ namespace JET.Tests.Architecture;
 /// </summary>
 public sealed partial class GlExcludedPopulationReadGuardTests
 {
-    /// <summary>刻意不限定母體的查詢：檔案、陳述句裡一定出現的片段（空白已壓成單一空格）、理由。</summary>
+    /// <summary>刻意讀全部列、不只看納入測試分錄的查詢：檔案、陳述句裡一定出現的片段（空白已壓成單一空格）、理由。</summary>
     private sealed record AllowedRead(string File, string Marker, string Reason);
 
     private static readonly AllowedRead[] AllowedReads =
@@ -221,7 +221,7 @@ public sealed partial class GlExcludedPopulationReadGuardTests
 
     private sealed record UnscopedRead(int Line, string Statement);
 
-    /// <summary>每個 C# 陳述句（以分號或大括號切開，註解已去除）裡讀 gl 卻沒有母體述詞的查詢。</summary>
+    /// <summary>每個 C# 陳述句（以分號或大括號切開，註解已去除）裡讀 gl，卻沒有限定只看納入測試分錄的查詢。</summary>
     private static IReadOnlyList<UnscopedRead> UnscopedReads(string text)
     {
         var reads = new List<UnscopedRead>();

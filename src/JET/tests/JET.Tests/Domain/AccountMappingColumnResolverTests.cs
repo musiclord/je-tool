@@ -4,9 +4,8 @@ using Xunit;
 namespace JET.Tests.Domain;
 
 /// <summary>
-/// 科目配對欄位辨識（import.accountMapping.fromFile 匯入時用）：
-/// 涵蓋英文標頭、中文標頭與認不出的標頭。
-/// oracle：欄位辨識規格（三欄各自判定：確切欄名優先，再比對還沒被認領的欄的關鍵字，最後照剩下的欄位順序）。
+/// 科目配對欄位辨識測試（供 import.accountMapping.fromFile 匯入使用），涵蓋英文標頭、中文標頭與無法辨識的標頭。
+/// 三欄各自判定：確切欄名優先，接著在還沒被認領的欄裡比對關鍵字，最後照剩下的欄位順序配對。
 /// </summary>
 public sealed class AccountMappingColumnResolverTests
 {

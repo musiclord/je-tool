@@ -5,16 +5,16 @@ namespace JET.Tests.Infrastructure;
 
 /// <summary>
 /// 借貸科目組合的兩個「沒有」模式：「借方是 A，而且整張傳票沒有 B 類貸方」與「貸方是 B，而且整張傳票沒有 A 類借方」。
-/// 「沒有」是指整張傳票完全沒有那一類分錄，所以只有單邊分錄、借貸不平的傳票也算；
-/// 一側選兩個以上分類時，「沒有」是指每一個所選分類都沒有。答案逐列手算。
+/// 「沒有」是指整張傳票完全沒有那一類分錄，所以只有單邊分錄、借貸不平的傳票也算。
+/// 一側選兩個以上分類時，「沒有」是指每一個所選分類都沒有。預期答案是逐列手算出來的。
 ///
 /// 傳票（都在查核期間內、都納入測試）：
 ///   U1 只有一列：借 Cash 500（沒有任何貸方列，借貸不平）
 ///   U2 只有一列：貸 Revenue 800（沒有任何借方列，借貸不平）
-///   B1 借 Cash 1000        ／貸 Revenue 1000
-///   B2 借 Receivables 2000 ／貸 Cash 2000
-///   B3 借 Others 3000      ／貸 Revenue 3000
-///   B4 借 Receivables 4000 ／貸 Revenue 4000
+///   B1：借 Cash 1000，貸 Revenue 1000
+///   B2：借 Receivables 2000，貸 Cash 2000
+///   B3：借 Others 3000，貸 Revenue 3000
+///   B4：借 Receivables 4000，貸 Revenue 4000
 /// </summary>
 public sealed class AccountPairWithoutOtherSidePredicateTests
 {
@@ -48,8 +48,8 @@ public sealed class AccountPairWithoutOtherSidePredicateTests
     private static readonly FilterConditionContext Context =
         new(100, "2025-12-31", "2025-01-01", "2025-12-31");
 
-    // 借方是 Cash，而且整張傳票沒有 Revenue 貸方。U1 只有一列 Cash 借方，沒有任何貸方列，照字面應該選入；
-    // B1 有 Revenue 貸方，不選。
+    // 借方是 Cash，而且整張傳票沒有 Revenue 貸方。U1 只有一列 Cash 借方，沒有任何貸方列，照字面應該選入。
+    // B1 有 Revenue 貸方，所以不會選入。
     [Fact]
     public async Task DebitWithoutCreditCategory_SelectsAVoucherThatHasNoCreditRowsAtAll()
     {
@@ -60,8 +60,8 @@ public sealed class AccountPairWithoutOtherSidePredicateTests
             ["U1|1"]);
     }
 
-    // 貸方是 Revenue，而且整張傳票沒有 Cash 借方。U2 只有一列 Revenue 貸方，沒有任何借方列，照字面應該選入；
-    // B3、B4 的借方不是 Cash，也選入，並連同傳票的借方列一起列出；B1 有 Cash 借方，不選。
+    // 貸方是 Revenue，而且整張傳票沒有 Cash 借方。U2 只有一列 Revenue 貸方，沒有任何借方列，照字面應該選入。
+    // B3、B4 的借方不是 Cash，所以也選入，並連同傳票的借方列一起列出。B1 有 Cash 借方，所以不會選入。
     [Fact]
     public async Task CreditWithoutDebitCategory_SelectsAVoucherThatHasNoDebitRowsAtAll()
     {
@@ -92,7 +92,7 @@ public sealed class AccountPairWithoutOtherSidePredicateTests
     }
 
     // 「沒有 A 類借方」的 A 選 Cash 與 Receivables 兩個分類：兩個分類的借方都沒有才算。
-    // 只選 Cash 時是 U2、B3、B4，只選 Receivables 時是 U2、B1、B3；兩個都選只剩 U2 與 B3。
+    // 只選 Cash 時是 U2、B3、B4，只選 Receivables 時是 U2、B1、B3，兩個都選時只剩 U2 與 B3。
     // 選取的順序不影響結果，排在前面的分類不會被漏掉。
     [Fact]
     public async Task CreditWithoutDebitCategory_TwoDebitCategories_KeepsOnlyVouchersWithNeither()

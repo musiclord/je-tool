@@ -8,8 +8,8 @@ using Xunit;
 namespace JET.Tests.Infrastructure;
 
 /// <summary>
-/// Validation facts port 的交易失敗邊界。故障只在 INF 樣本 INSERT 已完成並寫出
-/// sql.executed 後注入，證明 SQLite 不會留下部分樣本。
+/// Validation facts port 的交易失敗邊界。測試在 INF 樣本的 INSERT 已完成、也已寫出
+/// sql.executed 之後才注入故障，證明 SQLite 不會留下只寫一半的樣本。
 /// </summary>
 public sealed class ValidationFactsPortTransactionTests
 {

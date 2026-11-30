@@ -10,7 +10,7 @@ public sealed class RuleLogicVersionsTests
     [Fact]
     public void CurrentVersions_MatchPinnedLiterals()
     {
-        // 鎖定驗證、預篩選與篩選三個規則邏輯版本的完整字面值；規則的判斷改變時版本跟著推進，版本較舊的結果與情境就會判成過期。
+        // 鎖定驗證、預篩選與篩選三個規則邏輯版本的完整字面值。規則的判斷改變時版本要跟著推進，版本較舊的結果與情境就會判成過期。
         Assert.Equal("validation-2026-10-23-v6", RuleLogicVersions.Validation);
         Assert.Equal("prescreen-2026-10-08-v10", RuleLogicVersions.Prescreen);
         Assert.Equal("filter-2026-10-14-v20", RuleLogicVersions.Filter);
@@ -53,8 +53,8 @@ public sealed class RuleLogicVersionsTests
     [InlineData("filter-2026-10-08-v19")]
     public void IsCurrent_OlderFilterLogicVersion_ReturnsFalse(string logicVersion)
     {
-        // 較舊版本保存的情境不是目前版本，不得沿用舊的篩選結果。開案時整批仍符合目前規則的情境會改成目前版本再重算；
-        // 不符合時整批維持舊版本，查詢與匯出仍會擋下。
+        // 用較舊版本保存的情境不算目前版本，所以舊的篩選結果不能沿用。開案時，如果整批情境都仍符合目前規則，會改成目前版本再重算。
+        // 只要有一個情境不符合，整批都維持舊版本，查詢與匯出也會繼續擋下。
         var definitionJson = JsonSerializer.Serialize(new
         {
             populationScope = GlPopulationScopeValues.AuditPeriod,

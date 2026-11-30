@@ -20,7 +20,7 @@ public sealed class LocalDataPreviewRepository(ILocalProjectDatabase database) :
 
     private static readonly string[] CalendarColumns = ["date", "dayType", "dayName"];
 
-    /// <summary>資料庫結構總覽的固定欄位。各列的內容來自 <see cref="JetSchemaCatalog"/>，不是從資料表讀出來的。</summary>
+    /// <summary>資料庫結構總覽的固定欄位。各列的內容都取自 <see cref="JetSchemaCatalog"/>，不讀資料表。</summary>
     private static readonly string[] SchemaOverviewColumns =
         ["canonicalName", "physicalName", "layer", "audience", "browsable"];
 
@@ -75,7 +75,7 @@ public sealed class LocalDataPreviewRepository(ILocalProjectDatabase database) :
 
     /// <summary>
     /// 資料庫結構總覽。各列來自 <see cref="JetSchemaCatalog"/> 裡標成 DataView 與 StructureOnly 的資料表，標成 Hidden 的不列；
-    /// 內容不是任何資料表的列資料。要列哪些表只看 catalog，這裡不逐張寫死。
+    /// 列出的是資料表本身的資訊，不含任何資料表裡的資料。要列哪些表只看 catalog，這裡不逐張寫死。
     /// </summary>
     private static DataPreviewResult SchemaOverviewPreview() =>
         DataPreviewSchemaOverview.Build(SchemaOverviewColumns);
@@ -257,7 +257,7 @@ public sealed class LocalDataPreviewRepository(ILocalProjectDatabase database) :
         GlPreviewStats? stats = null;
 
         // 總數與概況統計用一句集合式 SQL 一次取得；資料表是空的時 MIN 與 MAX 是 NULL，stats 就維持 null。
-        // 只在第一頁計算；換頁沿用第一頁的數字，不再每頁重掃整份 GL。
+        // 只在第一頁計算，換頁時沿用第一頁的數字，才不必每一頁都重掃整份 GL。
         if (offset == 0)
         {
             await using var statsQuery = connection.CreateCommand();

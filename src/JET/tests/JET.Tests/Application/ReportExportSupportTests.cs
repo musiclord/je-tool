@@ -5,7 +5,7 @@ using Xunit;
 namespace JET.Tests.Application;
 
 /// <summary>
-/// 報告的 stale 是來源結果失效旗標，不是「已被更新匯出取代」旗標。
+/// 報告的 stale 旗標只表示報告用的來源結果已經失效，和報告有沒有被後來的匯出取代無關。
 /// </summary>
 public sealed class ReportExportSupportTests
 {
@@ -85,7 +85,7 @@ public sealed class ReportExportSupportTests
     public void IsSourceStale_ScenarioReportIgnoresLegacyPrescreenReference(
         ReportKind kind)
     {
-        // Criteria須有同一資料版本；明示來源版本，讓這則只測舊prescreen參照不影響判定。
+        // Criteria 報告必須是同一個資料版本，所以這裡明確帶上來源版本，讓這則測試只確認舊的 prescreen 參照不會影響判定。
         var report = Report(
             kind,
             new ReportSourceRefs(

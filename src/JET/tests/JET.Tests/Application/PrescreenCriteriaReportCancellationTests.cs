@@ -272,7 +272,7 @@ public sealed class PrescreenCriteriaReportCancellationTests
             RareAccounts: new("completed", null),
             BlankDescription: notApplicable)
         {
-            // 0 的個數照舊版由 GL 算出，投影帶那次預篩選的個數；這裡的尾零規則不執行，帶 6 只為了組出完整的投影。
+            // 照舊版的做法，0 的個數由 GL 算出，投影裡帶的是那次預篩選用的個數。這裡不執行尾零規則，帶 6 只是為了組出完整的投影。
             ZerosThreshold = 6
         };
     }
@@ -448,7 +448,7 @@ public sealed class PrescreenCriteriaReportCancellationTests
         byte[] ManifestBytes,
         string[] WorkbookPaths);
 
-    // 報告一個查詢讀完一條規則的明細；第一條規則的明細讀完後取消，之後不該再讀下一條規則。
+    // 產生報告時，每條規則的明細用一個查詢讀完。這個替身在第一條規則的明細讀完後取消，之後就不該再讀下一條規則。
     private sealed class CancelAfterFirstPrescreenDetailRead(
         IPrescreenHitEntryStreamRepository inner,
         CancellationTokenSource cancellation) : IPrescreenHitEntryStreamRepository

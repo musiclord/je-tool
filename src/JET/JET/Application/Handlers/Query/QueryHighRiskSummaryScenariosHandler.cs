@@ -8,7 +8,7 @@ namespace JET.Application;
 /// query.highRiskSummaryScenarios：高風險條件彙總的情境摘要，對應工作底稿 step4 的概觀。
 /// 回傳全部已儲存情境的 position 與 name，依 position 由小到大排列。每個情境附兩個數字，都是查詢當下從 filter_hit 算出來的：
 /// 命中的傳票數是 COUNT(DISTINCT voucher_number)，命中的分錄數是 COUNT(*)。沒有命中的情境照樣列出，數字是 0。
-/// summaryRowCount 是畫面上的「符合條件的分錄筆數」，口徑與 Criteria Selection 摘要相同；
+/// summaryRowCount 是畫面上的「符合條件的分錄筆數」，計算方式與 Criteria Selection 摘要相同；
 /// 只有一條「未預期借貸組合」條件的情境用整張命中傳票的分錄數。
 ///
 /// 和 query.filterHitsPage 一樣，只有在存下的命中結果已經過期，才用共用的服務重算全部已儲存情境。

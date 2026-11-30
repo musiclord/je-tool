@@ -5,8 +5,8 @@ using Microsoft.Extensions.Logging;
 namespace JET.Application;
 
 /// <summary>
-/// import.inspectFile：匯入前檢視檔案，只讀不寫。
-/// 不需要先開啟案件，建立案件前也能用；不留下任何變更，也不回資料列。
+/// import.inspectFile：在匯入前檢視檔案。這個 action 只讀取檔案，不會留下任何變更，回應也不帶資料列。
+/// 不需要先開啟案件，建立案件前也能使用。
 /// 匯入精靈用它列出工作表清單、欄名，以及偵測到的編碼與分隔符。
 /// 失敗時附上匯入診斷（階段、格式）；成功時記一筆 import.inspect 事件（欄數、工作表數、編碼、分隔符），
 /// 這樣只看支援日誌，就能指出選檔時的失敗與當時的條件。
@@ -37,7 +37,7 @@ public sealed class ImportInspectFileHandler(ITabularFileReader reader, ILogger?
         TabularFileInspection inspection;
         try
         {
-            // 檔案讀取移出 UI thread（與匯入同模式）
+            // 和匯入一樣，在 UI thread 以外讀取檔案。
             inspection = await Task.Run(
                 () => reader.InspectAsync(filePath, cancellationToken),
                 cancellationToken);
@@ -84,7 +84,7 @@ internal static partial class ImportSourceDiagnostics
         new(stage, Format: format, Encoding: request?.EncodingName, Delimiter: request?.Delimiter,
             ReaderVersion: typeof(ImportSourceDiagnostics).Assembly.GetName().Version?.ToString());
 
-    /// <summary>讀取器丟出的業務錯誤原樣放行；其他例外包成 file_read_error，只寫檔名與下一步。</summary>
+    /// <summary>讀取器丟出的業務錯誤原樣往外丟；其他例外包成 file_read_error，訊息只寫檔名與下一步。</summary>
     public static Exception AsActionError(Exception error, string filePath) =>
         error is JetActionException
             ? error
@@ -98,7 +98,7 @@ internal static partial class ImportSourceDiagnostics
     public static partial void Inspected(
         ILogger logger, string file_format, int? column_count, int? worksheet_count, string? encoding, int? delimiter_codepoint);
 
-    /// <summary>匯入完成時，文字檔來源裡用引號包住、內含換行的資料筆數與前幾個列號；不含檔名與內容。</summary>
+    /// <summary>匯入完成時記下文字檔來源裡用引號包住、內含換行的資料筆數與前幾個列號，事件不含檔名與資料內容。</summary>
     [LoggerMessage(EventId = 2111, EventName = "import.multiline_fields", Level = LogLevel.Information,
         Message = "import.multiline_fields source={source_no} count={multiline_record_count} rows={multiline_record_rows}")]
     public static partial void QuotedLineBreaks(

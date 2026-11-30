@@ -73,14 +73,14 @@ internal static class ReportWriterTestSupport
             TbMapping: null);
 
     /// <summary>發布流程使用的完整合成預篩選摘要：全部規則都有狀態，沒有命中。</summary>
-    // 摘要要通過形狀檢查，所以夾具是正式回應的形狀，不只列報告會讀的欄位。
+    // 摘要要通過形狀檢查，所以夾具照正式回應的完整形狀寫，而不只列出報告會讀的欄位。
     internal static string PrescreenSummaryJson() => JsonSerializer.Serialize(
         new
         {
             prepPeriodApproval = new { status = "na", naReason = "尚未配對核准日", count = 0L },
             suspiciousKeywords = new { status = "V", count = 0L },
             unexpectedAccountPair = new { status = "na", naReason = "尚未完成科目配對", count = 0L },
-            // 保存的預篩選結果要記下那次用的 0 的個數，報告讀這裡；最小摘要帶 6。
+            // 保存的預篩選結果要記下那次用的 0 的個數，報告讀的就是這裡。最小摘要帶 6。
             trailingZeros = new { status = "V", count = 0L, zerosThreshold = 6 },
             preparerSummary = new { status = "V", naReason = (string?)null, totalPreparerCount = 0L, preparers = Array.Empty<object>() },
             rareAccounts = new { status = "V", distinctAccountCount = 0L, accounts = Array.Empty<object>() },

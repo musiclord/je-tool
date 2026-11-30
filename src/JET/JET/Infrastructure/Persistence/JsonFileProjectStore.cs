@@ -11,8 +11,8 @@ public sealed class JsonFileProjectStore(JetProjectFolder folder) : IProjectStor
     private static readonly JsonSerializerOptions JsonOptions = JetJsonStorage.IndentedOptions;
 
     // 會改資料的 action 由 dispatcher 一次只放行一個，但資料預覽、案件清單等唯讀查詢會和它們同時執行。換檔瞬間開檔的讀取
-    // 會碰到共用違規或找不到檔案，被誤報成 project.json 損壞；開著檔案的讀取也會讓換檔失敗。同一程式內以每個
-    // 檔案一把鎖讓讀寫互相等待；其他程式（另一個 JET 視窗、備份或防毒）造成的短暫鎖定，讀寫各自稍候重試。
+    // 會碰到共用違規或找不到檔案，被誤報成 project.json 損壞；開著檔案的讀取也會讓換檔失敗。同一程式內每個
+    // 檔案用一把鎖，讓讀寫互相等待。其他程式造成的短暫鎖定，例如另一個 JET 視窗，則由讀寫各自稍候重試。
     private static readonly ConcurrentDictionary<string, SemaphoreSlim> FileGates =
         new(StringComparer.OrdinalIgnoreCase);
     private const int TransientAttempts = 6;
@@ -76,7 +76,7 @@ public sealed class JsonFileProjectStore(JetProjectFolder folder) : IProjectStor
                     exception is IOException or UnauthorizedAccessException)
                 {
                     // 暫存資料夾清不掉時不往外丟，保留原本的取消、名稱衝突或讀寫錯誤。
-                    // 暫存資料夾名以「.」開頭，不是合法的 projectId，留著也不會被當成案件。
+                    // 暫存資料夾的名稱以「.」開頭，不符合 projectId 的格式，留著也不會被當成案件。
                 }
             }
         }
@@ -117,12 +117,12 @@ public sealed class JsonFileProjectStore(JetProjectFolder folder) : IProjectStor
                     continue;
                 }
 
-                // 一份損壞文件不隱藏該案件，也不阻止使用者開啟其他正常案件。
+                // 設定檔損壞的案件照樣列出並附上原因，也不影響使用者開啟其他正常的案件。
                 entries.Add(new ProjectStoreEntry(projectId, null, exception.Code, exception.Message));
             }
         }
 
-        // 最近開啟者浮上（從未開啟過則退回建立時間）；非使用者可調排序。
+        // 最近開啟的案件排在前面，從未開啟過的案件改用建立時間排序。使用者不能自己調整這個順序。
         return entries
             .OrderByDescending(entry => entry.Document?.LastOpenedUtc ?? entry.Document?.CreatedUtc)
             .ToList();
@@ -222,7 +222,7 @@ public sealed class JsonFileProjectStore(JetProjectFolder folder) : IProjectStor
     /// <summary>
     /// 這個資料夾是否確定是 DuckDB 或 SQL Server 案件：設定檔記錄了 SQLite 以外的種類，
     /// 或沒有記錄種類、資料夾裡只有 DuckDB 的資料庫檔。案件清單用它藏起讀不通的這種案件，
-    /// 建案用它說明名稱已被這種案件佔用。判斷不出來或沒有這個資料夾時回 false。
+    /// 建案用它說明名稱已被這種案件占用。判斷不出來或沒有這個資料夾時回傳 false。
     /// </summary>
     public async Task<bool> IsRetiredProviderCaseAsync(string projectId, CancellationToken cancellationToken)
     {
@@ -358,9 +358,9 @@ public sealed class JsonFileProjectStore(JetProjectFolder folder) : IProjectStor
     }
 
     /// <summary>
-    /// 案件設定檔記著抽樣種子等設定。JET 寫好設定檔就設成唯讀，使用者用記事本或其他程式改它時存不了檔；
+    /// 案件設定檔記著抽樣種子等設定。JET 寫好設定檔就設成唯讀，用其他程式修改它時會存不了檔，
     /// JET 自己要換檔或刪除案件時才取消唯讀。設不成唯讀時不讓這次建案或儲存失敗，因為設定檔已經寫好，
-    /// 下一次儲存會再設一次；設定檔不在時不做事。
+    /// 下一次儲存會再設一次。設定檔不在時什麼都不做。
     /// </summary>
     private static void SetReadOnly(string path)
     {
@@ -531,7 +531,7 @@ public sealed class JsonFileProjectStore(JetProjectFolder folder) : IProjectStor
 
             if (document is not null)
             {
-                // 較早版本的 JET 建立的案件只看設定檔版本判斷。反序列化會把缺席欄位補成建構式預設值，
+                // 較早版本的 JET 建立的案件只看設定檔版本判斷。反序列化會把缺少的欄位補成建構式預設值，
                 // 所以另外檢查原始 JSON 是否真的有版本與資料庫種類兩個欄位；缺欄位是設定檔損壞，不算較早版本的案件。
                 if (!HasJsonProperty(json, "schemaVersion"))
                 {
@@ -605,8 +605,7 @@ internal static class ProjectDocumentSeedIntegrity
         || string.Equals(path, "$.sampleSeedVersion", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
-    /// 抽樣設定損壞：不寫檔名、鍵名與種子值。
-    /// 讀不到案件名稱時省略名稱。
+    /// 抽樣設定損壞時的錯誤。訊息不寫檔名、鍵名與種子值，讀不到案件名稱時也省略名稱。
     /// </summary>
     internal static JetActionException Corruption(string? projectName, Exception? innerException = null) =>
         new(

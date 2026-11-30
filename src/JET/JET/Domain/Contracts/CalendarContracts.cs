@@ -16,12 +16,12 @@ public static class CalendarDayTypeNames
     };
 }
 
-/// <summary>一筆行事曆日:日期(yyyy-MM-dd)+ 可選名稱(假日名稱/補班說明)。</summary>
+/// <summary>一筆行事曆日資料，包含日期（yyyy-MM-dd）與可選的名稱（假日名稱或補班說明）。</summary>
 public sealed record CalendarDayEntry(string Date, string? Name);
 
 /// <summary>
-/// 假日／補班日儲存（calendar_day）。
-/// Replace 語意：同 day_type 先清空再寫入；兩種 type 互不影響。
+/// 假日與補班日的儲存介面，對應資料表 calendar_day。
+/// 寫入時整份取代，先清空同一個 day_type 的資料再寫入，假日與補班日兩種類型互不影響。
 /// </summary>
 public interface ICalendarStore
 {
@@ -32,8 +32,8 @@ public interface ICalendarStore
         CancellationToken cancellationToken);
 
     /// <summary>
-    /// 改每週休息日：同一個交易裡清除依休息日算出的結果，並把 <paramref name="nonWorkingDays"/> 記進案件資料庫；
-    /// 提交前先執行 <paramref name="saveSettings"/>（寫入設定檔），它失敗時交易回復，資料庫不變。
+    /// 修改每週休息日。在同一個交易裡清除依休息日算出的結果，並把 <paramref name="nonWorkingDays"/> 記進案件資料庫。
+    /// 提交前先執行 <paramref name="saveSettings"/> 寫入設定檔，它失敗時交易會回復，資料庫維持原樣。
     /// </summary>
     Task InvalidateDependentResultsAsync(
         string projectId,
@@ -44,7 +44,7 @@ public interface ICalendarStore
     Task<int> CountAsync(string projectId, CalendarDayType type, CancellationToken cancellationToken);
 }
 
-/// <summary>國定假日清單與補班日清單的標準欄名。檔案的欄名包含它就算，不分大小寫，也不計較空白、底線與連字號。</summary>
+/// <summary>國定假日清單與補班日清單的標準欄名。檔案的欄名只要包含標準欄名就認得，比對時不分大小寫，也忽略空白、底線與連字號。</summary>
 public static class CalendarImportColumns
 {
     public const string HolidayDate = "Date_of_Holiday";

@@ -53,8 +53,8 @@ public sealed record AccountCategorySnapshot(
     IReadOnlyList<AccountCategory> Categories);
 
 /// <summary>
-/// 科目分類 replace-all mutation 的 Domain invariant。顯示名稱可調整；內建 ID 與 semantic role
-/// 不可變，且 custom ID 一律為後端產生的 custom.&lt;32hex&gt;。
+/// 整份取代科目分類時必須成立的 Domain invariant。顯示名稱可以調整，但內建 ID 與 semantic role
+/// 不能改變，custom ID 一律是後端產生的 custom.&lt;32hex&gt;。
 /// </summary>
 public static class AccountCategoryInvariant
 {
@@ -146,13 +146,13 @@ public static class AccountCategoryInvariant
             "0123456789abcdef".AsSpan()) < 0;
     }
 
-    /// <summary>配置一個新自訂分類的身分；分類設定與科目配對匯入都由後端配置，不收畫面或檔案給的值。</summary>
+    /// <summary>替新的自訂分類產生身分。分類設定與科目配對匯入都由後端產生這個值，不採用畫面或檔案帶來的值。</summary>
     public static string NewCustomId() => $"custom.{Guid.NewGuid():N}";
 
     private static void Invalid(string message) =>
         throw new JetActionException(JetErrorCodes.InvalidPayload, message);
 
-    // 只有程式送錯資料才會走到：畫面顯示非預期錯誤那一句，檢查代號記進支援日誌。
+    // 只有程式送錯資料時才會走到這裡。畫面顯示非預期錯誤的那一句，檢查代號則記進支援日誌。
     private static void Reject(string check) =>
         throw JetPayloadRejection.Create(JetErrorCodes.InvalidPayload, check);
 }
@@ -163,9 +163,9 @@ public static class AccountCategoryCatalog
         new(1, AccountCategoryBuiltIns.All);
 
     /// <summary>
-    /// 把匯入檔分類欄的一格對到案件的分類。空白算 Others；有內容時先比分類身分與目前的分類名稱（名稱不分大小寫）。
-    /// 都對不到時，內建分類原本的英文名稱仍指向那個內建分類：內建分類可以改名，
-    /// 舊版的範本與沒有改過名的案件寫的是原本的名稱，照樣要歸到同一個內建分類。
+    /// 把匯入檔分類欄的一格對到案件的分類。空白算 Others，有內容時先比對分類身分與目前的分類名稱，名稱不分大小寫。
+    /// 都對不到時，內建分類原本的英文名稱仍然指向那個內建分類。因為內建分類可以改名，
+    /// 而舊版的範本與沒有改過名的案件寫的是原本的名稱，照樣要歸到同一個內建分類。
     /// 另一個案件改成的名稱這裡認不得，呼叫端會把它當成新的分類名稱。
     /// </summary>
     public static bool TryResolveImportCategory(
@@ -204,7 +204,7 @@ public static class AccountCategoryCatalog
     }
 }
 
-/// <summary>project.load 與 accountCategory.save 共用的 project-scoped 科目分類 store。</summary>
+/// <summary>project.load 與 accountCategory.save 共用的科目分類 store，每個案件各自一份。</summary>
 public interface IAccountCategoryStore
 {
     Task<AccountCategorySnapshot> ReadAsync(string projectId, CancellationToken cancellationToken);

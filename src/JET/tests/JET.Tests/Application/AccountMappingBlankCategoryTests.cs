@@ -6,8 +6,8 @@ using Xunit;
 namespace JET.Tests.Application;
 
 /// <summary>
-/// 第四步「分類留白 N 筆，視為 Others」提醒：
-/// 留白列在投影時已落到 Others，篩選不受影響；狀態只回計數，清單走有界分頁。
+/// 第四步「分類留白 N 筆，視為 Others」的提醒。
+/// 分類留白的列在投影時已經歸到 Others，所以篩選不受影響。狀態只回傳筆數，清單用有筆數上限的分頁讀取。
 /// </summary>
 public sealed class AccountMappingBlankCategoryTests
 {
@@ -44,7 +44,7 @@ public sealed class AccountMappingBlankCategoryTests
         Assert.Equal("Blank two", last.GetProperty("accountName").GetString());
         Assert.Equal(JsonValueKind.Null, next.GetProperty("nextCursor").ValueKind);
 
-        // 留白視為 Others：貸方「不屬於 Cash」兩張都命中，沒有待判定。
+        // 留白視為 Others，所以貸方「不屬於 Cash」的條件兩張傳票都命中，沒有待判定的傳票。
         // 借貸方向用 drCrOnly 寫明，對方科目用整張傳票條件（voucher）找。
         var scenario = JsonDocument.Parse("""
           {"name":"Blank as others","rationale":"Synthetic","groups":[{"conditions":[

@@ -8,7 +8,7 @@ namespace JET.Tests.Application;
 
 /// <summary>
 /// import.inspectFile 與 host.selectFiles 的契約測試。
-/// inspectFile 不需 active project——所有測試刻意不呼叫 project.create。
+/// inspectFile 不需要作用中案件，所以這裡的測試都刻意不呼叫 project.create。
 /// </summary>
 public sealed class InspectAndSelectFilesHandlerTests
 {
@@ -17,7 +17,7 @@ public sealed class InspectAndSelectFilesHandlerTests
     {
         using var host = new HandlerTestHost();
 
-        // 三個工作表：一般、含重複欄名（正規化 _2 字尾）、空表（columns 空陣列）
+        // 三個工作表：一般的工作表、含重複欄名的工作表（重複的欄名加上 _2 字尾），以及 columns 為空陣列的空表
         var path = TestWorkbookBuilder.WriteWorkbook(ws =>
         {
             ws.Name = "Q1";
@@ -47,7 +47,7 @@ public sealed class InspectAndSelectFilesHandlerTests
             Assert.Equal("Q1", worksheets[0].GetProperty("name").GetString());
             Assert.Equal("傳票號碼", worksheets[0].GetProperty("columns")[0].GetString());
 
-            // 重複欄名走 TabularHeaderNormalizer（與匯入同規則）：金額 / 金額_2
+            // 重複欄名和匯入一樣交給 TabularHeaderNormalizer 處理，得到「金額」與「金額_2」
             Assert.Equal("金額_2", worksheets[1].GetProperty("columns")[1].GetString());
             Assert.Equal(0, worksheets[2].GetProperty("columns").GetArrayLength());
         }
@@ -93,8 +93,8 @@ public sealed class InspectAndSelectFilesHandlerTests
     {
         using var host = new HandlerTestHost();
 
-        // ClosedXML 會寫 dimension：估計值 = 末列 − 標頭列 = 精確資料列數；
-        // 手刻無 dimension 的活頁簿 → null（估計值 nullable、僅顯示用）
+        // ClosedXML 會寫入 dimension，估計值等於末列減去標頭列，剛好是精確的資料列數。
+        // 手工組出、沒有 dimension 的活頁簿回傳 null。估計值可以是 null，只用來顯示。
         var withDimension = TestWorkbookBuilder.WriteWorkbook(ws =>
         {
             ws.Cell(1, 1).Value = "傳票號碼";
@@ -145,7 +145,7 @@ public sealed class InspectAndSelectFilesHandlerTests
             var data = await host.DispatchAsync(
                 "import.inspectFile", JsonSerializer.Serialize(new { filePath = path }));
 
-            // 偵測結果可直接回填為 import.*.fromFile 的覆寫參數
+            // 偵測結果可以直接當成 import.*.fromFile 的覆寫參數送回
             Assert.Equal("csv", data.GetProperty("fileType").GetString());
             Assert.Equal("big5", data.GetProperty("encoding").GetString());
             Assert.Equal(",", data.GetProperty("delimiter").GetString());
@@ -193,7 +193,7 @@ public sealed class InspectAndSelectFilesHandlerTests
     [Fact]
     public async Task SelectFiles_Cancelled_ReturnsEmptyArray()
     {
-        // HandlerTestHost 預設 stub 模擬使用者取消（回空清單）
+        // HandlerTestHost 預設的 stub 模擬使用者取消，回傳空清單
         using var host = new HandlerTestHost();
 
         var data = await host.DispatchAsync("host.selectFiles", """{ "title": "選擇來源" }""");
@@ -217,7 +217,7 @@ public sealed class InspectAndSelectFilesHandlerTests
         Assert.Equal([".csv"], shell.ReceivedExtensions);
     }
 
-    /// <summary>host boundary 的手寫 recording stub。</summary>
+    /// <summary>host 邊界的手寫 recording stub。</summary>
     private sealed class MultiPickHostShell(IReadOnlyList<string> filePaths) : IHostShell
     {
         public IReadOnlyList<string>? ReceivedExtensions { get; private set; }

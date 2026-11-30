@@ -23,7 +23,7 @@ public sealed class LocalImportRepository(ILocalProjectDatabase database, ILogge
 
     private static readonly JsonSerializerOptions JsonOptions = JetJsonStorage.Options;
 
-    /// <summary>批量寫入匯入暫存表時的欄位順序，交給 <see cref="IBulkRowWriter"/> 的值照這個順序排。</summary>
+    /// <summary>批次寫入匯入暫存表時的欄位順序，交給 <see cref="IBulkRowWriter"/> 的值照這個順序排。</summary>
     private static readonly string[] StagingColumns =
         ["batch_id", "row_number", "source_no", "source_row_number", "row_json"];
 
@@ -324,8 +324,8 @@ public sealed class LocalImportRepository(ILocalProjectDatabase database, ILogge
                 batchId,
                 FieldInfoScope.Source,
                 cancellationToken);
-            // 每次取代匯入都會寫入欄位定義，只有較早版本的 JET 匯入的資料會沒有；這種案件一律刪除後重建，
-            // 不寫讀取相容，所以和其他較早版本的案件用同一句。
+            // 每次取代匯入都會寫入欄位定義，只有較早版本的 JET 匯入的資料才會沒有。這種案件一律要刪除後重建，
+            // 程式不另外讀取舊格式，所以和其他較早版本的案件用同一句訊息。
             if (persistedDefinitions.Count == 0)
             {
                 throw new JetActionException(
@@ -690,7 +690,7 @@ public sealed class LocalImportRepository(ILocalProjectDatabase database, ILogge
         }
         catch (Exception error)
         {
-            // 保留最初失敗，另附回復失敗；不可把「已呼叫」記成「已回復」。
+            // 回傳回復時的失敗，讓呼叫端保留最初的失敗並另外附上它。呼叫過回復不等於回復成功，所以回傳 null 時呼叫端才記成已回復。
             return error;
         }
     }

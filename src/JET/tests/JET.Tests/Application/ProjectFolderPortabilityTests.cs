@@ -9,8 +9,8 @@ using Xunit;
 namespace JET.Tests.Application;
 
 /// <summary>
-/// 本地案件資料夾可攜性 characterization：來源 app 關閉後整夾複製，目標根必須能完整續作。
-/// 不測、不承諾 SQLite WAL 仍開啟時的熱複製。
+/// 本機案件資料夾的可攜性測試：來源程式關閉後，把整個資料夾複製到目標根，目標根要能把案件完整做下去。
+/// SQLite WAL 還開著時的熱複製不在測試範圍內，也不保證可行。
 /// </summary>
 public sealed class ProjectFolderPortabilityTests
 {
@@ -125,14 +125,14 @@ public sealed class ProjectFolderPortabilityTests
             Assert.Equal(sourceSampleSeed, ReadSampleSeed(targetRoot.Path, projectId));
             Assert.Equal(sourceSampleSeedVersion, ReadSampleSeedVersion(targetRoot.Path, projectId));
 
-            // 不能只證明已落地樣本隨資料夾搬過來：在新根實際重跑 validation，
-            // 再比對完整樣本集合，鎖住抽樣只依 project.json seed 與資料列穩定鍵、不得依賴機器或根路徑。
+            // 只確認存好的樣本跟著資料夾搬過來還不夠，所以在新根實際重跑 validation，再比對完整的樣本集合，
+            // 確保抽樣只依 project.json 的 seed 與資料列的穩定鍵，不受機器或根路徑影響。
             var rerunValidation = await target.DispatchAsync("validate.run");
             Assert.Equal(59, rerunValidation.GetProperty("infSamplingTest").GetProperty("sampleSize").GetInt64());
             var resampledInfSample = await WalkInfSampleAsync(target);
             Assert.Equal(sourceInfSample, resampledInfSample);
 
-            // 搬到新根後，報告清單仍列出同一筆產物，且 wire 上沒有任何一邊的絕對路徑。
+            // 搬到新根後，報告清單仍列出同一份報告，回應裡也沒有任何一邊的絕對路徑。
             var reloaded = await target.DispatchAsync(
                 "project.load",
                 JsonSerializer.Serialize(new { projectId }));
@@ -153,8 +153,8 @@ public sealed class ProjectFolderPortabilityTests
                 shell.RevealedPaths[0]);
             Assert.Equal(Path.GetFullPath(targetProjectDirectory), shell.RevealedPaths[1]);
 
-            // 情境定義保留、命中清空時，首頁查詢應在新根惰性補算。上游修改會清除下游，所以
-            // 變更非工作日會連情境一起清掉，這裡用開案規則升版的情境整批取代製造這個狀態。
+            // 情境定義保留、命中已清空時，查詢第一頁要在新根補算命中。上游修改會清除下游，
+            // 變更非工作日會連情境一起清掉，所以這裡改用開案時規則升版的整批取代來製造這個狀態。
             await SavedScenarioReplay.ReplaceLikeRuleUpgradeAsync(target, projectId, databaseProvider);
             var lazyPage = await target.DispatchAsync(
                 "query.filterHitsPage",

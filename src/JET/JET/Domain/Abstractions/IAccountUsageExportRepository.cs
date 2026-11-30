@@ -1,6 +1,6 @@
 namespace JET.Domain;
 
-/// <summary>Pre-screening R6 的完整科目使用彙總；基數是 distinct accounts，不是 GL 明細母體。</summary>
+/// <summary>預篩選 R6「較少使用之科目」的完整科目使用彙總。每個不重複的科目一列，列上是這個科目的分錄筆數與借貸方合計。</summary>
 public sealed record AccountUsageExportRow(
     string AccountNumber,
     string? AccountName,

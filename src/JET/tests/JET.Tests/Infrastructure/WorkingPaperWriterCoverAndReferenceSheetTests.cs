@@ -14,11 +14,11 @@ using static JET.Tests.Infrastructure.WorkingPaperWriterTestSupport;
 
 namespace JET.Tests.Infrastructure;
 
-/// <summary>底稿寫出器：封面、說明、step5 與自動化工具參考工作表。</summary>
+/// <summary>測試底稿寫出器寫出的封面、說明、step5 與自動化工具參考工作表。</summary>
 // 封面 A3 留白。
 public sealed class WorkingPaperWriterCoverAndReferenceSheetTests
 {
-    // ================= 封面、JE WorkingPaper說明與 step5 三張固定文字的表;另有一則核對封面與 step3 的查核期間 =================
+    // ================= 封面、JE WorkingPaper說明與 step5 三張固定文字的工作表，另有一則測試核對封面與 step3 的查核期間 =================
 
     [Fact]
     public async Task WriteAsync_EmitsCoverIntroAndPostClosingEntriesSheets()
@@ -44,7 +44,7 @@ public sealed class WorkingPaperWriterCoverAndReferenceSheetTests
         Assert.Equal("公司名稱 : 示範科技股份有限公司", cover.Cell("A1").GetString());
         Assert.Equal("測試資料期間 :  2025-01-01 ~ 2025-12-31", cover.Cell("A2").GetString());
         Assert.Equal(string.Empty, cover.Cell("A3").GetString());
-        // 照舊版，A6 只留格式、不寫字，也不寫含 CAATS 的檔名。
+        // 照舊版的做法，A6 只保留格式而沒有文字，也沒有含 CAATS 的檔名。
         Assert.Equal(string.Empty, cover.Cell("A6").GetString());
         Assert.DoesNotContain("CAATS", cover.Cell("A6").GetString(), StringComparison.OrdinalIgnoreCase);
     }
@@ -95,7 +95,7 @@ public sealed class WorkingPaperWriterCoverAndReferenceSheetTests
             workbook.Worksheet(CoverSheet).Cell("A3").GetString());
         var highRiskSummary = workbook.Worksheet(HighRiskSummarySheet);
         Assert.Contains("2025-01-01 ~ 2025-12-31", highRiskSummary.Cell("B7").GetString(), StringComparison.Ordinal);
-        // 這句用未納入原因的名稱「總帳日期空白」；底稿句子裡的欄位名稱照原樣寫，不加任何符號。
+        // 這句用的是未納入原因的名稱「總帳日期空白」。底稿句子裡的欄位名稱照原樣寫，前後沒有另外加符號。
         Assert.Contains("查核期間外與總帳日期空白的分錄", highRiskSummary.Cell("B9").GetString(), StringComparison.Ordinal);
     }
 
@@ -124,7 +124,7 @@ public sealed class WorkingPaperWriterCoverAndReferenceSheetTests
         Assert.Contains("A1:R1", postClosingEntries.MergedRanges.Select(r => r.RangeAddress.ToString()));
     }
 
-    // ================= 自動化工具-檔案欄位資訊(配對後的欄位名稱)=================
+    // ================= 自動化工具-檔案欄位資訊，寫配對後的欄位名稱 =================
 
     [Fact]
     public async Task FieldInfo_TypedPath_UsesCanonicalProjectionAndDynamicTwoRowGap()
@@ -169,7 +169,7 @@ public sealed class WorkingPaperWriterCoverAndReferenceSheetTests
         // 第一列不寫版本字樣，A1 是空白。
         Assert.True(sheet.Cell("A1").IsEmpty());
         Assert.Equal("TB檔案配對前後欄位對照表", sheet.Cell("A2").GetString());
-        // 照舊版保護整張表，標題列不合併。
+        // 照舊版保護整張表，標題列也沒有合併儲存格。
         Assert.True(sheet.Protection.IsProtected);
         Assert.Empty(sheet.MergedRanges);
 
@@ -187,13 +187,13 @@ public sealed class WorkingPaperWriterCoverAndReferenceSheetTests
         Assert.DoesNotContain("K_R條件", ReadEntireColumn(sheet, "A"));
     }
 
-    // ================= 自動化工具-假期假日資訊(週末表照案件的每週休息日,加上假日與補班)=================
+    // ================= 自動化工具-假期假日資訊，週末表照案件的每週休息日寫，另外列出假日與補班日 =================
 
     [Fact]
     public async Task CalendarInfo_FixedWeekendTable_AndHolidayMakeupCountsMatchStore()
     {
         using var host = new HandlerTestHost();
-        var ctx = await DemoProjectPipeline.SetupAsync(host); // demo 匯入 holiday(13)+ makeup(1)
+        var ctx = await DemoProjectPipeline.SetupAsync(host); // 示範案件匯入 13 個假日與 1 個補班日
         var longHolidayName = string.Concat(Enumerable.Repeat("跨年度長假日名稱", 10));
         var holidayFile = TestWorkbookBuilder.WriteWorkbook(ws =>
         {
@@ -221,7 +221,7 @@ public sealed class WorkingPaperWriterCoverAndReferenceSheetTests
         // 照舊版保護整張表。
         Assert.True(sheet.Protection.IsProtected);
 
-        // 示範案件沒有設定每週休息日，週末表照預設：A1、B1 是標頭，下面 7 列週一到週五寫 N，週六、週日寫 Y。
+        // 示範案件沒有設定每週休息日，所以週末表照預設寫。A1、B1 是標頭，下面 7 列中週一到週五寫 N，週六、週日寫 Y。
         Assert.Equal("DAYOFWEEK", sheet.Cell("A1").GetString());
         Assert.Equal("WORKDAY", sheet.Cell("B1").GetString());
         Assert.Equal("Monday", sheet.Cell("A2").GetString());
@@ -233,7 +233,7 @@ public sealed class WorkingPaperWriterCoverAndReferenceSheetTests
         Assert.Equal("Sunday", sheet.Cell("A8").GetString());
         Assert.Equal("Y", sheet.Cell("B8").GetString());
 
-        // 假日表標頭存在；假日筆數和直接查 calendar_day 表得到的假日筆數相同。
+        // 假日表要有標頭，而且假日筆數和直接查 calendar_day 表得到的假日筆數相同。
         var holidayHeaderRow = FindRowByColumnValue(sheet, "A", "DATE_OF_HOLIDAY", 1);
         Assert.True(holidayHeaderRow > 0, "應有假日表標頭 DATE_OF_HOLIDAY");
         Assert.Equal("HOLIDAY_NAME", sheet.Cell($"B{holidayHeaderRow}").GetString());
@@ -244,12 +244,12 @@ public sealed class WorkingPaperWriterCoverAndReferenceSheetTests
             "SELECT COUNT(*) FROM calendar_day WHERE day_type = 'holiday';");
         Assert.True(holidayCount > 0, "demo 應有假日");
         var holidayRows = CountColumnFrom(sheet, "A", holidayHeaderRow + 1);
-        // 假日列含補班標頭以下會中斷(補班標頭在空列之後),故先到首個空白即止——此處假日段連續。
+        // 補班段的標頭在一個空白列之後，所以從假日標頭往下數，遇到第一個空白儲存格就會停在假日段的結尾。這裡的假日列是連續的。
         var isHolidayMarks = CountColumnFrom(sheet, "C", holidayHeaderRow + 1);
         Assert.Equal(holidayCount, (long)isHolidayMarks);
         Assert.True(holidayRows >= holidayCount);
 
-        // 補班段標頭 + 筆數 == makeup recount。
+        // 補班段要有標頭，筆數也要和直接查 calendar_day 表得到的補班日筆數相同。
         var makeupHeaderRow = FindRowByColumnValue(sheet, "A", "DATE_OF_MAKEUPDAY", 1);
         Assert.True(makeupHeaderRow > 0, "應有補班段標頭 DATE_OF_MAKEUPDAY");
         Assert.Equal("MAKEUPDAY_DESC", sheet.Cell($"B{makeupHeaderRow}").GetString());
@@ -259,7 +259,7 @@ public sealed class WorkingPaperWriterCoverAndReferenceSheetTests
             "SELECT COUNT(*) FROM calendar_day WHERE day_type = 'makeup';");
         Assert.Equal(makeupCount, (long)CountColumnFrom(sheet, "A", makeupHeaderRow + 1));
 
-        // 假日 IS_HOLIDAY 一律 Y。
+        // 假日的 IS_HOLIDAY 一律寫 Y。
         Assert.Equal("Y", sheet.Cell($"C{holidayHeaderRow + 1}").GetString());
         Assert.Equal(longHolidayName, sheet.Cell(holidayHeaderRow + 1, 2).GetString());
         var expectedNameWidth = ExcelDisplayWidth.ToColumnWidth(
@@ -268,8 +268,8 @@ public sealed class WorkingPaperWriterCoverAndReferenceSheetTests
         AssertSingleLine(sheet.Cell(holidayHeaderRow + 1, 2));
     }
 
-    // 週末表由週一排到週日，案件設定的每週休息日寫 Y；
-    // 沒有設定時照預設寫週六、週日，設定成空集合時七天都寫 N。
+    // 週末表由週一排到週日，案件設定的每週休息日寫 Y。
+    // 沒有設定時照預設把週六、週日寫成 Y，設定成空集合時七天都寫 N。
     [Theory]
     [InlineData(null, "NNNNNYY")]
     [InlineData(new int[] { }, "NNNNNNN")]
@@ -284,22 +284,22 @@ public sealed class WorkingPaperWriterCoverAndReferenceSheetTests
         Assert.Equal(expected, string.Concat(rows.Select(row => row.Workday)));
     }
 
-    // ================= 自動化工具-科目配對資訊(名稱照上傳的檔案，沒有名稱寫 Not in TB)=================
+    // ================= 自動化工具-科目配對資訊，名稱照上傳的檔案寫，沒有名稱時寫 Not in TB =================
 
-    /// <summary>底稿照使用者上傳的科目配對檔寫名稱，和舊版 JET 照上傳的檔案原樣寫相同；只在 GL 的 5501 也寫檔案裡的名稱。</summary>
+    /// <summary>底稿照使用者上傳的科目配對檔寫名稱，和舊版 JET 一樣照檔案原樣寫。只在 GL 出現的 5501 也寫檔案裡的名稱。</summary>
     [Fact]
     public async Task AccountMapping_WritesTheUploadedNames_AlsoForAGlOnlyAccount()
     {
         using var host = new HandlerTestHost();
         var longAccountName = string.Concat(Enumerable.Repeat("長科目名稱", 12));
 
-        // 母體:GL 含 1101(TB 有)與 5501(TB 無);TB 只列 1101。
+        // GL 有 1101 與 5501 兩個科目，TB 只列 1101。
         var projectId = await InlineWorkbookProject.SetupAsync(
             host,
             gl =>
             {
-                // 過帳日對齊本測試 WorkingPaperContext 的期間(2025)——完整性 GL 彙總（含 not-in-tb 判定）
-                // 母體限本期 gl_date，資料須落在 context.PeriodStart/End 內方可入母體。
+                // 過帳日落在這個測試 WorkingPaperContext 的 2025 年期間內。完整性測試的 GL 彙總與 not-in-tb 判定只看 gl_date 在本期的分錄，
+                // 資料要落在 context.PeriodStart 到 PeriodEnd 之間，才算納入測試的分錄。
                 gl.WithColumns("傳票號碼", "傳票日期", "科目代號", "科目名稱", "摘要", "建立人員", "金額", "借方旗標");
                 gl.AddRow("JV1", "2025-03-01", "1101", longAccountName, "說明", "甲", "100.00", 1);
                 gl.AddRow("JV1", "2025-03-01", "1101", longAccountName, "說明", "甲", "100.00", 0);
@@ -309,10 +309,10 @@ public sealed class WorkingPaperWriterCoverAndReferenceSheetTests
             configureTb: tb =>
             {
                 tb.AddRow("1101", longAccountName, 0);
-                // 5501 刻意不入 TB → 完整性 not_in_tb 集合應含 5501
+                // 5501 刻意不放進 TB，所以完整性測試的 not_in_tb 集合應該包含 5501
             });
 
-        // 匯入科目配對檔(含 1101 與 5501,皆給標準分類)。
+        // 匯入科目配對檔，檔案裡有 1101 與 5501，每個科目都有標準分類。
         var mappingFile = TestWorkbookBuilder.WriteWorkbook(ws =>
         {
             ws.Cell(1, 1).Value = "GL_NUMBER";
@@ -340,12 +340,12 @@ public sealed class WorkingPaperWriterCoverAndReferenceSheetTests
         using var workbook = await WriteAndReadAsync(host, projectId);
         var sheet = workbook.Worksheet(AccountMappingSheet);
 
-        // 第 1 列標頭。
+        // 第 1 列是標頭。
         Assert.Equal("GL_NUMBER", sheet.Cell("A1").GetString());
         Assert.Equal("GL_NAME", sheet.Cell("B1").GetString());
         Assert.Equal("STANDARDIZED_ACCOUNT_NAME", sheet.Cell("C1").GetString());
 
-        // 1101 在 TB → GL_NAME 寫 account_name。
+        // 1101 在 TB 裡，GL_NAME 寫 account_name。
         var row1101 = FindRowByColumnValue(sheet, "A", "1101", 2);
         Assert.True(row1101 > 0, "科目配對應含 1101");
         Assert.Equal(longAccountName, sheet.Cell($"B{row1101}").GetString());
@@ -358,7 +358,7 @@ public sealed class WorkingPaperWriterCoverAndReferenceSheetTests
             expectedAccountNameWidth + 1.5D);
         AssertSingleLine(sheet.Cell(row1101, 2));
 
-        // 5501 在 GL 不在 TB，上傳的檔案寫了名稱「管理費用」→ GL_NAME 寫這個名稱;分類仍寫。
+        // 5501 在 GL 裡但不在 TB，上傳的檔案寫了名稱「管理費用」，所以 GL_NAME 寫這個名稱，分類也照樣寫。
         var row5501 = FindRowByColumnValue(sheet, "A", "5501", 2);
         Assert.True(row5501 > 0, "科目配對應含 5501");
         Assert.Equal("管理費用", sheet.Cell($"B{row5501}").GetString());
@@ -367,7 +367,7 @@ public sealed class WorkingPaperWriterCoverAndReferenceSheetTests
             AccountMappingCategories.All.Order(StringComparer.Ordinal),
             ReadColumnFrom(sheet, "C", 2).Order(StringComparer.Ordinal));
 
-        // 獨立 recount:5501 確實落在完整性 not-in-tb 集合(GL 有 TB 無)。
+        // 另外直接查資料庫，確認 5501 落在完整性測試的 not-in-tb 集合裡，也就是 GL 有而 TB 沒有的科目。
         var notInTb = await DemoProjectPipeline.QueryScalarAsync(
             host, projectId,
             "SELECT COUNT(*) FROM (SELECT account_number FROM gl " +
@@ -376,8 +376,8 @@ public sealed class WorkingPaperWriterCoverAndReferenceSheetTests
     }
 
     /// <summary>
-    /// 已儲存的科目配對沒有科目名稱時，GL_NAME 寫「Not in TB」，不留白；科目在試算表裡也一樣。
-    /// 1201 在科目配對檔的名稱欄是空的；1301 的名稱欄是「Not in TB」，匯入時當成沒有科目名稱。
+    /// 已儲存的科目配對沒有科目名稱時，GL_NAME 一律寫「Not in TB」，不會留白，即使科目在試算表裡也一樣。
+    /// 1201 在科目配對檔的名稱欄是空的，1301 的名稱欄寫著「Not in TB」，匯入時也當成沒有科目名稱。
     /// </summary>
     [Fact]
     public async Task AccountMapping_AccountWithoutASavedName_WritesNotInTb()
@@ -435,8 +435,8 @@ public sealed class WorkingPaperWriterCoverAndReferenceSheetTests
     }
 
     /// <summary>
-    /// 同一份資料在畫面分類，或用沒有改過名稱的科目配對範本匯回，底稿「自動化工具-科目配對資訊」寫的名稱相同。
-    /// 1102 在試算表沒有名稱、總帳是「銀行存款」，5101 只在總帳；兩條路都和範本一樣寫「Not in TB」。
+    /// 同一份資料不論在畫面上分類，或用沒有改過名稱的科目配對範本匯回，底稿「自動化工具-科目配對資訊」寫的名稱都相同。
+    /// 1102 在試算表沒有名稱，在總帳叫「銀行存款」，5101 只在總帳出現。兩種做法都和範本一樣寫「Not in TB」。
     /// </summary>
     [Fact]
     public async Task AccountMapping_ScreenClassificationAndUnchangedTemplate_WriteTheSameNames()

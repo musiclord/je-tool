@@ -97,7 +97,7 @@ public sealed class SupportCaseHistoryProcessTests
         Assert.Equal("first-fail", Field(retry, "retry_of"));
         Assert.Equal("true", Field(Single(log, "action.cancelled"), "cancellation_requested"));
 
-        // 每個程式自己的事件序號遞增、時間不倒退。紀錄檔自己寫的行序號為 0，時間是寫入當下，不列入。
+        // 每個程式自己的事件序號遞增、時間不倒退。紀錄檔自己寫的行序號是 0，時間是寫入當下，所以不列入這項檢查。
         foreach (var process in processes)
         {
             var own = log.Entries.Where(entry => entry.GetProperty("processInstance").GetString() == process
@@ -170,7 +170,7 @@ public sealed class SupportCaseHistoryProcessTests
             await host.DispatchAsync("log.recent", correlationId: $"second-recent-{i}");
         }
 
-        // 匯出會先等排隊中的事件寫進案件紀錄；之後等著被結束，不釋放 host。
+        // 匯出會先等排隊中的事件寫進案件紀錄。之後這個程式就等著被結束，刻意不釋放 host。
         await host.DispatchAsync("support.log.export", Json(new { projectId = id }));
         await WriteResultAsync(new { ready = true });
         await Task.Delay(ChildLimit);

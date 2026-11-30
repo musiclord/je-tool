@@ -5,7 +5,7 @@ namespace JET.Application;
 
 /// <summary>
 /// import.previewFile：匯入前預覽一個來源的前幾列。
-/// 不需要先開啟案件，只讀檔，不留下任何變更。回傳正規化後的標頭，以及最多 limit 列的原始內容，
+/// 不需要先開啟案件，只會讀取檔案，不會留下任何變更。回傳正規化後的標頭，以及最多 limit 列的原始內容，
 /// 讓匯入精靈判斷這份檔案有沒有標頭列。讀檔與正規化的做法和 import.inspectFile、正式匯入相同。
 /// 文字檔可以帶 encoding 與 delimiter，所以檢視失敗後改選編碼重試也走這個 action；只讀到一欄時回 notices。
 /// 讀到的列裡有公式、卻沒有存計算結果的儲存格時，notices 也多一則提醒。
@@ -15,7 +15,7 @@ public sealed class ImportPreviewFileHandler(ITabularFileReader reader) : IAppli
 {
     public string Action => "import.previewFile";
 
-    // 預設和上限都是 10。兩者刻意相等：改動時須一起改，勿只動其一。
+    // 預設和上限都是 10，兩者刻意設成相同，要改時兩個一起改。
     internal const int DefaultLimit = 10;
     internal const int MaxLimit = 10;
 

@@ -10,14 +10,14 @@ namespace JET.Tests.Infrastructure;
 
 /// <summary>
 /// 本地 filter 命中 replace-all 的 commit 邊界：清除舊集合後收到取消，SQLite 必須 rollback，
-/// 保留完整舊集合。取消由真 SQL 完成事件觸發，避免用時間競速製造 flaky 測試。
+/// 保留完整的舊集合。取消由真正的 SQL 完成事件觸發，避免靠時間競速而讓測試時好時壞。
 /// </summary>
 public sealed class FilterHitMaterializerCancellationTests
 {
     [Fact]
     public async Task MaterializeAsync_CancelledAfterClear_RollsBackOriginalHitSet()
     {
-        // State Transition：舊命中 → transaction 內 DELETE → 取消 → rollback 回舊命中（值與身分都不變）。
+        // 狀態轉換：從舊命中開始，在交易內執行 DELETE 後收到取消，必須 rollback，留下的是原本那一筆舊命中，內容也不變。
         using var root = new TempProjectRoot();
         var folder = new JetProjectFolder(root.Path);
         ILocalProjectDatabase database = new SqliteProjectDatabase(folder);

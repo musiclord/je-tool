@@ -9,7 +9,7 @@ using static JET.Tests.Application.WorkingPaperExportTestSupport;
 
 namespace JET.Tests.Application;
 
-/// <summary>WorkingPaper 匯出：驗證摘要筆數改變時目錄與指紋不變，並在勾稽結果過期時於寫出前重建情境矩陣。</summary>
+/// <summary>WorkingPaper 匯出：驗證摘要的筆數改變時，目錄與指紋維持不變。勾稽結果過期時，會在寫出前重建情境矩陣。</summary>
 public sealed class WorkingPaperExportRegenerationTests
 {
     [Fact]
@@ -58,8 +58,8 @@ public sealed class WorkingPaperExportRegenerationTests
     [Fact]
     public async Task Export_RecomputesFilterHitsWhenResultsAreStale()
     {
-        // 每個條件組儲存時就存好結果，匯出直接讀；只有勾稽結果標成過期時才重算，
-        // 所以這裡除了刪掉儲存的結果，也同時標記過期。不重算的情形見 FilterHitPerScenarioTests。
+        // 每個條件組在儲存時就存好結果，匯出時直接讀取，只有勾稽結果標成過期時才重算。
+        // 所以這裡除了刪掉儲存的結果，也同時標成過期。不重算的情形由 FilterHitPerScenarioTests 檢查。
         using var host = new HandlerTestHost();
         var prepared = await PrepareAsync(host);
         await DemoProjectPipeline.QueryScalarAsync(

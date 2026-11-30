@@ -9,12 +9,12 @@ using Xunit;
 namespace JET.Tests.Application;
 
 /// <summary>
-/// 底稿欄位來源忠實性 synthetic regression。
-/// R2 的欄位集合、實際名稱與 ordinal 由獨立的資料庫 schema metadata
-/// （field_info 的 source scope，依 ordinal）驗證，且必須包含未被欄位配對
-/// 選中的來源欄位；R6 取自 GL 來源欄位的標題必須沿用與 R2 相同的 schema lineage，
-/// 任意合法來源欄名都不得被改寫成 ACCOUNT_CODE／ACCOUNT_NAME 等固定 alias；
-/// 彙總結果本身的衍生欄位維持既有輸出契約名稱，不冒充來源欄位。
+/// 用合成資料檢查預篩選報告的欄位是否忠實沿用來源欄位。
+/// R2 的欄位集合、實際名稱與 ordinal，用另外從資料庫 schema metadata 讀出的結果核對
+/// （field_info 的 source scope，依 ordinal 排列），而且必須包含沒有被欄位配對選中的來源欄位。
+/// R6 取自 GL 來源欄位的標題要沿用和 R2 相同的 schema lineage，
+/// 任何合法的來源欄名都不能被改寫成 ACCOUNT_CODE 或 ACCOUNT_NAME 這類固定 alias。
+/// 彙總結果本身算出的欄位維持既有的輸出欄名，不能當成來源欄位。
 /// </summary>
 public sealed class PrescreenReportSourceLineageTests
 {
@@ -35,7 +35,7 @@ public sealed class PrescreenReportSourceLineageTests
             accountNameColumn: "科目名稱※中",
             unmappedTrapColumn: "ACCOUNT_NAME");
 
-        // 獨立 schema metadata oracle：field_info（source scope）依 ordinal。
+        // 另外從 field_info 的 source scope 依 ordinal 讀出欄位，當作獨立的預期答案。
         var catalog = await ReadSourceSchemaCatalogAsync(host, project.ProjectId);
         Assert.Equal(project.Columns, catalog);
 
@@ -47,7 +47,7 @@ public sealed class PrescreenReportSourceLineageTests
         Assert.Equal(catalog, headers);
         Assert.Equal(string.Empty, r2.Cell(1, catalog.Count + 1).GetString());
 
-        // 未被配對的來源欄位值必須逐格保真輸出（含名稱恰為固定 alias 的來源欄）。
+        // 沒有配對的來源欄位，值也要逐格照原樣寫出，包括名稱剛好是固定 alias 的來源欄。
         var hitRow = FindRowByCell(
             r2,
             Array.IndexOf(project.Columns.ToArray(), DescriptionColumn) + 1,
@@ -82,7 +82,7 @@ public sealed class PrescreenReportSourceLineageTests
             .Select(column => r6.Cell(1, column).GetString())
             .ToArray();
 
-        // 取自 GL 來源欄位的標題沿用 R2 的 schema lineage；彙總衍生欄維持既有輸出契約名稱。
+        // 取自 GL 來源欄位的標題沿用 R2 的 schema lineage，彙總算出的欄位維持既有的輸出欄名。
         Assert.Equal(
             new[]
             {
@@ -120,7 +120,7 @@ public sealed class PrescreenReportSourceLineageTests
         using var workbook = new XLWorkbook(project.ReportPath);
         var r6 = workbook.Worksheet("R6");
 
-        // 底層資料表確實存在同名欄位時，同名輸出是 lineage 的自然結果，不是 alias。
+        // 底層資料表真的有同名欄位時，標題同名是沿用來源欄名的結果，並沒有改寫成 alias。
         Assert.Equal("ACCOUNT_CODE", r6.Cell(1, 1).GetString());
         Assert.Equal("ACCOUNT_NAME", r6.Cell(1, 2).GetString());
     }
@@ -143,8 +143,8 @@ public sealed class PrescreenReportSourceLineageTests
             var plan = ZeroHitPlan(projectId, projection);
             await using var output = new MemoryStream();
 
-            // 案件沒有 committed GL mapping 時，R6 沒有可沿用的 schema lineage；
-            // 必須 fail closed，不得退回固定 alias 標題。
+            // 案件沒有 committed GL mapping 時，R6 沒有可沿用的 schema lineage，
+            // 必須直接回報失敗，不得退回使用固定 alias 標題。
             var exception = await Assert.ThrowsAsync<JetActionException>(() =>
                 ((IPrescreenReportWriter)writer).WriteAsync(
                     output,

@@ -246,7 +246,7 @@ public sealed class GlProjectionQualityProviderTests
             CancellationToken.None);
 
         Assert.Equal(0, failed.ProjectedRowCount);
-        // 讀不成日期的攸關資料元素不是錯誤，那一格當成沒有日期；讀不成數值的那一格仍讓整批投影復原。
+        // 攸關資料元素讀不成日期時不算錯誤，那一格當成沒有日期。讀不成數值時仍算錯誤，整批投影會復原。
         Assert.Equal(1, failed.TotalErrorCount);
         Assert.Equal(["customMoney"], failed.Errors.Select(static error => error.Field));
         await using var connection = connectionFactory();

@@ -36,7 +36,7 @@ internal static class PrescreenReportProjectionParser
                 root,
                 "trailingZeros",
                 itemCount: RuleCount(root, "trailingZeros", "count")),
-            // 完整人數。摘要頁照舊版原句不寫人數；預篩選結果一定帶這個數字，不適用時是 null，這裡讀成 0。
+            // 這裡讀的是完整人數。摘要頁照舊版原句不寫人數。預篩選結果一定帶這個數字，不適用時是 null，這裡會讀成 0。
             PreparerSummary: Rule(
                 root,
                 "preparerSummary",
@@ -61,7 +61,7 @@ internal static class PrescreenReportProjectionParser
         }
     }
 
-    /// <summary>預篩選的回應一定寫下這次用的 0 的個數；讀不到或超出範圍就是保存的結果不完整，明確丟出。</summary>
+    /// <summary>預篩選的回應一定會寫下這次用的 0 的個數。讀不到或超出範圍表示保存的結果不完整，這時直接丟出例外。</summary>
     private static int ReadZerosThreshold(JsonElement root)
     {
         var zeros = RuleCount(root, "trailingZeros", "zerosThreshold");

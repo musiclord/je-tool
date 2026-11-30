@@ -4,8 +4,8 @@ using Microsoft.Extensions.Logging;
 namespace JET.Application;
 
 /// <summary>
-/// 呼叫案件資料庫收尾（<see cref="IProjectDatabaseCheckpoint"/>）的共用寫法。收尾失敗不改變作業結果，
-/// 不往外丟例外，只在支援日誌記一筆步驟失敗。一律不帶呼叫端的取消：作業被取消時，記錄檔更需要清空。
+/// 呼叫案件資料庫收尾（<see cref="IProjectDatabaseCheckpoint"/>）的共用寫法。收尾失敗不會改變作業結果，
+/// 也不會往外丟例外，只在支援日誌記一筆步驟失敗。收尾一律不傳入呼叫端的 CancellationToken，因為作業被取消時，記錄檔更需要清空。
 /// </summary>
 internal static class ProjectDatabaseCheckpointSteps
 {
@@ -58,7 +58,7 @@ internal sealed class ProjectDatabaseShutdown(
             return;
         }
 
-        // 關窗時在介面執行緒上釋放；放到背景執行緒等它完成，資料庫呼叫的後續步驟不會排回被占住的介面執行緒。
+        // 關窗時是在介面執行緒上釋放。這裡把關閉工作放到背景執行緒並等它完成，資料庫呼叫的後續步驟才不會排回已被占住的介面執行緒。
         Task.Run(() => ProjectDatabaseCheckpointSteps.TryCloseAsync(databaseCheckpoint, projectId, logger))
             .GetAwaiter()
             .GetResult();

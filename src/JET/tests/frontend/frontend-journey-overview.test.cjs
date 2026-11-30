@@ -1,19 +1,19 @@
 'use strict';
 // 流程總覽與總覽分析圖表的情境測試。
 //
-// 使用者的操作：
-//   流程總覽：還沒驗證時打開流程總覽；走完流程後打開；展開分析區後背景資料更新、總覽整張重畫；用鍵盤查看六個階段；
-//            案件有填與沒填客戶名稱。
-//   總覽分析圖表：在不同結果狀態下展開「預篩選」「分錄金額級距與累積分布」「預篩選結果分布」；切換集中度分頁；
-//            收合、資料更新重畫、關閉總覽。
-// 全部執行正式的 index.html 總覽標記、app.js 與 overview-bi.js，資料都是程式生成的合成資料。
+// 這裡測的使用者操作：
+//   流程總覽：還沒驗證時打開流程總覽、走完流程後打開、展開分析區後背景資料更新讓總覽整張重畫、用鍵盤查看六個階段，
+//   以及案件有填與沒填客戶名稱。
+//   總覽分析圖表：在不同結果狀態下展開「預篩選」「分錄金額級距與累積分布」「預篩選結果分布」、切換集中度分頁，
+//   以及收合、資料更新重畫與關閉總覽。
+// 全部測試都執行正式的 index.html 總覽標記、app.js 與 overview-bi.js，資料都是程式生成的合成資料。
 //
-// 總覽用共用的焦點圈限；焦點圈限與 Escape 由 frontend-workflow.test.cjs 的「overview opened from the header button…」
+// 總覽用共用的焦點圈限。焦點圈限與 Escape 由 frontend-workflow.test.cjs 的「overview opened from the header button…」
 // 與「overview Escape and Tab use the shared document trap…」涵蓋，本檔不重複測試。
 //
-// 斷言原則：只有固定的畫面用字逐字比對；其他畫面文字只比對意思（關鍵詞、項目、順序）。
+// 只有固定的畫面用字逐字比對，其他畫面文字只比對意思，也就是關鍵詞、項目與順序。
 // 預期值都寫死在測試裡，不讀正式程式的常數。總覽不送後端請求，所以「沒有送出請求」用 f.requests 精確比對為空。
-// 比對兩個假 DOM 節點一律用 assert.ok(a === b)：assert.equal 失敗時會序列化整棵循環的假 DOM。
+// 比對兩個假 DOM 節點一律用 assert.ok(a === b)，因為 assert.equal 失敗時會序列化整棵有循環參照的假 DOM。
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { overviewDialogFixture, plain } = require('./support/frontend-fixtures.cjs');
@@ -23,7 +23,7 @@ const { overviewDialogFixture, plain } = require('./support/frontend-fixtures.cj
 const AMOUNT_KEYS = ['zero', 'lt1k', '1k-2k', '2k-5k', '5k-10k', '10k-20k', '20k-50k', '50k-100k', '100k-200k',
   '200k-500k', '500k-1M', '1M-2M', '2M-5M', '5M-10M', 'gt10M'];
 
-// 15 個級距；第 0、7 格沒有累積比例（後端回 null）。筆數用 index × 1000，第 10 格（500k–1M）是 10,000 筆。
+// 共 15 個級距，第 0 與第 7 格沒有累積比例，後端回 null。筆數用 index × 1000，第 10 格（500k–1M）是 10,000 筆。
 function amountDistribution() {
   return { bins: AMOUNT_KEYS.map((key, index) => ({ key, count: index * 1000,
     ecdfPct: index === 0 || index === 7 ? null : Math.round(index * 6.5 * 10) / 10 })) };
@@ -32,7 +32,7 @@ function amountDistribution() {
 function validateRun({ resultId = 'v-ov', extra = {} } = {}) {
   return { resultRef: { resultId, generatedUtc: '2025-12-02T03:04:05Z', logicVersion: 'synthetic-logic-7' },
     stats: { glRowCount: 1234, voucherCount: 321, totalDebit: 98765.4, totalCredit: 98765.4, net: 0 },
-    // 第四步另有 GL 與 GL(未納入測試) 的筆數摘要；總覽只能顯示 stats，不得改用這裡的數字。
+    // 第四步另有 GL 與 GL(未納入測試) 的筆數摘要，總覽只能顯示 stats，不能改用這裡的數字。
     populationSummary: { raw: { rowCount: 5555 }, gl: { rowCount: 999 }, excluded: { rowCount: 4556, byPeriodCount: 4000, byPostingStatusCount: 556 } },
     completenessTest: { eligibility: { isEligible: true } }, amountDistribution: amountDistribution(), ...extra };
 }
@@ -47,7 +47,7 @@ function preparers({ top5SharePct = 90 } = {}) {
 function concentration(extra = {}) {
   return { status: 'V', naReason: null, preparers: preparers(), distinctAccountCount: 42,
     rareAccounts: [
-      // 後端已排好順序（使用次數由少到多，同數時依後端規則）；前端照原順序畫，不得重排。
+      // 後端已排好順序，使用次數由少到多，次數相同時依後端規則。前端照原順序畫，不能重排。
       { accountNumber: '9002', accountName: '合成第二', entryCount: 2 },
       { accountNumber: '9001', accountName: '合成第一', entryCount: 1 }
     ], ...extra };
@@ -78,7 +78,7 @@ function setup({ charts = true } = {}) {
   f.open = () => { f.opener.focus(); f.opener.fire('click'); assert.equal(f.state.overviewOpen, true, 'the overview opened'); };
   f.section = key => f.card().querySelector('[data-overview-analysis="' + key + '"]');
   f.analysisKeys = () => f.card().querySelectorAll('[data-overview-analysis]').map(node => node.getAttribute('data-overview-analysis'));
-  // 使用者點分析區標題：瀏覽器先改 details.open，再送 toggle。
+  // 使用者點分析區標題時，瀏覽器先改 details.open，再送出 toggle 事件。
   f.toggle = (key, open) => { const section = f.section(key); assert.ok(section, key + ' section rendered'); section.open = open; section.fire('toggle'); return section; };
   f.factKeys = () => f.card().querySelectorAll('[data-overview-fact-key]').map(node => node.getAttribute('data-overview-fact-key'));
   f.fact = key => f.card().querySelector('[data-overview-fact-key="' + key + '"]');
@@ -129,7 +129,7 @@ test('before validation the overview shows one empty statistics state; afterward
   assert.deepEqual(f.analysisKeys(), [], 'no analysis section appears before statistics exist');
   assert.ok(f.card().querySelector('.overview__analyses') === null, 'no second empty state for analyses');
 
-  // 驗證完成：數字直接取自驗證結果的 stats；第四步摘要裡 GL 的筆數（999）是不同的數字，不得出現。
+  // 驗證完成後，數字直接取自驗證結果的 stats。第四步摘要裡 GL 的筆數（999）是另一個數字，不能出現在總覽。
   f.store.setResult('validate', validateRun());
   assert.ok(!f.card().querySelector('.overview__population').classList.contains('overview__population--empty'));
   assert.match(f.text(f.fact('validation.stats.gl-row-count')), /1,234/);
@@ -138,7 +138,7 @@ test('before validation the overview shows one empty statistics state; afterward
   assert.match(f.text(f.fact('validation.stats.total-credit')), /98,765\.40/);
   assert.doesNotMatch(f.card().textContent, /999/, 'the population summary is not shown in place of the statistics');
 
-  // 摘要在前：抬頭、進度、六個階段與所選階段、統計、分析、其他資訊、提醒，順序固定；訊息不複製進總覽。
+  // 摘要放在前面，順序固定為抬頭、進度、六個階段與所選階段、統計、分析、其他資訊、提醒。訊息不複製進總覽。
   const overview = f.card().querySelector('.overview');
   assert.deepEqual(elementChildren(overview).map(child => child.className.split(/\s+/)[0]), [
     'overview__head', 'overview__progress', 'overview__pipeline', 'overview-step-detail',
@@ -152,7 +152,7 @@ test('before validation the overview shows one empty statistics state; afterward
   assert.equal(f.card().querySelector('.overview__technical').tagName, 'DETAILS');
   assert.ok(!f.card().querySelector('.overview__technical').hasAttribute('open'), 'technical details start collapsed');
 
-  // 展開一個分析區後，背景資料更新讓總覽整張重畫：展開的仍展開，其他仍收合。
+  // 展開一個分析區後，背景資料更新讓總覽整張重畫，展開的那一區仍展開，其他仍收合。
   const before = f.section('amount');
   f.toggle('amount', true);
   f.store.touch();
@@ -160,7 +160,7 @@ test('before validation the overview shows one empty statistics state; afterward
   assert.equal(f.section('amount').open, true, 'the expanded section stays expanded after a redraw');
   assert.equal(f.section('concentration').open, false);
   assert.equal(f.section('rule-period').open, false);
-  // 關上再打開是新的一次檢視，全部回到收合。
+  // 關上再打開是新的一次檢視，所有分析區都回到收合。
   f.store.setOverviewOpen(false); f.timers.run();
   f.open();
   for (const key of f.analysisKeys()) assert.equal(f.section(key).open, false, key + ' collapsed again after reopening');
@@ -169,7 +169,7 @@ test('before validation the overview shows one empty statistics state; afterward
 
 test('the six stage tabs follow the ARIA tabs keyboard contract, explain unfinished and locked stages, and never move the workflow', () => {
   const f = setup({ charts: false });
-  // 案件只做到匯入：欄位配對可處理但沒完成，後面三步等待前置步驟。
+  // 案件只做到匯入時，欄位配對可以處理但還沒完成，後面三步在等待前置步驟。
   f.store.setImportResult('gl', { batchId: 'gl', rowCount: 2, columns: ['Account'] });
   f.store.setImportResult('tb', { batchId: 'tb', rowCount: 2, columns: ['Account'] });
   f.store.setResult('validate', null); f.store.setResult('prescreen', null);
@@ -192,7 +192,7 @@ test('the six stage tabs follow the ARIA tabs keyboard contract, explain unfinis
   }
   expectSelected(2, 'opened on the current stage');
   tabs()[2].focus();
-  // 欄位配對還沒完成時寫「尚未完成」，不寫「尚未提交」，逐字比對。
+  // 欄位配對還沒完成時寫「尚未完成」，不寫「尚未提交」，這兩個詞逐字比對。
   for (const key of ['mapping.gl.commit', 'mapping.tb.commit']) {
     assert.equal(f.fact(key).querySelector('.overview-step-fact__value').textContent, '尚未完成', key);
   }
@@ -205,7 +205,7 @@ test('the six stage tabs follow the ARIA tabs keyboard contract, explain unfinis
     expectSelected(expected, key);
     assert.ok(f.dom.document.activeElement === tabs()[expected], key + ': focus follows the selection');
   }
-  // 被鎖住的階段（第四步）：說明在等待前置步驟，並寫出缺什麼（只比對意思：提到配對）。
+  // 第四步還被鎖住時，說明寫出正在等待前置步驟，以及缺了什麼。這裡只比對意思，確認有提到配對。
   f.key('End'); f.key('ArrowLeft'); f.key('ArrowLeft');
   expectSelected(3, 'locked stage');
   assert.equal(f.text(f.fact('workflow.stage.3.status')).includes('完成'), false, 'the locked stage is not marked done');
@@ -214,10 +214,10 @@ test('the six stage tabs follow the ARIA tabs keyboard contract, explain unfinis
   assert.match(attention.textContent, /等待/);
   assert.match(attention.textContent, /配對/);
   assert.match(f.text(tabs()[3]), /等待/, 'the locked stage tab itself says it is waiting');
-  // 第 4 個階段（資料驗證與測試）的紀錄區標題表示預篩選與執行紀錄（只比對意思）。
+  // 第 4 個階段（資料驗證與測試）的紀錄區標題寫出預篩選與執行紀錄，這裡只比對意思。
   assert.match(panel().querySelector('.overview-step-detail__eyebrow').textContent, /預篩選.*紀錄/);
 
-  // 用滑鼠點階段也一樣：只換總覽裡的詳情。
+  // 用滑鼠點階段也一樣，只換總覽裡的詳情，目前的工作步驟不會移動。
   for (const index of [0, 1, 2]) { tabs()[index].fire('click'); expectSelected(index, 'click ' + index); }
   assert.equal(f.state.currentStepIndex, 2, 'reviewing stages never moves the workflow');
   assert.equal(f.state.overviewOpen, true, 'reviewing stages keeps the overview open');
@@ -239,7 +239,7 @@ test('across all six stages every visible fact appears on exactly one surface an
     assert.equal(text.split('2025-11-30').length - 1, 1, 'stage ' + index + ': the audit period end appears once');
     assert.equal(text.split('全查核期間').length - 1, 1, 'stage ' + index + ': the analysis scope is written once');
   }
-  // 總覽的全部事實（寫死的清單）。「其他資訊」只放資料庫，執行識別碼與規則版本不在清單裡。
+  // 總覽的全部事實，清單是寫死的。「其他資訊」只放資料庫，執行識別碼與規則版本不在清單裡。
   assert.deepEqual([...union].sort(), [
     'analysis.scope',
     'export.scenario-count', 'export.working-paper', 'export.working-paper-bytes',
@@ -254,7 +254,7 @@ test('across all six stages every visible fact appears on exactly one surface an
     'workflow.location',
     'workflow.stage.0.status', 'workflow.stage.1.status', 'workflow.stage.2.status', 'workflow.stage.3.status', 'workflow.stage.4.status', 'workflow.stage.5.status'
   ]);
-  // 案件編號只在抬頭；「其他資訊」只放資料庫，不顯示執行識別碼與規則版本。
+  // 案件編號只在抬頭出現。「其他資訊」只放資料庫，不顯示執行識別碼與規則版本。
   const technical = f.card().querySelector('.overview__technical').textContent;
   assert.doesNotMatch(technical, /合成案件甲|2025-01-01|案件編號|查核期間/);
   assert.doesNotMatch(f.card().querySelector('.overview__population').textContent, /查核期間|2025-01-01/, 'the statistics do not repeat the period');
@@ -273,7 +273,7 @@ test('the overview title is the client name, or the case name when no client is 
   assert.equal(head().querySelector('.overview__title').textContent, '合成客戶股份有限公司');
   assert.match(f.text(f.fact('project.case-id')), /合成案件甲/, 'the case name is written next to the period');
   assert.ok(head().querySelector('[data-overview-fact-key="project.case-id"]'), 'the case name sits in the heading');
-  // 小標「分錄測試流程總覽」逐字比對；總覽標題不用「—」連接公司名稱與「分錄測試」。
+  // 小標「分錄測試流程總覽」逐字比對。總覽標題不用「—」把公司名稱接上「分錄測試」。
   assert.equal(head().querySelector('.overview__eyebrow').textContent, '分錄測試流程總覽');
   assert.doesNotMatch(head().textContent, /—/, 'the name is not joined to a label with a dash');
   assert.equal(head().textContent.split('合成客戶股份有限公司').length - 1, 1);
@@ -299,7 +299,7 @@ test('analyses appear only with validation statistics, after the statistics, in 
   assert.deepEqual(f.analysisKeys(), ['concentration', 'amount', 'rule-period']);
   const order = elementChildren(f.card().querySelector('.overview')).map(child => child.className.split(/\s+/)[0]);
   assert.ok(order.indexOf('overview__population') < order.indexOf('overview__analyses'), 'statistics come before the analyses');
-  // 分析區標題：預篩選、金額級距與累積分布、預篩選結果分布（只比對意思）。
+  // 三個分析區的標題是預篩選、金額級距與累積分布、預篩選結果分布，這裡只比對意思。
   const titles = f.analysisKeys().map(key => f.section(key).querySelector('summary').textContent);
   assert.match(titles[0], /^預篩選/);
   assert.doesNotMatch(titles[0], /結果分布/);
@@ -333,7 +333,7 @@ test('the concentration section explains a missing run and each not-applicable r
     assert.ok(content().querySelector('[data-overview-chart]') === null, label + ': no chart is drawn');
     assert.ok(content().querySelector('[role="tablist"]') === null, label + ': no view tabs without data');
   }
-  // 正常結果但後端沒給前五位占比：照樣畫圖，說明不寫前五位占比，也不寫 0.0%。
+  // 結果正常但後端沒給前五位占比時，照樣畫圖，說明不寫前五位占比，也不寫 0.0%。
   f.store.setResult('prescreen', prescreenResult({ concentration: concentration({ preparers: preparers({ top5SharePct: null }) }) }));
   const text = content().textContent;
   assert.ok(content().querySelector('[data-overview-chart]'), 'the chart is drawn');
@@ -357,7 +357,7 @@ test('the amount distribution draws the backend bins and keeps missing cumulativ
   f.timers.run();
   const option = f.lastOption('amount');
   assert.equal(JSON.stringify(run), snapshot, 'drawing does not change the backend result');
-  // 零元另計，累積分布以非零金額分錄為分母，沒有累積比例的級距不連線（只比對意思）。
+  // 零元另計，累積分布以非零金額分錄為分母，沒有累積比例的級距不連線。說明文字只比對意思。
   assert.match(content().textContent, /零元.*另計/);
   assert.match(content().textContent, /非零.*分母/);
   assert.match(content().textContent, /重要性門檻/);
@@ -367,7 +367,7 @@ test('the amount distribution draws the backend bins and keeps missing cumulativ
   assert.equal(option.series[1].data[7], null);
   assert.equal(option.series[1].data[1], 6.5);
   assert.equal(option.series[1].connectNulls, false);
-  // 橫軸只標 15 個上界；提示框寫完整區間與完整筆數；筆數軸用 k、M 縮寫。
+  // 橫軸只標 15 個上界，提示框寫完整區間與完整筆數，筆數軸用 k、M 縮寫。
   assert.deepEqual(plain(option.xAxis.data), ['零元', '1k', '2k', '5k', '10k', '20k', '50k', '100k', '200k', '500k', '1M', '2M', '5M', '10M', '>10M']);
   assert.equal(option.series[0].data[14].value, 14000);
   const tip = index => option.tooltip.formatter([{ seriesName: '分錄筆數', data: option.series[0].data[index] }]);
@@ -396,7 +396,7 @@ test('the prescreen result distribution keeps not-applicable rules out of the ch
   f.store.setResult('prescreen', run);
   const option = f.lastOption('rule-period');
   assert.equal(JSON.stringify(run), snapshot, 'drawing does not change the backend result');
-  // 不適用的規則只列在圖下的清單，寫出後端的原因；原因裡的 < > 照字面顯示（Ui.esc 跳脫後才放進畫面）。
+  // 不適用的規則只列在圖下的清單，並寫出後端的原因。原因裡的 < > 照字面顯示，因為 Ui.esc 跳脫後才放進畫面。
   const naList = content().querySelector('[aria-label="無法執行的規則"]');
   assert.ok(naList, 'not-applicable rules are listed below the chart');
   const naRows = naList.querySelectorAll('.overview-bi__na-row');
@@ -411,7 +411,7 @@ test('the prescreen result distribution keeps not-applicable rules out of the ch
   assert.match(axis(0), /^0(\.0+)?%$/, 'a true zero is shown as 0%');
   assert.doesNotMatch(axis(0.0000003), /^0(\.0+)?%$|—/, 'a tiny non-zero rate is not shown as 0%');
   assert.match(axis(0.0000003), /3/);
-  // 提示框：全查核期間、符合的分錄與傳票數、分母寫 GL（名稱逐字）。
+  // 提示框寫出全查核期間、符合的分錄數與傳票數，分母寫 GL，這個名稱逐字比對。
   const tip = option.tooltip.formatter([{ data: option.series[0].data[2] }]);
   assert.match(tip, /查核期間/);
   assert.match(tip, /3 筆/);
@@ -420,12 +420,12 @@ test('the prescreen result distribution keeps not-applicable rules out of the ch
   assert.doesNotMatch(tip, /母體/);
   const note = content().querySelector('.overview-bi__note').textContent;
   assert.match(note, /GL 分錄數 1,000 筆/, 'the denominator is the GL entry count');
-  // 同一句話在同一個畫面只說一次：圖說不寫「非風險評估」，由總覽底部的定位說明說一次。
+  // 同一句話在同一個畫面只說一次。圖說不寫「非風險評估」，由總覽底部的定位說明說一次。
   assert.doesNotMatch(note, /非風險評估/, 'the chart note no longer repeats the positioning');
   assert.match(f.card().querySelector('.overview__disclaimer').textContent, /分布.*由審計員判斷/, 'the overview says it once at the bottom');
   assert.doesNotMatch(note, /不代表 0%/);
 
-  // GL 為 0 筆：比例都沒有，說明寫出 GL 為 0 筆、以「—」表示、不代表 0%（GL 逐字，句子只比對意思）。
+  // GL 為 0 筆時沒有比例，說明寫出 GL 為 0 筆、以「—」表示，而且不代表 0%。GL 逐字比對，句子只比對意思。
   f.store.setResult('prescreen', prescreenResult({ rulePeriod: rulePeriod({ population: 0 }) }));
   const zeroNote = content().querySelector('.overview-bi__note').textContent;
   assert.match(zeroNote, /GL 為 0 筆/);
@@ -434,7 +434,7 @@ test('the prescreen result distribution keeps not-applicable rules out of the ch
   const zeroOption = f.lastOption('rule-period');
   assert.deepEqual(plain(zeroOption.series[0].data.map(row => row.value)), [null, null, null]);
   assert.match(zeroOption.tooltip.formatter([{ data: zeroOption.series[0].data[0] }]), /符合比例 —/);
-  // 全部不適用：沒有圖，只有清單。
+  // 全部規則都不適用時不畫圖，只列出無法執行的規則清單。
   f.store.setResult('prescreen', prescreenResult({ rulePeriod: { population: 10, rules: [rulePeriod().rules[0]] } }));
   assert.ok(content().querySelector('[data-overview-chart]') === null);
   assert.ok(content().querySelector('[aria-label="無法執行的規則"]'));
@@ -472,7 +472,7 @@ test('charts use the local SVG renderer, replace their whole option, follow wind
   assert.deepEqual(counts(), before.map(count => count + 2), 'a container size change recalculates every chart once');
   assert.equal(f.windowListeners.filter(entry => entry.type === 'resize').length, 1, 'one window resize listener for all charts');
 
-  // 另外兩個圖的設定：較少使用之科目切換後才畫。
+  // 另外兩個圖的設定。較少使用的科目那張圖要切換分頁後才畫。
   const preparerOption = f.lastOption('concentration');
   assert.deepEqual(plain(preparerOption.series.map(series => series.type)), ['bar', 'bar', 'line']);
   assert.deepEqual(plain(preparerOption.series[0].data), [20, 15, 10]);
@@ -494,7 +494,7 @@ test('charts are drawn only in expanded sections, released when a section collap
   f.toggle('rule-period', true);
   assert.equal(f.charts.live().length, 2);
 
-  // 收合：收的動畫結束後才釋放，其他區不受影響。
+  // 收合時等收合動畫結束後才釋放圖，其他區不受影響。
   const amountChart = f.liveChartsIn('amount')[0];
   f.toggle('amount', false);
   assert.equal(amountChart.disposed, false, 'the chart stays while the section folds');
@@ -502,11 +502,11 @@ test('charts are drawn only in expanded sections, released when a section collap
   assert.equal(amountChart.disposed, true, 'the collapsed section releases its chart');
   assert.ok(!f.charts.observers[0].observed.includes(amountChart.element), 'the released chart is no longer watched');
   assert.equal(f.liveChartsIn('rule-period').length, 1, 'the other section keeps its chart');
-  // 收合途中又展開：不會被延後的釋放拿掉。
+  // 收合途中又展開時，新的圖不會被延後的釋放拿掉。
   f.toggle('amount', true); f.toggle('amount', false); f.toggle('amount', true); f.timers.run();
   assert.equal(f.liveChartsIn('amount').length, 1, 'reopening during the fold keeps the new chart');
 
-  // 背景資料更新讓總覽重畫：舊圖先全部釋放，新圖畫在目前畫面裡的新容器，每區只有一個圖。
+  // 背景資料更新讓總覽重畫時，舊圖先全部釋放，新圖畫在目前畫面裡的新容器，每區只有一張圖。
   const old = f.charts.live();
   f.store.touch();
   assert.ok(old.every(chart => chart.disposed), 'every old chart is released before the card is replaced');
@@ -519,7 +519,7 @@ test('charts are drawn only in expanded sections, released when a section collap
   assert.equal(f.liveChartsIn('amount').length, 1);
   assert.equal(f.liveChartsIn('rule-period').length, 1);
 
-  // 關閉總覽：淡出結束後全部釋放並停止觀察大小。
+  // 關閉總覽後，淡出結束時全部釋放，並停止觀察大小。
   f.store.setOverviewOpen(false);
   f.timers.run();
   assert.equal(f.charts.live().length, 0, 'closing the overview releases every chart');

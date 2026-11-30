@@ -285,8 +285,8 @@ internal sealed partial class LegacyReportWriter
 
                         if (blankVoucherNumberRows > 0)
                         {
-                            // 空白傳票號碼不是一張傳票，明細表不會列出這些分錄。一般情境的 D 欄是行層命中數，含這些分錄；
-                            // 整張傳票情境的 D 欄是明細表的分錄數，不含。摘要頁加一列說明，數字本身不動。
+                            // 傳票號碼空白的分錄不屬於任何一張傳票，明細表不會列出它們。一般情境的 D 欄是行層命中數，包含這些分錄；
+                            // 整張傳票情境的 D 欄是明細表的分錄數，不包含這些分錄。摘要頁另外加一列說明，D 欄的數字照原樣寫出。
                             AppendContinuationRow(
                                 $"Criteria Selection {position}（說明）",
                                 $"另有 {CountText.Format(blankVoucherNumberRows)} 筆分錄的傳票號碼空白，未列入明細表。",

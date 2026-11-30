@@ -6,9 +6,9 @@ using Xunit;
 namespace JET.Tests.Application;
 
 /// <summary>
-/// 驗證結果可用性的 integration matrix。四個 action 都走真 dispatcher、
-/// 真 validation persistence 與 SQLite 資料庫；缺少目前結果時必須在任何
-/// action-specific run／revision 檢查之前 fail closed。
+/// 驗證結果可用性的整合測試矩陣。四個 action 都經過實際的 dispatcher、
+/// 驗證結果的儲存層與 SQLite 資料庫。缺少目前的驗證結果時，必須在
+/// 各 action 自己的結果編號或 revision 檢查之前就直接拒絕。
 /// </summary>
 public sealed class CompletenessBackendGateProviderTests
 {
@@ -137,7 +137,7 @@ public sealed class CompletenessBackendGateProviderTests
         await host.DispatchAsync(
             "calendar.setNonWorkingDays",
             """{ "days": [1] }""");
-        // 上游修改會清除下游：行事曆修改清掉已存情境，重新儲存情境後再匯出。
+        // 上游修改會清除下游，所以行事曆修改會清掉已存情境，要重新儲存情境後再匯出。
         var resaved = await host.DispatchAsync("filter.commit", FilterCommitPayload());
         references = references with { Revision = resaved.GetProperty("resultRef").GetProperty("revision").GetString()! };
         // 底稿自己重算目前資料，不要求先重新產生 Criteria 檔案。

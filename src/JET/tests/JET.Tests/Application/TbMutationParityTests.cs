@@ -10,9 +10,9 @@ using Xunit;
 namespace JET.Tests.Application;
 
 /// <summary>
-/// TB 修改比照 GL：
-/// TB 匯入與配對確認使驗證、預篩選、命中及全部情境一起失效；失敗則整筆回復。
-/// 舊報告標成過期，已匯出的檔案不改寫。不從被測政策讀取預期值。
+/// TB 的修改比照 GL 處理。
+/// TB 匯入或確認配對時，驗證、預篩選、命中與全部情境會一起失效，失敗時整筆回復。
+/// 舊報告會標成過期，但已匯出的檔案不會被改寫。預期值直接寫在測試裡，不從被測的政策讀取。
 /// </summary>
 public sealed class TbMutationParityTests
 {
@@ -109,7 +109,7 @@ public sealed class TbMutationParityTests
         if (change == "mapping")
         {
             var mapping = JsonNode.Parse(before.GetProperty("mapping").GetProperty("tb").GetRawText())!;
-            // 已存在的文字來源欄讓投影進入交易後失敗，而不是在 payload 檢查時被拒絕。
+            // 配到一個存在但內容是文字的來源欄，payload 檢查會放行，要等投影進入交易後才失敗。
             mapping["mapping"]!["changeAmount"] = "科目名稱";
             var error = await Assert.ThrowsAsync<JetActionException>(() => host.DispatchAsync("mapping.commit.tb", mapping.ToJsonString()));
             Assert.Equal("projection_failed", error.Code);

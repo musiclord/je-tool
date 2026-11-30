@@ -9,8 +9,8 @@ namespace JET.Tests.AuditCore;
 /// <summary>
 /// 借貸組合雙側多選的編譯規則：使用者選取的分類身分只用來查出 semantic role，一律綁定為參數，
 /// 比對只看 role；同一組分類的任何排列或重複都編譯出逐字相同的 SQL 與參數序列。
-/// 單側只選一個分類時就是單元素集合，不另走一條 SQL。
-/// 空集合必須 fail closed——否定模式的 NOT EXISTS 遇到空集合會反轉成全命中。
+/// 單側只選一個分類時一樣視為單元素集合，不另外走獨立的 SQL 路徑。
+/// 遇到空集合時必須直接拋出例外拒絕編譯，避免否定模式的 NOT EXISTS 因空集合反轉成全部命中。
 /// </summary>
 public sealed class AccountPairCategorySelectionCompilationTests
 {
@@ -203,7 +203,7 @@ public sealed class AccountPairCategorySelectionCompilationTests
             "借貸組合多選",
             "編譯契約",
             [new FilterGroupSpec(FilterJoin.And, [rule])]);
-        // 母體參數與本測試無關，排除後參數索引即為分類綁定順序。
+        // 篩選範圍的參數與本測試無關，排除後參數索引就是分類綁定的順序。
         return builder.BuildPlan(
             scenario,
             Context,

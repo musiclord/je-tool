@@ -6,20 +6,20 @@ using Xunit;
 namespace JET.Tests.Infrastructure;
 
 /// <summary>
-/// 完整性「全科目」keyset 分頁(<see cref="ICompletenessAccountPageRepository"/>,匯出底稿 step1 資料源)。
-/// 與 <see cref="ICompletenessDiffPageRepository"/> 共用科目集合；全科目表不過濾差異。
-/// 全科目表與差異表的名稱都先取 TB，TB 沒有名稱時取 GL。
+/// 完整性「全科目」keyset 分頁測試（<see cref="ICompletenessAccountPageRepository"/>，匯出底稿 step1 的資料來源）。
+/// 它與 <see cref="ICompletenessDiffPageRepository"/> 共用同一套科目集合，但全科目表不依差異篩選，差異為 0 的科目也會列出。
+/// 全科目表與差異表的名稱都先取 TB，TB 沒有名稱時才取 GL。
 ///
-/// oracle:獨立 SQL recount(<see cref="DemoProjectPipeline.QueryScalarAsync"/>),
-/// 全科目數 = TB 科目 ∪ (GL 有 TB 無) 的基數;以小 pageSize 走訪驗「聯集==全集、無缺漏無重複、序穩」。
-/// 直接建 SQLite repo(比照 <see cref="PreparerSummaryExportTests"/>);此 query 無 action,不走 dispatcher。
+/// 預期的科目數用獨立的 SQL 重新計算（<see cref="DemoProjectPipeline.QueryScalarAsync"/>），等於 TB 的全部科目加上只在 GL 出現的科目。
+/// 測試用較小的 pageSize 逐頁讀完，確認各頁合起來正好是全部科目，沒有缺漏或重複，排列順序也穩定。
+/// 這個查詢沒有對應的 action，所以測試直接建立 SQLite repository（做法比照 <see cref="PreparerSummaryExportTests"/>），不經過 dispatcher。
 /// </summary>
 public sealed class CompletenessAccountPageTests
 {
     private static ICompletenessAccountPageRepository SqliteRepo(HandlerTestHost host) =>
         new LocalCompletenessAccountPageRepository(new SqliteProjectDatabase(new JetProjectFolder(host.ProjectsRoot)));
 
-    /// <summary>小 pageSize 走訪全科目:聯集 == 全集、無缺漏無重複、account_number 升冪穩定。</summary>
+    /// <summary>用較小的 pageSize 逐頁讀完全科目，確認各頁合起來正好是全部科目，沒有缺漏或重複，並依 account_number 穩定升冪排列。</summary>
     [Fact]
     public async Task WalkAllPages_EqualsEveryAccount_IncludingZeroDiff()
     {
@@ -27,7 +27,7 @@ public sealed class CompletenessAccountPageTests
         var context = await DemoProjectPipeline.SetupAsync(host);
 
         // V_Report 5、底稿 step1 與差異頁的名稱先取 TB，TB 沒有名稱或科目只在 GL 時取 GL。
-        // 全部為合成資料，另外加入足夠的零差異科目，讓既有 50 筆分頁確實跨頁。
+        // 全部為合成資料，另外加入足夠的零差異科目，讓每頁 50 筆的分頁確實會跨頁。
         var database = new SqliteProjectDatabase(new JetProjectFolder(host.ProjectsRoot));
         await using (var connection = database.CreateConnection(context.ProjectId))
         {
@@ -71,7 +71,7 @@ public sealed class CompletenessAccountPageTests
             cursor = page.NextCursor;
         } while (cursor is not null);
 
-        // 全科目 recount:TB 全科目 ∪ (GL 有、TB 無);不加 diff 過濾(對比 diff repo 的 COALESCE<>)。
+        // 另外計算全科目總數，包含 TB 的全部科目與只在 GL 出現的科目。這裡不像差異查詢那樣用 COALESCE<> 條件篩掉差異為 0 的科目。
         var total = await DemoProjectPipeline.QueryScalarAsync(
             host, context.ProjectId,
             "WITH gl_by_account AS (SELECT account_number, SUM(amount_scaled) s FROM gl GROUP BY account_number), " +
@@ -104,8 +104,8 @@ public sealed class CompletenessAccountPageTests
     }
 
     /// <summary>
-    /// 全科目集合 ⊋ 僅差異集合:全科目嚴格涵蓋 diff repo 的結果,且多出來的全是 diff=0 科目。
-    /// 這鎖住「不過濾 diff」這個唯一差異(若誤加 tb_s &lt;&gt; gl_s 過濾,兩集合會相等,測試失敗)。
+    /// 全科目集合嚴格包含只列差異的集合，而且多出來的科目差異都是 0。
+    /// 兩者唯一的不同是全科目表不依差異篩選。如果誤加 tb_s &lt;&gt; gl_s 條件，兩個集合會相等，這個測試就會失敗。
     /// </summary>
     [Fact]
     public async Task AllAccounts_StrictlySupersetOfDiffOnly_ExtraAreZeroDiff()
@@ -121,8 +121,8 @@ public sealed class CompletenessAccountPageTests
         var allCodes = allRows.Select(r => r.AccountNumber).ToHashSet(StringComparer.Ordinal);
         var diffCodes = diffRows.Select(r => r.AccountNumber).ToHashSet(StringComparer.Ordinal);
 
-        Assert.ProperSuperset(diffCodes, allCodes); // 全科目嚴格涵蓋差異科目(demo 含 diff=0 科目)
-        // 多出來的(全科目 - 差異)必為 diff=0。
+        Assert.ProperSuperset(diffCodes, allCodes); // 全科目嚴格包含差異科目（示範資料含有差異為 0 的科目）
+        // 全科目扣掉差異科目後，多出來的科目差異必為 0。
         var extra = allRows.Where(r => !diffCodes.Contains(r.AccountNumber));
         Assert.All(extra, r => Assert.Equal(0, r.DiffScaled));
     }

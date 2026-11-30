@@ -1,13 +1,13 @@
 'use strict';
 // 開案、換案、離開與重新開案的情境測試。
 //
-// 使用者的操作：開一個本機案件，再從案件清單換開另一個；在案件裡快速切換步驟；按頁首與第四步的「開啟資料夾」；
-// 作業進行中想回首頁；重新開案後看到情境版本與報告清單，直接到第六步匯出。
-// 夾具：support/frontend-fixtures.cjs 的 remapAppFixture（正式 state、ui-core、各步驟與 app.js 的頁首綁定、render、案件清單）。
+// 這裡測的使用者操作：開一個本機案件，再從案件清單換開另一個、在案件裡快速切換步驟、按頁首與第四步的「開啟資料夾」、
+// 作業進行中想回首頁，以及重新開案後看到情境版本與報告清單，直接到第六步匯出。
+// 夾具是 support/frontend-fixtures.cjs 的 remapAppFixture，載入正式的 state、ui-core、各步驟，以及 app.js 的頁首綁定、render 與案件清單。
 //
-// 前面的測試不斷言訊息面板的句子（包括離開失敗、進度儲存失敗）與後端原因句子，也不測第五步的儲存與移除流程；
+// 前面的測試不檢查訊息面板的句子與後端原因句子，包括離開失敗與進度儲存失敗，也不測第五步的儲存與移除流程。
 // 離開失敗與進度儲存失敗的訊息在本檔最後核對。
-// 預期值一律寫死，不讀正式常數；action payload 用 deepEqual 精確比對。
+// 預期值一律寫死，不讀正式常數，action payload 用 deepEqual 精確比對。
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { remapAppFixture, settle, plain, savedBlankDescription, validationResultData } = require('./support/frontend-fixtures.cjs');
@@ -16,7 +16,7 @@ const committedMapping = { gl: { mapping: {}, amountMode: 'dual', committedUtc: 
   tb: { mapping: {}, changeMode: 'debitCredit', committedUtc: '2026-01-02T03:05:00Z' } };
 const importedState = { gl: { batchId: 'gl-1', rowCount: 2, columns: ['Account'] }, tb: { batchId: 'tb-1', rowCount: 2, columns: ['Account'] } };
 
-// 開案回應：只控制後端邊界，畫面與 Store 都跑正式程式。
+// 組出開案回應。測試只控制後端這一側，畫面與 Store 都跑正式程式。
 function loadResponse(projectId, databaseProvider, extra = {}) {
   return { project: { projectId, databaseProvider, periodStart: '2025-01-01', periodEnd: '2025-12-31', currentStep: 1 }, ...extra };
 }
@@ -31,18 +31,18 @@ async function openThroughUi(f, projectId, response) {
 
 function liveIntervals(f) { return f.intervals.filter(entry => !entry.cleared); }
 
-// 開本機案件不設計時器，開案請求只帶案件名稱。
+// 開啟本機案件時不啟動背景計時器，開案請求只帶案件名稱。
 test('opening a case starts no background timer, and the case list sends only the case name', async () => {
   const f = remapAppFixture(); f.store.resetWorkflow(); f.store.setView('picker');
 
-  // 本機案件不定時送心跳，案件鎖由本機檔案鎖負責。
+  // 本機案件不會定時送出心跳，案件鎖由本機的檔案鎖負責。
   const before = f.intervals.length;
   const first = await openThroughUi(f, 'sqlite-synthetic', loadResponse('sqlite-synthetic', 'sqlite'));
   assert.deepEqual(plain(first.payload), { projectId: 'sqlite-synthetic' });
   assert.equal(f.state.project.projectId, 'sqlite-synthetic');
   assert.equal(f.intervals.length, before, 'a local case starts no timer');
 
-  // 從案件清單點開另一個案件：請求只帶案件名稱。
+  // 從案件清單點開另一個案件時，請求同樣只帶案件名稱。
   f.store.setView('picker');
   f.store.setProjects([{ projectId: 'second-synthetic', databaseProvider: 'sqlite' }]);
   f.app.renderPicker(f.state);
@@ -100,7 +100,7 @@ test('the header "open case folder" button only shows inside a case and asks for
   f.store.setImportResult('gl', importedState.gl); f.store.setImportResult('tb', importedState.tb);
   f.store.setMappingCommitted('gl', { mapping: {}, mode: 'dual' }); f.store.setMappingCommitted('tb', { mapping: {}, mode: 'debitCredit' });
   f.store.setResult('validate', validationResultData('v1')); f.draw('validate');
-  // 科目配對檔的按鈕在「用 Excel 配對」分頁裡：使用者先切到這個分頁。
+  // 科目配對檔的「開啟資料夾」按鈕在「用 Excel 配對」分頁裡，所以使用者先切到這個分頁。
   f.$('[data-action="toggle-account-excel"]').fire('click'); f.draw('validate');
   const stepFour = f.$('[data-action="open-account-mapping-folder"]');
   assert.ok(stepFour, 'step-four folder button rendered once the GL mapping is confirmed');
@@ -110,7 +110,7 @@ test('the header "open case folder" button only shows inside a case and asks for
   assert.deepEqual(plain(second[1].payload), { target: 'projectFolder' });
   second[1].resolve({}); await settle();
 
-  // 第四步與第五步的報告清單：「開啟資料夾」只送後端解析的產物識別碼。
+  // 第四步與第五步的報告清單裡，「開啟資料夾」只送後端解析的產物識別碼。
   const reports = [{ reportId: 'validation-v1', kind: 'validationReport', fileName: 'validation.xlsx', fileState: 'present', stale: false,
     generatedUtc: '2026-01-01T00:00:00Z', sourceRef: { validationResultId: 'v1' } },
   { reportId: 'criteria-r1', kind: 'criteriaSelectionReport', fileName: 'criteria.xlsx', fileState: 'present', stale: false,
@@ -171,12 +171,12 @@ test('reopening a case brings back the saved scenario version and report list, a
   assert.deepEqual(listed, ['paper-r9'], 'the version list shows the reloaded workingPaper');
   assert.ok(step.querySelector('.completion'), 'the reloaded current workingPaper still completes the case');
 
-  // 版本紀錄的「開啟資料夾」只送後端解析的產物識別碼，不送路徑。
+  // 版本紀錄的「開啟資料夾」只送產物識別碼，路徑由後端解析。
   step.querySelector('[data-open-report="paper-r9"]').fire('click'); await settle();
   assert.deepEqual(plain(f.request('hostOpenFolder').payload), { reportId: 'paper-r9' });
   f.request('hostOpenFolder').resolve({}); await settle();
 
-  // 只產生底稿（取消一併產生預篩選報告），匯出的情境版本就是重新開案帶回的 r9。
+  // 取消勾選「預篩選報告」、只產生底稿時，匯出的情境版本就是重新開案帶回的 r9。
   f.change('[data-bind="include-prescreen-report"]', false);
   f.draw('export'); f.click('[data-action="export-working-paper"]'); await settle();
   assert.deepEqual(plain(f.request('exportWorkingPaperStream').payload),
@@ -202,8 +202,9 @@ test('reopening a case whose saved result used a retired scope keeps step six lo
 });
 
 // ---- 離開案件失敗時的訊息 ----
-// 前面的測試沒有斷言的訊息句子在這裡逐字比對；後端原因一律用合成字串。
-// 先存目前步驟、再放案件鎖、放鎖成功才離開的順序，另由 frontend-workflow.test.cjs 的「… waits for saving and lock release before departure」「… blocks departure while busy and preserves the project when lock release fails」測過。
+// 前面的測試沒有檢查的訊息句子在這裡逐字比對，後端原因一律用合成字串。
+// 先存目前步驟、再釋放案件鎖、釋放成功才離開的順序，另由 frontend-workflow.test.cjs 的「… waits for saving and lock release before departure」
+// 與「… blocks departure while busy and preserves the project when lock release fails」測過。
 const messageList = f => plain(f.state.messages.map(m => ({ text: m.text, level: m.level })));
 
 for (const action of ['app-back-picker', 'app-exit']) test('leaving the case through ' + action + ' that cannot release the lock keeps the auditor in the case with the reason as an error', async () => {
@@ -220,7 +221,7 @@ for (const action of ['app-back-picker', 'app-exit']) test('leaving the case thr
 });
 
 test('leaving while the backend says another operation is running is an attention line, with the cancel hint only when there is something to cancel', async () => {
-  // 後端回覆另一項作業還在進行、畫面上沒有可以取消的作業。
+  // 後端回覆另一項作業還在進行，而畫面上沒有可以取消的作業。
   let f = remapAppFixture(); f.store.setView('workflow');
   f.click('[data-action="app-back-picker"]'); await settle();
   f.request('projectSaveProgress').resolve({}); await settle();
@@ -229,7 +230,7 @@ test('leaving while the backend says another operation is running is an attentio
   assert.equal(f.state.busy, false);
   assert.equal(f.state.view, 'workflow');
 
-  // 作業進行中按「回首頁」：有可以取消的作業時，忙碌畫面與訊息都說明先按「取消作業」。
+  // 作業進行中按「回首頁」，而且有可以取消的作業時，忙碌畫面與訊息都說明要先按「取消作業」。
   f = remapAppFixture(); f.store.setView('workflow');
   f.store.setBusy(true, '產生工作底稿'); f.store.setBusyRequest('synthetic-request');
   f.click('[data-action="app-back-picker"]'); await settle();
@@ -242,7 +243,7 @@ test('when the current step cannot be saved on the way out, the auditor is told 
   const f = remapAppFixture(); f.store.setView('workflow');
   f.click('[data-action="app-back-picker"]'); await settle();
   f.request('projectSaveProgress').reject({ code: 'synthetic', message: '合成：位置寫不進去。' }); await settle();
-  // 原因的句號拿掉後接固定的下一句。
+  // 原因結尾的句號拿掉後，再接上固定的下一句。
   assert.ok(messageList(f).some(m => m.text === '目前所在的步驟未能儲存：合成：位置寫不進去。下次開啟此案件時，會回到上次儲存的步驟。' && m.level === 'error'),
     'the step that could not be saved is explained');
   f.request('projectReleaseLock').resolve({}); await settle();

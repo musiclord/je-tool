@@ -6,14 +6,14 @@ namespace JET.AuditCore;
 /// </summary>
 public interface ISqlDialect
 {
-    /// <summary>第 index 個參數的佔位名（如 @p0）。</summary>
+    /// <summary>第 index 個 SQL 參數的名稱，例如 @p0。</summary>
     string ParameterName(int index);
 
     /// <summary>判斷 dateExpr 是不是落在案件設定的非工作日。nonWorkingDays 是星期幾的集合，編碼同 .NET 的 DayOfWeek：
     /// 週日是 0，週六是 6。集合是空的時候回傳永遠不成立的 "0 = 1"。</summary>
     string WeekendPredicate(string dateExpr, IReadOnlyCollection<int> nonWorkingDays);
 
-    /// <summary>columnExpr 不分大小寫包含 parameterName 參數值（NULL 以空字串參與）。</summary>
+    /// <summary>判斷 columnExpr 是否不分大小寫地包含 parameterName 的參數值，NULL 當成空字串比對。</summary>
     string ContainsIgnoreCase(string columnExpr, string parameterName);
 
     /// <summary>
@@ -35,28 +35,28 @@ public interface ISqlDialect
     string IntegerQuotient(string dividendExpression, string divisorExpression);
 
     /// <summary>
-    /// ISO 日期字串（yyyy-MM-dd，日期欄都是這種字串）的「幾日」整數（1 到 31）。
-    /// 用第 9 到 10 字元轉整數；空值由呼叫端另外判斷。
+    /// 取出 ISO 日期字串的「幾日」，結果是 1 到 31 的整數。日期欄都存成 yyyy-MM-dd 字串，
+    /// 所以取第 9 到 10 字元轉成整數。空值由呼叫端另外判斷。
     /// </summary>
     string DayOfMonth(string dateExpr);
 
-    /// <summary>ISO 日期所在月份的天數（含閏年）；不受案件期末日限制。</summary>
+    /// <summary>ISO 日期所在月份的天數，已考慮閏年，結果和案件期末日無關。</summary>
     string DaysInMonth(string dateExpr);
 
     /// <summary>
     /// INF 抽樣（演算法第 2 版）的排序鍵。實作必須照 AuditCore 定的整數算式產生 SQL，
-    /// 所有中間值都要在有號 BIGINT 的範圍內；不得改用資料庫內建的雜湊函式或浮點函式。
+    /// 所有中間值都要在有號 BIGINT 的範圍內，也不能改用資料庫內建的雜湊函式或浮點函式。
     /// </summary>
     string InfSampleOrderingKey(string sourceRowNumberExpression, string seedExpression);
 
-    /// <summary>取前 N 列子句(需查詢已有 ORDER BY)。</summary>
+    /// <summary>取前 N 列的子句（查詢本身須已有 ORDER BY）。</summary>
     string LimitClause(string parameterName);
 
     /// <summary>
-    /// dev 唯讀檢視「列出使用者資料表名」查詢（第一欄為表名；排除引擎內部表）。
+    /// 開發用唯讀檢視裡列出使用者資料表的查詢。第一欄是資料表名稱，結果裡沒有引擎內部的資料表。
     /// </summary>
     string ListTablesSql { get; }
 
-    /// <summary>dev 唯讀檢視「引擎版本字串」查詢（回單一 scalar）。</summary>
+    /// <summary>開發用唯讀檢視裡查詢資料庫引擎版本字串的 SQL，回傳單一個值。</summary>
     string EngineVersionSql { get; }
 }

@@ -60,7 +60,7 @@ public sealed class AccountCategorySaveHandler(
                 isBuiltIn = false;
                 if (requestedId is not null && !draftIds.TryAdd(requestedId, categoryId))
                 {
-                    // 草稿識別由畫面產生，重複只會是程式錯誤；畫面不露出系統用詞。
+                    // 草稿識別由畫面產生，會重複只可能是程式錯誤，所以和其他送錯資料的情形一樣，畫面只顯示非預期錯誤。
                     Reject("category_draft_id_duplicate");
                 }
             }
@@ -177,8 +177,8 @@ public sealed class AccountCategorySaveHandler(
     private static void Invalid(string message) =>
         throw new JetActionException(JetErrorCodes.InvalidPayload, message);
 
-    // 只有程式送錯資料才會走到：畫面顯示非預期錯誤那一句，檢查代號記進支援日誌。
-    // check 只能是程式寫死的代號；property 是程式寫死的 payload 欄位名稱，不含使用者資料。
+    // 只有程式送錯資料時才會走到這裡。畫面只顯示非預期錯誤的那句訊息，檢查代號記進支援日誌。
+    // check 只能是程式寫死的代號，property 也是程式寫死的 payload 欄位名稱，所以兩者都不含使用者資料。
     [DoesNotReturn]
     private static void Reject(string check) =>
         throw JetPayloadRejection.Create(JetErrorCodes.InvalidPayload, check);

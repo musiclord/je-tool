@@ -8,9 +8,9 @@ namespace JET.Tests.Infrastructure;
 
 /// <summary>
 /// CsvTableReader 測試。
-/// oracle：手寫 bytes fixture（編碼與內容皆可人工驗證）。
-/// 設計技術：決策表——編碼來源（BOM UTF-8 / BOM UTF-16 / 無 BOM UTF-8 / 無 BOM Big5）×
-/// 引號形態（含分隔符 / 含換行 / "" 跳脫）；負向含不可解碼 bytes 與空檔。
+/// 測試資料是手寫的位元組，編碼與內容都能直接人工核對。
+/// 測試組合涵蓋不同的編碼來源（有 BOM 的 UTF-8 與 UTF-16、無 BOM 的 UTF-8 與 Big5）與各種引號寫法（含分隔符、含換行與 "" 跳脫），
+/// 失敗的案例包含無法解碼的位元組與空檔案。
 /// </summary>
 public sealed class CsvTableReaderTests
 {
@@ -30,14 +30,14 @@ public sealed class CsvTableReaderTests
             Assert.Equal(["傳票號碼", "總帳日期", "金額", "摘要"], columns);
             Assert.Equal(2, rows.Count);
 
-            // 列號語意：標頭 = 1，資料列由 2 起算
+            // 列號從標頭算起，標頭是第 1 列，資料列從第 2 列開始
             Assert.Equal(2, rows[0].SourceRowNumber);
             Assert.Equal("V001", rows[0].Values["傳票號碼"]);
-            // RFC 4180：引號內的千分位逗號不切欄
+            // 依 RFC 4180，引號內的千分位逗號不會切開欄位
             Assert.Equal("1,234.50", rows[0].Values["金額"]);
 
             Assert.Equal(3, rows[1].SourceRowNumber);
-            // RFC 4180：引號內逗號保留、"" 跳脫為 "
+            // 依 RFC 4180，引號內的逗號保留，"" 還原成一個 "
             Assert.Equal("含逗號, 與「引號」的\"摘要\"", rows[1].Values["摘要"]);
         }
         finally
@@ -68,7 +68,7 @@ public sealed class CsvTableReaderTests
     [Fact]
     public async Task Big5NoBom_DetectionChainFallsBackToBig5()
     {
-        // Big5 編碼的中文標頭：嚴格 UTF-8 驗證必失敗 → 鏈落到 Big5，欄名須逐字還原
+        // Big5 編碼的中文標頭一定通不過嚴格的 UTF-8 驗證，偵測會改用 Big5 解碼，欄名要逐字還原
         var path = TestCsvBuilder.WriteFile(ChineseContent, TestCsvBuilder.Big5);
         try
         {
@@ -120,7 +120,7 @@ public sealed class CsvTableReaderTests
     [Fact]
     public async Task DelimiterOverride_BeatsDetection()
     {
-        // 偵測會選一致的逗號（每列 1 個）；override 分號後欄名變成整段含逗號的字串
+        // 自動偵測會選每列都剛好 1 個的逗號。指定分號後，欄名會變成含逗號的整段字串
         var path = TestCsvBuilder.WriteFile("a,b;c\n1,2;3\n", TestCsvBuilder.Utf8NoBom);
         try
         {
@@ -159,7 +159,7 @@ public sealed class CsvTableReaderTests
     [Fact]
     public async Task UndecodableBytes_ThrowFileReadError()
     {
-        // 0x81 0x30：UTF-8 非法（孤立 continuation），Big5 非法尾位元組（0x30 不在 0x40–0x7E / 0xA1–0xFE）
+        // 0x81 0x30 在 UTF-8 是不合法的孤立 continuation 位元組，在 Big5 也是不合法的尾位元組，因為 0x30 不在 0x40–0x7E 或 0xA1–0xFE 之內
         var bytes = "a,b\n"u8.ToArray().Concat(new byte[] { 0x81, 0x30, 0x2C, 0x31 }).ToArray();
         var path = TestCsvBuilder.WriteBytes(bytes);
         try
@@ -325,8 +325,8 @@ public sealed class CsvTableReaderTests
     [Fact]
     public async Task UnquotedFieldWithEmbeddedQuote_IsLiteralAndFollowingRowsStayIntact()
     {
-        // 沒有用引號包住的欄位裡出現一個雙引號（例如英吋符號）時，後面的列不得被併成一列。
-        // 一般 CSV 讀法（Excel、Python csv）把它當一般字元；資料列數不得減少。
+        // 沒有用引號包住的欄位裡出現一個雙引號（例如英吋符號）時，後面的列不能被併進同一列。
+        // Excel 與 Python csv 這類常見的 CSV 讀法都把它當一般字元，所以資料列數不能減少。
         var path = TestCsvBuilder.WriteFile("doc,desc,amount\nV1,3/4\" pipe,10\nV2,plain,20\nV3,\"quoted, ok\",30\n", TestCsvBuilder.Utf8NoBom);
         try
         {
@@ -362,7 +362,7 @@ public sealed class CsvTableReaderTests
     [Fact]
     public async Task UnterminatedQuote_FailsAndNamesTheRow()
     {
-        // 引號沒有成對、結構讀不通：明確失敗並寫出第幾列，不默默併列。
+        // 引號沒有成對時分不出欄位的邊界，讀取直接失敗並在訊息寫出第幾列，後面的列不會被默默併進來。
         var path = TestCsvBuilder.WriteFile("a,b\n1,ok\n2,\"open\n3,z\n", TestCsvBuilder.Utf8NoBom);
         try
         {
@@ -388,7 +388,7 @@ public sealed class CsvTableReaderTests
     [Fact]
     public async Task LeadingBlankLines_AreSkippedBeforeHeader_AndRowNumbersCountThem()
     {
-        // 第一行是空白行時，和 Excel 檔一樣略過開頭空白行再找標頭。列號仍照檔案實際列數。
+        // 開頭是空白行時，和 Excel 檔一樣先略過這些空白行再找標頭，列號仍照檔案實際的列數計算。
         var path = TestCsvBuilder.WriteFile("\n   \n傳票號碼,金額\nV1,10\n", TestCsvBuilder.Utf8NoBom);
         try
         {
@@ -408,8 +408,8 @@ public sealed class CsvTableReaderTests
         }
     }
 
-    // GL 與 TB 的一般匯入都可以指定「欄名在第幾列」，文字檔也適用。
-    // 文字檔和 Excel 讀取器同一規則：先略過指定的列數（以記錄計，空白列也算），再取第一個有內容的列當欄名；列號照檔案實際列數。
+    // GL 與 TB 的一般匯入都可以指定「欄名在第幾列」，文字檔也一樣。
+    // 文字檔和 Excel 讀取器用同一套規則：先略過指定的列數（以記錄計算，空白列也算），再取第一個有內容的列當欄名，列號照檔案實際的列數。
     [Fact]
     public async Task HeaderRowSkip_SkipsTitleRows_ThenFirstContentRowIsHeader_AndRowNumbersCountThem()
     {
@@ -419,7 +419,7 @@ public sealed class CsvTableReaderTests
             var reader = new CsvTableReader();
             foreach (var skip in new[] { 1, 2 })
             {
-                // 略過 1 列後第 2 列是空白列，仍往下找到第 3 列當欄名；略過 2 列直接落在欄名列。
+                // 略過 1 列時第 2 列是空白列，會繼續往下找到第 3 列當欄名。略過 2 列時正好落在欄名列。
                 var request = new TabularSourceRequest(path, LeadingRowsToSkip: skip);
                 Assert.Equal(["傳票號碼", "金額"], await reader.ReadColumnsAsync(request, CancellationToken.None));
 
@@ -435,11 +435,11 @@ public sealed class CsvTableReaderTests
                 Assert.Equal("20", rows[1].Values["金額"]);
             }
 
-            // 略過到檔尾就是找不到欄名列，和整檔空白同一個錯誤代碼。
+            // 略過的列數超過檔尾時找不到欄名列，錯誤代碼和整份檔案空白時相同。
             var tooFar = await Assert.ThrowsAsync<JetActionException>(() =>
                 reader.ReadColumnsAsync(new TabularSourceRequest(path, LeadingRowsToSkip: 5), CancellationToken.None));
             Assert.Equal(JetErrorCodes.EmptyWorkbook, tooFar.Code);
-            // 訊息寫那一列起沒有內容，不說成檔案找不到標頭列。
+            // 訊息要指出從第幾列起沒有內容，不能只籠統地說檔案找不到標頭列。
             Assert.Equal($"檔案「{Path.GetFileName(path)}」從第 6 列起沒有內容，找不到欄名。請確認欄名所在的列。", tooFar.Message);
         }
         finally
@@ -448,8 +448,8 @@ public sealed class CsvTableReaderTests
         }
     }
 
-    // 有 BOM 的 UTF-8 與 UTF-16 檔，StreamReader 認得 BOM 後
-    // 會換成 .NET 預設的編碼，壞位元組會被默默換成替代字元匯入。讀取時用嚴格編碼，和沒有 BOM 的 UTF-8 一樣以讀檔錯誤回報。
+    // 有 BOM 的 UTF-8 與 UTF-16 檔，StreamReader 認出 BOM 後會改用 .NET 預設的編碼，
+    // 壞掉的位元組會被默默換成替代字元匯入。所以讀取時改用嚴格編碼，遇到壞位元組時和沒有 BOM 的 UTF-8 一樣回報讀檔錯誤。
     public static TheoryData<string, byte[]> BomFilesWithBadBytes() => new()
     {
         { "utf-8 bom, 0xFF", [0xEF, 0xBB, 0xBF, .. "a,b\n1,"u8, 0xFF, .. ",2\n"u8] },
@@ -474,7 +474,7 @@ public sealed class CsvTableReaderTests
             });
 
             Assert.True(ex.Code == JetErrorCodes.FileReadError, label + ": " + ex.Code);
-            // 訊息裡的編碼和匯入清單的選項一樣寫 UTF-8、Big5、UTF-16，不寫程式內部的小寫代號。
+            // 訊息裡的編碼名稱要和匯入清單的選項一樣寫成 UTF-8、Big5、UTF-16，程式內部用的小寫代號不能出現在訊息裡。
             Assert.Contains("改選編碼（UTF-8、Big5 或 UTF-16）", ex.Message, StringComparison.Ordinal);
             Assert.DoesNotContain("utf-", ex.Message, StringComparison.Ordinal);
         }
@@ -487,7 +487,7 @@ public sealed class CsvTableReaderTests
     [Fact]
     public async Task Utf16Override_OnBigEndianFile_ReadsByTheBom()
     {
-        // 指定「utf-16」時照 BOM 選大端或小端。
+        // 指定「utf-16」時，依 BOM 判斷是 big-endian 還是 little-endian。
         var path = TestCsvBuilder.WriteFile(ChineseContent, new UnicodeEncoding(bigEndian: true, byteOrderMark: true));
         try
         {
@@ -514,8 +514,8 @@ public sealed class CsvTableReaderTests
     [Fact]
     public async Task LeadingWhitespaceLine_TabFileStillSplitsIntoColumns()
     {
-        // 第一行只有空白字元時，分隔符偵測不得把它當成標頭；
-        // 否則會改用預設的逗號，Tab 檔整個讀成一欄、無法配對。
+        // 第一行只有空白字元時，分隔符偵測不能把它當成標頭。
+        // 否則偵測會退回預設的逗號，整個 Tab 檔讀成一欄，沒辦法配對欄位。
         var path = TestCsvBuilder.WriteFile("   \r\n傳票號碼\t金額\r\nV1\t10\r\n", TestCsvBuilder.Utf8NoBom);
         try
         {
@@ -538,7 +538,7 @@ public sealed class CsvTableReaderTests
     [Fact]
     public async Task ExtraCellsBeyondHeader_BecomePlaceholderColumns_LikeXlsx()
     {
-        // 規則：有資料的欄絕不靜默丟棄，標頭範圍外的資料合成 COL_n 佔位欄；缺欄視為空。
+        // 有資料的欄位一律保留，超出標頭範圍的資料放進自動命名為 COL_n 的欄位。某一列的欄位不夠時，缺少的欄位當成空白。
         var path = TestCsvBuilder.WriteFile("a,b\n1,2,3\n4\n", TestCsvBuilder.Utf8NoBom);
         try
         {
@@ -568,7 +568,7 @@ public sealed class CsvTableReaderTests
             var notice = Assert.Single(inspection.Notices ?? []);
             Assert.Contains("報表", notice, StringComparison.Ordinal);
             Assert.Contains("Excel", notice, StringComparison.Ordinal);
-            // 待匯入清單有「欄名在第幾列」；標題列在欄名前面時，提醒除了提到 Excel，也要指出「欄名在第幾列」那一格。
+            // 待匯入清單有「欄名在第幾列」這一格。標題列在欄名前面時，提醒除了提到 Excel，也要指出「欄名在第幾列」那一格。
             Assert.Contains("欄名在第幾列", notice, StringComparison.Ordinal);
         }
         finally
@@ -595,7 +595,7 @@ public sealed class CsvTableReaderTests
     [Fact]
     public async Task FileOpenedByAnotherProgram_MessageAsksToCloseIt_WithoutPath()
     {
-        // 檔案被 Excel 開著時，訊息請使用者關閉檔案，不顯示英文例外與完整路徑。
+        // 檔案被 Excel 開著時，訊息請使用者先關閉檔案，訊息裡也不能出現英文例外與完整路徑。
         var path = TestCsvBuilder.WriteFile(ChineseContent, TestCsvBuilder.Utf8NoBom);
         using var locked = File.Open(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
         try
@@ -620,7 +620,8 @@ public sealed class CsvTableReaderTests
     [Fact]
     public async Task DecodeFailure_MessageIsPlainChinese_AndPointsToEncodingChoice()
     {
-        // 解碼失敗的訊息用一般中文並指向畫面上的編碼選項，不放 .NET 英文例外文字，也不出現「匯入參數」這種畫面上沒有的用詞。
+        // 解碼失敗的訊息要用一般中文寫，並指向畫面上的編碼選項。
+        // 訊息裡不能有 .NET 的英文例外文字，也不能出現「匯入參數」這種畫面上沒有的用詞。
         var path = TestCsvBuilder.WriteFile(ChineseContent, TestCsvBuilder.Big5);
         try
         {
@@ -629,7 +630,7 @@ public sealed class CsvTableReaderTests
                 () => reader.ReadColumnsAsync(new TabularSourceRequest(path, EncodingName: "utf-8"), CancellationToken.None));
 
             Assert.Equal(JetErrorCodes.FileReadError, ex.Code);
-            // 訊息裡的編碼寫成使用者常見的 UTF-8，不寫程式內部的小寫代號；也檢查訊息寫出讀取時用的編碼。
+            // 訊息裡的編碼要寫成使用者常見的 UTF-8，程式內部用的小寫代號不能出現在訊息裡。這裡也確認訊息有寫出讀取時用的編碼。
             Assert.Contains("UTF-8", ex.Message, StringComparison.Ordinal);
             Assert.DoesNotContain("utf-8", ex.Message, StringComparison.Ordinal);
             Assert.Contains("改選編碼", ex.Message, StringComparison.Ordinal);

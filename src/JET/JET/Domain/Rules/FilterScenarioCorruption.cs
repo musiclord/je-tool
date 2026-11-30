@@ -2,19 +2,19 @@ namespace JET.Domain;
 
 /// <summary>
 /// 一條損毀條件的安全紀錄：組號、條號（從 1 起算，沒有位置時為 null）與程式寫死的原因代號。
-/// 不含使用者輸入的值、科目、金額或本機路徑，只進支援日誌。
+/// 紀錄裡沒有使用者輸入的值、科目、金額或本機路徑，只會寫進支援日誌。
 /// </summary>
 public sealed record FilterScenarioCorruptReason(int? Group, int? Rule, string Code);
 
 /// <summary>
 /// 存檔內容損毀或程式送錯資料時才會出現的條件錯誤。
-/// 畫面與回應的 message、details 不出現原因的句子與英文代碼：儲存與預覽時那一條條件只寫
-/// <see cref="RuleMessage"/>，開案的待修正清單同一個情境只寫一次「條件內容無法讀取」。
+/// 畫面與回應的 message、details 都不寫原因的句子與英文代碼。儲存與預覽時，那一條條件只寫
+/// <see cref="RuleMessage"/>；開案的待修正清單裡，同一個情境只寫一次「條件內容無法讀取」。
 /// 原因代號隨例外或驗證結果帶到應用層，再記進支援日誌的 <c>filter.scenario_unreadable</c> 事件。
 /// </summary>
 public static class FilterScenarioCorruption
 {
-    /// <summary>儲存與預覽時標在那一條條件下方的句子；沒有組號條號時寫在儲存鈕上方。</summary>
+    /// <summary>儲存與預覽時標在那一條條件下方的句子。沒有組號與條號時，改寫在儲存鈕上方。</summary>
     public const string RuleMessage = "此條件內容有誤，無法儲存。請刪除此條件後重新設定。";
 
     private const string DataKey = "jet.filter_scenario_corrupt";
@@ -62,7 +62,7 @@ public static class FilterScenarioCorruption
         return exception;
     }
 
-    /// <summary>驗證結果裡的損毀原因；不是由 <see cref="FilterScenarioValidator"/> 產生的清單回空集合。</summary>
+    /// <summary>驗證結果裡的損毀原因。清單不是由 <see cref="FilterScenarioValidator"/> 產生時，回傳空集合。</summary>
     public static IReadOnlyList<FilterScenarioCorruptReason> ReasonsOf(IReadOnlyList<string> errors) =>
         errors is FilterValidationErrors tracked ? tracked.Corrupt : [];
 

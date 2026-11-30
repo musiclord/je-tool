@@ -8,8 +8,8 @@ namespace JET.Tests.Application;
 
 /// <summary>
 /// import.progress 事件，由後端送給前端。
-/// 節奏以 WithProgress 迭代器直測（不經 WebView）；wire payload 經 HandlerTestHost
-/// 的 recording publisher 以 wire shape 斷言。oracle：事件規格（每 20,000 列一次）。
+/// 發送的節奏直接用 WithProgress 迭代器測試，不經過 WebView。送出的 payload 透過 HandlerTestHost
+/// 的 recording publisher 核對格式。預期值依事件規格，每 20,000 列發送一次。
 /// </summary>
 public sealed class ImportProgressEventTests
 {
@@ -29,7 +29,7 @@ public sealed class ImportProgressEventTests
         var reports = new List<int>();
         var passed = 0;
 
-        // 45 列、間隔 20：回報於 20、40（結尾不補發——完成以 action response 為準）
+        // 45 列、間隔 20 時，在第 20 與第 40 列回報。結尾不補發，是否完成以 action 的回應為準。
         await foreach (var _ in ImportFromFileHandler.WithProgress(RowsOf(45), interval: 20, reports.Add))
         {
             passed++;
@@ -66,7 +66,7 @@ public sealed class ImportProgressEventTests
                 "import.gl.fromFile", JsonSerializer.Serialize(new { filePath = path }));
 
             Assert.Equal(2, data.GetProperty("rowCount").GetInt32());
-            Assert.Empty(host.PublishedEvents); // 低於 20,000 列門檻 → 零事件
+            Assert.Empty(host.PublishedEvents); // 低於 20,000 列門檻時不發送進度事件
         }
         finally
         {
@@ -80,7 +80,7 @@ public sealed class ImportProgressEventTests
         using var host = new HandlerTestHost();
         await CreateProjectAsync(host);
 
-        // 25,000 列 → 恰好一次 import.progress（rowsRead=20000）
+        // 25,000 列應恰好發送一次 import.progress（rowsRead 為 20000）
         var csv = new StringBuilder("doc,amt\n");
         for (var i = 1; i <= 25_000; i++)
         {

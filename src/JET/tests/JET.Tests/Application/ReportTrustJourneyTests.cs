@@ -28,7 +28,7 @@ public sealed class ReportTrustJourneyTests
             workbook.Save();
         }
         var filled = await File.ReadAllBytesAsync(path);
-        // 不需要讀取已填工作簿，即使 Excel 佔用也可回報保留。
+        // 不需要讀取已填寫的工作簿，即使檔案正被 Excel 占用也能回報保留。
         using (var locked = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
         {
             var kept = await host.DispatchAsync("export.accountMappingTemplate", payload);

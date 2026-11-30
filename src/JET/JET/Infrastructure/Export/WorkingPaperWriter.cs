@@ -9,12 +9,12 @@ using JET.Domain;
 namespace JET.Infrastructure;
 
 /// <summary>
-/// 匯出底稿(WorkingPaper).xlsx 寫出器。<see cref="IWorkingPaperPlanWriter"/> 的實作:
-/// 對外只 <see cref="IWorkingPaperPlanWriter.WriteAsync"/>,內部隱藏全部 OpenXML 細節。
+/// 匯出底稿 WorkingPaper.xlsx 的寫出器，實作 <see cref="IWorkingPaperPlanWriter"/>：
+/// 對外只公開 <see cref="IWorkingPaperPlanWriter.WriteAsync"/>，內部隱藏所有 OpenXML 細節。
 /// 每一份明細都透過一個查詢讀完的讀取介面取得，不呼叫畫面的分頁查詢。
 ///
 /// 為什麼用 SAX（OpenXmlPartWriter），不用 ClosedXML：
-///   母體可能達百萬列以上。ClosedXML 與 OpenXML DOM 要先把整張工作表建成記憶體裡的物件樹才寫出，會記憶體不足；
+///   GL 資料可能達百萬列以上。ClosedXML 與 OpenXML DOM 要先把整張工作表建成記憶體裡的物件樹才寫出，會記憶體不足；
 ///   SAX 逐個元素往前寫，記憶體用量有上限。所以 ClosedXML 只用在開發用的示範檔 DemoWorkbookWriter，底稿一律用 SAX 寫出。
 ///
 /// 為什麼用 inline string：
@@ -30,8 +30,8 @@ namespace JET.Infrastructure;
 ///   完整性差異科目數為零時，底稿計畫不寫 step1-3，這張工作表也不註冊；每張表寫不寫都看底稿計畫。
 ///
 /// step2、step3、step4 與 step4-1：可靠性測試與高風險條件彙總的工作表。
-///   step2 可靠性測試的樣本用一個查詢讀完，照舊版範本以借貸代號與帶號金額寫入各欄；
-///   原始 GL 列每批讀回，用來取原始的借貸代號；E 欄借貸代號與 J 欄分錄來源的寫法見 InfSampleDisplayValues。
+///   step2 可靠性測試的樣本用一個查詢讀完，照舊版範本以借貸代號與帶號金額寫入各欄。
+///   原始 GL 列分批讀回，用來取原始的借貸代號。E 欄借貸代號與 J 欄分錄來源的寫法見 InfSampleDisplayValues。
 ///   step3、step4 與 step4-1 的情境欄由本次所選情境決定：step4 用全部所選 position，
 ///   step4-1 只用所選情境中有分錄直接命中（rowHitCount>0）的 position。
 ///   先用所選情境算出欄的清單（<see cref="TagColumnSet"/>），再逐列看那一列的 matchedPositions 有沒有某個 position，
@@ -322,7 +322,7 @@ internal sealed partial class WorkingPaperWriter(
             await EmitCompletenessDifferenceAsync(session, sheetStats, context, completenessDifferencePlan, cancellationToken, progress);
         }
 
-        // step2(可靠性)+ step3/4/4-1(高風險條件彙總);step3/4/4-1 共用一次 scenarios 欄集計算。
+        // 接著寫 step2 可靠性測試，以及 step3、step4 與 step4-1 高風險條件彙總。後面三張表共用同一次算出的情境欄清單。
         var infSamplingPlan = GetSheetPlan(plan, WorkingPaperSheetCatalog.InfSampling);
         if (ShouldEmit(infSamplingPlan))
         {
@@ -375,7 +375,7 @@ internal sealed partial class WorkingPaperWriter(
             EmitPostClosingEntriesSheet(session, sheetStats, postClosingEntriesPlan, cancellationToken, progress);
         }
 
-        // 三張「自動化工具」參考資料表（照範本的工作表順序，接在 step5 後）。三張表的結構各不相同，各自寫出，不合成一個共用的寫法。
+        // 三張「自動化工具」參考資料表照範本的工作表順序接在 step5 後面。三張表的結構各不相同，所以各自寫出，不合併成一個共用的寫法。
         if (ShouldEmit(GetSheetPlan(plan, WorkingPaperSheetCatalog.FieldInfo)))
         {
             await EmitFieldInfoSheetAsync(
@@ -484,7 +484,7 @@ internal sealed partial class WorkingPaperWriter(
         return cells;
     }
 
-    /// <summary>結論列:A 欄「結論：」標籤 + B 欄結論文字,一次寫出(同列須單次 WriteRow,避免重複 RowIndex)。</summary>
+    /// <summary>寫出結論列，在同一次 WriteRow 同時輸出 A 欄「結論：」標籤與 B 欄結論文字，避免重複 RowIndex。</summary>
     private static void WriteConclusionRow(SheetWriter sheet, uint row, string text) =>
         sheet.WriteFixedRow(row,
         [
@@ -500,11 +500,12 @@ internal sealed partial class WorkingPaperWriter(
     /// 先算成依序排好的 position 清單；寫出程式依清單順序加欄標，再逐列看那一列的 matchedPositions
     /// 有沒有某個 position，有就寫 Y。新增情境欄時不必改寫出程式。
     ///
-    /// <see cref="Scenarios"/> 供 step3 列(name/rationale/voucherHitCount,position 升冪);
-    /// <see cref="AllPositions"/> = 全部所選 position 升冪(step4 欄集);
-    /// <see cref="RowHitPositions"/> = rowHitCount&gt;0 的 position 升冪(step4-1 欄集);
-    /// <see cref="HitVoucherPositions"/> = 有命中、而且整張命中傳票都標 Y 的 position。
-    /// 全部取自 <see cref="WorkingPaperPlan"/>;step3 另需 rationale(D 欄),wire 摘要不含此欄,故用內部 <see cref="ScenarioRow"/> 承載。
+    /// <see cref="Scenarios"/> 是 step3 的列，含 name、rationale 與 voucherHitCount，依 position 由小到大排。
+    /// <see cref="AllPositions"/> 是全部所選 position，由小到大排，給 step4 當欄清單。
+    /// <see cref="RowHitPositions"/> 是 rowHitCount&gt;0 的 position，由小到大排，給 step4-1 當欄清單。
+    /// <see cref="HitVoucherPositions"/> 是有命中、而且整張命中傳票都標 Y 的 position。
+    /// 這些資料都取自 <see cref="WorkingPaperPlan"/>。step3 的 D 欄還要寫 rationale，前端查詢的情境摘要沒有這一欄，
+    /// 所以用內部的 <see cref="ScenarioRow"/> 帶著它。
     /// </summary>
     private sealed class TagColumnSet
     {
@@ -528,7 +529,7 @@ internal sealed partial class WorkingPaperWriter(
             IsFromPlan = isFromPlan;
         }
 
-        /// <summary>step3 一列(代號 C{Position} / 條件描述=Name / 原因=Rationale / 傳票命中數=VoucherHitCount)。</summary>
+        /// <summary>step3 的一筆情境列，包含代號 C{Position}、條件描述 Name、原因 Rationale 與傳票命中數 VoucherHitCount。</summary>
         public sealed record ScenarioRow(
             int Position,
             string Name,
@@ -540,7 +541,7 @@ internal sealed partial class WorkingPaperWriter(
             public string Description => ConditionLogic is null ? Name : Name + "\n篩選條件：" + ConditionLogic;
         }
 
-        /// <summary>step3 列來源:position 升冪的情境摘要(name/rationale/voucherHitCount)。</summary>
+        /// <summary>step3 的列資料來源，為依 position 升冪排列的情境摘要（含 name、rationale 與 voucherHitCount）。</summary>
         public IReadOnlyList<ScenarioRow> Scenarios { get; }
 
         public IReadOnlyList<int> AllPositions => _allPositions;
@@ -598,11 +599,11 @@ internal sealed partial class WorkingPaperWriter(
             }
         }
 
-        /// <summary>step4 欄標:全 position 升冪,標頭 C{position}{suffix}(suffix 空)。接在固定欄之後。</summary>
+        /// <summary>寫出 step4 的情境欄標，依全部 position 升冪排列，標頭為 C{position}{suffix}（suffix 為空），接在固定欄之後。</summary>
         public void AppendAllPositionHeaders(SheetWriter sheet, List<Cell> cells, uint row, string suffix) =>
             AppendHeaders(sheet, cells, row, _allPositions, HighRiskVoucherFixedColumns, suffix);
 
-        /// <summary>step4 列:逐 position 依 matched 是否含之標 Y/空。</summary>
+        /// <summary>寫出 step4 的情境命中標記，逐一檢查 position 是否在 matched 中，符合就填 Y，否則留空。</summary>
         public void AppendAllPositionMarks(SheetWriter sheet, List<Cell> cells, uint row, IReadOnlyList<int> matched) =>
             AppendMarks(sheet, cells, row, _allPositions, HighRiskVoucherFixedColumns, matched);
 
@@ -638,7 +639,7 @@ internal sealed partial class WorkingPaperWriter(
 
     /// <summary>
     /// 國定假日與補班日的日期顯示：資料庫存 yyyy-MM-dd，底稿寫成 yyyy/MM/dd。
-    /// 匯入時已經把日期整理成 yyyy-MM-dd；讀到其他寫法時照原樣寫出，不猜也不改。
+    /// 匯入時已經把日期整理成 yyyy-MM-dd；讀到其他寫法時照原樣寫出，不猜測也不修改。
     /// </summary>
     private static string DisplayDate(string isoDate)
     {
@@ -650,8 +651,8 @@ internal sealed partial class WorkingPaperWriter(
 
     /// <summary>
     /// 單張工作表的串流寫出程式，用 SAX 寫出，包住 OpenXmlPartWriter 並處理元素順序：
-    /// 建立時開 worksheet 與 sheetData，只往前寫；WriteRow 與 WriteFixedRow 立刻寫出一列；
-    /// AddMerge 累積合併範圍，數量有上限，屬於版面；<see cref="CloseAndSummarize"/> 先關 sheetData，
+    /// 建立時開 worksheet 與 sheetData，之後只往前寫。WriteRow 與 WriteFixedRow 會立刻寫出一列。
+    /// AddMerge 先收集合併範圍，這些範圍只屬於版面，數量有上限。<see cref="CloseAndSummarize"/> 先關 sheetData，
     /// 再寫 mergeCells（schema 要求在 sheetData 之後），最後關 worksheet。沒有呼叫它就釋放時，只放掉資源、不補結尾。
     /// 資料列計入 RowsWritten，固定文字與表頭列不計，和 SheetStat 的算法相同。
     /// 資料表的寫出程式一邊讀一邊逐列呼叫 WriteRow，不整批載入。
@@ -928,13 +929,13 @@ internal sealed partial class WorkingPaperWriter(
             _dataRows++;
         }
 
-        /// <summary>寫一列固定文字/表頭(不計入 RowsWritten)。</summary>
+        /// <summary>寫出一列固定文字或表頭，不計入 RowsWritten。</summary>
         public void WriteFixedRow(uint rowIndex, IReadOnlyList<Cell> cells)
         {
             WriteRowCore(rowIndex, cells);
         }
 
-        /// <summary>累積一個合併範圍(如 "B1:O1");實際寫出延到 sheetData 關閉之後(schema 約束)。</summary>
+        /// <summary>記錄一個合併範圍（例如 "B1:O1"）；依 schema 規範，實際寫出會延後到 sheetData 關閉之後。</summary>
         public void AddMerge(string range)
         {
             _merges.Add(range);
@@ -956,7 +957,7 @@ internal sealed partial class WorkingPaperWriter(
         public void Protect() => _protect = true;
 
         /// <summary>
-        /// inline-string 文字 cell(空字串會被視為空 cell 不輸出值,但保留樣式)。超過 Excel 每格上限的文字寫到上限並註明已截斷，
+        /// 建立 inline-string 文字儲存格；空字串會視為空白儲存格，不輸出值但保留樣式。超過 Excel 每格上限的文字寫到上限並註明已截斷，
         /// 記在這張工作表的截斷格數。照範本原樣保留的工作表不寫資料列，沒有工作表可記，文字照原樣寫出。
         /// </summary>
         public Cell TextCell(uint rowIndex, uint column, string? value, uint style = WorkingPaperStyles.Default)
@@ -998,7 +999,7 @@ internal sealed partial class WorkingPaperWriter(
             return cell;
         }
 
-        /// <summary>數值 cell(以整數/小數字面寫入;顯示格式交給 StyleIndex 的 numFmt)。供資料表金額欄用。</summary>
+        /// <summary>建立數值儲存格，以整數或小數字面寫入，顯示格式交給 StyleIndex 對應的 numFmt；供資料表金額欄使用。</summary>
         public Cell NumberCell(uint rowIndex, uint column, decimal value, uint style = WorkingPaperStyles.Default)
         {
             return new Cell
@@ -1034,7 +1035,7 @@ internal sealed partial class WorkingPaperWriter(
             };
         }
 
-        /// <summary>空白 cell(只佔位 + 帶樣式,無值)。手填欄/版面留白用。</summary>
+        /// <summary>建立不帶值的空白儲存格，只保留格子位置與樣式，供手填欄或版面留白使用。</summary>
         public Cell BlankCell(uint rowIndex, uint column, uint style = WorkingPaperStyles.Default)
         {
             return new Cell
@@ -1044,7 +1045,7 @@ internal sealed partial class WorkingPaperWriter(
             };
         }
 
-        /// <summary>關 sheetData → 寫 mergeCells（若有）→ 關 worksheet,回該表的 <see cref="SheetStat"/>。</summary>
+        /// <summary>依序關閉 sheetData、寫入 mergeCells（有的話），最後關閉 worksheet 並回傳這張表的 <see cref="SheetStat"/>。</summary>
         public SheetStat CloseAndSummarize(CancellationToken cancellationToken)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -1053,7 +1054,7 @@ internal sealed partial class WorkingPaperWriter(
             return stat;
         }
 
-        /// <summary>同 <see cref="CloseAndSummarize"/>,但以外部累計的資料列數覆寫(資料列由骨架累計而非逐次 WriteRow)。</summary>
+        /// <summary>與 <see cref="CloseAndSummarize"/> 相同，但資料列數改用呼叫端自己累計的值，不用逐次 WriteRow 計算的數字。</summary>
         public SheetStat CloseAndSummarizeWith(long dataRows, CancellationToken cancellationToken)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -1084,7 +1085,7 @@ internal sealed partial class WorkingPaperWriter(
         }
 
         /// <summary>
-        /// 只放掉資源，不補寫結尾，也不丟出例外。沒有先關閉就釋放，表示匯出已經失敗或取消，這張工作表的內容不要了；
+        /// 只釋放資源，不補寫結尾，也不丟出例外。沒有先關閉就釋放，表示匯出已經失敗或取消，這張工作表的內容不會再用到。
         /// 補寫結尾還要把範本剩下的列讀完，取消時會再丟一次取消，後面的資源就放不掉。
         /// </summary>
         public void Dispose()
@@ -1194,7 +1195,7 @@ internal sealed partial class WorkingPaperWriter(
             }
         }
 
-        /// <summary>寫到一半的輸出之後不再補結束標記。取消不是寫入失敗，不記工作表位置。</summary>
+        /// <summary>把輸出標成寫到一半，之後不再補結束標記。取消不算寫入失敗，所以不記工作表位置。</summary>
         private bool Fault(Exception error, IEnumerable<Cell> cells)
         {
             _faulted = true;
@@ -1251,7 +1252,7 @@ internal sealed partial class WorkingPaperWriter(
 
             if (_merges.Count > 0)
             {
-                // mergeCells 必須在 sheetData 之後(CT_Worksheet 子序列);count 屬必填
+                // 依 CT_Worksheet 子元素順序，mergeCells 必須放在 sheetData 之後，且 count 為必填屬性。
                 var mergeCells = new MergeCells { Count = (uint)_merges.Count };
                 foreach (var range in _merges)
                 {
@@ -1475,14 +1476,14 @@ internal sealed partial class WorkingPaperWriter(
             return _mapCellStyle?.Invoke(row, column, mapped) ?? mapped;
         }
 
-        /// <summary>(column, row) → A1 形式參考。column/row 皆 1-based。</summary>
+        /// <summary>將 1-based 的欄號與列號（column、row）轉成 A1 形式的儲存格參照。</summary>
         private static string Reference(uint column, uint rowIndex)
         {
             ExcelWorksheetConstraints.EnsureCell(rowIndex, column);
             return ColumnLetters(column) + rowIndex.ToString(CultureInfo.InvariantCulture);
         }
 
-        /// <summary>1→A、26→Z、27→AA…(Excel 26 進位欄名)。</summary>
+        /// <summary>將 1-based 欄號轉成 Excel 26 進位欄名，例如 1 轉為 A、26 轉為 Z、27 轉為 AA。</summary>
         private static string ColumnLetters(uint column)
         {
             var letters = string.Empty;

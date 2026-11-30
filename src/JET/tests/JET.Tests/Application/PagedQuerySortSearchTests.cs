@@ -4,10 +4,10 @@ using Xunit;
 namespace JET.Tests.Application;
 
 /// <summary>
-/// 各明細表分頁查詢的排序與搜尋走訪。每個查詢用同一套檢查：
-/// 不排序、升冪、降冪三種走訪筆數相同；排序後相鄰兩列依鍵單調、空值一律在最後；
-/// 依傳票號碼或科目編號搜尋時，每一列都含該文字，且筆數等於不搜尋時符合的筆數。
-/// 排序鍵用 wire row 的欄位名，錯的鍵要被擋下並列出允許值。
+/// 各明細表分頁查詢的排序與搜尋走訪。每個查詢都用同一套檢查。
+/// 不排序、升冪與降冪三種走訪的筆數要相同。排序後相鄰兩列的排序鍵要照升冪或降冪排列，空值一律排在最後。
+/// 依傳票號碼或科目編號搜尋時，每一列都要含搜尋的文字，筆數也要等於不搜尋時符合的筆數。
+/// 排序鍵用回應資料列的欄位名，錯的鍵要被擋下。
 /// </summary>
 public sealed class PagedQuerySortSearchTests
 {
@@ -118,7 +118,7 @@ public sealed class PagedQuerySortSearchTests
         await AssertSortAndSearchAsync(host, "query.prescreenPage", new() { ["ruleKey"] = "nonAuthorizedPreparer" }, "amount", "voucherNumber", 3);
         await AssertSortAndSearchAsync(host, "query.prescreenPage", new() { ["ruleKey"] = "nonAuthorizedPreparer" }, "description", "voucherNumber", 3);
 
-        // 總帳日期空白在 demo 母體可能沒有列；只驗證排序參數被接受且走訪一致。
+        // 示範資料的 GL 可能沒有總帳日期空白的列，所以這裡只確認排序參數會被接受，而且走訪筆數一致。
         var plain = await WalkAsync(host, "query.sourceQualityPage", [], 5);
         var sorted = await WalkAsync(host, "query.sourceQualityPage", [], 5, ("sourceRowNumber", "desc"));
         Assert.Equal(plain.Count, sorted.Count);
@@ -156,8 +156,8 @@ public sealed class PagedQuerySortSearchTests
         var badKey = await Assert.ThrowsAsync<JET.Domain.JetActionException>(() => host.DispatchAsync("query.voucherBalancePage",
             JsonSerializer.Serialize(new { sort = new { key = "voucher_number; DROP TABLE x", direction = "asc" } })));
         Assert.Equal("invalid_payload", badKey.Code);
-        // 畫面只送表頭上的排序鍵，
-        // 其他值只有程式送錯資料才會出現：顯示非預期錯誤那一句，送出的值不出現，檢查代號記進支援日誌。
+        // 畫面只會送出表頭上的排序鍵，其他值只會在程式送錯資料時出現。
+        // 這時回應只顯示非預期錯誤那一句，不帶出送出的值，檢查代號記進支援日誌。
         Assert.Equal(JET.Domain.JetPayloadRejection.UnexpectedErrorMessage, badKey.Message);
         Assert.Equal("sort_key_invalid", JET.Domain.JetPayloadRejection.CheckOf(badKey));
         Assert.DoesNotContain("DROP TABLE", badKey.Message, StringComparison.Ordinal);
@@ -170,7 +170,7 @@ public sealed class PagedQuerySortSearchTests
             JsonSerializer.Serialize(new { search = new string('x', 201) })));
         Assert.Equal("invalid_payload", tooLong.Code);
 
-        // 換了排序卻沿用舊游標：後端明確擋下並回 stale_result，畫面據此改從第一頁重新載入。
+        // 換了排序卻沿用舊游標時，後端會明確擋下並回 stale_result，畫面收到後改從第一頁重新載入。
         // demo 的非授權編製人員命中超過一頁，游標一定存在。
         var first = await host.DispatchAsync("query.prescreenPage",
             JsonSerializer.Serialize(new { ruleKey = "nonAuthorizedPreparer", pageSize = 1, sort = new { key = "amount", direction = "asc" } }));

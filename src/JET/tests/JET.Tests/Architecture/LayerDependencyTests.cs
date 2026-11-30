@@ -7,13 +7,12 @@ using Xunit;
 namespace JET.Tests.Architecture;
 
 /// <summary>
-/// 檢查各層的依賴方向：
-/// <code>Bridge / Form1(Host) → Application → AuditCore → Domain ← Infrastructure</code>
+/// 檢查各層的依賴方向：Bridge 與 Form1（Host）依賴 Application，Application 依賴 AuditCore，
+/// AuditCore 依賴 Domain，Infrastructure 也依賴 Domain。
 ///
-/// 正式程式全部型別同在單一組件 <c>JET.dll</c>，層級以「命名空間」界定
-/// （<c>JET.Application</c> / <c>JET.AuditCore</c> / <c>JET.Domain</c> /
-/// <c>JET.Infrastructure</c> / <c>JET.Bridge</c>；
-/// 合成根 <c>JET</c>、Host 不在受測範圍，允許看見全部）。NetArchTest 以 Mono.Cecil 掃 IL 依賴，
+/// 正式程式全部型別同在單一組件 <c>JET.dll</c>，層級以命名空間區分：<c>JET.Application</c>、<c>JET.AuditCore</c>、
+/// <c>JET.Domain</c>、<c>JET.Infrastructure</c> 與 <c>JET.Bridge</c>。
+/// 合成根 <c>JET</c> 與 Host 不在受測範圍，可以看見全部。NetArchTest 以 Mono.Cecil 掃描 IL 依賴，
 /// 因此連「在 handler 方法本體內 <c>new LocalXxxRepository()</c>」這種只在方法內部出現、
 /// 型別簽章看不到的違規也抓得到。
 ///
@@ -24,7 +23,7 @@ namespace JET.Tests.Architecture;
 /// </summary>
 public class LayerDependencyTests
 {
-    /// <summary>正式組件 JET.dll（以 Domain 的公開型別定位，不載入測試組件）。</summary>
+    /// <summary>正式組件 JET.dll。用 Domain 的公開型別取得組件，才不會誤載入測試組件。</summary>
     private static readonly System.Reflection.Assembly ProductionAssembly =
         typeof(global::JET.Domain.JetActionException).Assembly;
 
@@ -35,8 +34,8 @@ public class LayerDependencyTests
     private const string BridgeNamespace = "JET.Bridge";
 
     /// <summary>
-    /// Application 可依賴 AuditCore 與既有 Domain 契約，**不得**依賴 Infrastructure
-    /// （provider 分歧、SQL 執行、檔案 I/O 一律留在 Infrastructure）。
+    /// Application 可依賴 AuditCore 與既有 Domain 契約，不得依賴 Infrastructure
+    /// （provider 分歧、SQL 執行與檔案 I/O 一律留在 Infrastructure）。
     /// </summary>
     [Fact]
     public void Application_ShouldNot_DependOn_Infrastructure()
@@ -52,8 +51,8 @@ public class LayerDependencyTests
     }
 
     /// <summary>
-    /// Domain 是最內層純邏輯，**不得**反向依賴任何外層
-    /// （Application / AuditCore / Infrastructure / Bridge）。
+    /// Domain 是最內層純邏輯，不得反向依賴任何外層
+    /// （Application、AuditCore、Infrastructure 與 Bridge）。
     /// </summary>
     [Fact]
     public void Domain_ShouldNot_DependOn_OuterLayers()
@@ -127,8 +126,8 @@ public class LayerDependencyTests
     }
 
     /// <summary>
-    /// Bridge 只做 WebMessage 傳輸與 action 分派，依賴 Application/Domain，**不得**依賴 Infrastructure
-    /// （wire 契約與 provider 實作之間不可短路）。合成根 <c>JET</c> 與 Host 不在此命名空間內，不受這條限制。
+    /// Bridge 只做 WebMessage 傳輸與 action 分派，依賴 Application 與 Domain，不得依賴 Infrastructure
+    /// （wire 契約與 provider 實作之間不可短路）。合成根 <c>JET</c> 與 Host 不在這個命名空間，所以不受這條限制。
     /// </summary>
     [Fact]
     public void Bridge_ShouldNot_DependOn_Infrastructure()

@@ -72,7 +72,7 @@ internal static partial class SupportFailureFields
     private static object? Safe(string key, object? value) => value switch
     {
         bool or byte or short or int or long or uint or ulong => value,
-        // 工作表名稱是程式寫死的範本名稱，有空白與中文；只擋控制字元與長度。
+        // 工作表名稱是程式寫死的範本名稱，會有空白與中文，所以只擋控制字元與過長的名稱。
         string text when key == "sheet_name" => SheetNamePattern().IsMatch(text) ? text : null,
         string text when CodePattern().IsMatch(text) => text,
         _ => null,

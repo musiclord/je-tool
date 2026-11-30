@@ -4,23 +4,23 @@ namespace JET.AuditCore;
 /// 資料表在資料流裡屬於哪一層：來源（Source）、標準化暫存（Staging）、可報導的結果（Target），
 /// 另外加上只放系統表的 System 層。
 ///
-/// 前三層是資料從匯入、經過標準化、到成為可報導結果的三個階段，不能從實體表名推出來。
-/// 實體表名不帶分層字首,直接取畫面的名稱,或舊版對這份資料的稱呼,
-/// 例如 <c>account_mapping</c> 與 <c>calendar_day</c> 都屬於 Source,是匯入的科目對照與假日曆。
-/// 所以分層看登錄裡寫的層，不看實體表名。
+/// 前三層是資料從匯入、經過標準化、到成為可報導結果的三個階段，無法直接從實體表名推斷。
+/// 實體表名不帶分層字首，直接取畫面的名稱或舊版對這份資料的稱呼，
+/// 例如 <c>account_mapping</c> 與 <c>calendar_day</c> 都屬於 Source，分別是匯入的科目對照與假日曆。
+/// 所以資料表屬於哪一層，一律看登錄裡寫的層。
 /// </summary>
 internal enum SchemaLayer
 {
-    /// <summary>來源層:匯入的資料(PBC-GL、PBC-TB、ACCOUNT_MAPPING…)。</summary>
+    /// <summary>來源層：匯入的資料，例如 PBC-GL、PBC-TB、ACCOUNT_MAPPING。</summary>
     Source,
 
-    /// <summary>暫存層(ETL):標準化後的 GL 與 TB。</summary>
+    /// <summary>暫存層（ETL）：標準化後的 GL 與 TB。</summary>
     Staging,
 
     /// <summary>報表層：可以判讀、報導的測試結果摘要與命中結果，例如 VALIDATION_OVERVIEW。</summary>
     Target,
 
-    /// <summary>系統層:組態、匯入批次與純引擎用表,不屬於前三層的資料流。</summary>
+    /// <summary>系統層：組態、匯入批次與只給引擎用的表，這些表不在前三層的資料流裡。</summary>
     System
 }
 
@@ -29,7 +29,7 @@ internal enum SchemaLayer
 /// </summary>
 internal enum SchemaAudience
 {
-    /// <summary>可逐列瀏覽,且出現在結構總覽(使用者在各步驟會直接用到的資料)。</summary>
+    /// <summary>可以逐列瀏覽，也列在結構總覽。這類是使用者在各步驟會直接用到的資料。</summary>
     DataView,
 
     /// <summary>出現在結構總覽，但不開放逐列瀏覽。這類是結果表與設定表，內容由摘要或專用頁面呈現。</summary>
@@ -43,8 +43,8 @@ internal enum SchemaAudience
 /// 資料表登錄的一筆：一張實體表對應的審計用名稱、層、曝光程度與中文說明。
 /// </summary>
 /// <param name="PhysicalName">實體表名，就是 CREATE TABLE 用的名稱。</param>
-/// <param name="CanonicalName">審計用名稱，只用在資料表摘要的顯示，例如 PBC-GL、PBC-TB、GL，和全系統的資料名稱一致；
-/// 它不是 SQL 識別字，也不是檔名。</param>
+/// <param name="CanonicalName">審計用名稱，只用在資料表摘要的顯示，例如 PBC-GL、PBC-TB、GL，和全系統的資料名稱一致。
+/// 這個名稱不當作 SQL 識別字，也不用在檔名。</param>
 /// <param name="Layer">所屬的層：來源、暫存、報表三層之一，或 System。</param>
 /// <param name="Audience">在資料預覽與結構總覽的曝光程度。</param>
 /// <param name="Description">一句中文說明，寫用途或由來。</param>
@@ -58,22 +58,22 @@ internal sealed record SchemaTableEntry(
 /// <summary>
 /// 案件資料庫每一張實體表的登錄：審計用名稱、層、曝光程度與說明都只定義在這裡。
 ///
-/// 每張表有兩個名稱：審計用名稱是資料預覽顯示的名稱，例如 PBC-GL、GL、ACCOUNT_MAPPING；
+/// 每張表有兩個名稱。審計用名稱是資料預覽顯示的名稱，例如 PBC-GL、GL、ACCOUNT_MAPPING。
 /// 實體表名從資料預覽的名稱轉寫而來，例如 <c>pbc_gl</c>、<c>gl</c>。
 /// 這份登錄把兩套名稱並列，資料預覽才能用審計用名稱顯示。
 ///
-/// 對外只有幾個查詢入口：<see cref="All"/>、<see cref="ByAudience"/>、<see cref="ResolveCanonical"/> 與 <see cref="TryGet"/>。
+/// 對外只有幾個查詢入口：<see cref="All"/>、<see cref="ByAudience"/>、<see cref="ByLayer"/>、<see cref="ResolveCanonical"/> 與 <see cref="TryGet"/>。
 /// 內容全部寫在 <see cref="All"/> 這一張表裡，新增資料表時加一列即可，不必在各處加判斷。
-/// 實體表要照 Infrastructure 的 SchemaSql 逐一登錄；漏登錄時，拿 sqlite_master 比對這份登錄的測試會失敗。
+/// 實體表要照 Infrastructure 的 SchemaSql 逐一登錄。漏登錄時，拿 sqlite_master 比對這份登錄的測試會失敗。
 ///
-/// 完整性的計算、差異與明細，以及查核期間內與期間外的分錄，在 JET 是查詢時才算出來的結果，
-/// 不存成資料表，所以不在這份登錄裡。
+/// 完整性的計算、差異與明細，以及查核期間內與期間外的分錄，都是查詢時才算出來的結果，
+/// 沒有存成資料表，所以不在這份登錄裡。
 /// 它們由 ValidationProcedures 的 CTE 算出，或在查詢時依查核期間切分。
 /// </summary>
 internal static class JetSchemaCatalog
 {
     /// <summary>
-    /// GL 與 GL(未納入測試) 共用的分錄表名稱。程式要把這張表的名稱當成值傳遞時用這個常數，不另寫字串 "gl"：
+    /// GL 與 GL(未納入測試) 共用的分錄表名稱。程式要把這張表的名稱當成值傳遞時，用這個常數，不要直接寫字串 "gl"。
     /// 資料集種類的值也是 "gl"，用常數才分得出哪裡傳的是表名，見 GlExcludedPopulationReadGuardTests。
     /// </summary>
     public const string GlTableName = "gl";
@@ -83,7 +83,7 @@ internal static class JetSchemaCatalog
     /// </summary>
     public static readonly IReadOnlyList<SchemaTableEntry> All =
     [
-        // ── Source:匯入的資料(DataView) ──────────────────
+        // ── Source：匯入的資料（DataView） ──────────────────
         new("pbc_gl", "PBC-GL", SchemaLayer.Source, SchemaAudience.DataView,
             "PBC-GL（匯入的總帳明細原樣，未經欄位配對整理）"),
         new("pbc_tb", "PBC-TB", SchemaLayer.Source, SchemaAudience.DataView,
@@ -95,13 +95,13 @@ internal static class JetSchemaCatalog
         new("calendar_day", "DATE_DIMENSION", SchemaLayer.Source, SchemaAudience.DataView,
             "日期維度:事務所假日 / 補班日(週末假日過帳核准規則所需)"),
 
-        // ── Staging(ETL):標準化後的測試母體與餘額(DataView) ──────────────────
+        // ── Staging（ETL）：標準化後的 GL 分錄與 TB 餘額（DataView） ──────────────────
         new(GlTableName, "GL、GL(未納入測試)", SchemaLayer.Staging, SchemaAudience.DataView,
             "標準化分錄(由 PBC-GL 投影而來;同一張表依查核期間與過帳狀態分成 GL 與 GL(未納入測試))"),
         new("tb", "TB", SchemaLayer.Staging, SchemaAudience.DataView,
             "標準化試算表餘額(本期變動額;完整性測試所需)"),
 
-        // ── Target(Report):測試結果摘要與命中(StructureOnly) ────────────────
+        // ── Target（Report）：測試結果摘要與命中（StructureOnly） ────────────────
         new("validation_result", "VALIDATION_OVERVIEW", SchemaLayer.Target, SchemaAudience.StructureOnly,
             "資料驗證結果摘要(以摘要呈現,非逐列瀏覽)"),
         new("prescreen_result", "PRESCREEN_RESULT", SchemaLayer.Target, SchemaAudience.StructureOnly,
@@ -113,7 +113,7 @@ internal static class JetSchemaCatalog
         new("inf_sample", "INF_SAMPLE", SchemaLayer.Target, SchemaAudience.StructureOnly,
             "INF 抽樣抽中的分錄樣本(以專用頁呈現)"),
 
-        // ── System:組態與匯入批次(StructureOnly) ────────────────────────────
+        // ── System：組態與匯入批次（StructureOnly） ────────────────────────────
         new("field_mapping", "FIELD_MAPPING_INFO", SchemaLayer.System, SchemaAudience.StructureOnly,
             "已完成的欄位對應(GL / TB 各一列;匯出底稿與 round-trip 所需)"),
         new("field_mapping_previous", "FIELD_MAPPING_PREVIOUS", SchemaLayer.System, SchemaAudience.Hidden,
@@ -129,7 +129,7 @@ internal static class JetSchemaCatalog
         new("import_batch_source", "IMPORT_BATCH_SOURCE", SchemaLayer.System, SchemaAudience.StructureOnly,
             "匯入批次的多來源明細(一個資料集可由多檔 / 多工作表組成)"),
 
-        // ── System 與 Staging:只給系統用的表與暫存表(Hidden,完全不曝光) ──────
+        // ── System 與 Staging：只給系統用的表與暫存表（Hidden，完全不曝光） ──────
         new("field_info", "FIELD_INFO", SchemaLayer.System, SchemaAudience.Hidden,
             "Legacy 等價欄位定義(source / post-mapping target；供 internal facts port 使用)"),
         new("gl_rde_field", "GL_RDE_FIELD", SchemaLayer.System, SchemaAudience.Hidden,
@@ -162,7 +162,7 @@ internal static class JetSchemaCatalog
     public static IEnumerable<SchemaTableEntry> ByLayer(SchemaLayer layer) =>
         All.Where(entry => entry.Layer == layer);
 
-    /// <summary>用實體表名找登錄的條目，大小寫要完全相同。沒有登錄的表回 false，不自行編一筆。</summary>
+    /// <summary>用實體表名找登錄的條目，大小寫要完全相同。沒有登錄的表回傳 false，也不會自己補一筆預設條目。</summary>
     public static bool TryGet(string physicalName, out SchemaTableEntry entry)
     {
         foreach (var candidate in All)

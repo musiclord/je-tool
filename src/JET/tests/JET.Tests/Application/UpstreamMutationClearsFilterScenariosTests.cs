@@ -68,7 +68,7 @@ public sealed class UpstreamMutationClearsFilterScenariosTests
         // 重新匯入 GL 或 TB、重新確認 GL 或 TB 的配對，才會清除科目配對；其他上游事件不會。
         Assert.Equal(action is "import.gl.fromFile" or "import.tb.fromFile" or "mapping.commit.gl" or "mapping.commit.tb",
             invalidated.GetProperty("accountMapping").GetBoolean());
-        // 情境已清掉，沒有可以重跑的篩選；第五步回到從未執行的預設狀態。
+        // 情境已清掉，沒有可以重跑的篩選，所以第五步回到從未執行的預設狀態。
         Assert.False(response.GetProperty("staleState").GetProperty("filter").GetBoolean());
         Assert.Equal(0, await CountAsync(host, prepared.Id, provider, "filter_scenario"));
         Assert.Equal(0, await CountAsync(host, prepared.Id, provider, "filter_hit"));
@@ -186,7 +186,7 @@ public sealed class UpstreamMutationClearsFilterScenariosTests
     {
         using var host = new HandlerTestHost();
         var prepared = await ReportRevisionStateTests.PrepareAsync(host, provider);
-        // 先匯入科目配對；這一步本身會清掉情境，所以再跑一次預篩選並重存同一個情境。
+        // 先匯入科目配對。這一步本身會清掉情境，所以再跑一次預篩選並重存同一個情境。
         await MutationInvalidationStateTests.MutateAsync(host, prepared.Id, "import.accountMapping.fromFile");
         await host.DispatchAsync("prescreen.run");
         await host.DispatchAsync("filter.commit", """{"scenarios":[{"name":"合成借方","rationale":"固定答案","groups":[{"conditions":[{"type":"drCrOnly","drCr":"debit"}]}]}]}""");

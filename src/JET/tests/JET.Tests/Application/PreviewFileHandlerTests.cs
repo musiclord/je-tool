@@ -7,7 +7,7 @@ using Xunit;
 namespace JET.Tests.Application;
 
 /// <summary>
-/// import.previewFile 契約測試。不需 active project——刻意不呼叫 project.create。
+/// import.previewFile 的契約測試。預覽不需要作用中案件，所以刻意不呼叫 project.create。
 /// </summary>
 public sealed class PreviewFileHandlerTests
 {
@@ -38,7 +38,7 @@ public sealed class PreviewFileHandlerTests
             Assert.Equal("金額", data.GetProperty("columns")[1].GetString());
 
             var rows = data.GetProperty("sampleRows").EnumerateArray().ToList();
-            Assert.Equal(10, rows.Count); // limit 夾擠：14 列資料只回前 10 列
+            Assert.Equal(10, rows.Count); // limit 是 10，所以 14 列資料只回前 10 列
             Assert.Equal("D2", rows[0][0].GetString());
         }
         finally
@@ -50,7 +50,7 @@ public sealed class PreviewFileHandlerTests
     [Fact]
     public async Task PreviewFile_HeaderlessLookingFile_ExposesFirstRowAsHeader()
     {
-        // 無標頭檔：第一列其實是資料 → 會被當成 columns，讓使用者一眼看出沒有標頭列。
+        // 無標頭檔的第一列其實是資料，預覽會把它當成 columns，讓使用者一眼看出檔案沒有標頭列。
         using var host = new HandlerTestHost();
         var path = TestCsvBuilder.WriteFile("1001,現金,5000\n1002,銀行,8000\n", TestCsvBuilder.Utf8NoBom, ".csv");
 
@@ -84,7 +84,7 @@ public sealed class PreviewFileHandlerTests
 
             var firstRow = data.GetProperty("sampleRows")[0];
             Assert.Equal("A", firstRow[0].GetString());
-            Assert.Equal(JsonValueKind.Null, firstRow[1].ValueKind); // 空 cell → null
+            Assert.Equal(JsonValueKind.Null, firstRow[1].ValueKind); // 空白儲存格會轉為 null
             Assert.Equal("100", firstRow[2].GetString());
         }
         finally
@@ -96,7 +96,7 @@ public sealed class PreviewFileHandlerTests
     [Fact]
     public async Task PreviewFile_EmptyCsv_ThrowsEmptyWorkbook()
     {
-        // 空白/無標頭 CSV：讀取鏈找不到標頭列 → empty_workbook。
+        // 空白或沒有標頭列的 CSV，讀取鏈找不到標頭列，會回傳 empty_workbook。
         using var host = new HandlerTestHost();
         var path = TestCsvBuilder.WriteFile("   \n", TestCsvBuilder.Utf8NoBom, ".csv");
 
@@ -190,7 +190,7 @@ public sealed class PreviewFileHandlerTests
         }
     }
 
-    // Access 的資料表沒有列的概念，不適用；小於 1 的列號畫面照正常操作送不出來。兩者都走畫面送錯資料的拒絕。
+    // Access 的資料表沒有列的概念，所以不能指定欄名在第幾列。小於 1 的列號在畫面上正常操作時送不出來。這兩種情況都當成畫面送錯資料而拒絕。
     [Theory]
     [InlineData(".accdb", 2, "header_row_not_applicable")]
     [InlineData(".csv", 0, "header_row_invalid")]

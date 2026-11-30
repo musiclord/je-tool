@@ -2,7 +2,7 @@ using JET.Domain;
 
 namespace JET.AuditCore;
 
-/// <summary>Field Info 單一可見列；實際列位置與段落間空白由 renderer 決定。</summary>
+/// <summary>Field Info 工作表上看得到的一列。實際的列位置與段落之間的空白由 renderer 決定。</summary>
 internal sealed record FieldInfoRow(
     string DisplayName,
     string FieldType,
@@ -19,7 +19,7 @@ public static partial class JetAuditProgram
 {
     /// <summary>
     /// 把配對後的欄位定義依欄位序號（從 1 起算）排好，轉成 Field Info 的列。
-    /// 欄位定義由呼叫端讀出；這個方法不查資料庫，只做轉換。
+    /// 欄位定義由呼叫端先讀好，這個方法只負責轉換，不會查詢資料庫。
     /// </summary>
     internal static FieldInfoProjection ProjectFieldInfo(
         IReadOnlyList<FieldInfo> targetTbDefinitions,
@@ -40,9 +40,9 @@ public static partial class JetAuditProgram
             .ToArray());
 
     /// <summary>
-    /// 「配對前欄位名稱」依來歷寫：原始來源欄寫欄名本身；配對後改名與 _Temp 原欄寫來源欄名；系統產生的欄寫說明句。
+    /// 「配對前欄位名稱」依欄位的來歷決定：原始來源欄寫欄名本身，配對後改名與 _Temp 原欄寫來源欄名，系統產生的欄寫說明句。
     /// 來源欄名和來源檔的欄名一字不差，前後不加任何符號，使用者才不會把符號當成原始資料的一部分。
-    /// 「配對後欄位名稱」只有 JET 欄位才填，不看欄名結尾。
+    /// 「配對後欄位名稱」只有 JET 欄位才填，是不是 JET 欄位依來歷判斷，不從欄名結尾推斷。
     /// </summary>
     private static FieldInfoRow ProjectRow(FieldInfo definition)
     {

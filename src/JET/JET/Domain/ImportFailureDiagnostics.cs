@@ -19,7 +19,7 @@ public sealed record ImportFailureContext(
     ImportRollbackState Rollback = ImportRollbackState.NotStarted,
     string? CellType = null);
 
-/// <summary>例外的程序內診斷附註；不進 bridge payload，支援日誌只能取具名的安全欄位。</summary>
+/// <summary>附在例外上、只在程序內使用的診斷資訊。這些資訊不會放進 bridge payload，支援日誌也只能取用具名的安全欄位。</summary>
 public static class ImportFailureDiagnostics
 {
     private static readonly object ContextKey = new();

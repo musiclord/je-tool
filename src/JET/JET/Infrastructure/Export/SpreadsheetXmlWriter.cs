@@ -343,7 +343,7 @@ internal sealed class SpreadsheetXmlWriter : XmlWriter
         base.Dispose(disposing);
     }
 
-    /// <summary>關閉內層的寫出程式，連同輸出；關閉時失敗也只關一次，之後再關閉不做事。</summary>
+    /// <summary>關閉內層的寫出程式，連同輸出一起關閉。只會關閉一次，即使這次關閉失敗，之後再呼叫也什麼都不做。</summary>
     private void Release()
     {
         if (_closed)

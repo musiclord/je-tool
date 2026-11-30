@@ -117,7 +117,7 @@ public sealed class LocalPrescreenRunRepository(ILocalProjectDatabase database, 
             cmd => Rule(PrescreenRuleKeys.BlankDescription, cmd));
 
 
-        // 非授權編製人員：授權清單未匯入時不執行（計 0、handler 標 na）。
+        // 非授權編製人員：授權清單沒有匯入時不執行，計數留在 0，由 handler 標成 na。
         (long HitLines, long HitVouchers) nonAuthorizedPreparer = (0L, 0L);
         if (input.RunNonAuthorizedPreparer)
         {
@@ -186,7 +186,7 @@ public sealed class LocalPrescreenRunRepository(ILocalProjectDatabase database, 
         DbConnection connection, PrescreenExecutionInput input, CancellationToken cancellationToken)
     {
         await using var command = connection.CreateCommand();
-        // 編製者彙總與預篩選規則共用有效分錄母體。人員依去空白、不分大小寫的識別值分組，
+        // 編製者彙總和預篩選規則一樣，只看納入測試的分錄。人員依去空白、不分大小寫的識別值分組，
         // 顯示值固定取同一組裡碼位最小的去空白寫法（例如 U1 與 u1 顯示 U1），所以結果不受資料列順序影響。
         var person = PersonIdentity.PreparerDisplay(database.Dialect);
         command.CommandText =
@@ -219,13 +219,13 @@ public sealed class LocalPrescreenRunRepository(ILocalProjectDatabase database, 
 
     /// <summary>
     /// 編製者集中度的兩個分母，一次掃描取得：期間分錄總筆數與相異編製人員總數。
-    /// 分組鍵與編製者彙總同為去空白、不分大小寫的識別值，故各人筆數合計恆等於總筆數。
+    /// 分組鍵與編製者彙總同為去空白、不分大小寫的識別值，因此各人筆數合計一定等於總筆數。
     /// </summary>
     private async Task<(long TotalPreparers, long TotalEntries)> ReadPreparerPopulationAsync(
         DbConnection connection, PrescreenExecutionInput input, CancellationToken cancellationToken)
     {
         await using var command = connection.CreateCommand();
-        // 與編製者彙總同口徑：只取有效分錄。
+        // 和編製者彙總一樣，只取納入測試的分錄。
         command.CommandText =
             $"""
             SELECT COUNT(*),
@@ -246,7 +246,7 @@ public sealed class LocalPrescreenRunRepository(ILocalProjectDatabase database, 
     private async Task<(long Distinct, IReadOnlyList<AccountUsageRow> Accounts)> ReadAccountUsageAsync(
         DbConnection connection, PrescreenExecutionInput input, CancellationToken cancellationToken)
     {
-        // 罕用科目/科目使用彙總與預篩選規則共用有效分錄母體。
+        // 罕用科目與科目使用彙總，和預篩選規則一樣只看納入測試的分錄。
         long distinct;
         await using (var countCommand = connection.CreateCommand())
         {

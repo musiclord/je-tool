@@ -13,7 +13,7 @@ internal static class SqlWhitespaceList
 
 /// <summary>
 /// Infrastructure 用的 SQL 方言介面：<see cref="ISqlDialect"/> 加上 <see cref="ProviderName"/>。
-/// <see cref="ProviderName"/> 是寫進診斷日誌的資料庫名稱，不是 SQL 片段，所以不放進 <see cref="ISqlDialect"/>；
+/// <see cref="ProviderName"/> 只是寫進診斷日誌的資料庫名稱，和 SQL 寫法無關，所以不放進 <see cref="ISqlDialect"/>。
 /// 有了這個介面，repository 可以從同一個物件拿到 SQL 寫法和這個名稱。
 /// </summary>
 public interface IProviderSqlDialect : ISqlDialect
@@ -38,7 +38,7 @@ public sealed class SqliteDialect : IProviderSqlDialect
             return "0 = 1";
         }
 
-        // strftime('%w') 與 .NET DayOfWeek 同編碼(週日=0…週六=6),直接列出。
+        // strftime('%w') 與 .NET DayOfWeek 的編碼相同，週日是 0、週六是 6，所以直接列出這些數字。
         var list = string.Join(",", nonWorkingDays.OrderBy(d => d).Select(d => $"'{d}'"));
         return $"strftime('%w', {dateExpr}) IN ({list})";
     }

@@ -5,9 +5,9 @@
 (function (global) {
   'use strict';
 
-  // 流程階段定義（僅作前端導航與呈現用途，非後端契約）。
-  // 6 步模型：validation 先證明母體可用；選用的 prescreen 與它共用「資料驗證與測試」步驟，
-  // 但不是進入進階條件篩選的前置。
+  // 流程階段定義只在前端用於導覽與畫面呈現，後端不依賴這份定義。
+  // 流程共六步。validation 先確認 GL 可以使用，選用的 prescreen 和它同在「資料驗證與測試」這一步，
+  // 但進入進階條件篩選之前不必先做 prescreen。
   var STEPS = [
     { id: 'create', label: '建立案件' },
     { id: 'import', label: '匯入資料' },
@@ -17,14 +17,14 @@
     { id: 'export', label: '匯出底稿' }
   ];
 
-  // 僅保存輕量的 UI 狀態，不得保存完整 GL/TB row set。
+  // 這裡只保存輕量的畫面狀態，不可以存放完整的 GL 或 TB 資料列。
   var state = {
     view: 'picker',            // 'picker' | 'workflow'
     currentStepIndex: 0,
     bridgeReady: false,
-    devToolsEnabled: false,    // system.ping 回報；Release 組建為 false（開發面板隱藏）
-    // system.whoAmI 回報的當前使用者身分 { principal, shortName }（純 UI 顯示：右上角身分徽章）。
-    // 只 notify、不 bump、不持久化、不進 resetWorkflow、不進任何後端 payload。
+    devToolsEnabled: false,    // 由 system.ping 回報；Release 組建是 false，開發面板會隱藏
+    // system.whoAmI 回報的目前使用者身分 { principal, shortName }，只用來顯示右上角的身分徽章。
+    // 它只靠 notify 更新畫面，不呼叫 bump，也不會儲存；resetWorkflow 不清除它，送往後端的 payload 也不包含它。
     currentUser: null,
     caseId: null,
     caseClient: null,
@@ -32,28 +32,29 @@
     messages: [],
     messagesPanelOpen: false,  // 「狀態與訊息」預設收合為右側窄欄
     messagesUnseen: 0,         // 收合期間新增的訊息數（展開時歸零）
-    stepFlowCollapsed: false,  // 文件流當前步驟是否手動收合（純 UI；不持久化、不進後端 payload）
-    dataPreviewCollapsed: false, // 右欄常駐資料預覽是否收合（純 UI；比照 stepFlowCollapsed，不持久化、不進後端 payload）
-    overviewOpen: false,       // 流程總覽 modal 是否開啟（純 UI；notify 不 bump、不持久化、不進 resetWorkflow、不進任何後端 payload）
+    stepFlowCollapsed: false,  // 文件流的目前步驟是否被手動收合；只用於畫面，不儲存也不送到後端
+    dataPreviewCollapsed: false, // 右欄常駐資料預覽是否收合；比照 stepFlowCollapsed，只用於畫面，不儲存也不送到後端
+    overviewOpen: false,       // 流程總覽視窗是否開啟；只靠 notify 更新畫面，不呼叫 bump、不儲存，resetWorkflow 不清除，也不送到後端
     busy: false,
-    busyLabel: null,           // 進行中作業的顯示標籤（取自 Ui.run 的 label；純 UI，不 bump、不持久化、不進後端 payload）
-    busyDetail: null,          // 長作業進度事件的簡短顯示文字；只用來提示畫面，作業結果以回應為準
-    activeRequestId: null,     // 取消鈕對準的 bridge requestId：正在進行、可以取消的那個請求；它結束後是 null，只供 operation.cancel
-    cancellationRequested: false, // 這項作業已按過取消；對準的請求換成另一個時重設，作業結束時清掉
-    projects: [],              // picker 最近接受的本機清單 snapshot
-    pickerFeedback: null,      // picker 就地錯誤（訊息面板在 workflow app-body 內，picker 期間不可見）
-    pickerFeedbackContext: null, // { projectId, errorCode, correlationId, devExportedPath }；只供 Debug 組建的 DEV 診斷日誌匯出
-    // 案件清單操作列「輸出支援日誌」最近一次輸出的檔案位置（純 picker 呈現；不持久化、不進後端 payload）。
+    busyLabel: null,           // 進行中作業的顯示標籤，取自 Ui.run 的 label；只用於畫面，不呼叫 bump、不儲存，也不送到後端
+    busyDetail: null,          // 長時間作業的進度事件帶來的簡短文字，只用來在畫面上提示，作業結果仍以回應為準
+    activeRequestId: null,     // 取消鈕要取消的 bridge requestId，也就是正在進行、可以取消的那個請求；請求結束後是 null，只給 operation.cancel 使用
+    cancellationRequested: false, // 使用者已對這項作業按過取消；取消鈕要取消的請求換成另一個時重設，作業結束時清掉
+    projects: [],              // picker 最近一次收到的本機案件清單快照
+    pickerFeedback: null,      // 直接顯示在 picker 上的錯誤；訊息面板位在 workflow 的 app-body 裡，停在 picker 時看不到
+    pickerFeedbackContext: null, // { projectId, errorCode, correlationId, devExportedPath }；只在 Debug 組建匯出 DEV 診斷日誌時使用
+    // 案件清單操作列「輸出支援日誌」最近一次輸出的檔案位置，只在案件清單畫面顯示，不儲存也不送到後端。
     pickerSupportLogPath: null,
-    // 'error' 或 'warning'：刪除案件成功但資料夾沒刪乾淨時，案件清單用琥珀色的「需要注意」提示，不寫「無法完成操作」。
+    // 值是 'error' 或 'warning'。刪除案件成功、但資料夾沒刪乾淨時是 'warning'，
+    // 案件清單會用琥珀色的「需要注意」提示代替「無法完成操作」。
     pickerFeedbackLevel: 'error',
-    // 使用者自己按的操作失敗或被阻擋、而且那個操作沒有自己的就地錯誤框時，在目前步驟標題下方顯示一次
-    // { id, label, message, level: 'error' | 'warn', stepIndex }。純畫面狀態：
-    // 不持久化、不進後端 payload；任何 Ui.run 開始、換步驟、開案、換案與回案件清單時清掉。
+    // 使用者自己按下的操作失敗或被擋下，而且那個操作沒有自己的就地錯誤框時，在目前步驟標題下方顯示一次
+    // { id, label, message, level: 'error' | 'warn', stepIndex }。它只用於畫面，不儲存也不送到後端；
+    // 每次 Ui.run 開始、換步驟、開案、換案或回案件清單時都會清掉。
     operationFailure: null,
-    project: null,             // 當前案件 metadata（project.load / create 回傳）
+    project: null,             // 目前案件的 metadata，由 project.load 或 create 回傳
     // project.load 回傳的抽樣筆數預設值與上限 infSampling { defaultSampleSize, maximumSampleSize }，
-    // 以及摘要的預設關鍵字 suspiciousKeywordDefaults；還沒收到 project.load 之前是 null，畫面不另存一份。
+    // 以及摘要的預設關鍵字 suspiciousKeywordDefaults。收到 project.load 之前是 null；畫面直接讀這裡的值，沒有另外保存的副本。
     ruleDefaults: { infSampling: null, suspiciousKeywordDefaults: null },
     importState: {
       gl: null,                // { batchId, rowCount, columns, fileName, sources: [...] }
@@ -64,13 +65,13 @@
       authorizedPreparer: null,
       calendar: null           // { holidayCount, makeupDayCount, calendarImported, nonWorkingDays, nonWorkingDaysConfigured }
     },
-    // committed = 已提交快照 { projectedRowCount, committedUtc, mapping, mode }（resume 時 projectedRowCount 可為 null）；
+    // committed 是已提交的快照 { projectedRowCount, committedUtc, mapping, mode }，重新開案時 projectedRowCount 可能是 null。
     // GL 另帶 options 與後端算好的 availableGlFields（第五步依它停用用到未配對欄位的入口），
     // 以及 neverBlankGlFields（GL 中每一筆都有值的欄位，第五步不替它們提供「空白」的選項）。
-    // invalidatedByImport = 來源變更使配對失效（顯示說明橫幅，重新提交後解除）。
-    // droppedFields = 來源變更後，草稿裡被拿掉的欄位（新資料沒有那個來源欄），提示使用者重新選。
-    //   由底稿匯入欄位時對不上的欄位也放這裡，標 fromReport，只列在第三步上方的托盤。
-    // options = GL 專有的投影政策草稿（核准日三態、過帳狀態政策、人工／自動代碼、攸關資料元素欄位、往下填補的欄位）。
+    // invalidatedByImport 表示來源變更讓配對失效，畫面會顯示說明橫幅，重新提交後解除。
+    // droppedFields 是來源變更後草稿裡被拿掉的欄位（新資料沒有那個來源欄），用來提示使用者重新選。
+    //   由底稿匯入欄位時對不上的欄位也放這裡，標上 fromReport，只列在第三步上方的托盤。
+    // options 是 GL 專有的投影政策草稿，包括核准日三態、過帳狀態政策、人工與自動代碼、攸關資料元素欄位與往下填補的欄位。
     mapping: {
       gl: {
         draft: {}, amountMode: 'dual', options: freshGlOptions(),
@@ -80,32 +81,33 @@
     },
     // 案件科目分類（project.load.accountCategory）：{ revision, categories }；尚未載入時為 null。
     accountCategory: null,
-    // 後端判定的結果失效狀態（project.load.staleState）：三個獨立布林，
-    // 不得以 validationResult、prescreenResult 是 null 或報告的 stale 代算。
+    // 後端判定的結果過期狀態 project.load.staleState，是三個各自獨立的布林值。
+    // 不可以拿 validationResult、prescreenResult 是不是 null，或報告的 stale 來推算。
     staleState: { validation: false, prescreen: false, filter: false },
-    // 欄位配對介面偏好（session 級；不被 resetWorkflow 清除）。'classic'（預設三欄表）| 'grid'（二維表）
+    // 欄位配對畫面的版面偏好，整個 session 都有效，resetWorkflow 不會清掉。
+    // 值是 'classic'（預設的三欄表）或 'grid'（二維表）。
     mappingUiMode: 'classic',
-    // 最近一次 validate.run / prescreen.run 的 response（resume 自 project.load 的 validationResult、prescreenResult）。
+    // 最近一次 validate.run 與 prescreen.run 的回應；重新開案時從 project.load 的 validationResult、prescreenResult 還原。
     results: { validate: null, prescreen: null },
-    // 篩選結果版本與案件內報告索引（resume 自 project.load）。
-    // 報告只保留 wire metadata，不存絕對路徑或報告內容。
+    // 篩選結果版本與案件內的報告索引，重新開案時從 project.load 還原。
+    // 報告只保留回應裡的中繼資料，絕對路徑與報告內容都不放在這裡。
     filterResultRef: null,
-    // 開案時用目前規則檢查已儲存情境的結果（project.load.filterScenarioCheck）；
-    // 只用來說明哪些情境無法套用、下一步怎麼做，不參與步驟判定。
+    // 開案時用目前規則檢查已儲存情境的結果，來自 project.load.filterScenarioCheck。
+    // 它只用來說明哪些情境無法套用、下一步怎麼做，判斷步驟狀態時不看它。
     filterScenarioCheck: null,
     reports: [],
     validationOutput: { reports: null, template: null },
-    // 進階條件篩選：populationScope 是尚未提交的母體選擇；已提交母體只讀
-    // filterResultRef.populationScope，兩者不得混成同一個狀態。AST 草稿恆為物件。
+    // 進階條件篩選：populationScope 是尚未提交的篩選範圍選擇，已提交的篩選範圍只從
+    // filterResultRef.populationScope 讀取，兩者不可以混成同一個狀態。AST 草稿一律是物件。
     filter: {
       populationScope: 'auditPeriod',
       draft: { name: '', rationale: '', groups: [] },
       preview: null,
       savedScenarios: []
     },
-    // 資料變動版本號：app.js 以此判斷是否需要重建中央面板。
+    // 畫面資料的版本號，app.js 依它判斷要不要重建中央面板。
     contentVersion: 0,
-    // 底層資料的世代：只在後端寫入成功、而且改變某個可預覽資料集時加一，例如匯入、配對提交，
+    // 底層資料的版本號：只在後端寫入成功、而且改變某個可預覽資料集時加一，例如匯入、配對提交，
     // 以及科目配對、授權清單與行事曆的匯入。contentVersion 在切模式、指派欄、編草稿這類畫面資料變動時都會加一，
     // 看不出資料是否真的變了；dataGeneration 只在資料真的寫入時加一，資料預覽面板依它決定要不要丟掉快取重新讀取，
     // 不必每個 action 都重讀大量資料。
@@ -115,8 +117,8 @@
     filterResultGeneration: 0
   };
 
-  // GL 投影政策草稿的初值：與後端 mapping.commit.gl 的預設一致（核准日未配、無過帳狀態政策、
-  // 人工 1／自動 0、未選任何攸關資料元素欄位）。
+  // GL 投影政策草稿的初始值，和後端 mapping.commit.gl 的預設相同：核准日未配對、沒有過帳狀態政策、
+  // 人工代碼 1 與自動代碼 0，也沒有選任何攸關資料元素欄位。
   function freshManualAutoPolicy() {
     return { manualValues: ['1'], automaticValues: ['0'] };
   }
@@ -131,7 +133,7 @@
     };
   }
 
-  // 人工／自動代碼是某一個來源欄的解讀方式，不得在取消配對或換欄後沿用到另一個欄位。
+  // 人工與自動代碼是用來解讀某一個來源欄的值，取消配對或換欄之後不可以沿用到另一個欄位。
   function resetManualAutoPolicyIfSourceChanged(previousSource) {
     var currentSource = state.mapping.gl.draft.isManual || null;
     if ((previousSource || null) !== currentSource) {
@@ -145,8 +147,8 @@
     }
   }
 
-  // 核心配對已佔用的 GL 來源欄。這是「哪些欄還能當攸關資料元素」的唯一規則來源，
-  // 畫面的候選清單與全選都只呼叫它。借方與貸方代碼是字面值，不是欄名，不算佔用。
+  // 核心配對已占用的 GL 來源欄。這是「哪些欄還能當攸關資料元素」的唯一規則來源，
+  // 畫面的候選清單與全選都只呼叫它。借方與貸方代碼存的是代碼本身而不是欄名，所以不算在內。
   function usedGlSourceColumns() {
     var used = Object.create(null);
     var draft = state.mapping.gl.draft;
@@ -166,7 +168,8 @@
     });
   }
 
-  // 往下填補只對有來源欄的欄位有意義：欄位的來源欄被拿掉時，勾選跟著消失；借方、貸方代碼是字面值，不會在清單裡。
+  // 往下填補只對有來源欄的欄位有意義，所以欄位的來源欄被拿掉時，它的勾選也跟著拿掉。
+  // 借方與貸方代碼是字面值，這份清單裡不會有它們。
   function removeUnmappedFillDownFields() {
     var draft = state.mapping.gl.draft;
     state.mapping.gl.options.fillDownFields = (state.mapping.gl.options.fillDownFields || []).filter(function (key) {
@@ -175,8 +178,8 @@
   }
 
   // 往下填補是對來源欄做的，依來源欄成組，畫面上和已勾欄位配同一個來源欄的欄位也顯示勾選。
-  // 改某個欄位的來源欄之前，先把清單補成畫面上看到的勾選，勾選才會跟著那個欄位走，不因為先勾哪一個欄位而不同。
-  // 借方、貸方代碼是字面值，不算來源欄。
+  // 改某個欄位的來源欄之前，先把清單補成畫面上看到的勾選，這樣勾選才會跟著那個欄位走，
+  // 結果也不會因為先勾哪一個欄位而不同。借方與貸方代碼是字面值，這裡把它們排除在來源欄之外。
   function expandFillDownFieldsByColumn() {
     var draft = state.mapping.gl.draft;
     var keys = (state.mapping.gl.options.fillDownFields || []).slice();
@@ -199,7 +202,8 @@
     }
   }
 
-  // 整份換掉配對草稿，並讓核准日、人工／自動與過帳狀態的設定跟著來源欄。只改狀態，由呼叫的一方 bump。
+  // 整份換掉配對草稿，並讓核准日、人工與自動代碼以及過帳狀態的設定跟著來源欄調整。
+  // 這個函式只改狀態，由呼叫端負責 bump。
   function applyMappingDraft(kind, draft) {
     var previousManualSource = kind === 'gl' ? state.mapping.gl.draft.isManual : null;
     var previousPostingSource = kind === 'gl' ? state.mapping.gl.draft.postingStatus : null;
@@ -221,9 +225,9 @@
     }
   }
 
-  // 來源資料換過之後，草稿只留新資料仍有的來源欄；拿掉的記在 droppedFields，配對畫面據此請使用者重新選。
-  // 借方與貸方代碼都是字面值，不受來源欄改變影響。人工/自動與過帳狀態的來源欄被拿掉時，
-  // 它們的代碼設定跟著清掉，和使用者自己取消那個欄位的結果一樣。
+  // 來源資料換過之後，草稿只留下新資料還有的來源欄，拿掉的欄位記在 droppedFields，配對畫面依它請使用者重新選。
+  // 借方與貸方代碼是字面值，來源欄改變不影響它們。人工與自動或過帳狀態的來源欄被拿掉時，
+  // 對應的代碼設定也一起清掉，結果和使用者自己取消那個欄位一樣。
   function reconcileDraftWithColumns(kind, columns) {
     var available = Object.create(null);
     (columns || []).forEach(function (column) { available[column] = true; });
@@ -253,7 +257,7 @@
 
   var listeners = [];
 
-  // 訊息流水號：供前端做增量渲染，辨識哪些訊息是新加入的。
+  // 訊息流水號。畫面只補上新訊息時，靠它分辨哪些訊息是新加入的。
   var messageSeq = 0;
 
   // 訊息的三個等級，和後端 log.append 的允許值一致（MessageLogHandlers.cs 的 AllowedLevels）。
@@ -262,21 +266,21 @@
   // 步驟失敗提示的流水號：同一句失敗再發生一次時，畫面仍當成新的提示（重新捲到看得見的位置）。
   var operationFailureSeq = 0;
 
-  // 篩選草稿版本號：草稿內容每變動一次就遞增。預覽請求送出前擷取當時版本，
-  // 回應抵達時比對版本；母體固定為 auditPeriod（filter-step 的預覽回呼守衛）。
-  // 單調遞增、跨 resetWorkflow 不歸零：歸零會讓舊案件還在途中的請求和新案件的請求撞到同一個版本號。
+  // 篩選草稿的版本號，草稿內容每變動一次就加一。filter-step 檢查預覽回應時用它：
+  // 送出預覽請求前先記下當時的版本，收到回應時再比對。篩選範圍固定是 auditPeriod。
+  // 這個數字只增不減，resetWorkflow 也不歸零，因為歸零會讓舊案件還在途中的請求和新案件的請求拿到同一個版本號。
   var filterDraftRev = 0;
 
-  // 通知慣例（整個前端唯一）：凡是會改變任何衍生畫面輸出的寫入，一律 bump()（contentVersion
-  // 進版、面板重建）；「只 notify()」僅保留給「唯一視覺反映就是使用者正在編輯的那個控制項本身」
-  // 的連續文字輸入（input 事件），且必須在 blur 邊界配一次延遲 bump 收斂，讓按鈕可用性、清單與
-  // 提示等衍生畫面在互動結束時對齊。select／radio／checkbox 是離散提交，永遠直接 bump。
-  // 重建後的輸入焦點與捲動由 app.js renderContent 依焦點識別屬性與 data-preserve-scroll 統一
-  // 還原，步驟模組不得各自發明保留機制。例外有兩處：filter-step 規則值編輯
-  // （patchFilterCondition＋softRefreshReadback／softExpirePreviewPane，連續輸入且重建成本高）；
-  // 欄位配對的借方代碼與攸關資料元素顯示名稱（setMappingLiteralQuiet、patchGlMappingOptionsQuiet）。
-  // 後者每次 input 就地更新表格上方的必填欄位那一行、提示與「確認配對」可用性，失焦時不重建：滑鼠按下確認鈕會先讓
-  // 輸入框失焦，若此時重建，按鈕會在按下與放開之間被換掉，第一次點擊就不會送出。
+  // 整個前端都照這個通知慣例：只要寫入會改變任何衍生畫面，就呼叫 bump()，讓 contentVersion 加一並重建面板。
+  // 只呼叫 notify() 的情況限於連續文字輸入（input 事件），而且畫面上唯一要跟著變的就是使用者正在編輯的那個控制項；
+  // 這時必須在 blur 時補一次延遲的 bump，讓按鈕可用性、清單與提示等衍生畫面在互動結束時跟上。
+  // select、radio 與 checkbox 每次變更都是一次完成的選擇，一律直接 bump。
+  // 重建後的輸入焦點與捲動位置由 app.js 的 renderContent 依焦點識別屬性與 data-preserve-scroll 統一還原，
+  // 步驟模組不可以各自另做保留機制。例外有兩處：filter-step 的規則值編輯用 patchFilterCondition
+  // 搭配 softRefreshReadback 與 softExpirePreviewPane，因為它是連續輸入，而且重建的成本高；
+  // 另一處是欄位配對的借方代碼與攸關資料元素顯示名稱（setMappingLiteralQuiet、patchGlMappingOptionsQuiet）。
+  // 這兩個輸入框每次 input 都就地更新表格上方的必填欄位那一行、提示與「確認配對」可用性，失焦時也不重建。
+  // 原因是滑鼠按下確認鈕會先讓輸入框失焦，如果這時重建，按鈕會在按下與放開之間被換掉，第一次點擊就送不出去。
   function notify() {
     for (var i = 0; i < listeners.length; i++) {
       listeners[i](state);
@@ -288,20 +292,20 @@
     notify();
   }
 
-  // 資料落地專用 bump：同時推進 dataGeneration（供資料預覽作廢快取）與 contentVersion（面板重建），
-  // 一次 notify。只由「後端寫入成功且改變可預覽資料集」的 setter 呼叫，見 dataGeneration 說明。
+  // 資料寫入後專用的 bump：dataGeneration 加一讓資料預覽丟掉快取，contentVersion 加一重建面板，只 notify 一次。
+  // 只有後端寫入成功、而且改變了可預覽資料集時，setter 才呼叫它，詳見 dataGeneration 的說明。
   function bumpData() {
     state.dataGeneration++;
     bump();
   }
 
-  // 第五步有沒有會被上游修改清掉的設定：已存情境，或已加入條件的草稿。上游畫面的提醒、清除後的訊息與
-  // 科目分類對話框都用這一個判斷；只有草稿時也要提醒。
+  // 判斷第五步有沒有會被上游修改清掉的設定，也就是已存情境，或已加入條件的草稿。上游畫面的提醒、
+  // 清除後的訊息與科目分類對話框都用這個判斷，只有草稿時也要提醒。
   function hasFilterWork(filter) {
     return !!filter && ((filter.savedScenarios || []).length > 0 || ((filter.draft && filter.draft.groups) || []).length > 0);
   }
 
-  // 後端回傳案件資料變更影響的畫面快取，前端依回應更新快取與報告狀態。
+  // 後端會回傳這次案件資料變更讓哪些畫面快取失效，這裡依回應清掉對應的快取與結果。
   function invalidateDerivedResults(options) {
     if (options && options.accountMapping) {
       state.importState.accountMapping = null;
@@ -317,7 +321,7 @@
     }
     if (clearPrescreen) { state.results.prescreen = null; }
     // 只有命中失效時清掉預覽；已存情境是否一起清除，由後端的 filterScenarios 決定。
-    // WorkingPaper 記錄 filterDataRevision，因此部分情境重算不必偽造全案已更新。
+    // WorkingPaper 會記錄 filterDataRevision，所以只重算部分情境時，不必假裝整個案件都更新過。
     if (clearFilter) {
       state.filter.preview = null;
       filterDraftRev++;
@@ -333,7 +337,7 @@
       state.filterResultRef = null;
       state.filterScenarioCheck = null;
       filterDraftRev++;
-      // 使用者要回第五步重做，訊息屬於「需要注意」這一級。
+      // 使用者必須回第五步重做，所以訊息用「需要注意」這一級。
       if (hadScenarios) { Store.addMessage('前面步驟的資料已更改，已存的篩選情境已清除，請重新設定。', 'warn'); }
     }
   }
@@ -361,7 +365,7 @@
       notify();
     },
 
-    // 操作失敗的步驟提示（見 state.operationFailure）。由 Ui.run 寫入；level 只有 error 與 warn。
+    // 寫入操作失敗的步驟提示，格式見 state.operationFailure。由 Ui.run 呼叫，level 只會是 error 或 warn。
     setOperationFailure: function (failure) {
       state.operationFailure = failure ? {
         id: ++operationFailureSeq,
@@ -389,8 +393,8 @@
       notify();
     },
 
-    // system.whoAmI 結果進 state（純 UI 顯示身分徽章與 picker 註記）。
-    // 比照 stepFlowCollapsed 等純 UI 狀態：只 notify，不 bump、不持久化、不進 resetWorkflow、不進任何後端 payload。
+    // 把 system.whoAmI 的結果寫入 state，只用來顯示右上角的身分徽章與 picker 上的註記。
+    // 比照 stepFlowCollapsed 這類只用於畫面的狀態：只呼叫 notify，不呼叫 bump、不儲存，resetWorkflow 不清除，也不送到後端。
     setCurrentUser: function (user) {
       state.currentUser = user || null;
       notify();
@@ -448,11 +452,11 @@
         correlationId: context.correlationId || null,
         devExportedPath: context.devExportedPath || null
       } : null;
-      // 純 picker 呈現狀態；renderPicker 的 memo key 直接納入此值，不需 bump workflow contentVersion。
+      // 這是只在 picker 畫面使用的狀態。renderPicker 的 memo key 直接包含這個值，所以不必 bump workflow 的 contentVersion。
       notify();
     },
 
-    // 案件清單「輸出支援日誌」完成後的檔案位置；比照 pickerFeedback 只 notify。
+    // 案件清單「輸出支援日誌」完成後的檔案位置；比照 pickerFeedback，只呼叫 notify。
     setPickerSupportLogPath: function (filePath) {
       state.pickerSupportLogPath = filePath || null;
       notify();
@@ -505,7 +509,7 @@
       if (invalidated.validation || invalidated.prescreen || invalidated.filter) { bumpData(); } else { bump(); }
     },
 
-    // 離開案件（回 picker / 建立新案件）時清空 workflow 狀態，
+    // 離開案件時（回到 picker 或建立新案件）清空 workflow 狀態，
     // 避免上一個案件的資料殘留在建立案件等步驟。
     resetWorkflow: function () {
       state.project = null;
@@ -539,9 +543,9 @@
     },
 
     setImportResult: function (kind, info) {
-      // 匯入（replace 或 append）會使後端 committed mapping 失效，前端狀態同步歸零；
-      // 原本已提交時標記失效原因（配對步驟顯示「來源資料已變更」橫幅）。草稿保留，
-      // 只拿掉新資料沒有的來源欄。
+      // 匯入（replace 或 append）會讓後端已提交的配對失效，前端也同步清掉 committed。
+      // 原本已經提交過時，記下失效原因，讓配對步驟顯示「來源資料已變更」橫幅。
+      // 草稿會保留，只拿掉新資料沒有的來源欄。
       state.mapping[kind].invalidatedByImport = !!state.mapping[kind].committed || state.mapping[kind].invalidatedByImport;
       state.mapping[kind].reimportDraftOrigin = state.importState[kind] ? 'current' : null;
       state.importState[kind] = info;
@@ -555,7 +559,7 @@
       } else {
         state.mapping[kind].droppedFields = [];
       }
-      bumpData(); // 匯入落地：PBC-GL、PBC-TB 預覽內容已變
+      bumpData(); // 匯入已寫入，PBC-GL、PBC-TB 的預覽內容改變了
     },
 
     // 模組區域狀態（如匯入精靈的待匯入清單）變動時觸發面板重建。
@@ -565,29 +569,29 @@
 
     setCalendarState: function (info) {
       state.importState.calendar = info;
-      bumpData(); // 假日／補班／非工作日：calendar 預覽內容已變
+      bumpData(); // 假日、補班與非工作日的設定改變，calendar 的預覽內容也跟著改變
     },
 
-    // 科目配對（無欄位配對步驟，匯入即投影；不影響 GL/TB 配對狀態）。
+    // 科目配對沒有欄位配對步驟，匯入後直接投影，也不影響 GL 與 TB 的配對狀態。
     setAccountMappingState: function (info) {
       state.importState.accountMapping = info;
-      bumpData(); // 科目配對匯入：accountMapping 預覽內容已變
+      bumpData(); // 科目配對已匯入，accountMapping 的預覽內容改變了
     },
 
-    // 授權編製人員清單（整份替換的設定檔，匯入即生效；不影響 GL/TB 配對狀態）。
+    // 授權編製人員清單是整份替換的設定檔，匯入後立即生效，也不影響 GL 與 TB 的配對狀態。
     setAuthorizedPreparerState: function (info) {
       state.importState.authorizedPreparer = info;
-      bumpData(); // 授權編製人員清單匯入：authorizedPreparer 預覽內容已變
+      bumpData(); // 授權編製人員清單已匯入，authorizedPreparer 的預覽內容改變了
     },
 
-    // GL 配對回傳的最新比對摘要；名單內容沒有改變，不清除相依計算結果。
+    // 套用 GL 配對回傳的最新比對摘要。名單內容沒有改變，所以依賴它的計算結果不必清除。
     refreshAuthorizedPreparerState: function (info) {
       state.importState.authorizedPreparer = info;
       bump();
     },
 
-    // 執行完成只清自己那一項過期旗標，對應後端 ResultStaleStateSql.ClearResultWithinAsync 與 ClearFilterWithinAsync。
-    // 執行結果的回應就是保存的結果摘要，不另帶 staleState；開案時由 setStaleState 套用後端讀回的旗標。
+    // 執行完成時只清掉自己那一項的過期旗標，對應後端的 ResultStaleStateSql.ClearResultWithinAsync 與 ClearFilterWithinAsync。
+    // 執行的回應本身就是保存下來的結果摘要，裡面沒有 staleState；開案時才由 setStaleState 套用後端讀回的旗標。
     setResult: function (kind, summary) {
       state.results[kind] = summary || null;
       if (summary) { state.staleState[kind === 'validate' ? 'validation' : kind] = false; }
@@ -637,11 +641,12 @@
               ? Object.assign({}, report, { catalogWarning: warning }) : report;
           }));
       }
-        // 報告已產生時，回應的 warnings 帶要提醒的事：有儲存格文字超過 Excel 上限而截斷，或寫不進操作紀錄；這時回報成功並提醒。
+        // 報告已經產生時，回應的 warnings 列出要提醒的事，也就是有儲存格文字超過 Excel 上限而被截斷，
+        // 或操作紀錄寫不進去。這種情況照樣回報成功，再逐條加上提醒。
         (data.warnings || []).forEach(function (text) { Store.addMessage(text, 'warn'); });
     },
 
-    // 一般報告同名覆蓋；工作底稿每次新增版本，只更新同一 reportId。
+    // 一般報告會同名覆蓋，所以清單裡同一種類只留最新的一份。工作底稿每次產生新版本，只取代 reportId 相同的那一筆。
     upsertReports: function (reports) {
       var incoming = (reports || []).filter(Boolean);
       if (incoming.length === 0) { return; }
@@ -674,8 +679,8 @@
       bump();
     },
 
-    // 規則值編輯（input/select）只 notify 不重建面板，避免輸入焦點被吃掉。
-    // 值編輯同樣改變命中集合：舊預覽即刻失效（清空），版本遞增讓在途的預覽回應作廢。
+    // 規則值的編輯（input 與 select）只呼叫 notify，不重建面板，以免輸入焦點跑掉。
+    // 改值同樣會改變命中結果，所以舊預覽立即清空，版本號也加一，讓還在途中的預覽回應作廢。
     patchFilterCondition: function (groupIndex, ruleIndex, patch) {
       var draft = state.filter.draft;
       if (!draft.groups[groupIndex] || !draft.groups[groupIndex].conditions[ruleIndex]) {
@@ -688,7 +693,7 @@
       notify();
     },
 
-    // 名稱／動機等 meta 編輯不影響命中集合：不清預覽、不動版本號。
+    // 編輯名稱與動機這類中繼資料不影響命中結果，所以不清空預覽，版本號也不變。
     patchFilterDraftMeta: function (patch) {
       Object.assign(state.filter.draft, patch);
       notify();
@@ -709,7 +714,7 @@
       bump();
     },
 
-    // 成功保存或移除後，一次更新清單、結果與編輯狀態，避免重繪看到不同版本。
+    // 成功保存或移除後，一次更新清單、結果與編輯狀態，避免重繪時看到彼此不一致的版本。
     applyFilterCommit: function (data, draftPatch, clearDraft) {
       state.filter.savedScenarios = data.scenarios || [];
       state.filterResultRef = state.filter.savedScenarios.length ? data.resultRef || null : null;
@@ -729,15 +734,15 @@
       bump();
     },
 
-    // 可作為攸關資料元素的 GL 來源欄：匯入欄位扣掉核心配對已佔用者。順序沿用匯入欄序。
+    // 可以當攸關資料元素的 GL 來源欄，也就是匯入的欄位扣掉核心配對已經占用的欄，順序照匯入時的欄序。
     availableGlRdeColumns: function () {
       var importInfo = state.importState.gl;
       var used = usedGlSourceColumns();
       return ((importInfo && importInfo.columns) || []).filter(function (column) { return !used[column]; });
     },
 
-    // GL 投影政策草稿（核准日三態、過帳狀態政策、人工／自動代碼、攸關資料元素欄位）。
-    // 只 patch 使用者編輯中的欄位；送出形狀與合法性由 mapping-step 組裝、後端判定。
+    // 修改 GL 投影政策草稿，包括核准日三態、過帳狀態政策、人工與自動代碼與攸關資料元素欄位。
+    // 這裡只 patch 使用者正在編輯的欄位；送出的格式由 mapping-step 組裝，內容是否有效由後端判定。
     patchGlMappingOptions: function (patch) {
       Object.assign(state.mapping.gl.options, patch);
       if (Object.prototype.hasOwnProperty.call(patch, 'approvalDateMode')
@@ -747,7 +752,7 @@
       bump();
     },
 
-    // 只改值不改結構時使用（輸入框連續輸入）：不重建面板以保住輸入焦點。
+    // 只改值、不改結構時使用，例如輸入框連續輸入；這時不重建面板，才能保住輸入焦點。
     patchGlMappingOptionsQuiet: function (patch) {
       Object.assign(state.mapping.gl.options, patch);
       notify();
@@ -758,7 +763,7 @@
       bump();
     },
 
-    // project.load.accountCategory 的鏡像；科目分類 mutation 只使 prescreen 與 filter 命中失效。
+    // 直接照抄 project.load.accountCategory。修改科目分類只會讓 prescreen 與 filter 的命中失效。
     setCategory: function (snapshot) {
       state.accountCategory = snapshot || null;
       bump();
@@ -766,10 +771,10 @@
 
     setCategoryAfterSave: function (snapshot) {
       state.accountCategory = snapshot || null;
-      bumpData(); // 科目分類改變：科目配對預覽的顯示分類已變
+      bumpData(); // 科目分類改變後，科目配對預覽顯示的分類也跟著改變
     },
 
-    // project.load.staleState 的直接鏡像（不由前端猜測）。
+    // 直接照抄 project.load.staleState，前端不自行推測。
     setStaleState: function (staleState) {
       state.staleState = {
         validation: !!(staleState && staleState.validation),
@@ -779,9 +784,9 @@
       bump();
     },
 
-    // 字面值欄（借方代碼）連續輸入專用：只寫草稿並 notify，不重建面板。呼叫端必須在同一次輸入
-    // 就地更新衍生畫面（mapping-step 的 refreshMappingDerived）。字面值不是來源欄名，不牽動核准日、
-    // 人工／自動代碼、過帳狀態政策或攸關資料元素欄位，所以不需要 setMappingDraft 的連動處理。
+    // 給字面值欄（借方代碼）連續輸入時使用：只寫入草稿並呼叫 notify，不重建面板。呼叫端必須在同一次輸入裡
+    // 就地更新衍生畫面，也就是 mapping-step 的 refreshMappingDerived。字面值不是來源欄名，不會影響核准日、
+    // 人工與自動代碼、過帳狀態政策或攸關資料元素欄位，所以不需要 setMappingDraft 那些連動處理。
     setMappingLiteralQuiet: function (kind, key, value) {
       if (value) {
         state.mapping[kind].draft[key] = value;
@@ -807,13 +812,13 @@
         removeCoreMappedRdeFields();
         removeUnmappedFillDownFields();
       }
-      // 草稿餵給必填標示、「確認配對」可用性與 GL 政策區的分支顯示，依通知慣例必須 bump；
-      // 重繪後的焦點與捲動由 renderContent 統一還原，不在此犧牲衍生畫面的即時性。
+      // 必填標示、「確認配對」可用性與 GL 政策區要顯示哪些選項都依草稿決定，依通知慣例必須 bump。
+      // 重繪後的焦點與捲動由 renderContent 統一還原，所以這裡不必為了保住焦點而延後更新衍生畫面。
       bump();
     },
 
-    // 對照表格用：把某來源欄指派給某 JET 欄位（空 fieldKey = 此欄不對應）。
-    // 維持一對一：先解除任何已指向此欄的欄位，再指派；設 draft[fieldKey] 會自動覆蓋該欄位舊指向。
+    // 給對照表格使用：把某個來源欄指派給某個 JET 欄位，fieldKey 空白表示這一欄不對應任何欄位。
+    // 為了維持一對一，先解除所有已指向這一欄的欄位再指派；設定 draft[fieldKey] 時會直接蓋掉那個欄位原本指向的來源欄。
     assignColumnToField: function (kind, column, fieldKey, literalKeys) {
       var skip = literalKeys || [];
       var draft = state.mapping[kind].draft;
@@ -832,7 +837,7 @@
         removeCoreMappedRdeFields();
         removeUnmappedFillDownFields();
       }
-      bump(); // 指派會牽動其他標頭的選取狀態，需重建面板
+      bump(); // 指派會影響其他標頭的選取狀態，所以要重建面板
     },
 
     replaceMappingDraft: function (kind, draft) {
@@ -856,17 +861,18 @@
       bump();
     },
 
-    // 第三步「由底稿匯入欄位」帶入的欄位配對草稿：後端已把檔案裡的配對與目前 import columns 驗證完畢，
-    // 找不到的來源欄已經拿掉，前端只做一次原子鏡像。既有 committed/invalidated 狀態刻意保留，草稿不冒充已生效配對。
+    // 第三步「由底稿匯入欄位」帶入的欄位配對草稿：後端已把檔案裡的配對和目前的 import columns 核對完畢，
+    // 找不到的來源欄已經拿掉，前端只要一次整份照抄。既有的 committed 與 invalidated 狀態刻意保留，
+    // 讓這份草稿不會被當成已生效的配對。
     // 沒有匯入 TB，或檔案裡沒有可帶入的 TB 配對時，bundle.tb 是 null，TB 的草稿照舊。
     // 這時上一份檔案留下的 TB 重選項目拿掉，托盤只列這一份檔案的結果；重新匯入 TB 留下的項目照舊。
-    // dropped：檔案裡選了、目前資料找不到的欄位，格式同 droppedFields（標 fromReport），托盤據此請使用者重新選擇。
+    // dropped 是檔案裡選了、但目前資料找不到的欄位，格式和 droppedFields 相同並標上 fromReport，托盤依它請使用者重新選擇。
     restoreMappingDrafts: function (bundle, dropped) {
       state.mapping.gl.draft = Object.assign({}, bundle.gl.mapping || {});
       state.mapping.gl.droppedFields = (dropped && dropped.gl) || [];
       state.mapping.gl.amountMode = bundle.gl.amountMode;
-      // v2 草稿另帶核准日三態、過帳狀態政策、人工／自動代碼與攸關資料元素定義。
-      // 後端回傳的草稿一律是 v2 形狀，因此這裡只做一次原子鏡像，不逐欄推導。
+      // v2 草稿另外帶有核准日三態、過帳狀態政策、人工與自動代碼與攸關資料元素定義。
+      // 後端回傳的草稿一定是 v2 格式，所以這裡整份照抄一次，不必逐欄推導。
       state.mapping.gl.options = {
         approvalDateMode: bundle.gl.approvalDateMode || 'unmapped',
         postingStatusPolicy: bundle.gl.postingStatusPolicy || null,
@@ -905,7 +911,7 @@
     },
 
     // 重開案件時，重新匯入後還沒重新確認的配對：把 project.load 帶回的上次確認配對當草稿，
-    // 只留新資料仍有的來源欄，並和同一次開啟中重新匯入時一樣標成「來源資料已變更」。它不是已生效的配對。
+    // 只留新資料仍有的來源欄，並和同一次開啟中重新匯入時一樣標成「來源資料已變更」。這份草稿還不是已生效的配對。
     // previous = { mapping, mode, options }；options 只有 GL 有。
     restorePreviousMapping: function (kind, previous, columns) {
       var mapping = state.mapping[kind];
@@ -924,14 +930,15 @@
       bump();
     },
 
-    // 失效旗標只由 setImportResult 與 restorePreviousMapping 立起；任何明確的提交狀態設定（含 resume 的 null）都解除。
+    // 失效旗標只由 setImportResult 與 restorePreviousMapping 設定；任何明確設定提交狀態的呼叫，
+    // 包括重新開案時設成 null，都會解除它。
     setMappingCommitted: function (kind, result) {
-      // 載入案件時，草稿與提交結果可能來自同一份 JSON；保存獨立快照，編輯不能改掉還原依據。
+      // 載入案件時，草稿與提交結果可能來自同一份 JSON，所以這裡另存一份獨立的快照，編輯草稿時才不會改到還原用的內容。
       state.mapping[kind].committed = result ? JSON.parse(JSON.stringify(result)) : null;
       state.mapping[kind].invalidatedByImport = false;
       state.mapping[kind].reimportDraftOrigin = null;
       state.mapping[kind].droppedFields = [];
-      bumpData(); // 配對提交（或載入還原）：GL 與 TB 預覽（gl、tb）內容已變
+      bumpData(); // 配對提交或載入還原後，GL 與 TB 預覽（gl、tb）的內容改變了
     },
 
     // 訊息分三級：error 是操作失敗，warn 是需要注意，info 是一般說明與完成紀錄。
@@ -945,7 +952,7 @@
         level: level,
         time: new Date().toLocaleTimeString('zh-Hant', { hour12: false })
       });
-      // 僅保留最近數則訊息，避免無上限累積（完整歷史持久化於案件資料庫 message_log）。
+      // 只保留最近 30 則訊息，避免無限累積；完整歷史存在案件資料庫的 message_log。
       state.messages = state.messages.slice(0, 30);
 
       if (!state.messagesPanelOpen) {
@@ -963,27 +970,27 @@
       notify();
     },
 
-    // 文件流當前步驟的展開／收合（純 UI；不重建資料，只 notify 讓 app.js 換排版）。
+    // 展開或收合文件流的目前步驟。這只影響畫面，不重建資料，只呼叫 notify 讓 app.js 切換排版。
     setStepFlowCollapsed: function (collapsed) {
       state.stepFlowCollapsed = !!collapsed;
       notify();
     },
 
-    // 右欄常駐資料預覽的展開／收合（純 UI；只 notify 讓 app.js 切 .data-preview--collapsed）。
+    // 展開或收合右欄的常駐資料預覽。這只影響畫面，只呼叫 notify 讓 app.js 切換 .data-preview--collapsed。
     setDataPreviewCollapsed: function (collapsed) {
       state.dataPreviewCollapsed = !!collapsed;
       notify();
     },
 
-    // 流程總覽 modal 的開／關（純 UI；只 notify 讓 app.js 切 .overview-modal 顯示並 render 內容）。
+    // 開啟或關閉流程總覽視窗。這只影響畫面，只呼叫 notify 讓 app.js 切換 .overview-modal 的顯示並繪製內容。
     setOverviewOpen: function (open) {
       state.overviewOpen = !!open;
       notify();
     },
 
-    // 以持久化歷史（log.recent，新→舊）取代目前訊息清單：project.load 後還原面板。
-    // fromLog 標記讓持久化訂閱者不回寫（避免重複落庫）。
-    // id 由舊到新遞增指派（增量渲染依賴「清單首位 id 最大」的不變量）。
+    // 用案件資料庫裡的歷史訊息（log.recent，由新到舊）取代目前的訊息清單，讓 project.load 之後還原訊息面板。
+    // fromLog 標記讓負責寫入資料庫的訂閱者跳過這些訊息，避免重複寫入。
+    // id 由舊到新依序指派，因為畫面只補上新訊息的做法，要求清單第一筆的 id 最大。
     seedMessages: function (entries) {
       var source = (entries || []).slice(0, 30);
       var mapped = new Array(source.length);
@@ -992,7 +999,7 @@
         mapped[i] = {
           id: ++messageSeq,
           text: source[i].text,
-          // 不認得的等級一律當一般說明，不把未知字串拼進 class。
+          // 不認得的等級一律當成一般說明，避免把未知的字串拼進 class。
           level: MESSAGE_LEVELS.indexOf(source[i].level) >= 0 ? source[i].level : 'info',
           time: new Date(source[i].occurredUtc).toLocaleTimeString('zh-Hant', { hour12: false }),
           fromLog: true

@@ -8,7 +8,7 @@ namespace JET.Tests.Domain;
 /// <summary>
 /// Windows 地區格式的日曆設成中華民國曆時，
 /// 沒有指定文化的 yyyy 會被當成民國年，閏年 2 月 29 日解析失敗，跨過 2 月底的日數也會算錯。
-/// oracle：手算西元年的季末視窗與閏年日期。每個測試在 zh-TW 加中華民國曆下執行，結束後還原。
+/// 預期結果以西元年的季末視窗與閏年日期手算，每個測試都在 zh-TW 搭配中華民國曆下執行，結束後再還原。
 /// </summary>
 public sealed class RocCalendarCultureTests
 {

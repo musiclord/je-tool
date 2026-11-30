@@ -5,9 +5,9 @@ using JET.Domain;
 namespace JET.Application;
 
 /// <summary>
-/// JSON payload 解析共用工具。缺必填欄位或格式不對時一律拋 invalid_payload。畫面只送已檢查過的值，
-/// 走到這些錯誤表示程式送錯資料：畫面只顯示非預期錯誤那一句，固定的檢查代號記進支援日誌，
-/// 不寫欄位名稱或收到的值；畫面不露出系統用詞。
+/// JSON payload 解析共用工具。缺必填欄位或格式不對時一律丟出 invalid_payload。畫面只送已檢查過的值，
+/// 所以走到這些錯誤表示程式送錯資料。這時畫面只顯示非預期錯誤那一句，固定的檢查代號記進支援日誌，
+/// 日誌不寫欄位名稱或收到的值，畫面也不顯示系統用詞。
 /// </summary>
 public static class PayloadReader
 {
@@ -77,7 +77,7 @@ public static class PayloadReader
         return value;
     }
 
-    /// <summary>讀取必填的物件，把它的字串屬性讀成名稱與值的對照，例如欄位配對。值不是字串、或是空白的屬性略過；值會去掉前後空白。</summary>
+    /// <summary>讀取必填的物件，把它的字串屬性讀成名稱與值的對照，例如欄位配對。值不是字串或是空白的屬性會略過，留下的值會去掉前後空白。</summary>
     public static Dictionary<string, string> GetStringMap(JsonElement payload, string name)
     {
         if (payload.ValueKind != JsonValueKind.Object

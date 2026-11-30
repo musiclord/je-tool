@@ -4,8 +4,8 @@ using Xunit;
 namespace JET.Tests.Application;
 
 /// <summary>
-/// ActionDispatcher 的診斷日誌（action 生命週期、correlation 一致、exception）。
-/// oracle:dispatch 已知 action,斷言 ring buffer 內的 action.start/end/error 結構化欄位。
+/// ActionDispatcher 的診斷日誌，包括 action 的生命週期、前後一致的 correlation 與例外紀錄。
+/// 測試派送已知的 action，再檢查 ring buffer 裡 action.start、action.end 與 action.error 的結構化欄位。
 /// </summary>
 public sealed class DispatcherDiagnosticsTests
 {
@@ -14,7 +14,7 @@ public sealed class DispatcherDiagnosticsTests
     {
         using var host = new HandlerTestHost(enableDevTools: true);
 
-        await host.DispatchAsync("system.ping"); // 不需 active project、不打 DB
+        await host.DispatchAsync("system.ping"); // 不需要作用中案件，也不查資料庫
 
         var entries = host.DiagnosticLog!.Snapshot();
         var start = entries.Single(e => e.EventName == "action.start");
@@ -32,7 +32,7 @@ public sealed class DispatcherDiagnosticsTests
     {
         using var host = new HandlerTestHost(enableDevTools: true);
 
-        // log.append 無 active project → JetActionException(no_active_project)
+        // 沒有開啟作用中案件時呼叫 log.append，應拋出 no_active_project 的 JetActionException。
         await Assert.ThrowsAsync<JetActionException>(
             () => host.DispatchAsync("log.append", """{ "text": "x" }"""));
 
@@ -50,7 +50,7 @@ public sealed class DispatcherDiagnosticsTests
         await host.DispatchAsync("project.create",
             """{ "projectCode":"C","clientName":"關聯案","operatorId":"smoke","periodStart":"2025-01-01","periodEnd":"2025-12-31" }""");
 
-        // 真檔匯入(sqlite 預設 provider)→ 觸發 LocalImportRepository 的 sql.executed,應帶 import dispatch 的 correlation_id
+        // 用實際的檔案匯入，在預設的 SQLite provider 上觸發 LocalImportRepository 的 sql.executed，這筆事件要帶著這次匯入的 correlation_id。
         var csvPath = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".csv");
         await File.WriteAllTextAsync(csvPath, "科目,金額\n1001,100\n");
         try
@@ -68,9 +68,9 @@ public sealed class DispatcherDiagnosticsTests
         var createStart = entries.First(e => e.EventName == "action.start" && e.Fields["action"]?.ToString() == "project.create");
 
         Assert.NotNull(importStart.CorrelationId);
-        // 跨層:repo 的 SQL 帶 import dispatch 的 correlation_id（BeginScope 經 AsyncLocal 自動傳入子層）
+        // 跨層追蹤：repository 執行的 SQL 帶著匯入派送的 correlation_id，因為 BeginScope 透過 AsyncLocal 自動傳到下層。
         Assert.Contains(entries, e => e.EventName == "sql.executed" && e.CorrelationId == importStart.CorrelationId);
-        // 不同 dispatch 不同 correlation_id
+        // 不同的 dispatch 有不同的 correlation_id
         Assert.NotEqual(createStart.CorrelationId, importStart.CorrelationId);
     }
 

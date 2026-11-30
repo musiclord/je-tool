@@ -29,7 +29,7 @@ CREATE TABLE IF NOT EXISTS import_batch_source (
     PRIMARY KEY (batch_id, source_no)
 );
 
--- 匯入檔的欄位定義（名稱、型態、長度），對應舊版 IDEA 的 TableDef，只在匯入資料時寫入。
+-- 匯入檔的欄位定義（名稱、型態、長度），內容照舊版的欄位定義，只在匯入資料時寫入。
 CREATE TABLE IF NOT EXISTS field_info (
     batch_id            TEXT NOT NULL,
     definition_scope    TEXT NOT NULL CHECK (definition_scope IN ('source','target')),
@@ -203,7 +203,7 @@ CREATE TABLE IF NOT EXISTS authorized_preparer (
     name TEXT NOT NULL PRIMARY KEY
 );
 
--- 前端「狀態與訊息」的保存處，由 log.append 寫入、log.recent 讀取；只是操作輔助紀錄，不是審計留痕。
+-- 前端「狀態與訊息」的保存處，由 log.append 寫入、log.recent 讀取。這些訊息只方便使用者回頭查看，案件的操作紀錄另存在 operation_log。
 CREATE TABLE IF NOT EXISTS message_log (
     message_id   INTEGER PRIMARY KEY AUTOINCREMENT,
     occurred_utc TEXT NOT NULL,
@@ -212,7 +212,7 @@ CREATE TABLE IF NOT EXISTS message_log (
 );
 
 -- 存入筆數與合計核對的控制總數，只有一列，每次把匯入資料寫進正式表時整列覆寫。
--- 記錄當時的來源列數、母體列數與借貸總額，供 validate.run 和正式表目前的數字比對。
+-- 記錄當時的來源列數、GL 列數與借貸總額，供 validate.run 和正式表目前的數字比對。
 CREATE TABLE IF NOT EXISTS gl_control_total (
     singleton                        INTEGER PRIMARY KEY CHECK (singleton = 1),
     pbc_row_count                    INTEGER NOT NULL,
@@ -320,7 +320,7 @@ INSERT INTO result_stale_state
 VALUES (1, 0, 0, 0)
 ON CONFLICT(singleton) DO NOTHING;
 
--- 案件的操作留痕只能新增：兩個觸發器擋下修改與刪除。
+-- 案件的操作紀錄只能新增：兩個觸發器擋下修改與刪除。
 CREATE TABLE IF NOT EXISTS operation_log (
     event_id       TEXT PRIMARY KEY,
     occurred_utc   TEXT NOT NULL,

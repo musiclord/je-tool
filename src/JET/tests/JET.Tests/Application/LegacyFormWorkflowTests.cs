@@ -16,9 +16,9 @@ public sealed class LegacyFormWorkflowTests
     public void VoucherDescriptionsDoNotImplyOneWitnessForBothSides()
     {
         var item = LegacyFormCatalogTests.ReadCatalog()["conditions"]!.AsArray().Single(item => item!["letter"]!.GetValue<string>() == "P")!;
-        // 凍結的目錄仍寫整張傳票條件的借貸範圍；這個寫法不讀回，
-        // 讀回文字不寫「借方至少一筆符合」。照下面送出情境時的同一個換法，把方向改成子條件裡的借貸別，
-        // 核對借方與貸方是兩個各自的整張傳票條件，不是同一筆分錄。
+        // 凍結的目錄仍把借貸範圍寫在整張傳票條件上。這種寫法不會讀回，讀回的文字也不寫「借方至少一筆符合」。
+        // 這裡照下面送出情境時的同一個換法，把方向改成子條件裡的借貸別，
+        // 核對借方與貸方是兩個各自獨立的整張傳票條件，不要求兩邊由同一筆分錄符合。
         var scenario = Scenario("P", ExplicitSides(item["conditions"]!.DeepClone().AsArray()));
         var text = JET.Application.FilterConditionRenderer.Render(JsonElement.Parse(scenario.ToJsonString()));
         Assert.Contains("同張傳票（", text);
@@ -27,7 +27,7 @@ public sealed class LegacyFormWorkflowTests
         Assert.DoesNotContain("同一分錄（（整張傳票", text);
     }
 
-    // 凍結目錄裡 P 與範例 3 的整張傳票條件帶借貸範圍；送出前把它換成子條件第一條的借貸別。
+    // 凍結目錄裡 P 與範例 3 的整張傳票條件帶有借貸範圍，送出前把它換成子條件第一條的借貸別。
     private static JsonArray ExplicitSides(JsonArray rules)
     {
         foreach (var child in rules[0]!["conditions"]!.AsArray())
@@ -47,7 +47,7 @@ public sealed class LegacyFormWorkflowTests
         ["A"] = "V01:1,2,3;V02:1,2;V03:1,2;V05:1,2;V06:1,2;V07:1,2;V08:1;V11:1,2",
         ["B"] = "V01:1,2,3;V04:1,2;V05:1,2;V08:1;V10:1,2",
         // 照舊版 R3：未預期借貸組合要求同傳票至少有一筆金額大於 0 的分錄。
-        // V08 只有一筆收入貸方，沒有正金額分錄，不命中。
+        // V08 只有一筆收入貸方，沒有正金額的分錄，所以不命中。
         ["C"] = "V03:2", ["D"] = "V01:1,2;V03:1,2;V05:1,2;V07:1,2;V08:1",
         ["E"] = "V01:1,2,3;V03:1,2;V05:1,2;V06:1,2;V07:1,2;V09:1;V10:1,2",
         ["F"] = "V03:1,2;V09:1", ["G"] = "V01:1,2,3;V02:1,2;V04:1,2;V05:1,2",
@@ -80,13 +80,13 @@ public sealed class LegacyFormWorkflowTests
     { var pieces = part.Split(':'); return pieces[1].Split(',').Select(line => pieces[0] + "|" + line); }).Order().ToArray();
 
     // 自訂篩選條件的選單有四項用別種規則，預期值由上面的手寫固定答案以集合運算取得。
-    // 摘要含特定字詞（預設字詞）等於 B；金額尾數連續多個 0 帶入這個案件算出的 5 個 0 時等於 D。
+    // 摘要含特定字詞（預設字詞）等於 B，金額尾數連續多個 0 帶入這個案件算出的 5 個 0 時等於 D。
     // D 的 0 的個數照舊版由 GL 算出：查核期間內 21 列，借方合計 400,001 + 100 + 300,000 + 99,999.55 + 1,000,000 + 10
-    // + 600,000 + 5 + 20 = 2,400,135.55，平均 114,292 是 6 位數，所以是 5 個 0；V01、V03、V05、V07 各 2 列與 V08 的 700,000 符合。
+    // + 600,000 + 5 + 20 = 2,400,135.55，平均 114,292 是 6 位數，所以是 5 個 0。V01、V03、V05、V07 各 2 列與 V08 的 700,000 符合。
     // 子條件組寫法（D_fieldValueEndsWithDigits）寫 000000，答案是 V05 的 2 列。
-    // 總帳日期在非營業日等於「(G 或 H) 且不是補班日」：I 是「不是補班日且不在每月 1 到 5 日」，R 是 10 月 1 到 5 日；
+    // 總帳日期在非營業日等於「(G 或 H) 且不是補班日」：I 是「不是補班日且不在每月 1 到 5 日」，R 是 10 月 1 到 5 日。
     // 這份合成資料在每月 1 到 5 日的週末或假日只有 10 月 2 日，且不是補班日，所以 I 與 R 的聯集在 G 或 H 之內就等於「不是補班日」。
-    // 傳票核准日在非營業日等於「(J 或 K) 且不是補班日」：L 是「不是補班日且不在每月 1 到 5 日」；
+    // 傳票核准日在非營業日等於「(J 或 K) 且不是補班日」：L 是「不是補班日且不在每月 1 到 5 日」。
     // 落在 J 或 K 的核准日沒有一天在每月 1 到 5 日，所以 J 或 K 與 L 的交集就等於「不是補班日」。
     private static readonly Dictionary<string, string[]> Derived = new()
     {
@@ -105,7 +105,7 @@ public sealed class LegacyFormWorkflowTests
     private static string[] ExpectedKeys(string key) => Derived.TryGetValue(key, out var keys) ? keys : Keys(Expected[key]);
 
     // 畫面的分錄筆數要和條件篩選報告同一個口徑。只用一條「未預期借貸組合」的 C，展開傳票時整張傳票的
-    // 每一列都標為符合，和報告摘要及底稿 Step 4-1 相同；直接命中的列（count 與 filterHitsPage）仍是 Expected["C"]。
+    // 每一列都標為符合，和報告摘要及底稿 Step 4-1 相同。直接命中的列（count 與 filterHitsPage）仍是 Expected["C"]。
     // V03 的第 1 列也標為符合。
     // V08 沒有正金額分錄，照舊版 R3 不命中。
     private static readonly Dictionary<string, string> WholeVoucherExpected = new() { ["C"] = "V03:1,2" };
@@ -208,12 +208,12 @@ public sealed class LegacyFormWorkflowTests
             {"type":"fieldValue","field":"amount","operator":"endsWithDigits","value":"000000","amountBasis":"absolute"},
             {"type":"fieldValue","field":"amount","operator":"greaterThanOrEqual","value":"1","amountBasis":"absolute"}]}]
             """)!.AsArray());
-        // 「金額尾數連續多個 0」是一條條件，比較方式是尾數連續幾個 0；選單加入的是這一條，同樣對照 D 的固定答案。
+        // 「金額尾數連續多個 0」是一條條件，比較方式是尾數連續幾個 0。選單加入的是這一條，同樣對照 D 的固定答案。
         // 上面的 D_fieldValueEndsWithDigits 是子條件組寫法，已儲存的情境可能用這種寫法，這裡一併核對。
         // 加入時預設這個案件算出的個數，這裡寫 5。
         Add("D_zeroRun", JsonNode.Parse("""[{"type":"fieldValue","field":"amount","operator":"endsWithZeros","value":"5","amountBasis":"absolute"}]""")!.AsArray());
         Add("F_fieldBlank", JsonNode.Parse("""[{"type":"fieldValue","field":"description","operator":"isBlank"}]""")!.AsArray());
-        // 借貸方向改成明示子條件，沿用原本手寫的固定答案；不修改歷史目錄。
+        // 借貸方向改成明確寫在子條件裡，沿用原本手寫的固定答案，歷史目錄則不修改。
         foreach (var key in new[] { "P", "example3" })
         {
             var rules = Rules(key);

@@ -57,7 +57,7 @@ public sealed class ScenarioTagMaskTests
     [Fact]
     public void DecodePositions_IgnoresBitsAboveTheLimit()
     {
-        // 第 11 位以上不是合法情境位置；遮罩多出來的位元不產生位置。
+        // 第 11 位以上不是合法的情境位置，遮罩裡多出來的位元解碼時會略過。
         Assert.Equal(new[] { 1 }, ScenarioTagMask.DecodePositions(1L | (1L << 10) | (1L << 40)));
     }
 }

@@ -73,7 +73,7 @@ public sealed partial class TerminologyUnificationFrontendTests
         // 讀回用全系統統一的資料名稱。
         Assert.Equal("GL 中「會計科目編號」傳票張數（同號只算一張） 介於 1～2（含端點）",
             RenderAtom("""{"join":"AND","type":"entityFrequency","field":"accountNumber","countUnit":"vouchers","countOperator":"between","countFrom":"1","countTo":"2"}"""));
-        // 計算單位不在允許值只會是內容損毀，後端不顯示這句，改記原因代號；
+        // 計算單位不在允許值內只會是內容損毀，後端不顯示這句，而是記下原因代號。
         // 畫面上的說法以上面前端的選項為準。
         Assert.Contains("FilterScenarioCorruption.Add(errors, label, \"entity_frequency_unit_invalid\")",
             ReadSource("Domain", "Rules", "EntityFrequencyConditions.cs"), StringComparison.Ordinal);
@@ -235,7 +235,7 @@ public sealed partial class TerminologyUnificationFrontendTests
         Assert.Contains("\"貸方為收入但借方非一般對方科目\"",
             StripComments(ReadSource("Application", "Support", "FilterConditionRenderer.cs"), js: false), StringComparison.Ordinal);
 
-        // 刻意保留：資料表說明裡的「已保存審計資料」意思是留存，不是畫面上的儲存動作，也不回給畫面。
+        // 資料表說明裡的「已保存審計資料」刻意保留：這裡的「保存」指資料留存，和畫面上的儲存動作無關，這句也不會回給畫面。
         var allowed = new HashSet<string>(StringComparer.Ordinal)
         {
             Path.Combine("AuditCore", "JetSchemaCatalog.cs") + "：已保存"

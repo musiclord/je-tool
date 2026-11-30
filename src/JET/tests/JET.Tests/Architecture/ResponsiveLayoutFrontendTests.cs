@@ -94,7 +94,7 @@ public sealed class ResponsiveLayoutFrontendTests
         }
         // 條件總覽三個分頁的清單列：名稱那一欄可以縮窄，鍵靠右。
         AssertDeclaration(css, ".filter-check", "grid-template-columns", @"minmax\(\s*0\s*,\s*1fr\)\s+auto");
-        // 欄位條件分頁的欄位名稱在窄欄裡換行，不撐寬清單。
+        // 欄位條件分頁的欄位名稱在窄欄裡換行，不會把清單撐寬。
         AssertDeclaration(css, ".filter-field__name", "overflow-wrap", @"anywhere");
         AssertDeclaration(css, ".rule-field__hint", "max-width", @"100%");
         AssertDeclaration(css, ".rule-field__hint", "white-space", @"normal");
@@ -183,9 +183,9 @@ public sealed class ResponsiveLayoutFrontendTests
     }
 
     /// <summary>
-    /// 視窗放大縮小時，這些對齊線都不移動：寬視窗時中欄右側不空出一塊；單列標題列的案件摘要不比標誌與操作組高；
-    /// 窄視窗時步驟列的箭頭不掉到下一行；案件摘要換行後下一行不縮排；驗證清單沒有「檢視」時，狀態標籤貼齊右緣；
-    /// 長狀態文字不把「檢視」推出卡片。這裡檢查做到這些的版面寫法。
+    /// 視窗放大縮小時，下面這些對齊線都不移動。寬視窗時中欄右側不會空出一塊，單列標題列的案件摘要不比標誌與操作組高。
+    /// 窄視窗時步驟列的箭頭不會掉到下一行，案件摘要換行後下一行不縮排。驗證清單沒有「檢視」時，狀態標籤貼齊右緣，
+    /// 長的狀態文字也不會把「檢視」推出卡片。這裡檢查做到這些的版面寫法。
     /// </summary>
     [Fact]
     public void AlignmentLines_StayPutAcrossWindowWidths()
@@ -227,7 +227,7 @@ public sealed class ResponsiveLayoutFrontendTests
     /// 同一份清單裡有的列整列可點、有的列沒有明細時，名稱與數字仍要上下對齊。
     /// 「用 Excel 配對」的清單和第四步規則清單一樣用固定箭頭欄，沒有箭頭的列名稱才不會比其他列早開始。
     /// 傳票表的分錄和傳票共用「符合情形」欄，固定寬度會撐開整張表，金額要橫向捲動才看得到。
-    /// 每一列只佔一行：符合第幾組第幾條接在名稱後面，不是另一個段落。
+    /// 每一列只佔一行，符合第幾組第幾條直接接在名稱後面，不另起一段。
     /// 這裡斷言符合情形只佔一行，欄寬的下限由表頭決定，見下一個測試。
     /// </summary>
     [Fact]

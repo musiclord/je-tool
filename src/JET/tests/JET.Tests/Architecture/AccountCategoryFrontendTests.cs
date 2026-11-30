@@ -5,9 +5,9 @@ using Xunit;
 namespace JET.Tests.Architecture;
 
 /// <summary>
-/// 科目分類編輯器的前端守衛。身分、semantic role 與分類能否刪除的最終決定都在後端；
-/// 本組只鎖內建分類與 role 封閉選單的鏡像。內建保護、revision 樂觀鎖與儲存後的失效範圍
-/// 由前端測試核對；後端失效政策由 <c>Domain/AuditDependencyPolicyTests</c> 核對。
+/// 科目分類編輯器的前端鏡像檢查。身分、semantic role 與分類能否刪除，最後都由後端決定，
+/// 這組測試只核對內建分類與 role 封閉選單的鏡像。內建分類的保護、revision 樂觀鎖與儲存後的失效範圍
+/// 由前端測試核對，後端的失效政策由 <c>Domain/AuditDependencyPolicyTests</c> 核對。
 /// </summary>
 public sealed class AccountCategoryFrontendTests
 {

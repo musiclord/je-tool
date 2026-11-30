@@ -8,9 +8,9 @@ namespace JET.Tests.Application;
 
 public sealed class MappingRestoreDraftHandlerTests
 {
-    // 報告裡選的來源欄在目前資料找不到時，對得上的照樣帶入，找不到的列出來請使用者重選，不整份拒絕。
-    // 這裡斷言 TB 只少了找不到的那一欄、unmatchedFields 寫出它，
-    // 還原是唯讀，不改動已確認的配對與標準資料。
+    // 報告裡選的來源欄有些在目前資料找不到時，整份配對不會因此被拒絕。對得上的照樣帶入，找不到的列出來請使用者重選。
+    // 這裡斷言 TB 只少了找不到的那一欄，unmatchedFields 也寫出它。
+    // 還原只讀取資料，不會改動已確認的配對與標準資料。
     [Fact]
     public async Task RestoreDraft_OneDatasetColumnMissing_KeepsTheMatchedFieldsListsTheMissingOneWithoutMutation()
     {
@@ -171,8 +171,8 @@ public sealed class MappingRestoreDraftHandlerTests
     }
 
     // 讀不到檔案時不寫「可能」這類推測的原因，只寫使用者接下來能做什麼。
-    // 舊版的底稿也能選，所以訊息用詞是「檔案」，不限定 JET 匯出；
-    // 訊息不寫「沒有被其他程式開啟」，因為開著的檔也讀得到。
+    // 舊版的底稿也能選，所以訊息用「檔案」這個詞，不限定是 JET 匯出的檔案。
+    // 訊息也不寫「沒有被其他程式開啟」，因為開著的檔案也讀得到。
     [Fact]
     public async Task RestoreDraft_UnreadableReport_SaysWhatToCheckWithoutGuessing()
     {
@@ -220,7 +220,7 @@ public sealed class MappingRestoreDraftHandlerTests
         }
     }
 
-    // 沒有匯入 TB 時只帶入 GL，tb 回 null；報告裡的 TB 配對不檢查。
+    // 沒有匯入 TB 時只帶入 GL，tb 回 null，報告裡的 TB 配對也不檢查。
     [Fact]
     public async Task RestoreDraft_WithoutTbImport_ReturnsOnlyTheGlDraft()
     {
@@ -259,7 +259,7 @@ public sealed class MappingRestoreDraftHandlerTests
     }
 
     // JET 匯出的六種檔案都能帶入配對。科目配對工作檔與預篩選報告沒有「自動化工具-檔案欄位資訊」的配對，
-    // 只有六份正式報表共用的隱藏工作表 JET_Metadata；從它帶回的配對要和案件確認的配對相同。
+    // 只有六份正式報表共用的隱藏工作表 JET_Metadata，從它帶回的配對要和案件確認的配對相同。
     [Fact]
     public async Task RestoreDraft_FromReportsWithOnlyTheSharedHiddenMetadata_ReturnsTheCommittedMapping()
     {
@@ -303,7 +303,7 @@ public sealed class MappingRestoreDraftHandlerTests
         }
     }
 
-    // 報表匯出時 TB 還沒確認配對，JET_Metadata 的 tb 是 null：目前案件有匯入 TB 也只帶入 GL，tb 回 null。
+    // 報表匯出時 TB 還沒確認配對，所以 JET_Metadata 的 tb 是 null。這時即使目前案件有匯入 TB，也只帶入 GL，tb 回 null。
     [Fact]
     public async Task RestoreDraft_ReportExportedWithoutTbMapping_ReturnsOnlyTheGlDraftEvenWithTbImported()
     {
@@ -327,7 +327,6 @@ public sealed class MappingRestoreDraftHandlerTests
         }
     }
 
-    /// <summary>只有一張空白工作表，再用正式報表的寫法加上 JET_Metadata。</summary>
     [Fact]
     public async Task FieldInfoSheetWithoutVersionText_StillCarriesTheCommittedMapping()
     {
@@ -375,8 +374,8 @@ public sealed class MappingRestoreDraftHandlerTests
         }
     }
 
-    // 舊版的底稿沒有隱藏配對紀錄，從看得見的對照表推得草稿。
-    // 欄名正規化後唯一對得上的換成目前的欄名；改了名的來源欄與 TB 兩欄相減列出請使用者重選；草稿按確認配對就能儲存。
+    // 舊版的底稿沒有隱藏配對紀錄，所以從看得見的對照表推出草稿。欄名正規化後只對得上一個的，換成目前的欄名。
+    // 改了名的來源欄，以及 TB 由兩欄相減的金額，都列出來請使用者重選。這份草稿按確認配對就能儲存。
     [Fact]
     public async Task RestoreDraft_LegacyWorkingPaperWithoutHiddenRecords_InfersTheDraftAndListsFieldsToReselect()
     {
@@ -486,8 +485,8 @@ public sealed class MappingRestoreDraftHandlerTests
         }
     }
 
-    // GL 的對照表推不出任何欄位時，回錯誤而不是回一份空的 GL 草稿蓋掉使用者已選的欄位；
-    // TB 段有配對、也已匯入 TB 時一樣，因為 GL 草稿會整份換掉；只有讀不懂的列時也一樣。
+    // GL 的對照表推不出任何欄位時要回錯誤，否則一份空的 GL 草稿會蓋掉使用者已選的欄位。
+    // TB 段有配對而且已匯入 TB 時也一樣，因為 GL 草稿會整份換掉。對照表只有讀不懂的列時同樣回錯誤。
     [Fact]
     public async Task RestoreDraft_GlTableWithoutAnyMappedRow_RejectsInsteadOfReturningAnEmptyGlDraft()
     {
@@ -655,8 +654,8 @@ public sealed class MappingRestoreDraftHandlerTests
         }
     }
 
-    // 隱藏紀錄是金額加借貸別，卻兩側代碼都沒有：整份不帶入，訊息寫沒有借貸代碼與和其他拒絕相同的下一步，
-    // 不寫成「缺少必要欄位：GL 借方代碼、GL 貸方代碼」。
+    // 隱藏紀錄是金額加借貸別，兩側代碼卻都沒有時，整份不帶入。訊息直接說沒有借貸代碼，
+    // 不寫成「缺少必要欄位：GL 借方代碼、GL 貸方代碼」，下一步和其他拒絕的情形相同。
     [Fact]
     public async Task RestoreDraft_RecordedSideAmountWithoutAnyCode_SaysTheCodesAreMissing()
     {
@@ -703,7 +702,7 @@ public sealed class MappingRestoreDraftHandlerTests
         }));
     }
 
-    /// <summary>目前匯入的 GL：「ACCT_NAME」和舊底稿寫的「Acct Name」只差大小寫與符號；核准人員欄改名成「Approver」。</summary>
+    /// <summary>目前匯入的 GL：「ACCT_NAME」和舊底稿寫的「Acct Name」只差大小寫與符號，核准人員欄則改名成「Approver」。</summary>
     private static string LegacyCaseGlWorkbook() => new InlineGlWorkbookBuilder()
         .WithColumns("Doc No", "Post Date", "Acct", "ACCT_NAME", "Memo", "Approver", "Region", "Amount")
         .AddRow("JV-1", "2025-03-01", "1101", "現金", "合成", "甲", "北區", "100")
@@ -759,6 +758,7 @@ public sealed class MappingRestoreDraftHandlerTests
                 item.GetProperty("sourceColumn").GetString()!))
             .ToArray();
 
+    /// <summary>建立只有一張空白工作表的活頁簿，再用正式報表的寫法加上 JET_Metadata。</summary>
     private static string SharedMetadataWorkbook(ReportWorkbookMetadata metadata)
     {
         var path = TestWorkbookBuilder.WriteWorkbook(sheet => sheet.Name = "合成報表");

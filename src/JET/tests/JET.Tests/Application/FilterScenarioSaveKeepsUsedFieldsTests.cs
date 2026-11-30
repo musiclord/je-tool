@@ -5,14 +5,14 @@ using Xunit;
 namespace JET.Tests.Application;
 
 /// <summary>
-/// 後端儲存條件時只保留用得到的欄位，這裡核對資料庫的部分（另見 <see cref="FilterConditionWireFieldsTests"/>）：
-/// 畫面照 newFilterCondition 送出帶著用不到屬性的條件，儲存後資料庫只留各類型用得到的屬性；
+/// 後端儲存條件時只保留用得到的欄位，這裡核對資料庫的部分（另見 <see cref="FilterConditionWireFieldsTests"/>）。
+/// 畫面照 newFilterCondition 送出帶著用不到屬性的條件，儲存後資料庫只留下各類型用得到的屬性。
 /// 完整版與整理後的條件預覽到完全相同的分錄，存下的命中也是同一批。
 /// 合成案件只有一張傳票兩列（ReportRevisionStateTests.PrepareAsync）：摘要都是 synthetic、金額都是 10。
 /// </summary>
 public sealed class FilterScenarioSaveKeepsUsedFieldsTests
 {
-    // 借貸科目組合條件帶上的用不到屬性；欄位值條件用得到的值與比較方式另外寫在那兩條，不放進這裡。
+    // 借貸科目組合條件多帶的、用不到的屬性。欄位值條件用得到的值與比較方式已另外寫在那兩條條件裡，所以不放進這裡。
     private const string Unused =
         "\"prescreenKey\":\"suspiciousKeywords\",\"values\":[],\"normalization\":\"preserve\",\"drCr\":\"debit\",\"isManual\":\"true\","
         + "\"fieldId\":\"\",\"operator\":\"\",\"amountBasis\":\"absolute\",\"value\":\"\",\"windowDays\":\"\"";

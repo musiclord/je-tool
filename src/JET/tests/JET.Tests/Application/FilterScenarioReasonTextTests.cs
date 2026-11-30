@@ -10,8 +10,8 @@ namespace JET.Tests.Application;
 
 /// <summary>
 /// 第五步情境無法執行時的原因句。
-/// 損毀的條件開案時只寫一次「條件內容無法讀取」、儲存時標在那一條條件、原句與英文代碼只進支援日誌；
-/// 條件用到的欄位已不存在時寫「此條件使用的欄位已不存在」；科目分類寫第四步分類設定裡目前的名稱。
+/// 損毀的條件在開案時只寫一次「條件內容無法讀取」，儲存時標在那一條條件上，原句與英文代碼只寫進支援日誌。
+/// 條件用到的欄位已不存在時寫「此條件使用的欄位已不存在」。科目分類寫第四步分類設定裡目前的名稱。
 /// 預期句子一律寫死，不由被測程式算出。所有資料都是合成值。
 /// </summary>
 public sealed class FilterScenarioReasonTextTests
@@ -70,7 +70,7 @@ public sealed class FilterScenarioReasonTextTests
         using var host = new HandlerTestHost();
         var context = await DemoProjectPipeline.SetupAsync(host, databaseProvider: provider);
         await LoadAsync(host, context.ProjectId);
-        // validator：借貸限定的值不在允許值內；parser：欄位值條件的 values 不是陣列。兩者都只有程式送錯或存檔損毀才會出現。
+        // validator 那一例是借貸限定的值不在允許值內，parser 那一例是欄位值條件的 values 不是陣列。兩種情形都只有程式送錯或存檔損毀時才會出現。
         var corrupt = where == "validator"
             ? """{"join":"AND","type":"drCrOnly","drCr":"synthsideways"}"""
             : """{"join":"AND","type":"fieldValue","field":"description","operator":"in","values":"synth-not-an-array"}""";
@@ -190,7 +190,7 @@ public sealed class FilterScenarioReasonTextTests
             FilterScenarioRuleMessages.CannotRecalculate(2, ["第 1 組第 1 條：「客戶名稱」尚未選擇來源欄", "條件內容無法讀取"]));
     }
 
-    // ── 佈置 ────────────────────────────────────────────────────────────────────
+    // ── 準備資料 ────────────────────────────────────────────────────────────────────
 
     private static Task<JsonElement> LoadAsync(HandlerTestHost host, string projectId) =>
         host.DispatchAsync("project.load", JsonSerializer.Serialize(new { projectId }));

@@ -7,7 +7,7 @@ using Xunit;
 namespace JET.Tests.Application;
 
 /// <summary>
-/// 資料庫條件式的文字：由實際送進資料庫的條件轉出，參數換成值，直接來自 GL 檔的欄位寫成 GL 檔的欄名，
+/// 資料庫條件式的文字由實際送進資料庫的條件轉出，參數換成值，直接來自 GL 檔的欄位寫成 GL 檔的欄名，
 /// JET 算出來的欄位與用到的資料表在下方說明。欄名與值都是合成的。
 /// </summary>
 public sealed class FilterConditionSqlRendererTests
@@ -61,7 +61,7 @@ public sealed class FilterConditionSqlRendererTests
         });
 
         // 多個關鍵字用 OR 連接後整個加括號，所以「不包含」的 NOT 後面有兩層括號。
-        // 空白怎麼處理自成一行：這裡是不列入。
+        // 空白怎麼處理另外寫成一行，這裡是不列入。
         Assert.Contains("\n          WHEN (([摘要] IS NULL OR TRIM([摘要]) = '')) THEN 0\n", text, StringComparison.Ordinal);
         Assert.Contains("\n          WHEN (NOT ((instr(UPPER(COALESCE([摘要], '')), '合成字') > 0))) THEN 1\n          ELSE 0 END = 1", text, StringComparison.Ordinal);
     }
@@ -144,8 +144,8 @@ public sealed class FilterConditionSqlRendererTests
     [Fact]
     public void JoinedConditions_BreakOntoIndentedLinesWithoutChangingAnythingElse()
     {
-        // 多個條件用 AND、OR 連接時各占一行，縮排跟著括號深度；CASE 裡每個 WHEN 與 ELSE 各占一行，
-        // 裡面的 OR、BETWEEN 的 AND 與值的內容不換行。
+        // 多個條件用 AND、OR 連接時各占一行，縮排跟著括號深度。CASE 裡每個 WHEN 與 ELSE 也各占一行，
+        // 但裡面的 OR、BETWEEN 的 AND 與值的內容不換行。
         var condition = new FilterConditionSql(
             "FROM gl g\nWHERE g.is_excluded = 0\n  AND (((CASE WHEN (g.is_manual = 1 OR g.is_manual = 0) THEN 1 ELSE 0 END = 1)"
             + " AND (g.entry_id BETWEEN @p0 AND @p1)) OR (g.dr_cr = @p2))",

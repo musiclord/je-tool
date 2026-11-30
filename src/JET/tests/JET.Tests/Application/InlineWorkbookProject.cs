@@ -5,9 +5,9 @@ using JET.Tests.Infrastructure;
 namespace JET.Tests.Application;
 
 /// <summary>
-/// 測試內自含的小型 GL 工作簿 → 正式 file-based 管線（create → import → flag 模式 commit）。
-/// 欄名→mapping key 為固定慣例（與 DemoDataFactory 同名詞彙）；
-/// 「借方旗標」存在時明示借方為 "1"、貸方為 "0"。測試逐列宣告資料，無 mystery guest。
+/// 測試內自含的小型 GL 工作簿，走正式的檔案匯入流程：先 create、再 import，最後以 flag 模式 commit。
+/// 欄名對應 mapping key 的方式是固定的，用詞和 DemoDataFactory 相同。
+/// 有「借方旗標」欄時，明確指定借方為 "1"、貸方為 "0"。資料由測試逐列宣告，不依賴測試裡看不到的外部資料。
 /// </summary>
 internal sealed class InlineGlWorkbookBuilder
 {
@@ -295,9 +295,9 @@ internal sealed class InlineGlWorkbookBuilder
 }
 
 /// <summary>
-/// 測試內自含的小型 TB 工作簿（科目代號／科目名稱／變動金額），以 direct 變動模式 commit。
-/// 與 GL 並行宣告，供完整性測試（存入筆數與合計核對、Not-in-TB）造對齊或刻意不齊的小母體。
-/// 欄名固定:科目代號→accountNumber、科目名稱→accountName、變動金額→amount（單一帶號變動欄）。
+/// 測試內自含的小型 TB 工作簿，欄位是科目代號、科目名稱與變動金額，以 direct 變動模式 commit。
+/// 和 GL 一起宣告，讓完整性測試（存入筆數與合計核對、Not-in-TB）造出對得上或刻意對不上的小型資料。
+/// 欄名固定：科目代號對應 accountNumber，科目名稱對應 accountName，變動金額對應 amount。變動金額只有一欄，用正負號表示方向。
 /// </summary>
 internal sealed class InlineTbWorkbookBuilder
 {

@@ -6,10 +6,10 @@ using Xunit;
 namespace JET.Tests.Infrastructure;
 
 /// <summary>
-/// 核對與舊版等價的欄位定義：mapping 這一側的 oracle。
-/// 來源欄位維持 import first-seen ordinal；舊版真正改名的欄位在原位置改名並保留
-/// 原來源名為 description；numeric identifier 另保留 _Temp shadow 並 append canonical text；
-/// 非直接金額模式則保留來源金額欄並把統一金額欄追加在尾端。
+/// 核對 mapping 這一側產生的欄位定義和舊版相同。
+/// 來源欄位維持匯入時第一次出現的順序。舊版會改名的欄位在原位置改名，並把原本的來源欄名留作 description。
+/// 數字型的識別欄在原位置保留為 _Temp 欄，並在尾端另外追加文字型態的 _JE 欄位。
+/// 不是直接金額的模式會保留來源金額欄，並把統一的金額欄追加在尾端。
 /// </summary>
 public sealed class FieldInfoProjectorTests
 {
@@ -54,8 +54,8 @@ public sealed class FieldInfoProjectorTests
         AssertTextProjection(definitions[5], "account-source", textLength: 6);
     }
 
-    // 同一個來源欄配給多個欄位（正式流程的測試在 MappingSharedSourceColumnTests）：
-    // 依欄位目錄順序，第一個欄位在原位置改名，之後的欄位照來源欄原本的定義追加；數字來源已被改名時不留 _Temp。
+    // 同一個來源欄配給多個欄位時，依欄位目錄的順序，第一個欄位在原位置改名，之後的欄位照來源欄原本的定義追加。
+    // 數字來源已經被改名時不留 _Temp。正式流程的測試在 MappingSharedSourceColumnTests。
     [Fact]
     public void GlSharedSourceColumns_FirstFieldRenamesInPlaceAndLaterFieldsAppendFromTheSourceDefinition()
     {
@@ -196,24 +196,24 @@ public sealed class FieldInfoProjectorTests
         Assert.Equal(4, definitions[5].TextLength);
         Assert.Null(definitions[5].DecimalPlaces);
         AssertRenamed(definitions[6], "科目名稱", LegacyFieldKind.Text);
-        // 改名只改欄名並保留來源的欄位定義；mix 欄不得被 catalog 型態覆寫。
+        // 改名只改欄名，來源的欄位定義照樣保留，mix 欄的型態不能被 catalog 的型態蓋掉。
         AssertRenamed(definitions[7], "摘要", LegacyFieldKind.Number);
         Assert.Equal(0, definitions[7].DecimalPlaces);
         AssertRenamed(definitions[8], "來源模組", LegacyFieldKind.Text);
         AssertRenamed(definitions[9], "建立人", LegacyFieldKind.Text);
         AssertRenamed(definitions[10], "核准人", LegacyFieldKind.Text);
 
-        // 未配對的「傳票日期」來源欄維持原名，不加 _JE 或虛構 description。
+        // 未配對的「傳票日期」來源欄維持原名，不加 _JE，也不憑空產生 description。
         Assert.Equal("傳票日期", definitions[4].FieldName);
         Assert.True(string.IsNullOrEmpty(definitions[4].Description));
         Assert.Equal(LegacyFieldKind.Date, definitions[4].Kind);
 
-        // manual 是實際 target flag，不沿用來源文字猜測；Legacy 以 number/0 decimals 表示。
+        // manual 欄位的定義描述的是整理後實際寫入的旗標，型態不從來源的文字推測。舊版用小數 0 位的 number 表示。
         AssertRenamed(definitions[11], "人工", LegacyFieldKind.Number);
         Assert.Null(definitions[11].TextLength);
         Assert.Equal(0, definitions[11].DecimalPlaces);
 
-        // dual 的兩個來源金額欄與未對應欄仍完整保留，統一 signed amount 另依 target schema 追加。
+        // dual 模式的兩個來源金額欄與未對應欄都完整保留，統一的 signed amount 另外依目標 schema 追加。
         AssertUnchanged(definitions[12], "借方", LegacyFieldKind.Number);
         Assert.Null(definitions[12].TextLength);
         Assert.Equal(2, definitions[12].DecimalPlaces);
@@ -231,7 +231,7 @@ public sealed class FieldInfoProjectorTests
         Assert.Null(definitions[18].DecimalPlaces);
         var amount = definitions[19];
         Assert.Equal("傳票金額_JE", amount.FieldName);
-        // 說明句裡的欄位名稱照原樣寫，不加任何符號；借貸兩欄相減照舊版寫「借方-貸方」，減號前後不空格。
+        // 說明句裡的欄位名稱照原樣寫，前後不加任何符號。借貸兩欄相減照舊版寫成「借方-貸方」，減號前後不空格。
         Assert.Equal("傳票金額_JE 由系統產生 : 借方-貸方", amount.Description);
         Assert.Equal(LegacyFieldKind.Number, amount.Kind);
         Assert.Null(amount.TextLength);
@@ -475,8 +475,8 @@ public sealed class FieldInfoProjectorTests
                 mapping[GlMappingKeys.Amount] = "金額";
                 mapping[GlMappingKeys.DrCr] = "借貸別";
                 mapping[GlMappingKeys.DrCrDebitCode] = mode == GlAmountMode.AmountWithFlag ? "1" : "D";
-                // 來源只有 D；flag 刻意設定借方 1、貸方 D。
-                // 此案例只驗 metadata。
+                // 來源資料只有 D，flag 模式刻意設成借方 1、貸方 D。
+                // 這個案例只核對 metadata。
                 mapping[GlMappingKeys.DrCrCreditCode] = mode == GlAmountMode.AmountWithFlag ? "D" : "C";
                 break;
             case GlAmountMode.DualAmount:
@@ -490,8 +490,8 @@ public sealed class FieldInfoProjectorTests
         return new GlMappingSpec(mapping, mode);
     }
 
-    // 說明句裡的欄位名稱照來源欄名原樣寫，前後不加符號，和前後文字之間用半形空白分開；借方代碼這類值不是欄位，用「」。
-    // 兩欄相減的減號前後空不空格照舊版：借貸兩欄寫「借方-貸方」。
+    // 說明句裡的欄位名稱照來源欄名原樣寫，前後不加符號，和前後文字之間用半形空白分開。借方代碼這類值不是欄位，所以用「」括起來。
+    // 兩欄相減時減號前後要不要空格照舊版，借貸兩欄寫成「借方-貸方」。
     private static string GlDerivedDescription(GlMappingSpec spec) => spec.AmountMode switch
     {
         GlAmountMode.SignedAmount => "傳票金額_JE 由系統產生 : 金額",
@@ -502,7 +502,7 @@ public sealed class FieldInfoProjectorTests
         _ => throw new ArgumentOutOfRangeException(nameof(spec), spec.AmountMode, null)
     };
 
-    // 減號前後的空白照舊版：借減貸與期末減期初兩邊各空一格；期末期初各分借貸時，期初那一組括號裡不空格。
+    // 減號前後的空白照舊版。借減貸與期末減期初，減號兩邊各空一格。期末與期初各分借貸時，期初那一組括號裡不空格。
     private static string TbDerivedDescription(TbChangeMode mode) => mode switch
     {
         TbChangeMode.DebitCredit => "試算表變動金額_TB 由系統產生 : 借方 - 貸方",
@@ -512,8 +512,8 @@ public sealed class FieldInfoProjectorTests
     };
 
     /// <summary>
-    /// 金額加借貸別只填貸方代碼時，說明句寫貸方代碼，不把配對鍵名稱寫進底稿。
-    /// 兩側都填時兩側都寫。
+    /// 金額加借貸別只填貸方代碼時，說明句只寫貸方代碼，配對鍵的名稱不會寫進底稿。
+    /// 只填借方代碼時同樣只寫借方代碼，兩側都填時兩側都寫。
     /// </summary>
     [Theory]
     [InlineData(null, "C", "，貸方為「C」")]
@@ -550,8 +550,8 @@ public sealed class FieldInfoProjectorTests
     }
 
     /// <summary>
-    /// 傳票核准日選「與總帳日期相同」時追加的欄位，說明句兩個欄位名稱都照原樣寫，不加任何符號；
-    /// 「同」「來源」照舊版和總帳日期_JE 連著寫，不空格。
+    /// 傳票核准日選「與總帳日期相同」時會追加欄位，它的說明句裡兩個欄位名稱都照原樣寫，前後不加任何符號。
+    /// 「同」與「來源」照舊版和總帳日期_JE 連著寫，中間不空格。
     /// </summary>
     [Fact]
     public void ApprovalDateSameAsGlDate_DescriptionNamesBothFieldsWithoutBrackets()
@@ -580,8 +580,8 @@ public sealed class FieldInfoProjectorTests
     }
 
     /// <summary>
-    /// 說明句裡的來源欄名和來源檔的欄名一字不差：欄名有空白、連字號、頓號、逗號或全形括號時，照原樣寫進句子，
-    /// 前後不加任何符號；過帳判斷值與借方代碼這類值用「」括起來。
+    /// 說明句裡的來源欄名要和來源檔的欄名一字不差。欄名有空白、連字號、頓號、逗號或全形括號時，照原樣寫進句子，
+    /// 前後不加任何符號。過帳判斷值與借方代碼這類值則用「」括起來。
     /// </summary>
     [Fact]
     public void GeneratedDescriptions_WriteSourceColumnNamesExactlyAsInTheSourceFile()
@@ -623,8 +623,8 @@ public sealed class FieldInfoProjectorTests
     }
 
     /// <summary>
-    /// 已經建立的案件：確認配對時存進案件資料庫的說明句是較早的寫法（欄位名稱加【】）。
-    /// 匯出讀欄位定義時，系統產生欄位的說明句依案件已確認的配對重新產生，使用者不必重新確認配對或重建案件。
+    /// 已經建立的案件在確認配對時，存進案件資料庫的說明句是較早的寫法，欄位名稱外面加了【】。
+    /// 匯出時讀取欄位定義，系統產生欄位的說明句會依案件已確認的配對重新產生，使用者不必重新確認配對或重建案件。
     /// </summary>
     [Theory]
     [InlineData(ProjectDocument.DefaultDatabaseProvider)]
@@ -688,7 +688,7 @@ public sealed class FieldInfoProjectorTests
             TbDerivedDescription(TbChangeMode.OpenCloseBySide),
             tbDefinitions.Single(static definition => definition.FieldName == "試算表變動金額_TB").Description);
         Assert.DoesNotContain(glDefinitions.Concat(tbDefinitions), static definition => definition.Description?.Contains('【') == true);
-        // 改名欄位的說明是來源欄名本身，讀原始資料時要用，照存的值。
+        // 改名欄位的說明就是來源欄名本身，讀原始資料時會用到，所以照存下來的值。
         Assert.Equal("文件號碼", glDefinitions.Single(static definition => definition.FieldName == "傳票號碼_JE").Description);
     }
 

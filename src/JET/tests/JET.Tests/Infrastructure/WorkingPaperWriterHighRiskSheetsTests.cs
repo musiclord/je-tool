@@ -20,7 +20,7 @@ public sealed class WorkingPaperWriterHighRiskSheetsTests
     // ================= 案件資料庫的內容讀不出來時的回報 =================
 
     // 欄位型態是匯入時照儲存格型別記下的，來源的內容本來就可能不合型態。傳票摘要的欄位型態改成數值、日期或時間後，
-    // 存下的摘要文字都不合這些型態；底稿 step4-1 符合高風險條件傳票明細照存下來的文字寫成文字儲存格，匯出照常完成，不報案件資料庫損壞。
+    // 存下的摘要文字都不合這些型態。這時底稿 step4-1 符合高風險條件傳票明細照存下來的文字寫成文字儲存格，匯出照常完成，也不會回報案件資料庫損壞。
     [Theory]
     [InlineData("number")]
     [InlineData("date")]
@@ -51,7 +51,7 @@ public sealed class WorkingPaperWriterHighRiskSheetsTests
         var descriptionColumn = sheet.Row(5).CellsUsed()
             .Single(cell => cell.GetString() == "傳票摘要_JE")
             .Address.ColumnNumber;
-        // 示範資料有些分錄沒有摘要，那幾格照舊留白；有摘要的格子都是文字儲存格，內容是存下來的摘要。
+        // 示範資料有些分錄沒有摘要，那幾格照舊留白。有摘要的格子都是文字儲存格，內容是存下來的摘要。
         var written = Enumerable.Range(6, sheet.LastRowUsed()!.RowNumber() - 5)
             .Select(row => sheet.Cell(row, descriptionColumn))
             .Where(cell => cell.DataType != XLDataType.Blank)
@@ -102,11 +102,11 @@ public sealed class WorkingPaperWriterHighRiskSheetsTests
         using var workbook = await WriteDemoAndReadAsync(host, ctx.ProjectId);
         var sheet = workbook.Worksheet(HighRiskSummarySheet);
 
-        // 欄標第 18 列(C/D/E),資料自第 19 列;B 代號 C{position} 升冪。
+        // 欄標在第 18 列的 C、D、E 欄，資料從第 19 列開始。B 欄的代號是 C{position}，依 position 升冪排列。
         var codes = ReadColumnFrom(sheet, "B", 19);
         Assert.Equal(new[] { "C1", "C2", "C3" }, codes);
 
-        // C1 列:C 條件描述==情境 name、D 原因==rationale、E 符合傳票數==voucherHitCount recount。
+        // C1 那一列：C 欄條件描述等於情境的 name，D 欄原因等於 rationale，E 欄符合傳票數等於另外重新計算的 voucherHitCount。
         var c1Row = FindRowByColumnValue(sheet, "B", "C1", 19);
         Assert.Equal("非授權編製人員", sheet.Cell($"C{c1Row}").GetString());
         Assert.Equal("編製人員不在授權清單內", sheet.Cell($"D{c1Row}").GetString());
@@ -117,11 +117,11 @@ public sealed class WorkingPaperWriterHighRiskSheetsTests
             "WHERE r.scenario_id = 1 AND g.voucher_number IS NOT NULL;");
         Assert.Equal(c1Vouchers, (long)sheet.Cell($"E{c1Row}").GetDouble());
 
-        // 0 命中情境(C3 天價)仍列出、傳票數 0。
+        // 沒有命中的情境（C3 天價）仍然列出，傳票數是 0。
         var c3Row = FindRowByColumnValue(sheet, "B", "C3", 19);
         Assert.Equal(0d, sheet.Cell($"E{c3Row}").GetDouble());
 
-        // step3 照舊版保護，只鎖 B7:E28；其他格子，包括沒有寫值的格子，都可以填。
+        // step3 照舊版的保護範圍，只鎖 B7:E28。其他格子都可以填，包括沒有寫值的格子。
         Assert.True(sheet.Protection.IsProtected);
         Assert.All(
             new[] { "B7", "E7", $"C{c1Row}", "B28", "E28" },
@@ -212,8 +212,8 @@ public sealed class WorkingPaperWriterHighRiskSheetsTests
     }
 
     /// <summary>
-    /// WorkingPaper 的 step3 可見情境表固定止於 E 欄；計畫裡的條件文字不得鏡射到 F 欄。
-    /// WorkingPaperContext 沒有 ScenarioConditionLogic 欄位，條件文字只在計畫裡。
+    /// 底稿 step3 看得到的情境表固定到 E 欄為止，計畫裡的條件文字不能另外寫到 F 欄。
+    /// WorkingPaperContext 沒有 ScenarioConditionLogic 欄位，條件文字只存在計畫裡。
     /// </summary>
     [Fact]
     public async Task HighRiskSummary_VisibleConditionTable_EndsAtColumnE()
@@ -236,8 +236,8 @@ public sealed class WorkingPaperWriterHighRiskSheetsTests
 
     // ================= 每張工作表的列號 =================
 
-    // step3 與 step4 的表頭有幾列分成兩三段文字。同一列只能寫出一次，列號也要由小到大；
-    // 這裡連續頁一起核對底稿的每一張工作表。
+    // step3 與 step4 的表頭有幾列分成兩三段文字。同一列只能寫出一次，列號也要由小到大。
+    // 這裡連同連續頁一起核對底稿的每一張工作表。
     [Fact]
     public async Task WorkingPaperSheets_RowNumbers_AreUniqueAndAscending()
     {
@@ -260,7 +260,7 @@ public sealed class WorkingPaperWriterHighRiskSheetsTests
         Assert.Empty(problems);
     }
 
-    // ================= step4 符合高風險條件傳票(所選情境的條件欄)=================
+    // ================= step4 符合高風險條件傳票（所選情境的條件欄）=================
 
     [Fact]
     public async Task HighRiskVoucher_ConditionColumns_AllPositions_YMatchesMatchedPositions()
@@ -272,15 +272,15 @@ public sealed class WorkingPaperWriterHighRiskSheetsTests
         using var workbook = await WriteDemoAndReadAsync(host, ctx.ProjectId);
         var sheet = workbook.Worksheet(HighRiskVoucherSheet);
 
-        // 欄標第 11 列:A 編號/B 傳票號碼/C 總帳日期/D 編製者/E 傳票總金額 + 動態 C1..CN(全 position 升冪)。
+        // 欄標在第 11 列：A 編號、B 傳票號碼、C 總帳日期、D 編製者、E 傳票總金額，後面接動態的 C1 到 CN，包含全部 position，依升冪排列。
         Assert.Equal("傳票號碼", sheet.Cell("B11").GetString());
         Assert.Equal("C1", sheet.Cell("F11").GetString());
         Assert.Equal("C2", sheet.Cell("G11").GetString());
-        Assert.Equal("C3", sheet.Cell("H11").GetString()); // 全 position(含 0 命中的 C3)都建欄
+        Assert.Equal("C3", sheet.Cell("H11").GetString()); // 每個 position 都有一欄，包括沒有命中的 C3
         AssertSafeAmountColumn(sheet, 5);
         AssertSingleLine(sheet.Cell("E13"));
 
-        // 資料自第 13 列(第 12 列為固定說明)。取一張命中傳票,核對其 Y 欄集 == matchedPositions。
+        // 資料從第 13 列開始，第 12 列是固定說明。取一張命中傳票，核對它標 Y 的欄和它命中的 position 一致。
         var hitDoc = (await DemoProjectPipeline.QueryStringListAsync(host, ctx.ProjectId,
             "SELECT g.voucher_number FROM filter_hit r " +
             "JOIN gl g ON g.entry_id = r.entry_id " +
@@ -294,7 +294,7 @@ public sealed class WorkingPaperWriterHighRiskSheetsTests
                 "WHERE g.voucher_number = @doc ORDER BY r.scenario_id;", ("@doc", hitDoc)))
             .Select(s => int.Parse(s!)).ToHashSet();
 
-        // 動態欄集 C1=F、C2=G、C3=H;每欄依該傳票是否含該 position 標 Y 或空(data-structure 對映)。
+        // 動態欄的位置是 C1 在 F 欄、C2 在 G 欄、C3 在 H 欄。傳票命中某個 position 時那一欄標 Y，沒有命中時不會標 Y。
         foreach (var (pos, col) in new[] { (1, "F"), (2, "G"), (3, "H") })
         {
             var cell = sheet.Cell($"{col}{docRow}").GetString();
@@ -308,12 +308,12 @@ public sealed class WorkingPaperWriterHighRiskSheetsTests
             }
         }
 
-        // 手填欄(P-U)留空。
+        // 手填欄（P 到 U）留空。
         Assert.True(sheet.Cell($"P{docRow}").IsEmpty());
         Assert.True(sheet.Cell($"U{docRow}").IsEmpty());
 
         // step4 照舊版保護，只鎖程式寫入的 A13:O 資料列。
-        // 這裡只用到 C1 到 C3，I 到 O 的條件欄沒有值也照舊版鎖定；表頭、手填欄與資料列下方都可以填。
+        // 這裡只用到 C1 到 C3，I 到 O 的條件欄沒有值也照舊版鎖定。表頭、手填欄與資料列下方都可以填。
         var lastRow = 12 + ReadColumnFrom(sheet, "A", 13).Count;
         Assert.True(sheet.Protection.IsProtected);
         Assert.All(
@@ -347,9 +347,9 @@ public sealed class WorkingPaperWriterHighRiskSheetsTests
         stream.Position = 0;
         using var workbook = new XLWorkbook(stream);
 
-        // 反例：只命中 C1 的傳票，不得混入只選 C2 時的 step4 與 step4-1 母體。
+        // 反例：只選 C2 時，只命中 C1 的傳票不能出現在 step4 與 step4-1。
         var vouchers = workbook.Worksheet(HighRiskVoucherSheet);
-        // 範本固定列舉 C1-C10 欄標；選取範圍只控制資料列的 Y，不刪範本文字。
+        // 範本固定列出 C1 到 C10 的欄標。選取的情境只決定資料列哪裡標 Y，範本上的欄標文字照樣保留。
         Assert.Equal("C1", vouchers.Cell("F11").GetString());
         Assert.Equal($"C{c2Position}", vouchers.Cell("G11").GetString());
         Assert.Equal(0, FindRowByColumnValue(vouchers, "B", "DOC-C1", 13));
@@ -359,7 +359,7 @@ public sealed class WorkingPaperWriterHighRiskSheetsTests
             new[] { "DOC-C2" },
             ReadColumnFrom(vouchers, "B", 13));
 
-        // 依規格的預期值：傳票總額是命中傳票的完整 GL 借方，不是只加總 C2 命中行。
+        // 依規格的預期值：傳票總金額是命中傳票整張的 GL 借方合計，沒有命中 C2 的分錄行也算在內。
         Assert.Equal(40d, vouchers.Cell(c2VoucherRow, 5).GetDouble());
         Assert.Equal("Y", vouchers.Cell(c2VoucherRow, 7).GetString());
 
@@ -368,7 +368,7 @@ public sealed class WorkingPaperWriterHighRiskSheetsTests
         var c2Rows = Enumerable.Range(6, Math.Max(0, details.LastRowUsed()!.RowNumber() - 5))
             .Where(row => details.Cell(row, 1).GetString() == "DOC-C2")
             .ToList();
-        Assert.Equal(3, c2Rows.Count); // 命中傳票的三條 GL 行要完整列出。
+        Assert.Equal(3, c2Rows.Count); // 命中傳票的三行 GL 都要列出。
         // step4-1 依計畫只列所選集合裡有行層命中的位置，
         // 標記欄緊接在計畫的欄位之後。
         var tagColumn = plan.HighRiskVoucherDetailColumns.Count + 1;
@@ -405,7 +405,7 @@ public sealed class WorkingPaperWriterHighRiskSheetsTests
             cell => Assert.True(cell.IsEmpty()));
     }
 
-    // ================= step4-1 行層明細(動態欄只 rowHitCount>0 的 position)=================
+    // ================= step4-1 行層明細（動態欄只放 rowHitCount 大於 0 的 position）=================
 
     [Fact]
     public async Task HighRiskVoucherDetail_ConditionColumns_OnlyRowHitPositions_YMatchesMatchedPositions()
@@ -436,7 +436,7 @@ public sealed class WorkingPaperWriterHighRiskSheetsTests
                 .ToArray());
         Assert.True(sheet.Cell(5, expectedHeaders.Length + 1).IsEmpty());
 
-        // rowHitCount>0 的 position 集(獨立 recount)= 動態欄集;0 行命中的 position(如 C3 天價)不建欄。
+        // 另外重新計算 rowHitCount 大於 0 的 position，結果要和動態欄一致。沒有任何一行命中的 position 不會有欄，例如 C3 天價。
         var rowHitPositions = (await DemoProjectPipeline.QueryStringListAsync(host, ctx.ProjectId,
                 "SELECT scenario_id FROM filter_hit " +
                 "GROUP BY scenario_id HAVING COUNT(*) > 0 ORDER BY scenario_id;"))
@@ -444,7 +444,7 @@ public sealed class WorkingPaperWriterHighRiskSheetsTests
         Assert.True(rowHitPositions.Count > 0, "demo 應有行層命中情境");
         Assert.Equal(rowHitPositions, plan.RowHitScenarioPositions);
 
-        // 取一個命中行(entry_id),核對其在 step4-1 對應列的 Y 欄集 == matchedPositions。
+        // 取一個命中的分錄行（entry_id），核對它在 step4-1 那一列標 Y 的欄和它命中的 position 一致。
         var hitEntryId = await DemoProjectPipeline.QueryScalarAsync(host, ctx.ProjectId,
             "SELECT MIN(entry_id) FROM filter_hit;");
         var hitDoc = (await DemoProjectPipeline.QueryStringListAsync(host, ctx.ProjectId,
@@ -515,7 +515,7 @@ public sealed class WorkingPaperWriterHighRiskSheetsTests
             {
                 // 「核准人員」整欄是 Excel 的日期儲存格，配成文字欄位傳票核准人員，欄位型態照來源記成日期。
                 // 第二列是 2150 年，照樣讀成日期。第三列的序列值是負數，換算不出 Excel 的日期，
-                // 存下來的是序列值的文字，不是 yyyy-MM-dd。
+                // 所以存下來的是序列值的文字，不會寫成 yyyy-MM-dd。
                 gl.WithColumns(
                     "傳票號碼",
                     "傳票項次",
@@ -583,7 +583,7 @@ public sealed class WorkingPaperWriterHighRiskSheetsTests
     }
 
     // 日期儲存格的序列值 60 與 0 在 Excel 顯示成日曆上沒有的 1900-02-29 與 1900 年 1 月 0 日，JET 照 Excel 顯示的年月日存下來。
-    // 底稿 step4-1 符合高風險條件傳票明細照存下來的文字寫成文字儲存格，匯出照常完成；序列值 1 的 1900-01-01 早於 1900-03-01，同樣寫成文字。
+    // 底稿 step4-1 符合高風險條件傳票明細照存下來的文字寫成文字儲存格，匯出照常完成。序列值 1 的 1900-01-01 早於 1900-03-01，同樣寫成文字。
     [Fact]
     public async Task HighRiskVoucherDetail_DateCellExcelShowsAsNonexistentDay_IsWrittenAsTheShownText()
     {
@@ -661,7 +661,7 @@ public sealed class WorkingPaperWriterHighRiskSheetsTests
     }
 
     // 1904 日期系統的序列值 -1460.75 與 -1460.5 早於 1900-01-01，換算不出日期，讀取器存下序列值的文字「1.25」與「1.5」。
-    // 底稿 step4-1 符合高風險條件傳票明細照存下來的文字寫成文字儲存格，不把它們當成沒寫年份的 1 月 25 日與 1 月 5 日，寫成匯出當年的日期。
+    // 底稿 step4-1 符合高風險條件傳票明細照存下來的文字寫成文字儲存格。這兩個文字不能被當成沒寫年份的 1 月 25 日與 1 月 5 日，再寫成匯出當年的日期。
     [Fact]
     public async Task HighRiskVoucherDetail_SerialTextThatLooksLikeMonthAndDay_IsWrittenAsTheStoredText()
     {
@@ -818,7 +818,7 @@ public sealed class WorkingPaperWriterHighRiskSheetsTests
     }
 
     // 其他程式產生的 xlsx 用 t="d" 的儲存格寫日期的文字，也可能寫進不是日期的內容。PBC-GL 照原文存下，
-    // 底稿 step4-1 符合高風險條件傳票明細照存下來的文字寫成文字儲存格，匯出照常完成；讀得成日期的 2025-03-06 也照原文寫成文字。
+    // 底稿 step4-1 符合高風險條件傳票明細照存下來的文字寫成文字儲存格，匯出照常完成。讀得成日期的 2025-03-06 也照原文寫成文字。
     [Fact]
     public async Task HighRiskVoucherDetail_DateTypedCellThatIsNotADate_ExportsWithTheStoredText()
     {
@@ -899,7 +899,7 @@ public sealed class WorkingPaperWriterHighRiskSheetsTests
     }
 
     // 其他程式產生的 xlsx 可能在沒有套日期格式的數值儲存格寫 NaN 或無限大，讀取器照原文存下「NaN」「Infinity」「-Infinity」。
-    // 這不是數值，底稿 step4-1 符合高風險條件傳票明細照存下來的文字寫成文字儲存格，匯出照常完成；同一欄的 1001 仍寫成數值儲存格。
+    // 這些值不是數值，所以底稿 step4-1 符合高風險條件傳票明細照存下來的文字寫成文字儲存格，匯出照常完成。同一欄的 1001 仍寫成數值儲存格。
     [Fact]
     public async Task HighRiskVoucherDetail_NumberCellThatIsNaNOrInfinity_IsWrittenAsTheStoredText()
     {
@@ -990,9 +990,9 @@ public sealed class WorkingPaperWriterHighRiskSheetsTests
             host,
             gl =>
             {
-                // step4-1 只列 JET 欄位，沒有配對、只是欄名以 _JE 結尾的來源欄不進表。
-                // 落在後面分頁的最長值、欄寬上限與時間型原始值，由配對成分錄來源模組、傳票建立人員與傳票核准人員的來源欄檢查，
-                // 列的順序記在傳票摘要。
+                // step4-1 只列 JET 欄位。來源欄沒有配對時，即使欄名以 _JE 結尾也不會列進表裡。
+                // 落在後面分頁的最長值、欄寬上限與時間型原始值，分別用配成分錄來源模組、傳票建立人員與傳票核准人員的來源欄檢查。
+                // 列的順序記在傳票摘要裡。
                 gl.WithColumns(
                     "傳票號碼",
                     "傳票項次",
@@ -1123,7 +1123,7 @@ public sealed class WorkingPaperWriterHighRiskSheetsTests
             .ToDictionary(column => checked((int)column.Min!.Value));
         Assert.Equal(71d, widths[noCapColumn].Width!.Value);
         Assert.Equal(255d, widths[capColumn].Width!.Value);
-        // 時間欄配成傳票核准人員，欄寬由表頭「傳票核准人員_JE」決定，不是資料值的 12。
+        // 時間欄配成傳票核准人員，欄寬依表頭「傳票核准人員_JE」決定。只看資料值的話，欄寬會是 12。
         Assert.Equal(20d, widths[timeColumn].Width!.Value);
         Assert.All(widths.Values, column => Assert.True(column.BestFit?.Value));
     }

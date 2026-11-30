@@ -1,9 +1,9 @@
 namespace JET.AuditCore;
 
 /// <summary>
-/// 各明細表分頁查詢的排序與搜尋目錄，只在這裡定義。鍵名就是該查詢 wire row 的欄位名，前端表頭用同一個鍵；
-/// SQL 運算式對應各 repository 實際的 FROM 別名（<c>g</c> 是 gl，彙總查詢用外層子查詢的別名）。
-/// 搜尋欄固定：分錄與傳票層的表比對傳票號碼，科目層的表比對科目編號。
+/// 各明細表分頁查詢的排序與搜尋目錄，只在這裡定義。鍵名就是各查詢回應裡每一列的欄位名，前端表頭也用同一個鍵。
+/// SQL 運算式使用各 repository 實際的 FROM 別名：<c>g</c> 是 gl，彙總查詢則用外層子查詢的別名。
+/// 搜尋欄是固定的：分錄與傳票層的表比對傳票號碼，科目層的表比對科目編號。
 /// </summary>
 internal static class ResultPageSorting
 {
@@ -11,8 +11,8 @@ internal static class ResultPageSorting
     private static SortColumn Integer(string key, string sql) => new(key, sql, SortValueKind.Integer);
 
     /// <summary>
-    /// query.completenessDiffPage 的完整性差異（diff CTE 的欄）；底稿與報告讀全科目表時一個查詢讀完，依同一個 page_row 排序。
-    /// 科目編號可能空白，也可能有兩列空白科目，所以穩定鍵用固定順序的序號 page_row，
+    /// query.completenessDiffPage 的完整性差異，欄位來自 diff CTE。底稿與報告讀整張科目表時用一個查詢讀完，並依同一個 page_row 排序。
+    /// 科目編號可能空白，也可能有兩列都是空白科目，所以穩定鍵用固定順序的序號 page_row，
     /// 由 <c>CompletenessAccountPageQuery</c> 算出。
     /// </summary>
     internal static readonly PageSortCatalog CompletenessDiff = new(
@@ -27,7 +27,7 @@ internal static class ResultPageSorting
         ],
         "account_number");
 
-    /// <summary>query.voucherBalancePage：借貸不平傳票（外層子查詢別名 debit_s、credit_s、diff_s）。</summary>
+    /// <summary>query.voucherBalancePage 的借貸不平傳票，外層子查詢的別名是 debit_s、credit_s、diff_s。</summary>
     internal static readonly PageSortCatalog VoucherBalance = new(
         Text("voucherNumber", "voucher_number"),
         [
@@ -38,7 +38,7 @@ internal static class ResultPageSorting
         ],
         "voucher_number");
 
-    /// <summary>空值明細也搜尋科目和摘要，缺傳票號碼時仍能找到資料。</summary>
+    /// <summary>資料缺漏輔助檢視的明細也搜尋科目和摘要，所以缺傳票號碼的分錄仍然搜得到。</summary>
     internal static readonly PageSortCatalog BlankRecords = new(
         Integer("entryId", "entry_id"),
         [
@@ -65,7 +65,7 @@ internal static class ResultPageSorting
     /// <summary>
     /// INF 報告與底稿 Step 2 列可靠性樣本的順序：照舊版依傳票號碼升冪，同一張傳票照原本的列順序（穩定鍵 entry_id）。
     /// 傳票號碼空白的樣本照舊版排在最前面。
-    /// 空白是 NULL 或只有空白字元，和 <see cref="SqlBlankText"/> 相同；
+    /// 空白是 NULL 或只有空白字元，和 <see cref="SqlBlankText"/> 相同。
     /// 其餘傳票號碼依字元序數比較。樣本數由使用者指定，兩份輸出先依穩定鍵讀完樣本，
     /// 再用這個順序排。畫面的樣本明細照舊用分頁排序，使用者可以自己改排序。
     /// </summary>
@@ -93,7 +93,7 @@ internal static class ResultPageSorting
         ],
         "g.voucher_number");
 
-    /// <summary>query.prescreenPage：分錄欄，摘要的 wire 名稱和其他結果頁一樣是 description。</summary>
+    /// <summary>query.prescreenPage 的分錄欄。摘要在回應裡的欄位名稱和其他結果頁一樣是 description。</summary>
     internal static readonly PageSortCatalog Prescreen = new(
         Integer("entryId", "g.entry_id"),
         [
@@ -108,7 +108,7 @@ internal static class ResultPageSorting
         ],
         "g.voucher_number");
 
-    /// <summary>query.filterHitsPage：分錄欄（鍵名對齊 ResultPageColumnRegistry 的固定欄）。</summary>
+    /// <summary>query.filterHitsPage 的分錄欄，鍵名和 ResultPageColumnRegistry 的固定欄一致。</summary>
     internal static readonly PageSortCatalog GlEntryRows = new(
         Integer("entryId", "g.entry_id"),
         [

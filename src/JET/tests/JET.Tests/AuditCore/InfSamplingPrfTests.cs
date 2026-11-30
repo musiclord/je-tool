@@ -26,7 +26,7 @@ public sealed class InfSamplingPrfTests
     [Fact]
     public void StableOrderingKey_FixedSyntheticPopulationPassesBucketChiSquareSanity()
     {
-        // 固定的合成母體實測 χ² = 31.54368（df=31）；上界 60 用來抓出排序退化成線性或集中，
+        // 用固定種子與合成列號 1 到 100,000 實測 χ² = 31.54368（df = 31）。上界 60 用來抓出排序退化成線性或集中的情形，
         // 這項檢查不是正式的統計檢定。
         const int populationSize = 100_000;
         const int bucketCount = 32;

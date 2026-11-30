@@ -21,7 +21,7 @@ public sealed class SqlDialectTests
         Assert.Equal(expected, actual);
     }
 
-    // 週末述詞:非工作日以 .NET DayOfWeek 編碼(週日=0…週六=6)。預設 {0,6} 時，週六與週日算週末(golden-master 固定答案)。
+    // 週末述詞：非工作日用 .NET DayOfWeek 的編碼，週日是 0，週六是 6。預設 {0, 6} 時，週六與週日算週末。
     [Fact]
     public void WeekendPredicate_SqliteDefaultSatSun_ReturnsStrftimeInZeroSix()
     {
@@ -32,7 +32,7 @@ public sealed class SqlDialectTests
         Assert.Equal("strftime('%w', gl.posting_date) IN ('0','6')", actual);
     }
 
-    // 中東式週五、週六放假:canonical {5,6} → strftime 同碼。
+    // 中東式週五與週六放假：標準值 {5, 6} 對應相同的 strftime 星期碼。
     [Fact]
     public void WeekendPredicate_SqliteFridaySaturday_ReturnsStrftimeInFiveSix()
     {
@@ -43,7 +43,7 @@ public sealed class SqlDialectTests
         Assert.Equal("strftime('%w', gl.posting_date) IN ('5','6')", actual);
     }
 
-    // 邊界:空集合 → 恆偽(週末規則無命中)。
+    // 邊界情況：空集合產生恆偽條件，週末規則不會命中任何資料。
     [Fact]
     public void WeekendPredicate_SqliteEmpty_ReturnsAlwaysFalse()
     {

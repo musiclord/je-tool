@@ -45,8 +45,8 @@ public sealed class PrerequisiteDisplayTextTests
         Assert.Null(decision.Reason);
         Assert.Equal("TB 欄位配對尚未確認，無法執行 GL 與 TB 逐科目比對。 審計員可說明差異原因並繼續篩選與匯出。", decision.Warning);
         // 第四步的原因句由規則需求表產生，這裡讀表的句子。
-        // 第四步與第五步要給同一個原因，句子寫出缺什麼、到哪裡補；
-        // 「只檢查了總帳日期」放在週末與假日卡的核准側說明前面。
+        // 第四步與第五步要給同一個原因，句子寫出缺什麼、到哪裡補。
+        // 「只檢查了總帳日期」這句放在週末與假日卡的核准側說明前面。
         var labels = AccountCategoryLabels.BuiltIn;
         Assert.Equal("「傳票核准日」尚未選擇來源欄，請回第三步欄位配對補上。", JetRuleRequirements.PrescreenSentence(
             new JetRulePrerequisite(JetRulePrerequisiteKind.GlField, JetFieldCatalog.GlApprovalDate), labels));

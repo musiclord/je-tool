@@ -180,7 +180,7 @@ public sealed class LocalAccountCategoryStore(ILocalProjectDatabase database) : 
             }
         }
 
-        // 已存篩選情境不擋刪除：分類設定的修改會在同一交易內清掉全部情境（上游修改清除下游）。
+        // 已存篩選情境不會阻擋分類刪除：分類設定的修改會在同一交易內清掉全部情境（上游修改清除下游）。
     }
 
     private static void EnsureRevision(int expected, int actual)
@@ -201,12 +201,12 @@ public sealed class LocalAccountCategoryStore(ILocalProjectDatabase database) : 
 
 internal static class AccountCategoryStoreSupport
 {
-    /// <summary>錯誤訊息顯示分類名稱，不顯示內部分類身分；找不到名稱時改用不含代號的說法。</summary>
+    /// <summary>錯誤訊息顯示分類名稱，不顯示程式內部的分類代號；找不到名稱時改用不含代號的說法。</summary>
     internal static string DisplayLabel(string categoryId, IReadOnlyList<AccountCategory> categories) =>
         categories.FirstOrDefault(item => string.Equals(item.CategoryId, categoryId, StringComparison.Ordinal))?.Label
         ?? "要刪除的分類";
 
-    /// <summary>只有科目配對仍指到的分類會擋下刪除；已存篩選情境會隨分類修改一併清除，不在此列。</summary>
+    /// <summary>只有仍被科目配對使用的分類會擋下刪除。已存篩選情境會隨分類修改一併清除，所以不算在擋下刪除的原因裡。</summary>
     internal static string InUseMessage(string categoryId, IReadOnlyList<AccountCategory> categories) =>
         $"科目分類「{DisplayLabel(categoryId, categories)}」仍有科目配對使用，無法刪除。請先把這些科目改到其他分類，再刪除這個分類。";
 }

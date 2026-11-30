@@ -12,7 +12,7 @@ namespace JET.Tests.Application;
 /// <summary>
 /// 篩選情境儲存（filter.scenario.save）的業務分支，各給一個固定輸入與寫死的預期結果。
 /// 分支有：前提不符、本次不合格、位置與名稱、整批合格、仍有不合格、推進到第五步、取消與例外。
-/// 合成母體固定四列：兩列借方、兩列貸方，所以借方情境的命中一定是 2 筆。
+/// 合成 GL 固定四列：兩列借方、兩列貸方，所以借方情境的命中一定是 2 筆。
 /// </summary>
 public sealed class FilterScenarioSaveBranchTests
 {
@@ -100,7 +100,7 @@ public sealed class FilterScenarioSaveBranchTests
     {
         using var host = new HandlerTestHost();
         var projectId = await PrepareAsync(host, provider);
-        // 驗證結果仍是目前版本，只有 GL 配對不在了：合成「配對被清掉」的狀態，走到第三個前提。
+        // 驗證結果仍是目前版本，只刪掉 GL 配對，合成「配對被清掉」的狀態，讓檢查走到第三個前提。
         await ExecuteAsync(host, projectId, provider, "DELETE FROM field_mapping WHERE dataset_kind = 'gl';");
         var before = await SnapshotAsync(host, projectId, provider);
 
@@ -211,8 +211,8 @@ public sealed class FilterScenarioSaveBranchTests
 
     /// <summary>
     /// 同一筆交易：清掉命中與定義之後，寫新定義時失敗，命中與定義都要回到原樣。失敗由測試在情境定義表加上的 CHECK 製造，
-    /// 只允許原本那個儲存時間，所以任何新寫入都會被擋下。這也是取消與例外那一組裡「例外」的回應：
-    /// 不是業務錯誤也不是取消，畫面會看到一般錯誤。
+    /// 只允許原本那個儲存時間，所以任何新寫入都會被擋下。這也是下面「取消與例外的回應」裡「例外」的情形：
+    /// 這種失敗既不是業務錯誤也不是取消，畫面會看到一般錯誤。
     /// </summary>
     [Theory]
     [InlineData("sqlite")]
@@ -326,7 +326,7 @@ public sealed class FilterScenarioSaveBranchTests
         var logCount = host.DiagnosticLog!.Snapshot().Count;
 
         JsonElement response;
-        // 只擋住換檔，不擋讀取：前提檢查讀得到 project.json，提交後的步驟推進換不了檔。
+        // 開著 project.json 並且只允許別人讀取，所以前提檢查讀得到它，但提交後推進步驟時換不了檔。
         using (new FileStream(projectPath, FileMode.Open, FileAccess.Read, FileShare.Read))
         {
             response = await SaveAsync(host, null, null, Scenario("情境甲", "debit"));
@@ -342,7 +342,7 @@ public sealed class FilterScenarioSaveBranchTests
     }
 
     // ── 取消與例外的回應 ─────────────────────────────────────────────────────
-    // 例外的回應見上面「寫新定義時失敗」那一則：不是業務錯誤也不是取消，整筆交易回到原樣。
+    // 例外的回應見上面「寫新定義時失敗」那一則測試，那種失敗既不是業務錯誤也不是取消，整筆交易會回到原樣。
 
     [Theory]
     [InlineData("sqlite")]
@@ -363,8 +363,8 @@ public sealed class FilterScenarioSaveBranchTests
     }
 
     /// <summary>
-    /// 提交之後才收到取消：真的資料庫實作已經提交，handler 仍要推進步驟、讀回最新狀態並回應成功。
-    /// 取消由包在真實篩選執行外面的一層在提交完成後發出；handler 直接建立，資料庫實作和正式組裝相同。
+    /// 提交之後才收到取消時，真的資料庫實作已經提交，所以 handler 仍要推進步驟、讀回最新狀態並回應成功。
+    /// 取消由包在真實篩選執行外面的一層，在提交完成後發出。handler 由測試直接建立，資料庫實作和正式組裝相同。
     /// </summary>
     [Theory]
     [InlineData("sqlite")]
@@ -421,7 +421,7 @@ public sealed class FilterScenarioSaveBranchTests
     // ── 佈置 ────────────────────────────────────────────────────────────────────
 
     /// <summary>
-    /// 合成母體：兩張傳票各一借一貸，共四列；借方情境命中 2 筆，貸方情境命中 2 筆。validated 為 true 時連 TB、配對與驗證一起做完。
+    /// 合成 GL 有兩張傳票，各一借一貸，共四列，借方情境與貸方情境各命中 2 筆。validated 為 true 時連 TB、配對與驗證一起做完。
     /// 同一種資料庫只建一次範本，每個測試複製一份再開啟。
     /// </summary>
     private static async Task<string> PrepareAsync(HandlerTestHost host, string provider, bool validated = true)
@@ -493,7 +493,7 @@ public sealed class FilterScenarioSaveBranchTests
     private static Task<long> StaleFlagAsync(HandlerTestHost host, string projectId, string provider) =>
         ScalarAsync(host, projectId, provider, "SELECT filter_stale FROM result_stale_state WHERE singleton = 1;");
 
-    /// <summary>三張會被這個流程寫到的表，整表排序後的快照；用來斷言「沒有寫入」。</summary>
+    /// <summary>這個流程會寫到的三張表，各自整表排序後的快照，用來斷言「沒有寫入」。</summary>
     private static async Task<Dictionary<string, string[]>> SnapshotAsync(HandlerTestHost host, string projectId, string provider)
     {
         var tables = new Dictionary<string, string[]>(StringComparer.Ordinal);

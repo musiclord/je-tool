@@ -35,7 +35,7 @@ public sealed class MoneyScalingTests
         Assert.True(MoneyScaling.TryToScaled(100.50m, 10_000, out var scaled));
         Assert.Equal(1_005_000L, scaled);
 
-        // AwayFromZero：±0.00005 × 10000 = ±0.5 → ±1
+        // AwayFromZero：±0.00005 × 10000 = ±0.5，遠離零進位成 ±1
         Assert.True(MoneyScaling.TryToScaled(0.00005m, 10_000, out var halfUp));
         Assert.Equal(1L, halfUp);
 
@@ -68,7 +68,7 @@ public sealed class MoneyScalingTests
 
     // 會計格式零：Excel 會計數字格式對 0 的顯示是單獨一個半形連字號，
     // 會計格式匯出的 TB 通篇如此（" -   " 經 CSV cell trim 後為 "-"）。
-    // 等價類：恰為 "-"（含前後空白）→ 0；帶號數字不受影響。
+    // 只有單獨一個 "-"（含前後空白）會解析為 0，帶正負號的數字不受影響。
     [Theory]
     [InlineData("-")]
     [InlineData("  -  ")]
@@ -89,8 +89,8 @@ public sealed class MoneyScalingTests
         Assert.Equal(-50m, negative);
     }
 
-    // 會計零的拒絕等價類（僅半形連字號單獨成立）：
-    // 連字號變體（全形、em-dash）與多字元組合一律拒絕。
+    // 不屬於會計格式零的輸入（只有單獨一個半形連字號成立）：
+    // 全形連字號、em-dash 與多字元組合一律拒絕。
     [Theory]
     [InlineData("--")]
     [InlineData("-.")]
@@ -185,8 +185,8 @@ public sealed class MoneyScalingTests
         }
     }
 
-    // 前後端讀同一份金額固定答案 tests/JET.Tests/Fixtures/amount-parsing.json，
-    // 前端第五步的金額條件測試讀同一份；一邊改了規則另一邊就失敗。
+    // 這裡和前端第五步的金額條件測試讀同一份金額固定答案 tests/JET.Tests/Fixtures/amount-parsing.json，
+    // 其中一邊改了規則，另一邊就會失敗。
     public static TheoryData<string> SharedFixtureRaws()
     {
         var data = new TheoryData<string>();
@@ -205,7 +205,7 @@ public sealed class MoneyScalingTests
 }
 
 /// <summary>
-/// 前後端共用的金額固定答案：每個原文對應金額存放倍率為 <see cref="MoneyScale"/> 時放大後的整數文字，null 是不是有效金額；
+/// 前後端共用的金額固定答案：每個原文對應金額存放倍率為 <see cref="MoneyScale"/> 時放大後的整數文字，null 表示不是有效金額；
 /// 區間對應 ok、reversed、invalidFrom、invalidTo 或 invalidBoth。
 /// </summary>
 internal static class SharedAmountFixture

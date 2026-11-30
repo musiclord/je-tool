@@ -23,7 +23,7 @@ public sealed class FilterProgramTests
     [Fact]
     public void Plan_InvalidScenario_UsesExistingDomainValidation()
     {
-        // 名稱與動機不是必填，空白名稱或動機不是驗證錯誤；這裡要的是一個驗證錯誤，
+        // 名稱與動機不是必填，留白不算驗證錯誤。這裡需要一個驗證錯誤，
         // 所以用沒有條件組的情境。
         var invalid = Scenario() with { Groups = [] };
 
@@ -135,7 +135,7 @@ public sealed class FilterProgramTests
     [Fact]
     public void Plan_Commit_StillAppliesSaveRules()
     {
-        // 名稱與動機不是必填，空白名稱或動機不是驗證錯誤；這裡要的是一個驗證錯誤，
+        // 名稱與動機不是必填，留白不算驗證錯誤。這裡需要一個驗證錯誤，
         // 所以用只在儲存時檢查的名稱長度上限。
         var unnamed = Scenario() with { Name = new string('名', FilterScenarioLimits.MaxNameLength + 1) };
 
@@ -148,7 +148,7 @@ public sealed class FilterProgramTests
     [Fact]
     public void Plan_CommitError_NamesTheScenarioItBelongsTo()
     {
-        // 名稱與動機不是必填，空白名稱或動機不是驗證錯誤；這裡要的是一個驗證錯誤，
+        // 名稱與動機不是必填，留白不算驗證錯誤。這裡需要一個驗證錯誤，
         // 所以用沒有條件組的情境，名稱保留。
         var invalid = Scenario("第二個") with { Groups = [] };
 

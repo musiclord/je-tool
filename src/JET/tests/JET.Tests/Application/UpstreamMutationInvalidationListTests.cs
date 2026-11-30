@@ -78,7 +78,7 @@ public sealed class UpstreamMutationInvalidationListTests
         var expected = ReadList().Single(entry => entry.Case == listedCase).InvalidatedResults;
         using var host = new HandlerTestHost();
         var prepared = await ReportRevisionStateTests.PrepareAsync(host, "sqlite");
-        // 先匯入科目配對，每一種結果都有資料；匯入本身會清掉預篩選與篩選，所以再跑一次預篩選並存回同一個情境。
+        // 先匯入科目配對，讓每一種結果都有資料。匯入本身會清掉預篩選與篩選，所以再跑一次預篩選並存回同一個情境。
         await MutationInvalidationStateTests.MutateAsync(host, prepared.Id, "import.accountMapping.fromFile");
         await host.DispatchAsync("prescreen.run");
         await host.DispatchAsync("filter.commit", ScenarioPayload);
@@ -109,7 +109,7 @@ public sealed class UpstreamMutationInvalidationListTests
         // 命中清掉時篩選資料版本加一；沒有清掉時版本不變。
         Assert.True(after.FilterDataRevision == before.FilterDataRevision + (expected["filter"] ? 1 : 0),
             $"{listedCase} 之後篩選資料版本是 {after.FilterDataRevision}，修改前是 {before.FilterDataRevision}，清單寫 filter 是 {expected["filter"]}。");
-        // 科目配對的匯入與儲存會改寫內容，筆數不一定相同；只看清掉了沒有。
+        // 科目配對的匯入與儲存會改寫內容，筆數不一定相同，所以只看有沒有清掉。
         Assert.True((after.Counts["account_mapping"] == 0) == expected["accountMapping"],
             $"{listedCase} 之後 account_mapping 有 {after.Counts["account_mapping"]} 筆，清單寫 accountMapping 是 {expected["accountMapping"]}。");
     }

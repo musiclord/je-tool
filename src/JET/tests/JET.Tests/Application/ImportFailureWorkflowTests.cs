@@ -60,7 +60,7 @@ public sealed class ImportFailureWorkflowTests
                     await writer.WriteAsync(xml);
                 }
                 payload = JsonSerializer.Serialize(new { filePath = workbookPath, sheetName = "Sheet1" });
-                // 標頭取樣已成功；失敗發生在同一個來源的後段。
+                // 標頭取樣已經成功，失敗發生在同一個來源的後段。
                 Assert.Single(await new OpenXmlSaxTableReader().ReadColumnsAsync(new(workbookPath, "Sheet1"), default));
             }
             else
@@ -77,8 +77,8 @@ public sealed class ImportFailureWorkflowTests
             if (trigger == "cell")
             {
                 Assert.Contains("第 6000 列、第 1 欄", error.Message);
-                // 訊息不寫「型別」，改用具體說法；
-                // 並檢查訊息指出儲存格位置與使用者能做的事。
+                // 訊息不寫「型別」，改用具體的說法，
+                // 並檢查訊息有指出儲存格位置與使用者能做的事。
                 Assert.Contains("請在 Excel 確認該儲存格的格式與數值後重試", error.Message);
                 Assert.DoesNotContain("型別", error.Message);
             }
@@ -94,7 +94,7 @@ public sealed class ImportFailureWorkflowTests
             var log = string.Join('\n', lines);
             Assert.DoesNotContain("PRIVATE_", log);
             Assert.DoesNotContain(host.ProjectsRoot, log);
-            // 取消另記成 action.cancelled，不佔失敗的保留名額；匯入階段、原因與回復結果照樣核對。
+            // 取消另外記成 action.cancelled，不佔用失敗紀錄的保留名額。匯入階段、原因與回復結果照樣核對。
             var expectedEvent = trigger == "cancel" ? "action.cancelled" : "action.error";
             var entryLog = lines.Select(line => JsonDocument.Parse(line).RootElement.Clone())
                 .Single(entry => entry.GetProperty("eventName").GetString() == expectedEvent);
@@ -165,7 +165,7 @@ public sealed class ImportFailureWorkflowTests
         var lateFile = Path.Combine(host.ProjectsRoot, "PRIVATE_FILENAME.csv");
         await File.WriteAllTextAsync(oldFile, "doc,amount\nold,1\n");
         var baseline = await host.DispatchAsync("import.gl.fromFile", JsonSerializer.Serialize(new { filePath = oldFile }));
-        // 超過標頭與預覽的有界取樣範圍，真正串流讀列才遇到無效 UTF-8。
+        // 無效的 UTF-8 放在標頭與預覽取樣的筆數範圍之外，要到實際串流讀列時才會遇到。
         var validBytes = Encoding.UTF8.GetBytes("doc,amount\n" + string.Concat(Enumerable.Repeat("PRIVATE_VALUE,1\n", 16000)));
         await File.WriteAllBytesAsync(lateFile, validBytes.Concat(new byte[] { 0xFF, 0xFF }).ToArray());
         await host.DispatchAsync("import.inspectFile", JsonSerializer.Serialize(new { filePath = lateFile }));
@@ -196,7 +196,7 @@ public sealed class ImportFailureWorkflowTests
         Assert.True(fields.GetProperty("last_completed_row").GetInt64() > 10);
         Assert.Equal("succeeded", fields.GetProperty("rollback_state").GetString());
         Assert.Contains("ReadRowsAsync", errorLog.GetProperty("exception").GetString());
-        // 失敗後以相同來源清單重試，追加仍含舊列，取代只含新列。
+        // 失敗後用相同的來源清單重試，追加模式仍包含舊列，取代模式只有新列。
         await File.WriteAllTextAsync(lateFile, "doc,amount\nnew,2\n");
         var retried = await host.DispatchAsync("import.gl.fromFile", payload);
         Assert.Equal((mode == "append" ? 1 : 0) + sources.Length, retried.GetProperty("rowCount").GetInt32());

@@ -6,7 +6,7 @@ using Xunit;
 
 namespace JET.Tests.Infrastructure;
 
-// 整張傳票條件對固定答案與傳票明細說明的比對。
+// 核對整張傳票條件命中的分錄符合固定答案，也核對傳票明細上每一列標出的命中條件。
 public sealed class FilterVoucherConditionEquivalenceTests
 {
     private const string Seed = """

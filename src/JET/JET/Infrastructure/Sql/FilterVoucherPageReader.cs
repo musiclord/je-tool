@@ -6,7 +6,7 @@ using JET.Domain;
 namespace JET.Infrastructure;
 
 /// <summary>
-/// 命中傳票分頁。草稿以同一份 WHERE plan 對查核期間母體逐列算 is_hit，再依傳票聚合；已儲存的情境改讀儲存時存下的
+/// 命中傳票分頁。草稿以同一份 WHERE plan 對納入測試的 GL 分錄逐列算 is_hit，再依傳票聚合；已儲存的情境改讀儲存時存下的
 /// filter_hit 與 filter_hit_condition，不重新判斷條件，傳票的分錄數、總額與日期仍讀 GL。兩條路的聚合、排序、搜尋與
 /// 分頁是同一段 SQL，畫面看到的列才會相同。傳票摘要頁只列有命中列的傳票；展開分錄頁列出該傳票全部列（含參考列），
 /// 並標示本列符合哪些條件；每列只分符合與不符合。
@@ -22,7 +22,7 @@ internal static class FilterVoucherPageReader
     }
 
     /// <summary>
-    /// 這個情境選出命中分錄的條件，寫成從 FROM 起的查詢文字。母體條件與情境條件由同一個編譯器產生，
+    /// 這個情境選出命中分錄的條件，寫成從 FROM 起的查詢文字。限定納入測試分錄的條件與情境條件由同一個編譯器產生，
     /// 和儲存命中、草稿即時判斷用的是同一份，所以這段文字選出的分錄就是命中的分錄。
     /// </summary>
     internal static FilterConditionSql ConditionSql(ISqlDialect dialect, string prefix,

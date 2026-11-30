@@ -5,7 +5,7 @@ namespace JET.Infrastructure;
 
 /// <summary>
 /// .xls 與 Access 讀出的原生值轉成文字。表示方式和 Open XML 讀取器一致，同一份資料換格式匯入時值相同：
-/// 日期寫 yyyy-MM-dd；時間用 TimeSpan 的 "c" 格式；布林寫 true 或 false；數字用不變文化的十進位文字。
+/// 日期寫成 yyyy-MM-dd，時間用 TimeSpan 的 "c" 格式，布林寫成 true 或 false，數字用不變文化的十進位文字。
 /// </summary>
 internal static class NativeTabularValue
 {

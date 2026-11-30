@@ -6,9 +6,8 @@ using Xunit;
 namespace JET.Tests.Infrastructure;
 
 /// <summary>
-/// 與舊版等價的欄位定義在本地 provider 的持久化。
-/// Oracle：與舊版等價的欄位定義持久化的小型手算資料集；
-/// reader 如何產生 cell evidence 由 reader-side tests 獨立驗證。
+/// 與舊版等價的欄位定義寫進本地資料庫、再讀回來的結果。
+/// 預期值由小型資料集手算。讀取器怎麼從儲存格得出這些欄位資訊，另由讀取器的測試驗證。
 /// </summary>
 public sealed class FieldInfoPersistenceTests
 {
@@ -42,7 +41,7 @@ public sealed class FieldInfoPersistenceTests
                     new("TimeField", LegacyFieldKind.Time, 8, null))))],
             CancellationToken.None);
 
-        // 以新 database / facts-port instance 重開同一案件，證明不是 process memory cache。
+        // 改用新的 database 與 facts-port 物件重新開啟同一案件，證明資料確實寫進資料庫，而不是留在程序的記憶體快取。
         var reopenedDatabase = CreateDatabase(provider, folder);
         IFieldInfoFactsPort factsPort = new LocalFieldInfoFactsPort(reopenedDatabase);
         var definitions = await factsPort.ReadAsync(
@@ -80,7 +79,7 @@ public sealed class FieldInfoPersistenceTests
                     new("Mixed", LegacyFieldKind.Date, 10, null))))],
             CancellationToken.None);
 
-        // 第二來源刻意換欄序：定義 ordinal 仍必須沿用第一來源，而非 Append 的欄序。
+        // 第二個來源刻意換了欄序，定義的 ordinal 仍要沿用第一個來源，不照 Append 的欄序。
         await env.Repository.AppendToBatchAsync(
             env.ProjectId,
             DatasetKind.Tb,

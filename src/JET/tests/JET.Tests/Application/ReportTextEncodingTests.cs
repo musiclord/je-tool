@@ -18,9 +18,9 @@ namespace JET.Tests.Application;
 
 /// <summary>
 /// 來源文字檔帶進 XML 不允許的控制字元時，ValidationReport 與
-/// INFReport 仍要產生，借貸不平照樣保留，報告讀回的文字與來源一字不差；Excel 的跳脫格式本身、Tab 與換行也不能被改掉。
-/// 寫入仍失敗時，支援日誌要指出工作表、儲存格與字元的碼位。JET 讀 Excel 檔時依同一規則還原，使用者在 Excel 看到什麼就匯入什麼。
-/// 文字全部是合成資料。
+/// INFReport 仍要照常產生，借貸不平照樣保留，報告讀回的文字要和來源一字不差。原文裡看起來像 Excel 跳脫格式的文字、Tab 與換行也不能被改掉。
+/// 如果寫入仍然失敗，支援日誌要指出工作表、儲存格與字元的碼位。JET 讀 Excel 檔時依同一套規則還原，所以使用者在 Excel 看到什麼，匯入的就是什麼。
+/// 測試用的文字全部是合成資料。
 /// </summary>
 public sealed class ReportTextEncodingTests
 {
@@ -74,7 +74,7 @@ public sealed class ReportTextEncodingTests
         Assert.Equal(DescriptionColumn, restored.GetProperty("gl").GetProperty("mapping").GetProperty("description").GetString());
     }
 
-    /// <summary>使用者在 Excel 存出的總帳：控制字元已是 _xHHHH_ 寫法，JET 匯入後是 Excel 顯示的原文。</summary>
+    /// <summary>使用者用 Excel 存出的總帳，控制字元已經是 _xHHHH_ 寫法，JET 匯入後要還原成 Excel 顯示的原文。</summary>
     [Theory]
     [InlineData("sqlite")]
     public async Task ExcelSourceSavedWithEscapedText_ImportsWhatExcelShows(string provider)
@@ -129,9 +129,9 @@ public sealed class ReportTextEncodingTests
         var mappedRows = preview.GetProperty("rows").EnumerateArray()
             .Select(row => row.EnumerateArray().Select(cell => cell.GetString()).ToArray())
             .ToArray();
-        // 只在總帳出現的 5000 在工作檔寫「Not in TB」，匯回時當成沒有科目名稱；
-        // 資料預覽在沒有存名稱的科目照全科目表的取法，顯示總帳含控制字元的名稱，同樣要和來源一字不差。
-        // 含控制字元的名稱由試算表也有的 1000 帶進工作檔，同樣要原樣讀回。
+        // 只在總帳出現的 5000 在工作檔寫「Not in TB」，匯回時當成沒有科目名稱。
+        // 資料預覽遇到沒有存名稱的科目，照全科目表的取法顯示總帳裡含控制字元的名稱，同樣要和來源一字不差。
+        // 含控制字元的名稱則由試算表也有的 1000 帶進工作檔，同樣要原樣讀回。
         var mapped = mappedRows.Single(row => row[0] == "5000");
         Assert.Equal(GlOnlyAccountName, mapped[1]);
         Assert.Equal(AccountMappingCategories.Cash, mapped[2]);
@@ -143,7 +143,7 @@ public sealed class ReportTextEncodingTests
     [Fact]
     public void Encode_WritesOnlyXmlCharactersThatExcelReadsBackAsTheOriginal()
     {
-        // 每一組是原文與依 Excel 跳脫格式應寫出的文字，逐字依規則推得，不由被測程式產生。
+        // 每一組是原文，以及依 Excel 跳脫格式應寫出的文字。預期文字照規則逐字寫出，沒有用被測程式產生。
         (string Original, string Written)[] cases =
         [
             ("合成", "合成"),
@@ -334,7 +334,7 @@ public sealed class ReportTextEncodingTests
         AssertLocation(Assert.IsType<ArgumentException>(error), "合成2", "A2", 0x0008);
     }
 
-    /// <summary>以文字檔匯入總帳，控制字元原樣進到案件；試算表另以活頁簿匯入，與總帳逐科目相符。</summary>
+    /// <summary>以文字檔匯入總帳，控制字元原樣存進案件。試算表另外用活頁簿匯入，和總帳逐科目相符。</summary>
     private static async Task<string> CreateCaseFromTextFileAsync(HandlerTestHost host, string provider)
     {
         var created = await host.DispatchAsync("project.create", Json(new
@@ -343,7 +343,7 @@ public sealed class ReportTextEncodingTests
         }));
         var id = created.GetProperty("projectId").GetString()!;
 
-        // V1 借方 10、貸方 9，借貸不平 1；V2 平衡，借方科目 5000 只在總帳出現。
+        // V1 借方 10、貸方 9，借貸不平 1。V2 借貸平衡，借方科目 5000 只在總帳出現。
         var gl = new StringBuilder()
             .Append($"傳票號碼,傳票日期,核准日期,科目代號,科目名稱,{DescriptionColumn},建立人員,金額,借方旗標\n")
             .Append($"V1,2025-06-01,2025-06-02,1000,{Quote(AccountName)},{Quote(Description)},{Quote(Preparer)},10,1\n")
@@ -354,8 +354,8 @@ public sealed class ReportTextEncodingTests
         await File.WriteAllTextAsync(glPath, gl.ToString(), new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
         await host.DispatchAsync("import.gl.fromFile", Json(new { filePath = glPath, encoding = "utf-8", delimiter = "," }));
 
-        // 1000 的試算表名稱也含控制字元：科目配對工作檔取試算表名稱，含控制字元的名稱才會經過工作檔再讀回；
-        // 只在總帳出現的科目寫「Not in TB」。
+        // 1000 的試算表名稱也含控制字元。科目配對工作檔取的是試算表名稱，所以這個含控制字元的名稱會寫進工作檔，再被讀回。
+        // 只在總帳出現的科目則寫「Not in TB」。
         var tbPath = new InlineTbWorkbookBuilder()
             .AddRow("1000", AccountName, 10m)
             .AddRow("4000", "合成收入", -9m)
@@ -438,7 +438,7 @@ public sealed class ReportTextEncodingTests
         return Assert.Single(page.Rows);
     }
 
-    /// <summary>匯出失敗時改以支援日誌記下的失敗欄位與例外說明失敗原因，測試輸出即是使用者匯出的日誌內容。</summary>
+    /// <summary>匯出失敗時，改用支援日誌記下的失敗欄位與例外說明失敗原因，測試輸出的就是使用者匯出的日誌內容。</summary>
     private static async Task<JsonElement> ExportReportsAsync(HandlerTestHost host, string id, string resultId)
     {
         try
@@ -461,7 +461,7 @@ public sealed class ReportTextEncodingTests
         return string.Join(", ", fields) + "\n" + error.GetProperty("exception").GetString();
     }
 
-    /// <summary>兩張工作表的記憶體活頁簿，附底稿用的樣式。不自動存檔，釋放時不會再寫一次含不合法字元的工作表。</summary>
+    /// <summary>建立有兩張工作表的記憶體活頁簿，附上底稿用的樣式。它不會自動存檔，所以釋放時不會再寫一次含不合法字元的工作表。</summary>
     private static SpreadsheetDocument CreateWorkbook(Stream stream, out WorksheetPart[] parts, out WorkbookStyleMap styles)
     {
         var document = SpreadsheetDocument.Create(stream, SpreadsheetDocumentType.Workbook, autoSave: false);
@@ -552,7 +552,7 @@ public sealed class ReportTextEncodingTests
         return text is null ? null : Decode(text);
     }
 
-    /// <summary>Excel 讀取 _xHHHH_ 的方式，從左到右還原；與被測的 ExcelText.Decode 分開寫，避免用被測程式核對自己。</summary>
+    /// <summary>照 Excel 讀取 _xHHHH_ 的方式從左到右還原。這段和被測的 ExcelText.Decode 分開寫，避免用被測程式核對自己。</summary>
     internal static string Decode(string text) =>
         Regex.Replace(text, "_x([0-9A-Fa-f]{4})_", match => ((char)int.Parse(match.Groups[1].Value, NumberStyles.HexNumber, CultureInfo.InvariantCulture)).ToString());
 }

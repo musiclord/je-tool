@@ -6,8 +6,8 @@ using static JET.Tests.Application.TaiwanSmeScenarioSupport;
 namespace JET.Tests.Application;
 
 /// <summary>
-/// 科目分類條件：借記固定資產且貸記費用的卡片（貸記營業費用，不含在建工程）與收入的非預期對方科目
-/// （收入無一般對方科目、預篩選「未預期借貸組合」、季末前借記收入）。預期值依規則手算。
+/// 測試科目分類條件。一是借記固定資產且貸記費用的卡片，貸方看營業費用，借方預設不含在建工程。
+/// 二是收入的非預期對方科目，包括收入無一般對方科目、預篩選「未預期借貸組合」與季末前借記收入。預期值都依規則手算。
 /// </summary>
 public sealed class TaiwanSmeAccountCategoryTests
 {
@@ -24,7 +24,7 @@ public sealed class TaiwanSmeAccountCategoryTests
             // B2：租金改列運輸設備（借固定資產下層、貸營業費用）。
             .AddRow("B2", "1", "2025-05-01", "1551", "運輸設備", "租金轉列資產", 30000, 1)
             .AddRow("B2", "2", "2025-05-01", "6112", "租金支出", "租金轉列資產", 30000, 0)
-            // B3：修繕費改列未完工程（在建工程，不在固定資產之下）。
+            // B3：修繕費改列未完工程。未完工程屬於在建工程，不在固定資產分類底下。
             .AddRow("B3", "1", "2025-06-01", "1571", "未完工程", "工程款轉列", 80000, 1)
             .AddRow("B3", "2", "2025-06-01", "6125", "修繕費", "工程款轉列", 80000, 0)
             // B4：以銀行存款購置房屋，屬正常交易。
@@ -73,9 +73,9 @@ public sealed class TaiwanSmeAccountCategoryTests
         // 這張卡預設包含下層：B1、B2、B6 三張。
         Assert.Equal((6L, 3L), await PreviewAsync(host, subtree));
         var hits = await CommitAndReadHitsAsync(host, subtree, node, role, noExpenseCredit);
-        // 包含下層：固定資產 = {1521, 1551}，營業費用 = {6112, 6125}。
-        // B1 借 1521、貸 6125；B2 借 1551、貸 6112；B6 借 1521、貸 6112，B6 的 1571 屬在建工程，不標記。
-        // B3 借方只有在建工程；B4 貸方是現金；B5 借方是費用。
+        // 包含下層時，固定資產 = {1521, 1551}，營業費用 = {6112, 6125}。
+        // B1 借 1521、貸 6125，B2 借 1551、貸 6112，B6 借 1521、貸 6112，這三張命中。B6 的 1571 屬於在建工程，所以那一列不標記。
+        // B3 的借方只有在建工程，B4 的貸方是現金，B5 的借方是費用，這三張都不命中。
         Assert.Equal(Keys("B1:1,2;B2:1,2;B6:1,3"), hits[0]);
         // 僅分類本身：借方只看 1521，貸方只看 6112，只有 B6 同時具備。
         Assert.Equal(Keys("B6:1,3"), hits[1]);
@@ -92,7 +92,7 @@ public sealed class TaiwanSmeAccountCategoryTests
         using var host = new HandlerTestHost();
         await InlineWorkbookProject.SetupAsync(host, b => b
             .WithColumns("傳票號碼", "傳票項次", "傳票日期", "科目代號", "科目名稱", "摘要", "金額", "借方旗標")
-            // S1：賒銷含銷項稅額，正常。
+            // S1：含銷項稅額的賒銷，屬正常交易。
             .AddRow("S1", "1", "2025-02-15", "1170", "應收帳款", "賒銷", 105000, 1)
             .AddRow("S1", "2", "2025-02-15", "4111", "銷貨收入", "賒銷", 100000, 0)
             .AddRow("S1", "3", "2025-02-15", "2204", "銷項稅額", "賒銷", 5000, 0)
@@ -104,10 +104,10 @@ public sealed class TaiwanSmeAccountCategoryTests
             .AddRow("S3", "1", "2025-03-10", "2130", "預收貨款", "預收轉銷貨", 21000, 1)
             .AddRow("S3", "2", "2025-03-10", "4111", "銷貨收入", "預收轉銷貨", 20000, 0)
             .AddRow("S3", "3", "2025-03-10", "2204", "銷項稅額", "預收轉銷貨", 1000, 0)
-            // S4：收入沖抵租金費用，不尋常。
+            // S4：收入沖抵租金費用，屬不尋常交易。
             .AddRow("S4", "1", "2025-04-15", "6112", "租金支出", "收入沖抵費用", 10000, 1)
             .AddRow("S4", "2", "2025-04-15", "4111", "銷貨收入", "收入沖抵費用", 10000, 0)
-            // S5：收入沖抵應付帳款，不尋常。
+            // S5：收入沖抵應付帳款，屬不尋常交易。
             .AddRow("S5", "1", "2025-05-15", "2170", "應付帳款", "收入沖抵應付", 8000, 1)
             .AddRow("S5", "2", "2025-05-15", "4111", "銷貨收入", "收入沖抵應付", 8000, 0)
             // S6：季底前的銷貨退回（借記收入）。
@@ -140,11 +140,11 @@ public sealed class TaiwanSmeAccountCategoryTests
             OneRule("未預期借貸組合", """{"type":"prescreen","prescreenKey":"unexpectedAccountPair"}"""),
             OneRule("收入無一般對方科目", """{"type":"revenueWithoutNormalCounterpart"}"""),
             OneRule("季底前 5 天借記收入", """{"type":"revenueDebitNearQuarterEnd","windowDays":5}"""));
-        // S1 有應收、S2 有現金、S3 有預收，含銷項稅額的正常銷貨都不命中；空白號碼的 X2 不屬於任何傳票，也不命中。
+        // S1 有應收、S2 有現金、S3 有預收，這些含銷項稅額的正常銷貨都不命中。空白號碼的 X2 不屬於任何傳票，也不命中。
         Assert.Equal(Keys("S4:2;S5:2"), hits[0]);
         // 「收入無一般對方科目」不把現金算成一般對方科目，所以現銷 S2 也命中。
         Assert.Equal(Keys("S2:2;S4:2;S5:2"), hits[1]);
-        // 季末前借記收入：3/31 前 5 天是 3/27 到 3/31，S6 的 3/28 借記收入命中；S8 在 5/10，不在任何季底視窗。
+        // 季末前借記收入：3/31 前 5 天是 3/27 到 3/31，所以 S6 在 3/28 借記收入會命中。S8 在 5/10，不在任何季底前 5 天的範圍內。
         Assert.Equal(Keys("S6:1"), hits[2]);
     }
 

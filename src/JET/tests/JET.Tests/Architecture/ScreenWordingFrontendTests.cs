@@ -3,7 +3,7 @@ using Xunit;
 namespace JET.Tests.Architecture;
 
 /// <summary>
-/// 畫面文字的守衛：只管顯示文字與格式，不涉及 action、識別字或底稿內容。
+/// 檢查畫面上的顯示文字與格式，不涉及 action、識別字或底稿內容。
 /// 每項都鎖住畫面字樣，並確認不該用的字樣不出現在同一個位置。
 /// </summary>
 public sealed class ScreenWordingFrontendTests
@@ -31,7 +31,7 @@ public sealed class ScreenWordingFrontendTests
     public void CommonSourceTab_UsesThePlainCommonTitle()
     {
         // 第五步工作區把卡片區塊的標頭整個藏起來，使用者實際看到的是左側分頁鈕。
-        // 分頁鈕寫「常用篩選條件」；畫面與程式都不出現小組名稱，因為 JET 不只給單一小組用。
+        // 左側分頁鈕只寫「常用篩選條件」，前端程式裡也不出現其他名稱的縮寫。
         var filter = ProductSources.FilterStepFrontend();
 
         Assert.Contains("sourceButton('common', '常用篩選條件')", filter, StringComparison.Ordinal);
@@ -43,7 +43,7 @@ public sealed class ScreenWordingFrontendTests
     [Fact]
     public void CriteriaReportAndHighRiskSummary_UsePlainActionNames()
     {
-        // 按鈕與操作名稱不重複「完成」；矩陣分頁稱為「符合條件摘要」。
+        // 按鈕與操作名稱不重複「完成」，高風險條件彙總裡依情境檢視的分頁叫「符合條件摘要」。
         var filter = ProductSources.FilterStepFrontend();
 
         Assert.Contains("(regenerate ? '重新產生條件篩選報告' : '產生條件篩選報告')", filter, StringComparison.Ordinal);
@@ -79,7 +79,7 @@ public sealed class ScreenWordingFrontendTests
 
         // The wording uses confirmation status, not submission terminology.
         Assert.DoesNotContain("'尚未提交'", app, StringComparison.Ordinal);
-        // 沒有 TB 時的原因句；用字是「尚未確認」，不是「還沒確認」。
+        // 沒有 TB 時的原因句用「尚未確認」，不用「還沒確認」。
         Assert.Contains("\"TB 欄位配對尚未確認，無法執行 GL 與 TB 逐科目比對。\"", ReadSource("AuditCore", "AccountComparisonProcedure.cs"), StringComparison.Ordinal);
     }
 

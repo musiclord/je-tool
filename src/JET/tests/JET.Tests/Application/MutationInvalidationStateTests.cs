@@ -40,8 +40,8 @@ public sealed class MutationInvalidationStateTests
         using var host = new HandlerTestHost();
         var prepared = await ReportRevisionStateTests.PrepareAsync(host, provider);
         var response = await MutateAsync(host, prepared.Id, action);
-        // 上游修改會清除下游：invalidatedResults 帶 filterScenarios，與 filter 同值；
-        // 篩選命中失效時情境也一起清掉，staleState.filter 回到從未執行，因此恆為 false。
+        // 上游修改會清除下游：invalidatedResults 帶的 filterScenarios 和 filter 同值。
+        // 篩選命中失效時情境也一起清掉，staleState.filter 回到從未執行，所以一定是 false。
         AssertInvalidated(response.GetProperty("invalidatedResults"), validation, prescreen, filter,
             accountMapping: action is "import.gl.fromFile" or "import.tb.fromFile" or "mapping.commit.gl" or "mapping.commit.tb");
         AssertFlags(response.GetProperty("staleState"), validation, prescreen, false);

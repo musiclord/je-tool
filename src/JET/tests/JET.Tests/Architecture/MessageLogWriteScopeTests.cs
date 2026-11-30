@@ -8,8 +8,8 @@ using Xunit;
 namespace JET.Tests.Architecture;
 
 /// <summary>
-/// log.append 必須能在長作業期間持續寫入 UX 訊息，但這個 concurrent 寫入例外
-/// 只能經 IMessageLogStore 觸及 message_log，不得成為案件資料的旁路 mutation。
+/// log.append 在長作業執行期間也要能持續寫入畫面訊息，所以它是允許和其他作業同時寫入的例外。
+/// 這個例外只能經由 IMessageLogStore 寫 message_log，不能變成修改其他案件資料的旁路。
 /// </summary>
 public sealed partial class MessageLogWriteScopeTests
 {

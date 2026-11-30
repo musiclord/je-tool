@@ -6,9 +6,8 @@ using Xunit;
 namespace JET.Tests.Application;
 
 /// <summary>
-/// log.append / log.recent 契約測試。
-/// 涵蓋：roundtrip wire shape、level 白名單、超長截斷、limit 夾擠、
-/// 留存上限修剪、無 active project 負向。
+/// log.append 與 log.recent 的契約測試。
+/// 涵蓋寫入後讀回的回應格式、level 白名單、缺少 text、超長訊息截斷、limit 的範圍限制，以及沒有作用中案件時的錯誤。
 /// </summary>
 public sealed class MessageLogHandlersTests
 {
@@ -33,7 +32,7 @@ public sealed class MessageLogHandlersTests
 
         Assert.Equal(3, messages.Count);
 
-        // 新→舊；occurredUtc 為可解析的 ISO 時間戳
+        // 結果依時間由新到舊排序，occurredUtc 為可解析的 ISO 時間戳。
         Assert.Equal("第三則（level 缺省 info）", messages[0].GetProperty("text").GetString());
         Assert.Equal("info", messages[0].GetProperty("level").GetString());
         Assert.Equal("warn", messages[1].GetProperty("level").GetString());
@@ -47,7 +46,7 @@ public sealed class MessageLogHandlersTests
         using var host = new HandlerTestHost();
         await host.DispatchAsync("project.create", CreatePayload);
 
-        // 訊息分成三級，error 是合法等級；不合法的例子用不在清單裡的 warning。
+        // 訊息分成三級，error 也是合法等級，所以不合法的例子改用不在清單裡的 warning。
         var ex = await Assert.ThrowsAsync<JetActionException>(
             () => host.DispatchAsync("log.append", """{ "level": "warning", "text": "x" }"""));
 
@@ -98,7 +97,7 @@ public sealed class MessageLogHandlersTests
         using var host = new HandlerTestHost();
         await host.DispatchAsync("project.create", CreatePayload);
 
-        // 超長訊息（如 column_mismatch 雙向差集）截斷而非拒絕（上限 4000 字元）
+        // 超過 4000 字元的訊息（例如 column_mismatch 的雙向差集）會直接截斷，這次寫入照常完成。
         var longText = new string('長', LogAppendHandler.MaxTextLength + 100);
         await host.DispatchAsync("log.append", JsonSerializer.Serialize(new { text = longText }));
 
@@ -118,7 +117,7 @@ public sealed class MessageLogHandlersTests
             await host.DispatchAsync("log.append", JsonSerializer.Serialize(new { text = $"訊息 {i}" }));
         }
 
-        // limit 下限 1（0 夾擠為 1）
+        // limit 下限為 1，傳入 0 時會調整為 1。
         var one = await host.DispatchAsync("log.recent", """{ "limit": 0 }""");
         Assert.Equal(1, one.GetProperty("messages").GetArrayLength());
         Assert.Equal("訊息 5", one.GetProperty("messages")[0].GetProperty("text").GetString());

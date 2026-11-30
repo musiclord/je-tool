@@ -3,7 +3,7 @@ using JET.Domain;
 
 namespace JET.Tests.Infrastructure;
 
-// 正式port必須同交易保存summary；facts oracle經正式port，不走另一個樣本提交入口。
+// 正式 port 必須在同一個交易裡保存 summary。測試取得 facts 也經過正式 port，不另開一個提交樣本的入口。
 internal static class ValidationExecutionTestData
 {
     internal static async Task<ValidationFacts> ExecuteForFactsAsync(
@@ -13,7 +13,7 @@ internal static class ValidationExecutionTestData
         await port.ExecuteAsync(plan, facts =>
         {
             captured = facts;
-            // 這些測試只觀察DB facts；用明示的opaque測試摘要完成同一持久化協定，不偽造目前版審計摘要。
+            // 這些測試只看資料庫裡的 facts，所以用一份標明測試用途、內容不解讀的摘要走完同一套寫入流程，不假造現行格式的驗證摘要。
             return new ResultRecord(plan.Request.ResultId, ResultKind.Validation, plan.Request.GeneratedUtc,
                 "{\"testPurpose\":\"validation-facts-oracle\"}");
         }, cancellationToken);

@@ -21,7 +21,7 @@ public sealed class FilterScenarioRuleUpgradeOnLoadTests
     [InlineData("conditionsNotArray")]
     [InlineData("nestedGroupMissingConditions")]
     [InlineData("nestedVoucherMissingConditions")]
-    // 巢狀條件缺子條件時仍須能移除；
+    // 上面兩例是巢狀條件缺少子條件，這時情境也必須能移除。
     [InlineData("deepUnusedMetadata")]
     public async Task DefinitionWithUnreadableStructure_UsesEmptyGroupsAndCanBeRemoved(string damage)
     {
@@ -376,7 +376,7 @@ public sealed class FilterScenarioRuleUpgradeOnLoadTests
             ("@text", where == "propertyName" ? "logicVersio" + unpairedSurrogate : unpairedSurrogate));
         var damaged = (await ReadScenariosAsync(host, context.ProjectId, provider)).Single(item => item.Position == 1);
         Assert.Contains(unpairedSurrogate, damaged.DefinitionJson);
-        // 讀篩選範圍的那一處排在「是不是目前規則」的檢查後面，現在的流程走不到；直接呼叫，確認它自己也回結果過期。
+        // 讀篩選範圍的那段程式排在「是不是目前規則」的檢查後面，目前的流程走不到，所以直接呼叫它，確認它自己也會回報結果過期。
         var unusable = Assert.Throws<JetActionException>(() => FilterPopulationScopeParser.ResolveSaved(
             [new SavedFilterScenario(damaged.Position, damaged.Name, damaged.Rationale, damaged.DefinitionJson, DateTimeOffset.UnixEpoch)]));
         Assert.Equal(JetErrorCodes.StaleResult, unusable.Code);

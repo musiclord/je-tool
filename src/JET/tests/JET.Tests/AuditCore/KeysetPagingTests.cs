@@ -6,7 +6,7 @@ using Xunit;
 namespace JET.Tests.AuditCore;
 
 /// <summary>
-/// 排序、搜尋與複合游標的組譯守衛。這裡只鎖 SQL 文字的形狀與游標的往返，
+/// 檢查排序、搜尋與複合游標的 SQL 組譯結果。這裡只核對 SQL 文字形狀與游標編解碼，
 /// 真正跑在 SQLite 上的結果由 Application 與 Infrastructure 的走訪測試負責。
 /// </summary>
 public sealed class KeysetPagingTests

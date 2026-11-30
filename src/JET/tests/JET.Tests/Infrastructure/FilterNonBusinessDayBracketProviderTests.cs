@@ -29,7 +29,7 @@ public sealed class FilterNonBusinessDayBracketProviderTests
           {"join":"OR","type":"prescreen","prescreenKey":"holidayPosting"}]}
         """;
 
-    // 已存情境裡較早的寫法：I 自成一組、組 join 固定 AND、兩條預篩選 join 都是 OR，排在所有條件組之後。
+    // 已存情境裡較早的寫法：非營業日卡片自成一組，組的 join 固定是 AND，兩條預篩選的 join 都是 OR，排在所有條件組之後。
     private const string OldPresetGroup = """
         {"join":"AND","conditions":[
           {"join":"OR","type":"prescreen","prescreenKey":"weekendPosting"},
@@ -53,7 +53,7 @@ public sealed class FilterNonBusinessDayBracketProviderTests
             return result.PreviewRows.Select(row => row.VoucherNumber!).Order(StringComparer.Ordinal).ToArray();
         }
 
-        // 只有非營業日：一個條件組裡只有 I。
+        // 只有非營業日：一個條件組裡只有非營業日卡片。
         var newOnly = await Hits("{\"join\":\"AND\",\"conditions\":[" + NewBracket + "]}");
         var oldOnly = await Hits(OldPresetGroup);
         Assert.Equal(new[] { "HOL-BLANK", "SAT-BLANK", "SUN-TEXT" }, newOnly);

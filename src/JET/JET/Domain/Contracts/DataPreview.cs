@@ -2,7 +2,7 @@ namespace JET.Domain;
 
 /// <summary>
 /// 使用者資料預覽（query.dataPreview）的業務資料集白名單。
-/// 與 dev 檢視的差異：不暴露實體資料表名，只開放使用者在各步驟會用到的資料。
+/// 和 dev 檢視不同，這裡不會露出實際的資料表名稱，只開放使用者在各步驟會用到的資料。
 /// </summary>
 public enum DataPreviewDataset
 {
@@ -17,7 +17,7 @@ public enum DataPreviewDataset
     /// <summary>DATE_DIMENSION：假日與補班日（calendar_day）。</summary>
     Calendar,
 
-    /// <summary>資料庫結構總覽：由 <c>JetSchemaCatalog</c> metadata 驅動，非任何資料表的列資料。</summary>
+    /// <summary>資料庫結構總覽，內容全部依 <c>JetSchemaCatalog</c> 的 metadata 產生，沒有讀取任何資料表的列資料。</summary>
     SchemaOverview
 }
 
@@ -62,8 +62,8 @@ public static class DataPreviewDatasetNames
 }
 
 /// <summary>
-/// GL(未納入測試) 每一列的未納入原因。日期不符分成前四種，分開標示並各自計數，
-/// 資料預覽可以只看其中一種；這些原因只用於標示與計數，不影響 GL 的範圍與審計結果。
+/// GL(未納入測試) 每一列的未納入原因。日期不符的情形分成前四種，各自標示、各自計數，
+/// 資料預覽可以只看其中一種。這些原因只用來標示與計數，不會影響 GL 的範圍與測試結果。
 /// </summary>
 public enum GlExclusionReason
 {
@@ -112,12 +112,12 @@ public static class GlExclusionReasonNames
     };
 }
 
-/// <summary>資料集專屬統計的 closed typed contract。</summary>
+/// <summary>各資料集專屬統計的基底型別，子型別只有固定的幾種。</summary>
 public abstract record DataPreviewStats;
 
 /// <summary>
-/// gl（GL）的概況統計（進階篩選的把關資訊）。
-/// 金額為 ABS(amount_scaled) 的顯示值——篩選的數值區間比較的就是絕對值。
+/// gl（GL）的概況統計，供使用者在進階條件篩選設定條件時參考。
+/// 金額是 ABS(amount_scaled) 換算後的顯示值，因為篩選的數值區間比較的就是絕對值。
 /// </summary>
 public sealed record GlPreviewStats(
     decimal AmountAbsMin,
@@ -127,7 +127,7 @@ public sealed record GlPreviewStats(
     long VoucherCount) : DataPreviewStats;
 
 /// <summary>
-/// glExcluded（GL(未納入測試)）五種互斥未納入原因的筆數，空 dataset 時仍明示為 0。
+/// GL(未納入測試) 這個資料集（glExcluded）五種未納入原因各自的筆數，原因之間互斥。資料集是空的時候，五個數字仍明確寫成 0。
 /// 只看一種原因時，這五個數字仍描述全部未納入測試的分錄。
 /// </summary>
 public sealed record GlExcludedPreviewStats(
@@ -157,18 +157,18 @@ public enum DataPreviewGlValueSource
     /// <summary>分錄表存的金額整數，換算成金額。</summary>
     EntryAmount,
 
-    /// <summary>分錄表的人工或自動判定，讀成 manual 或 automatic；沒有判定時是 null。</summary>
+    /// <summary>分錄表的人工或自動判定，讀成 manual 或 automatic，沒有判定時是 null。</summary>
     EntryManualAuto,
 
-    /// <summary>分錄表的未納入原因，讀成四種原因的回應值。</summary>
+    /// <summary>分錄表的未納入原因，讀成五種原因的回應值。</summary>
     EntryExclusionReason,
 
-    /// <summary>攸關資料元素的值，依欄位型別讀文字、日期或金額；這筆分錄沒有值時是 null。</summary>
+    /// <summary>攸關資料元素的值，依欄位型別讀成文字、日期或金額，這筆分錄沒有值時是 null。</summary>
     Rde
 }
 
 /// <summary>
-/// 資料預覽 GL 與 GL(未納入測試) 的一欄。Key 是回應 columns 的識別；Label 和欄位配對畫面同名；ValueType 是
+/// 資料預覽 GL 與 GL(未納入測試) 的一欄。Key 是這一欄在回應 columns 裡的識別，Label 和欄位配對畫面上的名稱相同，ValueType 是
 /// <see cref="RdeFieldValueTypeNames"/> 的 text、date 或 amount。Storage 是分錄表的欄名，攸關資料元素欄位則是它的 field_id。
 /// 欄位清單由 <see cref="DataPreviewGlColumns"/> 依已確認的配對產生。
 /// </summary>
@@ -180,13 +180,13 @@ public sealed record DataPreviewGlColumn(
     string Storage);
 
 /// <summary>
-/// 有界預覽結果：rows ≤ limit、cell 一律字串（NULL → null）。
-/// 一般資料集無資料 = 空 Columns/Rows + TotalCount 0（不是錯誤）；
-/// glExcluded 仍保留依配對算出的 Columns 與非 null 的零值 Stats。
-/// TotalCount 與 Stats 只在第一頁（offset 0）計算；之後的頁為 null，由畫面沿用第一頁的數字。
+/// 筆數有上限的預覽結果。回傳的列數不超過 limit，每一格都轉成字串，資料庫的 NULL 轉成 null。
+/// 一般資料集沒有資料時，回傳空的 Columns 與 Rows，TotalCount 為 0，這不算錯誤。
+/// glExcluded 沒有資料時，仍保留依配對算出的 Columns，Stats 也照樣回傳，各項都是 0。
+/// TotalCount 與 Stats 只在第一頁（offset 0）計算，之後的頁都是 null，由畫面沿用第一頁的數字。
 /// glExcluded 只看一種原因時，TotalCount 是這種原因的筆數。
-/// GL 與 GL(未納入測試) 另帶 ColumnDetails，和 Columns 同順序寫出每欄的名稱與型別；其他資料集為 null。
-/// 金額欄是存下的整數除以 MoneyScale 的精確十進位字串，不經過浮點數，四位小數的顯示交給畫面。
+/// GL 與 GL(未納入測試) 另外帶 ColumnDetails，依 Columns 的順序寫出每欄的名稱與型別，其他資料集則是 null。
+/// 金額欄是存下的整數除以 MoneyScale 得到的精確十進位字串，過程不經過浮點數，顯示成四位小數由畫面處理。
 /// </summary>
 public sealed record DataPreviewResult(
     IReadOnlyList<string> Columns,
@@ -197,10 +197,10 @@ public sealed record DataPreviewResult(
 
 public interface IDataPreviewRepository
 {
-    /// <param name="exclusionReason">只用於 <see cref="DataPreviewDataset.GlExcluded"/>：只回這種原因的分錄。</param>
+    /// <param name="exclusionReason">只用於 <see cref="DataPreviewDataset.GlExcluded"/>，只回傳這種原因的分錄。</param>
     /// <param name="glColumns">
-    /// GL 與 GL(未納入測試) 必須提供：依已確認的配對算出的欄位（<see cref="DataPreviewGlColumns"/>），倉儲照它產生查詢；
-    /// 其他資料集不使用。
+    /// 查詢 GL 與 GL(未納入測試) 時必須提供，內容是依已確認的配對算出的欄位（<see cref="DataPreviewGlColumns"/>），repository 照這份欄位產生查詢。
+    /// 其他資料集不使用這個參數。
     /// </param>
     Task<DataPreviewResult> GetPreviewAsync(
         string projectId,

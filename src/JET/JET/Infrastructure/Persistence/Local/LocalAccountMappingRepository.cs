@@ -9,7 +9,7 @@ namespace JET.Infrastructure;
 /// 科目配對的匯入與匯入狀態查詢（import.accountMapping.fromFile）。
 /// 和 GL、TB 匯入不同的地方：檔案格式固定三欄，沒有欄位配對這一步。所以寫匯入暫存表 <c>pbc_account_mapping</c>、
 /// 轉寫進 <c>account_mapping</c> 與新增自訂分類都在同一個交易裡完成，任何一列讀不出來就整批 rollback。
-/// 只支援取代匯入：科目配對是整份替換的設定檔，不合併多個來源。
+/// 只支援取代匯入，因為科目配對是整份替換的設定檔，不會合併多個來源。
 /// </summary>
 public sealed class LocalAccountMappingRepository(ILocalProjectDatabase database)
     : IAccountMappingStore, IAccountMappingImportPersistence
@@ -85,7 +85,7 @@ public sealed class LocalAccountMappingRepository(ILocalProjectDatabase database
             await cleanup.ExecuteNonQueryAsync(cancellationToken);
         }
 
-        // 科目配對換版,未預期借貸組合等規則結果即失效。
+        // 科目配對換成新的一份後，未預期借貸組合等規則的結果就失效了，所以在同一個交易裡清除。
         await ResultReset.ClearWithinAsync(
             connection,
             transaction,
@@ -106,7 +106,7 @@ public sealed class LocalAccountMappingRepository(ILocalProjectDatabase database
                 """;
             insertBatch.AddWithValue("@batchId", batchId);
             insertBatch.AddWithValue("@kind", kindName);
-            // source_file_path 這一欄的名稱帶 path，存的只是可攜的檔名，不是本機完整路徑。
+            // source_file_path 這一欄雖然名稱帶 path，存的卻只是可攜的檔名，沒有本機的完整路徑。
             insertBatch.AddWithValue("@filePath", source.FileName);
             insertBatch.AddWithValue("@fileName", source.FileName);
             insertBatch.AddWithValue("@sheetName", (object?)source.SheetName ?? DBNull.Value);
@@ -275,7 +275,7 @@ public sealed class LocalAccountMappingRepository(ILocalProjectDatabase database
             reader.GetInt32(1),
             reader.GetString(2),
             DateTimeOffset.Parse(reader.GetString(3)),
-            // EXISTS(...) 在 SQLite 回 INTEGER 0/1，以 Convert.ToBoolean(值) 轉成布林。
+            // EXISTS(...) 在 SQLite 會回傳 INTEGER 的 0 或 1，這裡以 Convert.ToBoolean 轉成布林值。
             Convert.ToBoolean(reader.GetValue(4)),
             Convert.ToBoolean(reader.GetValue(5)),
             Convert.ToBoolean(reader.GetValue(6)),

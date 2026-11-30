@@ -157,7 +157,7 @@ public sealed class ResultStaleStateLifecycleTests
             CancellationToken.None);
         Assert.False((await staleStore.ReadAsync(projectId, CancellationToken.None)).Filter);
 
-        // 上游修改會清除下游：零命中的已存版本連同定義一起清掉，filter 回到從未執行，不會標成待重跑。
+        // 上游修改會清除下游：零命中的已存版本連同定義一起清掉，filter 回到從未執行的狀態，也不會標成待重跑。
         await ResetAsync(
             connectionFactory(projectId),
             schemaPrefix,

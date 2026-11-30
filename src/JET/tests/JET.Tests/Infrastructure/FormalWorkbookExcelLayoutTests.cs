@@ -218,8 +218,9 @@ public sealed class FormalWorkbookExcelLayoutTests
     }
 
     /// <summary>
-    /// 同一份合成資料分別用和 Excel 相同的寫法與照 SDK 寫出的寫法產生：文字一份在共用字串表、一份是 inline string，
-    /// 儲存格的內容與外觀都相同。內容的比對把共用字串與 inline string 當成同一種文字，外觀的比對不看儲存格型別。
+    /// 同一份合成資料分別用和 Excel 相同的寫法，以及照 SDK 原樣寫出的寫法產生兩份檔案。前者的文字放在共用字串表，
+    /// 後者是 inline string，但兩份儲存格的內容與外觀都要相同。比對內容時把共用字串與 inline string 當成同一種文字，
+    /// 比對外觀時不看儲存格型別。
     /// </summary>
     [Fact]
     public async Task ExcelLayout_KeepsCellContentAndAppearance()
@@ -234,7 +235,7 @@ public sealed class FormalWorkbookExcelLayoutTests
             var asWrittenPackage = await ExportPackageAsync(FormalWorkbookLayout.AsWritten);
             await File.WriteAllBytesAsync(sameAsExcel, sameAsExcelPackage);
             await File.WriteAllBytesAsync(asWritten, asWrittenPackage);
-            // 前提：兩份的寫法真的不同，比對才有意義。
+            // 先確認兩份的寫法真的不同，後面的比對才有意義。
             Assert.Equal(["inlineStr", "inlineStr", "inlineStr"], DetailTextCellTypes(asWrittenPackage));
             Assert.Equal(["s", "s", "s"], DetailTextCellTypes(sameAsExcelPackage));
 
@@ -256,8 +257,8 @@ public sealed class FormalWorkbookExcelLayoutTests
     }
 
     /// <summary>
-    /// 新寫的共用字串編號從範本原有的項目數接下去。寫出期間範本的項目數變了，已經寫出的編號就會指錯文字，
-    /// 所以收尾時核對，不符是程式錯誤，丟出 <see cref="InvalidOperationException"/>，不寫出這份檔案。
+    /// 新寫入的共用字串，編號接在範本原有的項目數後面。如果寫出期間範本的項目數變了，已經寫出的編號就會指到錯的文字。
+    /// 所以收尾時會核對項目數，不符時視為程式錯誤，丟出 <see cref="InvalidOperationException"/>，這份檔案也不會寫出。
     /// </summary>
     [Fact]
     public async Task TemplateSharedStringsChangedWhileWriting_FailsWithAProgrammingError()
@@ -287,14 +288,14 @@ public sealed class FormalWorkbookExcelLayoutTests
     }
 
     /// <summary>
-    /// 摘要頁用 DOM 改一格、存回；明細頁用 <see cref="ReportSheetWriter"/> 寫三列，兩邊都有含換行的文字。
+    /// 摘要頁用 DOM 改一格後存回，明細頁用 <see cref="ReportSheetWriter"/> 寫三列，兩邊都有含換行的文字。
     /// 回傳輸出壓縮檔裡每個項目解壓後的內容。
     /// </summary>
     private static async Task<IReadOnlyDictionary<string, byte[]>> ExportEntriesAsync() =>
         Entries(await ExportPackageAsync(FormalWorkbookLayout.SameAsExcel));
 
     /// <summary>
-    /// 照 <see cref="ExportEntriesAsync"/> 的內容寫出整份輸出檔；<paramref name="beforeClose"/> 在寫完工作表、收尾之前執行。
+    /// 照 <see cref="ExportEntriesAsync"/> 的內容寫出整份輸出檔。<paramref name="beforeClose"/> 在寫完工作表、收尾之前執行。
     /// </summary>
     private static async Task<byte[]> ExportPackageAsync(
         FormalWorkbookLayout layout,
@@ -401,14 +402,14 @@ public sealed class FormalWorkbookExcelLayoutTests
         XmlResolver = null
     };
 
-    /// <summary>共用字串項目的文字：一般文字與富文字每一段的 t 接起來，不含注音標示。</summary>
+    /// <summary>取出共用字串項目的文字，把一般文字與富文字每一段的 t 接起來，注音標示裡的文字不算在內。</summary>
     private static string ItemText(XElement item) =>
         string.Concat(item
             .Descendants(Spreadsheet + "t")
             .Where(text => text.Parent?.Name != Spreadsheet + "rPh")
             .Select(text => text.Value));
 
-    /// <summary>所有 c 的 r 涵蓋的範圍，寫法和 Excel 的 dimension 相同；只有一格時寫那一格，沒有格子時寫 A1。</summary>
+    /// <summary>所有 c 的 r 涵蓋的範圍，寫法和 Excel 的 dimension 相同。只有一格時寫那一格，沒有格子時寫 A1。</summary>
     private static string WrittenRange(XElement worksheet)
     {
         var cells = worksheet

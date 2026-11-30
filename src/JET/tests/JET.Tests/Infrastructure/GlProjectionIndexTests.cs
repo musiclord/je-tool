@@ -6,8 +6,8 @@ using Xunit;
 namespace JET.Tests.Infrastructure;
 
 /// <summary>
-/// 確認 GL 配對的投影做完以後，gl 的內容、索引與查詢的執行計畫，都和剛建好的案件資料庫一樣。
-/// 投影成功、被擋下或取消，gl 的四個索引都還在，定義文字與彼此的先後也不變；
+/// 確認 GL 配對的投影做完以後，gl 的內容正確，索引與查詢的執行計畫也和剛建好的案件資料庫一樣。
+/// 不論投影成功、被擋下或取消，gl 的四個索引都還在，定義文字與彼此的先後也不變。
 /// 每一列照來源的順序寫進 gl，沒有配對分錄序號時，每張傳票的分錄依來源順序從 1 編起。
 /// </summary>
 public sealed class GlProjectionIndexTests
@@ -85,7 +85,7 @@ public sealed class GlProjectionIndexTests
 
         await ProjectAsync(database, projectId, batchId, lineItemMapped: false, CancellationToken.None);
 
-        // 金額存放倍率是 10,000；沒有配對分錄序號，每張傳票依來源順序編 1、2。
+        // 金額存放倍率是 10,000。因為沒有配對分錄序號，每張傳票的分錄依來源順序編成 1、2。
         var key1 = "2" + "2147483649" + "1".PadRight(29, '0');
         var key2 = "2" + "2147483649" + "2".PadRight(29, '0');
         GlRow[] expected =
@@ -126,7 +126,7 @@ public sealed class GlProjectionIndexTests
         var expected = await ReadFreshGlIndexesAsync(root);
         var batchId = await ImportAsync(database, projectId, InterleavedLines);
 
-        // 查核期間不含任何一列，沒有分錄列入 GL，整批擋下。
+        // 查核期間不含任何一列，沒有分錄能列入 GL，所以整批被擋下。
         var error = await Assert.ThrowsAsync<JetActionException>(() => ProjectAsync(
             database, projectId, batchId, lineItemMapped: false, CancellationToken.None,
             periodStart: new DateOnly(2024, 1, 1), periodEnd: new DateOnly(2024, 12, 31)));

@@ -17,13 +17,13 @@ const { contractJetApi, unchecked } = require('./support/action-contract.cjs');
 const UPSTREAM_RESET_MESSAGE = '前面步驟的資料已更改，已存的篩選情境已清除，請重新設定。';
 // 已存滿 10 個情境時的提醒。
 const SCENARIO_LIMIT_MESSAGE = '最多可儲存 10 個篩選情境，請先移除不需要的情境。';
-// 「從情境範例開始」預設隱藏（Ui.FEATURES.scenarioTemplates 預設關著）；要用範例的測試用 examplesFixture，
-// 或把 EXAMPLES_ON 交給夾具，先把開關打開，托盤與範例才會畫出來。
+// 「從情境範例開始」預設隱藏，因為 Ui.FEATURES.scenarioTemplates 預設關著。要用範例的測試請改用 examplesFixture，
+// 或把 EXAMPLES_ON 交給夾具先打開開關，托盤與範例才會畫出來。
 const EXAMPLES_ON = { scenarioTemplates: true };
 const examplesFixture = (options = {}) => filterOperationFixture({ ...options, features: EXAMPLES_ON });
 
 // 科目配對編輯器用依上下層縮排的分類下拉選單與共用搜尋框。
-// 這裡解析正式畫面的標記取得控制項，不另外手寫。
+// 這裡直接解析正式畫面的標記來取得控制項，測試不另外手寫一份標記。
 function accountEditorControls(ui, store) {
   const html = ui.accountMappingEditor.html(store.getState(), true), dom = treeDom();
   dom.content.innerHTML = html;
@@ -68,8 +68,8 @@ function scenarioLifecycleFixture() {
   }
   function bindRemoval(index, action = 'confirm-remove-scenario') {
     const pending = [], nodes = new Map(), actions = [];
-    // 第五步一次只存或刪一個情境：畫面送 filterScenarioSave、filterScenarioRemove 或 filterScenarioRecheck，只帶正在處理的那一個情境；
-    // 移除送 filterScenarioRemove，所以假物件提供這個方法。
+    // 第五步一次只存或刪一個情境：畫面送 filterScenarioSave、filterScenarioRemove 或 filterScenarioRecheck，只帶正在處理的那一個情境。
+    // 移除時送的是 filterScenarioRemove，所以假物件要提供這個方法。
     window.JetApi = contractJetApi(Object.fromEntries(['filterCommit', 'filterScenarioRemove', 'filterPreview', 'queryFilterVoucherPage'].map(method =>
       [method, payload => new Promise((resolve, reject) => pending.push({method, payload, resolve, reject}))])));
     window.JetUi.run = (label, fn, options) => {
@@ -318,7 +318,7 @@ test('a published report survives unavailable catalog refresh without losing oth
 });
 
 // 報告檔已產生、卻寫不進操作紀錄時，照樣回報成功，回應的 warnings 帶提醒。
-// 四種產生報告都經過 applyReportExport，提醒在這裡顯示；報告清單照常更新。
+// 四種產生報告都經過 applyReportExport，所以提醒在這裡顯示，報告清單也照常更新。
 test('report exports show the audit-log reminder carried in the response warnings', () => {
   const window = { setTimeout, clearTimeout }, context = vm.createContext({ window });
   for (const file of ['state.js', 'ui-core.js']) vm.runInContext(fs.readFileSync(path.join(root, file), 'utf8'), context);
@@ -358,8 +358,8 @@ test('successful operations clear only their own stale state and workingPaper do
   store.resetWorkflow();
   store.setProject({ projectId: 'never-run' });
   store.setCategoryAfterSave({ revision: 1, categories: [] });
-  // setter 不複製後端的依賴矩陣；固定回應明示未計算的結果不算過期。
-  // 後端回應帶 filterScenarios，而且一律和 filter 同值；以下模擬回應照實帶上。
+  // setter 不另外複製後端的依賴矩陣。這裡的固定回應明確表示，還沒計算過的結果不算過期。
+  // 後端回應帶 filterScenarios，而且一律和 filter 同值。以下的模擬回應也照實帶上。
   store.applyMutationEffects({ invalidatedResults: { validation: false, prescreen: true, filter: true, filterScenarios: true },
     staleState: { validation: false, prescreen: false, filter: false }, reports: [] });
   assert.deepEqual(JSON.parse(JSON.stringify(store.getState().staleState)), { validation: false, prescreen: false, filter: false },
@@ -385,7 +385,7 @@ test('successful operations clear only their own stale state and workingPaper do
   assert.equal(window.JetUi.staleNoticeHtml, undefined, 'no page-wide stale notice is offered');
   store.resetWorkflow(); store.setProject({ projectId: 'optional-tb' });
   // 沒有已儲存的篩選情境也能匯出底稿，沒有 TB 也能往下做。
-  // 第六步的關卡本身沒有缺項；只有 GL 時，第三步與第四步就通過。
+  // 第六步的關卡本身沒有缺項。只有 GL 時，第三步與第四步也會通過。
   assert.deepEqual(JSON.parse(JSON.stringify(window.JetUi.stepGate(store.getState(), 5).missing)),
     [], 'no saved scenario is required to export the workingPaper');
   store.setImportResult('gl', { batchId: 'gl' });
@@ -439,7 +439,7 @@ test('account range selection drags both ways, reverses, cancels and keeps chang
     requestAnimationFrame(fn) { const id = ++frameId; frames.set(id, fn); return id; }, cancelAnimationFrame(id) { frames.delete(id); } };
   const source = fs.readFileSync(path.join(root, 'account-mapping-editor.js'), 'utf8');
   window.JetUi.registerWorkflowReset = () => {};
-  // 已選科目數經 Ui.countText 顯示；這個夾具只載入科目配對編輯器，所以補上和 ui-core.js 相同寫法的替身。
+  // 已選科目數由 Ui.countText 顯示。這個夾具只載入科目配對編輯器，所以補上和 ui-core.js 相同寫法的替身。
   window.JetUi.countText = value => Number(value).toLocaleString('en-US');
   vm.runInNewContext(source.replace('Ui.accountMappingEditor =', 'global.bindSelectionTest = bindAccountSelection; Ui.accountMappingEditor ='), { window });
   window.bindSelectionTest(card, m);
@@ -531,7 +531,7 @@ test('auditor wording identifies the actual workbook field and the result being 
     assert.equal(interpolate(declaration[1]), interpolate(declaration[2]), key + ': the fourth-step name and the fifth-step label are the same sentence');
     return interpolate(declaration[2]);
   }
-  // 登錄裡沒有 RarePreparer 與 RareAccount；這裡以非授權編製人員核對名稱與標籤是同一句。
+  // 登錄裡沒有 RarePreparer 與 RareAccount。這裡改用非授權編製人員，核對名稱與標籤是同一句。
   assert.doesNotMatch(definitions, /PrescreenRuleKeys\.(RarePreparer|RareAccount)\b/);
   assert.equal(domainLabel('NonAuthorizedPreparer'), '非授權編製人員');
   const catalog = fs.readFileSync(path.join(product, 'AuditCore/RuleCatalog.cs'), 'utf8');
@@ -552,7 +552,7 @@ test('saving clears the submitted draft and preview, preserves later drafts, and
   const window = { setTimeout: () => 0, clearTimeout() {} };
   const document = { querySelector: () => null, createElement: () => ({ textContent: '', get innerHTML() { return this.textContent; } }) };
   const context = vm.createContext({ window, document });
-  // 第五步分成五個檔案：前四個先載入，主檔的內部函式從 FilterStep 取；completeScenarioSave 在已存情境那一塊，
+  // 第五步分成五個檔案：前四個先載入，主檔的內部函式從 FilterStep 取。completeScenarioSave 在已存情境那一塊，
   // 所以在五個檔案合起來的原始碼裡找。
   for (const file of ['state.js', 'ui-core.js', ...FILTER_STEP_PARTS]) vm.runInContext(fs.readFileSync(path.join(root, file), 'utf8'), context);
   const source = fs.readFileSync(path.join(root, 'steps/filter-step.js'), 'utf8');
@@ -670,7 +670,7 @@ test('account editor keeps drafts on failure, saves only changed accounts, pages
 });
 
 // 存檔後讀不回科目配對摘要時，照樣回報成功並提醒：後端回應不帶摘要欄位，只帶提醒與失效結果。
-// 畫面保留存檔前的摘要與比對用的批次，套用失效結果並顯示提醒；已存的分類不算待儲存，之後改分類照常可以再存。
+// 畫面保留存檔前的摘要與比對用的批次，套用失效結果並顯示提醒。已存的分類不再算待儲存，之後改分類照常可以再存。
 test('account editor keeps the previous summary when the saved summary cannot be read back', async () => {
   const reads = [], writes = [];
   const window = { setTimeout, clearTimeout, JetApi: contractJetApi({
@@ -712,8 +712,8 @@ test('account editor keeps the previous summary when the saved summary cannot be
   assert.equal(reads.length, 1, 'the editor keeps its loaded page instead of starting over');
 });
 
-// 跨頁保留，一次儲存：勾選與已套用的分類在換頁後都保留，最後按一次儲存；
-// 超過 500 筆時分批送出，失敗的那一批之後仍待儲存。
+// 勾選與已套用的分類在換頁後都會保留，最後按一次儲存即可。
+// 超過 500 筆時分批送出，失敗的那一批之後仍然是待儲存。
 test('account editor keeps selections and pending categories across pages and saves them together', async () => {
   const reads = [], writes = [], messages = [];
   const window = { setTimeout, clearTimeout, JetApi: contractJetApi({
@@ -761,7 +761,7 @@ test('account editor keeps selections and pending categories across pages and sa
   assert.match(render().html, /科目分類已儲存/);
   assert.equal(ui.accountMappingEditor.pendingCount(), 0);
 
-  // 501 個改動分成 500 與 1 兩批；第二批失敗時只剩那 1 筆待儲存。
+  // 501 個改動會分成 500 與 1 兩批送出，第二批失敗時只剩那 1 筆待儲存。
   render().control('[data-account-search]').fire('submit');
   reads[3].resolve({ rows: Array.from({ length: 501 }, (_, i) => ({ accountNumber: 'C' + i, accountName: 'Bulk', categoryId: null })), nextCursor: null });
   await settle();
@@ -779,8 +779,8 @@ test('account editor keeps selections and pending categories across pages and sa
   assert.match(render().html, /共 1 個科目待儲存/);
 });
 
-// 離開第四步前，如果還有沒儲存的科目分類就先詢問；
-// 留在這裡、先不儲存仍可離開、儲存並繼續三種選擇都要照字面發生。儲存科目分類只清除預篩選與篩選，不清除驗證。
+// 離開第四步前，如果還有沒儲存的科目分類就先詢問。
+// 「留在這裡」「先不儲存」「儲存並繼續」三種選擇都要照字面發生。儲存科目分類只會清除預篩選與篩選，驗證結果會保留。
 test('pending account categories ask before leaving the validation step and honour each choice', async () => {
   const f = usageJourneyFixture('validate'), eligibleValidation = f.state.results.validate;
   f.dom.document.body = f.dom.element('body'); f.dom.document.removeEventListener = () => {};
@@ -825,7 +825,7 @@ test('pending account categories ask before leaving the validation step and hono
   assert.equal(f.state.filter.savedScenarios.length, 0, 'saving categories clears the saved scenarios');
 });
 
-// 回首頁或退出時選「不儲存」，只詢問一次就繼續離開；改動不保留是對話框寫明的結果。
+// 回首頁或退出時選「不儲存」，只會詢問一次就繼續離開。對話框已經寫明這些改動不會保留。
 test('leaving the case with unsaved account categories asks once and then departs', async () => {
   const f = usageJourneyFixture('validate');
   f.dom.document.body = f.dom.element('body'); f.dom.document.removeEventListener = () => {};
@@ -845,7 +845,7 @@ test('leaving the case with unsaved account categories asks once and then depart
   assert.equal(f.requests.some(r => r.action === 'accountMappingSave'), false);
 });
 
-// 在第四步留下一個未儲存的科目分類；前面幾步都完成，旅程夾具原本就有 3 個已存情境，第五、六步都可以進入。
+// 在第四步留下一個未儲存的科目分類。前面幾步都完成，旅程夾具原本就有 3 個已存情境，第五、六步都可以進入。
 async function pendingCategoryJourney() {
   const f = usageJourneyFixture('validate'), eligibleValidation = f.state.results.validate;
   f.dom.document.body = f.dom.element('body'); f.dom.document.removeEventListener = () => {};
@@ -872,7 +872,7 @@ function resolveCategorySave(f) {
     staleState: { validation: false, prescreen: true, filter: false }, reports: [] });
 }
 
-// 儲存科目分類會清除預篩選結果與篩選情境，對話框要先寫明；會清掉情境時預設停在「留在這裡」。
+// 儲存科目分類會清除預篩選結果與篩選情境，對話框要先寫明。會清掉情境時，預設按鈕停在「留在這裡」。
 // 存完後前往最遠還能進入的步驟。沒有情境也能匯出底稿，清掉情境後第六步仍開著，所以存完照樣前往第六步。
 test('the pending-categories dialog says what saving clears and lands on the furthest open step', async () => {
   const f = await pendingCategoryJourney();
@@ -901,7 +901,7 @@ test('the pending-categories dialog says what saving clears and lands on the fur
   assert.equal(f.dom.document.activeElement.getAttribute('data-pending-choice'), 'save');
 });
 
-// 原生視窗每按一次關閉就呼叫一次 exitApp；對話框開著時不會再疊出第二個。結束時的三種選擇都照字面發生。
+// 原生視窗每按一次關閉就會呼叫一次 exitApp，但對話框開著時不會再疊出第二個。結束時的三種選擇都照字面發生。
 for (const finalChoice of ['continue', 'save']) test('closing twice with unsaved categories opens one dialog, staying stays and "' + finalChoice + '" leaves', async () => {
   const f = await pendingCategoryJourney();
   f.store.setView('workflow');
@@ -950,7 +950,7 @@ test('running prescreen asks first only when account categories are unsaved', as
 });
 
 // 重新匯入、確認配對或用 Excel 匯入科目配對，都會丟掉第四步還沒儲存的科目分類，
-// 送出前先用同一個「尚未儲存的分類」對話框詢問。選「留在這裡」不送出；選繼續才送出。沒有改動時直接送出，
+// 送出前先用同一個「尚未儲存的分類」對話框詢問。選「留在這裡」就不送出，選繼續才送出。沒有改動時直接送出，
 // 由下方的匯入、配對與科目配對檔測試涵蓋。
 // 這幾個動作本身就會清除或取代已儲存的分類，先存也留不住，所以對話框不提供「儲存並繼續」。第三欄記錄呼叫端傳的 saveable。
 function stubPendingCategories(f) {
@@ -1023,8 +1023,8 @@ test('the dialog before importing an account mapping file offers only staying or
   assert.equal(f.requests.some(r => r.action === 'accountMappingSave'), false);
 });
 
-// 分類設定儲存後，要套用到已刪分類的待儲存改動拿掉，
-// 在科目表上方寫出取消了幾個科目；其他待儲存改動保留，「儲存科目分類」只送留下來的改動。
+// 分類設定儲存後，原本要套用到已刪分類的待儲存改動會被拿掉，
+// 並在科目表上方寫出取消了幾個科目。其他待儲存改動保留，「儲存科目分類」只送留下來的改動。
 // 留著已刪分類的改動，每次儲存都會被後端以「科目或分類已變更」拒絕。
 test('deleting a category drops only the pending account changes that used it and says how many', async () => {
   const f = usageJourneyFixture('validate');
@@ -1050,8 +1050,8 @@ test('deleting a category drops only the pending account changes that used it an
   assert.deepEqual(plain(f.request('accountMappingSave').payload.changes), [{ accountNumber: '2000', categoryId: 'builtin.revenue' }]);
 });
 
-// 執行完整的正式畫面程式與事件處理；只有 DOM 底層與非同步的 action 回應用替身，
-// WebView 實際的焦點與捲動不在這裡測。
+// 執行完整的正式畫面程式與事件處理，只有 DOM 底層與非同步的 action 回應用替身。
+// WebView 實際的焦點與捲動不在這裡測試。
 function fixture() {
   const requests = [], saves = [];
   const window = { setTimeout, clearTimeout, JetApi: contractJetApi({
@@ -1175,7 +1175,7 @@ test('account work has exclusive JET and Excel views; settings return to the cho
   assert.match(view(), /role="tabpanel" id="account-method-panel"/);
 });
 
-// 科目配對檔準備中或失敗時，「在 JET 配對」分頁也看得到一行狀態；成功時只在 Excel 分頁呈現。
+// 科目配對檔準備中或失敗時，「在 JET 配對」分頁也看得到一行狀態，成功時則只在 Excel 分頁呈現。
 test('account mapping file status reaches the JET tab only while preparing or after a failure', () => {
   const f = fixture();
   f.store.getState().mapping.gl.committed = { committedUtc: 'synthetic' };
@@ -1233,7 +1233,7 @@ test('left-side examples and actions use normal page flow without sticky overlay
   assert.match(source, /template\.pickField === 'text'/);
   assert.doesNotMatch(source, /data-legacy-example-field/);
   // 用語統一以「已儲存」為準。
-  // 範例清單先說套用的後果；常駐說明保持精簡，不寫「已儲存的情境不受影響」。
+  // 範例清單先說明套用的後果。常駐說明保持精簡，所以不寫「已儲存的情境不受影響」。
   assert.match(source, /套用後會替換目前的條件。/);
   assert.doesNotMatch(source, /已儲存的情境不受影響/);
   assert.doesNotMatch(source, /沿用 2024 JE 篩選表的代號/);
@@ -1254,7 +1254,7 @@ test('completed validation with a difference stays visible and allows the next s
   completeness.eligibility.warning = '缺少匯入控制總數，可繼續篩選。';
   assert.equal(f.window.JetUi.stepGate(f.store.getState(), 4).ok, true);
   // 狀態照實寫比對對象。
-  // 新案件一定有存入筆數與合計；萬一缺了，卡片照一般的「未通過」寫，不寫「無法核對」。
+  // 新案件一定有存入筆數與合計。萬一缺了，卡片仍照一般情況寫「未通過」，不會改寫成「無法核對」。
   const missingTotals = f.render().container.innerHTML;
   const missingTotalsCard = missingTotals.slice(missingTotals.indexOf('完整性測試'), missingTotals.indexOf('借貸不平測試'));
   assert.doesNotMatch(missingTotalsCard, /無法核對/);
@@ -1667,9 +1667,9 @@ test('failed or cancelled full imports retain selection and old data, retry alon
   assert.equal(f.store.getState().importState.gl.batchId,'new');
 });
 
-// 匯入成功後，寫入新資料的那一次重繪就要畫出結果與徽章；之後收起精靈不會再重繪，
-// 否則卡片會多停在「匯入中…」，「剛剛重新匯入（時間）」徽章也不會出現。這裡在資料更新的那一次通知就重畫並檢查。
-// 按鈕叫「加入」「更換」；加入的徽章寫「剛剛加入新檔（時間）」，不寫「已加入來源」。
+// 匯入成功後，寫入新資料的那一次重繪就要畫出結果與徽章。之後收起精靈時不會再重繪，所以如果這次沒畫出來，
+// 卡片會多停在「匯入中…」，「剛剛重新匯入（時間）」徽章也不會出現。這裡在資料更新的那一次通知就重畫並檢查。
+// 按鈕名稱是「加入」與「更換」。加入後的徽章寫「剛剛加入新檔（時間）」，不會寫成「已加入來源」。
 for (const [mode, badge, other] of [['replace', /剛剛重新匯入（/, /剛剛加入新檔/], ['append', /剛剛加入新檔（/, /剛剛重新匯入|已加入來源/]])
 test('a finished ' + mode + ' import shows the result and the just-imported badge in the same update', async () => {
   const f = fixture(), calls = [];
@@ -1754,7 +1754,7 @@ function authorizedPreparerReviewFixture() {
   return { ...f, imports, clears, render, openCard, importList, context };
 }
 
-// 斷言實際渲染與操作結果，不只比對 Store 裡的數字。
+// 這裡檢查實際畫出的畫面與操作後的結果，不只比對 Store 裡的數字。
 test('authorized list explains counted rows and preserves all counts after project reload', async () => {
   const f = authorizedPreparerReviewFixture(); f.openCard();
   const result = { rowCount: 35, sourceColumn: 'Employee ID', sourceRowCount: 54,
@@ -1774,7 +1774,7 @@ test('authorized list explains counted rows and preserves all counts after proje
   f.openCard(); assertCounts(f.render().html());
 });
 
-// 提示避免專業術語、不得過長；依分類屬於需要注意，用琥珀色。
+// 提示避免專業術語，也不能過長。這則提醒在訊息等級上屬於需要注意，所以用琥珀色。
 test('authorized list zero matches warn without rejecting the successful import and unknown GL mapping is not zero', async () => {
   const f = authorizedPreparerReviewFixture(); f.openCard();
   await f.importList({ rowCount: 35, sourceColumn: 'Employee ID', matchedPreparerCount: 0 });
@@ -1820,7 +1820,7 @@ test('authorized list preview explains Excel title rows and removal describes th
 
 test('GL mapping success refreshes the authorized list comparison without another invalidation', async () => {
   const f = authorizedPreparerReviewFixture();
-  // 草稿照正式畫面能確認的樣子補齊必填欄位；斷言只看建立人員。
+  // 草稿照正式畫面能確認的樣子補齊必填欄位。斷言只檢查建立人員。
   f.store.setImportResult('gl', { rowCount: 1, columns: ['doc', 'date', 'acc', 'name', 'desc', 'amt', 'author'] });
   f.store.replaceMappingDraft('gl', { voucherNumber: 'doc', glDate: 'date', accountNumber: 'acc', accountName: 'name', description: 'desc', amount: 'amt', createdBy: 'author' });
   f.store.setAuthorizedPreparerState({ rowCount: 35, matchedPreparerCount: null });
@@ -1838,7 +1838,7 @@ test('GL mapping success refreshes the authorized list comparison without anothe
     selector === '[data-action="commit-gl"]' ? { addEventListener: (_, handler) => { click = handler; } } : null };
   f.window.exposedBindGlMapping({ querySelector: () => section });
   click(); await settle();
-  // 建立人員的配對鍵是 createdBy；第二句確認不送出拼法相近的 createBy。
+  // 建立人員的配對鍵是 createdBy。第二個斷言確認不會送出拼法相近的 createBy。
   assert.equal(committedPayload.mapping.createdBy, 'author');
   assert.equal(Object.hasOwn(committedPayload.mapping, 'createBy'), false);
   assert.equal(f.store.getState().importState.authorizedPreparer.matchedPreparerCount, 2);
@@ -1849,7 +1849,7 @@ test('GL mapping success refreshes the authorized list comparison without anothe
 });
 
 // 確認配對已存檔、但讀不到授權清單比對狀態時，回應不帶這個欄位，畫面保留現有的比對結果。
-// 一併附上的提醒句由後端測試核對；這裡的假回應只能用正式後端記錄過的形狀，所以只省略欄位。
+// 一併附上的提醒句由後端測試核對。這裡的假回應只能用正式後端記錄過的形狀，所以只省略欄位。
 test('GL mapping success without the authorized list comparison keeps the shown comparison', async () => {
   const f = authorizedPreparerReviewFixture();
   f.store.setImportResult('gl', { rowCount: 1, columns: ['doc', 'date', 'acc', 'name', 'desc', 'amt', 'author'] });
@@ -1938,8 +1938,8 @@ test('authorized list selects an identifier, keeps the draft on failure, cancels
   assert.doesNotMatch(render().html(),/data-action="clear-authorized-preparer"/);
 });
 
-// 非營業日那張卡加入目前的條件組；範例缺值時要說明第幾組第幾條。
-// 以下直接執行正式前端腳本，核對草稿形狀、送出形狀、舊情境重開與提示文字；卡片以代號識別。
+// 非營業日那張卡會加入目前的條件組。範例缺值時，提示要說明是第幾組第幾條。
+// 以下直接執行正式前端腳本，核對草稿形狀、送出形狀、舊情境重開與提示文字。卡片以代號識別。
 function commonCardFixture() {
   const window = { setTimeout: () => 0, clearTimeout() {}, JetFocus: { defer(fn) { window.deferred = fn; } } };
   const document = { querySelector: () => null, createElement: () => ({ textContent: '', get innerHTML() { return this.textContent; } }) };
@@ -1982,7 +1982,7 @@ function commonCardFixture() {
 }
 
 // The non-business-day card excludes makeup days and keeps its group position and card identity.
-// 身分標記記卡片代號；自動名稱依加入順序，用頓號接起卡片名稱。
+// 身分標記記的是卡片代號。自動名稱依加入順序，用頓號接起卡片名稱。
 // 畫面沒有「作用中組已選」的計數標題，這裡數被標成已選的卡片。
 // 卡片直接加入一條「總帳日期 在非營業日」：卡片就是這一條欄位條件，卡片標記在它身上，底下沒有子條件。
 test('the non-business-day card joins the active group as one condition of nonbusiness days excluding makeup days', () => {
@@ -2011,7 +2011,7 @@ test('the non-business-day card joins the active group as one condition of nonbu
 });
 
 // 整個第五步畫面與樣式表都沒有「情境層級」區塊。
-// 卡片用代號點選，身分標記記代號；任何以 PresetGroup 結尾的鍵與字樣都不存在。
+// 卡片用代號點選，身分標記記的是代號。任何以 PresetGroup 結尾的鍵與字樣都不存在。
 test('the non-business-day card leaves no scenario-level block on the rendered filter step or in the stylesheet', () => {
   const f = filterOperationFixture();
   f.click(cardSelector(BLANK)); f.click(cardSelector(NON_BUSINESS));
@@ -2051,7 +2051,7 @@ test('adding the non-business-day card twice never shares the condition or the p
   assert.equal(draft.name, '非營業日之分錄、非營業日之分錄');
 });
 
-// 身分標記記代號；名稱期望值依加入順序，用頓號接起卡片名稱。
+// 身分標記記的是代號。名稱期望值依加入順序，用頓號接起卡片名稱。
 test('removing the non-business-day card only touches the active group and keeps the other group bracket', () => {
   const f = commonCardFixture();
   const draft = f.toggle(NON_BUSINESS); f.toggle(BLANK);
@@ -2082,11 +2082,11 @@ test('the wire keeps the group order, strips UI keys and records no new preset g
   assert.equal(JSON.stringify(wire).includes('presetGroup'), false);
 });
 
-// 這個舊情境的舊來源代碼，後端讀回時不認得，所以來源是 null；名稱用合成名稱。
+// 這個舊情境的舊來源代碼，後端讀回時不認得，所以來源是 null。名稱用合成名稱。
 // 編輯來源是第 2 版，每條都沒有卡片。
 test('a scenario saved with the old separate non-business-day group reopens as ordinary conditions with the same tree', () => {
   const f = commonCardFixture();
-  // 舊情境裡有「假日過帳」，要有國定假日清單才能保存，所以這裡補上清單；核對的是讀回與保存的樹。
+  // 舊情境裡有「假日過帳」，要有國定假日清單才能保存，所以這裡補上清單。這裡核對的是讀回與保存的樹。
   f.store.setCalendarState({ holidayCount: 3 });
   const old = {
     name: '舊版非營業日情境', rationale: 'old', source: null,
@@ -2253,7 +2253,7 @@ test('picking files continues after one fails, offers an encoding retry in place
 });
 
 // 文字檔改選分隔符或編碼後重新讀前 10 列，
-// 「只讀到一欄」的提醒跟著出現或消失，不必先展開預覽；勾掉的來源也不會因為改選被重新勾回。
+// 「只讀到一欄」的提醒會跟著出現或消失，不必先展開預覽。勾掉的來源也不會因為改選被重新勾回。
 test('changing a text source delimiter refreshes the single-column notice without opening the preview', async () => {
   const SINGLE = '只讀到一欄。若檔案上方有公司名稱或報表標題列';
   const previews = [];
@@ -2348,7 +2348,7 @@ test('opening a worksheet preview shows the notice the preview returns next to t
 });
 
 // 來源檔前面有標題列時，使用者在待匯入清單指定「欄名在第幾列」，
-// 預覽與匯入都帶這個值；匯入後的來源清單寫出「欄名在第 N 列」。
+// 預覽與匯入都帶這個值，匯入後的來源清單會寫出「欄名在第 N 列」。
 test('a worksheet whose column names sit below a title row takes the header row in the pending list and sends it with the preview and the import', async () => {
   const previews = [], calls = [];
   const w = importWizardFixture(api => {
@@ -2410,8 +2410,8 @@ test('an Access table offers no header row because its column names come from th
   assert.match(w.render().html(), /2 欄/);
 });
 
-// 欄名列填得比工作表內容還多時讀取失敗，那一格照樣留在這一列，改小之後自動恢復；
-// 「重新檢視」沿用這一列的欄名列，不把選擇清回第 1 列；超過 Excel 列數上限的值不送出。
+// 欄名列填得比工作表內容還多時讀取會失敗，但那一格照樣留在這一列，改小之後就自動恢復。
+// 「重新檢視」會沿用這一列的欄名列，不會把選擇清回第 1 列。超過 Excel 列數上限的值不會送出。
 test('a worksheet whose header row is set past its content keeps the header row in place so a smaller value recovers it', async () => {
   const previews = [];
   let inspections = 0;
@@ -2513,7 +2513,7 @@ test('project creation blocks whitespace names and reversed periods before sendi
   sameDay.submit(); assert.equal(f.creates.length, 1, 'same-day periods remain valid');
 });
 
-// 查核期間的年份限制在 1900 到 2100；句子和後端相同，寫出要修正的欄位與下一步。
+// 查核期間的年份限制在 1900 到 2100 之間。錯誤訊息和後端相同，寫出要修正的欄位與下一步。
 // 年份多於四位數的值也用同一句，不落到「起始日不能晚於截止日」。
 test('project creation blocks audit period years outside 1900 to 2100 before sending an action', () => {
   const sentence = { periodStart: '查核起始日的年份須在 1900 到 2100 之間。請修正年份後再建立案件。',
@@ -2620,7 +2620,7 @@ test('metadata result invalidation follows backend flags rather than frontend da
     const draft = f.store.getState().filter.draft, preview = { count: 3 };
     f.store.setFilterPreview(preview);
     const saved = [{ name: 'Keep saved definition', groups: [] }]; f.store.setSavedScenarios(saved);
-    // 契約分開「修改影響」與「持久化結果過期」；接著核對哪些結果清除、哪些保留。
+    // action 回應把要清除的下游結果（invalidatedResults）和已保存結果的過期狀態（staleState）分開寫。接著核對哪些結果清除、哪些保留。
     f.store.updateProjectMetadata({ project: { ...syntheticMetadata(), prepStartDate: '2024-02-01' },
       invalidatedResults: { ...flags, filterScenarios: flags.filter }, staleState: flags,
       reports: [{ reportId: 'existing', stale: flags.filter }] });
@@ -2654,7 +2654,7 @@ test('metadata impact clears an unsaved preview even when no persisted result ca
   assert.equal(f.store.getState().filter.preview, null);
   assert.equal(f.store.getState().results.prescreen, null);
   assert.equal(f.store.getState().results.validate.id, 'independent-validation');
-  // 上游修改清除下游：沒儲存的條件也回到預設，不另外提示。
+  // 上游修改會清除下游的結果，沒儲存的條件也一起回到預設。草稿是空的又沒有已存情境時，畫面不另外提示。
   assert.notEqual(f.store.getState().filter.draft, draft);
   assert.deepEqual(plain(f.store.getState().filter.draft), { name: '', rationale: '', groups: [] });
   assert.equal(f.store.getState().messages.some(m => m.text === UPSTREAM_RESET_MESSAGE), false,
@@ -2786,7 +2786,7 @@ test('scenario-used account category can be removed, cancelled, retried and save
 });
 
 // 科目分類的上下層級與分類用途預設隱藏，開關 Ui.FEATURES.categoryHierarchy 預設關著。
-// 先核對開關關著時第四步不畫分類用途、上層分類、進階設定與它們的說明；再打開開關，核對上下層編輯。
+// 先核對開關關著時第四步不畫分類用途、上層分類、進階設定與它們的說明，接著打開開關，核對上下層編輯。
 test('account category editor can submit a new parent and child together and inherits purpose only until manually changed', async () => {
   const closed = categoryReviewFixture();
   closed.render().click('[data-action="add-category"]');
@@ -2840,8 +2840,8 @@ test('account category parent removal names direct children, waits for confirmat
 });
 
 // 第四步「套用分類」是下拉選單，這裡檢查下拉的縮排。
-// 「進階設定」預設隱藏，開關 Ui.FEATURES.categoryHierarchy 預設關著：開關關著時沒有「進階設定」按鈕，
-// 但案件已有的上下層照樣畫出縮排；再打開開關，核對進階設定按鈕。
+// 「進階設定」預設隱藏，因為開關 Ui.FEATURES.categoryHierarchy 預設關著。開關關著時沒有「進階設定」按鈕，
+// 但案件已有的上下層照樣畫出縮排。接著打開開關，核對進階設定按鈕。
 test('account category editor and apply dropdown show hierarchy and newly added labels receive focus', () => {
   const f = categoryReviewFixture(); f.store.setCategory({ revision: 2, categories: classificationTree() });
   const hidden = f.render().html;
@@ -2864,13 +2864,13 @@ test('new classification cards and the category pair check default to subtree wh
   for (const type of ['accountSide', 'accountPair', 'specialAccountCategoryPair']) assert.equal(ui.newFilterCondition(type).categorySelection, 'subtree');
   // 分類組合由常用查法「借方與貸方分類組合」加入，同樣包含下層分類。
   const checks = ui.FIELD_SHORTCUT_GROUPS.flatMap(group => group.checks);
-  // 常用查法沒有「科目分類」；科目分類是欄位條件「類別」那一組的科目分類欄位，
-  // 加入的是一條分類留空的科目分類條件，不預設借方；規格從欄位的規格取，同樣核對預設包含下層。
+  // 常用查法裡沒有「科目分類」，科目分類是欄位條件「類別」那一組的科目分類欄位。
+  // 加入的是一條分類留空的科目分類條件，不會預設借方。條件規格取自欄位的規格，同樣核對預設包含下層。
   assert.equal(checks.some(check => check.key === 'accountInCategory'), false);
   const categoryField = ui.FilterStep.CHOICE_FIELDS.find(field => field.id === 'accountCategory').spec;
   assert.deepEqual(plain(categoryField), { type: 'accountSide', categoryMode: 'is', categoryIds: [], categorySelection: 'subtree' });
   for (const [key, spec] of [['categoryPair', checks.find(check => check.key === 'categoryPair').conditions[0]], ['accountCategory', categoryField]]) {
-    // 每條條件只表達一件事，借方與分類分為兩條；核對分類預設包含下層。
+    // 每條條件只表達一件事，所以借方與分類分成兩條。這裡核對分類預設包含下層。
     assert.equal(spec.categorySelection ?? ui.newFilterCondition(spec.type).categorySelection, 'subtree', key);
   }
   f.store.setCategory({ revision: 2, categories: classificationTree() });
@@ -2878,7 +2878,7 @@ test('new classification cards and the category pair check default to subtree wh
   const wire = f.filterApi.wire({ name: 'Old rule', rationale: 'Synthetic', groups: [{ conditions: [old] }] });
   assert.equal(wire.groups[0].conditions[0].categorySelection, undefined);
   assert.match(f.filterApi.summary(old, 0), /相同分類用途/);
-  // 「選取依據」下拉屬於隱藏的上下層級，開關關著時條件卡片不畫；打開開關後畫出，新條件選在包含下層分類。
+  // 「選取依據」下拉選單屬於隱藏的上下層級，開關關著時條件卡片不畫它。打開開關後才畫出，新條件預設選在包含下層分類。
   const fresh = { ...ui.newFilterCondition('accountSide'), categoryIds: ['builtin.cash'] };
   assert.doesNotMatch(f.filterApi.controls(fresh, 0, 0), /選取依據|data-rule-bind="categorySelection"/);
   ui.FEATURES.categoryHierarchy = true;
@@ -2918,7 +2918,7 @@ test('classification tree has no search and preserves explicit collapsed branche
   }
   let dom = render(); dom.querySelector('[data-category-toggle="builtin.cash"]').fire();
   assert.equal(dom.querySelector('[data-category-node="bank"]').hidden, true);
-  // 分類樹沒有搜尋框；收合、展開與重繪後的狀態由真實事件驗證。
+  // 分類樹沒有搜尋框。收合、展開與重繪後的狀態都用真實事件驗證。
   assert.equal(!!dom.querySelector('[data-category-search]'), false);
   dom.querySelector('[data-category-toggle="builtin.cash"]').fire();
   assert.equal(dom.querySelector('[data-category-node="bank"]').hidden, false);
@@ -2929,7 +2929,7 @@ test('classification tree has no search and preserves explicit collapsed branche
 });
 
 // 同功能的元件只有一套：分類樹的展開用共用的展開箭頭按鈕，名稱說出它控制哪一個分類的下層，
-// 開關只寫在 aria-expanded，按鈕不顯示「展開」「收合」；沒有下層的分類留同樣寬的空位，名稱才對齊。
+// 開合狀態只寫在 aria-expanded，按鈕不顯示「展開」「收合」。沒有下層的分類留同樣寬的空位，名稱才會對齊。
 test('classification tree toggles are shared chevron buttons named after their category and report their state through aria-expanded', () => {
   const f = categoryReviewFixture(), ui = f.window.JetUi;
   f.store.setCategory({ revision: 2, categories: classificationTree() });
@@ -2999,8 +2999,8 @@ test('account-tree category selection is atomic for server truncation and the ex
   }
 });
 
-// 有搜尋字時勾選分類，仍選入整個分類與下層分類的科目，和勾選框的文字一致；
-// 清單換成顯示整個分類，搜尋框清空。
+// 即使有搜尋字，勾選分類時仍會選入整個分類與下層分類的科目，和勾選框的文字一致。
+// 之後清單改為顯示整個分類，搜尋框也會清空。
 test('account-tree category checkbox selects the whole category even while searching', async () => {
   const f = accountTreeReviewFixture();
   f.render().search('現金');
@@ -3049,7 +3049,7 @@ function syntheticAccountRows(prefix, count) {
   return Array.from({ length: count }, (_, i) => ({ accountNumber: prefix + String(i).padStart(3, '0'), accountName: 'Synthetic', categoryId: 'bank' }));
 }
 
-// 第五步的科目清單和其他明細表一樣每頁 200 個，用共用的分頁列換頁；勾過的科目換頁後仍留在條件裡，回到那一頁時照樣勾著。
+// 第五步的科目清單和其他明細表一樣每頁 200 個，用共用的分頁列換頁。勾過的科目換頁後仍留在條件裡，回到那一頁時照樣勾著。
 test('account-tree pages use the shared pager and keep ticked accounts across pages', async () => {
   const f = accountTreeReviewFixture();
   f.render().click('[data-account-tree-category=""]');
@@ -3082,7 +3082,7 @@ test('account-tree pages use the shared pager and keep ticked accounts across pa
   assert.deepEqual(plain(f.rule.values), ['0099', 'A001']);
 });
 
-// 換分類、搜尋或清除搜尋時，科目清單回到第一頁，頁數照第一頁讀回的總數；只有一頁時不顯示分頁列。
+// 換分類、搜尋或清除搜尋時，科目清單回到第一頁，頁數照第一頁讀回的總數。只有一頁時不顯示分頁列。
 test('account-tree search, clearing the search and another category go back to the first page', async () => {
   const f = accountTreeReviewFixture();
   const position = () => /data-page-position[^>]*>([^<]*)</.exec(f.render().html)[1];
@@ -3126,7 +3126,7 @@ function filterEditorsFixture() {
   const context = vm.createContext({ window, document });
   // 第五步分成五個檔案：前四個先載入，主檔的內部函式從 FilterStep 取。
   for (const file of ['state.js', 'ui-core.js', 'filter-values.js', ...FILTER_STEP_PARTS]) vm.runInContext(fs.readFileSync(path.join(root, file), 'utf8'), context);
-  // 「欄位條件」分頁的畫面函式是 fieldPickerHtml；未預期借貸組合只在預篩選分頁，所以一併匯出 prescreenPickerHtml。
+  // 「欄位條件」分頁的畫面函式是 fieldPickerHtml。未預期借貸組合只在預篩選分頁，所以一併匯出 prescreenPickerHtml。
   vm.runInContext(fs.readFileSync(path.join(root, 'steps/filter-step.js'), 'utf8').replace("  Ui.registerStep('filter', render);",
     filterStepExposure('exposedFilter', ['bind', 'fieldPickerHtml', 'prescreenPickerHtml', 'addFieldCondition', 'addFieldShortcut', 'conditionFromSpec', 'findFieldShortcut','bindCompoundRule', 'compoundRuleHtml', 'ruleRowHtml', 'ruleSubjectHtml', 'ruleProblem', 'readBackHtml', 'toWireDraft', 'syncViewState'], 'getView: () => FilterStep.viewState')), context);
   // 替換字串和正式的匯出一致，只多匯出 matchStatusHtml 供下面的測試使用。
@@ -3146,7 +3146,7 @@ function filterEditorsFixture() {
   return { window, store, ui, api, editor, text: html => html.replace(/<[^>]+>/g, '') };
 }
 
-// 文字欄位的值清單不分比較方式都用同一套分隔；金額清單一行一個，千分位逗號不拆。
+// 文字欄位的值清單不論比較方式，都用同一套分隔方式。金額清單一行一個值，千分位逗號不會被拆開。
 test('text list editors split the accepted separators for every comparison without splitting money grouping commas', () => {
   const f = filterEditorsFixture(), values = f.ui.FilterValues;
   for (const [field, operator] of [['description', 'contains'], ['description', 'in'], ['description', 'notIn'], ['voucherNumber', 'in'],
@@ -3189,7 +3189,7 @@ test('trailing digit and month-day editors accept the same separators and preser
   assert.deepEqual(plain(f.ui.FilterValues.wire(days, state).values), ['1', '2', '3', '4', '31']);
 });
 
-// 開頭符合與結尾符合和包含一樣，一次收多個值，分隔方式也和包含相同；送出時不帶 value。
+// 開頭符合與結尾符合和包含一樣，一次收多個值，分隔方式也和包含相同。送出時不帶 value。
 test('prefix and suffix comparisons take a value list like contains and still read a saved single value', () => {
   const f = filterEditorsFixture(), values = f.ui.FilterValues, state = f.store.getState();
   for (const operator of ['startsWith', 'notStartsWith', 'endsWith', 'notEndsWith']) {
@@ -3233,7 +3233,7 @@ test('filter dates use GL formats and the project ROC setting without changing m
 // 借貸方向只用「借貸別」，分類子條件不繼承方向。
 test('classification children have no hidden direction and personnel/account bracket fields default to exact lists', () => {
   const f = filterEditorsFixture();
-  // 欄位可用性與規則前置條件只有一個來源：「加入子條件」不加入選單上停用的項目。這個夾具沒有匯入科目配對，「科目分類」是停用的；
+  // 欄位可用性與規則前置條件只有一個來源：「加入子條件」不加入選單上停用的項目。這個夾具沒有匯入科目配對，「科目分類」是停用的。
   // 這裡要看的是分類子條件的方向，所以先匯入有分類的科目配對。
   f.store.setAccountMappingState({ hasAnyCategory: true, hasRevenue: true, hasCounterpart: true });
   for (const [type, choice, expected] of [['voucher', 'type:accountSide', { drCr: undefined }], ['group', 'field:approvedBy', { operator: 'in', field: 'approvedBy' }], ['group', 'field:createdBy', { operator: 'in', field: 'createdBy' }], ['group', 'field:accountNumber', { operator: 'in', field: 'accountNumber' }]]) {
@@ -3257,8 +3257,8 @@ test('same-row bracket and voucher child menus do not offer voucher-wide absent 
   assert.doesNotMatch(f.api.ruleRowHtml({ ...child, categoryMode: 'absent' }, { conditions: [child] }, 0, 0, false), /option value="absent"/);
 });
 
-// 不能用的已存條件，原因寫在卡片上：每一種條件的原因都寫在卡片同一個位置，
-// 樣態選單照樣寫條件名稱，不用原因取代名稱。
+// 已存條件不能用時，原因寫在卡片上，而且每一種條件的原因都寫在卡片的同一個位置。
+// 樣態選單仍然寫條件名稱，不會用原因取代名稱。
 test('unavailable saved risk selections keep their name and explain on the card', () => {
   const f = filterEditorsFixture();
   for (const [key, label] of [['nonAuthorizedPreparer', '非授權編製人員'], ['unexpectedAccountPair', '未預期借貸組合']]) {
@@ -3398,18 +3398,18 @@ test('group and between-group AND/OR switches update only the intended saved joi
 test('unexpected account pair uses the same revenue and any-counterpart prerequisites as step four', () => {
   const f = filterEditorsFixture(), rule = { type: 'prescreen', prescreenKey: 'unexpectedAccountPair' };
   for (const [mapping, reason] of [
-    // 原因寫出缺的分類名稱；同一個樣式也用在預篩選分頁那一項的說明，所以不加行首行尾錨點。
+    // 原因寫出缺的分類名稱。同一個比對樣式也用在預篩選分頁那一項的說明，所以不加行首與行尾錨點。
     [{ hasRevenue: false, hasCounterpart: true }, /科目配對中尚無歸類為「Revenue」的科目，請先在第四步設定/],
     [{ hasRevenue: true, hasCounterpart: false }, /科目配對中尚無歸類為「Receivables」「Cash」或「Receipt in advance」的科目，請先在第四步設定/] ]) {
     f.store.setAccountMappingState(mapping);
     assert.match(f.api.ruleProblem(rule)?.message || '', reason);
     assert.match(f.api.ruleSubjectHtml(rule, 'pattern'), /<option[^>]*value="prescreen:unexpectedAccountPair"[^>]*selected/);
-    // 停用看預篩選分頁的「未預期的借貸組合」，原因寫在該項下方；欄位條件分頁沒有這一項。
+    // 停用狀態看預篩選分頁的「未預期的借貸組合」，原因寫在那一項下方。欄位條件分頁沒有這一項。
     assert.match(f.api.prescreenPickerHtml(), /data-add-prescreen="unexpectedAccountPair"[^>]*disabled/);
     assert.match(f.api.prescreenPickerHtml(), new RegExp('id="filter-prescreen-note-unexpectedAccountPair">[^<]*(?:' + reason.source + ')'));
     assert.doesNotMatch(f.api.fieldPickerHtml(), /unexpectedAccountPair/);
   }
-  // 三種對方科目角色有一種就夠，不要求三種都有。
+  // 對方科目的三種角色只要有其中一種就符合前置條件，不必三種都有。
   f.store.setAccountMappingState({ hasRevenue: true, hasCounterpart: true });
   assert.equal(f.api.ruleProblem(rule), null);
   assert.doesNotMatch(f.api.prescreenPickerHtml(), /data-add-prescreen="unexpectedAccountPair"[^>]*disabled/);
@@ -3443,7 +3443,7 @@ test('completeness detail shows only the account comparison; the stored-entry ch
     eligibleSource: { rowCount: 123, totalDebit: 4567.89, totalCredit: 4567.89 },
     gl: { rowCount: 123, totalDebit: 4567.89, totalCredit: 4567.89 }, rowCountMatch: true, amountMatch: true } };
   const item = f.v.VALIDATION_ITEMS.find(entry => entry.title === '完整性測試');
-  // 通過時沒有明細，和借貸不平測試通過時一樣；JET 自己的寫入核對不放上畫面。
+  // 通過時沒有明細，和借貸不平測試通過時一樣。JET 自己做的寫入核對不放到畫面上。
   assert.equal(f.v.detailHtml(item.detail(data)), '');
   // 科目不符時只列逐科目比對，沒有寫入核對的兩欄表。
   data.completenessTest.diffAccountCount = 1;
@@ -3485,7 +3485,7 @@ test('tiny nonzero differences stay visible on summaries, first pages and subseq
     assert.match(html, /不足 0\.01/); assert.match(html, /完整.*驗證報告|驗證報告.*完整/);
   }
   assert.match(f.v.statsBarHtml(data), /不足 0\.01/);
-  // 金額欄靠右：明細分頁表的金額欄用 { cell, className } 欄位設定，和第五步的欄位設定同一種寫法；顯示的字逐字核對。
+  // 金額欄靠右對齊。明細分頁表的金額欄用 { cell, className } 欄位設定，和第五步的欄位設定是同一種寫法。顯示的文字逐字核對。
   for (const column of [f.v.DETAIL_PAGE_SPECS.completeness.columns[4], f.v.DETAIL_PAGE_SPECS.voucherBalance.columns[3]]) {
     assert.equal(column.className, 'preview-table__amount');
   }
@@ -3520,7 +3520,7 @@ test('a reason detail shows only the backend sentence and all blank-source categ
   assert.deepEqual(plain(item.detail(data).columns.slice(3, 5)), ['傳票號碼', '科目編號']);
 });
 
-// 第四步照舊版，沒有編製分錄較少的人員與使用較少的科目兩條規則；
+// 第四步照舊版，沒有編製分錄較少的人員與使用較少的科目兩條規則。
 // 「較少使用之科目」不數 11 筆以下的科目，狀態寫 GL 裡的相異科目數。
 test('blank preparers retain separate rows while showing a readable label and the account summary status shows the account count', () => {
   const f = stepScreensFixture();
@@ -3556,13 +3556,13 @@ test('null posting and hit counts never claim a measured zero or an all-clear re
   assert.equal(f.v.hitCountStatus({ count: 0 }).text, '未發現');
 });
 
-// 第四步沒有另外的摘要與捷徑，排除的資料從右側預覽入口查看；這裡核對送出的查詢與排除原因。
+// 第四步沒有另外的摘要與捷徑，排除的資料從右側預覽入口查看。這裡核對送出的查詢與排除原因。
 test('excluded data stays available through the sidebar without a duplicate population summary', async () => {
   const f = stepScreensFixture();
   assert.doesNotMatch(fs.readFileSync(path.join(root, 'steps/validate-step.js'), 'utf8'), /populationSummaryHtml|preview-excluded-entries/);
   f.ui.openDataPreview('glExcluded');
   assert.deepEqual(plain(f.requests[0].payload), { dataset: 'glExcluded', offset: 0, limit: 200 }); // glExcluded 是「GL(未納入測試)」這份資料。
-  // 「日期不符」分成四種原因，正式後端回五個計數；這裡的假資料照正式的形狀。
+  // 「日期不符」分成四種原因，正式後端會回五個計數。這裡的假資料照正式的形狀。
   f.requests[0].resolve({ columns: [], rows: [], totalCount: 0,
     stats: { blankGlDateCount: 4, unrecognizedGlDateCount: 1, beforePeriodCount: 5, afterPeriodCount: 6, postingStatusCount: 5 } }); await settle();
   assert.match(f.previewDom.node('note').innerHTML, /過帳狀態不符/);
@@ -3752,7 +3752,7 @@ for (const entry of JSON.parse(fs.readFileSync(path.join(__dirname, '../JET.Test
 
 function responseEffectsFixture() {
   const requests = [], window = { setTimeout, clearTimeout, addEventListener() {}, JetFocus: { defer() {}, move() {}, trapDialogTab() {} }, JetApi: contractJetApi({}) };
-  // 為了讓 Escape 一次只關最上層的對話框，app.js 的對話框堆疊在 document 上掛、拆鍵盤監聽，並用 contains 確認登記的對話框還在畫面上；假 document 補上瀏覽器本來就有的這兩個成員。
+  // 為了讓 Escape 一次只關最上層的對話框，app.js 的對話框堆疊在 document 上掛、拆鍵盤監聽，並用 contains 確認登記的對話框還在畫面上。假 document 因此補上瀏覽器本來就有的這兩個成員。
   const document = { readyState: 'loading', addEventListener() {}, removeEventListener() {}, contains: () => true, querySelector: () => null,
     createElement: () => ({ textContent: '', get innerHTML() { return this.textContent; } }) };
   for (const action of ['projectDeletePreview', 'projectDelete', 'mappingValueProfile', 'mappingCommitGl', 'mappingCommitTb']) {
@@ -3826,7 +3826,7 @@ test('state hydration setters do not maintain a second mutation dependency matri
   }
 });
 
-// 回應讀不到結果狀態時，未知的旗標保持過期，不改成 false。
+// 回應讀不到結果狀態時，狀態未知的旗標一律維持過期，不會被改成 false。
 test('saved scenario response with unavailable result state keeps stale flags and shows the committed warning', () => {
   const f = responseEffectsFixture(), state = seedResults(f);
   const warning = '變更已儲存，但畫面上的結果狀態與報告清單沒有更新；重新開啟案件就會更新，不必重做變更。';
@@ -3849,7 +3849,7 @@ test('GL import response consumes authoritative effects including an unsaved pre
   assert.deepEqual(plain(state.staleState), { validation: false, prescreen: false, filter: false });
 });
 
-// project.update 的回應不帶 artifacts，前端也不讀它，所以輸入只帶 reports；這裡只鎖 reports 為 null 時保留原清單。
+// project.update 的回應不帶 artifacts，前端也不讀它，所以輸入只帶 reports。這裡只確認 reports 為 null 時保留原清單。
 test('metadata updates use reports and keep the existing catalog when reports is null', () => {
   const f = responseEffectsFixture(), state = seedResults(f), project = state.project, catalog = state.reports;
   const result = { project, invalidatedResults: { validation: false, prescreen: false, filter: false },
@@ -3988,7 +3988,7 @@ test('first step shows distinct reused document numbers separately from affected
   // 來源檔用列，分錄用筆：受影響的是 GL 分錄，所以寫「筆分錄」。
   assert.match(dom.innerHTML, /3\s*個傳票號碼/); assert.match(dom.innerHTML, /17\s*筆分錄/);
   assert.match(dom.innerHTML, /不同總帳日期/);
-  // 黃色提示不過度解釋，不說明比對鍵；傳票比對鍵沒有被改，由下面的 project 比對核對。
+  // 黃色提示不過度解釋，所以不說明比對鍵。傳票比對鍵沒有被改到，由下面比對 project 前後是否相同的斷言核對。
   assert.ok(dom.innerHTML.includes('GL 有 3 個傳票號碼出現在不同總帳日期（共 17 筆分錄），請確認來源系統是否重複使用號碼。'));
   assert.doesNotMatch(dom.innerHTML, /跨月.*3\s*張傳票/);
   assert.deepEqual(plain(state.project), before);
@@ -4120,8 +4120,8 @@ function cancellationFixture() {
   function slice(start, end) { const from = source.indexOf(start), to = source.indexOf(end, from + start.length); assert.ok(from >= 0 && to > from); return source.slice(from, to); }
   // Execute the actual app registration and click-handler blocks; no duplicate implementation of cancellation policy.
   vm.runInContext('var global = window, Store = window.JetStore, busyActiveAction = null;\n' +
-    slice('  var CANCELLABLE_ACTIONS = {', '  // 增量渲染狀態') +
-    slice("    if (global.JetApi && typeof global.JetApi.onRequestStarted === 'function') {", '    // 長作業進度只更新') +
+    slice('  var CANCELLABLE_ACTIONS = {', '  var lastNavKey = null;') +
+    slice("    if (global.JetApi && typeof global.JetApi.onRequestStarted === 'function') {", "    if (global.JetApi && typeof global.JetApi.on === 'function') {") +
     slice("    var cancelOperationBtn = document.querySelector('[data-action=\"cancel-operation\"]');", "    document.querySelectorAll('[data-action=\"messages-toggle\"]')"), context);
   vm.runInContext(fs.readFileSync(path.join(root, 'steps/export-step.js'), 'utf8').replace("  Ui.registerStep('export', render);",
     '  window.exposedExportChain = { requireExportActive, exportPrescreenReportForRun, exportWorkingPaper };'), context);
@@ -4206,7 +4206,7 @@ test('successful import shows backend duplicate-source warnings without blocking
 });
 
 // GL 來源檔正被 Excel 開著時照樣匯入。後端另外列出的開著檔案提醒放在 GL 卡片的匯入結果旁，
-// 其他提醒（例如重複來源）只進訊息面板；兩種都記進訊息面板。再「更換」一次、檔案沒開著時，結果旁的提醒拿掉。
+// 其他提醒（例如重複來源）只記進訊息面板，開著檔案的提醒也同樣記進訊息面板。再「更換」一次而檔案沒開著時，結果旁的提醒就拿掉。
 test('a GL source held open by Excel shows its reminder beside the import result while other reminders stay in the message panel', async () => {
   const imports = [];
   const w = importWizardFixture(api => {
@@ -4246,10 +4246,10 @@ test('constants keep separate fixed audit thresholds and unchanged full labels a
   f.store.setMappingCommitted('gl', { mapping: {}, mode: 'signed', options: {}, zerosThreshold: 5 });
   assert.equal(f.ui.prescreenConditionLabel('trailingZeros'), '金額尾數連續 5 個 0');
   assert.equal(f.ui.trailingZeroDigits(), 5);
-  // 第四步照舊版，沒有編製分錄較少的人員與使用較少的科目；PRESCREEN_DEFAULTS 的兩個 11 筆是第五步常用查法的預設值。
+  // 第四步照舊版，沒有編製分錄較少的人員與使用較少的科目。PRESCREEN_DEFAULTS 的兩個 11 筆是第五步常用查法的預設值。
   assert.equal(labels.rarePreparer, undefined);
   assert.equal(labels.rareAccount, undefined);
-  // 第四步的說明寫出找什麼、個數怎麼來、上下限、去哪裡改個數，以及照舊版的算法與例子；只核對這些資訊。
+  // 第四步的說明寫出找什麼、個數怎麼來、上下限、去哪裡改個數，以及照舊版的算法與例子。這裡只核對這些資訊。
   const zeros = f.ui.prescreenConditionDescription('trailingZeros');
   for (const piece of ['整數部分', 'GL', '最少 1 個、最多 12 個', '「欄位條件」', '「尾數連續多個 0」', 'IDEA', '位數減一', '2,391,281', '6 個 0']) {
     assert.ok(zeros.includes(piece), piece + ' in: ' + zeros);
@@ -4265,7 +4265,7 @@ test('constants keep separate fixed audit thresholds and unchanged full labels a
 });
 
 // 第五步「科目與人員統計」依傳票張數計算時，說明寫出空白傳票號碼不算張數、只有這種分錄時算 0 張也會比較，
-// 以及選出的是每一筆分錄；第四、五步的非授權編製人員說明寫出清單、傳票建立人員與回第二步的下一步。只核對資訊。
+// 以及選出的是每一筆分錄。第四、五步的非授權編製人員說明要寫出清單、傳票建立人員，以及回第二步的下一步。這裡只核對資訊。
 test('voucher-count and non-authorized preparer explanations name what the auditor needs without system disclaimers', () => {
   const f = filterEditorsFixture();
   const frequency = { type: 'entityFrequency', field: 'accountNumber', countUnit: 'vouchers', countOperator: 'lessThanOrEqual', countFrom: 2 };
@@ -4281,7 +4281,7 @@ test('voucher-count and non-authorized preparer explanations name what the audit
   assert.doesNotMatch(preparer, /識別值|不代表已判定越權/);
 });
 
-// 第四步照舊版，沒有 11 筆以下的人員與科目，只有依筆數排序的兩份彙總；
+// 第四步照舊版，沒有 11 筆以下的人員與科目，只有依筆數排序的兩份彙總。
 // 第五步欄位底下的常用查法裡，這兩項加入時預設 11 筆以下。未預期借貸組合的說明寫出正金額分錄的條件與整張傳票。
 test('step four drops the eleven-entry preparer and account rules while step five field shortcuts keep the eleven default', () => {
   const f = stepScreensFixture();
@@ -4399,7 +4399,7 @@ for (const result of ['success', 'failure']) test('actual late project-list resp
   assert.doesNotMatch(f.store.getState().messages.map(message => message.text).join('\n'), /Synthetic late list error/);
 });
 
-// 啟動時的通知之後，案件清單照樣跟著新的清單重繪；畫面沒有線上的區塊或提示。
+// 啟動時的通知之後，案件清單照樣跟著新的清單重繪。畫面上沒有線上的區塊或提示。
 test('project picker still refreshes its rows after startup-only notifications', () => {
   const f = createStartupFixture(), state = f.store.getState();
   f.app.renderPicker(state); assert.match(f.picker.textContent, /尚無本地案件/);
@@ -4412,7 +4412,7 @@ test('project picker still refreshes its rows after startup-only notifications',
   assert.doesNotMatch(f.picker.textContent, /線上/, 'no online section or notice');
 });
 
-// 人數用後端的完整人數，不用最多 50 列的清單長度；表格只列一部分時說清楚。
+// 人數用後端給的完整人數，不用最多 50 列的清單長度。表格只列出一部分時，要寫清楚。
 test('preparer count uses the full backend total and explains a partial table', () => {
   const f = stepScreensFixture();
   const item = f.v.PRESCREEN_ITEMS.find(item => item.title === '依分錄編製者彙總');
@@ -4425,13 +4425,13 @@ test('preparer count uses the full backend total and explains a partial table', 
   const few = { preparerSummary: { preparers: fifty.slice(0, 3), totalPreparerCount: 3 } };
   assert.equal(item.status(few).text, '3 位人員');
   assert.ok(!item.detail(few).prefix);
-  // 新的預篩選結果一定帶人數；缺人數時，狀態不寫要重新執行預篩選。
+  // 新的預篩選結果一定帶人數。萬一缺人數，狀態也不寫要重新執行預篩選。
   assert.doesNotMatch(item.status({ preparerSummary: { preparers: fifty } }).text, /重新執行預篩選/);
 });
 
 // 修改案件資料只更新同一個 project 物件。各步驟以物件身分判斷「是否換了案件」，
 // 換掉物件會把第三步的值摘要、第四步的明細與第五步展開的結果都當成舊案件清掉。
-// 該清的結果只依後端回傳的失效清單處理；真的換案件時全部重設。
+// 需要清除的結果只依後端回傳的失效清單處理，真的換案件時才全部重設。
 test('project metadata edits keep view state, clear only what the backend invalidates, and a project switch still resets', () => {
   const f = scenarioLifecycleFixture(), store = f.store, state = store.getState(), project = state.project;
   const saved = [{ name: 'Kept scenario', rationale: 'Synthetic', groups: [] }];
@@ -4485,7 +4485,7 @@ test('both cash templates select the cash category including its subcategories',
     const rule = f.store.getState().filter.draft.groups[0].conditions[0];
     assert.equal(rule.pairMode, mode);
     assert.equal(rule.categorySelection, 'subtree');
-    // 選的分類都沒有下層時，讀回不寫選取依據。這個夾具沒有分類資料，現金沒有下層，所以不寫「包含下層分類」；
+    // 選的分類都沒有下層時，讀回不寫選取依據。這個夾具沒有分類資料，現金沒有下層，所以不寫「包含下層分類」。
     // 下面另設現金有下層的案件，核對讀回寫出「包含下層分類」。
     assert.doesNotMatch(f.api.readBackHtml(f.store.getState().filter.draft), /包含下層分類|實際納入分類/);
   }
@@ -4522,7 +4522,7 @@ test('the fixed-asset card creates empty subtree selections and blocks preview w
   assert.equal(rule.pairMode, 'drAndCr'); assert.equal(rule.categorySelection, 'subtree');
   assert.deepEqual(Array.from(rule.debitCategoryIds), []); assert.deepEqual(Array.from(rule.creditCategoryIds), []);
   // 就近檢查先寫條件缺的前置條件，和後端第五步同一句。這個夾具還沒匯入科目配對，
-  // 第一個問題是科目配對；「尚未選擇借方分類」的引導在下面匯入有分類的科目配對之後核對。
+  // 所以第一個問題是科目配對。「尚未選擇借方分類」的引導，在下面匯入有分類的科目配對之後再核對。
   assert.equal(f.api.draftRuleProblems(draft)[0].text, '第 1 組第 1 條：科目配對中尚無任何科目設定分類，請先在第四步設定');
   assert.match(f.api.commonPickerHtml(draft), /尚不可用/);
   f.store.getState().importState.accountMapping = { hasAnyCategory: false };
@@ -4594,7 +4594,7 @@ test('all four field picker forms share source-aware labels without changing sav
  const texts=[['rde.t1','Dept&amp;A'],['rde.t2','DeptB']];
  check(f.filter.compoundRuleHtml({type:'group',conditions:[]},0,0,false,{matchScope:'row'}),'[data-child-kind]',dates,'field:');
  // 範例的就地選欄位用欄位按鈕：按鈕只寫欄位名稱，
- // 和別的欄位同名時才加來源欄；完整說明（含「來源欄：」）放在 title，保存的是欄位識別。
+ // 和別的欄位同名時才加來源欄。完整說明（含「來源欄：」）放在 title，保存的是欄位識別。
  const buttons=(html,attribute,ids)=>{
   for(const [id,source] of ids){
    const button=[...html.matchAll(/<button\b([^>]*)>([^<]*)<\/button>/g)].find(m=>m[1].includes(attribute+'="'+id+'"'));
@@ -4709,7 +4709,7 @@ function accountMappingCardFixture() {
  for(const file of ['state.js','ui-core.js'])vm.runInContext(fs.readFileSync(path.join(root,file),'utf8'),context);
  vm.runInContext(fs.readFileSync(path.join(root,'steps/validate-step.js'),'utf8').replace("  Ui.registerStep('validate', render);",'  window.exposedAccountMappingCard={accountMappingCardHtml,bindAccountMappingCard};'),context);
  const store=window.JetStore;store.setProject({projectId:'account-mapping-card-synthetic'});store.setAccountMappingState({batchId:'b1',rowCount:1});
- // 成功時只留一則完成訊息，由 Ui.run 接上耗時記下；替身包住正式的 Ui.run，只多記下每次作業。
+ // 成功時只留一則完成訊息，由 Ui.run 接上耗時記下。替身包住正式的 Ui.run，只多記下每次作業。
  const realRun=window.JetUi.run;
  window.JetUi.run=(label,fn,options)=>{const promise=realRun(label,fn,options);actions.push(promise);return promise;};
  function render(){dom.content.innerHTML=window.exposedAccountMappingCard.accountMappingCardHtml(store.getState().importState.accountMapping,true);window.exposedAccountMappingCard.bindAccountMappingCard(dom.content);return dom.content;}
@@ -4726,7 +4726,7 @@ test('mapping differences load only on demand, preserve paging and retry, and ig
  // 完成訊息只有第一行，「也可匯入前一個案件的配對檔」放在「1. 取得配對檔」的說明。
  assert.doesNotMatch(page.textContent,/不會出現在篩選結果/);assert.match(f.store.getState().messages.at(-1).text,/^科目配對匯入完成，共 4 個科目，耗時(?: \d+\.\d 秒|不到 0\.1 秒)。$/);
  // 作業很快完成時，完成訊息寫「耗時不到 0.1 秒」。
- // 提示句寫明存檔後「再重新匯入」；已匯入時另提醒重新匯入會覆蓋全部配對。
+ // 提示句寫明存檔後「再重新匯入」。已匯入時，另外提醒重新匯入會覆蓋全部配對。
  assert.match(page.textContent,/在「Standardized Account Name\*」欄填入分類後存檔，再重新匯入；也可匯入前一個案件的配對檔。重新匯入會覆蓋目前全部配對。/);
  page.querySelector('[data-mapping-difference="mappingOnly"]').fire('click');assert.equal(f.pending.length,1);
  assert.deepEqual(plain(f.pending[0].payload),{kind:'mappingOnly',cursor:null,pageSize:200});
@@ -4768,7 +4768,7 @@ test('mapping import shows the quoted line-break reminder like GL and TB imports
  assert.equal(shown.level,'warn');
 });
 
-// 訊息等級只有後端 log.append 接受的那幾種；其他等級不能送進訊息佇列。
+// 訊息等級只有後端 log.append 接受的那幾種，其他等級不能送進訊息佇列。
 function messageLogAllowedLevels(){
  const handler=fs.readFileSync(path.resolve(root,'../../Application/Handlers/MessageLogHandlers.cs'),'utf8');
  const declared=/AllowedLevels\s*=\s*\[([^\]]*)\]/.exec(handler);
@@ -4818,7 +4818,7 @@ test('every Store.addMessage level literal is one the message log accepts',()=>{
  assert.deepEqual(offenders,[],'message levels outside '+allowed.join(', '));
 });
 
-// 這三張卡用共用欄位條件，核對清單去重、即時數量與焦點；每條上限 100 個值。
+// 這三張卡用共用欄位條件，核對清單去重、即時數量與焦點。每條條件最多 100 個值。
 for (const [card, input, expected] of [
   ['specificPreparer', ' A，B、A\nC\t B ', 'A,B,C'],
   [KEYWORDS, ' Alpha，Beta、Alpha\nGamma\t Beta ', 'Alpha,Beta,Gamma'],
@@ -4964,7 +4964,7 @@ for (const invalid of [false, true]) test('export history remains viewable after
   assert.match(f.dom.content.textContent, /Synthetic.xlsx/);
 });
 
-// 提示避免專業術語、不得過長，先說狀態，逐筆列出情境與原因，下一步只在清單後說一次。
+// 提示避免專業術語，也不能過長。提示先說狀態，再逐筆列出情境與原因，下一步只在清單後面說一次。
 test('scenario problems name each scenario with its reasons and give the next step once', () => {
   const f = usageJourneyFixture();
   const html = f.window.JetUi.filterScenarioProblemsHtml({ filterScenarioCheck: { status: 'needsEdit', problems: [
@@ -5134,7 +5134,7 @@ test('cancelling project metadata editing sends no write and preserves saved sce
 });
 
 // 會清除下游結果的上游修改，前後端共用一份手寫清單。C# 的 UpstreamMutationInvalidationListTests 核對回應宣告的範圍
-// 等於資料庫實際清掉的範圍；這裡核對畫面的每個入口都把回應交給同一個清除步驟，畫面清掉的正是回應寫的範圍。
+// 等於資料庫實際清掉的範圍。這裡核對畫面的每個入口都把回應交給同一個清除步驟，畫面清掉的正是回應寫的範圍。
 const actionContract = require('./support/action-contract.cjs');
 const UPSTREAM_MUTATION_LIST = JSON.parse(fs.readFileSync(path.join(__dirname, '../JET.Tests/Fixtures/upstream-mutation-invalidation.json'), 'utf8')).cases;
 
@@ -5223,7 +5223,7 @@ async function sendUpstreamProjectUpdate(f, field, value, effects) {
 }
 
 // 每一種上游修改在畫面上怎麼送出：step 是入口所在的步驟，send 照使用者的操作按下去，再用 effects 當成後端的回應。
-// 表的鍵要和清單裡畫面有入口的 case 相同；清單多一筆畫面入口，這裡就要補一種操作。
+// 表的鍵要和清單裡畫面有入口的 case 相同。清單多一筆畫面入口，這裡就要補一種操作。
 const UPSTREAM_MUTATION_SCREENS = {
   'import.gl.fromFile': { step: 'import', send: (f, effects) => sendUpstreamImport(f, 'gl', effects) },
   'import.tb.fromFile': { step: 'import', send: (f, effects) => sendUpstreamImport(f, 'tb', effects) },
@@ -5278,7 +5278,7 @@ test('every invalidatedResults key in the backend contract clears something on s
     filterScenarios: state => state.filter.savedScenarios.length === 0,
     accountMapping: state => state.importState.accountMapping === null
   };
-  // 每個鍵單獨為 true 時畫面清掉什麼；清空情境時，條件預覽也一起清掉。
+  // 這裡列出每個鍵單獨為 true 時畫面會清掉什麼。清空情境時，條件預覽也一起清掉。
   const clears = { validation: ['validation'], prescreen: ['prescreen'], filter: ['filter'],
     filterScenarios: ['filter', 'filterScenarios'], accountMapping: ['accountMapping'] };
   assert.deepEqual([...keys].sort(), Object.keys(clears).sort(), 'every key the backend can send has a screen effect written here');
@@ -5345,7 +5345,7 @@ test('copying identical conditions and removing the copy resets and reloads the 
   assert.equal(f.$('[data-bind="high-risk-summary-body"]').getAttribute('data-loaded'), '1');
   f.click('[data-action="copy-scenario"][data-index="0"]'); f.click('[data-action="save-scenario"]'); await settle();
   // 第五步一次只存或刪一個情境：畫面送 filterScenarioSave、filterScenarioRemove 或 filterScenarioRecheck，
-  // 只帶正在處理的那一個情境。這裡核對另存只送副本（加在最後），條件和原情境相同；合成回應照後端的形狀帶回整批。
+  // 只帶正在處理的那一個情境。這裡核對另存只送副本（加在最後），條件和原情境相同。合成回應照後端的形狀帶回整批。
   assert.equal(f.commits[0].method, 'filterScenarioSave'); assert.equal(f.commits[0].payload.position, null);
   assert.equal(f.commits[0].payload.scenario.name, BLANK_NAME + '（副本）');
   assert.deepEqual(plain(f.commits[0].payload.scenario.groups), plain(savedBlankDescription().groups));
@@ -5381,7 +5381,7 @@ test('removing the active condition group keeps the other group and leaves saved
   assert.equal(f.store.getState().filter.savedScenarios.length, 1); assert.equal(f.commits.length, 0);
 });
 
-// 卡片以代號點選；名稱依加入順序以頓號接卡片名稱。
+// 卡片以代號點選，名稱依加入順序以頓號接起卡片名稱。
 const REVENUE_NAME = '在該季度前 X 天借記收入的會計分錄', FIXED_ASSET_NAME = '借記固定資產(PPE，不含在建)且貸記費用之分錄';
 test('clicking the revenue card off, the fixed-asset card on and off, and the revenue card on again keeps the card, name and rationale inputs in step', () => {
   const f = filterOperationFixture();
@@ -5397,7 +5397,7 @@ test('clicking the revenue card off, the fixed-asset card on and off, and the re
   f.click(cardSelector(FIXED_ASSET)); assert.deepEqual(read(), [true, true, REVENUE_NAME + '、' + FIXED_ASSET_NAME, REVENUE_RATIONALE + '\n' + FIXED_ASSET_RATIONALE]);
 });
 
-// 逐張點擊前五張卡，核對各自的動機；固定資產與費用那張卡另外核對加入的條件，再點一次就取消。
+// 逐張點擊前五張卡，核對各自的動機。固定資產與費用那張卡另外核對加入的條件，再點一次就取消。
 // 卡片以代號點選，身分標記記代號。
 test('clicking each card with a default rationale alone fills its own rationale, the fixed-asset card adds its account category pair, and clicking again removes it', () => {
   const f = filterOperationFixture();
@@ -5486,7 +5486,7 @@ test('a backend error after an empty group is marked on the row the auditor sees
 });
 
 // 第五步一次只存或刪一個情境，儲存、移除與重新檢查只送正在處理的
-// 那一個情境，其他情境由後端照資料庫原樣保留；錯誤只標在它所屬的情境。這幾支記錄每個送出的請求與方法名稱。
+// 那一個情境，其他情境由後端照資料庫原樣保留。錯誤只標在它所屬的情境。這幾支記錄每個送出的請求與方法名稱。
 function oneAtATimeFixture() {
   const f = filterOperationFixture({ saved: [savedBlankDescription('情境甲'), savedBlankDescription('情境乙'), savedBlankDescription('情境丙')] });
   const sent = [];
@@ -5716,7 +5716,7 @@ test('rule errors: the bridge keeps error details, a current preview error is ma
   assert.equal(error.code, 'invalid_scenario');
   assert.deepEqual(plain(error.details), details);
 
-  // 目前的預覽錯誤標在條件列；條件改過之後才回來的錯誤不標。
+  // 目前這次預覽的錯誤標在條件列上，條件改過之後才回來的錯誤則不標。
   const f = oneAtATimeFixture();
   f.store.setFilterDraft(projectionDraft(['Alpha']));
   f.click('[data-action="preview-scenario"]'); await settle();
@@ -5801,7 +5801,7 @@ test('a card and a custom condition in one group are both named', () => {
   assert.equal(draft.name, BLANK_NAME + '、金額絕對值 大於「40000」等3項條件');
 });
 
-// 身分標記與編輯來源記代號；名稱依加入順序以頓號接卡片名稱。
+// 身分標記與編輯來源記的是代號，名稱依加入順序以頓號接起卡片名稱。
 // 非營業日卡片加入的是一條欄位條件，這裡直接改那一條的比較方式。
 // 已儲存的情境若是子條件組，改了子條件後同樣不算這張卡，另外核對。
 test('changing the non-business-day condition stops counting it as that card, filled values keep the revenue and trailing digit cards', () => {
@@ -5911,7 +5911,7 @@ test('earlier steps also show the sentence when only an unsaved filter draft exi
 });
 
 // GL 或 TB 重新匯入、重新確認配對讓資料驗證失效時，
-// 第四步「用 Excel 配對」不顯示舊資料的科目配對檔狀態；下次驗證後會重新寫出這一句。
+// 第四步「用 Excel 配對」不顯示舊資料的科目配對檔狀態，下次驗證後才會重新寫出這一句。
 test('the account mapping file status is cleared when an upstream change clears the validation', () => {
   const f = usageJourneyFixture('validate');
   f.store.setValidationOutput('template', { status: 'done', resultId: 'v1',
@@ -6071,8 +6071,8 @@ function remapAppFixture() {
   vm.runInContext('var Ui = window.JetUi;\n' + slice('    var exitBtn = ', '    var openProjectFolderBtn = '), f.context);
   const started = []; f.window.JetApi.onRequestStarted = fn => started.push(fn);
   vm.runInContext('var global = window, Store = window.JetStore, busyActiveAction = null;\n' +
-    slice('  var CANCELLABLE_ACTIONS = {', '  // 增量渲染狀態') +
-    slice("    if (global.JetApi && typeof global.JetApi.onRequestStarted === 'function') {", '    // 長作業進度只更新') +
+    slice('  var CANCELLABLE_ACTIONS = {', '  var lastNavKey = null;') +
+    slice("    if (global.JetApi && typeof global.JetApi.onRequestStarted === 'function') {", "    if (global.JetApi && typeof global.JetApi.on === 'function') {") +
     slice("    var cancelOperationBtn = document.querySelector('[data-action=\"cancel-operation\"]');", "    document.querySelectorAll('[data-action=\"messages-toggle\"]')"), f.context);
   return { ...f, app: f.window.exposedApp, started(action, requestId) { started.forEach(fn => fn({ action, requestId })); } };
 }
@@ -6084,7 +6084,7 @@ test('failed project loading exports the same error correlation from the picker'
   f.request('projectLoad').reject({ code: 'file_read_error', message: '合成載入失敗', correlationId: 'picker-load-x' }); await opening;
   f.app.renderPicker(f.state);
   assert.equal(f.state.project, null); assert.equal(f.state.pickerFeedbackContext.projectId, 'failed-synthetic'); assert.equal(f.state.pickerFeedbackContext.correlationId, 'picker-load-x');
-  // 錯誤框沒有「複製錯誤」；「輸出支援日誌」是一般工具，不帶 projectId，匯出全部紀錄。
+  // 錯誤框沒有「複製錯誤」。「輸出支援日誌」是一般工具，不帶 projectId，會匯出全部紀錄。
   // 載入失敗的 correlation 留給 Debug 組建的 DEV 按鈕。
   assert.match(f.dom.content.textContent, /合成載入失敗/); assert.ok(f.$('[data-action="picker-copy-error"]') === null, 'no copy button');
   // 「輸出支援日誌」放在卡片下方的頁尾，和「重新整理案件清單」分開。
@@ -6151,8 +6151,8 @@ test('overview opened from the header button takes keyboard focus on its close b
     assert.ok(modal.contains(active), round + ': focus moves into the overview');
     assert.equal(active.tagName, 'BUTTON', round + ': focus lands on a button, not the backdrop');
     assert.ok(active.classList.contains('overview__close'), round + ': focus lands on the card close button');
-    // 總覽用共用的焦點圈限，Escape 由 document 捕獲階段的監聽處理；直接對 modal 送 keydown 不會經過它，
-    // 所以照瀏覽器的順序送鍵。
+    // 總覽沿用共用的焦點限制，Escape 由 document 在捕獲階段的監聽處理。直接對 modal 送 keydown 不會經過這個監聽，
+    // 所以這裡照瀏覽器的順序送鍵。
     f.key('Escape');
     assert.equal(f.state.overviewOpen, false, round); assert.equal(modal.hidden, true, round);
     assert.equal(f.dom.document.activeElement, opener, round + ': focus returns to the overview button');
@@ -6182,7 +6182,8 @@ test('overview keeps keyboard focus on the same control when its data redraws wh
   assert.ok(f.dom.document.activeElement === f.dom.document.body, 'a redraw does not grab focus that was outside the overview');
 });
 
-// 焦點跑到總覽外面時 Tab 拉回、Escape 照樣關；作業進行中鍵盤留給作業遮罩；點背景照樣關閉，背景本身不是控制項。
+// 焦點跑到總覽外面時，按 Tab 會拉回總覽，按 Escape 照樣關閉總覽。作業進行中時，鍵盤留給作業遮罩處理。
+// 點背景也會關閉總覽，但背景本身不是控制項。
 test('overview Escape and Tab use the shared document trap while open and yield while busy', () => {
   const f = overviewDialogFixture(), opener = f.$('[data-action="overview-open"]'), before = f.keyListeners();
   opener.focus(); opener.fire('click');
@@ -6195,7 +6196,7 @@ test('overview Escape and Tab use the shared document trap while open and yield 
   assert.ok(f.dom.document.activeElement === f.dom.document.body, 'focus is not moved into the inert overview');
   f.key('Escape'); assert.equal(f.state.overviewOpen, true, 'Escape does not close the overview during an operation');
   f.store.setBusy(false);
-  // 防衛用：用 showModal 開的原生對話框開著時，Escape 與 Tab 交給它。目前畫面沒有這種對話框。
+  // 保險起見，用 showModal 開的原生對話框開著時，Escape 與 Tab 交給它處理。目前畫面上沒有這種對話框。
   const nativeDialog = f.dom.document.body.appendChild(f.dom.element('dialog', { open: '' }));
   const dialogTab = f.key('Tab', { target: nativeDialog }); assert.equal(dialogTab.defaultPrevented, false, 'Tab is left to the native dialog on top');
   f.key('Escape', { target: nativeDialog }); assert.equal(f.state.overviewOpen, true, 'Escape is left to the native dialog on top');
@@ -6238,7 +6239,7 @@ test('overview yields Escape to the unsaved-category dialog that the window clos
 });
 
 // 為了讓 Escape 一次只關最上層的對話框，app.js 的 JetFocus 做成對話框堆疊，整個頁面只有一個捕獲階段的鍵盤監聽，
-// Escape 與 Tab 只交給最上層；登記的元素已經不在畫面上時這筆登記不算；原生對話框開著時不處理。
+// Escape 與 Tab 只交給最上層的對話框。登記的元素已經不在畫面上時，這筆登記會被跳過。原生對話框開著時，這個監聽不處理按鍵。
 test('JetFocus dialog stack: one document listener, Escape and Tab reach the top dialog only, detached dialogs are skipped', () => {
   const f = overviewDialogFixture(), Focus = f.window.JetFocus, before = f.keyListeners();
   const dialogHtml = id => '<div class="modal__card"><button type="button" id="' + id + '-a">a</button><button type="button" id="' + id + '-b">b</button></div>';
@@ -6260,7 +6261,7 @@ test('JetFocus dialog stack: one document listener, Escape and Tab reach the top
   Focus.openDialog({ element: stale.querySelector('.modal__card'), close: () => closed.push('stale') });
   stale.remove();
   f.key('Escape'); assert.deepEqual(closed, ['upper', 'lower', 'lower'], 'a detached dialog is skipped');
-  // 防衛用：用 showModal 開的原生對話框開著時，鍵盤交給它。目前畫面沒有這種對話框。
+  // 保險起見，用 showModal 開的原生對話框開著時，鍵盤交給它處理。目前畫面上沒有這種對話框。
   const nativeDialog = f.dom.document.body.appendChild(f.dom.element('dialog', { open: '' }));
   const left = f.key('Escape');
   assert.equal(left.defaultPrevented, false); assert.deepEqual(closed, ['upper', 'lower', 'lower'], 'Escape is left to the native dialog');
@@ -6326,7 +6327,7 @@ test('applying an example replaces all existing conditions and focuses the first
 });
 
 test('an unavailable department example preserves a populated draft and explains the missing field locally', () => {
-  // 沒有文字型攸關資料元素欄位時，範例直接停用，並在該項下方寫原因。
+  // 沒有文字型攸關資料元素欄位時，範例直接停用，並在那一項下方寫出原因。
   const f = examplesFixture(); f.click(cardSelector(BLANK)); const before = f.draft(), json = JSON.stringify(before);
   // 範例清單不用打開任何東西就列出。
   assert.equal(f.$('[data-example-list]').hidden, false, 'the examples are listed without opening anything');
@@ -6380,7 +6381,7 @@ test('expanding a voucher requests two hundred rows and labels hits separately f
   assert.match(rows[0].textContent, /符合條件的分錄/); assert.match(rows[1].textContent, /參考分錄/);
 });
 
-// 分錄在同一張表內、這張傳票的下方展開，沒有另外的分錄標題；點傳票那一列開也是它、關也是它，
+// 分錄在同一張表內、這張傳票的下方展開，沒有另外的分錄標題。展開和收起都是點傳票那一列，
 // 焦點一直留在這一列的開關上。這裡把 JetFocus 換成重畫之後才聚焦，才看得到焦點落點。
 test('the voucher entries open and close from the voucher row, and focus stays on its toggle', async () => {
   const f = remapFilterPreviewFixture(); await remapSuccessfulPreview(f);
@@ -6390,7 +6391,7 @@ test('the voucher entries open and close from the voucher row, and focus stays o
   const entries = () => f.dom.content.querySelectorAll('tr.voucher-table__entry');
   const rowQueries = () => f.requests.filter(request => request.action === 'queryFilterVoucherRowsPage').length;
   voucherRow().onclick(); await settle();
-  // 讀取中：箭頭先轉過去，這張傳票下方寫「正在讀取分錄…」；這時再點一次不會重讀。
+  // 讀取中時箭頭先轉過去，這張傳票下方寫「正在讀取分錄…」。這時再點一次也不會重新讀取。
   assert.equal(toggle().getAttribute('aria-expanded'), 'true');
   assert.match(entries().map(row => row.textContent).join(''), /正在讀取分錄/);
   voucherRow().onclick();
@@ -6444,7 +6445,7 @@ for (const key of ['drCrDebitCode', 'drCrCreditCode']) test('' + key + ' input u
   f.store.setMappingCommitted('gl', { mapping: { ...mapping, drCr: 'Side', drCrDebitCode: 'D', drCrCreditCode: 'C' }, mode: 'side', options: plain(f.state.mapping.gl.options) });
   f.draw(); f.click('[data-action="remap-gl"]'); f.draw();
   const input = f.$('[data-mapping-key="' + key + '"]'), commit = f.$('[data-action="commit-gl"]'); assert.ok(input); assert.equal(commit.disabled, false);
-  // 刪除一側仍可確認，刪除最後一側才提示；編輯中的 DOM 與焦點不重建。
+  // 清空其中一側的代碼時仍可確認，兩側都清空才會出現提示。編輯中的 DOM 節點不會重建，焦點也留在原處。
   input.value = ''; input.fire('input'); assert.equal(commit.disabled, false);
   const other = f.$('[data-mapping-key="' + (key === 'drCrDebitCode' ? 'drCrCreditCode' : 'drCrDebitCode') + '"]');
   other.value = ''; other.fire('input'); assert.equal(commit.disabled, true);
@@ -6485,10 +6486,10 @@ for (const action of ['app-back-picker', 'app-exit']) test('' + action + ' retai
   assert.ok(f.state.messages.some(m => m.level === 'warn' && m.text === '作業還在進行，請等它完成後再試一次。'));
 });
 
-// 以下以正式第五步畫面與函式操作；名稱、規則與原因逐字寫死，不由被測程式算出。
+// 以下用正式的第五步畫面與函式操作。名稱、規則與原因都逐字寫死在測試裡，不從被測程式算出來。
 // 常用查法掛在各自的欄位底下，這份對照以欄位分組，每項寫欄位底下的短名稱與完整名稱。
-// 只看借方或貸方、科目分類、人工分錄是「類別」那一組的欄位；借方與貸方科目編號組合是情境範例；
-// 未預期借貸組合只在預篩選分頁。
+// 只看借方或貸方、科目分類與人工分錄，屬於「類別」那一組的欄位。借方與貸方科目編號組合是情境範例，
+// 未預期借貸組合只放在預篩選分頁。
 const FIELD_CHECK_LABELS = {
   glDate: [['週末', '總帳日期在週末'], ['國定假日', '總帳日期在國定假日'], ['非營業日', '總帳日期在非營業日'], ['日期區間', '總帳日期在指定日期區間'], ['期末最後幾天', '查核期末最後幾天']],
   approvalDate: [['週末', '傳票核准日在週末'], ['國定假日', '傳票核准日在國定假日'], ['非營業日', '傳票核准日在非營業日'], ['日期區間', '傳票核准日在指定日期區間'],
@@ -6508,7 +6509,7 @@ const CUSTOM_EXAMPLE_NAMES = ['借現金、貸非現金', '貸現金、借非現
 const DEFAULT_KEYWORDS = ['ADJ', 'REV', 'RECLASS', 'SUSPENSE', 'ERROR', 'WRONG', '調整', '迴轉', '沖銷', '重分類', '避險', '重編', '錯誤', '計畫外', '預算外',
   '调整', '回转', '冲销', '重分类', '避险', '重编', '错误', '计画外', '预算外'];
 
-// 只取預期值裡寫到的鍵比較；陣列逐項比較。
+// 只取預期值裡寫到的鍵來比較，陣列則逐項比較。
 function pickShape(actual, expected) {
   if (Array.isArray(expected)) return expected.map((item, i) => pickShape((actual || [])[i], item));
   if (expected && typeof expected === 'object') return Object.fromEntries(Object.keys(expected).map(key => [key, pickShape((actual || {})[key], expected[key])]));
@@ -6518,14 +6519,14 @@ function pickShape(actual, expected) {
 function customPaneFixture({ rdeFields = [], mapping = {}, features = {} } = {}) {
   const f = filterOperationFixture({ features });
   f.store.setMappingCommitted('gl', { mapping, mode: 'signed', options: { rdeFields } });
-  // 欄位條件分頁的識別是 field；夾具名稱裡的 custom 指的就是這個分頁。
+  // 欄位條件分頁的識別是 field，夾具名稱裡的 custom 指的就是這個分頁。
   f.click('[data-condition-source="field"]');
   return f;
 }
 
 // 「欄位條件」分頁（識別 field）依資料型別分成日期、數字、文字、類別四組，一列一個欄位，
-// 列首寫欄位名稱、列尾「加入」，常用查法掛在欄位底下；分頁裡沒有另外的區塊標題。
-// 這裡核對四組標題、各組的欄位列、每列一顆「加入」，以及攸關資料元素那一列的名稱提示；金額底下直接按「大額」。
+// 列首寫欄位名稱、列尾「加入」，常用查法掛在欄位底下。分頁裡沒有另外的區塊標題。
+// 這裡核對四組標題、各組的欄位列、每列一顆「加入」，以及攸關資料元素那一列的名稱提示，並在金額底下直接按「大額」。
 test('field pane lists every core field by type, marks relevant data element fields and adds the default rule to the active group', () => {
   const f = customPaneFixture({ rdeFields: [{ fieldId: 'rde.d', sourceColumn: 'DocDay', label: '單據日', valueType: 'date' },
     { fieldId: 'rde.m', sourceColumn: 'Tax', label: '稅額', valueType: 'amount' }, { fieldId: 'rde.t', sourceColumn: 'Dept', label: '部門', valueType: 'text' }] });
@@ -6537,7 +6538,7 @@ test('field pane lists every core field by type, marks relevant data element fie
   assert.doesNotMatch(pane.innerHTML, /<h3|data-custom-subject|data-legacy|data-template-key|data-check-category|舊表|範例/);
   const sections = pane.querySelectorAll('section.filter-field-group');
   assert.deepEqual(sections.map(group => group.querySelector('.filter-field-group__title').textContent), ['日期', '數字', '文字', '類別']);
-  // 核心欄位不依配對狀態篩選（此案件沒有配對任何核心欄位，仍全部列出）。
+  // 核心欄位不依配對狀態篩選。這個案件沒有配對任何核心欄位，仍然全部列出。
   assert.deepEqual(sections.map(group => group.querySelectorAll('li.filter-field').map(row => row.querySelector('.filter-field__name').textContent)), [
     ['總帳日期', '傳票核准日', '單據日'], ['金額', '稅額'],
     ['傳票摘要', '會計科目編號', '會計科目名稱', '傳票建立人員', '傳票核准人員', '傳票號碼', '分錄來源模組', '傳票文件項次', '部門'],
@@ -6547,7 +6548,7 @@ test('field pane lists every core field by type, marks relevant data element fie
     ['description', 'accountNumber', 'accountName', 'createdBy', 'approvedBy', 'voucherNumber', 'sourceModule', 'lineItem', 'rde.t'],
     ['drCr', 'manualAuto', 'accountCategory']]);
   // 有常用查法的欄位，「加入」鍵打開選單，帶欄位識別的一般條件是選單第一項、寫欄位名稱。
-  // 這裡核對每列右邊的鍵都寫「加入」；有選單的列，一般條件在那把鍵打開的選單裡、寫欄位名稱。
+  // 這裡核對每列右邊的鍵都寫「加入」。有選單的列，一般條件在那把鍵打開的選單裡，寫的是欄位名稱。
   for (const row of pane.querySelectorAll('li.filter-field')) {
     const key = row.querySelector('.btn--add');
     const add = row.querySelector('[data-add-field]');
@@ -6588,7 +6589,7 @@ test('field buttons follow the active group join conditions: row groups keep the
   assert.equal(f.draft().groups[0].conditions[2].join, 'OR');
 });
 
-// 常用查法直接列在各自的欄位底下，沒有分類可以展開；每項一顆按鈕，按下只加入那一條。
+// 常用查法直接列在各自的欄位底下，沒有分類可以展開。每項一顆按鈕，按下只加入那一條。
 // 這裡核對沒有分類鍵、每個欄位底下依序列出自己的常用查法（短名稱寫在按鈕上，完整名稱放在 title 與 aria-label）、
 // 借貸別與人工/自動分錄底下不放、重畫後照樣列出，以及每一列只有欄位名稱、「加入」與常用查法，沒有另外的說明。
 test('common checks are listed under their own fields with one button each and no categories to open', () => {
@@ -6613,7 +6614,7 @@ test('common checks are listed under their own fields with one button each and n
   }
   f.store.touch();
   assert.deepEqual(listed(), FIELD_CHECK_LABELS, 'redrawing lists the same checks');
-  // 「預篩選」分頁用同一種列樣式，這裡只檢查欄位條件分頁的列；那個分頁的列由 frontend-journey-filter-build.test.cjs 檢查。
+  // 「預篩選」分頁用同一種列樣式，這裡只檢查欄位條件分頁的列。那個分頁的列由 frontend-journey-filter-build.test.cjs 檢查。
   // 有常用查法的欄位，帶欄位識別的一般條件在「加入」打開的選單裡、寫欄位名稱，所以核對每列右邊的鍵寫「加入」。
   for (const row of pane().querySelectorAll('li.filter-field')) {
     assert.equal(row.querySelector('.btn--add').textContent, '加入');
@@ -6628,7 +6629,7 @@ test('every common check adds its fixed rule shape to the active group', () => {
   f.store.setAccountMappingState({ hasAnyCategory: true, hasRevenue: true, hasCounterpart: true });
   // 0 的個數照舊版由 GL 算出，跟著已確認的 GL 配對帶回：尾數連續多個 0 加入時帶這個案件的個數，這裡帶 5。
   f.store.setMappingCommitted('gl', { mapping: { createdBy: 'Maker', approvedBy: 'Checker' }, mode: 'signed', options: {}, zerosThreshold: 5 });
-  // 兩個「國定假日」查法要有國定假日清單才能加入；這個測試的前置都備齊，所以也補上清單。
+  // 兩個「國定假日」查法要有國定假日清單才能加入。這個測試把前置條件都備齊，所以也補上清單。
   f.store.setCalendarState({ holidayCount: 3 });
   // 常用查法依欄位分組，鍵的順序跟著欄位：總帳日期、傳票核准日、金額、傳票摘要、會計科目編號、傳票建立人員、科目分類。
   // 不在常用查法裡的五項，由下面各自的入口核對同樣的條件形狀。
@@ -6664,8 +6665,8 @@ test('every common check adds its fixed rule shape to the active group', () => {
     assert.deepEqual(plain(pickShape(rules[0], shape)), shape, key);
     assert.ok(f.api.toWireDraft(f.store.getState().filter.draft).groups[0].conditions[0].type, key);
   }
-  // 不在常用查法裡的五項，從各自的入口核對條件形狀；科目分類是一條分類留空的條件。
-  // 只看借方或貸方、人工分錄、科目分類是「類別」那一組的欄位；未預期借貸組合只在預篩選分頁；借方與貸方科目編號組合是情境範例。
+  // 不在常用查法裡的五項，從各自的入口核對條件形狀，其中科目分類加入的是一條分類留空的條件。
+  // 只看借方或貸方、人工分錄與科目分類，屬於「類別」那一組的欄位。未預期借貸組合只放在預篩選分頁，借方與貸方科目編號組合是情境範例。
   for (const key of ['debitOrCreditOnly', 'manualEntries', 'accountInCategory', 'unexpectedAccountPair', 'accountNumberPair'])
     assert.equal(f.api.findFieldShortcut(key), null, key + ' is no longer a common check');
   const moved = {
@@ -6690,7 +6691,7 @@ test('every common check adds its fixed rule shape to the active group', () => {
   const pairTemplate = f.ui.FILTER_SCENARIO_TEMPLATES.find(template => template.key === 'accountNumberPair');
   assert.equal(pairTemplate.groups.length, 1); assert.equal(pairTemplate.groups[0].conditions.length, 1);
   assert.deepEqual(plain(pickShape(pairTemplate.groups[0].conditions[0], pairShape)), pairShape);
-  // 沒有期末財報準備日時，「預篩選」分頁直接停用「財報準備日起核准」並寫出原因，不會帶入後端一定會擋的條件；
+  // 沒有期末財報準備日時，「預篩選」分頁直接停用「財報準備日起核准」並寫出原因，不會帶入後端一定會擋的條件。
   // 這由 frontend-journey-filter-build.test.cjs 的停用測試涵蓋。
 });
 
@@ -6708,7 +6709,7 @@ test('common checks are disabled only when the backend would reject them and say
   const note = (html, key) => (new RegExp('id="filter-check-note-' + key + '">([^<]*)<').exec(html) || [])[1];
   const fieldNote = html => (/id="filter-field-note">([^<]*)</.exec(html) || [])[1];
   // 前端讀後端算好的可用欄位，這裡給一份沒有傳票建立人員與
-  // 傳票核准人員的清單，表示這兩個欄位未配對；欄位的原因接上和第四步相同的下一步。
+  // 傳票核准人員的清單，表示這兩個欄位未配對。欄位的原因接上和第四步相同的下一步。
   const everyField = ['voucherNumber', 'lineItem', 'glDate', 'approvalDate', 'accountNumber', 'accountName', 'description', 'sourceModule', 'createdBy', 'approvedBy', 'isManual', 'amount'];
   f.store.setMappingCommitted('gl', { mapping: {}, mode: 'signed', options: {},
     availableGlFields: everyField.filter(field => field !== 'createdBy' && field !== 'approvedBy') });
@@ -6726,7 +6727,7 @@ test('common checks are disabled only when the backend would reject them and say
   // 那一段把不能用的欄位合成一句：傳票建立人員與傳票核准人員兩列都沒有來源欄，科目分類那一列還沒有任何科目設定分類。
   assert.equal(fieldNote(page.html),
     '「傳票建立人員」「傳票核准人員」尚未選擇來源欄，請回第三步欄位配對補上；科目配對中尚無任何科目設定分類，請先在第四步設定');
-  // 不能用的欄位那一列標成 filter-field--unavailable，「加入」停用並連到同一段原因；能用的欄位照常可以按。
+  // 不能用的欄位那一列標成 filter-field--unavailable，「加入」停用並連到同一段原因。能用的欄位照常可以按。
   for (const [id, unavailable] of [['createdBy', true], ['approvedBy', true], ['accountCategory', true], ['description', false], ['drCr', false]]) {
     const row = [...page.html.matchAll(/<li class="(filter-field[^"]*)">([\s\S]*?)<\/li>/g)].find(m => m[2].includes('data-add-field="' + id + '"'));
     assert.ok(row, id);
@@ -6755,8 +6756,8 @@ test('common checks are disabled only when the backend would reject them and say
   assert.deepEqual(state().disabled, []);
 });
 
-// 組合按鈕在組標頭，不在選單裡；核對加入指定組、預設量詞，以及不影響其他組。
-// 組標頭的按鈕只寫名稱與灰色加號，整張傳票條件的按鈕寫「整張傳票」；完整說法放在 aria-label。
+// 組合按鈕放在組標頭，不在選單裡。這裡核對它加入指定的組、預設量詞，以及不影響其他組。
+// 組標頭的按鈕只寫名稱與灰色加號，整張傳票條件的按鈕寫「整張傳票」，完整說法放在 aria-label。
 test('the group heading adds a bracket or a voucher condition to its own group even when there is only one group', () => {
   const f = filterOperationFixture();
   assert.equal(f.$('.filter-group-menu'), null);
@@ -6811,7 +6812,7 @@ test('examples disable for missing approver mapping, preparation date or period 
   const f = examplesFixture();
   f.store.setProject({ projectId: 'example-requirements', periodEnd: '' });
   // 前端讀後端算好的可用欄位，這裡給一份沒有傳票核准人員與
-  // 傳票建立人員的清單，表示這兩個欄位未配對；欄位的原因接上和第四步相同的下一步。
+  // 傳票建立人員的清單，表示這兩個欄位未配對。欄位的原因接上和第四步相同的下一步。
   const everyField = ['voucherNumber', 'lineItem', 'glDate', 'approvalDate', 'accountNumber', 'accountName', 'description', 'sourceModule', 'createdBy', 'approvedBy', 'isManual', 'amount'];
   f.store.setMappingCommitted('gl', { mapping: {}, mode: 'signed', options: {},
     availableGlFields: everyField.filter(field => field !== 'createdBy' && field !== 'approvedBy') });
@@ -6840,7 +6841,7 @@ for (const count of [1, 2]) test('the department example with ' + count + ' text
   f.dom.document.body = f.dom.element('body'); f.dom.document.removeEventListener = () => {};
   f.click('[data-add-field="description"]');
   const before = f.draft(), json = JSON.stringify(before);
-  // 範例在右側預設收起的「從情境範例開始」托盤，不在常用篩選條件分頁；
+  // 範例放在右側預設收起的「從情境範例開始」托盤裡，常用篩選條件分頁裡沒有範例。
   // 這裡打開托盤，欄位條件分頁照樣開著。
   const tray = f.$('details.filter-template-tray');
   assert.equal(tray.hasAttribute('open'), false);
@@ -6893,7 +6894,7 @@ test('saved conditions of removed types read back as disabled conditions and are
   assert.doesNotMatch(f.api.fieldPickerHtml(), /customPreparerEntryCount|customAccountEntryCount|customKeywords|customTrailingZeros|trailingDigits/);
 });
 
-// 舊版 JE 篩選條件表單（只留在測試夾具）的代號與現在選單的對照。keys 列出比較的鍵；null 表示整條規則結構相同（只比較表單寫到的鍵）。
+// 舊版 JE 篩選條件表單（只留在測試夾具）的代號與現在選單的對照。keys 列出要比較的鍵，null 表示整條規則的結構相同，只比較表單寫到的鍵。
 // equivalence 表示刻意用和表單不同的規則，等價案例寫在 LegacyFormWorkflowTests，以固定答案的集合運算驗證。
 // C 未預期借貸組合看預篩選分頁（kind 'prescreen'），E 人工分錄與 M、N 只看借方或貸方看「類別」那一組的欄位（kind 'field'），
 // P 借方與貸方科目編號組合看情境範例。
@@ -6901,7 +6902,7 @@ const LEGACY_MENU_MAP = [
   { code: 'A', kind: 'check', key: 'prepPeriodApproval', keys: null },
   { code: 'B', kind: 'check', key: 'descriptionKeywords', equivalence: 'B_fieldValueContains' },
   { code: 'C', kind: 'prescreen', key: 'unexpectedAccountPair', keys: null },
-  // 選單加入的是一條尾數連續多個 0 的條件，等價案例看 LegacyFormWorkflowTests 的 D_zeroRun；這一項只核對案例名稱存在。
+  // 選單加入的是一條尾數連續多個 0 的條件，等價案例看 LegacyFormWorkflowTests 的 D_zeroRun。這一項只核對案例名稱存在。
   { code: 'D', kind: 'check', key: 'trailingZeros', equivalence: 'D_zeroRun' },
   { code: 'E', kind: 'field', key: 'manualAuto', keys: null },
   { code: 'F', kind: 'check', key: 'blankDescription', equivalence: 'F_fieldBlank' },
@@ -6939,7 +6940,7 @@ test('common checks and examples keep the rule structure of the matching retired
   function menuRules(entry) {
     if (entry.kind === 'check') return checks.find(c => c.key === entry.key).conditions.map(spec => f.api.conditionFromSpec(spec));
     if (entry.kind === 'template') return ui.FILTER_SCENARIO_TEMPLATES.find(t => t.key === entry.key).groups[0].conditions;
-    // 預篩選分頁和畫面一樣，前置條件不足時不加入；這裡給齊科目配對，讓 C 加得進去。
+    // 預篩選分頁和畫面一樣，前置條件不足時不加入。這裡給齊科目配對，讓 C 加得進去。
     if (entry.kind === 'prescreen') { f.store.setAccountMappingState({ hasAnyCategory: true, hasRevenue: true, hasCounterpart: true }); ui.FilterStep.addPrescreenCondition(entry.key); const draft = f.store.getState().filter.draft; return [draft.groups.at(-1).conditions.at(-1)]; }
     f.api.addFieldCondition(entry.key); const draft = f.store.getState().filter.draft; return [draft.groups.at(-1).conditions.at(-1)];
   }
@@ -6953,11 +6954,11 @@ test('common checks and examples keep the rule structure of the matching retired
       assert.deepEqual(plain(pickShape(current[i], expected)), expected, entry.code + ' → ' + entry.key);
     });
   }
-  // 「指定借貸科目組合的大額分錄」的借貸方向寫法和舊目錄不同，由等價案例核對；金額門檻那一條仍和舊目錄逐鍵相同。
+  // 「指定借貸科目組合的大額分錄」的借貸方向寫法和舊目錄不同，由等價案例核對。金額門檻那一條仍和舊目錄逐鍵相同。
   const legacyThreshold = catalogue.examples.find(example => example.key === 'example3').conditions.at(-1);
   const exampleThreshold = ui.FILTER_SCENARIO_TEMPLATES.find(template => template.key === 'accountPairLargeAmount').groups[0].conditions.at(-1);
   assert.deepEqual(plain(pickShape(exampleThreshold, legacyThreshold)), legacyThreshold, 'example3 amount threshold');
-  // 範例 4 和「金額尾數連續多個 0」重複，不另列範例。
+  // 舊目錄的範例 4 和「金額尾數連續多個 0」重複，所以情境範例裡沒有另外列出它。
   assert.equal(ui.FILTER_SCENARIO_TEMPLATES.some(t => t.groups.some(g => g.conditions.some(r => r.prescreenKey === 'trailingZeros'))), false);
 });
 
@@ -6966,7 +6967,7 @@ test('common checks and examples keep the rule structure of the matching retired
 test('common checks and examples use only rule types and operators the screen already knows, and carry no requirement list of their own', () => {
   const f = filterEditorsFixture(), ui = f.ui;
   const types = new Set(ui.FILTER_RULE_TYPES.map(type => type.value));
-  // 「金額尾數連續多個 0」是一條條件，用比較方式 endsWithZeros，所以列在已知的比較方式裡；
+  // 「金額尾數連續多個 0」是一條條件，用比較方式 endsWithZeros，所以列在已知的比較方式裡。
   // 這個比較方式在 filter-values.js 的比較方式清單裡，下面另外核對畫面認得它。
   const operators = new Set(['in', 'notIn', 'contains', 'between', 'greaterThan', 'greaterThanOrEqual', 'isBlank', 'isWeekend', 'isHoliday', 'isNonBusinessDay', 'isNotMakeupDay', 'dayOfMonthNotIn', 'endsWithDigits', 'endsWithZeros']);
   assert.equal(ui.FilterValues.summary({ type: 'fieldValue', field: 'amount', operator: 'endsWithZeros', value: '6', amountBasis: 'absolute' }, f.store.getState()),
@@ -7130,7 +7131,7 @@ test('case summary retains separated case details without repeating the navigati
 });
 
 // 第五步目前的情境有修改還沒儲存時，編輯或複製已存情境與套用範例都先詢問，
-// 按鈕比照第四步科目分類；沒有修改時直接換，取消編輯不問。對話框文字與按鈕逐字寫死，不由被測程式算出。
+// 按鈕比照第四步科目分類的對話框。沒有修改時直接換掉，取消編輯也不詢問。對話框文字與按鈕都逐字寫死在測試裡，不從被測程式算出來。
 const savedManual = name => ({ ...savedBlankDescription(name), rationale: name + '：合成動機',
   editorOrigins: { ...savedBlankDescription(name).editorOrigins, nameIsAutomatic: false, rationaleIsAutomatic: false } });
 
@@ -7146,7 +7147,7 @@ function pendingScenarioFixture(saved = [savedManual('甲情境'), savedManual('
   const body = () => modal().querySelector('.modal__body').textContent;
   const buttons = () => modal().querySelectorAll('.modal__actions button').map(button => button.textContent);
   // 第五步一次只存或刪一個情境：畫面送 filterScenarioSave、filterScenarioRemove 或 filterScenarioRecheck，
-  // 只帶正在處理的那一個情境；合成回應照後端的形狀，把這一個放進畫面清單的位置（新增時加在最後）再帶回整批。
+  // 只帶正在處理的那一個情境。合成回應照後端的形狀，把這一個放進畫面清單的位置（新增時加在最後）再帶回整批。
   const resolveCommit = index => {
     const { payload } = f.commits[index], scenarios = f.store.getState().filter.savedScenarios.slice();
     const position = payload.position === null ? scenarios.length + 1 : payload.position;
@@ -7272,7 +7273,7 @@ test('an example that needs a field asks only when the chosen field is about to 
   const f = pendingScenarioFixture([], () => customPaneFixture({ rdeFields, features: EXAMPLES_ON }));
   f.click('[data-add-field="description"]');
   const before = f.draft(), json = JSON.stringify(before);
-  // 範例在右側預設收起的「從情境範例開始」托盤，不在常用篩選條件分頁；
+  // 範例放在右側預設收起的「從情境範例開始」托盤裡，常用篩選條件分頁裡沒有範例。
   // 這裡打開托盤，欄位條件分頁照樣開著。
   const tray = f.$('details.filter-template-tray');
   assert.equal(tray.hasAttribute('open'), false);
@@ -7291,7 +7292,7 @@ test('an example that needs a field asks only when the chosen field is about to 
 
 // 訊息分三級（錯誤、需要注意、一般），操作失敗時在目前步驟顯示提示框，耗時寫成秒並合併。
 // 以下從使用者的操作寫：用正式的 app.js 畫出流程畫面與訊息區，按正式步驟的按鈕，後端回應用合成資料。
-// 字句只比對結構（動作、原因、等級文字與耗時寫法）；其他訊息的用字另外確認。
+// 字句只比對結構（動作、原因、等級文字與耗時寫法），其他訊息的用字另外確認。
 function stepFailureFixture(stepIndex = 5) {
   const f = remapAppFixture();
   f.window.getComputedStyle = () => ({ gridTemplateColumns: 'none' });
@@ -7328,7 +7329,7 @@ test('a failed workingPaper export shows a red notice under the step title until
   const current = notice.parentElement, order = current.children.map(child => child.className);
   assert.ok(order.indexOf('stepflow-item__head') < order.indexOf(notice.className) && order.indexOf(notice.className) < order.indexOf('stepflow-item__body'),
     'the notice sits between the step title and its content');
-  // 訊息面板留一則錯誤：有符號、讀屏軟體念「錯誤：」，耗時與最後進度只在這裡。
+  // 訊息面板留下一則錯誤，帶有符號，報讀軟體會念出「錯誤：」。耗時與最後進度只寫在這裡。
   const logged = f.state.messages[0];
   // 耗時寫在括號裡，括號後加句號。
   assert.equal(logged.level, 'error'); assert.match(logged.text, /^產生工作底稿失敗：合成輸出失敗（耗時(?: \d+\.\d 秒|不到 0\.1 秒)）。$/);
@@ -7340,7 +7341,7 @@ test('a failed workingPaper export shows a red notice under the step title until
   const closed = f.badge();
   assert.equal(closed.hidden, false); assert.match(closed.className, /messages__badge--error/);
   assert.equal(closed.getAttribute('aria-label'), f.state.messagesUnseen + ' 則新訊息，含錯誤');
-  // 再按一次就拿掉；這次成功，不再出現。
+  // 再按一次時步驟提示框就會拿掉，這次成功了，所以提示框不會再出現。
   f.exportOnce({ sheetStats: [], reports: [] }); await settle();
   assert.equal(f.state.operationFailure, null); f.show(); assert.ok(f.failureNotice() === null, 'no step notice');
   // 再失敗一次後換到別的步驟，也拿掉。
@@ -7364,7 +7365,7 @@ test('an operation with its own error box does not add a step notice', async () 
 });
 
 // 已經有就地錯誤框的操作維持原樣：步驟提示框只看操作是否真的把錯誤寫在畫面上。
-// 只做焦點的「移除篩選情境」失敗時要有提示框；預覽只有把原因標到條件列時才算就地顯示。
+// 只做焦點的「移除篩選情境」失敗時要有提示框。預覽只有把原因標到條件列時，才算就地顯示。
 test('removing a saved scenario that fails shows the step notice', async () => {
   const f = oneAtATimeFixture(); f.store.setView('workflow'); f.store.setStepIndex(4);
   f.click('[data-action="remove-scenario"][data-index="1"]'); f.click('[data-action="confirm-remove-scenario"][data-index="1"]'); await settle();
@@ -7412,7 +7413,7 @@ test('a failed or cancelled operation puts elapsed time and the last progress in
   f.exportOnce({ code: 'completeness_prerequisite_failed', message: '合成完整性檢查未通過。' }); await settle();
   assert.equal(f.state.messages[0].text, '產生工作底稿尚無法執行：合成完整性檢查未通過。');
   f.show(); assert.equal(f.failureNotice().textContent, '產生工作底稿尚無法執行：合成完整性檢查未通過。');
-  // 沒有已儲存的情境和前置條件不足同一種寫法，不附耗時，屬提醒而非錯誤。
+  // 沒有已儲存的情境時，訊息和前置條件不足用同一種寫法，不附耗時，等級也是需要注意。
   f.exportOnce({ code: 'no_saved_scenario', message: '尚未儲存任何篩選情境，請先在「進階條件篩選」儲存情境' }); await settle();
   assert.equal(f.state.messages[0].text, '產生工作底稿尚無法執行：尚未儲存任何篩選情境，請先在「進階條件篩選」儲存情境。');
   assert.equal(f.state.messages[0].level, 'warn');
@@ -7435,7 +7436,7 @@ test('report progress reads as one sentence per phase with the elapsed time', ()
 });
 
 test('a release build shows no support log or developer tools on the case list', async () => {
-  // 案件清單的「輸出支援日誌」和 DEV 面板一樣只在 Debug 組建出現，訊息面板裡的那顆不在此限。
+  // 案件清單的「輸出支援日誌」和 DEV 面板一樣，只在 Debug 組建出現。訊息面板裡的那顆按鈕不受這個限制。
   const f = remapAppFixture(); f.store.resetWorkflow(); f.store.setView('picker'); f.store.setDevToolsEnabled(false);
   const opening = f.window.JetUi.openProject('failed-synthetic');
   f.request('projectLoad').reject({ code: 'file_read_error', message: '合成載入失敗', correlationId: 'picker-load-x' }); await opening;
@@ -7459,7 +7460,7 @@ test('the case list error box has no buttons and a debug build puts the support 
   assert.ok(box !== null, 'the error box is shown');
   assert.match(box.textContent, /合成載入失敗/);
   assert.ok(box.querySelector('button') === null, 'the error box has no buttons');
-  // 「輸出支援日誌」是一個不顯眼的按鈕，放在卡片下方的頁尾；「重新整理案件清單」放在區標題。
+  // 「輸出支援日誌」是一個不顯眼的按鈕，放在卡片下方的頁尾，「重新整理案件清單」則放在區標題。
   const footer = f.$('.picker-footer');
   assert.ok(footer !== null, 'the footer below the case card is shown');
   const exportButton = footer.querySelector('[data-action="picker-support-export"]');
@@ -7493,7 +7494,7 @@ for (const [name, error, level, notice] of [
     assert.equal(f.failureNotice().textContent, notice);
     assert.match(f.failureNotice().className, /form-notice form-notice--warning/);
   } else assert.ok(f.failureNotice() === null, 'no step notice');
-  // 另一項作業進行中時這次操作沒有開始，不寫耗時。
+  // 另一項作業進行中時，這次操作沒有開始，所以訊息不寫耗時。
   if (error.code === 'operation_in_progress') assert.equal(f.state.messages[0].text, '另一項作業還在進行，請等它完成後再試。');
 });
 
@@ -7596,7 +7597,7 @@ test('a removed GL field, an unknown field and a field no longer in the mapping 
   assert.equal(f.ui.glFieldReadback(state, 'glDate'), '總帳日期');
 });
 
-// 開案時不另外還原篩選母體範圍：母體只有查核期間一種，開案後是 auditPeriod。
+// 開案時不另外還原篩選範圍，因為篩選範圍只有查核期間一種，開案後一律是 auditPeriod。
 // 停用欄位的名稱照 project.load 帶回的顯示，畫面狀態裡沒有自己的一份名稱表。
 test('opening a case keeps the removed field names from project.load and the audit-period population', () => {
   const f = stepScreensFixture(); f.store.resetWorkflow();
@@ -7647,8 +7648,8 @@ test('field conditions offer no entry-nature pseudo fields', () => {
   assert.doesNotMatch(f.ui.FilterValues.render(rule, f.store.getState(), 'text-d'), /分錄性質/);
 });
 
-// 進度接進訊息時去掉「工作底稿：」的冒號，一句只留一個冒號；
-// 取消時「當時進度」用同一個寫法（app.js），忙碌畫面上的進度照原樣顯示。
+// 進度接進訊息時去掉「工作底稿：」的冒號，一句只留一個冒號。
+// 取消時的「當時進度」也用同一個寫法（app.js），忙碌畫面上的進度則照原樣顯示。
 test('progress quoted inside a message drops the second colon', () => {
   const f = filterEditorsFixture();
   assert.equal(f.ui.progressInMessage('工作底稿：正在寫入「合成表」，已完成 1 張工作表、寫入 10 列，經過 3.0 秒'),

@@ -1,21 +1,19 @@
 'use strict';
 // 第六步匯出工作底稿的情境測試。
 //
-// 使用者的操作：到第六步依預篩選的狀態匯出：有目前的預篩選結果、還沒有、結果已過期、資料驗證判定不能繼續；
-// 取消勾選「預篩選報告」；匯出途中換了案件、重新驗證或改了情境；看匯出途中忙碌畫面的進度。
+// 這裡測的使用者操作：到第六步依預篩選的狀態匯出，狀態包括有目前的預篩選結果、還沒有、結果已過期，以及資料驗證判定不能繼續。
+// 另外還有取消勾選「預篩選報告」、匯出途中換了案件、重新驗證或改了情境，以及看匯出途中忙碌畫面的進度。
 // 匯出失敗時第六步標題下方的紅色提示框，由 frontend-workflow.test.cjs 的「a failed workingPaper export shows a red notice…」
-// 經同一個匯出按鈕核對，這裡不重寫；按「取消作業」保留已完成的預篩選報告，
+// 經同一個匯出按鈕核對，這裡不重寫。按「取消作業」時保留已完成的預篩選報告，
 // 由 frontend-workflow.test.cjs 的「cancellation through the actual export button…」核對。
 //
-// 夾具：支援模組的 fullAppFixture，經 bootFullApp（本檔叫 boot）開啟 JET：
-// 整個 index.html 的 body 標記與全部前端腳本，正式的 jet-api.js 經假的 chrome.webview 收發，app.js 照瀏覽器執行正式的 init()；
-// 匯出進度事件經 jet-api.js 正式的事件通道送進 app.js 的訂閱。usageJourneyFixture 與 remapAppFixture
-// 都沒有 app.js 的進度訂閱，所以這裡用整個畫面。
+// 夾具是支援模組的 fullAppFixture，經 bootFullApp 開啟 JET，本檔把 bootFullApp 叫做 boot。它載入整個 index.html 的 body 標記與全部前端腳本，
+// 正式的 jet-api.js 經假的 chrome.webview 收發，app.js 也像在瀏覽器裡一樣執行正式的 init()。匯出進度事件經 jet-api.js 正式的事件通道
+// 送進 app.js 的訂閱，而 usageJourneyFixture 與 remapAppFixture 都沒有 app.js 的進度訂閱，所以這裡用整個畫面。
 //
-// 預期值使用固定文字，action payload 用 deepEqual 精確比對，
-// 並確認沒有 `__` 鍵。第六步按鈕與作業名稱只比對意思，
-// 作業名稱和按下的那顆按鈕同字，這點逐字比對。
-// 每個測試都有 30 秒上限：有請求永遠等不到回應時，測試直接失敗，不會一直等下去。
+// 預期值使用固定文字，action payload 用 deepEqual 精確比對，並確認沒有 `__` 鍵。
+// 第六步的按鈕與作業名稱只比對意思，但作業名稱和按下的那顆按鈕同字這一點逐字比對。
+// 每個測試都有 30 秒上限，有請求永遠等不到回應時，測試會直接失敗，不會一直等下去。
 const nodeTest = require('node:test');
 const test = (name, fn) => nodeTest(name, { timeout: 30000 }, fn);
 const assert = require('node:assert/strict');
@@ -33,8 +31,8 @@ function listedReport(reportId, kind, sourceRef = {}) {
     generatedUtc: '2026-01-02T03:04:05Z', sourceRef };
 }
 
-// 從案件清單開案，帶到第六步：GL、TB 已確認配對，資料驗證 v1 可以繼續，兩個已儲存情境版本 r1。
-// prescreen：目前的預篩選結果（null 表示還沒有）；eligibility：資料驗證的判定。
+// 從案件清單開啟案件並切換到第六步：GL 與 TB 已確認配對、資料驗證 v1 判定可繼續，並帶有兩個已儲存情境（版本 r1）。
+// prescreen 指定目前的預篩選結果（null 表示還沒有結果），eligibility 指定資料驗證的判定結果。
 async function openExport({ prescreen = 'p1', eligibility } = {}) {
   const f = await boot([CASE]);
   f.click('[data-action="picker-open"]');
@@ -71,16 +69,16 @@ const WORKING_PAPER_PAYLOAD = { validationResultId: 'v1', scenarioRevision: 'r1'
 test('the prescreen report is ticked by default and named on the button, unticking makes only the working paper, and reopening the case ticks it again', async () => {
   const f = await openExport();
   assert.equal(step(f).querySelector('[data-bind="include-prescreen-report"]').checked, true);
-  // 按鈕名稱表示會一併產生預篩選報告（只比對意思）。
+  // 按鈕文字寫出會一併產生預篩選報告，這裡只比對意思。
   assert.match(exportButton(f).text, /工作底稿.*預篩選報告/);
-  // 情境是用勾選框選的，預設全選；沒有選工作表或存檔位置的控制項。
+  // 情境用勾選框選，預設全選，畫面上沒有選工作表或存檔位置的控制項。
   assert.deepEqual(step(f).querySelectorAll('[data-scenario-position]').map(node => [node.getAttribute('data-scenario-position'), node.checked]), [['1', true], ['2', true]]);
   assert.ok(step(f).querySelector('[data-sheet-index]') === null, 'no worksheet picker');
   toggleReport(f, false);
   assert.doesNotMatch(exportButton(f).text, /預篩選/);
   const from = f.posted.length;
   pressExport(f); await flush();
-  // 只送工作底稿，payload 正好三個鍵，沒有選存檔位置的請求。
+  // 只送出工作底稿的匯出請求，payload 正好三個鍵，也沒有選存檔位置的請求。
   assert.deepEqual(exportActions(f, from), ['export.workingPaperStream']);
   const sent = f.request('export.workingPaperStream');
   assert.deepEqual(plain(sent.payload), WORKING_PAPER_PAYLOAD);
@@ -89,13 +87,13 @@ test('the prescreen report is ticked by default and named on the button, unticki
   const paper = listedReport('paper-1', 'workingPaper', { validationResultId: 'v1', scenarioRevision: 'r1', scenarioPositions: [1, 2] });
   f.reply(sent, { publishedReport: paper, reports: [paper], sheetStats: [{ sheetName: '合成情境表', rowsWritten: 12345 }, { sheetName: '合成摘要', rowsWritten: 7 }] }); await flush();
   assert.deepEqual(exportActions(f, from), ['export.workingPaperStream'], 'nothing else is sent afterwards');
-  // 工作表統計：名稱與千分位筆數。
+  // 工作表統計列出工作表名稱與加上千分位的筆數。
   const rows = step(f).querySelectorAll('.preview-table tbody tr').map(tr => tr.querySelectorAll('td').map(td => td.textContent));
   assert.deepEqual(rows, [['合成情境表', '12,345'], ['合成摘要', '7']]);
-  // 完成句接上耗時，成功時只有這一則。
+  // 完成句的句尾接上耗時，成功時只記這一則。
   assert.deepEqual(f.messages()[0], { text: '已在案件資料夾產生工作底稿（2 張工作表），耗時 3.0 秒。', level: 'info' });
 
-  // 回首頁再開同一個案件：預篩選報告又是預設勾選。
+  // 回首頁再開同一個案件時，預篩選報告又是預設勾選。
   f.click('[data-action="app-back-picker"]'); await flush();
   f.reply('project.saveProgress', {}); await flush();
   f.reply('project.releaseLock', {}); await flush();
@@ -137,7 +135,7 @@ for (const situation of ['none', 'stale']) test('with ' + (situation === 'none' 
     // 例如科目分類儲存後，後端回報預篩選結果已過期。
     f.store.applyMutationEffects({ staleState: { validation: false, prescreen: true, filter: false } }); await flush();
   }
-  // 按下之前就說明會先執行預篩選。
+  // 按下之前，畫面就說明匯出時會先執行預篩選。
   assert.equal(notice(f), '尚無預篩選結果，匯出時會先執行預篩選；資料量大時需要數分鐘到十餘分鐘。');
   assert.match(exportButton(f).text, /先執行預篩選/);
   const from = f.posted.length;
@@ -153,7 +151,7 @@ for (const situation of ['none', 'stale']) test('with ' + (situation === 'none' 
   assert.deepEqual(plain(f.request('export.workingPaperStream').payload), WORKING_PAPER_PAYLOAD);
 });
 
-// 忙碌畫面、仍在執行的提醒與失敗訊息都寫作業名稱；第六步的作業名稱和按下的那顆按鈕同字，包括要先執行預篩選的時候。
+// 忙碌畫面、仍在執行的提醒與失敗訊息都寫作業名稱。第六步的作業名稱和按下的那顆按鈕同字，要先執行預篩選的時候也一樣。
 for (const situation of ['none', 'stale', 'current', 'unticked']) test('the busy screen names the export after the button that was pressed (' + situation + ')', async () => {
   const f = await openExport({ prescreen: situation === 'none' ? null : situation === 'stale' ? 'p-old' : 'p1' });
   if (situation === 'stale') { f.store.applyMutationEffects({ staleState: { validation: false, prescreen: true, filter: false } }); await flush(); }
@@ -164,7 +162,7 @@ for (const situation of ['none', 'stale', 'current', 'unticked']) test('the busy
   assert.equal(f.state().busyLabel, label);
 });
 
-// 上游修改清掉已存情境後，第六步不顯示上一次匯出的工作表與資料列數；
+// 上游修改清掉已存情境後，第六步不再顯示上一次匯出的工作表與資料列數。
 // 重新儲存情境以後也不顯示，因為那張表描述的是舊版本的匯出。
 test('the sheet table of the last export goes away once an upstream change clears the scenarios', async () => {
   const f = await openExport();
@@ -181,7 +179,7 @@ test('the sheet table of the last export goes away once an upstream change clear
 });
 
 // 第六步要先補跑預篩選時，和第四步的「執行預篩選」一樣，先詢問還沒儲存的科目分類。
-// 選「留在這裡」什麼都不送；選擇繼續才執行預篩選。選「儲存並繼續」時，儲存會清掉已存情境，匯出就此停止。
+// 選「留在這裡」時什麼都不送，選擇繼續才執行預篩選。選「儲存並繼續」時，儲存會清掉已存情境，匯出就此停止。
 for (const choice of ['stay', 'continue', 'save']) test('unsaved account categories are asked about before the export runs the prescreen (' + choice + ')', async () => {
   const f = await openExport({ prescreen: null });
   const editor = f.window.JetUi.accountMappingEditor, calls = [];
@@ -197,7 +195,7 @@ for (const choice of ['stay', 'continue', 'save']) test('unsaved account categor
   const from = f.posted.length;
   pressExport(f); await flush();
   assert.deepEqual(calls, [['預篩選只會使用已儲存的分類。', '先不儲存']]);
-  // 儲存清掉情境後畫面回到第五步，第五步會自己查詢資料預覽；這裡只看匯出的三個 action。
+  // 儲存清掉情境後畫面回到第五步，第五步會自己查詢資料預覽，所以這裡只看匯出相關的三個 action。
   const exportSequence = exportActions(f, from).filter(action => ['prescreen.run', 'export.prescreenReport', 'export.workingPaperStream'].includes(action));
   assert.deepEqual(exportSequence, choice === 'continue' ? ['prescreen.run'] : [],
     choice === 'save' ? 'saving clears the scenarios, so this export stops' : 'nothing is sent before the auditor chooses to continue');
@@ -206,7 +204,7 @@ for (const choice of ['stay', 'continue', 'save']) test('unsaved account categor
 test('when validation says the data cannot continue, the step says only the working paper would be made and export stays off', async () => {
   const reason = '合成原因：後端判定這份資料不能繼續';
   const f = await openExport({ prescreen: null, eligibility: { isEligible: false, reason, warning: null } });
-  // 說明本次只產生工作底稿（只比對意思），原因照後端原樣。
+  // 提示說明這次只會產生工作底稿，這部分只比對意思，原因則照後端原樣顯示。
   assert.match(notice(f), /合成原因：後端判定這份資料不能繼續/);
   assert.match(notice(f), /只會產生工作底稿/);
   assert.equal(exportButton(f).disabled, true);
@@ -214,7 +212,7 @@ test('when validation says the data cannot continue, the step says only the work
 });
 
 test('if the case, the validation or the saved scenarios change during export, nothing more is sent and finished reports stay listed', async () => {
-  // 預篩選還在執行時換了案件：不再產生預篩選報告。
+  // 預篩選還在執行時換了案件，就不再產生預篩選報告。
   let f = await openExport({ prescreen: null });
   let from = f.posted.length;
   pressExport(f); await flush();
@@ -222,12 +220,12 @@ test('if the case, the validation or the saved scenarios change during export, n
   f.reply('prescreen.run', plain(remapPrescreen('p-new'))); await flush();
   assert.deepEqual(exportActions(f, from), ['prescreen.run']);
   assert.equal(f.state().busy, false);
-  // 作業名稱和按下的按鈕同字：要先執行預篩選時是「先執行預篩選並產生底稿」。
+  // 作業名稱和按下的按鈕同字，要先執行預篩選時就是「先執行預篩選並產生底稿」。
   const cancelled = f.messages()[0].text.match(/^(.+)已取消，已完成的部分仍保留（耗時[^）]*）。$/);
   assert.ok(cancelled !== null, 'the confirmed cancellation sentence: ' + f.messages()[0].text);
   assert.equal(cancelled[1], '先執行預篩選並產生底稿');
 
-  // 預篩選報告還在產生時重新驗證：不再產生工作底稿。
+  // 預篩選報告還在產生時重新驗證，就不再產生工作底稿。
   f = await openExport({ prescreen: 'p1' });
   from = f.posted.length;
   pressExport(f); await flush();
@@ -236,7 +234,7 @@ test('if the case, the validation or the saved scenarios change during export, n
   f.reply('export.prescreenReport', { publishedReport: lateReport, reports: [lateReport] }); await flush();
   assert.deepEqual(exportActions(f, from), ['export.prescreenReport']);
 
-  // 工作底稿還在產生時改了情境：已完成的預篩選報告留在清單，晚到的工作底稿不算數。
+  // 工作底稿還在產生時改了情境，已完成的預篩選報告留在清單，晚到的工作底稿不算數。
   f = await openExport({ prescreen: 'p1' });
   from = f.posted.length;
   pressExport(f); await flush();
@@ -248,7 +246,7 @@ test('if the case, the validation or the saved scenarios change during export, n
   assert.deepEqual(exportActions(f, from), ['export.prescreenReport', 'export.workingPaperStream']);
   assert.deepEqual(plain(f.state().reports.map(a => a.reportId)), ['prescreen-1']);
   assert.ok(step(f).querySelector('.preview-table') === null, 'the late workingPaper statistics are not shown');
-  // 已完成的保留（只比對意思）。
+  // 訊息說明已完成的部分仍保留，這裡只比對意思。
   assert.match(f.messages()[0].text, /已完成的部分仍保留/);
   assert.equal(f.messages()[0].level, 'info');
 });
@@ -279,9 +277,9 @@ test('export progress shows each reported phase on the busy screen without perce
     '工作底稿：正在完成檔案，已完成 2 張工作表、寫入 3,000 列，經過 4.2 秒',
     '工作底稿：正在存進案件資料夾，已完成 2 張工作表、寫入 3,000 列，經過 4.2 秒'
   ]);
-  // 沒有總量可以推算比例，也不提前說匯出完成。
+  // 沒有總量可以推算比例，所以不顯示百分比，也不提前說匯出完成。
   for (const text of seen) assert.doesNotMatch(text, /%|％|百分|匯出(?:成功|完成)/);
-  // 契約的六個欄位少一個、多一個、或數字是負的，都不採用。
+  // 契約的六個欄位少一個或多一個、數字是負的或不是整數，或是不認得的階段，這樣的進度事件都不採用。
   const last = f.state().busyDetail;
   const valid = progress('writingSheet', '合成情境表', 3, 4500);
   const missing = { ...valid }; delete missing.elapsedMilliseconds;
@@ -289,9 +287,9 @@ test('export progress shows each reported phase on the busy screen without perce
     f.emit('export.progress', odd);
     assert.equal(f.state().busyDetail, last, 'an odd progress event leaves the busy screen as it was');
   }
-  // 進度只更新忙碌畫面，不新增訊息。
+  // 進度只更新忙碌畫面，訊息面板不會多出新的訊息。
   assert.equal(f.messages().length, before);
-  // 正式後端匯出成功一定帶回這份底稿（ExportWorkingPaperStreamHandler）。
+  // 正式後端匯出成功時一定會帶回這份底稿（ExportWorkingPaperStreamHandler）。
   const finished = listedReport('paper-progress', 'workingPaper', { validationResultId: 'v1', scenarioRevision: 'r1', scenarioPositions: [1, 2] });
   f.reply('export.workingPaperStream', { publishedReport: finished, reports: [finished], sheetStats: [] }); await flush();
 });
@@ -299,7 +297,7 @@ test('export progress shows each reported phase on the busy screen without perce
 test('the scenario choice says it uses the saved conditions, exporting needs no criteria report, and the step uses no internal wording', async () => {
   const f = await openExport({ prescreen: 'p1' });
   const text = step(f).textContent;
-  // 第六步不常駐說明草稿不納入底稿，也不常駐說明底稿的標示方式；
+  // 第六步不常駐說明草稿不納入底稿，也不常駐說明底稿的標示方式。
   // 只有「進階條件篩選」真的有尚未儲存的修改時，才提醒要先儲存成情境。
   assert.doesNotMatch(text, /草稿不會自動納入|同傳票/);
   assert.equal(step(f).querySelector('[data-bind="export-unsaved-draft"]'), null, 'no reminder without unsaved changes');
@@ -309,14 +307,14 @@ test('the scenario choice says it uses the saved conditions, exporting needs no 
   assert.match(step(f).querySelector('[data-bind="export-unsaved-draft"]').textContent, /尚未儲存.*儲存成情境.*納入底稿/);
   f.ui.FilterStep.hasUnsavedScenarioChanges = hasUnsavedScenarioChanges;
   f.store.touch(); await flush();
-  // 沒有條件篩選報告也能匯出，不叫使用者回第五步先產生報告。
+  // 沒有條件篩選報告也能匯出，畫面不會叫使用者回第五步先產生報告。
   assert.equal(f.state().reports.some(a => a.kind === 'criteriaSelectionReport'), false);
   assert.equal(exportButton(f).disabled, false);
   for (const jargon of ['版本參照', '測試母體區', '有界預覽', 'CriteriaSelectionReport', '匯出時會依目前資料重新計算']) {
     assert.equal(text.includes(jargon), false, 'no internal wording: ' + jargon);
   }
-  // 一個情境都沒勾選時仍能匯出，底稿第三步與第四步留空。
-  // 全部取消勾選後，匯出按鈕可按，也沒有要求至少選一個的提示。
+  // 一個情境都沒勾選時仍能匯出，底稿的第三步與第四步留空。
+  // 全部取消勾選後匯出按鈕可以按，也沒有要求至少選一個的提示。
   step(f).querySelector('[data-action="clear-scenario-selection"]').dispatch('click');
   assert.equal(exportButton(f).disabled, false);
   assert.equal(step(f).querySelector('[data-bind="scenario-selection-error"]'), null);

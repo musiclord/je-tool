@@ -9,11 +9,11 @@ using Xunit;
 namespace JET.Tests.Application;
 
 /// <summary>
-/// GL 欄位可用性的處理器固定答案。第五步不能用 GL 沒有配對的欄位，用到這種欄位的已存情境列進待修正清單；
-/// 傳票文件項次自動編號與傳票核准日選「與總帳日期相同」都算已配對。第四步與第五步對同一條規則給同一個原因，
+/// 核對各處理器對 GL 欄位可用性的固定答案。第五步不能用 GL 沒有配對的欄位，用到這種欄位的已存情境會列進待修正清單。
+/// 傳票文件項次自動編號，以及傳票核准日選「與總帳日期相同」，都算已配對。第四步與第五步對同一條規則給同一個原因。
 /// 缺傳票核准日的配對時，週末與假日兩張卡照常顯示總帳日期那一側，並說明只檢查了總帳日期。
-/// 傳票核准日不可用時，第四步資料驗證的「核准日不在期間」無法執行並寫原因，
-/// 判斷讀欄位目錄算出的可用欄位，驗證報告照同一個結果寫 N/A。
+/// 傳票核准日不可用時，第四步資料驗證的「核准日不在期間」無法執行並寫出原因。
+/// 這個判斷讀的是欄位目錄算出的可用欄位，驗證報告也照同一個結果寫 N/A。
 /// </summary>
 public sealed class GlFieldAvailabilityWorkflowTests
 {
@@ -22,7 +22,7 @@ public sealed class GlFieldAvailabilityWorkflowTests
     private const string CreatedByMissing = "「傳票建立人員」尚未選擇來源欄";
 
     // 傳票建立人員、核准人員、核准日、來源模組、人工或自動與傳票項次都沒有來源欄。
-    // 2025-03-01 是星期六；需要假日時把 2025-03-04（星期二）設成假日。
+    // 2025-03-01 是星期六。需要假日時把 2025-03-04（星期二）設成假日。
     private static Task<string> SetupAsync(HandlerTestHost host, string provider, IReadOnlyList<string>? holidays = null) =>
         InlineWorkbookProject.SetupAsync(host, builder => builder
                 .WithColumns("傳票號碼", "傳票日期", "科目代號", "科目名稱", "摘要", "金額", "借方旗標")
@@ -86,7 +86,7 @@ public sealed class GlFieldAvailabilityWorkflowTests
             new { join = "AND", type = "fieldValue", field = "lineItem", @operator = "equals", value = "1" }));
         Assert.Equal(2, lineItem.GetProperty("scenario").GetProperty("count").GetInt64());
 
-        // 傳票核准日改選「與總帳日期相同」；JV-1 的兩筆在星期六。
+        // 傳票核准日改選「與總帳日期相同」，JV-1 的兩筆在星期六。
         await RecommitApprovalDateSameAsGlDateAsync(host, projectId);
         await host.DispatchAsync("validate.run");
 
@@ -130,7 +130,7 @@ public sealed class GlFieldAvailabilityWorkflowTests
         Assert.Equal(
             ["第 1 組第 2 條：" + CreatedByMissing],
             problem.GetProperty("messages").EnumerateArray().Select(static message => message.GetString()).ToArray());
-        // 改好之前照待修正的規則鎖住：篩選結果不可用，報表與第六步依此標成過期。
+        // 改好之前照待修正的規則鎖住：篩選結果不可用，報表與第六步也因此標成過期。
         Assert.Equal(JsonValueKind.Null, loaded.GetProperty("filterResultRef").ValueKind);
         Assert.True(loaded.GetProperty("staleState").GetProperty("filter").GetBoolean());
     }
@@ -140,7 +140,7 @@ public sealed class GlFieldAvailabilityWorkflowTests
     public async Task PrescreenAndFilter_GiveTheSameReasonForTheSameRule(string provider)
     {
         using var host = new HandlerTestHost();
-        // 沒有期末財報準備日、科目配對與授權名單；假日檔已上傳，所以兩步的假日規則都不因假日檔寫原因（第五步也檢查假日檔）。
+        // 沒有期末財報準備日、科目配對與授權名單。假日檔已上傳，所以兩步的假日規則都不會因為假日檔寫原因，第五步也會檢查假日檔。
         await SetupAsync(host, provider, holidays: ["2025-03-04"]);
         var prescreen = await host.DispatchAsync("prescreen.run");
         var prescreenReasons = prescreen.GetProperty("rulePeriod").GetProperty("rules").EnumerateArray()
@@ -232,8 +232,8 @@ public sealed class GlFieldAvailabilityWorkflowTests
     [InlineData("sqlite")]
     public async Task MissingHolidayCalendar_FilterHolidayConditionsAreDisabledWithThePrescreenReason(string provider)
     {
-        // 沒有國定假日清單時，第五步的假日條件比照未配對的欄位停用並寫原因，和第四步同一句；
-        // 「非營業日」也看週末，沒有清單時照常可用。
+        // 沒有國定假日清單時，第五步的假日條件比照未配對的欄位停用並寫原因，原因和第四步是同一句。
+        // 「非營業日」也看週末，所以沒有清單時照常可用。
         using var host = new HandlerTestHost();
         await SetupAsync(host, provider);
         const string noHolidayList = "尚未上傳國定假日清單，請先在第二步「國定假日與補班日」上傳";
@@ -270,7 +270,7 @@ public sealed class GlFieldAvailabilityWorkflowTests
     [InlineData("sqlite")]
     public async Task MissingMakeupCalendar_FilterMakeupConditionsAreDisabledLikeHolidays(string provider)
     {
-        // 沒有補班日清單時，第五步的補班日條件比照國定假日停用並寫原因；上傳清單後就能預覽。
+        // 沒有補班日清單時，第五步的補班日條件比照國定假日停用並寫原因，上傳清單後就能預覽。
         // 這裡只上傳國定假日清單，確認兩份清單各自判斷。
         using var host = new HandlerTestHost();
         await SetupAsync(host, provider, holidays: ["2025-03-04"]);
@@ -303,11 +303,11 @@ public sealed class GlFieldAvailabilityWorkflowTests
 
         var validation = await host.DispatchAsync("validate.run");
 
-        // 沒有傳票核准日就無法判斷核准日在不在期間：筆數不寫 0，改寫缺什麼、到哪裡補。
+        // 沒有傳票核准日就無法判斷核准日在不在期間，所以筆數不寫 0，改寫缺什麼、到哪裡補。
         var blankRecords = validation.GetProperty("blankRecordsTest");
         Assert.Equal(JsonValueKind.Null, blankRecords.GetProperty("approvalDateNotInPeriodCount").ValueKind);
         Assert.Equal(ApprovalDateMissing + FieldFix, blankRecords.GetProperty("approvalDateNotInPeriodNaReason").GetString());
-        // 其他三類照常檢查；合成資料沒有空白的科目、傳票號碼與摘要。
+        // 其他三類照常檢查，合成資料沒有空白的科目、傳票號碼與摘要。
         Assert.Equal(0, blankRecords.GetProperty("blankAccountNumberCount").GetInt64());
         Assert.Equal(0, blankRecords.GetProperty("blankVoucherNumberCount").GetInt64());
         Assert.Equal(0, blankRecords.GetProperty("blankDescriptionCount").GetInt64());
@@ -337,7 +337,7 @@ public sealed class GlFieldAvailabilityWorkflowTests
 
         var validation = await host.DispatchAsync("validate.run");
 
-        // 欄位目錄把「與總帳日期相同」算成可用的傳票核准日，照常檢查；四筆分錄的總帳日期都在查核期間內。
+        // 欄位目錄把「與總帳日期相同」算成可用的傳票核准日，所以照常檢查。四筆分錄的總帳日期都在查核期間內。
         var blankRecords = validation.GetProperty("blankRecordsTest");
         Assert.Equal(0, blankRecords.GetProperty("approvalDateNotInPeriodCount").GetInt64());
         Assert.Equal(JsonValueKind.Null, blankRecords.GetProperty("approvalDateNotInPeriodNaReason").ValueKind);
@@ -355,7 +355,7 @@ public sealed class GlFieldAvailabilityWorkflowTests
     {
         var complete = JsonNode.Parse(CurrentValidationSummaryTestData.Create())!.AsObject();
 
-        // 能檢查時是非負的筆數、原因是 null；傳票核准日不可用時筆數是 null，原因寫缺什麼。
+        // 能檢查時筆數是非負的數字，原因是 null。傳票核准日不可用時筆數是 null，原因寫缺什麼。
         Assert.True(IsValidWith(complete, count: 3, reason: null));
         Assert.True(IsValidWith(complete, count: null, reason: ApprovalDateMissing + FieldFix));
         // 兩者都有、都沒有、原因空白或不是文字、筆數是負數，都不能當成目前的結果。

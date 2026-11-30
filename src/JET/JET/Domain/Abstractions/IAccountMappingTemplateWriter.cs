@@ -1,16 +1,16 @@
 namespace JET.Domain;
 
 /// <summary>
-/// 寫出科目配對範本的介面；介面只有寫出這一個動作，細節都在實作裡。範本是空白的，供使用者填分類：
-/// 把 GL 與 TB 聯集的科目清單寫成三欄的 .xlsx，A 欄是科目編號，B 欄是科目名稱，C 欄空白並附分類下拉選單。
-/// 使用者填好 C 欄後，同一個檔案直接用 <c>import.accountMapping.fromFile</c> 匯入；
+/// 寫出科目配對範本的介面。介面只有寫出這一個動作，細節都在實作裡。範本把 GL 與 TB 聯集的科目清單寫成三欄的 .xlsx，
+/// A 欄是科目編號，B 欄是科目名稱，C 欄留空讓使用者填分類，並附分類下拉選單。
+/// 使用者填好 C 欄後，同一個檔案可以直接用 <c>import.accountMapping.fromFile</c> 匯入。
 /// 範本的標頭和匯入認得的標頭相同，測試會檢查寫出後再匯入的結果。
 ///
 /// 介面放在 Domain、實作放在 Infrastructure，和底稿寫出程式的放法相同。Infrastructure 引用 Domain 是正常的依賴方向，
-/// 所以實作不必列進「Infrastructure 可以依賴 Application」的例外清單。這個介面不要放到 Application 的 Ports：
-/// IDemoFileWriter 放在那裡，它的實作才需要列進例外清單。
-/// 實作先複製固定範本，再以 Open XML 重寫 AccountMapping 與 List 兩張工作表；C 欄的分類下拉選單取 List 工作表的分類名稱。
-/// <c>output</c> 由呼叫端負責開啟與關閉；寫出程式不關閉它，呼叫端才能在寫完後讀它的長度。
+/// 所以實作不必列進「Infrastructure 可以依賴 Application」的例外清單。這個介面不要放到 Application 的 Ports，
+/// IDemoFileWriter 就是放在那裡，所以它的實作才需要列進例外清單。
+/// 實作先複製固定範本，再用 Open XML 重寫 AccountMapping 與 List 兩張工作表。C 欄的分類下拉選單取 List 工作表的分類名稱。
+/// <c>output</c> 由呼叫端負責開啟與關閉。寫出程式不會關閉它，呼叫端才能在寫完後讀取它的長度。
 /// </summary>
 public interface IAccountMappingTemplateWriter
 {
@@ -21,8 +21,8 @@ public interface IAccountMappingTemplateWriter
 }
 
 /// <summary>
-/// 正式匯出用的進度回報介面：每張工作表的 SAX writer 關閉後回報一次進度；
-/// 公開的 <see cref="IAccountMappingTemplateWriter"/> 不回報進度。
+/// 正式匯出用的進度回報介面，每張工作表的 SAX writer 關閉後回報一次進度。
+/// 公開的 <see cref="IAccountMappingTemplateWriter"/> 不會回報進度。
 /// </summary>
 internal interface IAccountMappingTemplateProgressWriter : IAccountMappingTemplateWriter
 {
@@ -34,7 +34,7 @@ internal interface IAccountMappingTemplateProgressWriter : IAccountMappingTempla
 }
 
 /// <summary>
-/// 正式匯出用、會帶科目分類的介面，把案件快照裡的科目分類一起傳進來；
+/// 正式匯出用的介面，會把案件快照裡的科目分類一起傳進來。
 /// 公開的 <see cref="IAccountMappingTemplateWriter"/> 不帶分類。
 /// </summary>
 internal interface IAccountMappingCategoryTemplateWriter : IAccountMappingTemplateWriter

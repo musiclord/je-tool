@@ -173,7 +173,7 @@ public sealed class ButtonNameUnificationFrontendTests
         Assert.Contains("'aria-label=\"開啟案件 ' + Ui.esc(displayName) + '\">'", app, StringComparison.Ordinal);
         Assert.Contains("'title=\"刪除案件\" aria-label=\"刪除案件 ' + Ui.esc(displayName) + '\">' + ICON_TRASH + '</button>'", app, StringComparison.Ordinal);
 
-        // 訊息面板的按鈕報讀名稱以按鈕上的字開頭；面板裡的是「訊息」，不是重新匯入時寫下的操作紀錄。
+        // 訊息面板的按鈕報讀名稱以按鈕上的字開頭。面板裡列的是「訊息」，和重新匯入時寫下的操作紀錄無關，所以畫面不用「操作紀錄」。
         var html = Html();
         Assert.Contains("title=\"複製最近 100 則訊息\" aria-label=\"複製紀錄（最近 100 則訊息）\">複製紀錄</button>", html, StringComparison.Ordinal);
         Assert.Contains("title=\"輸出去識別的支援日誌\">輸出支援日誌</button>", html, StringComparison.Ordinal);

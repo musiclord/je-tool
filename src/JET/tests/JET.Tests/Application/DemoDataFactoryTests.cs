@@ -6,13 +6,13 @@ using Xunit;
 namespace JET.Tests.Application;
 
 /// <summary>
-/// demo 測試案件資料的建構不變量(baseline 不觸發、seed 確定觸發)。
-/// 不進 DB:純斷言資料物件,作為規則 oracle(DemoRuleOracleTests,端到端)之前的快速防線。
+/// 示範案件資料的建構不變量測試（基準資料不觸發規則、種子資料確定觸發規則）。
+/// 不操作資料庫，只直接斷言資料物件，作為端到端規則比對測試（DemoRuleOracleTests）之前的快速檢查。
 /// </summary>
 public sealed class DemoDataFactoryTests
 {
     // 第五步欄位條件的「較少使用的科目」「編製分錄較少的人員」加入時預設 11 筆以下（前端 ui-core.js 的 PRESCREEN_DEFAULTS）。
-    // 第四步照舊版沒有同樣門檻的兩條規則，後端沒有這個常數；範例資料仍照這個預設安排較少使用的人員與科目。
+    // 第四步照舊版沒有同樣門檻的兩條規則，所以後端沒有這個常數，但範例資料仍照這個預設安排較少使用的人員與科目。
     private const int FilterRareAccountAndPreparerDefaultMaxEntries = 11;
 
     [Fact]
@@ -45,8 +45,8 @@ public sealed class DemoDataFactoryTests
             .Where(v => v.Sum(r => r.IsDebit ? r.Amount : -r.Amount) != 0m)
             .ToList();
 
-        // 唯一不平者為期外對照組（OutOfPeriodVouchers 張，全 gl_date=2026-01-05）——刻意造以驗證
-        // 「期外不平傳票不入借貸不平母體」；兩張互為鏡像使全域借貸淨額仍為 0。
+        // 唯一不平的是期外對照組（共 OutOfPeriodVouchers 張，gl_date 皆為 2026-01-05），刻意設計用來驗證
+        // 期外的不平傳票不會被借貸不平測試算進去。兩張互為鏡像，所以整體借貸淨額仍為 0。
         Assert.Equal(DemoDataFactory.OutOfPeriodVouchers, unbalanced.Count);
         Assert.All(unbalanced, v => Assert.All(v, r =>
         {
@@ -63,7 +63,7 @@ public sealed class DemoDataFactoryTests
         var data = DemoDataFactory.Create();
 
         var outOfPeriod = data.GlRows.Where(r => r.GlDate.Year != 2025).ToList();
-        // 期外對照組：OutOfPeriodVouchers 張 × LinesPerVoucher 行，全 2026-01-05（母體期間界定素材）。
+        // 期外對照組共 OutOfPeriodVouchers 張、每張 LinesPerVoucher 列，日期皆為 2026-01-05，用來測試查核期間的界定。
         Assert.Equal(DemoDataFactory.OutOfPeriodVouchers * DemoDataFactory.LinesPerVoucher, outOfPeriod.Count);
         Assert.All(outOfPeriod, r =>
         {
@@ -79,7 +79,7 @@ public sealed class DemoDataFactoryTests
     {
         var data = DemoDataFactory.Create();
 
-        // TB 本期變動只由本期（2025）GL 彙總而得（期外對照組不計入 TB，與完整性 GL 側同口徑）。
+        // TB 本期變動只由本期（2025）的 GL 彙總而得。期外對照組不計入 TB，完整性測試 GL 那一側也一樣不算它。
         var inPeriod = data.GlRows.Where(r => r.GlDate.Year == 2025).ToList();
         var glDebit = inPeriod.Where(r => r.IsDebit)
             .GroupBy(r => r.AccountNumber).ToDictionary(g => g.Key, g => g.Sum(r => r.Amount));
@@ -94,14 +94,14 @@ public sealed class DemoDataFactoryTests
         });
     }
 
-    // ── 建構不變量:baseline 不觸發任何規則 ──
+    // ── 建構不變量：基準資料不觸發任何規則 ──
 
     [Fact]
     public void Baseline_NoAmountIsMillionMultiple_ExceptTrailingZerosSeed()
     {
         var data = DemoDataFactory.Create();
 
-        // 金額為 1,000,000 整數倍者(連續零尾數門檻 6)只能出現在 R4 種子(金額 2,000,000)。
+        // 金額為 1,000,000 整數倍（連續零尾數門檻為 6）的分錄，只能出現在金額為 2,000,000 的 R4 種子中。
         var millionMultiples = data.GlRows.Where(r => r.Amount % 1_000_000m == 0m).ToList();
         Assert.All(millionMultiples, r => Assert.Equal(2_000_000m, r.Amount));
         // 數量 = R4 種子的列數
@@ -162,7 +162,7 @@ public sealed class DemoDataFactoryTests
             !string.IsNullOrWhiteSpace(r.Description) &&
             keywords.Any(k => r.Description.ToUpperInvariant().Contains(k.ToUpperInvariant())));
 
-        // +1 各源自期外對照組：OOP-2 借方摘要空白、OOP-1 借方含關鍵字（原始資料層計數，未界定期間）。
+        // 兩個 +1 都來自期外對照組：OOP-2 的借方摘要空白，OOP-1 的借方含關鍵字。這裡數的是原始資料，沒有先限定期間。
         Assert.Equal(DemoDataFactory.BlankDescriptionVouchers + 1, blankCount);
         Assert.Equal(DemoDataFactory.SuspiciousKeywordVouchers + 1, keywordCount);
     }

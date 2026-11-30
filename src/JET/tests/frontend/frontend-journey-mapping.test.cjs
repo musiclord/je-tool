@@ -2,24 +2,29 @@
 require('./support/resource-guard.cjs');
 // 第三步欄位配對的情境測試。
 //
-// 「第三步配對內容與確認」：使用者在簡易清單指派過帳狀態欄、讀來源值、沒選值時想確認、選值後確認；
-// 設定人工與自動代碼（只指定一側的代碼、兩側都指定）；勾新的攸關資料元素欄、確認、拿到後端發的識別碼、改名再確認；
-// 「傳票建立日」下拉選到已經是別的欄位的來源欄，出現確認提示後又選回空白；
-// 取消指派過帳狀態欄後再確認；在簡易清單與對照表格比較能不能確認；切換金額格式。
+// 「第三步配對內容與確認」這一段的操作：
+//   - 在簡易清單指派過帳狀態欄、讀來源值，沒選值時想確認，選值後確認。
+//   - 設定人工與自動代碼，分成只指定一側的代碼與兩側都指定。
+//   - 勾新的攸關資料元素欄並確認，拿到後端發的識別碼後改名再確認。
+//   - 「傳票建立日」下拉選到已經是別的欄位的來源欄，出現確認提示後又選回空白。
+//   - 取消指派過帳狀態欄後再確認、在簡易清單與對照表格比較能不能確認，以及切換金額格式。
 // 另外核對兩段：傳票核准日只有一個來源選擇（清掉來源欄、舊草稿互相矛盾、取消變更），
 // 以及確認失敗後在文字框打字要標成「設定已修改」。
-// 「第三步重繪、焦點、捲動與連續輸入」：全新草稿用下拉選欄；表格捲到一半後選欄；改借方代碼與攸關資料元素名稱，
-// 不離開輸入框直接按確認；確認後按重新配對再改一次；欄名含引號時選欄；重新匯入時舊的表格預覽晚到。
+// 「第三步重繪、焦點、捲動與連續輸入」這一段的操作：
+//   - 全新草稿用下拉選欄，以及表格捲到一半後選欄。
+//   - 改借方代碼與攸關資料元素名稱，不離開輸入框直接按確認。
+//   - 確認後按重新配對再改一次。
+//   - 欄名含引號時選欄，以及重新匯入時舊的表格預覽晚到。
 //
-// 每個測試都經過 app.js 的 renderContent 畫出正式第三步（共用夾具 mappingRenderFixture）：
-// 正式的 state.js、ui-core.js、steps/mapping-step.js 與 app.js，Store 每次通知都走正式的重繪判斷，
+// 每個測試都經過 app.js 的 renderContent 畫出正式的第三步，用的是共用夾具 mappingRenderFixture。
+// 它載入正式的 state.js、ui-core.js、steps/mapping-step.js 與 app.js，Store 每次通知都走正式的重繪判斷，
 // 事件在假 DOM 上冒泡，setTimeout 收進佇列由測試執行。後端請求記在 f.requests，由測試 resolve 或 reject。
 //
 // 斷言依案例逐字核對或比對意思，預期值使用固定文字，
 // 送出的 payload 精確比對，而且不得帶 `__` 開頭的鍵。訊息面板的句子在本檔最後另外核對。
 //
-// 第三步的重繪慣例：會改變衍生畫面的寫入一律重繪。借方代碼與攸關資料元素名稱是例外：輸入時就地更新衍生畫面、
-// 失焦不重建，避免確認鈕在滑鼠按下與放開之間被換掉。重建後的焦點與捲動由 app.js 的 renderContent 統一還原。
+// 第三步只要寫入會改變衍生畫面，就一律重繪。借方代碼與攸關資料元素名稱是例外，輸入時就地更新衍生畫面，
+// 失焦時也不重建，避免確認鈕在滑鼠按下與放開之間被換掉。重建後的焦點與捲動由 app.js 的 renderContent 統一還原。
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { mappingRenderFixture, plain, settle, readWwwroot } = require('./support/frontend-fixtures.cjs');
@@ -87,8 +92,8 @@ test('mapping next-page failure preserves the successful page and retries the fa
   assert.deepEqual(f.draftNow(), { voucherNumber: 'Doc' });
 });
 
-// 本檔的夾具：建立在共用的 mappingRenderFixture 上，先匯入合成的 GL（需要時加 TB），再依參數放好草稿。
-// 草稿與格式只是開場的佈置；測試要驗的操作一律經畫面上的控制項觸發。
+// 本檔的夾具建立在共用的 mappingRenderFixture 上，先匯入合成的 GL（需要時加 TB），再依參數放好草稿。
+// 草稿與格式只是開場的佈置，測試要驗的操作一律經畫面上的控制項觸發。
 function journey({ ui = 'classic', columns = GL_COLUMNS, tb = null, mode = 'dual', draft = null, options = null, serialization } = {}) {
   const f = mappingRenderFixture(serialization ? { serialization } : {});
   f.store.setMappingUiMode(ui);
@@ -161,7 +166,7 @@ for (const kind of ['posting', 'manual']) test('' + kind + ' source read failure
   assert.equal(f.sent('mappingValueProfile').length, before + 1);
 });
 
-// 按「讀取來源值」後按鈕換成讀取中的提示。按鈕用 data-focus-successor 宣告接替者，焦點不會掉到頁面本身：
+// 按「讀取來源值」後按鈕換成讀取中的提示。按鈕用 data-focus-successor 宣告接替者，所以焦點不會掉到頁面本身。
 // 焦點先交給能拿焦點的讀取中提示，讀完交給值清單的第一個控制項，接替的控制項在內容捲軸還原之後再捲進畫面。
 for (const kind of ['manual', 'posting']) test('mapping: reading ' + kind + ' source values hands focus to the loading hint, then to the first value control, and keeps the list in view', async () => {
   const f = journey({ draft: { ...DUAL, postingStatus: 'Posting', isManual: 'Manual' } });
@@ -179,7 +184,7 @@ for (const kind of ['manual', 'posting']) test('mapping: reading ' + kind + ' so
   const first = f.need(kind === 'manual' ? '.value-assign-list [data-manual-assign]' : '.value-option-list [data-posting-value]');
   assert.ok(list.contains(first));
   assert.ok(f.dom.document.activeElement === first, 'focus moves to the first control of the value list');
-  // 假 DOM 沒有版面，只能看接替的控制項在內容捲軸還原之後被捲進畫面（block: nearest 在已經看得到時不會動）；實際位置要在 JET 的畫面上確認。
+  // 假 DOM 沒有版面，只能看接替的控制項在內容捲軸還原之後被捲進畫面（block: nearest 在已經看得到時不會動）。實際位置要在 JET 的畫面上確認。
   assert.deepEqual(plain(first.scrolledIntoView), [{ block: 'nearest' }]);
 });
 
@@ -233,7 +238,7 @@ test('mapping: every control has a distinguishable name, the preview button read
   assert.ok(labels.includes('金額'), 'the single amount field is named 金額');
   assert.ok(labels.includes('借貸別'), 'the debit-credit field is named 借貸別');
   assert.ok(!labels.some(label => /分錄金額|借貸別欄位|分錄測試欄位/.test(label)), 'old names are gone');
-  // 打開右側資料預覽的檢視一律寫「資料預覽」，和面板標題同一個詞，不另加說明。
+  // 打開右側資料預覽的檢視一律只寫「資料預覽」，和面板標題用同一個詞。
   assert.equal(f.need('[data-action="preview-source-gl"]').textContent, '資料預覽');
 
   // 逐值選項：每個來源值的一組選項以那個值命名。
@@ -275,7 +280,7 @@ test('mapping: every control has a distinguishable name, the preview button read
   }
   const literal = f.need('input[data-mapping-key="drCrDebitCode"]');
   assert.match(literal.getAttribute('aria-label'), /借方代碼/);
-  // 提示用白話，不寫「字面值」。提示句只比對意思：說明是哪一方的代碼，並舉例。
+  // 提示用白話寫，不出現「字面值」這個詞。提示句只比對意思，要說明是哪一方的代碼並舉例。
   const hint = f.need('#' + literal.getAttribute('aria-describedby'));
   assert.match(hint.textContent, /借方/, 'the grid code hint explains which side the code stands for');
   assert.match(hint.textContent, /例如.*D/, 'and gives an example code');
@@ -285,7 +290,7 @@ test('mapping: every control has a distinguishable name, the preview button read
 });
 
 test('mapping: the manual and automatic block uses the same half-width slash as its field name', () => {
-  // 區塊標題「人工/自動分錄代碼」和欄位名稱「人工/自動分錄」用同一種半形斜線，不用全形斜線。
+  // 區塊標題「人工/自動分錄代碼」和欄位名稱「人工/自動分錄」都用半形斜線，區塊標題裡不出現全形斜線。
   const f = journey();
   const label = f.$$('tr.mapping-table__row').map(row => row.querySelector('.mapping-table__label').textContent.trim())
     .find(text => text.startsWith('人工'));
@@ -322,7 +327,7 @@ test('mapping: reading source values asks the backend for fifty values of the ch
   assert.deepEqual(posting().querySelectorAll('[data-posting-value]').map(box => box.getAttribute('data-posting-value')), ['P', 'U']);
   assert.ok(!/讀取來源值中/.test(posting().textContent));
 
-  // 人工/自動分錄的來源值另外核對清單代碼是否出現在完整來源（不是只看畫面上的 50 種）。
+  // 讀人工/自動分錄的來源值時，另外核對清單上的代碼有沒有出現在完整的來源裡，範圍不限於畫面上的 50 種。
   f.choose('select[data-mapping-key="isManual"]', 'Manual');
   f.press('[data-action="load-manual-profile"]');
   assert.deepEqual(plain(f.last('mappingValueProfile').payload),
@@ -339,7 +344,7 @@ test('mapping: a code added by hand is compared by the backend and then checked 
   f.press('[data-action="manual-entry-codes"]');
   f.type('[data-bind="automatic-code-add"]', 'X9');
   f.press('[data-action="add-code"][data-code-group="automatic"]');
-  // 新代碼先只比對文字等價（不讀來源），送畫面上已有的值加上新代碼。
+  // 新代碼先只比對文字是否等價，不讀來源，送出畫面上已有的值加上新代碼。
   const comparison = f.sent('mappingValueProfile').slice(before);
   assert.equal(comparison.length, 1, 'one comparison request for the new code');
   assert.deepEqual(plain(comparison[0].payload),
@@ -370,7 +375,7 @@ test('mapping: a mapped posting status needs an accepted value or blank before c
   assert.ok(f.commitDisabled() === false, 'all required fields are mapped');
   f.choose('select[data-mapping-key="postingStatus"]', 'Posting');
   assert.ok(f.commitDisabled() === true, 'a posting column without an accepted value blocks confirming');
-  // 停用的確認鈕不默默鎖住：按鈕上方列出還要補什麼。
+  // 確認鈕停用時，按鈕上方會列出還要補什麼。
   // 句子只比對意思。
   assert.match(f.problems(), /補/, 'the notice says something is still needed');
   assert.match(f.problems(), /過帳/);
@@ -395,7 +400,7 @@ test('mapping: a mapped posting status needs an accepted value or blank before c
   f.tick('[data-option-bind="includeBlank"]', true);
   assert.ok(f.commitDisabled() === false);
 
-  // 取消指派過帳狀態欄：不再要求接受值，送出時也沒有這個政策。
+  // 取消指派過帳狀態欄後，就不再要求接受值，送出時也不帶這個政策。
   f.choose('select[data-mapping-key="postingStatus"]', '');
   assert.ok(f.commitDisabled() === false);
   f.press('[data-action="commit-gl"]');
@@ -429,8 +434,8 @@ test('mapping: manual and automatic codes each need a value unless one side is l
 });
 
 test('mapping: whether two codes are the same comes from the backend comparison, not from JavaScript case rules', async () => {
-  // 固定的 Unicode 案例證明 JS 的大寫展開和 .NET OrdinalIgnoreCase 不等價：代碼是否相同由後端比對決定，
-  // 人工與自動重疊也由後端確認時判定，前端不另擋。
+  // 固定的 Unicode 案例證明 JS 的大寫展開和 .NET OrdinalIgnoreCase 不等價，所以代碼是否相同由後端比對決定。
+  // 人工與自動代碼重疊也由後端在確認時判定，前端不另外擋下。
   for (const [groups, expected] of [[[['m'], ['M'], ['0']], 'none'], [[['m', 'M'], ['0']], 'manual']]) {
     const f = journey({ draft: { ...DUAL, isManual: 'Manual' } });
     f.type('[data-manual-code-edit="manual:0"]', 'm');
@@ -442,7 +447,7 @@ test('mapping: whether two codes are the same comes from the backend comparison,
     const chosen = f.$$('[data-manual-assign="M"]').find(radio => radio.checked);
     assert.ok(chosen !== undefined, 'the M row has a choice');
     assert.equal(chosen.value, expected, 'M follows the backend groups: ' + JSON.stringify(groups));
-    // 同一個代碼同時列在人工與自動不會被前端擋下；後端確認時才判定。
+    // 同一個代碼同時列在人工與自動時，前端不會擋下，要到後端確認時才判定。
     f.press('[data-action="manual-entry-codes"]');
     f.type('[data-manual-code-edit="automatic:0"]', 'm');
     assert.ok(f.commitDisabled() === false, 'no second overlap gate in the frontend');
@@ -453,8 +458,8 @@ test('mapping: whether two codes are the same comes from the backend comparison,
 
 test('mapping: a new relevant data element field is sent without an id and the id from the backend is reused after renaming', async () => {
   const f = journey({ draft: DUAL });
-  // 攸關資料元素只收使用者勾選的來源欄；新欄一律不帶 fieldId，既有欄沿用後端發的識別碼，確認回應的設定覆寫草稿，
-  // 下一次確認才會沿用同一個身分（第五步的條件靠它指到欄位）。
+  // 攸關資料元素只收使用者勾選的來源欄。新欄一律不帶 fieldId，既有欄沿用後端發的識別碼。
+  // 確認回應的設定會覆寫草稿，下一次確認才會沿用同一個身分，第五步的條件靠這個身分指到欄位。
   // 核心欄位用掉的來源欄不列入攸關資料元素候選。
   const candidates = () => f.$$('[data-rde-column]').map(box => box.getAttribute('data-rde-column'));
   assert.ok(!candidates().includes('Doc') && !candidates().includes('Debit'), 'core columns are not offered');
@@ -479,7 +484,7 @@ test('mapping: a new relevant data element field is sent without an id and the i
   assertNoInternalKeys(second);
   assert.deepEqual(second.rdeFields, [{ sourceColumn: 'Dept', label: '部門', valueType: 'text', fieldId: 'rde.x' }], 'the backend id is reused');
 
-  // 把攸關資料元素用的來源欄改配給核心欄位時，那個攸關資料元素欄位就拿掉，不會送出後端必定拒絕的草稿。
+  // 把攸關資料元素用的來源欄改配給核心欄位時，畫面會拿掉那個攸關資料元素欄位，以免送出後端一定會拒絕的草稿。
   f.last('mappingCommitGl').reject(new Error('synthetic'));
   await settleAll();
   f.choose('select[data-mapping-key="sourceModule"]', 'Dept');
@@ -488,7 +493,7 @@ test('mapping: a new relevant data element field is sent without an id and the i
 });
 
 // 「傳票建立日」下拉選到已經勾成別的攸關資料元素的來源欄時，下方出現確認提示。
-// 使用者沒有按提示上的兩顆按鈕，直接把下拉選回空白，或改選已經是傳票建立日的來源欄：提示跟著收起，欄位設定不變。
+// 使用者沒有按提示上的兩顆按鈕，直接把下拉選回空白，或改選已經是傳票建立日的來源欄時，提示跟著收起，欄位設定不變。
 test('mapping: the creation-date prompt goes away when the menu goes back to blank or to a column that is already the creation date', () => {
   const dept = { sourceColumn: 'Dept', label: '部門', valueType: 'text' };
   const created = { sourceColumn: 'Region', label: '傳票建立日', valueType: 'date' };
@@ -516,7 +521,7 @@ test('mapping: a debit or credit code is a typed value, not a source column, and
 });
 
 test('mapping: source columns named like built-in object keys are still offered as extra fields', () => {
-  // 「哪些來源欄已被核心配對用掉」用沒有原型的物件記錄；欄名剛好是 constructor 或 toString 時也不會被誤認成已用掉。
+  // 「哪些來源欄已被核心配對用掉」用沒有原型的物件記錄，所以欄名剛好是 constructor 或 toString 時也不會被誤認成已用掉。
   const f = journey({ columns: [...GL_COLUMNS, 'constructor', 'toString', '__proto__'], draft: DUAL });
   const candidates = f.$$('[data-rde-column]').map(box => box.getAttribute('data-rde-column'));
   for (const column of ['constructor', 'toString', '__proto__']) assert.ok(candidates.includes(column), column + ' is offered');
@@ -572,9 +577,9 @@ test('mapping: switching the amount format prunes fields the new format does not
 });
 
 test('mapping: approval date has a single source choice; clearing the source means no approval date and old contradictions block confirming', async () => {
-  // 指定來源欄即切換模式，互斥由一次 Store 更新維持；兩種介面共用完整適用欄位。
-  // 核准日只有一個下拉，選來源欄即代表由來源欄提供。
-  // 這裡核對清掉來源欄後回到「沒有核准日」，以及舊草稿互相矛盾時擋下確認；取消變更在下一個測試。
+  // 指定來源欄就會切換模式，來源欄與模式由同一次 Store 更新一起改，所以不會互相矛盾。兩種介面共用完整的適用欄位。
+  // 核准日只有一個下拉，選了來源欄就代表核准日由來源欄提供。
+  // 這裡核對清掉來源欄後回到「沒有核准日」，以及舊草稿互相矛盾時擋下確認。取消變更在後面的測試核對。
   const grid = journey({ ui: 'grid', draft: DUAL });
   grid.choose('select[data-map-col="Approve"]', 'approvalDate');
   assert.equal(grid.optionsNow().approvalDateMode, 'mapped');
@@ -586,9 +591,9 @@ test('mapping: approval date has a single source choice; clearing the source mea
   assert.equal(payload.approvalDateMode, 'unmapped');
   assert.ok(!('approvalDate' in payload.mapping));
 
-  // 簡易清單只有一個核准日下拉：選來源欄、改選與總帳日期相同、重新匯入後來源欄不見。
+  // 簡易清單只有一個核准日下拉，依序核對選來源欄、改選與總帳日期相同，以及重新匯入後來源欄不見。
   const list = journey({ draft: DUAL });
-  // 傳票核准日那一列只有一個控制項；選項是「沒有核准日」、與總帳日期相同，以及每一個來源欄。
+  // 傳票核准日那一列只有一個控制項，選項是「沒有核准日」、與總帳日期相同，以及每一個來源欄。
   // 選項文字只比對意思（GL_APPROVAL_DATE_MODES 的標籤）。
   const approvalRow = list.$$('tr.mapping-table__row').find(row => row.querySelector('.mapping-table__label').textContent.includes('傳票核准日'));
   assert.ok(approvalRow !== undefined, 'the list has an approval date row');
@@ -626,7 +631,7 @@ test('mapping: approval date has a single source choice; clearing the source mea
   }
 });
 
-// 已確認配對的來源表，只把配到金額位置的來源欄靠右，數值照原樣；整欄都是數字的科目欄照樣靠左。
+// 已確認配對的來源表，只把配到金額位置的來源欄靠右，數值照原樣顯示。整欄都是數字的科目欄照樣靠左。
 // 還沒確認的草稿表全部靠左。
 test('mapping: the confirmed source table aligns only the columns mapped to amounts to the right and keeps the values as imported', async () => {
   const f = journey();
@@ -645,7 +650,7 @@ test('mapping: the confirmed source table aligns only the columns mapped to amou
   assert.ok(f.$$('.map-grid tbody td.num').length === 0, 'the draft table keeps every column on the left');
 });
 
-// 配對完成後一律寫「已確認配對」，時間寫「確認於」，不寫「完成於」；
+// 配對完成後一律寫「已確認配對」，時間寫「確認於」，不寫「完成於」。
 // 科目分類在 GL 確認配對前的提示也用同一個說法。
 test('mapping: the confirmed summary and the classification gate both say the mapping was confirmed', () => {
   const f = journey();
@@ -661,7 +666,7 @@ test('mapping: the confirmed summary and the classification gate both say the ma
 });
 
 // 第五步依後端算好的可用欄位停用入口。開案與確認配對的回應都帶 availableGlFields，
-// 畫面原樣存進已確認的配對，不由配對內容自己推。清單照後端在對應情況下會送的內容寫死。
+// 畫面原樣存進已確認的配對，不自己從配對內容推算。測試裡的清單照後端在這些情況下會送的內容寫死。
 test('mapping: the confirmed GL mapping keeps the available fields the backend sends when the case opens and when the mapping is confirmed', async () => {
   const f = journey();
   const onOpen = ['voucherNumber', 'lineItem', 'glDate', 'accountNumber', 'accountName', 'description', 'amount'];
@@ -679,7 +684,7 @@ test('mapping: the confirmed GL mapping keeps the available fields the backend s
 });
 
 // GL 中每一筆都有值的欄位也由後端算好，開案與確認配對的回應都帶 neverBlankGlFields。
-// 畫面原樣存進已確認的配對，第五步照它收起「空白」的選項；清單照後端在對應情況下會送的內容寫死。
+// 畫面原樣存進已確認的配對，第五步照它收起「空白」的選項。測試裡的清單照後端在這些情況下會送的內容寫死。
 test('mapping: the confirmed GL mapping keeps the never-blank fields the backend sends when the case opens and when the mapping is confirmed', async () => {
   const f = journey();
   const onOpen = ['lineItem', 'glDate', 'amount'];
@@ -731,14 +736,14 @@ test('mapping: a failed confirm is shown in place, and typing afterwards marks i
   const error = () => f.need('[data-bind="mapping-commit-error-gl"]');
   assert.ok(error().textContent.includes('確認配對未完成，請再試一次。'));
   assert.equal(error().getAttribute('role'), 'alert');
-  // 已經有就地錯誤框的操作，例如確認欄位配對，不另外顯示步驟提示框。
+  // 確認欄位配對這類已經有就地錯誤框的操作，不會再另外顯示步驟提示框。
   assert.ok(f.store.getState().operationFailure === null, 'no extra step notice for a mapping failure');
 
   f.press('[data-action="commit-gl"]');
   f.last('mappingCommitGl').reject(Object.assign(new Error('有 2 列的值無法讀取，本次配對未儲存。 第 3 列：借貸別是空白。'), {
     details: [{ sourceColumn: 'Side', reasonCode: 'dc_blank', message: '第 3 列：借貸別是空白。' }] }));
   await settleAll();
-  // 修改設定後保留上次各組錯誤與「前往設定」，改標成需要重新確認，不整份清掉。
+  // 修改設定後，上次的各組錯誤與「前往設定」都保留，只改標成需要重新確認，不會整份清掉。
   assert.ok(f.$('[data-bind="mapping-commit-error-gl"] [data-focus-mapping-field="drCr"]') !== null, 'the problem has a jump to its setting');
   assert.ok(!/已修改/.test(error().textContent));
   const commit = f.need('[data-action="commit-gl"]');
@@ -754,8 +759,8 @@ test('mapping: a failed confirm is shown in place, and typing afterwards marks i
 /* ---- 第三步重繪、焦點、捲動與連續輸入 ------------------------------------ */
 
 test('redraw: choosing a column redraws once, updates the required list and confirm, and keeps focus on the new select, also after remap', async () => {
-  // 草稿餵給必填標示、「確認配對」能不能按與過帳等設定區，選欄後一定要重繪。只在輸入框或已確認時才重繪的話，全新草稿的下拉選欄
-  // 不會重繪（右側必填檢查延遲），所以全新草稿與按「重新配對」之後兩輪都測。
+  // 必填標示、「確認配對」能不能按，以及過帳等設定區都依草稿顯示，所以選欄後一定要重繪。如果只在輸入框或已確認時才重繪，
+  // 全新草稿用下拉選欄時不會重繪，右側的必填檢查就會延遲，所以全新草稿與按「重新配對」之後兩輪都測。
   const f = journey();
   const order = Object.entries(DUAL);
   for (const [index, [key, column]] of order.entries()) {
@@ -814,18 +819,18 @@ test('redraw: the grid and list keep their scroll positions when a column is cho
 });
 
 test('redraw: focus goes back only to a control that is still the only one of its kind', async () => {
-  // 重繪後也放回沒標 data-focus-key 的控制項；身分在重繪前後都只有一個符合才放回，同名的控制項不猜。
-  // 文字選取與輸入法組字的還原由 frontend-mapping.test.cjs 的「content refresh preserves text selection…」等測試守住；
-  // 組字期間換步驟另見本檔的 input method 測試。
+  // 沒標 data-focus-key 的控制項，重繪後也會放回焦點，條件是重繪前後都只有一個控制項符合這個身分。同名的控制項有好幾個時不猜。
+  // 文字選取與輸入法組字的還原由 frontend-mapping.test.cjs 的「content refresh preserves text selection…」等測試核對。
+  // 組字期間換步驟的情形另見本檔的 input method 測試。
   const f = journey({ mode: 'side', draft: { voucherNumber: 'Doc', glDate: 'Date', accountNumber: 'Account', accountName: 'Name', description: 'Memo', amount: 'Amount', drCr: 'Side', drCrDebitCode: 'D' } });
-  // 沒有 data-focus-key 的確認鈕：畫面上只有一個，重繪後放回新的確認鈕。
+  // 確認鈕沒有 data-focus-key，但畫面上只有一個，所以重繪後放回新的確認鈕。
   const commit = f.need('[data-action="commit-gl"]');
   commit.focus();
   f.store.touch();
   const fresh = f.need('[data-action="commit-gl"]');
   assert.ok(fresh !== commit && f.dom.document.activeElement === fresh, 'the only confirm button gets focus back');
 
-  // 確認失敗、同一個來源欄有兩組問題時，有兩個一樣的「前往設定」；焦點在其中一個時，重繪後不猜是哪一個。
+  // 確認失敗且同一個來源欄有兩組問題時，會有兩個一樣的「前往設定」。焦點在其中一個時，重繪後不猜是哪一個。
   const twoProblems = () => Object.assign(new Error('有 2 列的值無法讀取。 第 3 列：A 第 4 列：B'), {
     details: [{ sourceColumn: 'Amount', reasonCode: 'invalid_amount', message: '第 3 列：A' }, { sourceColumn: 'Amount', reasonCode: 'invalid_amount', message: '第 4 列：B' }] });
   f.press('[data-action="commit-gl"]');
@@ -839,7 +844,7 @@ test('redraw: focus goes back only to a control that is still the only one of it
   assert.equal(after.length, 2);
   assert.ok(!after.includes(f.dom.document.activeElement), 'two identical buttons: focus is not guessed');
 
-  // 問題只有一組時「前往設定」是唯一的；等待下一次確認時焦點停在它上面，回來兩組一樣的問題，也不猜。
+  // 問題只有一組時「前往設定」是唯一的。等待下一次確認時焦點停在它上面，如果回來兩組一樣的問題，同樣不猜。
   const g = journey({ mode: 'side', draft: { voucherNumber: 'Doc', glDate: 'Date', accountNumber: 'Account', accountName: 'Name', description: 'Memo', amount: 'Amount', drCr: 'Side', drCrDebitCode: 'D' } });
   g.press('[data-action="commit-gl"]');
   g.last('mappingCommitGl').reject(Object.assign(new Error('有 1 列的值無法讀取。 第 3 列：A'), {
@@ -854,7 +859,7 @@ test('redraw: focus goes back only to a control that is still the only one of it
   assert.equal(now.length, 2);
   assert.ok(!now.includes(g.dom.document.activeElement), 'a control that became one of two identical ones is not guessed');
 
-  // 反過來：焦點在兩個一樣的「前往設定」其中一個，等待時回來只剩一組問題。重繪前就分不出是哪一個，重繪後也不交給剩下的那一個。
+  // 反過來的情形是焦點在兩個一樣的「前往設定」其中一個，等待時回來只剩一組問題。重繪前就分不出是哪一個，所以重繪後也不交給剩下的那一個。
   const h = journey({ mode: 'side', draft: SIDE_DONE });
   h.press('[data-action="commit-gl"]');
   h.last('mappingCommitGl').reject(twoProblems());
@@ -897,7 +902,7 @@ test('redraw: switching between typing codes and choosing source values keeps fo
 });
 
 test('redraw: clearing a field name blocks confirm with a reason in place, and naming it again unblocks it', () => {
-  // 攸關資料元素名稱是連續輸入的例外：名稱是否空白會改變確認鈕與待補提示，輸入時就地更新，不重建整步。句子只比對意思。
+  // 攸關資料元素名稱是連續輸入的例外。名稱是否空白會改變確認鈕與待補提示，所以輸入時就地更新，但不重建整步。句子只比對意思。
   const f = journey({ mode: 'side', draft: SIDE_DONE, options: { rdeFields: [{ sourceColumn: 'Dept', label: 'Dept', valueType: 'text' }] } });
   const commit = f.need('[data-action="commit-gl"]');
   const input = f.need('[data-rde-label="Dept"]');
@@ -914,7 +919,7 @@ test('redraw: clearing a field name blocks confirm with a reason in place, and n
 });
 
 test('redraw: typing a debit code or a field name and pressing confirm without leaving the box sends exactly once', async () => {
-  // 貸方代碼輸入框改值後直接用滑鼠點確認鈕，第一次就要送出；攸關資料元素名稱也一樣。
+  // 貸方代碼輸入框改值後直接用滑鼠點確認鈕，第一次就要送出，攸關資料元素名稱也一樣。
   // 兩者輸入時就地更新，失焦也不重建整步，確認鈕才不會在按下與放開之間被換掉。
   for (const target of ['literal', 'rde']) {
     const f = journey({ mode: 'side', draft: { voucherNumber: 'Doc', glDate: 'Date', accountNumber: 'Account', accountName: 'Name', description: 'Memo', amount: 'Amount', drCr: 'Side', drCrDebitCode: 'D' },
@@ -925,7 +930,7 @@ test('redraw: typing a debit code or a field name and pressing confirm without l
     const input = f.need(selector);
     input.focus();
     for (const text of [' C', ' Cr', ' Cr ']) { input.value = text; input.dispatch('input'); }
-    // 滑鼠按下確認鈕時輸入框先失焦，接著 change；中間不能重建整步。
+    // 滑鼠按下確認鈕時，輸入框會先失焦，接著觸發 change，這段期間不能重建整步。
     for (const type of ['blur', 'focusout', 'change']) input.dispatch(type);
     f.timers.run();
     assert.equal(f.contentVersion(), version, target + ': continuous typing and leaving the box do not rebuild the step');
@@ -963,7 +968,7 @@ test('redraw: typing a code after remap shows and hides the changed-mapping noti
 });
 
 test('redraw: while an input method is composing, background updates wait, but changing step does not', () => {
-  // 組字期間的背景結果等組字結束才畫（frontend-mapping.test.cjs 另測換案件與失去焦點）；換步驟時不等，直接畫新的一步。
+  // 組字期間的背景更新等組字結束才畫，換案件與失去焦點的情形另由 frontend-mapping.test.cjs 測試。換步驟時不等，直接畫新的一步。
   const options = { rdeFields: [{ sourceColumn: 'Dept', label: 'Dept', valueType: 'text' }] };
   const f = journey({ mode: 'side', draft: SIDE_DONE, options });
   const input = f.need('[data-rde-label="Dept"]');
@@ -980,7 +985,7 @@ test('redraw: while an input method is composing, background updates wait, but c
   const composing = g.need('[data-rde-label="Dept"]');
   composing.focus();
   composing.dispatch('compositionstart');
-  // 第四步的統計列會量版面；vm 沒有版面，給一個沒有欄位設定的樣式。
+  // 第四步的統計列會量版面，但 vm 沒有版面，所以給一個沒有欄位設定的樣式。
   g.window.getComputedStyle = () => ({ gridTemplateColumns: 'none' });
   g.store.setResult('validate', null);
   g.store.setStepIndex(g.store.STEPS.findIndex(step => step.id === 'validate'));
@@ -992,7 +997,7 @@ test('redraw: moving to the next step starts at its top and does not bring back 
   f.dom.content.scrollTop = 400;
   f.need('select[data-mapping-key="voucherNumber"]').focus();
   f.window.getComputedStyle = () => ({ gridTemplateColumns: 'none' });
-  // 清掉第四步結果本身會重繪第三步，這次焦點與捲動照常放回；之後換步驟才是要看的重繪。
+  // 清掉第四步結果本身會重繪第三步，這次焦點與捲動照常放回。之後換步驟才是要看的重繪。
   f.store.setResult('validate', null);
   assert.equal(f.dom.content.scrollTop, 400, 'a redraw inside step three keeps the page position');
   const focused = focusHistory(f);
@@ -1004,8 +1009,8 @@ test('redraw: moving to the next step starts at its top and does not bring back 
   assert.ok(active !== null && active.getAttribute('data-bind') === 'current-step-title', 'the new step title takes focus');
 });
 
-// 從捲動過的頁面換步驟時，中欄滑回頂部，不在第一格就跳過去，免得元素頓一下才開始移動。
-// 可以播動態時，第一格停在原位，之後每一格朝頂部捲，一路不回頭；新步驟的標題照樣拿到焦點。
+// 從捲動過的頁面換步驟時，中欄會滑回頂部。第一格不直接跳過去，免得元素頓一下才開始移動。
+// 可以播放動態時，第一格停在原位，之後每一格朝頂部捲，一路不回頭。新步驟的標題照樣拿到焦點。
 test('redraw: switching steps from a scrolled page glides back to the top instead of jumping', () => {
   const f = mappingRenderFixture({ clock: true });
   const frames = [];
@@ -1026,8 +1031,8 @@ test('redraw: switching steps from a scrolled page glides back to the top instea
   assert.equal(path.at(-1), 0, 'the new step ends at its top');
 });
 
-// 捲回頂部途中的兩種情況：同一步重繪時，移焦點要帶 preventScroll，標題在下方也不會瞬間捲過去；
-// 內容變短時瀏覽器把捲軸夾到新的底部，不能當成使用者自己捲而停在半途。兩種情況都要一路捲到頂部。
+// 捲回頂部途中有兩種情況。第一種是同一步重繪，移焦點時要帶 preventScroll，標題在下方也不會瞬間捲過去。
+// 第二種是內容變短，瀏覽器會把捲軸夾到新的底部，這不能當成使用者自己捲動而停在半途。兩種情況都要一路捲到頂部。
 test('redraw: redrawing the same step or shortening it while gliding home keeps gliding to the top', () => {
   const f = mappingRenderFixture({ clock: true });
   const frames = [];
@@ -1045,7 +1050,7 @@ test('redraw: redrawing the same step or shortening it while gliding home keeps 
   const title = f.dom.document.activeElement;
   assert.ok(title !== null && title.getAttribute('data-bind') === 'current-step-title', 'the title keeps focus after the redraw');
   assert.equal(title.lastFocusOptions && title.lastFocusOptions.preventScroll, true, 'focusing the title does not scroll the page by itself');
-  // 內容變短：和瀏覽器一樣，捲動位置超過新的底部時夾到底部。
+  // 內容變短時和瀏覽器一樣，捲動位置超過新的底部就夾到底部。
   const content = f.dom.content;
   let top = content.scrollTop;
   content.clientHeight = 300;
@@ -1060,7 +1065,7 @@ test('redraw: redrawing the same step or shortening it while gliding home keeps 
 });
 
 test('redraw: after typing replaces the required line, a jump to a setting still moves focus to the matching select', async () => {
-  // 對照表格上方的名稱標籤不能點，跳到設定只有確認失敗時的「前往設定」；這裡用它核對切回簡易清單定位與防呆。
+  // 對照表格上方的名稱標籤不能點，只有確認失敗時的「前往設定」能跳到設定。這裡用它核對切回簡易清單後的定位與防呆。
   const SIDE = { voucherNumber: 'Doc', glDate: 'Date', accountNumber: 'Account', accountName: 'Name', description: 'Memo', amount: 'Amount', drCr: 'Side' };
   const failOn = (target, column) => {
     target.press('[data-action="commit-gl"]');
@@ -1081,7 +1086,7 @@ test('redraw: after typing replaces the required line, a jump to a setting still
   assert.equal(f.store.getState().mappingUiMode, 'classic', 'jumping opens the list where every field has its own select');
   assert.ok(f.dom.document.activeElement === select, 'focus lands on the matching select');
 
-  // 按下後還沒定位就換了案件：不把焦點放到新案件的畫面。之後的步驟標題會接手焦點，所以記下每一次焦點落在哪裡。
+  // 按下後還沒定位就換了案件時，不把焦點放到新案件的畫面。之後的步驟標題會接手焦點，所以記下每一次焦點落在哪裡。
   const g = journey({ mode: 'side', draft: { ...SIDE, drCrDebitCode: 'D' } });
   failOn(g, 'Date');
   await settleAll();
@@ -1096,7 +1101,7 @@ test('redraw: after typing replaces the required line, a jump to a setting still
   failOn(h, 'Date');
   await settleAll();
   h.need('[data-bind="mapping-commit-error-gl"] [data-focus-mapping-field="glDate"]').dispatch('click');
-  // 第四步的統計列會量版面；vm 沒有版面，給一個沒有欄位設定的樣式。
+  // 第四步的統計列會量版面，但 vm 沒有版面，所以給一個沒有欄位設定的樣式。
   h.window.getComputedStyle = () => ({ gridTemplateColumns: 'none' });
   h.store.setResult('validate', null);
   h.store.setStepIndex(h.store.STEPS.findIndex(step => step.id === 'validate'));
@@ -1130,8 +1135,8 @@ test('redraw: source columns with quotes stay whole in both views and are chosen
 });
 
 test('redraw: after a new import, the old grid preview is never shown whether it succeeds or fails', async () => {
-  // FrontendHardeningContractTests.LatestResponseGuard_… 的第三步部分：GL 與 TB 的表格預覽各自只收最新一次讀取的回應。
-  // GL 與 TB 同時讀取時，一邊的讀取不讓另一邊的回應作廢：兩個表格都顯示自己的列。
+  // 這是 FrontendHardeningContractTests.LatestResponseGuard_… 在第三步的部分，GL 與 TB 的表格預覽各自只收最新一次讀取的回應。
+  // GL 與 TB 同時讀取時，一邊的讀取不會讓另一邊的回應作廢，兩個表格都顯示自己的列。
   {
     const f = journey({ ui: 'grid', tb: TB_COLUMNS });
     const glRead = f.sent('queryDataPreview').filter(request => request.payload.dataset === 'pbcGl').at(-1);
@@ -1169,7 +1174,7 @@ test('redraw: after a new import, the old grid preview is never shown whether it
     }
   }
 
-  // 表格讀取中換到簡易清單，這時重新匯入（簡易清單不讀表格預覽），舊的回應才到：換回表格時要重新讀，不顯示舊匯入的列。
+  // 表格讀取中換到簡易清單，接著重新匯入（簡易清單不讀表格預覽），之後舊的回應才到。換回表格時要重新讀，不顯示舊匯入的列。
   for (const outcome of ['resolve', 'reject']) {
     const f = journey({ ui: 'grid' });
     const old = f.last('queryDataPreview');
@@ -1185,7 +1190,7 @@ test('redraw: after a new import, the old grid preview is never shown whether it
     assert.ok(!/失敗/.test(f.need('.map-grid').textContent), outcome + ': a failure of the old import is not shown');
   }
 
-  // 重新開啟同一個案件、同一批匯入時，開案前發出的讀取也不算數：換到表格時重新讀，不顯示開案前的回應。
+  // 重新開啟同一個案件、同一批匯入時，開案前發出的讀取也不算數，換到表格時會重新讀，不顯示開案前的回應。
   const f = journey({ ui: 'grid' });
   const old = f.last('queryDataPreview');
   f.store.setMappingUiMode('classic');
@@ -1199,9 +1204,9 @@ test('redraw: after a new import, the old grid preview is never shown whether it
   assert.ok(!f.need('.map-grid').textContent.includes('BEFORE-REOPEN'), 'a reply from before reopening is not shown');
 });
 
-// 配對區上方托盤裡的「由底稿匯入欄位」：選 JET 匯出的檔案後，把檔案記錄的配對填成草稿，使用者按確認配對才儲存。
+// 配對區上方托盤裡有「由底稿匯入欄位」。選 JET 匯出的檔案後，把檔案記錄的配對填成草稿，使用者按確認配對才儲存。
 // 沒有匯入 TB 時只帶入 GL，TB 的草稿照舊。
-// 後端列出的找不到的來源欄列在托盤請使用者重選，GL 與 TB 卡片頂端不列出；沒有帶入 TB 的原因也寫在托盤，不另記在訊息面板。
+// 後端列出的找不到的來源欄會列在托盤請使用者重選，GL 與 TB 卡片頂端不列出。沒有帶入 TB 的原因也寫在托盤，不另外記在訊息面板。
 // 假回應只用正式後端回過的欄位（tests/JET.Tests/Fixtures/action-shapes.json 的 mapping.restoreDraft）。
 // 托盤白紙上的每一行：帶入的結果、沒有帶入 TB 的原因、「下列欄位請重新選擇：」與每一個要重選的欄位。
 const importLines = f => f.body().querySelectorAll('[data-bind="mapping-import-result"] p, [data-bind="mapping-import-result"] li')
@@ -1252,7 +1257,7 @@ test('mapping: bringing a mapping from a report fills the GL draft, lists the so
   assert.equal(f.sent('mappingCommitGl').length, 0, 'bringing a mapping in does not save it');
 });
 
-// 有匯入 TB 時兩份草稿一起換掉；TB 找不到的來源欄列在托盤，前面標 TB。按「由底稿匯入欄位」後選檔取消，什麼都不送也不記。
+// 有匯入 TB 時兩份草稿一起換掉，TB 找不到的來源欄列在托盤，前面標 TB。按「由底稿匯入欄位」後取消選檔，就什麼都不送也不記。
 // 其他有配對紀錄的 JET 報告也可以選。
 test('mapping: bringing a mapping from a report with TB imported replaces both drafts and a cancelled file choice does nothing', async () => {
   const f = journey({ tb: TB_COLUMNS, mode: 'side', draft: SIDE_DONE });
@@ -1286,8 +1291,8 @@ test('mapping: bringing a mapping from a report with TB imported replaces both d
   assert.ok(!texts.some(text => /沒有匯入 TB/.test(text)), texts.join(' | '));
 });
 
-// 檔案匯出時 TB 還沒確認配對，檔案裡就沒有可帶入的 TB 配對（tb 是 null），目前案件卻有匯入 TB：
-// 照實說明只帶入 GL，不說成沒有匯入 TB；TB 的草稿照舊。
+// 檔案匯出時 TB 還沒確認配對，檔案裡就沒有可帶入的 TB 配對（tb 是 null）。這時目前案件若有匯入 TB，
+// 托盤照實說明只帶入 GL，不說成沒有匯入 TB，TB 的草稿也照舊。
 // 檔案的 TB 段沒有任何配對時，後端也回 null。
 test('mapping: a report exported before TB was mapped brings only GL and says so when TB is imported', async () => {
   const f = journey({ tb: TB_COLUMNS });
@@ -1310,7 +1315,7 @@ test('mapping: a report exported before TB was mapped brings only GL and says so
   assert.ok(!texts.some(text => /沒有匯入 TB|TB 欄位配對/.test(text)), 'the reason is in the tray, not in the message panel: ' + texts.join(' | '));
 });
 
-// 上一份檔案帶入 TB 時留下要重選的 TB 欄位，這一份檔案沒有可帶入的 TB 配對：TB 草稿照舊，
+// 上一份檔案帶入 TB 時留下要重選的 TB 欄位，這一份檔案卻沒有可帶入的 TB 配對時，TB 草稿照舊，
 // 托盤只列這一份檔案的結果，上一份留下的 TB 項目拿掉。
 test('mapping: a file without a TB mapping drops the TB fields the previous file asked to choose again but keeps the TB draft', async () => {
   const f = journey({ tb: TB_COLUMNS });
@@ -1342,7 +1347,7 @@ test('mapping: a file without a TB mapping drops the TB fields the previous file
   assert.deepEqual(plain(f.store.getState().mapping.tb.droppedFields), [], 'the previous file no longer asks for TB fields');
 });
 
-// 重新匯入 TB 留下的重選項目不是這份檔案的結果：回應的 tb 是 null 時照舊列在 TB 卡片頂端，TB 草稿與金額格式也不動。
+// 重新匯入 TB 時留下的重選項目不是這份檔案的結果，所以回應的 tb 是 null 時，這些項目照舊列在 TB 卡片頂端，TB 草稿與金額格式也不動。
 test('mapping: a file without a TB mapping keeps the TB fields a TB re-import asked to choose again and the TB amount format', async () => {
   const f = journey({ tb: TB_COLUMNS });
   f.store.setMappingMode('tb', 'openClose');
@@ -1370,7 +1375,7 @@ test('mapping: a file without a TB mapping keeps the TB fields a TB re-import as
   assert.deepEqual(importLines(f), ['已由「合成_GlOnly.xlsx」帶入 GL 7 欄。', '這份檔案沒有可帶入的 TB 欄位配對，只帶入 GL。']);
 });
 
-// 托盤在 GL 匯入後才出現，放在 GL 工作面之前；按鈕名稱、說明句與選檔視窗的標題逐字比對。
+// 托盤在 GL 匯入後才出現，放在 GL 工作面之前。按鈕名稱、說明句與選檔視窗的標題逐字比對。
 test('mapping: the import tray appears once GL is imported, says what it does and opens a window for a working paper or JET report', async () => {
   const f = mappingRenderFixture();
   const tray = () => f.body().querySelector('[data-bind="mapping-import"]');
@@ -1392,7 +1397,7 @@ test('mapping: the import tray appears once GL is imported, says what it does an
   assert.equal(tray().querySelector('[data-bind="mapping-import-result"]'), null, 'and writes nothing in the tray');
 });
 
-// 帶入後托盤寫檔名與 GL、TB 各帶入幾欄，下面逐項列出要重新選擇的欄位，前面標 GL 或 TB；
+// 帶入後托盤寫檔名與 GL、TB 各帶入幾欄，下面逐項列出要重新選擇的欄位，前面標 GL 或 TB。
 // 沒有原本來源欄可寫時（例如沒記借方代碼）只寫欄位名稱。GL 與 TB 卡片頂端不列出。檔名取選檔路徑的最後一段。
 test('mapping: the tray names the file and how many fields came in, and lists the fields to choose again under GL or TB', async () => {
   const f = journey({ tb: TB_COLUMNS });
@@ -1413,7 +1418,7 @@ test('mapping: the tray names the file and how many fields came in, and lists th
     ]
   });
   await settleAll(); f.timers.run();
-  // GL 9 欄＝七個配對的欄位加兩個攸關資料元素，貸方代碼不算；TB 3 欄。
+  // GL 9 欄是七個配對的欄位加兩個攸關資料元素，貸方代碼不算。TB 是 3 欄。
   assert.deepEqual(importLines(f), [
     '已由「合成_WorkingPaper.xlsx」帶入 GL 9 欄、TB 3 欄。',
     '下列欄位請重新選擇：',
@@ -1426,8 +1431,8 @@ test('mapping: the tray names the file and how many fields came in, and lists th
   assert.equal(importFailure(f), null);
 });
 
-// 讀不到檔案或沒有可帶入的配對時，原因寫在托盤裡的琥珀色提示，不用步驟上方的提示框；
-// 原因照後端的原句，前面寫這次選的檔名，不加操作名稱與耗時。再按一次按鈕時拿掉，成功後也不再出現。訊息面板照共用的寫法記一則失敗。
+// 讀不到檔案或沒有可帶入的配對時，原因寫在托盤裡的琥珀色提示，不用步驟上方的提示框。
+// 原因照後端的原句，前面加上這次選的檔名，不加操作名稱與耗時。再按一次按鈕時提示就拿掉，成功後也不再出現。訊息面板照共用的寫法記一則失敗。
 test('mapping: a file that cannot be brought in gives its reason in the tray instead of above the step, until the next press', async () => {
   const f = journey({ tb: null });
   const draftBefore = f.draftNow();
@@ -1444,12 +1449,12 @@ test('mapping: a file that cannot be brought in gives its reason in the tray ins
   assert.equal(f.body().querySelector('[data-bind="mapping-import-result"]'), null, 'nothing was brought in');
   assert.ok(messageList(f).some(message => message.level === 'error' && /^由底稿匯入欄位失敗：合成原因/.test(message.text)),
     'the message panel keeps one failure line');
-  // 再按一次：還沒選檔就拿掉；取消選檔後也不再出現。
+  // 再按一次時，還沒選檔，提示就已經拿掉，取消選檔後也不再出現。
   pressImport(f); await settleAll();
   assert.equal(importFailure(f), null, 'pressing again clears the reason');
   f.last('hostSelectFile').resolve({ filePath: null, fileName: null }); await settleAll();
   assert.equal(importFailure(f), null, 'a cancelled choice does not bring it back');
-  // 又失敗一次，接著成功：提示不再出現，托盤寫帶入的結果。
+  // 又失敗一次後接著成功，提示就不再出現，托盤改寫帶入的結果。
   pressImport(f); await settleAll();
   f.last('hostSelectFile').resolve({ filePath: 'C:\\synthetic\\合成_Other.xlsx', fileName: '合成_Other.xlsx' }); await settleAll();
   f.last('mappingRestoreDraft').reject(new Error('合成原因：這個檔案沒有可帶入的欄位配對。')); await settleAll();
@@ -1469,7 +1474,7 @@ test('mapping: a file that cannot be brought in gives its reason in the tray ins
   assert.equal(f.store.getState().operationFailure, null);
 });
 
-// 先帶入成功、再選到帶不進來的檔案：失敗原因寫這次選的檔名，下方仍是上一次帶入的結果，草稿不動。
+// 先帶入成功，再選到帶不進來的檔案時，失敗原因寫這次選的檔名，下方仍是上一次帶入的結果，草稿不動。
 // 原因本身已寫檔名時（例如檔案被其他程式獨占）不再重複。錯誤用後端實際的代碼與句子。
 test('mapping: a failed file after a successful one names the failed file and keeps the earlier result and draft', async () => {
   const f = journey({ tb: null });
@@ -1506,8 +1511,8 @@ test('mapping: a failed file after a successful one names the failed file and ke
     'the file is named once');
 });
 
-// 帶入的檔名與欄數只屬於當時的案件與 GL 匯入：GL 重新匯入或換案件後不再顯示，失敗原因也一樣。
-// 匯入當時沒有 TB、之後才匯入 TB 時，「目前沒有匯入 TB」已不成立，不再寫。
+// 帶入的檔名與欄數只屬於當時的案件與 GL 匯入，GL 重新匯入或換案件後就不再顯示，失敗原因也一樣。
+// 帶入當時沒有 TB、之後才匯入 TB 時，「目前沒有匯入 TB」已經不成立，托盤就拿掉這一句。
 test('mapping: the tray forgets what was brought in after GL is imported again or another case is opened', async () => {
   const f = journey({ tb: null });
   const bringIn = async () => {
@@ -1547,9 +1552,9 @@ test('mapping: the tray forgets what was brought in after GL is imported again o
 });
 
 /* ---- 確認欄位配對後訊息面板的句子 ----------------------------------- */
-// 後端提醒與原因一律用合成字串。讀取來源值時來源欄已不在匯入資料中的句子由後端產生，畫面只照原樣顯示，這裡不比對；
+// 後端提醒與原因一律用合成字串。讀取來源值時來源欄已不在匯入資料中的句子由後端產生，畫面只照原樣顯示，所以這裡不比對。
 // 只設單邊代碼的句子已在 frontend-mapping.test.cjs 的「single-side codes…」逐字比對，
-// 另一句在 frontend-workflow.test.cjs，這裡不重寫；預覽沒有資料列的句子屬於碰不到的句子，不另造情境。
+// 另一句在 frontend-workflow.test.cjs，這裡不重複寫。預覽沒有資料列時的句子在實際操作中碰不到，所以不另外造情境。
 const ELAPSED = /耗時(?: \d+\.\d 秒|不到 0\.1 秒|\d+ 分 \d+ 秒)/.source;
 const messageList = f => plain(f.store.getState().messages.map(m => ({ text: m.text, level: m.level })));
 
@@ -1575,7 +1580,7 @@ test('mapping messages: a confirmed mapping logs the row count with the elapsed 
   await settleAll();
   assert.match(messageList(f)[0].text, new RegExp('^TB 已確認配對，共 7 筆，' + ELAPSED + '。$'));
 
-  // 失敗：原因寫在配對區的錯誤框（前面的測試已測），訊息面板留一則錯誤，耗時放在括號裡，句號在括號後面。
+  // 確認失敗時，原因寫在配對區的錯誤框，這部分前面的測試已測過。訊息面板留一則錯誤，耗時放在括號裡，句號在括號後面。
   f.press('[data-action="remap-gl"]'); f.timers.run();
   f.press('[data-action="commit-gl"]');
   f.last('mappingCommitGl').reject(Object.assign(new Error('合成：配對未通過檢查。'), { code: 'mapping_failed' }));
@@ -1585,7 +1590,7 @@ test('mapping messages: a confirmed mapping logs the row count with the elapsed 
   assert.equal(messageList(f)[0].level, 'error');
 });
 
-// query.dataPreview 的總筆數只在第一頁計算，續頁回 null；
+// query.dataPreview 的總筆數只在第一頁計算，續頁回 null。
 // 對照表格換頁後仍沿用第一頁的總頁數，不會因為續頁沒有總數就失去頁碼。
 test('mapping grid keeps the first page count when the next page arrives without a total', async () => {
   const f = journey({ ui: 'grid', columns: ['Doc'], draft: { voucherNumber: 'Doc' } });
@@ -1600,7 +1605,7 @@ test('mapping grid keeps the first page count when the next page arrives without
   assert.equal(f.need('[data-source-next]').disabled, false, 'the third page is still reachable');
 });
 
-// 對照表格：還沒選的必填欄位寫在表格上方，表格 480px 高、佔滿整寬，旁邊沒有必填清單，分頁列排在表格下方。
+// 對照表格把還沒選的必填欄位寫在表格上方。表格 480px 高、佔滿整寬，旁邊沒有必填清單，分頁列排在表格下方。
 // 實際高度只有瀏覽器量得到，這裡核對結構與樣式規則。
 test('mapping grid keeps its 480px table with the required fields above it and the pager below the table', async () => {
   const f = journey({ ui: 'grid', columns: ['Doc'], draft: { voucherNumber: 'Doc' } });
@@ -1620,8 +1625,8 @@ test('mapping grid keeps its 480px table with the required fields above it and t
   assert.doesNotMatch(css, /\.map-rail/, 'the required list styles are gone');
 });
 
-// 必填欄位在簡易清單那一列標「必填」，還沒選是琥珀色；兩種介面都在表格上方寫還差幾個，
-// 全部選好時寫「必填欄位皆已配對」；對照表格再接每個必填欄位的名稱標籤，標籤不能點。
+// 必填欄位在簡易清單那一列標「必填」，還沒選的顯示琥珀色。兩種介面都在表格上方寫還差幾個，
+// 全部選好時寫「必填欄位皆已配對」。對照表格再接著列出每個必填欄位的名稱標籤，標籤不能點。
 test('mapping: required fields are tagged where they are chosen, and the grid lists their names above the table without links', () => {
   const f = journey({ draft: { voucherNumber: 'Doc' } });
   assert.equal(f.$$('.mapping-table .form__req').length, 0, 'no star is left in the list');
@@ -1656,7 +1661,7 @@ test('mapping: required fields are tagged where they are chosen, and the grid li
   assert.equal(grid.$$('.map-rail').length, 0, 'no required list beside the table');
 });
 
-// 已確認配對的摘要裡，「資料預覽」和「重新配對」從左邊並排；兩個按鈕相隔太遠，就不容易察覺。
+// 已確認配對的摘要裡，「資料預覽」和「重新配對」從左邊並排，因為兩個按鈕相隔太遠就不容易察覺。
 test('the confirmed mapping summary keeps preview and remap side by side', async () => {
   const f = journey({ draft: DUAL });
   f.press('[data-action="commit-gl"]');
@@ -1671,8 +1676,9 @@ test('the confirmed mapping summary keeps preview and remap side by side', async
 
 /* ---- 確認配對時往下填補空白 ------------------------------------------------ */
 
-// 往下填補放在第三步確認配對時：使用者勾選已配對的欄位，確認配對時只送勾選的欄位，
-// 沒勾選就不帶這個鍵（配到同一個來源欄的欄位算一起勾選，見後面成組的那則）；後端回填了幾格，摘要與完成訊息寫出來；拿掉欄位的來源欄時勾選跟著消失。借方、貸方代碼是字面值，不在清單裡。
+// 往下填補在第三步確認配對時一起做。使用者勾選已配對的欄位，確認配對時只送勾選的欄位，沒有勾選就不帶 fillDownFields 這個鍵。
+// 配到同一個來源欄的欄位算一起勾選，見後面成組的那則測試。後端回填了幾格，摘要與完成訊息都會寫出來。
+// 拿掉欄位的來源欄時，勾選跟著消失。借方、貸方代碼是字面值，不在清單裡。
 test('mapping: fill-down ticks follow the mapped fields, go out only when chosen and come back with the filled count', async () => {
   const f = journey({ draft: DUAL });
   assert.ok(f.legendGroup('往下填補空白') !== null, 'the fill-down group is rendered');
@@ -1699,7 +1705,7 @@ test('mapping: fill-down ticks follow the mapped fields, go out only when chosen
   const messages = f.store.getState().messages.map(message => message.text);
   assert.ok(messages.some(text => /已確認配對/.test(text) && /往下填補 6 格空白/.test(text)), messages.join(' | '));
 
-  // 重新配對後全部取消：送出時不帶 fillDownFields。
+  // 重新配對後全部取消勾選，送出時就不帶 fillDownFields。
   f.press('[data-action="remap-gl"]');
   f.tick('[data-fill-down-field="voucherNumber"]', false);
   f.tick('[data-fill-down-field="glDate"]', false);
@@ -1719,8 +1725,8 @@ test('mapping: fill-down ticks follow the mapped fields, go out only when chosen
 
 /* ---- 確認配對後的日期提醒 ------------------------------------------------ */
 
-// 來源的日期有讀不成日期的值，或年份不尋常的日期時，確認配對照常完成，摘要裡多一塊日期提醒：
-// 每個欄位寫來源欄、筆數與 JET 怎麼處理；每個值把有問題的那一段標出來，旁邊是原因、筆數與列號。
+// 來源的日期有讀不成日期的值，或年份不尋常的日期時，確認配對照常完成，摘要裡多一塊日期提醒。
+// 每個欄位寫出來源欄、筆數與 JET 怎麼處理，每個值把有問題的那一段標出來，旁邊寫原因、筆數與列號。
 test('mapping: date notices mark the wrong part of each value and say how the rows were handled', async () => {
   const f = journey({ draft: DUAL });
   f.press('[data-action="commit-gl"]');
@@ -1768,18 +1774,18 @@ test('mapping: date notices mark the wrong part of each value and say how the ro
   assert.match(kept, /年份不在 1900 到 2100 年之間/); assert.match(kept, /甲\.xlsx 第 5 列、乙\.xlsx 第 5 列/);
   assert.doesNotMatch(kept, /列等/, 'every row of the value is listed');
 
-  // 列入 GL(未納入測試) 的那一則可以直接打開那份資料；其他兩則沒有這個入口。
+  // 列入 GL(未納入測試) 的那一則可以直接打開那份資料，其他兩則沒有這個入口。
   assert.equal(box.querySelectorAll('[data-action="preview-date-excluded"]').length, 1);
   assert.ok(fields[0].querySelector('[data-action="preview-date-excluded"].jet-view--preview') !== null);
 
-  // 訊息面板只留一則摘要，細節在配對區。無法辨識的日期照舊版的說法，逐欄寫出對應的來源欄位與筆數；
+  // 訊息面板只留一則摘要，細節在配對區。無法辨識的日期照舊版的說法，逐欄寫出對應的來源欄位與筆數，
   // 其他需要留意的日期只寫筆數。
   const messages = f.store.getState().messages.filter(message => /日期/.test(message.text));
   assert.deepEqual(plain(messages.map(message => ({ text: message.text, level: message.level }))),
     [{ text: 'GL 配對提醒：【總帳日期】對應的來源欄位「Date」有 14 筆無法辨識的日期；' +
       '【傳票核准日】對應的來源欄位「Approved」有 1 筆無法辨識的日期；另有 2 筆日期需要留意。明細在欄位配對的「日期提醒」。', level: 'warn' }]);
 
-  // 重新配對並再確認一次，這次沒有任何提醒：那一塊跟著消失。
+  // 重新配對並再確認一次，這次沒有任何提醒，日期提醒那一塊就跟著消失。
   f.press('[data-action="remap-gl"]');
   f.press('[data-action="commit-gl"]');
   f.last('mappingCommitGl').resolve(commitReply({ dateNotices: [] }));
@@ -1788,7 +1794,7 @@ test('mapping: date notices mark the wrong part of each value and say how the ro
   assert.equal(f.$('[data-bind="mapping-date-notices"]'), null);
 });
 
-// 年份多打成五位數以上的日期，只標出年份那一段，原因寫年份超過四位數，不只寫不是日期。
+// 年份多打成五位數以上的日期只標出年份那一段，原因寫年份超過四位數，不會寫成「不是日期」。
 test('mapping: a date whose year has more than four digits says so and marks only the year', async () => {
   const f = journey({ draft: DUAL });
   f.press('[data-action="commit-gl"]');
@@ -1808,7 +1814,7 @@ test('mapping: a date whose year has more than four digits says so and marks onl
   assert.doesNotMatch(value, /不是日期/);
 });
 
-// 三位數年份與年份不在 1900 到 2100 年的帶時間寫法，各自寫出自己的原因，不退回「不是日期」或「日曆上沒有這一天」。
+// 三位數年份，以及年份不在 1900 到 2100 年的帶時間寫法，各自寫出自己的原因，不會退回寫成「不是日期」或「日曆上沒有這一天」。
 test('mapping: a three-digit year and a worded date outside 1900 to 2100 each name their own reason', async () => {
   const f = journey({ draft: DUAL });
   f.press('[data-action="commit-gl"]');
@@ -1833,8 +1839,8 @@ test('mapping: a three-digit year and a worded date outside 1900 to 2100 each na
   }
 });
 
-// 1900-01-01 到 1900-02-28 的日期讀得成、年份也不算不尋常，但底稿把它們寫成文字：
-// 日期提醒另列一則，寫筆數、底稿寫成文字與照來源資料保留，值旁邊寫早於 1900-03-01。
+// 1900-01-01 到 1900-02-28 的日期讀得成，年份也不算不尋常，但底稿會把它們寫成文字。
+// 日期提醒因此另列一則，寫出筆數、底稿寫成文字與照來源資料保留，值旁邊寫早於 1900-03-01。
 test('mapping: dates before 1900-03-01 within 1900 say they are written as text in the working paper', async () => {
   const f = journey({ draft: DUAL });
   f.press('[data-action="commit-gl"]');
@@ -1880,8 +1886,8 @@ test('mapping: the message keeps the plain count when no date is unrecognized', 
     [{ text: 'GL 配對提醒：來源有 3 筆日期需要留意，明細在欄位配對的「日期提醒」。', level: 'warn' }]);
 });
 
-// 確認配對時的日期提醒和配對一起存在案件資料庫，重開案件時第三步摘要的同一個位置照樣列出，
-// 訊息面板那句「明細在欄位配對的「日期提醒」」才找得到。開案不再多寫一則訊息。
+// 確認配對時的日期提醒和配對一起存在案件資料庫，重開案件時，第三步摘要的同一個位置照樣列出，
+// 這樣訊息面板那句「明細在欄位配對的「日期提醒」」才找得到。開案時不再多寫一則訊息。
 // 後端存下、讀回與清除由 GlDateNoticeReopenTests 核對。
 test('mapping: a reopened case shows the date notices saved with the confirmed mapping', () => {
   const f = journey();
@@ -1913,7 +1919,7 @@ test('mapping: a reopened case shows the date notices saved with the confirmed m
   assert.equal(f.$('[data-bind="mapping-date-notices"]'), null);
 });
 
-// 改選另一個來源欄時勾選保留，改填新的來源欄；重新匯入後新資料沒有那個來源欄時勾選跟著消失。
+// 欄位改選另一個來源欄時，勾選保留並改填新的來源欄。重新匯入後新資料沒有那個來源欄時，勾選跟著消失。
 test('mapping: a fill-down tick stays when the field moves to another source column and goes when a reimport drops the column', () => {
   const f = journey({ draft: DUAL });
   f.tick('[data-fill-down-field="accountName"]', true);
@@ -1930,7 +1936,7 @@ test('mapping: a reopened case shows its fill-down choices ticked', () => {
   assert.equal(f.need('[data-fill-down-field="voucherNumber"]').checked, false);
 });
 
-// 依來源欄成組：填補是對來源欄做的，配到同一個來源欄的欄位一起勾、一起取消，送出時也一起送。
+// 勾選依來源欄成組。填補是對來源欄做的，所以配到同一個來源欄的欄位一起勾、一起取消，送出時也一起送。
 // 後端的成組規則由 GlFillDownWorkflowTests 核對。
 test('mapping: fields sharing one source column are ticked, unticked and sent together for fill-down', async () => {
   const f = journey({ draft: { ...DUAL, approvalDate: 'Date' } });
@@ -1960,7 +1966,7 @@ test('mapping: a reopened case lists how many blank cells the confirmed mapping 
   assert.ok(facts.includes('往下填補空白：傳票號碼'), facts.join(' | '));
 });
 
-// 「讀取來源值」依勾選先填補再計數，來源欄勾了往下填補時請求帶 fillDown，畫面寫填補後的列數與空白提醒；
+// 「讀取來源值」依勾選先填補再計數，來源欄勾了往下填補時請求帶 fillDown，畫面寫填補後的列數與空白提醒。
 // 改勾選時就地重新計數，清單留在原處並說明正在重新計數，回覆到了才換成新的列數。沒勾時請求不帶這一項。
 test('mapping: reading source values of a filled-down column counts after filling and recounts in place when the tick changes', async () => {
   const f = journey({ draft: { ...DUAL, isManual: 'Manual' } });
@@ -1995,7 +2001,7 @@ test('mapping: reading source values of a filled-down column counts after fillin
   assert.match(manual().textContent, /來源有 6 列空白/);
 });
 
-// 過帳狀態的來源欄被往下填補時，讀取來源值同樣要填補後的列數；填補是對來源欄做的，所以看的是來源欄有沒有被填。
+// 過帳狀態的來源欄被往下填補時，讀取來源值同樣要填補後的列數。填補是對來源欄做的，所以看的是來源欄有沒有被填。
 test('mapping: reading posting-status values asks for filled counts when its source column is filled down', () => {
   const f = journey({ draft: DUAL });
   f.choose('select[data-mapping-key="postingStatus"]', 'Posting');
@@ -2005,10 +2011,10 @@ test('mapping: reading posting-status values asks for filled counts when its sou
     { dataset: 'gl', sourceColumn: 'Posting', limit: 50, comparisonValues: [], checkSourceValues: false, fillDown: true });
 });
 
-// 改配對時，往下填補的勾選不因先勾哪一個欄位而不同；把配對改回已確認的樣子也不算有修改，由下一則測試核對。
+// 改配對時，往下填補的勾選不會因為先勾哪一個欄位而不同。把配對改回已確認的樣子也不算有修改，這一點由下一則測試核對。
 // 畫面上看到的勾選，就是送出與比對時的勾選。
 test('mapping: remapping a field that shares a filled-down source column keeps what the screen showed ticked', async () => {
-  // 先勾傳票號碼，再把總帳日期也配到同一個來源欄，畫面兩個都勾；把總帳日期配回原本的來源欄，勾選跟著它過去。
+  // 先勾傳票號碼，再把總帳日期也配到同一個來源欄，畫面兩個都勾。把總帳日期配回原本的來源欄時，勾選跟著它過去。
   const f = journey({ draft: DUAL });
   f.tick('[data-fill-down-field="voucherNumber"]', true);
   f.choose('select[data-mapping-key="glDate"]', 'Doc');

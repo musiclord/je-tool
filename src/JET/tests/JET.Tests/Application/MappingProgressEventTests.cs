@@ -9,7 +9,7 @@ public sealed class MappingProgressEventTests
     public async Task DemoProjection_PublishesFinalProgressForGlAndTb_WithBatchTotals()
     {
         using var host = new HandlerTestHost();
-        // 要看建案過程本身發出的配對進度事件，所以從頭建案；用複製建案時沒有任何事件。
+        // 要看建案過程本身發出的配對進度事件，所以從頭建案。用複製的方式建案時不會有任何事件。
         var context = await DemoProjectPipeline.SetupAsync(host, fromScratch: true);
 
         var events = host.PublishedEvents

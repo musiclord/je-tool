@@ -3,10 +3,10 @@ using System.Globalization;
 namespace JET.Domain;
 
 /// <summary>
-/// 金額解析與 scaled integer 轉換：金額以固定精度整數表示。
-/// 來源金額一律以 decimal 解析驗證，再乘以 project MoneyScale
-/// 以 AwayFromZero 取整為 64-bit scaled integer。
-/// 文字轉金額、金額放大成整數、整數還原成十進位，都只寫在這個類別；其他地方呼叫這裡的方法。
+/// 金額解析與 scaled integer 轉換，金額以固定精度的整數表示。
+/// 來源金額一律先用 decimal 解析驗證，再乘以案件的 MoneyScale，
+/// 以 AwayFromZero 取整成 64-bit scaled integer。
+/// 文字轉金額、金額放大成整數、整數還原成十進位都只寫在這個類別，其他地方一律呼叫這裡的方法。
 /// </summary>
 public static class MoneyScaling
 {
@@ -21,8 +21,8 @@ public static class MoneyScaling
 
         var trimmed = text.Trim();
 
-        // 會計格式零：Excel 會計數字格式對 0 顯示單獨一個半形連字號。
-        // 僅此一個字元成立；全形/破折號/多字元組合仍走 decimal 解析被拒。
+        // 會計格式的零：Excel 的會計數字格式把 0 顯示成單獨一個半形連字號。
+        // 只有這一個字元算 0，全形連字號、破折號或多個字元的組合仍交給 decimal 解析，結果會被拒絕。
         if (trimmed == "-")
         {
             return true;
@@ -39,7 +39,7 @@ public static class MoneyScaling
             out value);
     }
 
-    // 第一段由數字與逗號組成的連續字元就是整數部分；逗號出現在其他位置的寫法，decimal.TryParse 會拒絕。
+    // 第一段由數字與逗號組成的連續字元就是整數部分。逗號出現在其他位置的寫法，decimal.TryParse 會拒絕。
     private static bool HasValidThousandsGroups(string text)
     {
         if (!text.Contains(',')) return true;
@@ -76,7 +76,7 @@ public static class MoneyScaling
 
     /// <summary>
     /// 把文字直接轉成放大後的整數：先照 <see cref="TryParseAmount"/> 解析，再照 <see cref="TryToScaled"/> 放大取整。
-    /// 文字不是有效金額，或放大後超出 64 位元整數範圍時回傳 false。
+    /// 文字不是有效金額，或放大後超出 long 的範圍時回傳 false。
     /// </summary>
     public static bool TryParseScaled(string? text, int moneyScale, out long scaled)
     {
@@ -84,6 +84,6 @@ public static class MoneyScaling
         return TryParseAmount(text, out var amount) && TryToScaled(amount, moneyScale, out scaled);
     }
 
-    /// <summary>把放大後的整數還原成十進位金額，用在畫面、報告與底稿的顯示；除法不取整，放大時保留的位數都留著。</summary>
+    /// <summary>把放大後的整數還原成十進位金額，用在畫面、報告與底稿的顯示。除法不取整，放大時保留的位數都會留著。</summary>
     public static decimal FromScaled(long scaled, int moneyScale) => (decimal)scaled / moneyScale;
 }

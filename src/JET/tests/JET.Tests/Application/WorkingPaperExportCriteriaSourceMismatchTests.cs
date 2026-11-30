@@ -9,7 +9,7 @@ using static JET.Tests.Application.WorkingPaperExportTestSupport;
 
 namespace JET.Tests.Application;
 
-/// <summary>WorkingPaper 匯出：條件篩選報告與目前來源不符時，不提供底稿資料。</summary>
+/// <summary>WorkingPaper 匯出：條件篩選報告和目前的來源不符時，那份報告不會提供資料給底稿，底稿照目前的來源產出。</summary>
 public sealed class WorkingPaperExportCriteriaSourceMismatchTests
 {
     [Theory]

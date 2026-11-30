@@ -28,10 +28,10 @@ internal sealed record ProcessingLogScenarioDetail(
     long? SummaryRowCount);
 
 /// <summary>
-/// 依操作的輸入與回應寫出處理紀錄的內容。只讀已經完成的結果，不重新判斷任何審計條件。
+/// 依操作的輸入與回應寫出處理紀錄的內容。這裡只讀已經完成的結果，不會重新判斷任何規則或條件。
 /// 欄位與規則的名稱取自欄位目錄與預篩選規則登錄；金額、核准日與過帳狀態的算法，
 /// 沿用底稿「自動化工具-檔案欄位資訊」的說明句，所以紀錄和底稿寫的是同一句。
-/// 認不得的回應欄位當成沒有，不讓紀錄的寫法擋住操作。
+/// 認不得的回應欄位當成沒有，以免紀錄的寫法擋住操作。
 /// </summary>
 internal static class ProcessingLogEntries
 {
@@ -364,7 +364,7 @@ internal static class ProcessingLogEntries
         ];
     }
 
-    /// <summary>有無法執行的原因才算沒有比對；狀態沒有差異時也是 na，不能拿狀態判斷。</summary>
+    /// <summary>只有帶著無法執行的原因時才算沒有比對。沒有差異時狀態也是 na，所以不能用狀態來判斷。</summary>
     private static string AccountComparison(JsonElement completeness) =>
         Text(completeness, "naReason") is { } reason
             ? $"GL 與 TB 逐科目比對：無法執行。{reason}"

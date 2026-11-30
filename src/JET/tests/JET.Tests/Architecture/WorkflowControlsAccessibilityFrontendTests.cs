@@ -111,7 +111,7 @@ public sealed class WorkflowControlsAccessibilityFrontendTests
             Assert.Contains("min-width: 0", block, StringComparison.Ordinal);
         }
 
-        // 不顯示分錄摘要；長清單自行捲動，不把整頁撐長。
+        // 畫面不顯示分錄摘要的區塊。長清單自行捲動，不會把整頁撐長。
         var lists = css[css.IndexOf(".value-option-list,", StringComparison.Ordinal)..];
         Assert.Contains("overflow-y: auto", lists, StringComparison.Ordinal);
         Assert.DoesNotContain(".population-summary {", css, StringComparison.Ordinal);

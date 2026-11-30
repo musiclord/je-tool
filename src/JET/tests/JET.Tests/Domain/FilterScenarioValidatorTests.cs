@@ -97,19 +97,19 @@ public sealed class FilterScenarioValidatorTests
         Assert.NotEmpty(FilterScenarioValidator.Validate(scenario, Ready));
     }
 
-    /* ---- join 結合方式 fail-loud ---------------------------------------- */
+    /* ---- join 結合方式遇到未知值立即回報錯誤 ------------------------------ */
 
     [Fact]
     public void Validate_GroupUnknownJoin_ReturnsError()
     {
-        // 解析層對未知 join 只標記不擲錯（materialize 重解析路徑須容忍），fail-loud 歸驗證層。
+        // 解析層遇到未知的 join 只做標記、不拋出例外，因為 materialize 重新解析已儲存的情境時必須容忍這種值。回報錯誤由驗證層負責。
         var scenario = new FilterScenarioSpec(
             "情境", "動機", [new FilterGroupSpec(FilterJoin.And, [TextRule()], UnknownJoin: "XOR")]);
 
         var errors = FilterScenarioValidator.Validate(scenario, Ready);
 
-        // 只有存檔損毀或程式送錯才會出現的錯誤，畫面只寫通用句，原句與英文代碼記在支援日誌；
-        // 鎖定通用句與程式寫死的原因代號，檢查逐項區分。
+        // 只有存檔損毀或程式送錯才會出現這種錯誤。畫面只寫通用句，原句與英文代碼記在支援日誌，
+        // 所以這裡鎖定通用句與程式寫死的原因代號，每一項仍分開檢查。
         Assert.Contains("第 1 組：此條件內容有誤，無法儲存。請刪除此條件後重新設定。", errors);
         Assert.Contains(new FilterScenarioCorruptReason(1, null, "group_join_invalid"), FilterScenarioCorruption.ReasonsOf(errors));
         Assert.DoesNotContain(errors, e => e.Contains("XOR", StringComparison.Ordinal));
@@ -122,8 +122,8 @@ public sealed class FilterScenarioValidatorTests
 
         var errors = FilterScenarioValidator.Validate(Scenario(rules: rule), Ready);
 
-        // 只有存檔損毀或程式送錯才會出現的錯誤，畫面只寫通用句並指出第幾組第幾條，原句與英文代碼記在支援日誌；
-        // 鎖定通用句與程式寫死的原因代號，檢查逐項區分。
+        // 只有存檔損毀或程式送錯才會出現這種錯誤。畫面只寫通用句並指出第幾組第幾條，原句與英文代碼記在支援日誌，
+        // 所以這裡鎖定通用句與程式寫死的原因代號，每一項仍分開檢查。
         Assert.Contains("第 1 組第 1 條：此條件內容有誤，無法儲存。請刪除此條件後重新設定。", errors);
         Assert.Contains(new FilterScenarioCorruptReason(1, 1, "condition_join_invalid"), FilterScenarioCorruption.ReasonsOf(errors));
         Assert.DoesNotContain(errors, e => e.Contains("ANDD", StringComparison.Ordinal));
@@ -141,8 +141,8 @@ public sealed class FilterScenarioValidatorTests
         var errors = FilterScenarioValidator.Validate(scenario, Ready);
 
         Assert.DoesNotContain(NameRequiredError, errors);
-        // 只有存檔損毀或程式送錯才會出現的錯誤，畫面只寫通用句，原句與英文代碼改記支援日誌；
-        // 改鎖通用句與程式寫死的原因代號，檢查仍逐項區分。
+        // 只有存檔損毀或程式送錯才會出現這種錯誤。畫面只寫通用句，原句與英文代碼記在支援日誌，
+        // 所以這裡鎖定通用句與程式寫死的原因代號，每一項仍分開檢查。
         Assert.Contains("第 1 組：此條件內容有誤，無法儲存。請刪除此條件後重新設定。", errors);
         Assert.Contains("第 1 組第 1 條：此條件內容有誤，無法儲存。請刪除此條件後重新設定。", errors);
         Assert.Contains(new FilterScenarioCorruptReason(1, null, "group_join_invalid"), FilterScenarioCorruption.ReasonsOf(errors));
@@ -152,7 +152,7 @@ public sealed class FilterScenarioValidatorTests
     [Fact]
     public void Validate_MixedKnownJoins_RemainValid()
     {
-        // 決策表的合法混合代表：組內 AND→OR，組間 OR→AND；這裡只記下目前的行為，不另外限制或改寫成固定形式。
+        // 合法的混合結合範例：組內先 AND 後 OR，組間先 OR 後 AND。這裡只記下目前的行為，不另外限制或改寫成固定形式。
         var scenario = new FilterScenarioSpec(
             "混合 join",
             "保留逐邊左折疊相容性",
@@ -189,7 +189,7 @@ public sealed class FilterScenarioValidatorTests
     [Fact]
     public void Validate_SummaryPrescreenKey_ReturnsError()
     {
-        // preparerSummary 是彙總規則（非 row tag），不可作列述詞。
+        // preparerSummary 是彙總規則而不屬於 row tag，所以不能拿來當逐列篩選的條件。
         Assert.NotEmpty(FilterScenarioValidator.Validate(Scenario(rules: PrescreenRule("preparerSummary")), Ready));
     }
 
@@ -246,7 +246,7 @@ public sealed class FilterScenarioValidatorTests
     [Fact]
     public void Validate_NonAuthorizedPreparerWithoutAuthorizedList_ReturnsError()
     {
-        // 非授權編製人員閘控（鏡射 unexpectedAccountPair）：授權清單未匯入 → 空名單會反轉 NOT IN 述詞，必須擋。
+        // 非授權編製人員的前置檢查（比照 unexpectedAccountPair）：尚未匯入授權清單時必須擋下，避免空名單把 NOT IN 條件反轉成全部命中。
         var scenario = Scenario(rules: PrescreenRule(PrescreenRuleKeys.NonAuthorizedPreparer));
 
         Assert.NotEmpty(FilterScenarioValidator.Validate(scenario, Ready));
@@ -270,7 +270,7 @@ public sealed class FilterScenarioValidatorTests
         Assert.NotEmpty(FilterScenarioValidator.Validate(Scenario(rules: rule), Ready));
     }
 
-    // 規則只認分類身分陣列；決策表的分類名稱在這裡
+    // 規則只認分類身分陣列，所以下面組合表裡的分類名稱在這裡
     // 換成內建分類身分的單元素陣列，不認得的名稱原樣當作分類身分。
     private static IReadOnlyList<string> CategoryIdsFor(string? category) => category switch
     {
@@ -290,12 +290,12 @@ public sealed class FilterScenarioValidatorTests
             CreditCategoryIds = CategoryIdsFor(creditCategory)
         };
 
-    // 決策表：模式 × 必填分類 × 科目配對 presence。
+    // 組合表：配對模式、必填分類與科目配對狀態。「缺」表示沒有選這一側的分類。
     //  mode         | debit       | credit    | hasMapping | 預期
     //  exact        | Receivables | Revenue   | true       | 合法
-    //  debitAnchor  | Cash        | (缺)      | true       | 合法（錨定只需單側）
-    //  creditAnchor | (缺)        | Revenue   | true       | 合法
-    //  exact        | Receivables | (缺)      | true       | 錯誤（exact 需雙分類）
+    //  debitAnchor  | Cash        | 缺        | true       | 合法（錨定只需單側）
+    //  creditAnchor | 缺          | Revenue   | true       | 合法
+    //  exact        | Receivables | 缺        | true       | 錯誤（exact 需雙分類）
     //  exact        | 非白名單     | Revenue   | true       | 錯誤
     //  其他模式      | —           | —         | true       | 錯誤
     //  exact        | Receivables | Revenue   | false      | 錯誤（未匯入科目配對）
@@ -340,22 +340,22 @@ public sealed class FilterScenarioValidatorTests
     private static bool HasError(IReadOnlyList<string> errors, string fragment) =>
         errors.Any(e => e.Contains(fragment, StringComparison.Ordinal));
 
-    // 決策表：{科目配對 T/F} × {借方分類 valid/invalid} × {貸方分類 valid/invalid} × {模式 valid/invalid}。
-    // 鎖「具體錯誤的有無」而非只看筆數。關鍵不變量：模式非法時 validator 早退，
-    // 不再產生分類錯誤（故 illegal-mode 列的分類維度被遮蔽——以「不應出現分類錯誤」斷言鎖住此行為）。
+    // 組合表：科目配對有無、借方分類、貸方分類與配對模式。「缺」表示沒有這個值，「無」表示沒有錯誤。
+    // 這裡逐項核對每一種錯誤有沒有出現，不只看錯誤筆數。模式非法時驗證器會提前返回，
+    // 不再檢查分類，所以模式非法的列都預期沒有分類錯誤，用來鎖住這個行為。
     //  mode    | debit       | credit      | map | 期望錯誤集合
-    //  drAndCr | Revenue     | Cash        | T   | （無）
-    //  drNotCr | Revenue     | Cash        | T   | （無）
-    //  notDrCr | Revenue     | Cash        | T   | （無）
+    //  drAndCr | Revenue     | Cash        | T   | 無
+    //  drNotCr | Revenue     | Cash        | T   | 無
+    //  notDrCr | Revenue     | Cash        | T   | 無
     //  drAndCr | Revenue     | Cash        | F   | mapping
     //  drAndCr | BAD         | Cash        | T   | debit
     //  drAndCr | Revenue     | BAD         | T   | credit
     //  drAndCr | BAD         | BAD         | T   | debit + credit
-    //  drAndCr | (缺)        | Cash        | T   | debit（否定/正向皆需雙類別）
-    //  drAndCr | Revenue     | (缺)        | T   | credit
-    //  BADMODE | Revenue     | Cash        | T   | mode（且不得有分類錯誤——早退遮蔽）
-    //  BADMODE | BAD         | BAD         | F   | mapping + mode（mapping 先於模式判定；分類被遮蔽）
-    //  (缺)    | Revenue     | Cash        | T   | mode（null 視為非法模式）
+    //  drAndCr | 缺          | Cash        | T   | debit（正向與否定模式都需要雙側類別）
+    //  drAndCr | Revenue     | 缺          | T   | credit
+    //  BADMODE | Revenue     | Cash        | T   | mode（提前返回，不得出現分類錯誤）
+    //  BADMODE | BAD         | BAD         | F   | mapping + mode（先檢查科目配對再檢查模式，分類不檢查）
+    //  缺      | Revenue     | Cash        | T   | mode（null 視為非法模式）
     [Theory]
     [InlineData("drAndCr", "Revenue", "Cash", true, false, false, false, false)]
     [InlineData("drNotCr", "Revenue", "Cash", true, false, false, false, false)]
@@ -390,18 +390,18 @@ public sealed class FilterScenarioValidatorTests
     [Fact]
     public void Validate_SpecialAccountCategoryPair_IllegalMode_SuppressesCategoryChecks()
     {
-        // 鎖早退語意：模式非法時，即便雙分類都非白名單，也只報模式錯誤、不報分類錯誤。
+        // 確認提前返回行為：配對模式無效時，即使雙側分類都不在白名單內，也只會回報模式錯誤，不會再回報分類錯誤。
         var errors = ValidateSpecialPair("notAMode", "NotACategory", "AlsoBad", hasMapping: true);
 
-        // 只有存檔損毀或程式送錯才會出現的錯誤，畫面只寫通用句，原句與英文代碼改記支援日誌；
-        // 改鎖通用句與程式寫死的原因代號，檢查仍逐項區分。
+        // 只有存檔損毀或程式送錯才會出現這種錯誤。畫面只寫通用句，原句與英文代碼記在支援日誌，
+        // 所以這裡鎖定通用句與程式寫死的原因代號，每一項仍分開檢查。
         Assert.Contains(new FilterScenarioCorruptReason(1, 1, "special_pair_mode_invalid"), FilterScenarioCorruption.ReasonsOf(errors));
         Assert.Contains("第 1 組第 1 條：此條件內容有誤，無法儲存。請刪除此條件後重新設定。", errors);
         Assert.DoesNotContain(errors, e => e.Contains("借方分類", StringComparison.Ordinal));
         Assert.DoesNotContain(errors, e => e.Contains("貸方分類", StringComparison.Ordinal));
     }
 
-    /* ---- 借貸組合雙側多選（debitCategoryIds／creditCategoryIds）------------- */
+    /* ---- 借貸組合雙側多選（debitCategoryIds 與 creditCategoryIds）--------- */
 
     private const string CustomPettyCashId = "custom.0123456789abcdef0123456789abcdef";
 
@@ -452,7 +452,7 @@ public sealed class FilterScenarioValidatorTests
             [AccountCategoryBuiltIns.RevenueId]);
 
         Assert.Empty(FilterScenarioValidator.Validate(Scenario(rules: rule), ReadyWithMapping()));
-        // 去重後才是判定用的集合，重複選取不會放大 SQL 參數。
+        // 移除重複後才是判定用的集合，重複選取不會增加 SQL 參數數量。
         Assert.Equal(
             [AccountCategoryBuiltIns.CashId, AccountCategoryBuiltIns.ReceivablesId],
             AccountPairCategorySelection.Canonicalize(rule.DebitCategoryIds));
@@ -521,8 +521,8 @@ public sealed class FilterScenarioValidatorTests
             Scenario(rules: rule),
             ReadyWithMapping(tooMany));
 
-        // 只有存檔損毀或程式送錯才會出現的錯誤，畫面只寫通用句，原句與英文代碼改記支援日誌；
-        // 改鎖通用句與程式寫死的原因代號，檢查仍逐項區分。
+        // 只有存檔損毀或程式送錯才會出現這種錯誤。畫面只寫通用句，原句與英文代碼記在支援日誌，
+        // 所以這裡鎖定通用句與程式寫死的原因代號，每一項仍分開檢查。
         Assert.Contains("第 1 組第 1 條：此條件內容有誤，無法儲存。請刪除此條件後重新設定。", errors);
         Assert.Contains(new FilterScenarioCorruptReason(1, 1, "category_selection_too_many"), FilterScenarioCorruption.ReasonsOf(errors));
     }
@@ -540,7 +540,7 @@ public sealed class FilterScenarioValidatorTests
         Assert.Empty(FilterScenarioValidator.Validate(Scenario(rules: rule), ReadyWithMapping()));
     }
 
-    // BVA：自訂尾數位數 1–12（0 下鄰拒、1 邊界收、12 邊界收、13 上鄰拒、缺漏拒）。
+    // 邊界檢查：自訂尾數位數須介於 1 到 12（0 與 13 拒絕、1 與 12 接受、缺漏拒絕）。
     [Theory]
     [InlineData(0, false)]
     [InlineData(1, true)]
@@ -563,7 +563,7 @@ public sealed class FilterScenarioValidatorTests
     }
 
     // 第五步日期清單貼上沒有年份或沒有日的寫法時，視為無法辨識的日期：
-    // 前端保留原文送出，這裡逐值寫出無法辨識，不補成今年或 1 日。
+    // 前端保留原文送出，這裡逐值寫出無法辨識，不會自行補成今年或 1 日。
     [Fact]
     public void Validate_DateListWithIncompleteDates_NamesEachValue()
     {
@@ -613,7 +613,7 @@ public sealed class FilterScenarioValidatorTests
         var scenario = Scenario(rules: CommonMappingRule(card));
 
         // 特定人員與空白摘要重用欄位值比較與預篩選型別，只有 source:common 能看出來自卡片；
-        // 收入之人工分錄與編製核准同一人是卡片專用型別，即使呼叫端沒送 source 也不能繞過欄位前置閘。
+        // 收入之人工分錄與編製核准同一人是卡片專用型別，即使呼叫端沒送 source，也不能略過欄位的前置檢查。
         return card is "specificPreparer" or "blankDescription"
             ? scenario with { Source = FilterScenarioSources.Common }
             : scenario;
@@ -628,8 +628,8 @@ public sealed class FilterScenarioValidatorTests
         AvailableGlFields = GlFieldsWithout()
     };
 
-    // 決策表：收入之人工分錄、特定人員、空白摘要各缺自己的 mapping；編製核准同一人分別缺建立人、核准人與兩欄皆缺。
-    // 除指定缺口外其餘前置均齊，讓 oracle 精準鎖定「缺少前置資料」與欄位名稱。
+    // 逐項檢查常用篩選條件的卡片缺少欄位配對時的錯誤：收入之人工分錄、特定人員、空白摘要各缺自己需要的欄位，
+    // 編製核准同一人則分別缺建立人、缺核准人與兩欄都缺。其他前置條件都齊備，所以錯誤只會指出缺少的欄位名稱。
     [Theory]
     [InlineData("manualRevenueEntry", false, true, true, true, "人工/自動分錄", null)]
     [InlineData("specificPreparer", true, false, true, true, "傳票建立人員", null)]
@@ -747,13 +747,13 @@ public sealed class FilterScenarioValidatorTests
     [Fact]
     public void Validate_RevenueDebitNearQuarterEnd_WithoutAccountMapping_ReturnsError()
     {
-        // 季末前借記收入需科目配對已匯入（鏡射 accountPair 閘控）。
+        // 季末前借記收入需要先匯入科目配對，和 accountPair 的前置檢查相同。
         var rule = CommonRule(FilterConditionType.RevenueDebitNearQuarterEnd, windowDays: 5);
 
         Assert.NotEmpty(FilterScenarioValidator.Validate(Scenario(rules: rule), Ready));
     }
 
-    // BVA：季末視窗天數 1–92（0 下鄰拒、1 邊界收、92 上界收、93 上鄰拒、缺漏拒）。科目配對已匯入。
+    // 邊界檢查：季末視窗天數須介於 1 到 92（0 與 93 拒絕、1 與 92 接受、缺漏拒絕），前置已匯入科目配對。
     [Theory]
     [InlineData(0, false)]
     [InlineData(1, true)]
@@ -775,7 +775,7 @@ public sealed class FilterScenarioValidatorTests
         Assert.Equal(expectValid, errors.Count == 0);
     }
 
-    // 決策表：收入無一般對方科目與收入之人工分錄需科目配對（false→錯誤、true→合法）。
+    // 收入無一般對方科目與收入之人工分錄都需要已匯入科目配對（未匯入回報錯誤，已匯入則通過）。
     [Theory]
     [InlineData("revenueWithoutNormalCounterpart", false, false)]
     [InlineData("revenueWithoutNormalCounterpart", true, true)]
@@ -800,7 +800,7 @@ public sealed class FilterScenarioValidatorTests
         Assert.Equal(expectValid, errors.Count == 0);
     }
 
-    // 決策表：特定金額尾數樣態（合法多組、1 位邊界、12 位邊界、13 位拒、非數字拒、空清單拒）。
+    // 特定金額尾數樣態：涵蓋合法的多組、1 位下限、12 位上限，以及 13 位、含非數字與空清單三種拒絕的情形。
     [Theory]
     [InlineData(true, "999999", "000000")]
     [InlineData(true, "0")]
@@ -825,18 +825,18 @@ public sealed class FilterScenarioValidatorTests
     [Fact]
     public void Validate_PreparerEqualsApprover_WithPreparerAndApproverMappings_IsValid()
     {
-        // 編製與核准同一人無 rule 參數，但 createdBy／approvedBy 兩個 mapping 前置都必須齊備。
+        // 編製與核准同一人不需要額外規則參數，但 createdBy 與 approvedBy 兩個欄位配對前置都必須齊備。
         Assert.Empty(FilterScenarioValidator.Validate(
             Scenario(rules: CommonRule(FilterConditionType.PreparerEqualsApprover)), CommonMappingReady));
     }
 
-    /* ---- 常用篩選條件來源豁免名稱/動機必填（scenario.source）------- */
+    /* ---- 不論 scenario.source 是什麼，名稱與動機都不強制必填 ------------- */
 
     private const string NameRequiredError = "情境名稱必填。";
     private const string RationaleRequiredError = "篩選動機說明必填。";
 
-    // 決策表：source ∈ {null, "common"} × name ∈ {空, 有} × rationale ∈ {空, 有}。
-    // 不論來源，名稱與動機留白都不產生「必填」錯誤，儲存前由系統依條件補上。
+    // 組合測試來源（null 或 "common"）、名稱（空或有值）與動機（空或有值）：
+    // 不論來源，名稱與動機留白都不會產生必填錯誤，儲存前會由系統依條件自動補上。
     //  source | name | rationale | 期望含名稱必填 | 期望含動機必填
     [Theory]
     [InlineData(null, "", "", false, false)]
@@ -851,7 +851,7 @@ public sealed class FilterScenarioValidatorTests
     public void Validate_SourceExemptsNameAndRationale(
         string? source, string name, string rationale, bool expectNameError, bool expectRationaleError)
     {
-        // 規則本身固定合法（TextRule），故僅可能出現名稱/動機兩種錯誤——可對訊息身分精準斷言。
+        // 規則本身固定合法（TextRule），因此只可能出現名稱或動機錯誤，可直接核對錯誤訊息。
         var scenario = new FilterScenarioSpec(name, rationale, [new FilterGroupSpec(FilterJoin.And, [TextRule()])], source);
 
         var errors = FilterScenarioValidator.Validate(scenario, Ready);
@@ -877,7 +877,7 @@ public sealed class FilterScenarioValidatorTests
     [Fact]
     public void Validate_CommonSource_DoesNotSuppressOtherErrors()
     {
-        // 豁免只限名稱/動機兩項：常用篩選條件來源仍須通過其餘所有驗證（此處用未知 field 觸發）。
+        // 留白不回報錯誤只限名稱與動機兩項，常用篩選條件來源仍須通過其他所有驗證，這裡用未知的 field 觸發錯誤。
         var scenario = new FilterScenarioSpec(
             "", "", [new FilterGroupSpec(FilterJoin.And, [TextRule(field: "no_such_field")])], Source: "common");
 

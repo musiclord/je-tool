@@ -161,8 +161,8 @@ public sealed class PrescreenDirectTemplatePackageTests
             new JetProjectFolder(root.Path));
         // 只有建案會建立案件資料庫，讀寫前的檢查不順便建表，所以照建案的做法先建表。
         await database.EnsureCreatedAsync("aggregate-width-project", CancellationToken.None);
-        // R6 標題沿用 committed GL mapping 的來源欄名（欄位來源忠實性），
-        // writer 層 fixture 因此需要既有 mapping state。
+        // R6 的標題沿用已確認 GL 配對裡的來源欄名，讓欄名忠實反映來源，
+        // 所以 writer 層的 fixture 需要先存好配對狀態。
         await new LocalMappingStateStore(database).SaveAsync(
             "aggregate-width-project",
             new CommittedMapping(
@@ -430,7 +430,7 @@ public sealed class PrescreenDirectTemplatePackageTests
                     OriginalHeaders,
                     ReadRow(second, 1));
                 Assert.Equal(17, first.LastRowUsed()!.RowNumber());
-                // 最後一欄照舊版叫 Final_TAG，續頁同樣重複表頭；
+                // 最後一欄照舊版叫 Final_TAG，續頁也重複同樣的表頭。
                 // 直接符合條件的分錄寫 Y，同一張傳票帶出的其他分錄留白。
                 Assert.Equal("Final_TAG", first.Cell(1, OriginalHeaders.Length + 1).GetString());
                 Assert.Equal("Final_TAG", second.Cell(1, OriginalHeaders.Length + 1).GetString());
@@ -507,8 +507,8 @@ public sealed class PrescreenDirectTemplatePackageTests
             "Criteria registry diff:\n"
             + string.Join("\n", appearanceMismatches));
 
-        // 照舊版，AuditCore 只會把單獨使用「未預期借貸組合」的情境位置放入此集合。
-        // Writer 必須只改該位置的 D 欄，不能把所有情境都改成整張傳票列數。
+        // 照舊版，AuditCore 只會把單獨使用「未預期借貸組合」的情境位置放進這個集合。
+        // Writer 只能改這些位置的 D 欄，其他情境的 D 欄不能也改成整張傳票的列數。
         await using var wholeVoucherSummaryOutput = new MemoryStream();
         await ((ICriteriaSelectionReportWriter)writer).WriteAsync(
             wholeVoucherSummaryOutput,
@@ -653,7 +653,7 @@ public sealed class PrescreenDirectTemplatePackageTests
         }
     }
 
-    // 傳票號碼空白的命中算進摘要頁的行層命中數，明細表不列，摘要頁加一列說明，數字不動。
+    // 傳票號碼空白的命中會算進摘要頁以分錄計的命中數，但明細表不列出，摘要頁另外加一列說明，命中數不變。
     [Theory]
     [InlineData("sqlite")]
     public async Task Criteria_BlankVoucherNumberHits_AreExplainedOnTheSummary(string provider)
@@ -735,7 +735,7 @@ public sealed class PrescreenDirectTemplatePackageTests
             .Single(sheet => sheet.Name?.Value == "Summary Inforamtion");
         var summary = ((WorksheetPart)workbookPart.GetPartById(summarySheet.Id!.Value!)).RequiredWorksheet();
         var sharedItems = workbookPart.SharedStringTablePart?.SharedStringTable?.Elements<SharedStringItem>().ToArray() ?? [];
-        // 文字可能是 inline string，也可能寫進共用字串表；兩種都讀出放文字的元素。
+        // 文字可能是 inline string，也可能寫進共用字串表，兩種情形都要讀出放文字的元素。
         DocumentFormat.OpenXml.OpenXmlElement? TextHolder(Cell cell) =>
             cell.DataType?.Value == CellValues.InlineString ? cell.InlineString
             : cell.DataType?.Value == CellValues.SharedString
@@ -756,7 +756,7 @@ public sealed class PrescreenDirectTemplatePackageTests
     }
 
     // 條件篩選報告每一張工作表的 dimension 都等於實際寫出的格子範圍。摘要頁在情境列下方多寫一列說明，
-    // 範圍跟著往下延伸，欄仍到範本最右邊的 K 欄；明細與隱藏的中繼資料也一樣。
+    // 範圍會跟著往下延伸，欄仍到範本最右邊的 K 欄。明細與隱藏的中繼資料工作表也一樣要相等。
     [Fact]
     public async Task Criteria_EveryWorksheet_DeclaresDimensionEqualToWrittenCells()
     {
@@ -799,7 +799,7 @@ public sealed class PrescreenDirectTemplatePackageTests
     }
 
     // 條件篩選報告的文字都寫進共用字串表，和 Excel 存檔時相同：摘要頁改寫的格子、情境下方的說明列與明細都一樣。
-    // 只有 JET 讀回用的 JET_Metadata 照樣寫成 inline string；共用字串表的 count 與 uniqueCount 等於實際的格數與項目數。
+    // 只有 JET 讀回用的 JET_Metadata 照樣寫成 inline string。共用字串表的 count 與 uniqueCount 要等於實際的格數與項目數。
     [Fact]
     public async Task Criteria_TextCells_ReferToTheSharedStringTable()
     {
@@ -1081,9 +1081,9 @@ public sealed class PrescreenDirectTemplatePackageTests
         Assert.False(oracle.HasExplanationRow);
     }
 
-    // 摘要頁 D 欄照舊版原句。傳票核准日沒有配對寫「沒有設定傳票核准日欄位」，
-    // 已執行但沒有命中寫「沒有符合預篩選條件之明細項」，有明細頁時寫「請詳 [Rn] 工作表」，空白摘要那一列寫「新增預篩選條件」；
-    // 沒有命中或不適用時 E、F 欄寫 N/A。其他不適用原因仍寫「N/A（原因）」。
+    // 摘要頁 D 欄照舊版的原句。傳票核准日沒有配對時寫「沒有設定傳票核准日欄位」，
+    // 已執行但沒有命中時寫「沒有符合預篩選條件之明細項」，有明細頁時寫「請詳 [Rn] 工作表」，空白摘要那一列寫「新增預篩選條件」。
+    // 沒有命中或不適用時，E、F 欄寫 N/A；其他不適用的原因仍寫成「N/A（原因）」。
     [Fact]
     public async Task Summary_DColumnUsesLegacySentencesForEachOutcome()
     {
@@ -1530,7 +1530,7 @@ public sealed class PrescreenDirectTemplatePackageTests
             RareAccounts: new("V", null, 2),
             BlankDescription: notApplicable)
         {
-            // 0 的個數照舊版由 GL 算出，投影帶那次預篩選的個數；這裡的尾零規則不執行，帶 6 只為了組出完整的投影。
+            // 0 的個數照舊版由 GL 算出，投影帶的是那次預篩選用的個數。這裡沒有執行尾數 0 的規則，帶 6 只是為了組出完整的投影。
             ZerosThreshold = 6
         };
     }

@@ -4,8 +4,8 @@ namespace JET.Domain;
 
 /// <summary>
 /// 把 <see cref="FilterScenarioValidator"/> 的逐條訊息轉成帶位置的錯誤細節。驗證器用固定前綴
-/// 「第 N 組第 M 條：」或「第 N 組：」標示位置；也認得「條件群組 N 規則 M」這種前綴，
-/// 這裡只解析該前綴；解析不到的訊息位置為 null，前端就以整段訊息呈現。
+/// 「第 N 組第 M 條：」或「第 N 組：」標示位置，這裡也認得「條件群組 N 規則 M」這種前綴。
+/// 這裡只解析前綴，解析不到時位置是 null，前端就顯示整段訊息。
 /// </summary>
 public static partial class FilterScenarioErrorDetails
 {
@@ -21,7 +21,7 @@ public static partial class FilterScenarioErrorDetails
             return new JetErrorDetail(int.Parse(match.Groups["group"].Value), rule, match.Groups["message"].Value.Trim());
         }).ToArray();
 
-    /// <summary>驗證器回的清單帶有損毀條件的原因代號時一併附上，支援日誌才記得到（訊息只有通用句）。</summary>
+    /// <summary>驗證器回傳的清單帶有損毀條件的原因代號時一併附上，支援日誌才記得到，因為訊息裡只有通用的句子。</summary>
     public static JetActionException InvalidScenario(IReadOnlyList<string> errors) =>
         FilterScenarioCorruption.Attach(
             new(JetErrorCodes.InvalidScenario, string.Join("；", errors)) { Details = Parse(errors) },

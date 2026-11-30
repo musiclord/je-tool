@@ -1,27 +1,27 @@
 'use strict';
 // 前端情境測試的共用夾具。
 //
-// 用途：frontend-journey-*.test.cjs 依使用者的操作情境載入正式前端腳本、操作畫面並斷言結果。
-// 兩個以上情境檔都會用到的夾具與小工具放在這裡；只服務一個情境檔的夾具留在那個檔裡。
-// 檔名不含 .test.，Node 不會把它當成測試執行；夾具本身的測試在 frontend-support.test.cjs。
+// frontend-journey-*.test.cjs 依使用者的操作情境載入正式前端腳本，操作畫面後斷言結果。
+// 兩個以上情境檔都會用到的夾具與小工具放在這裡，只服務一個情境檔的夾具留在那個檔裡。
+// 檔名不含 .test.，所以 Node 不會把它當成測試執行。夾具本身的測試在 frontend-support.test.cjs。
 //
-// frontend-workflow.test.cjs（wf）與 frontend-mapping.test.cjs（mp）也用這裡的夾具；mappingFixture 在 mp 叫 fixture()，
-// 在這裡用 mappingFixture 這個名稱，以免和其他夾具混淆。
-// wf 另有自己的 remapAppFixture：wf 的根節點本身就是中欄，f.draw() 會清掉頁首與案件清單，wf 的測試依賴這個寫法。
-// 函式內以「本模組補：」開頭的註解標出各夾具多提供的能力，主要是：
-//   - treeDom：屬性選擇器接受不帶引號的值（[data-bind=busy-elapsed]）；:not(...) 照規則判斷；
-//     「>」照子元素判斷；元素有 attributes 清單、id 與 select()；dispatch() 會冒泡到 document，fire() 在 bubbles 選項下也會冒泡；
-//     document.addEventListener 會記下監聽；serialization: 'browser' 讓 innerHTML 和瀏覽器一樣不把文字裡的引號轉成 &quot;；
+// frontend-workflow.test.cjs（wf）與 frontend-mapping.test.cjs（mp）也用這裡的夾具。mappingFixture 在 mp 叫 fixture()，
+// 這裡改叫 mappingFixture，以免和其他夾具混淆。
+// wf 另有自己的 remapAppFixture，因為 wf 的根節點本身就是中欄，f.draw() 會清掉頁首與案件清單，而 wf 的測試依賴這個寫法。
+// 函式內以「本模組補：」開頭的註解標出各夾具多提供的能力，主要有下面幾項。
+//   - treeDom：屬性選擇器接受不帶引號的值（[data-bind=busy-elapsed]），:not(...) 照規則判斷，「>」照子元素判斷。
+//     元素有 attributes 清單、id 與 select()。dispatch() 會冒泡到 document，fire() 在開啟 bubbles 選項時也會冒泡。
+//     document.addEventListener 會記下監聽。serialization: 'browser' 讓 innerHTML 和瀏覽器一樣不把文字裡的引號轉成 &quot;。
 //     rootAttributes 可換掉根節點的屬性。
-//   - usageJourneyFixture：可訂閱重繪（redraw）、把 setTimeout 收進佇列（queueTimers）、使用可控的 performance.now（clock）；
+//   - usageJourneyFixture：可訂閱重繪（redraw）、把 setTimeout 收進佇列（queueTimers）、使用可控的 performance.now（clock）。
 //     setInterval 與 clearInterval 一律記錄在 f.intervals。
-//   - remapAppFixture：第一段切片延伸到 `var cancelOperationBtn = `，畫面放入 index.html 頁首的正式按鈕，另掛出 render；
+//   - remapAppFixture：第一段切片延伸到 `var cancelOperationBtn = `，畫面放入 index.html 頁首的正式按鈕，另外掛出 render。
 //     中欄是根節點裡的 <section data-bind="content">，f.draw() 畫進中欄，render() 重建中欄時不會清掉頁首。
 //   - overviewDialogFixture：可選擇裝上假的 ECharts 與 ResizeObserver，並收集 overview-bi.js 排定的 setTimeout。
 //
 // 載入夾具的測試程序都受 resource-guard.cjs 的記憶體與時間上限保護。
 require('./resource-guard.cjs');
-// 假後端都經過 action-contract.cjs：假回應與送出的資料要符合正式後端記下的形狀。
+// 假後端都經過 action-contract.cjs，假回應與送出的資料都要符合正式後端記下的形狀。
 const { contractJetApi, checkRequest, checkResponse, unwrap } = require('./action-contract.cjs');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -40,7 +40,7 @@ function readWwwroot(relative) {
   return fs.readFileSync(path.join(wwwroot, relative), 'utf8');
 }
 
-// 從正式原始碼切出 start 到 end 之前的一段；兩個錨點都必須存在，而且 end 在 start 之後。
+// 從正式原始碼切出 start 到 end 之前的一段。兩個錨點都必須存在，而且 end 要在 start 之後。
 function sliceBetween(source, start, end) {
   const a = source.indexOf(start);
   assert.ok(a >= 0, 'sliceBetween: start anchor not found: ' + start);
@@ -50,7 +50,7 @@ function sliceBetween(source, start, end) {
 }
 
 // 在正式原始碼的錨點前（或 after: true 時在錨點後）插入一段測試用程式，例如把 IIFE 內部函式掛到 window。
-// 錨點找不到或出現不只一次就直接失敗：產品改了寫法時，測試要明確壞掉，而不是默默掛不上。
+// 錨點找不到或出現不只一次就直接失敗，這樣正式程式改了寫法時，測試會明確失敗，不會默默掛不上。
 function exposeAt(source, anchor, code, options = {}) {
   assert.equal(typeof source, 'string', 'exposeAt: source must be a string');
   assert.ok(anchor, 'exposeAt: anchor must not be empty');
@@ -61,13 +61,13 @@ function exposeAt(source, anchor, code, options = {}) {
   return source.slice(0, at) + code + source.slice(at);
 }
 
-// 第五步的程式分成五個檔案，照 index.html 的順序載入，主檔 filter-step.js 最後；
+// 第五步的程式分成五個檔案，照 index.html 的順序載入，主檔 filter-step.js 最後載入。
 // 前四個檔案把函式掛在 JetUi.FilterStep，主檔透過它轉呼叫。要讀第五步原始碼的測試把五個檔案合起來讀。
 const FILTER_STEP_FILES = ['steps/filter-step-view.js', 'steps/filter-step-sources.js', 'steps/filter-step-rules.js',
   'steps/filter-step-saved.js', 'steps/filter-step.js'];
 const FILTER_STEP_PARTS = FILTER_STEP_FILES.slice(0, -1);
 function readFilterStep() { return FILTER_STEP_FILES.map(file => fs.readFileSync(path.join(root, file), 'utf8')).join('\n'); }
-// 測試把主檔的內部函式掛到 window 時，列出要用的名稱，從 FilterStep 取；extra 是額外的成員（例如回傳目前檢視狀態的函式）。
+// 測試要把主檔的內部函式掛到 window 時，列出要用的名稱，函式從 FilterStep 取。extra 是額外的成員，例如回傳目前檢視狀態的函式。
 function filterStepExposure(target, names, extra) {
   return '  window.' + target + ' = { ' + names.map(name => name + ': FilterStep.' + name).join(', ') + (extra ? ', ' + extra : '') + ' };';
 }
@@ -104,7 +104,7 @@ function timerQueue() {
     setTimeout(fn, delay = 0, ...args) { const id = nextId++; pending.push({ id, fn, delay: Number(delay) || 0, args }); return id; },
     clearTimeout(id) { const index = pending.findIndex(entry => entry.id === id); if (index >= 0) pending.splice(index, 1); },
     pending: () => pending.map(entry => ({ id: entry.id, delay: entry.delay })),
-    // 執行目前與執行中新排定的工作，直到佇列清空；超過 limit 次視為無限排程而失敗。
+    // 執行目前與執行中新排定的工作，直到佇列清空。超過 limit 次就當成無限排程而失敗。
     run(limit = 100) {
       let count = 0;
       while (pending.length) {
@@ -170,10 +170,10 @@ function fakeMatchMedia(initial = false) {
 const plain = value => JSON.parse(JSON.stringify(value));
 
 // Minimal tree DOM for real rule-list render/bind and app renderContent lifecycles (not a second pager implementation).
-// 本模組補的選項：bubbles（fire() 也照瀏覽器冒泡）、serialization: 'browser'（innerHTML 文字不把引號轉成 &quot;）。
+// 本模組補的選項：bubbles 讓 fire() 也照瀏覽器冒泡，serialization: 'browser' 讓 innerHTML 的文字不把引號轉成 &quot;。
 function treeDom(options = {}) {
-  // 本模組補：預設時文字也把 " 轉成 &quot;；serialization: 'browser' 時和瀏覽器一樣，文字只跳脫 & < >。
-  // 預設模式測不出 Ui.esc 漏掉雙引號那一行，因為假 DOM 自己就轉好了。屬性值兩種模式都跳脫 & " < >。
+  // 本模組補：預設模式下文字也會把 " 轉成 &quot;。serialization: 'browser' 時和瀏覽器一樣，文字只跳脫 & < >。
+  // 預設模式測不出 Ui.esc 漏掉雙引號的那一行，因為假 DOM 自己就先轉好了。屬性值在兩種模式都跳脫 & " < >。
   const browserText = options.serialization === 'browser';
   const escape = value => { const text = String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); return browserText ? text : text.replace(/"/g, '&quot;'); };
   const escapeAttribute = value => String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -181,8 +181,8 @@ function treeDom(options = {}) {
   let document;
   const documentListeners = [];
   const captureOf = listenerOptions => listenerOptions === true || !!(listenerOptions && listenerOptions.capture);
-  // 本模組補：照瀏覽器的順序送事件：document 的捕獲監聽、目標、各層父元素，最後是 document 的一般監聽；
-  // stopPropagation 停在目前這一層，stopImmediatePropagation 連同一層後面的監聽也不跑。
+  // 本模組補：照瀏覽器的順序送事件，依序是 document 的捕獲監聽、目標、各層父元素，最後是 document 的一般監聽。
+  // stopPropagation 停在目前這一層，stopImmediatePropagation 連同一層後面的監聽也不執行。
   // 只有掛在畫面根節點或 document.body 底下的元素會傳到 document。
   function dispatchEvent(target, type, extra = {}) {
     const event = { type, target, bubbles: true, defaultPrevented: false, propagationStopped: false, immediateStopped: false,
@@ -207,7 +207,7 @@ function treeDom(options = {}) {
     if (reachesDocument && !event.propagationStopped) runDocument(false);
     return event;
   }
-  // 本模組補：支援 [a="b"]、[a='b'] 與不帶引號的 [a=b]，回傳 [名稱, 值或 undefined]。
+  // 本模組補：支援 [a="b"]、[a='b'] 與不帶引號的 [a=b]，回傳的每一項是 [名稱, 值或 undefined]。
   const attributeSelectors = selector => [...selector.matchAll(/\[([^\]=\s]+)(?:=(?:"([^"]*)"|'([^']*)'|([^\]"'\s]+)))?\]/g)]
     .map(match => [match[1], match[2] ?? match[3] ?? match[4]]);
   function element(tag = 'div', attrs = {}) {
@@ -218,16 +218,16 @@ function treeDom(options = {}) {
       hasAttribute(name) { return Object.hasOwn(this.attrs, name); },
       setAttribute(name, value) { this.attrs[name] = String(value); }, removeAttribute(name) { delete this.attrs[name]; },
       addEventListener(name, fn) { (this.handlers[name] ||= []).push(fn); },
-      // 本模組補：bubbles 選項開啟時 fire() 等於 dispatch()；沒開時只呼叫目標自己的監聽。
+      // 本模組補：bubbles 選項開啟時 fire() 等於 dispatch()，沒開時只呼叫目標自己的監聽。
       fire(name, extra = {}) { if (options.bubbles) return dispatchEvent(this, name, extra); for (const fn of this.handlers[name] || []) fn({ target: this, currentTarget: this, preventDefault() {}, stopPropagation() {}, ...extra }); },
       dispatch(name, extra = {}) { return dispatchEvent(this, name, extra); },
       // 共用頁籤用方向鍵換頁時呼叫 element.click()，和瀏覽器一樣送出會冒泡的 click。
       click() { return dispatchEvent(this, 'click'); },
-      // 本模組補：app.js 的焦點辨識讀 element.attributes 與 element.id；剪貼簿備援會呼叫 select()。
+      // 本模組補：app.js 的焦點辨識讀 element.attributes 與 element.id，剪貼簿備援會呼叫 select()。
       get attributes() { return Object.entries(this.attrs).map(([name, value]) => ({ name, value })); },
       get id() { return this.attrs.id || ''; }, set id(value) { this.attrs.id = String(value); },
-      // 和瀏覽器一樣從屬性讀 type。條件值編輯區依 type 判斷勾選框要聽 change；
-      // 少了 type，「此欄位空白的分錄也列入結果」會被綁在 input，和瀏覽器不同。
+      // 和瀏覽器一樣從屬性讀 type。條件值編輯區依 type 判斷勾選框要聽 change，
+      // 少了 type 的話，「此欄位空白的分錄也列入結果」會被綁在 input 事件，和瀏覽器不同。
       get type() { return this.attrs.type || ''; }, set type(value) { this.attrs.type = String(value); },
       select() { this.selectionStart = 0; this.selectionEnd = String(this.value ?? '').length; },
       appendChild(child) { this._text = ''; this.children.push(child); child.parentElement = this; child.isConnected = this.isConnected; return child; },
@@ -249,7 +249,7 @@ function treeDom(options = {}) {
       closest(selector) { for (let node = this; node; node = node.parentElement) if (node.matches(selector)) return node; return null; },
       querySelectorAll(selector) {
         const selectors = selector.split(',').map(part => part.trim()), found = [];
-        // 本模組補：「>」照子元素判斷，不是任何祖先都符合。
+        // 本模組補：「>」只認直接的父元素，更上層的祖先符合也不算。
         function matchesPath(node, parts) { if (!node.matches(parts.at(-1))) return false; let p = node.parentElement;
           for (let i = parts.length - 2; i >= 0; i--) {
             if (parts[i] === '>') { i--; if (i < 0 || !p || !p.matches(parts[i])) return false; p = p.parentElement; continue; }
@@ -300,13 +300,13 @@ function treeDom(options = {}) {
       }
     };
     // 父子連結、事件監聽與每次讀取都重新計算的屬性不可列舉，照樣能讀寫。
-    // 測試失敗時，Node 的 TAP 與 spec 報表會逐項展開失敗值的可列舉內容；這些屬性可列舉的話，失敗值是元件時會沿著連結展開整個畫面而且停不下來，
+    // 測試失敗時，Node 的 TAP 與 spec 報表會逐項展開失敗值的可列舉內容。如果這些屬性可列舉，失敗值是元件時會沿著連結展開整個畫面而且停不下來，
     // 單一測試程序可能因此占用數十 GB 記憶體。不可列舉時，同一個失敗只印出幾 KB 的說明。
     for (const [key, descriptor] of Object.entries(Object.getOwnPropertyDescriptors(node))) {
       if (descriptor.get || descriptor.set || ['parentElement', 'children', 'handlers'].includes(key)) Object.defineProperty(node, key, { ...descriptor, enumerable: false });
     }
     // 對話框淡出後用 parentNode.removeChild 拿掉（JetMotion.dismiss），第五步的欄位提示用 input.parentNode 找到欄位那一列再加上說明。
-    // 和瀏覽器一樣一律提供；儲存流程的測試靠它看到第五步名稱欄與動機欄旁的提示。
+    // parentNode 和瀏覽器一樣一律提供，儲存流程的測試靠它看到第五步名稱欄與動機欄旁的提示。
     // parentNode 和 parentElement 一樣不可列舉（原因見上一段）。
     Object.defineProperty(node, 'parentNode', { get() { return this.parentElement; }, enumerable: false });
     node.removeChild = child => { child.remove(); return child; };
@@ -315,12 +315,12 @@ function treeDom(options = {}) {
       contains(name) { return node.className.split(/\s+/).includes(name); }, toggle(name, force) { const on = force ?? !this.contains(name); this[on ? 'add' : 'remove'](name); } };
     return node;
   }
-  // 本模組補：rootAttributes 可換掉根節點的屬性。預設是 data-bind="content"，整個畫面就是中欄；
+  // 本模組補：rootAttributes 可換掉根節點的屬性。預設是 data-bind="content"，整個畫面就是中欄。
   // remapAppFixture 用 data-jet-root，把中欄放成根節點裡的一個區塊，app.js 的 render() 重建中欄時才不會清掉頁首。
   const content = element('main', options.rootAttributes || { 'data-bind': 'content' });
   document = { readyState: 'loading', activeElement: null, createElement: element,
     contains: node => node === content || content.contains(node),
-    // 本模組補：記下 document 的監聽，冒泡到畫面根節點後會呼叫；capture 監聽在目標之前執行。
+    // 本模組補：記下 document 的監聽，事件冒泡到畫面根節點後會呼叫它們，capture 監聽則在目標之前執行。
     addEventListener(type, fn, listenerOptions) {
       const capture = captureOf(listenerOptions);
       if (!documentListeners.some(entry => entry.type === type && entry.fn === fn && entry.capture === capture)) documentListeners.push({ type, fn, capture });
@@ -331,7 +331,7 @@ function treeDom(options = {}) {
       if (index >= 0) documentListeners.splice(index, 1);
     },
     listenerCount: type => documentListeners.filter(entry => entry.type === type).length,
-    // 從目前焦點（沒有就從畫面根節點）送出事件，例如鍵盤事件；extra.target 可指定目標。
+    // 從目前焦點（沒有就從畫面根節點）送出事件，例如鍵盤事件。extra.target 可指定目標。
     dispatch(type, extra = {}) { return dispatchEvent(extra.target || document.activeElement || content, type, extra); },
     querySelector: selector => content.matches(selector) ? content : content.querySelector(selector), querySelectorAll: selector => content.querySelectorAll(selector) };
   // app.js 的 bindWindowFocus 在 <html> 上加減 window-inactive，所以補一個不在畫面樹裡的根元素。
@@ -339,8 +339,8 @@ function treeDom(options = {}) {
   return { element, content, document };
 }
 
-// 正式後端 project.load 回應裡的抽樣筆數預設值與上限，以及摘要的預設關鍵字（舊版 R2 的 24 個詞）。
-// 不經 project.load、直接把案件放進 Store 的夾具也照開案時一樣放進這三個值。
+// 正式後端 project.load 回應裡的抽樣筆數預設值與上限，以及摘要的預設關鍵字，也就是舊版 R2 的 24 個詞。
+// 不經 project.load、直接把案件放進 Store 的夾具，也照開案時一樣放進這三個值。
 // C# 測試從本檔讀出這個區塊，核對每個值和後端常數相同。
 const LOADED_RULE_DEFAULTS = {
   infSampling: { defaultSampleSize: 59, maximumSampleSize: 1048524 },
@@ -350,15 +350,15 @@ const LOADED_RULE_DEFAULTS = {
 
 // 空白摘要卡存成的情境：卡片用代號，編輯來源存第 2 版，名稱與動機用自動寫法，來源代碼是 common。
 const savedBlankDescription = (name = '空白摘要') => ({ name, rationale: '空白摘要', source: 'common',
-  // 空白摘要卡用欄位條件；舊情境的測試另用原始 JSON，不由這個夾具轉換。
+  // 空白摘要卡用欄位條件。舊情境的測試另外使用原始 JSON，不經過這個夾具轉換。
   groups: [{ join: 'AND', matchScope: 'row', conditions: [{ type: 'fieldValue', join: 'AND', field: 'description', operator: 'isBlank', includeBlank: false }] }],
   editorOrigins: { version: 2, nameIsAutomatic: true, rationaleIsAutomatic: true, groups: [{ cards: ['blankDescription'] }] } });
 
-// 合成回應只控制邊界；步驟繪製、事件處理與 Store 均執行正式腳本。
-// 本模組補的選項（和假 DOM 的選項放在同一個物件，其餘原樣交給 treeDom）：
-//   redraw: true      訂閱 Store，contentVersion 改變時重繪目前步驟（和 app.js 的重繪條件相同）；f.drawCount() 是重繪次數。
-//   queueTimers: true setTimeout 收進 f.timers，由測試呼叫 f.timers.run() 執行；沒開時直接丟掉。
-//   clock: true       window.performance.now 由 f.clock 提供，f.clock.advance(ms) 才會前進；沒開時沒有 performance。
+// 合成回應只控制邊界，步驟繪製、事件處理與 Store 都執行正式腳本。
+// 本模組補的選項和假 DOM 的選項放在同一個物件，其餘選項原樣交給 treeDom：
+//   redraw: true      訂閱 Store，contentVersion 改變時重繪目前步驟（和 app.js 的重繪條件相同）。f.drawCount() 是重繪次數。
+//   queueTimers: true setTimeout 收進 f.timers，由測試呼叫 f.timers.run() 執行。沒開時直接丟掉。
+//   clock: true       window.performance.now 由 f.clock 提供，f.clock.advance(ms) 才會前進。沒開時沒有 performance。
 // setInterval 與 clearInterval 一律記在 f.intervals，心跳與忙碌計時的測試可以讀它。
 function usageJourneyFixture(step = 'export', fixtureOptions = {}) {
   const { redraw = false, queueTimers = false, clock: useClock = false, ...domOptions } = fixtureOptions;
@@ -395,9 +395,9 @@ function usageJourneyFixture(step = 'export', fixtureOptions = {}) {
   return { window, store, state, dom, context, requests, $, draw, click, change, request, timers, clock, intervals, drawCount: () => drawn };
 }
 
-// 進階篩選操作測試的夾具。前半用合成 DOM 繪出正式第五步並以真實點擊操作；
-// 後半直接呼叫正式函式核對命名、送出形狀與預覽提示。名稱與動機的預期值逐字寫死，不由被測程式算出。
-// features 是預設關閉的功能開關（Ui.FEATURES），在第一次畫出第五步之前設定；沒給時照正式程式的預設。
+// 進階篩選操作測試的夾具。測試前半用合成 DOM 畫出正式的第五步並實際點擊操作，
+// 後半直接呼叫正式函式，核對命名、送出的形狀與預覽提示。名稱與動機的預期值逐字寫死，不從被測程式算出。
+// features 是預設關閉的功能開關（Ui.FEATURES），在第一次畫出第五步之前設定，沒給時照正式程式的預設。
 function filterOperationFixture({ saved = [], features = {} } = {}) {
   const dom = treeDom(), commits = [];
   const window = { setTimeout: () => 0, clearTimeout() {}, JetFocus: { defer() {} } };
@@ -444,11 +444,11 @@ function remapFilterPreviewFixture() {
 }
 
 // wf 另有自己的 remapAppFixture，原因見檔頭。
-// 本模組補：options 原樣交給 usageJourneyFixture（例如 queueTimers、clock）。畫面放入 index.html 頁首的正式按鈕
-// （總覽、開啟資料夾、回首頁、退出，初始照 index.html 的 hidden），wf 那一份只有兩個空按鈕；
-// 第一段切片延伸到 `var cancelOperationBtn = `，「開啟資料夾」也照正式程式綁定；另掛出 render，
+// 本模組補：options 原樣交給 usageJourneyFixture，例如 queueTimers、clock。畫面放入 index.html 頁首的正式按鈕，
+// 也就是總覽、開啟資料夾、回首頁與退出，初始的 hidden 照 index.html。wf 那一份只有兩個空按鈕。
+// 第一段切片延伸到 `var cancelOperationBtn = `，「開啟資料夾」也照正式程式綁定。另外掛出 render，
 // 並補上 window.CSS.escape 與 document.body，讓整個 render() 可以在 vm 執行。
-// 根節點是 data-jet-root，中欄是裡面的 <section data-bind="content">；f.draw() 也畫進這個中欄，不會清掉頁首與案件清單。
+// 根節點是 data-jet-root，中欄是裡面的 <section data-bind="content">。f.draw() 也畫進這個中欄，不會清掉頁首與案件清單。
 function remapAppFixture(options = {}) {
   const f = usageJourneyFixture('export', { ...options, rootAttributes: { 'data-jet-root': '' } });
   f.window.addEventListener = () => {}; f.window.JetApi.isReady = () => true;
@@ -466,8 +466,8 @@ function remapAppFixture(options = {}) {
   vm.runInContext('var Ui = window.JetUi;\n' + slice('    var exitBtn = ', '    var cancelOperationBtn = '), f.context);
   const started = []; f.window.JetApi.onRequestStarted = fn => started.push(fn);
   vm.runInContext('var global = window, Store = window.JetStore, busyActiveAction = null;\n' +
-    slice('  var CANCELLABLE_ACTIONS = {', '  // 增量渲染狀態') +
-    slice("    if (global.JetApi && typeof global.JetApi.onRequestStarted === 'function') {", '    // 長作業進度只更新') +
+    slice('  var CANCELLABLE_ACTIONS = {', '  var lastNavKey = null;') +
+    slice("    if (global.JetApi && typeof global.JetApi.onRequestStarted === 'function') {", "    if (global.JetApi && typeof global.JetApi.on === 'function') {") +
     slice("    var cancelOperationBtn = document.querySelector('[data-action=\"cancel-operation\"]');", "    document.querySelectorAll('[data-action=\"messages-toggle\"]')"), f.context);
   return { ...f, app: f.window.exposedApp, started(action, requestId) { started.forEach(fn => fn({ action, requestId })); } };
 }
@@ -475,7 +475,7 @@ function remapAppFixture(options = {}) {
 // 使用者用鍵盤開關流程總覽：用正式 index.html 的總覽標記與 app.js 正式的開啟按鈕程式。
 // f.key 照瀏覽器的順序送鍵：先跑 document 捕獲階段的監聽，再從目標往上冒泡。
 // 假 DOM 的 focus() 不分元素能否取得焦點，所以這裡不核對實機焦點。
-// 比對兩個假 DOM 節點一律用 assert.ok(a === b)：assert.equal 失敗時會序列化整棵循環的假 DOM，記憶體用盡而看似卡住。
+// 比對兩個假 DOM 節點一律用 assert.ok(a === b)，因為 assert.equal 失敗時會序列化整棵循環的假 DOM，導致記憶體用盡，看起來像卡住。
 // 本模組補：overviewDialogFixture({ charts: true }) 在載入 overview-bi.js 之前裝上假的 ECharts 與 ResizeObserver（f.charts），
 // setTimeout 收進 f.timers，window 的監聽記在 f.windowListeners，f.resizeWindow() 送出 resize。
 function overviewDialogFixture({ charts = false } = {}) {
@@ -623,7 +623,7 @@ function validationResultData(resultId = 'v8') {
   return data;
 }
 
-// 正式後端的檔案大小欄位叫 bytes，畫面也只讀 bytes；這裡的合成報告不帶檔案大小。
+// 正式後端的檔案大小欄位叫 bytes，畫面也只讀 bytes。這裡的合成報告不帶檔案大小。
 function validationReportList(resultId = 'v8', stamp = '') {
   return ['validationReport', 'infReport'].map(kind => ({ reportId: 'b8-' + kind + stamp, kind, fileName: kind + '.xlsx', fileState: 'present', stale: false,
     generatedUtc: '2026-01-01T00:00:00Z', sourceRef: { validationResultId: resultId } }));
@@ -632,7 +632,7 @@ function validationReportList(resultId = 'v8', stamp = '') {
 function remapPaper(id, stale = false) { return { reportId: id, kind: 'workingPaper', fileName: id + '.xlsx', fileState: 'asPublished', stale,
   generatedUtc: '2026-01-01T00:00:00Z', sourceRef: { validationResultId: 'v1', scenarioRevision: 'r1', scenarioPositions: [1, 2, 3] } }; }
 
-// 第四步和舊版 JET 一樣，沒有編製分錄較少的人員與使用較少的科目；正式後端不回傳 rarePreparer、rareAccount 與 rareAccountCount，假回應也不帶。
+// 第四步和舊版 JET 一樣，沒有編製分錄較少的人員與使用較少的科目。正式後端不回傳 rarePreparer、rareAccount 與 rareAccountCount，假回應也不帶。
 function remapPrescreen(resultId) {
   return { resultRef: { resultId }, preparerSummary: { preparers: [], totalPreparerCount: 0 }, rareAccounts: { distinctAccountCount: 0, accounts: [] },
     prepPeriodApproval: { count: 0 }, suspiciousKeywords: { count: 0 }, unexpectedAccountPair: { count: 0 }, trailingZeros: { count: 0, zerosThreshold: 6 },
@@ -803,7 +803,7 @@ function mappingFixture() {
 const profile = value => ({ blankCount: 0, distinctCount: 1, values: [{ value, count: 2 }], truncated: false });
 
 // 切出 index.html 的一段正式標記並拿掉 HTML 註解（假 DOM 不認得註解，會把註解文字當成畫面文字）。
-// end 不包含在結果裡；需要結尾標籤時由呼叫端自己補。
+// 結果不包含 end，需要結尾標籤時由呼叫端自己補。
 function indexMarkup(start, end) {
   return sliceBetween(readWwwroot('index.html'), start, end).replace(/<!--[\s\S]*?-->/g, '');
 }
@@ -816,7 +816,7 @@ function recordingJetApi(requests, extra = {}) {
 // 右側資料預覽：切出 index.html 的 aside.data-preview，載入 state、ui-core、data-preview，
 // 呼叫正式的 Ui.initDataPreview。假 DOM 會冒泡、document 的監聽有作用（點面板外關閉「其他資料」選單）。
 // compact：一開始視窗是否在 1360px 以下，f.media.lists[0].change(true/false) 模擬跨過斷點。
-// queryDataPreview 等請求記在 f.requests，由測試 resolve 或 reject；setTimeout 收進 f.timers。
+// queryDataPreview 等請求記在 f.requests，由測試 resolve 或 reject。setTimeout 收進 f.timers。
 function dataPreviewFixture({ compact = false } = {}) {
   const dom = treeDom({ bubbles: true }), requests = [], timers = timerQueue(), media = fakeMatchMedia(compact);
   const window = { setTimeout: timers.setTimeout, clearTimeout: timers.clearTimeout, matchMedia: media.matchMedia,
@@ -839,10 +839,10 @@ function dataPreviewFixture({ compact = false } = {}) {
     aside: () => $('[data-bind="data-preview"]'), body: () => $('[data-bind="data-preview-body"]') };
 }
 
-// 第三步經過 app.js 的 renderContent 重繪：建立在 usageJourneyFixture('mapping') 上，
-// 載入整個 app.js 並用 exposeAt 掛出 render 與 renderContent，訂閱 Store 後每次通知都呼叫正式的 renderContent
-// （它自己依 contentVersion 決定要不要重建）。setTimeout 收進 f.timers、事件會冒泡、元素有 attributes。
-// 步驟內容畫在 .stepflow-item--current .stepflow-item__body 裡；f.renderCount() 是呼叫 renderContent 的次數，
+// 第三步經過 app.js 的 renderContent 重繪的夾具，建立在 usageJourneyFixture('mapping') 上。
+// 它載入整個 app.js 並用 exposeAt 掛出 render 與 renderContent，訂閱 Store 後每次通知都呼叫正式的 renderContent
+// （它自己依 contentVersion 決定要不要重建）。setTimeout 收進 f.timers，事件會冒泡，元素有 attributes。
+// 步驟內容畫在 .stepflow-item--current .stepflow-item__body 裡。f.renderCount() 是呼叫 renderContent 的次數，
 // f.contentVersion() 讀目前的 contentVersion。options 原樣交給 usageJourneyFixture。
 function mappingRenderFixture(options = {}) {
   const f = usageJourneyFixture('mapping', { bubbles: true, queueTimers: true, ...options });
@@ -865,7 +865,7 @@ function mappingRenderFixture(options = {}) {
 // 訊息面板的「複製紀錄」：切出 index.html 的訊息面板標記，載入 app.js 並用 exposeAt 掛出
 // copyRecentMessages 等函式，bindCopy() 在 app.js 內部執行正式的按鈕綁定，之後點按鈕就走正式流程。
 // clipboard: 'accept' 時剪貼簿收下文字（f.clipboardWrites），'reject' 時拒絕，正式程式改走 execCommand('copy')（f.copyCommands
-// 記下當時焦點元素的值）。logRecent 等請求記在 f.requests；setTimeout 收進 f.timers（按鈕文字 2.2 秒後還原）。
+// 記下當時焦點元素的值）。logRecent 等請求記在 f.requests，setTimeout 收進 f.timers（按鈕文字 2.2 秒後還原）。
 function messagePanelFixture({ clipboard = 'accept' } = {}) {
   const f = usageJourneyFixture('export', { queueTimers: true });
   f.window.addEventListener = () => {};
@@ -894,22 +894,22 @@ function messagePanelFixture({ clipboard = 'accept' } = {}) {
 
 // ---- 情境檔共用的通用能力 ----
 
-// 等 Promise 與 setImmediate 排隊的工作跑完：預設 6 輪。
+// 等 Promise 與 setImmediate 排隊的工作跑完，預設跑 6 輪。
 // frontend-journey-step4 有自己的 flush，預設 4 輪。
 async function flush(times = 6) { for (let i = 0; i < times; i++) await settle(); }
 
 // 送出的 payload 不帶 `__` 開頭的鍵（前端內部用的暫存欄位不能送到後端）。
 const noDunderKeys = payload => !JSON.stringify(payload).includes('"__');
 
-// 整個 JET 畫面：
-// 整個 index.html 的 body 標記與它列出的全部前端腳本（不含 ECharts 函式庫），正式的 jet-api.js 經假的 chrome.webview 收發，
-// app.js 照瀏覽器在 DOMContentLoaded 執行正式的 init()。所以案件清單第一次讀取與 jet-api.js 的請求都看得到，
+// 整個 JET 畫面的夾具。
+// 載入 index.html 的整個 body 標記與它列出的全部前端腳本（不含 ECharts 函式庫），正式的 jet-api.js 經假的 chrome.webview 收發，
+// app.js 也照瀏覽器在 DOMContentLoaded 執行正式的 init()。所以案件清單第一次讀取與 jet-api.js 的請求都看得到，
 // 忙碌畫面的作業名稱也由 jet-api.js 真的送出請求時的 onRequestStarted 事件帶入。
-// remapAppFixture 把 app.js 切成幾段載入、不跑 init()，看不到這些，所以這裡用整個畫面。
+// remapAppFixture 把 app.js 切成幾段載入，不執行 init()，看不到這些，所以這裡載入整個畫面。
 // 送出的請求記在 f.posted（{ requestId, action, payload }），由測試用 f.reply 或 f.fail 回應，
-// 回應走 jet-api.js 正式的 receive。autoReply 列出的 action 由夾具自動回成功（預設只有寫入訊息紀錄的 log.append）。
+// 回應走 jet-api.js 正式的 receive。autoReply 列出的 action 由夾具自動回成功，預設只有寫入訊息紀錄的 log.append。
 // 送出的資料、f.reply 與 autoReply 的回應都經過 action-contract.cjs 核對，要和正式後端的資料形狀一致。
-// 計時器：setTimeout 收進 f.timers；setInterval 記在 f.intervals；performance.now 是 f.clock，advance(ms) 才會前進。
+// setTimeout 收進 f.timers，setInterval 記在 f.intervals，performance.now 由 f.clock 提供，呼叫 advance(ms) 才會前進。
 function fullAppFixture({ autoReply = { 'log.append': {} } } = {}) {
   const dom = treeDom({ bubbles: true, serialization: 'browser', rootAttributes: { 'data-test-body': '' } });
   const timers = timerQueue(), clock = fakeClock(), intervals = [], posted = [], hostListeners = [], windowListeners = [];
@@ -922,7 +922,7 @@ function fullAppFixture({ autoReply = { 'log.append': {} } } = {}) {
     performance: clock.performance,
     addEventListener(type, fn) { windowListeners.push({ type, fn }); }, removeEventListener() {},
     CSS: { escape: cssEscape },
-    // vm 沒有版面：計算後樣式一律是一般定位、沒有格線。
+    // vm 裡沒有版面配置，所以計算後樣式一律是一般定位、沒有格線。
     getComputedStyle: () => ({ gridTemplateColumns: 'none', position: 'static', display: 'block', getPropertyValue: () => '' }),
     crypto: { randomUUID: () => 'request-' + (++nextRequest) },
     chrome: { webview: {
@@ -943,7 +943,7 @@ function fullAppFixture({ autoReply = { 'log.append': {} } } = {}) {
   dom.document.body = dom.content;
   const html = readWwwroot('index.html');
   dom.content.innerHTML = html.slice(html.indexOf('<body>') + 6, html.indexOf('<noscript>')).replace(/<!--[\s\S]*?-->/g, '');
-  // 假 DOM 沒有版面：標題列高度與訊息欄底線這兩個純呈現的量測，給固定的零大小。
+  // 假 DOM 沒有版面配置，標題列高度與訊息欄底線這兩個只影響呈現的量測，一律給固定的零大小。
   const box = () => ({ top: 0, bottom: 0, left: 0, right: 0, width: 0, height: 0 });
   for (const node of dom.content.querySelectorAll('.app-shell, .app-header, .case-summary, .toc-col, .messages')) {
     node.getBoundingClientRect = box;
@@ -992,7 +992,7 @@ function fullAppFixture({ autoReply = { 'log.append': {} } } = {}) {
     liveIntervals: () => intervals.filter(entry => !entry.cleared) };
 }
 
-// 開啟 JET：連線檢查、目前使用者與本機案件清單都回來，畫面停在案件清單。
+// 開啟 JET 後，連線檢查、目前使用者與本機案件清單都已回應，畫面停在案件清單。
 async function bootFullApp(projects = [], options) {
   const f = fullAppFixture(options);
   f.reply('system.ping', { devToolsEnabled: false }); await flush();

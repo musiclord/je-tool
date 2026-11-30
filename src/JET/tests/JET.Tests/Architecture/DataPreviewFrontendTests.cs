@@ -4,7 +4,7 @@ using Xunit;
 
 namespace JET.Tests.Architecture;
 
-/// <summary>常駐資料預覽的直接頁籤與步驟換位入口鏡射使用者可見契約。</summary>
+/// <summary>常駐資料預覽的直接頁籤與「其他資料」選單，要逐字照 Domain 定義的資料名稱顯示。</summary>
 public sealed class DataPreviewFrontendTests
 {
     [Fact]

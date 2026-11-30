@@ -838,7 +838,7 @@ internal sealed class SmeCaseGenerator
                     .Post();
             }
 
-            // 報紙雜誌每月一筆，全年 12 筆，剛好不屬於「使用較少的科目」（11 筆以下）。
+            // 報紙雜誌每月一筆，全年 12 筆，剛好不屬於「較少使用的科目」（11 筆以下）。
             var magazines = _random.Amount(900m, 1_600m);
             V(SmeSources.Cashier, day, SmePeople.Cashier, SmeDepartments.Admin, maxLag: 1)
                 .Dr("6222", magazines, $"{month}月報紙雜誌")
@@ -846,7 +846,7 @@ internal sealed class SmeCaseGenerator
                 .Post();
         });
 
-        // 教育訓練 1 到 11 月各一次（11 筆，剛好在「使用較少的科目」的 11 筆上限內）。
+        // 教育訓練 1 到 11 月各一次（11 筆，剛好在「較少使用的科目」的 11 筆上限內）。
         if (month <= 11)
         {
             AtWorkday(new DateOnly(year, month, 16), day =>
@@ -1182,7 +1182,7 @@ internal sealed class SmeCaseGenerator
                 .Dr(Bank, 21_250m, "定期存款利息").Cr("7111", 21_250m, "定期存款利息").Post();
         });
 
-        // 固定資產：預付設備款、到貨重分類、付款；廠房整修的在建工程與完工轉列；車輛處分。
+        // 固定資產的交易有預付設備款、到貨重分類與付款，廠房整修的在建工程與完工轉列，以及車輛處分。
         At(D(2, 20), day => V(SmeSources.Payments, day, SmePeople.PayablesClerk, SmeDepartments.Production)
             .Dr("1495", 1_000_000m, "預付設備款-射出成型機").Cr(Bank, 1_000_000m, "預付設備款-射出成型機").Post());
         At(D(4, 16), day => V(SmeSources.Journal, day, SmePeople.ChiefAccountant, SmeDepartments.Production)
@@ -1243,7 +1243,7 @@ internal sealed class SmeCaseGenerator
         At(day, posting => V(SmeSources.Journal, posting, SmePeople.ChiefAccountant, SmeDepartments.Finance)
             .Dr(asset, amount, text).Cr(expense, amount, text).Post());
 
-    /// <summary>總經理不在授權名單，全年五張傳票共 11 筆分錄（剛好落在較少使用人員上限），其中三張自己核准。</summary>
+    /// <summary>總經理不在授權名單，全年五張傳票共 11 筆分錄（剛好在「編製分錄較少的人員」的 11 筆上限內），其中三張自己核准。</summary>
     private void GeneralManagerEntries()
     {
         var gm = SmePeople.GeneralManager;
@@ -1352,7 +1352,7 @@ internal sealed class SmeCaseGenerator
         At(D(12, 1), day => Explicit(SmeSources.Journal, day, D(12, 2), SmePeople.ChiefAccountant, SmePeople.FinanceManager, SmeDepartments.Sales)
             .Dr("2213", 96_000m, "REV-2511 展會佣金暫估").Cr("6116", 96_000m, "REV-2511 展會佣金暫估").Post());
 
-        // 九月捐贈一次（連同總經理那筆，全年只有兩筆，屬於使用較少的科目）。
+        // 九月捐贈一次（連同總經理那筆，全年只有兩筆，屬於「較少使用的科目」）。
         At(D(9, 12), day => V(SmeSources.Journal, day, SmePeople.ExpenseClerk, SmeDepartments.Admin)
             .Dr("6212", 30_000m, "捐贈-清寒學生獎學金").Cr(Bank, 30_000m, "捐贈-清寒學生獎學金").Post());
     }

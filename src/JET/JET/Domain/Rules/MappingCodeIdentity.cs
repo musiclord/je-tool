@@ -2,7 +2,7 @@ using System.Text;
 
 namespace JET.Domain;
 
-/// <summary>配對代碼的跨請求識別鍵；使用 Trim 與目前 .NET OrdinalIgnoreCase，不使用可能碰撞的雜湊。</summary>
+/// <summary>配對代碼在不同請求之間的識別鍵。先 Trim 再換成大寫，大小寫的對應以目前 .NET 的 OrdinalIgnoreCase 為準。這裡不用雜湊，因為雜湊值可能碰撞。</summary>
 internal static class MappingCodeIdentity
 {
     internal static string? Key(string? raw)
@@ -12,7 +12,8 @@ internal static class MappingCodeIdentity
         var upper = value.ToUpperInvariant();
         if (StringComparer.OrdinalIgnoreCase.Equals(value, upper)) return upper;
 
-        // 文化大小寫相通不代表 OrdinalIgnoreCase 等價；非等價字元原樣保留，非 BMP 字元以完整 Rune 處理。
+        // 轉成大寫的字元不一定和原字元 OrdinalIgnoreCase 相等，所以逐字比對：相等才換成大寫，不相等就保留原字元。
+        // BMP 以外的字元以完整的 Rune 處理。
         var builder = new StringBuilder(value.Length);
         for (var index = 0; index < value.Length;)
         {

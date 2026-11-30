@@ -1,6 +1,6 @@
 namespace JET.Domain;
 
-/// <summary>科目配對範本是工作檔，不走報告生命週期；正式寫出時仍帶工作簿中繼資料。</summary>
+/// <summary>科目配對範本是工作檔，不經過報告的生命週期，但正式寫出時仍會帶上工作簿中繼資料。</summary>
 internal interface IFormalAccountMappingTemplateWriter : IAccountMappingTemplateWriter
 {
     Task WriteFormalAsync(

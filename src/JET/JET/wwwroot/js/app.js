@@ -1,8 +1,8 @@
 /*
   前端殼層與啟動入口（bootstrap boundary）。
-  持有：主渲染迴圈、案件清單畫面、步驟導航、訊息區、啟動流程。
-  共用核心在 js/ui-core.js（JetUi）；各步驟渲染器在 js/steps/*.js 自行註冊；
-  本檔不放任何業務規則，業務規則以後端為準。
+  這個檔案負責主要的繪製迴圈、案件清單畫面、步驟導覽、訊息區與啟動流程。
+  共用核心在 js/ui-core.js（JetUi），各步驟的繪製程式在 js/steps/*.js 自行註冊。
+  這裡不放任何業務規則，業務規則以後端為準。
 */
 (function (global) {
   'use strict';
@@ -10,8 +10,8 @@
   var Store = global.JetStore;
   var Ui = global.JetUi;
 
-  // 取消鈕只追蹤會實際形成長作業的 request；背景 log／query 即使在 busy
-  // 期間送出，也不能覆寫目前長作業的 requestId。
+  // 取消鈕只追蹤會形成長時間作業的 request。背景的 log 與 query 即使在 busy
+  // 期間送出，也不能覆寫目前長時間作業的 requestId。
   var CANCELLABLE_ACTIONS = {
     'project.load': true,
     'import.inspectFile': true,
@@ -41,32 +41,32 @@
     'export.workingPaperStream': true
   };
 
-  // 增量渲染狀態
+  // 只重繪有變動的部分時，用來比對前後畫面的狀態
   var lastNavKey = null;
   var lastContentKey = null;
   var contentComposition = null;
-  var lastStepScrollKey = null; // 上次已捲頂的 (view, step)；步驟／視圖切換時把中欄捲回頂部
+  var lastStepScrollKey = null; // 上次已捲回頂部的 (view, step)。切換步驟或畫面時，把中欄捲回頂部
   var stepFoldingAway = [];     // 換步驟時正在收回各自那一列的舊內容（見 renderContent）
   var lastPickerKey = null;
-  var pickerShownBefore = false; // 上一次畫面是不是案件清單；從流程畫面切回來時不播加入與移除的動態
+  var pickerShownBefore = false; // 上一次畫面是不是案件清單。從流程畫面切回來時，不播加入與移除的動態
   var lastMessageId = 0;
   var messagesEmptyShown = false;
-  // 開機 bridge 探測是否已有結論（systemPing 成敗任一終態、或無 host 時即 true）。
-  // 讓身分徽章區分「偵測中」（尚未結論）與「應用程式連線失敗」（已結論且未就緒）；純渲染旗標、不進 state、不進後端 payload。
+  // 啟動時的 bridge 探測是否已有結果。systemPing 成功或失敗，或根本沒有 host 時，就會設為 true。
+  // 身分徽章用它區分「偵測中」（還沒有結果）與「應用程式連線失敗」（有結果但沒有就緒）。這個旗標只用於畫面呈現，不放進 state，也不送進後端 payload。
   var bridgeProbeSettled = false;
 
-  // 各步驟共用的最小焦點 seam：app 殼層持有移動焦點與 dialog Tab 圈限，
-  // 步驟模組只透過 JetFocus 使用「安全移動／延後移動」，不把此純 UI 行為擴張到 wire。
-  // options.preventScroll：畫面正由動態平順捲到這個元素時（例如加入的條件），移焦點不要再瞬間捲一次。
+  // 各步驟共用的焦點工具：app 殼層負責移動焦點，以及把 Tab 限制在對話框裡。
+  // 步驟模組只透過 JetFocus 安全移動或延後移動焦點，這些純畫面行為不會進到前端與後端之間的通道。
+  // options.preventScroll：畫面正由動態平順捲到這個元素時（例如加入的條件），移動焦點時不要再瞬間捲一次。
   function focusElement(element, options) {
     if (!element || typeof element.focus !== 'function' || !element.isConnected) { return false; }
     if (options && options.preventScroll) { element.focus({ preventScroll: true }); } else { element.focus(); }
     return document.activeElement === element;
   }
 
-  // 延後的移動排在下一輪，電腦忙的時候會晚到。排定之後使用者自己點了或用鍵盤移到別的控制項時，焦點留在使用者選的地方，
-  // 延後的移動整個不做：例如剛打開建立案件表單就點進查核起始日，步驟標題的焦點晚到，接著輸入的日期就會落到標題上。
-  // 只按在沒有控制項的地方（焦點仍在整個頁面上），或焦點還在排定時的元素上，照樣移過去。
+  // 延後的移動排在下一輪執行，電腦忙的時候會晚到。如果排定之後使用者自己點了或用鍵盤移到別的控制項，焦點就留在使用者選的地方，
+  // 延後的移動整個取消。例如剛打開建立案件表單就點進查核起始日時，如果步驟標題的焦點晚到，接著輸入的日期就會落到標題上。
+  // 如果只是按在沒有控制項的地方（焦點仍在整個頁面上），或焦點還在排定時的元素上，就照樣移過去。
   var userInputCount = 0;
   var watchingUserInput = false;
 
@@ -94,8 +94,8 @@
     }, 0);
   }
 
-  // 按下的控制項跟著重繪不見或變成不能按時，焦點交給接替它的控制項，焦點才不會掉到整個頁面：
-  // 依序找畫面上第一個能拿焦點的，都沒有就不動。收起中的舊元素是重繪前的複本，不算。
+  // 按下的控制項因為重繪而不見或變成不能按時，把焦點交給接替它的控制項，焦點才不會掉到整個頁面上。
+  // 做法是依序找畫面上第一個能拿到焦點的元素，都找不到就維持原狀。正在收起的舊元素是重繪前的複本，所以不列入。
   function deferFocusFirst(selectors) {
     deferFocus(function () { return firstFocusable(document, selectors); });
   }
@@ -144,10 +144,10 @@
     return false;
   }
 
-  // 對話框堆疊讓一次 Escape 只關最上層，不會把同時開著的兩層一起關掉：刪除案件對話框、「尚未儲存」對話框與流程總覽
-  // 開啟時登記元素與關閉函式，關閉時移除；整個頁面只有這一個捕獲階段的鍵盤監聽，Escape 與 Tab 只交給最上層。
-  // 原生 <dialog> 開著時不處理，鍵盤交給用 showModal 開的對話框；目前畫面沒有原生對話框，這段是防衛用。登記的元素已經不在畫面上（例如清單重繪把對話框一起換掉）時這筆不算；
-  // entry.active 回 false 時也不處理，總覽用它在作業進行中把鍵盤留給作業遮罩的「取消作業」。
+  // 對話框堆疊讓按一次 Escape 只關最上層，不會把同時開著的兩層一起關掉。刪除案件對話框、「尚未儲存」對話框與流程總覽
+  // 開啟時登記元素與關閉函式，關閉時移除。整個頁面只有這一個捕獲階段的鍵盤監聽，Escape 與 Tab 只交給最上層處理。
+  // 原生 <dialog> 開著時這裡不處理，鍵盤交給用 showModal 開的對話框。目前畫面沒有原生對話框，這段只是預防。登記的元素已經不在畫面上時（例如清單重繪把對話框一起換掉），這筆登記會被移除。
+  // entry.active 回傳 false 時也不處理，流程總覽用它在作業進行中把鍵盤留給作業遮罩的「取消作業」。
   var dialogStack = [];
   var dialogStackListening = false;
 
@@ -201,8 +201,8 @@
   };
   global.JetFocus = Focus;
 
-  // 作業進行中的整介面阻斷：可見遮罩延遲顯示的計時器，與上一輪 busy 狀態
-  //（只在「轉為 busy」時起一次計時器，避免多輪 render 疊加多個計時器）。
+  // 作業進行中擋住整個介面時用的狀態：延遲顯示遮罩的計時器，以及上一次 render 時的 busy 狀態。
+  // 只有剛轉為 busy 時才啟動一次計時器，避免多次 render 疊出多個計時器。
   var busyOverlayTimer = null;
   var busyElapsedTimer = null;
   var busyStartedAt = null;
@@ -247,13 +247,13 @@
     busyStartedAt = null;
   }
 
-  /* ---- 主渲染 ---------------------------------------------------------- */
+  /* ---- 主要繪製 -------------------------------------------------------- */
 
-  // 作業進行中的整介面阻斷 chrome（多一層防護；真正拒絕重複作業的是後端）：
-  //  busy=true → 立即對 <main> 設 inert（一次擋住頂列／目錄／內容／右欄預覽／總覽 modal／dev 面板的
-  //    滑鼠、鍵盤與焦點）並設 aria-busy；可見遮罩層延遲約 200ms 才顯示（<200ms 快查詢不閃遮罩）。
-  //  busy=false → 清計時器、隱藏遮罩、移除 inert 與 aria-busy。
-  //  每輪 render 皆冪等重設 inert/attr/label；只在「轉為 busy」時起計時器（busyWasBusy 追蹤），避免疊加。
+  // 作業進行中擋住整個介面的畫面處理（busy chrome）。這只是多一層防護，真正拒絕重複作業的是後端。
+  //  busy 為 true 時，立即對 <main> 設 inert，一次擋住頂列、目錄、內容、右欄預覽、流程總覽 modal 與 dev 面板的
+  //    滑鼠、鍵盤與焦點，並設定 aria-busy。看得到的遮罩延遲約 200ms 才顯示，不到 200ms 的快速查詢就不會閃一下遮罩。
+  //  busy 為 false 時，清掉計時器、隱藏遮罩，並移除 inert 與 aria-busy。
+  //  每次 render 都重設 inert、屬性與標籤文字，重複執行的結果相同。只在剛轉為 busy 時啟動計時器（由 busyWasBusy 追蹤），避免計時器疊加。
   function applyBusyChrome(state) {
     var mainEl = document.querySelector('[data-jet-root]');
     var overlayEl = document.querySelector('[data-bind=busy-overlay]');
@@ -266,7 +266,7 @@
     if (state.busy) {
       if (!busyWasBusy) {
         startBusyElapsedClock();
-        // inert 會讓焦點掉到整個頁面；先記下來，作業結束時放回去。
+        // inert 會讓焦點掉到整個頁面上，所以先記下來，作業結束時放回去。
         busyFocusMemory = { focus: captureContentFocus(mainEl), selection: captureContentTextSelection(mainEl) };
       }
       mainEl.inert = true;
@@ -320,9 +320,9 @@
     busyWasBusy = state.busy;
   }
 
-  // 作業進行中 <main> 是 inert，焦點會掉到整個頁面，按 Tab 就從頭開始。
-  // 作業結束時把焦點放回開始前的控制項；重繪換掉了它，就用和中欄重繪同一套認法找回來。
-  // 找不到就不動，交給操作自己用 JetFocus.defer 指定的接替者；焦點已經在別處（例如作業開了對話框）也不動。
+  // 作業進行中 <main> 是 inert，焦點會掉到整個頁面上，按 Tab 就會從頭開始。
+  // 作業結束時把焦點放回開始前的控制項。如果重繪換掉了那個控制項，就用和中欄重繪相同的比對方式找回來。
+  // 找不到時維持原狀，交給操作本身用 JetFocus.defer 指定的接替者。焦點已經在別處時（例如作業開了對話框）也維持原狀。
   var busyFocusMemory = null;
 
   function restoreBusyFocus(mainEl, overlayEl) {
@@ -352,18 +352,18 @@
     var devPanel = Ui.$('dev-panel');
     var devLogPanel = Ui.$('dev-log-panel');
     var backPicker = Ui.$('back-picker');
-    // 「流程總覽」鈕以 data-action 選取（無 data-bind）；比照 back-picker 的 hidden 切換模式。
+    // 「流程總覽」鈕沒有 data-bind，所以用 data-action 選取。顯示與隱藏的切換方式和 back-picker 相同。
     var overviewBtn = document.querySelector('[data-action="overview-open"]');
     var openProjectFolder = document.querySelector('[data-action="open-project-folder"]');
 
     if (state.view === 'picker') {
-      // picker 不是文件流；清掉上一次 workflow 定位，讓回開同一步也會重新捲頂、對焦與宣告。
+      // 案件清單不在流程裡。清掉上一次在流程中的位置，這樣重新開回同一步時，也會重新捲回頂部、移動焦點並宣告目前步驟。
       lastStepScrollKey = null;
       var stepAnnouncer = Ui.$('step-announcer');
       if (stepAnnouncer) { stepAnnouncer.textContent = ''; }
       if (picker) { picker.hidden = false; }
       if (body) { body.hidden = true; }
-      // 右欄資料預覽在 app-body 內，隨 body.hidden 一併隱藏，不需單獨切換。
+      // 右欄資料預覽在 app-body 裡面，會跟著 body.hidden 一起隱藏，所以不用另外切換。
       if (devPanel) { devPanel.hidden = true; }
       if (devLogPanel) { devLogPanel.hidden = true; }
       if (backPicker) { backPicker.hidden = true; }
@@ -379,9 +379,9 @@
     if (picker) { picker.hidden = true; }
     pickerShownBefore = false;
     if (body) { body.hidden = false; }
-    // 右欄常駐；收合為純 UI 狀態，切 class 不影響資料載入節制。
+    // 右欄一直存在。收合只是畫面狀態，這裡切換 class 不影響資料預覽何時載入資料。
     if (dataPreview) { dataPreview.classList.toggle('data-preview--collapsed', !!state.dataPreviewCollapsed); }
-    // 開發面板只在 Debug 組建顯示（system.ping.devToolsEnabled；Release 連 action 都未註冊）
+    // 開發面板只在 Debug 組建顯示，依據是 system.ping 回傳的 devToolsEnabled。Release 組建連對應的 action 都沒有註冊。
     if (devPanel) { devPanel.hidden = !state.devToolsEnabled; }
     if (devLogPanel) { devLogPanel.hidden = !state.devToolsEnabled; }
     if (backPicker) { backPicker.hidden = false; }
@@ -402,9 +402,12 @@
     Ui.setText('case-period', state.view === 'picker' ? '—' : (auditPeriodText(state) || '—'));
   }
 
-  // 右上角身分徽章。狀態序：
-  // 尚未結論＝「偵測中」；bridge 就緒但無 whoAmI＝「已連線」；有身分時顯示「目前帳號：{短名}」。
-  // 探測已結論但未就緒＝「應用程式連線失敗」（和訊息面板同一個說法；畫面不露出系統用詞）。title 帶完整 principal。
+  // 右上角的身分徽章，依下列順序決定顯示的文字：
+  // - 已取得身分時顯示「目前帳號：{短名}」。
+  // - bridge 已就緒、但沒有取得 whoAmI 回傳的身分時顯示「已連線」。
+  // - 探測已有結果但沒有就緒時顯示「應用程式連線失敗」，和訊息面板用同一個說法，畫面上不出現系統用詞。
+  // - 探測還沒有結果時顯示「偵測中」。
+  // 有身分時，title 放完整的 principal。
   function renderIdentityBadge(state) {
     var badge = Ui.$('user-identity');
     if (!badge) { return; }
@@ -431,14 +434,14 @@
     badge.title = title;
   }
 
-  // 身分徽章 title：principal 全稱。
+  // 身分徽章的 title 顯示完整的 principal。
   function identityTitle(user) {
     return '身分：' + user.principal;
   }
 
   /* ---- 案件清單畫面 ----------------------------------------------------- */
 
-  // Phosphor 風 inline SVG（bold/fill，非 thin-line 圖庫、非 emoji）。
+  // Phosphor 風格的 inline SVG，使用 bold 或 fill 樣式，不用細線圖示庫，也不用 emoji。
   var ICON_TRASH =
     '<svg viewBox="0 0 256 256" width="16" height="16" fill="currentColor" aria-hidden="true">' +
     '<path d="M216 48h-40v-8a24 24 0 0 0-24-24h-48a24 24 0 0 0-24 24v8H40a8 8 0 0 0 0 16h8v144a16 16 0 0 0 16 16h128a16 16 0 0 0 16-16V64h8a8 8 0 0 0 0-16ZM96 40a8 8 0 0 1 8-8h48a8 8 0 0 1 8 8v8H96Zm96 168H64V64h128Zm-80-104v64a8 8 0 0 1-16 0v-64a8 8 0 0 1 16 0Zm48 0v64a8 8 0 0 1-16 0v-64a8 8 0 0 1 16 0Z"></path></svg>';
@@ -454,7 +457,7 @@
     return 'project-provider--sqlite';
   }
 
-  // 上次開啟時間（lastOpenedUtc 有值則顯示；否則 fallback 建立時間）。
+  // 顯示上次開啟時間。lastOpenedUtc 沒有值時，改顯示建立時間。
   function pickerWhen(p) {
     var iso = p.lastOpenedUtc || p.createdUtc;
     if (!iso) { return ''; }
@@ -487,7 +490,7 @@
               projectCode +
               '<span class="project-provider ' + providerClass(p.databaseProvider) + '">' +
                 Ui.esc(providerText(p.databaseProvider)) + '</span>' +
-              // 後端的原因已是完整句子，前面不另加前綴。
+              // 後端送來的原因已經是完整句子，所以前面不另加前綴。
               (p.loadError ? '<span class="project-row__load-error" role="status">' +
                 Ui.esc(p.loadError.message || '案件資料無法讀取。請從備份還原案件資料夾，或另建案件重新匯入。') + '</span>' : '') +
               '<span class="project-row__when">' + Ui.esc(pickerWhen(p)) + '</span>' +
@@ -503,23 +506,23 @@
 
   function pickerFeedbackHtml(message, context, level) {
     if (!message) { return ''; }
-    // 操作已成功、只是留下要使用者自己處理的事時，用琥珀色提示，不寫「無法完成操作」（訊息分三級）。
+    // 訊息分成三個等級。操作已經成功、只是留下要使用者自己處理的事時，改用琥珀色提示，不加「無法完成操作」的標題。
     if (level === 'warning') {
       return '<p class="form-notice form-notice--warning picker-feedback--warning" data-motion-key="picker-feedback" role="status">' +
         Ui.esc(message) + '</p>';
     }
-    // 錯誤框只寫發生什麼事與能做什麼，不放按鈕。
+    // 錯誤框只說明發生了什麼事、使用者能怎麼處理，框內不放按鈕。
     return '<div class="picker-feedback" data-motion-key="picker-feedback" role="alert" aria-live="polite">' +
       '<strong class="picker-feedback__title">無法完成操作</strong>' +
       '<span class="picker-feedback__body">' + Ui.esc(message) + '</span>' +
       '</div>';
   }
 
-  // 案件清單看不到訊息面板，所以另放一個「輸出支援日誌」。
-  // 它只給開發人員用，和 DEV 面板一樣只在 Debug 組建出現（system.ping.devToolsEnabled），
-  // 放在卡片外的頁尾。開案後訊息面板的「輸出支援日誌」在 Release 也有。
-  // 不帶 projectId：後端匯出全部去識別紀錄到 logs 資料夾。剛發生開案或刪除失敗時，
-  // 原始診斷日誌的出口也放在頁尾，並帶同一次 correlation。
+  // 案件清單看不到訊息面板，所以另外放一個「輸出支援日誌」。
+  // 它只給開發人員用，和 DEV 面板一樣只在 Debug 組建出現（依 system.ping 回傳的 devToolsEnabled），
+  // 放在卡片外的頁尾。開啟案件後，訊息面板上的「輸出支援日誌」在 Release 組建也有。
+  // 這裡不帶 projectId，後端會把全部去識別化的紀錄匯出到 logs 資料夾。剛發生開案或刪除失敗時，
+  // 頁尾也會出現輸出原始診斷日誌的按鈕，並帶上同一次的 correlation。
   function pickerFooterHtml(state) {
     if (!state.devToolsEnabled) { return ''; }
     var context = state.pickerFeedbackContext;
@@ -550,17 +553,17 @@
     if (key === lastPickerKey) { return; }
     lastPickerKey = key;
 
-    // 後端只列 SQLite 案件；DuckDB 與 SQL Server 的案件不列出。
+    // 後端只列出 SQLite 案件，DuckDB 與 SQL Server 的案件不會出現在清單上。
     var localRows = state.projects.map(function (p) { return projectRowHtml(p); });
     var localBody = localRows.length
       ? localRows.join('')
       : '<p class="picker-section__empty" data-motion-key="local-empty">尚無本地案件。</p>';
 
-    // 加入與移除的動態（JetMotion）：案件清單已經在畫面上時，新增的案件長出來、刪除的收起來；從流程畫面切回來時是整頁換掉，不比對。
+    // 加入與移除的動態（JetMotion）：案件清單已經在畫面上時，新增的案件會長出來，刪除的案件會收起來。從流程畫面切回來時是整頁換掉，所以不比對前後差異。
     var motion = contentMotion(container, pickerShownBefore);
     container.innerHTML =
-      // 每個按鈕放在它作用的內容旁邊，全排在底部會看不出用途：
-      // 「新增案件」放在標題右側；「重新整理案件清單」放在區標題右側。標題下不寫重述標題的說明句。
+      // 每個按鈕放在它作用的內容旁邊，全部排在底部會看不出用途。
+      // 「新增案件」放在標題右側，「重新整理案件清單」放在區塊標題右側。標題下方不放重述標題的說明句。
       '<div class="picker-panel">' +
         '<div class="picker-panel__head">' +
           '<div class="picker-panel__heading">' +
@@ -600,9 +603,9 @@
     pickerShownBefore = true;
   }
 
-  // 待確認刪除的目標（modal 開啟期間）；確認後清空。
+  // 刪除對話框開著期間等待確認的案件。關閉對話框時清空，取消或確認刪除都一樣。
   var pendingDelete = null;
-  // 開著時在共用對話框堆疊的登記；關閉時移除。
+  // 刪除對話框開著時在共用對話框堆疊裡的登記，關閉時移除。
   var deleteDialog = null;
 
   function bindPicker(container) {
@@ -663,7 +666,7 @@
       if (restoreFocus && target) { restoreProjectDeleteFocus(target); }
     }
 
-    // 開案與新增都是原生 button；鍵盤的 Enter 與 Space 交給瀏覽器處理，不另外手寫觸發。
+    // 開啟案件與新增案件都是原生 button，鍵盤的 Enter 與 Space 交給瀏覽器處理，所以這裡只綁 click。
     container.querySelectorAll('[data-action="picker-open"], [data-action="picker-new"]').forEach(function (row) {
       var isNew = row.getAttribute('data-action') === 'picker-new';
       var activate = isNew
@@ -675,7 +678,7 @@
       row.addEventListener('click', activate);
     });
 
-    // 刪除 icon：不冒泡觸發整列開啟，改開確認框。
+    // 按下刪除圖示時停止事件冒泡，不觸發整列的開啟案件，改為打開確認對話框。
     container.querySelectorAll('[data-action="picker-delete"]').forEach(function (btn) {
       btn.addEventListener('click', function (event) {
         event.stopPropagation();
@@ -688,7 +691,7 @@
           modal.querySelector('[data-bind="delete-modal-name"]').textContent = pendingDelete.name;
           modal.hidden = false;
           loadDeletePreview(pendingDelete);
-          // Escape 關閉並把焦點放回刪除鈕，Tab 只在對話框裡循環；總覽同時開著時鍵盤只交給最上層，一次 Escape 不會連關兩層。
+          // 按 Escape 會關閉對話框並把焦點放回刪除鈕，Tab 只在對話框裡循環。流程總覽同時開著時，鍵盤只交給最上層，按一次 Escape 不會連關兩層。
           deleteDialog = Focus.openDialog({ element: modal.querySelector('.modal__card'), close: function () { closeModal(true); } });
           Focus.move(modal.querySelector('button[data-action="modal-cancel"]'));
         }
@@ -697,7 +700,7 @@
 
     container.querySelector('[data-action="picker-refresh-local"]').addEventListener('click', Ui.loadProjects);
 
-    // 一般工具：不帶 projectId，後端匯出全部去識別紀錄；結果寫在按鈕旁，案件清單上原本的提示不動。
+    // 這是一般工具，不帶 projectId，後端會匯出全部去識別化的紀錄。結果寫在按鈕旁，案件清單上原本的提示保持不變。
     var exportSupport = container.querySelector('[data-action="picker-support-export"]');
     if (exportSupport) {
       exportSupport.addEventListener('click', function () {
@@ -706,7 +709,7 @@
             Store.setPickerSupportLogPath(data.filePath);
           });
         }, {
-          // 失敗時原因寫在案件清單的錯誤框；保留原本的開案失敗資訊，DEV 按鈕仍在。
+          // 失敗時把原因寫在案件清單的錯誤框，並保留原本的開案失敗資訊，所以 DEV 按鈕仍會出現。
           inlineError: true,
           onError: function (message, error) {
             if (Ui.isCancelledOrInProgress(error)) { return; }
@@ -716,7 +719,7 @@
       });
     }
 
-    // Debug 組建：把含 SQL 與參數的原始診斷日誌連同這次失敗的 correlation 寫到同一個案件目錄。
+    // 這個按鈕只在 Debug 組建出現。它把含 SQL 與參數的原始診斷日誌，連同這次失敗的 correlation，寫到失敗的那個案件資料夾。
     var exportDevLog = container.querySelector('[data-action="picker-dev-log-export"]');
     if (exportDevLog) {
       exportDevLog.addEventListener('click', function () {
@@ -731,7 +734,7 @@
             correlationId: context.correlationId || null
           }).then(function (data) {
             var note = data.source === 'ringBuffer' ? '（sink 檔不可讀，內容為 ring buffer 快照）' : '';
-            // 匯出成功只多記檔案位置；清單上方的句子與它的等級（錯誤或琥珀色提示）照按下時的樣子寫回去。
+            // 匯出成功時只多記下檔案位置，清單上方的句子與它的等級（錯誤或琥珀色提示）照按下按鈕時的樣子寫回去。
             Store.setPickerFeedback(
               originalMessage,
               Object.assign({}, context, { devExportedPath: data.filePath + note }),
@@ -758,13 +761,13 @@
         closeModal(false);
         var cleanupWarning = null;
         Ui.run('刪除案件', function () {
-          // 刪除後重新讀回案件清單時，這一列先輕微快速地晃一下再收起。真的開始刪除才記下要拿掉這一列、清掉清單上方的提示。
+          // 刪除後重新讀回案件清單時，這一列會先輕微快速地晃一下再收起。真正開始刪除時，才記下要拿掉這一列，並清掉清單上方的提示。
           if (global.JetMotion) { global.JetMotion.removing({ keys: 'project-' + target.id, wait: 20000 }); }
           Store.setPickerFeedback(null);
           return global.JetApi.projectDelete({ projectId: target.id }).then(function (data) {
             Store.addMessage('已刪除案件「' + target.name + '」。', 'info');
-            // 本機資料夾清理失敗時後端仍回 ok，附 message（DB 刪除已成功）——照實提示，不當作刪除失敗。
-            // 案件清單看不到訊息面板，所以同一句也寫在清單上方（琥珀色）；清單重新讀回時會先清掉提示，所以讀回後才寫。
+            // 本機資料夾清理失敗時，因為資料庫已經刪除成功，後端仍回傳 ok 並附上 message。這裡照實顯示提示，但不當作刪除失敗。
+            // 案件清單看不到訊息面板，所以同一句也用琥珀色寫在清單上方。清單重新讀回時會先清掉提示，所以等讀回之後才寫。
             if (data && data.message) {
               Store.addMessage(data.message, 'warn');
               cleanupWarning = data.message;
@@ -773,7 +776,7 @@
         }, {
           refresh: function () {
             return Ui.loadProjects().then(function () {
-              // 重新讀回清單失敗時，畫面上已經是那個錯誤；資料夾的提醒仍留在訊息面板。
+              // 重新讀回清單失敗時，畫面上顯示的已經是那個錯誤，資料夾的提醒仍留在訊息面板裡。
               if (cleanupWarning && !Store.getState().pickerFeedback) {
                 Store.setPickerFeedback(cleanupWarning, null, 'warning');
               }
@@ -798,21 +801,21 @@
     }
   }
 
-  /* ---- 流程步驟導航 ------------------------------------------------------ */
+  /* ---- 流程步驟導覽 ------------------------------------------------------ */
 
-  // 切換步驟：新的當前步驟預設展開（不沿用上一個步驟的手動收合狀態）。
-  // 放行仍由 Ui.gotoStep 依既有進入條件判斷；此處不自行放行。
+  // 切換步驟時，新的目前步驟預設展開，不沿用上一個步驟的手動收合狀態。
+  // 能不能進入新步驟，仍由 Ui.gotoStep 依既有的進入條件判斷，這裡不另外判斷。
   function navigateToStep(index) {
     Store.setStepFlowCollapsed(false);
     Ui.gotoStep(index);
   }
 
-  // 換步驟在按下時就開始，和 macOS 側邊欄一樣；等放開滑鼠才換的話，按住的那一下畫面不動。
-  // 只認滑鼠主要按鍵、沒有按著修飾鍵的按下；按下後的那一次放開（click）不再換一次。觸控與觸控筆按下時可能是要捲動，
-  // 和鍵盤的 Enter、空白鍵一樣照舊走 click。
-  // 按下就換會讓兩件原本由放開前的失焦處理的事落空，所以先做：正在編輯的欄位先失焦，只在 change 存值的欄位
-  // （例如第五步「期末前 X 天」）才不會隨中欄重建而遺失；擋下按下的預設動作，瀏覽器才不會在換步驟開出的
-  // 確認對話框之後，再把焦點移回這顆按鈕。
+  // 滑鼠按下時就開始換步驟，和 macOS 側邊欄一樣。如果等放開滑鼠才換，按住的那一下畫面不會有反應。
+  // 只處理滑鼠主要按鍵、而且沒有按著修飾鍵的按下，按下之後的那一次放開（click）不會再換一次。觸控與觸控筆按下時可能是要捲動，
+  // 所以和鍵盤的 Enter、空白鍵一樣，照舊在 click 時換步驟。
+  // 按下就換步驟時，原本靠放開前的失焦處理的兩件事會落空，所以這裡先做。第一，先讓正在編輯的欄位失焦，只在 change 時存值的欄位
+  // （例如第五步「期末前 X 天」）才不會隨中欄重建而遺失。第二，擋下按下的預設動作，瀏覽器才不會在換步驟開出
+  // 確認對話框之後，又把焦點移回這顆按鈕。
   function bindStepPress(element, index) {
     var pressed = false;
     element.addEventListener('pointerdown', function (event) {
@@ -831,12 +834,12 @@
     });
   }
 
-  // 左欄目錄：六步清單（狀態符號＋名稱）＋進度列。狀態全由 ui-core 的進入條件推導。
+  // 左欄目錄包含六個步驟的清單（每列有狀態符號與名稱）和進度列。狀態全部由 ui-core 的進入條件推導。
   function renderStepNav(state, steps) {
     var nav = Ui.$('step-nav');
     if (!nav) { return; }
 
-    // 目錄狀態隨資料版本與當前步驟變動；純訊息／busy 不影響。
+    // 目錄狀態只隨資料版本與目前步驟變動，單純的訊息或 busy 變動不會讓目錄重繪。
     var key = state.currentStepIndex + '|' + state.contentVersion;
     if (key === lastNavKey) { return; }
     lastNavKey = key;
@@ -882,16 +885,16 @@
     });
   }
 
-  /* ---- 中央內容區：由上而下步驟文件流 ------------------------------------- */
+  /* ---- 中央內容區：步驟由上而下排成一欄 ----------------------------------- */
 
-  // 查核期間文字（缺值合理降級，不造假）。
+  // 查核期間的文字。起訖日只缺一邊時，缺的那邊顯示「—」，不自行補日期。兩邊都缺時回傳空字串。
   function auditPeriodText(state) {
     var p = state.project;
     if (!p || (!p.periodStart && !p.periodEnd)) { return ''; }
     return (p.periodStart || '—') + ' ～ ' + (p.periodEnd || '—');
   }
 
-  // 每步收合行的一句摘要：純從既有 state 欄位讀，不在前端計算業務數值。
+  // 每個步驟收合時那一行的一句摘要。內容只讀既有的 state 欄位，前端不計算業務數值。
   function stepSummary(state, index, status) {
     var id = Store.STEPS[index].id;
     var imp = state.importState;
@@ -939,7 +942,7 @@
     return '';
   }
 
-  // 當前步驟的進入條件提示：鏡像下一步的進入條件（純呈現），最後一步不顯示。
+  // 目前步驟標題旁的進入條件提示，顯示下一步還缺哪些進入條件，只用於呈現。最後一步不顯示。
   function entryConditionHtml(state, index) {
     if (index >= Store.STEPS.length - 1) { return ''; }
     var gate = Ui.stepGate(state, index + 1);
@@ -948,8 +951,8 @@
   }
 
   // 使用者自己按的操作失敗或被阻擋、那個操作又沒有就地錯誤框時，在目前步驟標題下方寫出動作與原因。
-  //失敗是紅色；被阻擋是琥珀色，因為那是前置條件還沒完成，不是執行失敗。
-  // 由 Ui.run 寫入 state.operationFailure；重試任何操作或換步驟時拿掉。
+  // 失敗用紅色。被阻擋用琥珀色，因為那代表前置條件還沒完成，操作本身並沒有執行失敗。
+  // 內容由 Ui.run 寫入 state.operationFailure，重試任何操作或換步驟時清掉。
   function operationFailureHtml(state, index) {
     var failure = state.operationFailure;
     if (!failure || failure.stepIndex !== index || !failure.message) { return ''; }
@@ -957,9 +960,9 @@
       ' stepflow-item__failure" role="alert" data-motion-key="operation-failure">' + Ui.esc(failure.message) + '</p>';
   }
 
-  // 小筆電（視窗寬度不到 1536px）上，目前步驟上方的已完成步驟收成一列「已完成的步驟」，後面寫各步驟名稱；
-  // 點這一列在原地展開回原本的各列，再點一次收起。上方每一步都完成、至少兩步時才收。
-  // 寬度和標題列只留圖示的版面同一個斷點（app.css 的小筆電一段）。
+  // 視窗寬度不到 1536px（小筆電）時，目前步驟上方的已完成步驟收成一列「已完成的步驟」，後面列出各步驟名稱。
+  // 點這一列會在原地展開回原本的各列，再點一次收起。只有上方每一步都已完成、而且至少有兩步時才收起來。
+  // 這個寬度和標題列只留圖示的版面用同一個斷點（app.css 裡小筆電的那一段）。
   var DONE_GROUP_MEDIA = '(max-width: 1535px)';
   var doneGroupOpen = false;
   var doneGroupMedia = null;
@@ -984,8 +987,8 @@
     return indexes.length >= 2 ? indexes : [];
   }
 
-  // 左側流程軸線與目前步驟的藍色圓環是每一列裡的小元素，不用步驟列的 ::before、::after：目前步驟那一列包著整個工作面，
-  // 掛著虛擬元素時只要樣式一改，WebView2 就把整個工作面的無障礙樹重送一遍，捲動會頓一下。
+  // 左側流程軸線與目前步驟的藍色圓環，做成每一列裡的小元素，不用步驟列的 ::before、::after。因為目前步驟那一列包著整個工作面，
+  // 如果掛著虛擬元素，只要樣式一改，WebView2 就會把整個工作面的無障礙樹重送一遍，捲動會頓一下。
   var STEP_RAIL = '<span class="stepflow-item__rail" aria-hidden="true"></span>';
   var STEP_CURRENT_MARK = '<span class="stepflow-item__mark stepflow-item__mark--current" aria-hidden="true"></span>';
 
@@ -1013,9 +1016,9 @@
     var label = Ui.esc(step.label);
 
     if (pres.status === 'current') {
-      // 標題旁的狀態字和流程總覽同一階段的狀態字相同，由 overviewStageStatus 判斷，不另寫一套。
+      // 標題旁的狀態字和流程總覽裡同一階段的狀態字相同，都由 overviewStageStatus 判斷。
       var statusWord = Ui.esc(OVERVIEW_STAGE_STATUS[overviewStageStatus(state, index)]);
-      // 手動收合：一行摘要；否則展開，body 交給各步驟的渲染器。
+      // 手動收合時只顯示一行摘要，否則展開，body 交給各步驟的繪製程式。
       if (state.stepFlowCollapsed) {
         return (
           '<div class="stepflow-item stepflow-item--current stepflow-item--collapsed" ' +
@@ -1066,7 +1069,7 @@
       );
     }
 
-    // locked：淡化行＋鎖定原因；不可點擊。
+    // locked 的步驟顯示成淡化的一列並附上鎖定原因，使用者不能點擊。
     return (
       '<div class="stepflow-item stepflow-item--locked">' + STEP_RAIL +
         '<span class="stepflow-item__spacer-caret"></span>' +
@@ -1094,7 +1097,7 @@
     });
 
     container.querySelectorAll('[data-step-toggle]').forEach(function (el) {
-      // 收合時整段內容先收回標題，收完才換成一行摘要；展開時由 renderContent 讓內容從標題長出來。
+      // 收合時整段內容先收回標題，收完才換成一行摘要。展開時由 renderContent 讓內容從標題長出來。
       var toggle = function () {
         var body = Store.getState().stepFlowCollapsed ? null : container.querySelector('.stepflow-item--current .stepflow-item__body');
         if (body && global.JetMotion) {
@@ -1113,8 +1116,8 @@
 
   function focusCurrentStepHeading(container, state, announce, preventScroll) {
     var stepIndex = state.currentStepIndex;
-    // 從點擊導航時，瀏覽器會在 click handler 結束後完成原觸發鈕的預設焦點處理。
-    // 延後一個 task 並屆時重找當前標題，避免舊點擊或步驟內背景預覽重繪覆寫焦點。
+    // 點擊切換步驟時，瀏覽器會在 click handler 結束後，才完成原本那顆按鈕的預設焦點處理。
+    // 所以延後一個 task，到時再重新找目前步驟的標題，避免舊的點擊或步驟內背景預覽的重繪蓋掉焦點。
     Focus.defer(function () {
       var latest = Store.getState();
       if (latest.view !== 'workflow' || latest.currentStepIndex !== stepIndex) { return null; }
@@ -1128,9 +1131,9 @@
     }, preventScroll ? { preventScroll: true } : null);
   }
 
-  // 換步驟時中欄捲回頂部的動態：和原本那一步收起來用同一條彈簧（SPRINGS.close），新步驟的標題一路朝同一個方向移到定位。
-  // 若第一格就一下跳到頂部、移焦點時又瞬間捲到標題，接著才開始收放，看起來會像頓了一下才動。
-  // 捲動期間關掉瀏覽器的捲動錨定，上方收起的內容才不會讓瀏覽器另外改捲軸；使用者自己捲了就放手。不能播動態時直接回到頂部。
+  // 換步驟時中欄捲回頂部的動態，和原本那一步收起來用同一條彈簧（SPRINGS.close），讓新步驟的標題一路朝同一個方向移到定位。
+  // 如果第一格就一下跳到頂部，移動焦點時又瞬間捲到標題，接著才開始收放，看起來會像頓了一下才動。
+  // 捲動期間關掉瀏覽器的捲動錨定，上方收起的內容才不會讓瀏覽器另外調整捲軸。使用者自己捲動時就停止這個動態。不能播動態時直接回到頂部。
   var contentGlide = null;
 
   function stopContentGlide() {
@@ -1166,7 +1169,7 @@
     function tick() {
       frame = 0;
       if (contentGlide !== glide) { return; }
-      // 內容變短時瀏覽器會把捲軸夾到新的底部，方向和捲回頂部相同，不算使用者自己捲。
+      // 內容變短時，瀏覽器會把捲軸限制在新的底部，方向和捲回頂部相同，所以不當作使用者自己捲動。
       var clamped = container.scrollTop < last && container.scrollTop >= container.scrollHeight - container.clientHeight - 1;
       if (!container.isConnected || (Math.abs(container.scrollTop - last) > 2 && !clamped)) {
         stopContentGlide();
@@ -1187,13 +1190,13 @@
     frame = global.requestAnimationFrame(tick);
   }
 
-  // 「凡寫入即 bump 重繪」慣例（state.js）的框架層配套：重繪後把焦點放回同一個控制項。
-  // 標了 data-focus-key 的用它找。沒標的用控制項本身認得出來的地方找：所在區塊的 data-motion-key、
-  // 標籤、type、role、aria-label、name、id 與 data- 屬性；這樣仍有兩個以上一樣時，再加上按鈕上的字（數字不算，筆數會變）。
-  // 重繪前後都只有一個符合時才放回去，有兩個以上就不猜，避免把焦點送到同名的另一個控制項。
-  // 只認 data-focus-key 的話，沒標的按鈕與勾選框重繪後焦點都會落到整個頁面。
-  // 控制項可以用 data-focus-successor 宣告接替者（分號分開的選擇器，依序找第一個看得到且能按的）：重繪後找不到它時，
-  // 焦點交給接替者並把接替者捲進畫面，例如第三步「讀取來源值」先交給讀取中的提示，再交給讀出的值清單；沒有接替者時，按下後焦點會掉到頁面本身。
+  // state.js 的慣例是寫入會改變畫面時就呼叫 bump() 重繪。這裡配合這個慣例，在重繪後把焦點放回同一個控制項。
+  // 標了 data-focus-key 的控制項用它來找。沒標的就用控制項本身可辨認的特徵來找：所在區塊的 data-motion-key、
+  // 標籤、type、role、aria-label、name、id 與 data- 屬性。這樣仍有兩個以上相同時，再加上按鈕上的字比對，字裡的數字不列入，因為筆數會變。
+  // 重繪前後都只有一個符合時才放回去。有兩個以上時不猜，避免把焦點送到同名的另一個控制項。
+  // 如果只認 data-focus-key，沒標的按鈕與勾選框在重繪後，焦點都會落到整個頁面上。
+  // 控制項可以用 data-focus-successor 宣告接替者，值是用分號分開的選擇器，依序找第一個看得到而且能按的元素。重繪後找不到原本的控制項時，
+  // 焦點交給接替者，並把接替者捲進畫面。例如第三步「讀取來源值」先交給讀取中的提示，再交給讀出的值清單。沒有接替者時，按下後焦點會掉到頁面本身。
   var FOCUS_CANDIDATES = 'button, summary, a[href], input:not([type="hidden"]), select, textarea, [tabindex]';
   var FOCUS_TRANSIENT = /^data-(?:focus-key|motion-(?:leaving|rendering|revealing|folding))$/;
 
@@ -1213,7 +1216,7 @@
     return parts.join('\u0001');
   }
 
-  // 收起中的舊元素是重繪前的複本，不能拿焦點，也不算在一樣的控制項裡。
+  // 正在收起的舊元素是重繪前的複本，不能拿到焦點，比對相同的控制項時也不列入。
   function focusCandidates(container) {
     return Array.prototype.filter.call(container.querySelectorAll(FOCUS_CANDIDATES), function (element) {
       return !element.closest('[data-motion-leaving], [inert]');
@@ -1240,7 +1243,7 @@
       var same = candidates.filter(function (element) { return focusSignature(element, level > 0) === signature; });
       if (same.length === 1) { return { signature: signature, withText: level > 0, successors: successors }; }
     }
-    // 重繪前就有兩個以上一樣的控制項：不猜要放回哪一個；它們都不見了而且宣告了接替者時，才交給接替者。
+    // 重繪前就有兩個以上相同的控制項時，不猜要放回哪一個。只有它們都不見了、而且宣告了接替者時，才交給接替者。
     return successors ? { signature: signature, withText: true, successors: successors } : null;
   }
 
@@ -1258,7 +1261,7 @@
     return memory.successors ? firstFocusable(container, memory.successors) : null;
   }
 
-  // 焦點是交給接替者（不是放回同一個控制項）時回 true：接替者可能在內容捲軸還原後跑出畫面，呼叫端再把它捲進來。
+  // 焦點交給接替者、而沒有放回原本的控制項時回傳 true。接替者可能在內容捲軸還原後跑出畫面，呼叫端會再把它捲進來。
   function focusHandedOver(element, memory) {
     if (!element || !memory || !memory.successors) { return false; }
     if (memory.selector) { return typeof element.matches === 'function' ? !element.matches(memory.selector) : true; }
@@ -1337,19 +1340,19 @@
       composition.target = null;
     }
 
-    // (view, step, contentVersion, 展開/收合)：資料更新或收合切換才重建，
-    // 純訊息或 busy 變動不會（保住展開步驟渲染器已綁定的事件與輸入焦點）。
-    // 身分晚到由上方只更新建立案件的「目前帳號」提示，不能清掉已輸入的案件資料。
+    // 比對 view、步驟、contentVersion、操作失敗的 id 與展開或收合狀態，只有資料更新、操作失敗或切換收合時才重建。
+    // 單純的訊息或 busy 變動不會重建，這樣展開中的步驟已綁定的事件與輸入焦點才能保住。
+    // 使用者身分晚到時，由上方的 refreshCreateIdentity 只更新建立案件步驟的「目前帳號」提示，不能清掉已輸入的案件資料。
     var failure = state.operationFailure;
     var key = state.view + '|' + current.id + '|' + state.contentVersion + '|' +
       (failure ? failure.id : '') + '|' + (state.stepFlowCollapsed ? 'c' : 'e');
     if (key === lastContentKey) { return; }
-    // 只切換目前步驟的收合與展開：整段內容當成一塊，展開時從標題長出來（收合時 bindStepFlow 已經先收回標題），不逐項比對。
+    // 只切換目前步驟的收合與展開時，整段內容當成一塊處理，不逐項比對。展開時內容從標題長出來，收合時 bindStepFlow 已經先把內容收回標題。
     var stepFolded = !!lastContentKey && key.slice(0, -1) === lastContentKey.slice(0, -1);
     lastContentKey = key;
 
-    // 當步驟內的背景預覽等純資料更新重建 content 時，若焦點正在當前標題，
-    // 重建後回到新節點；不重複發送「已切步」宣告。
+    // 步驟內的背景預覽等單純資料更新重建 content 時，如果焦點正在目前步驟的標題上，
+    // 重建後把焦點放回新的標題，但不再重複宣告切換了步驟。
     var activeElement = document.activeElement;
     var preserveStepHeadingFocus = !!activeElement && activeElement.matches(
       '[data-bind="current-step-title"][data-step-index="' + state.currentStepIndex + '"]');
@@ -1359,17 +1362,17 @@
     var contentScrollTop = container.scrollTop;
     var contentScrollLeft = container.scrollLeft;
 
-    // 進入新步驟時把中欄捲回頂部：.content 是垂直捲動容器（overflow-y:auto），重建 innerHTML
-    // 不會重置它的 scrollTop——上一步在頁尾按「下一步」殘留的捲動位置會讓長步驟（如資料驗證）
-    // 一進來就停在頁尾。只在 (view, step) 真的改變時觸發；同一步驟內的資料更新／收合重繪不動捲軸，
-    // 也不干涉步驟內既有的橫向捲動保留（mapping 對照表格）。
+    // 進入新步驟時把中欄捲回頂部。.content 是垂直捲動容器（overflow-y:auto），重建 innerHTML
+    // 不會重置它的 scrollTop，所以上一步在頁尾按「下一步」留下的捲動位置，會讓資料驗證這類長步驟
+    // 一進來就停在頁尾。只在 (view, step) 真的改變時才捲回頂部，同一步驟內因資料更新或收合造成的重繪不動捲軸，
+    // 也不影響步驟內既有的橫向捲動位置保留（例如 mapping 對照表格）。
     var stepScrollKey = state.view + '|' + current.id;
     var stepChanged = stepScrollKey !== lastStepScrollKey;
 
-    // 換步驟像同一排的展開區，展開與收合的樣子一致，完成的步驟列和目前步驟一樣有展開箭頭：
+    // 換步驟的動態像同一排的展開區，展開與收合的樣子一致，完成的步驟列和目前步驟一樣有展開箭頭。
     // 原本那一步的內容收回它的那一列，新的一步從標題長出來。
-    // 只在流程畫面裡換步驟時這樣做；從案件清單開啟案件時直接顯示。
-    // 長到一半或收到一半又整段重繪時（例如換步驟後讀回的資料），從此刻的進度接著播。
+    // 只有在流程畫面裡換步驟時才這樣做，從案件清單開啟案件時直接顯示。
+    // 長到一半或收到一半又整段重繪時（例如換步驟後讀回資料），從當下的進度接著播。
     var oldBody = global.JetMotion ? container.querySelector('.stepflow-item--current > .stepflow-item__body') : null;
     var oldHead = oldBody ? container.querySelector('.stepflow-item--current > .stepflow-item__head') : null;
     var switching = stepChanged && lastStepScrollKey !== null;
@@ -1378,7 +1381,7 @@
     var bodyGrowth = !stepChanged && oldBody ? global.JetMotion.progress(oldBody) : null;
     if (stepChanged && !switching) { stepFoldingAway = []; }
 
-    // 加入與移除的動態（JetMotion）：同一步裡的重繪先記下畫面上的東西，重繪後讓新出現的長出來、消失的收起來；換步驟是整塊換掉，不逐項比對。
+    // 加入與移除的動態（JetMotion）：同一步裡重繪時，先記下畫面上的東西，重繪後讓新出現的長出來，消失的收起來。換步驟時是整塊換掉，所以不逐項比對。
     var motion = contentMotion(container, !stepChanged && !stepFolded);
     try {
       var html = '<div class="stepflow">';
@@ -1397,7 +1400,7 @@
         }
       }
 
-      // 展開的當前步驟：把 body 元素交給已註冊的步驟渲染器。
+      // 目前步驟展開時，把 body 元素交給已註冊的步驟繪製程式。
       if (!state.stepFlowCollapsed) {
         var body = container.querySelector('.stepflow-item--current .stepflow-item__body');
         if (body) { Ui.renderStep(current.id, body, state); }
@@ -1405,11 +1408,11 @@
       // 統計數字的字級在比對加入與移除之前排好，動態量到的就是最後的高度。
       fitStatRows(container);
 
-      // 先放好要收起來的舊東西、讓新東西從 0 開始，再還原捲軸：還原時的版面和重繪前一樣，捲軸不會跳。
+      // 先放好要收起來的舊東西，讓新東西從 0 開始，再還原捲軸。這樣還原時的版面和重繪前一樣，捲軸不會跳動。
       motion.play();
       var newBody = container.querySelector('.stepflow-item--current > .stepflow-item__body');
       if (global.JetMotion) {
-        // 原本那一步的內容放進它現在的那一列，收回去再拿掉；整段重繪時重新放回同一列，接著收。
+        // 原本那一步的內容放進它現在的那一列，收回去之後再拿掉。整段重繪時重新放回同一列，接著收。
         var stepRow = function (index) { return container.querySelector('.stepflow > .stepflow-item[data-step-index="' + index + '"]'); };
         stepFoldingAway = stepFoldingAway.filter(function (entry) {
           var row = global.JetMotion.progress(entry.element) ? stepRow(entry.index) : null;
@@ -1431,8 +1434,8 @@
       // 原本那一步的內容放回去之後，中欄才回到原本的捲動位置，從那裡平順捲回頂部。
       if (switching) { glideContentHome(container, contentScrollTop); }
 
-      // 同一步驟內的資料更新重繪：還原標記容器的捲動與輸入焦點；跨步切換不還原
-      //（新步驟由 focusCurrentStepHeading 設定起始焦點，捲動另由上方捲頂邏輯處理）。
+      // 同一步驟內因資料更新而重繪時，還原有標記的容器的捲動位置與輸入焦點。換步驟時不還原，
+      // 新步驟的起始焦點由 focusCurrentStepHeading 設定，捲動則由上方捲回頂部的邏輯處理。
       if (!stepChanged) {
         restoreContentScrollPositions(container, scrollPositions);
         var focused = null;
@@ -1441,12 +1444,12 @@
           focusElement(focused);
           restoreContentTextSelection(focused, textSelection);
         }
-        // innerHTML 暫時縮短內容時，瀏覽器可能先夾縮外層 scrollTop；focus 也可能捲動祖先。
-        // 等正式步驟與焦點都恢復後，再還原內外捲軸。
+        // innerHTML 暫時讓內容變短時，瀏覽器可能先把外層的 scrollTop 縮小，focus 也可能捲動上層容器。
+        // 所以等步驟內容與焦點都恢復後，再還原內外兩層的捲軸。
         restoreContentScrollPositions(container, scrollPositions);
         container.scrollTop = contentScrollTop;
         container.scrollLeft = contentScrollLeft;
-        // 焦點交給接替者時，捲軸還原後接替者可能不在畫面裡，再把它捲進來；已經看得到時 nearest 不會動。
+        // 焦點交給接替者時，捲軸還原後接替者可能不在畫面裡，所以再把它捲進來。已經看得到時，nearest 不會捲動。
         if (focused && focusHandedOver(focused, focusMemory) && typeof focused.scrollIntoView === 'function') {
           focused.scrollIntoView({ block: 'nearest' });
         }
@@ -1454,7 +1457,7 @@
 
       bindStepFlow(container);
       if (stepChanged || preserveStepHeadingFocus) {
-        // 換步驟時標題由收放與捲動帶到定位，移焦點不另外瞬間捲過去；捲回頂部途中同一步重繪也一樣。
+        // 換步驟時，標題由收放與捲動帶到定位，所以移動焦點時不另外瞬間捲過去。捲回頂部途中同一步重繪時也一樣。
         focusCurrentStepHeading(container, state, stepChanged, switching || contentGlide !== null);
       }
       revealOperationFailure(container, failure);
@@ -1463,7 +1466,7 @@
     }
   }
 
-  // 步驟失敗提示第一次畫出來時，不在看得到的範圍就平順捲過去；減少動態時直接跳。焦點不動。
+  // 步驟失敗提示第一次畫出來時，如果不在看得到的範圍內，就平順捲過去，減少動態時直接跳過去。焦點維持原狀。
   var revealedOperationFailureId = null;
   function revealOperationFailure(container, failure) {
     if (!failure || failure.id === revealedOperationFailureId) { return; }
@@ -1475,8 +1478,8 @@
     }
   }
 
-  // 加入與移除的動態（JetMotion）只管呈現；它不在時（例如只載入這段畫面程式的測試替身）重繪照常進行。
-  // 重繪期間在容器加 data-motion-rendering，讓原地展開區不要把重建當成展開而重播（見 app.css 的 [data-collapsible]）。
+  // 加入與移除的動態（JetMotion）只負責呈現。沒有載入它時（例如只載入這段畫面程式的測試替身），重繪照常進行。
+  // 重繪期間在容器加上 data-motion-rendering，避免原地展開區把重建當成展開而重播動態（見 app.css 的 [data-collapsible]）。
   function contentMotion(container, allowed) {
     var engine = global.JetMotion;
     if (!engine || typeof container.setAttribute !== 'function') {
@@ -1493,9 +1496,9 @@
     };
   }
 
-  // 統計數字不從中間斷開，總覽的十億級金額斷成兩行時，使用者容易看錯：
-  // 數字放不下時整列一起縮一階，28、22、18px 都放不下才改成較少的格數，再從 28px 試起。
-  // 同一列的數字一樣大，借方與貸方才比得起來。只換 app.css 的 stat-fit--* class，不改 state。
+  // 統計數字不從中間斷開，因為總覽上十億級的金額斷成兩行時，使用者容易看錯。
+  // 數字放不下時，整列一起縮小一階。28、22、18px 都放不下時，才改成較少的格數，再從 28px 開始試。
+  // 同一列的數字維持一樣大，借方與貸方才比得起來。這裡只切換 app.css 的 stat-fit--* class，不改 state。
   var STAT_ROWS = '.overview-pop__grid, .stats-bar';
   var STAT_VALUES = '.overview-pop__kpi-value, .stat-card__value';
   var STAT_LAYOUTS = ['', 'stat-fit--stacked', 'stat-fit--single'];
@@ -1514,7 +1517,7 @@
     var smallest = null;
     for (var i = 0; i < STAT_LAYOUTS.length; i++) {
       setStatFit(row, STAT_LAYOUTS[i], '');
-      // 窄版的媒體查詢已經減少格數時，不會更少的版面就跳過。
+      // 窄版的媒體查詢已經減少格數時，格數沒有比較少的版面就跳過。
       var count = statColumnCount(row);
       if (count >= columns) { continue; }
       columns = count;
@@ -1546,8 +1549,8 @@
     return true;
   }
 
-  // 重繪時由 renderContent 與 renderOverviewCard 直接排好；這裡處理之後中欄或視窗寬度改變，以及字型晚到。
-  // 量的是中欄與總覽的全視窗外層，它們的大小不隨統計數字改變，排版時不會再觸發自己。
+  // 重繪時由 renderContent 與 renderOverviewCard 直接排好，這裡處理之後中欄或視窗寬度改變，以及字型較晚載入的情況。
+  // 觀察的是中欄與總覽的全視窗外層，它們的大小不會隨統計數字改變，所以重新排版時不會再觸發自己。
   function bindStatFit() {
     var targets = [Ui.$('content'), document.querySelector('.overview-modal')].filter(Boolean);
     if (typeof global.ResizeObserver === 'function') {
@@ -1600,7 +1603,7 @@
     for (var j = fresh.length - 1; j >= 0; j--) {
       var entry = buildMessage(fresh[j]);
       list.insertBefore(entry, list.firstChild);
-      // 面板打開時，新的訊息從清單頂端長出來；開啟案件時一次還原很多則，就直接出現。
+      // 面板打開時，新的訊息從清單頂端長出來。開啟案件時一次還原很多則，所以直接出現。
       if (state.messagesPanelOpen && fresh.length <= 3 && global.JetMotion) { global.JetMotion.enter(entry); }
     }
 
@@ -1613,8 +1616,8 @@
     }
   }
 
-  // 訊息分三級：錯誤與需要注意在時間前面加一個符號，另加只給讀屏軟體的等級文字；
-  // 一般說明沒有符號。.messages__text 只放訊息本文，不含等級符號與時間。
+  // 訊息分三個等級。錯誤與需要注意在時間前面加一個符號，另外加上只給螢幕閱讀器讀的等級文字，
+  // 一般說明則沒有符號。.messages__text 只放訊息本文，不含等級符號與時間。
   var MESSAGE_LEVEL_NAMES = { error: '錯誤：', warn: '需要注意：' };
 
   function messageLevel(level) {
@@ -1635,10 +1638,10 @@
     return li;
   }
 
-  // 視窗矮、左欄放不下時，訊息區黏在欄底，流程步驟從它後面捲過去；這時在左欄加 data-under-messages，
-  // 讓 app.css 把訊息區變成玻璃。抽屜打開或收起、視窗改變大小與左欄捲動時都重算。純呈現，不改 state。
-  // 訊息區的高度另外寫進左欄的 --messages-h，app.css 用它當 scroll-padding-bottom：用鍵盤移到第五、六步時，
-  // 左欄會把它捲到訊息區上方，不會停在訊息區後面。
+  // 視窗太矮、左欄放不下時，訊息區固定在欄底，流程步驟從它後面捲過去。這時在左欄加上 data-under-messages，
+  // 讓 app.css 把訊息區變成玻璃效果。抽屜打開或收起、視窗改變大小與左欄捲動時都會重算。這段只影響呈現，不改 state。
+  // 訊息區的高度另外寫進左欄的 --messages-h，app.css 用它當 scroll-padding-bottom。這樣用鍵盤移到第五、六步時，
+  // 左欄會把那一步捲到訊息區上方，而不會停在訊息區後面。
   function bindMessagesEdge() {
     var column = document.querySelector('.toc-col');
     var messages = document.querySelector('.messages');
@@ -1663,8 +1666,8 @@
     measure();
   }
 
-  // 收合/展開與未讀徽章。徽章照未讀裡最嚴重的一級：有錯誤時紅底加「!」，有需要注意時琥珀底加「!」，其他維持灰底；
-  //aria-label 用文字說出等級，不只靠顏色。開關固定在欄底，展開與收合是同一顆按鈕。
+  // 訊息面板的收合、展開與未讀徽章。徽章依未讀訊息裡最嚴重的等級顯示：有錯誤時紅底加「!」，有需要注意時琥珀底加「!」，其他維持灰底。
+  // aria-label 也用文字說出等級，不只靠顏色區分。開關固定在欄底，展開與收合是同一顆按鈕。
   function renderMessagesPanel(state) {
     var panel = document.querySelector('[data-bind="messages-panel"]');
     if (!panel) { return; }
@@ -1695,21 +1698,21 @@
     }
   }
 
-  /* ---- 流程總覽（modal）：純檢視補充視窗 --------------------------------------
-     資料全讀既有 state；步驟狀態／閘門一律取自 ui-core。六階段只在 modal 內切換
-     執行紀錄，不改 currentStepIndex、不送 project.saveProgress；流程切換留在主畫面。 */
+  /* ---- 流程總覽（modal）：只供檢視的補充視窗 ----------------------------------
+     資料全部讀自既有的 state，步驟狀態與進入條件一律取自 ui-core。六個階段只在 modal 裡切換
+     顯示的執行紀錄，不改 currentStepIndex，也不送出 project.saveProgress。切換流程步驟仍在主畫面進行。 */
 
   var lastOverviewKey = null;
-  // 集中度分析的分頁選擇：純 UI 狀態（不進 state、不進後端 payload），切換只重繪卡片。
+  // 集中度分析目前選的分頁。這只是畫面狀態，不放進 state，也不送進後端 payload，切換時只重繪卡片。
   var overviewConcentrationTab = 'preparers';
   var overviewExpandedSections = {};
   var overviewSelectedStepIndex = null;
   var overviewReturnFocus = null;
-  // 開著時在共用對話框堆疊的登記；關閉時移除。
+  // 流程總覽開著時在共用對話框堆疊裡的登記，關閉時移除。
   var overviewDialog = null;
   var overviewWasOpen = false;
 
-  // 開關與內容渲染：關閉即隱藏並讓 key 失效（下次開啟一律重讀當下 state 重繪）。
+  // 處理總覽的開關與內容繪製。關閉時隱藏並讓 key 失效，下次開啟時一律讀取當下的 state 重繪。
   function renderOverview(state) {
     var modal = document.querySelector('.overview-modal');
     if (!modal) { return; }
@@ -1741,8 +1744,8 @@
     modal.hidden = false;
     var firstOpen = !overviewWasOpen;
     overviewWasOpen = true;
-    // 打開時登記在共用的對話框堆疊：Escape 關閉、Tab 只在卡片裡循環；作業進行中鍵盤留給作業遮罩，
-    // 待確認對話框或刪除案件對話框疊在上面時交給它們，一次 Escape 只關最上層。
+    // 打開時登記在共用的對話框堆疊：按 Escape 關閉，Tab 只在卡片裡循環。作業進行中鍵盤留給作業遮罩。
+    // 待確認對話框或刪除案件對話框疊在上面時，鍵盤交給它們，按一次 Escape 只關最上層。
     if (firstOpen) {
       overviewDialog = Focus.openDialog({
         element: modal.querySelector('.overview-modal__card'),
@@ -1755,7 +1758,7 @@
         overviewSelectedStepIndex >= Store.STEPS.length) {
       overviewSelectedStepIndex = state.currentStepIndex;
     }
-    // 開啟中：資料版本／當前步驟改變才重繪；最近訊息不複製進總覽。
+    // 總覽開著時，只有資料版本或目前步驟改變才重繪。最近的訊息不會複製進總覽。
     var key = state.contentVersion + '|' + state.currentStepIndex;
     if (key === lastOverviewKey) { return; }
     lastOverviewKey = key;
@@ -1767,12 +1770,12 @@
     }
   }
 
-  // 整張卡片重繪：總覽的一般渲染用它；分頁切換找不到原本的分頁內容時也退回這裡。
+  // 重繪整張卡片。總覽平常的繪製用它，切換分頁時找不到原本的分頁內容，也會改用這裡重繪。
   function renderOverviewCard(state) {
     var card = document.querySelector('.overview-modal__card');
     if (!card) { return; }
-    // 總覽開著時資料或目前步驟改變會整張重畫，重畫時要保留焦點：焦點原本在卡片裡時，
-    // 用和中欄重繪同一套認法放回同一個控制項；那個控制項不見了就放到 ✕，Escape 與 Tab 才接得住。焦點不在卡片裡時不動。
+    // 總覽開著時，資料或目前步驟改變會整張重畫，重畫時要保留焦點。焦點原本在卡片裡時，
+    // 用和中欄重繪相同的比對方式放回同一個控制項。那個控制項不見了就放到 ✕，Escape 與 Tab 才接得住。焦點不在卡片裡時維持原狀。
     var hadFocus = card.contains(document.activeElement);
     var focusMemory = hadFocus ? captureContentFocus(card) : null;
     global.JetOverviewBi.dispose();
@@ -1803,10 +1806,10 @@
     );
   }
 
-  // 抬頭只保留使用者當下辨識案件所需的案件名稱與期間；資料庫放在收合的「其他資訊」。
-  // 1) 抬頭：小標、案件標題、基準行與 ✕；底部一條 1px 細線（CSS）。
-  // 標題放使用者最先要認的名字：有客戶名稱用客戶名稱，沒有就用案件名稱；「分錄測試」放進小標，
-  // 不用破折號接在名字後面。標題已是案件名稱時，基準行不再重複寫一次。
+  // 抬頭只放使用者當下辨認案件需要的案件名稱與期間，資料庫放在收合的「其他資訊」裡。
+  // 抬頭包含小標、案件標題、基準行與 ✕，底部有一條由 CSS 畫的 1px 細線。
+  // 標題放使用者最先要認的名字：有客戶名稱就用客戶名稱，沒有就用案件名稱。「分錄測試」放進小標，
+  // 不用破折號接在名字後面。標題已經是案件名稱時，基準行不再重複寫一次。
   function overviewHeadHtml(state) {
     var eyebrow = '分錄測試流程總覽';
     var projectName = state.caseId || '';
@@ -1834,11 +1837,11 @@
     );
   }
 
-  /* GL 的組成：一欄一個明確事實，四欄皆直接鏡射 validate.run 的
-     stats 欄位，前端不做任何聚合或換算。未執行驗證時整段以空狀態取代，
-     以骨架標籤預示版位，不塞提示文字、不顯示 0 冒充「已核對為零」。
-     完整的母體完整性核對清單仍只在步驟「資料驗證與測試」呈現——判定只以那一步為準；
-     總覽只鏡射目前有效的母體基礎，不複製判定或流程操作。 */
+  /* GL 的組成：一欄只放一個明確的數字，四欄都直接顯示 validate.run 回傳的
+     stats 欄位，前端不做任何彙總或換算。還沒有驗證結果時，整段改成空狀態，
+     說明完成匯入、欄位配對與資料驗證後才會顯示，不會顯示 0 讓人誤以為已經核對為零。
+     完整性測試的各項核對結果只在「資料驗證與測試」這一步呈現，判定也只以那一步為準。
+     總覽只顯示目前 GL 的基本統計，不複製判定或流程操作。 */
   function overviewPopulationEmptyHtml(state) {
     return (
       '<div class="overview__population overview__population--empty">' +
@@ -1881,32 +1884,32 @@
     );
   }
 
-  /* 預篩選規則全期命中分布：直接鏡射 prescreen.run 的 rulePeriod。
-     母體尚未就緒時沿用上方單一空狀態；尚未執行預篩選的空狀態由 renderer 負責。 */
+  /* 預篩選規則在整個期間的命中分布，直接顯示 prescreen.run 回傳的 rulePeriod。
+     還沒有資料驗證的統計時，沿用上方 GL 那一段的空狀態。尚未執行預篩選時的空狀態由 overview-bi.js 的繪製程式負責。 */
   function overviewRulePeriodHtml(state) {
     var validate = state.results.validate;
     if (!validate || !validate.stats) { return ''; }
     return global.JetOverviewBi.rulePeriodHtml(state.results.prescreen);
   }
 
-  /* 分錄金額級距與累積分布：count／ECDF 直接鏡射
-     validate.run.amountDistribution。母體未就緒時沿用上方單一空狀態。 */
+  /* 分錄金額級距的筆數與累積分布（ECDF），直接顯示
+     validate.run 回傳的 amountDistribution。還沒有資料驗證的統計時，沿用上方 GL 那一段的空狀態。 */
   function overviewAmountDistributionHtml(state) {
     var validate = state.results.validate;
     if (!validate || !validate.stats) { return ''; }
     return global.JetOverviewBi.amountDistributionHtml(validate);
   }
 
-  /* 集中度分析：全部數字取自 prescreen.run 回應的 concentration 區塊，
-     累積占比／「其他」彙總／前五佔比都由後端算好，前端只鏡射與格式化（渲染在 overview-bi.js）。
-     母體尚未就緒時不單獨出現——沿用上方母體概況的單一空狀態，避免同一畫面兩種空狀態。 */
+  /* 集中度分析的數字全部取自 prescreen.run 回應的 concentration 區塊。
+     累積占比、「其他」的彙總與前五名占比都由後端算好，前端只負責顯示與格式化，繪製程式在 overview-bi.js。
+     還沒有資料驗證的統計時，這段不單獨出現，而是沿用上方 GL 那一段的空狀態，避免同一個畫面出現兩種空狀態。 */
   function overviewConcentrationHtml(state) {
     var validate = state.results.validate;
     if (!validate || !validate.stats) { return ''; }
     return global.JetOverviewBi.concentrationHtml(state.results.prescreen, overviewConcentrationTab);
   }
 
-  // 三組分析共享同一個「全查核期間」範圍，個別 accordion 只保留分析名稱。
+  // 三組分析共用同一個「全查核期間」範圍，所以個別的 accordion 只放分析名稱。
   function overviewAnalysisHtml(state) {
     var validate = state.results.validate;
     if (!validate || !validate.stats) { return ''; }
@@ -1964,18 +1967,18 @@
     });
   }
 
-  // 目前版本的工作底稿與左側進度、第六步完成摘要共用 Ui.currentWorkingPaperReport，不在總覽另算一份。
+  // 總覽、左側進度與第六步的完成摘要都用 Ui.currentWorkingPaperReport 找出目前版本的工作底稿，總覽不另外計算。
   function overviewCurrentWorkingPaperReport(state) {
     return Ui.currentWorkingPaperReport(state);
   }
 
-  // 完成判定一律走 Ui.stepComplete：最後階段只以目前版本的工作底稿判定，不能拿歷史底稿冒充完成。
+  // 是否完成一律由 Ui.stepComplete 判斷。最後一個階段只看目前版本的工作底稿，舊版本的底稿不算完成。
   function overviewStageComplete(state, index) {
     return Ui.stepComplete(state, index);
   }
 
-  // 「完成狀態」與「目前主畫面位置」分開：已完成的階段即使目前正在回看，仍顯示完成。
-  // 主畫面目前步驟標題旁的狀態字也用這個判斷與下面的狀態字（見 stepSectionHtml）。
+  // 完成狀態和主畫面目前所在的步驟分開判斷，已完成的階段即使正在回頭查看，仍顯示完成。
+  // 主畫面目前步驟標題旁的狀態字，也用這個判斷與下面的狀態字（見 stepRowHtml）。
   function overviewStageStatus(state, index) {
     if (overviewStageComplete(state, index)) { return 'done'; }
     if (Ui.isStepReachable(state, index)) { return 'available'; }
@@ -2037,7 +2040,7 @@
       overviewStepDetailHtml(state);
   }
 
-  // 其他資訊：預設收合，不與使用者的當前任務競爭注意力。
+  // 「其他資訊」預設收合，避免分散使用者對目前工作的注意力。
   function overviewKvRow(label, value, mono, key) {
     return (
       '<div class="overview-kv" data-overview-fact-key="' + Ui.esc(key) + '">' +
@@ -2048,8 +2051,8 @@
     );
   }
 
-  // 其他資訊只顯示資料庫：執行識別碼與規則版本是程式內部的代號，報告上也沒有，
-  // 所以不顯示；兩者記在案件資料裡。
+  // 「其他資訊」只顯示資料庫。執行識別碼與規則版本是程式內部的代號，報告上也沒有，
+  // 所以不顯示，兩者仍記在案件資料裡。
   function overviewTechnicalHtml(state) {
     var provider = state.project ? providerText(state.project.databaseProvider) : '—';
     return (
@@ -2170,8 +2173,8 @@
     } else if (index < Store.STEPS.length - 1) {
       missing = Ui.stepCompletionMissing(state, index);
     } else {
-      // 第六步可能只因為已有版本紀錄而能進入；情境無法套用目前規則時先說明情境，再談產生底稿。
-      // 沒有已儲存的情境不用先說明，底稿照樣能產生。
+      // 第六步可能只因為已有版本紀錄而可以進入。情境無法套用目前規則時，提示改成說明情境的問題，否則提示產生目前版本的工作底稿。
+      // 沒有已儲存的情境時不用另外說明，因為底稿照樣能產生。
       var unusable = Ui.unusableFilterScenarioReason(state);
       missing = unusable ? [unusable] : ['產生目前版本的工作底稿'];
     }
@@ -2206,7 +2209,7 @@
     );
   }
 
-  // WAI-ARIA tabs：選取只更新總覽內詳情。左右鍵、Home、End 由 ui-core.js 共用的頁籤鍵盤處理換到那一頁，等於按下它。
+  // 依 WAI-ARIA tabs 的做法，選取時只更新總覽裡的詳情。左右鍵、Home、End 由 ui-core.js 共用的頁籤鍵盤處理，換到某一頁就等於按下那一頁。
   function bindOverviewStepReview(card) {
     var tabs = Array.prototype.slice.call(card.querySelectorAll('[data-overview-review]'));
     function select(index) {
@@ -2239,9 +2242,9 @@
     });
   }
 
-  // 總覽開著時登記在共用的對話框堆疊（JetFocus.openDialog，見 renderOverview）：Escape 關閉、Tab 只在卡片裡循環，
-  // 焦點跑到總覽外面（例如點了卡片的空白處）時 Tab 拉回來；作業進行中鍵盤留給作業遮罩的「取消作業」；
-  // 待確認對話框或刪除案件對話框疊在總覽上面時，鍵盤交給最上層的那一個，一次 Escape 只關一層。
+  // 總覽開著時登記在共用的對話框堆疊（JetFocus.openDialog，見 renderOverview）：按 Escape 關閉，Tab 只在卡片裡循環，
+  // 焦點跑到總覽外面時（例如點了卡片的空白處），按 Tab 會拉回來。作業進行中，鍵盤留給作業遮罩的「取消作業」。
+  // 待確認對話框或刪除案件對話框疊在總覽上面時，鍵盤交給最上層的那一個，按一次 Escape 只關一層。
   function bindOverviewDialog() {
     var modal = document.querySelector('.overview-modal');
     if (!modal) { return; }
@@ -2255,8 +2258,8 @@
 
   function bindOverviewConcentrationTabs(card) {
     var tabs = Array.prototype.slice.call(card.querySelectorAll('[data-overview-tab]'));
-    // 只換分頁底下的內容與圖表：分頁的選取滑過去，內容在原處交叉淡化、高度平順改變，
-    // 不會整張卡片重畫、所有圖表重來一次。
+    // 只換分頁底下的內容與圖表。分頁的選取滑過去，內容在原處交叉淡化、高度平順改變，
+    // 整張卡片不會重畫，所有圖表也不會重來一次。
     function select(key) {
       if (key !== 'preparers' && key !== 'accounts') { return; }
       overviewConcentrationTab = key;
@@ -2289,7 +2292,7 @@
   }
 
   function bindOverview(card) {
-    // 卡片內動態產生的 ✕（靜態背景遮罩已於 init 綁定）。
+    // 綁定卡片內動態產生的 ✕。靜態的背景遮罩已在 init 時綁定。
     var close = card.querySelector('[data-action="overview-close"]');
     if (close) { close.addEventListener('click', function () { Store.setOverviewOpen(false); }); }
 
@@ -2316,19 +2319,19 @@
       });
     });
 
-    // 集中度分析分頁：純 UI 切換，不重讀後端、不改變任何流程狀態。
+    // 集中度分析的分頁只切換畫面，不重新向後端讀取，也不改變任何流程狀態。
     bindOverviewConcentrationTabs(card);
 
   }
 
-  /* ---- 訊息持久化（log.append） ------------------------------- */
+  /* ---- 訊息寫入資料庫（log.append） --------------------------- */
 
-  // 以 id 水位增量持久化：無 active project 的訊息（案件清單畫面）只推進觀察水位不落庫；
-  // fromLog（log.recent 還原的歷史）不回寫，避免重複。append 以單一 promise queue 保序，
-  // 只有後端確認後才推進持久化水位；暫時性失敗保留重試。格式拒收已由 dispatcher 寫入支援日誌，跳過該筆。
-  // 自動寫入在作業進行中先暫停：長作業的寫入交易占著案件資料庫，這時寫訊息要等它結束，超過逾時就失敗，
-  // 支援日誌也多出失敗紀錄。作業結束時狀態改變，persistNewMessages 會依序寫入留下的訊息。
-  // 複製紀錄這類明確要求不受影響，照舊先寫完再讀。
+  // 依訊息 id 的水位，只把新的訊息寫入資料庫。沒有開啟中的案件時（例如在案件清單畫面），訊息只推進觀察水位，不寫入資料庫。
+  // fromLog 的訊息是 log.recent 讀回的歷史紀錄，不再寫回，避免重複。append 用同一條 promise 佇列維持順序，
+  // 只有後端確認後才推進已寫入的水位，暫時性的失敗會留下來重試。後端因格式錯誤拒收的那一筆，dispatcher 已經寫入支援日誌，這裡直接跳過。
+  // 作業進行中先暫停自動寫入，因為長時間作業的寫入交易占著案件資料庫，這時寫訊息要等它結束，超過逾時就會失敗，
+  // 支援日誌也會多出失敗紀錄。作業結束時狀態改變，persistNewMessages 會依序寫入留下的訊息。
+  // 複製紀錄這類使用者明確要求的操作不受影響，照舊先寫完再讀。
   var lastObservedMessageId = 0;
   var lastPersistedId = 0;
   var pendingMessageWrites = [];
@@ -2393,7 +2396,7 @@
     }
   }
 
-  // 案件名稱（projectId）是唯一必要識別；案件編號是選填，留空時複製出的紀錄仍要能辨識案件。
+  // 案件名稱（projectId）是唯一必要的識別。案件編號是選填，留空時複製出的紀錄仍要能辨認是哪個案件。
   function messageLogIdentity(project) {
     return {
       projectId: project && project.projectId != null ? project.projectId : '',
@@ -2404,7 +2407,7 @@
 
   function messageLogSessionIsCurrent(project, projectId) {
     var currentProject = Store.getState().project;
-    // 同一 projectId 離場後再開案也屬新 session；project.load 發布的物件 identity 必須同時一致。
+    // 同一個 projectId 離開後再重新開啟也算新的 session，所以除了 projectId 相同，project.load 發布的物件也必須是同一個。
     return projectId != null && projectId !== '' &&
       !!currentProject && currentProject === project && currentProject.projectId === projectId;
   }
@@ -2417,8 +2420,8 @@
     throw error;
   }
 
-  // 複製出來的紀錄給使用者貼到 Excel 或文件保存：欄名、資料庫、等級都寫畫面上的說法，
-  // 時間換成這台電腦的當地日期與時間，畫面不露出系統用詞。
+  // 複製出來的紀錄讓使用者貼到 Excel 或文件保存，所以欄名、資料庫與等級都用畫面上的說法，
+  // 時間換成這台電腦的當地日期與時間，不出現系統用詞。
   var COPIED_LEVEL_NAMES = { error: '錯誤', warn: '需要注意', info: '一般' };
 
   function localTimestamp(utc) {
@@ -2501,9 +2504,9 @@
       });
   }
 
-  // 匯出進度只鏡射後端 export.progress 事件回報的實際里程碑；phase 不代表成功，也沒有可推算的總量或比例。
-  // Payload 不完整、帶有未知欄位，或 phase／工作表語意不合法時安靜忽略，避免 busy chrome
-  // 把不在公開契約內的資料當成確定的狀態呈現。
+  // 匯出進度只顯示後端 export.progress 事件回報的實際里程碑。phase 不代表成功，也沒有可以推算的總量或比例。
+  // Payload 不完整、帶有未知欄位，或 phase 與工作表的組合不合法時直接忽略，避免作業遮罩
+  // 把不在公開契約裡的資料當成確定的狀態顯示出來。
   function formatExportProgress(progress) {
     if (!progress || typeof progress !== 'object' || Array.isArray(progress)) { return null; }
 
@@ -2559,7 +2562,7 @@
       return null;
     }
 
-    // 每個階段一句；準備資料時還沒有工作表與列數。
+    // 每個階段一句話。準備資料時還沒有工作表與列數，所以不顯示數量。
     var phaseText = phaseLabels[progress.phase] + (isWritingSheet ? '「' + progress.sheetName + '」' : '');
     var counts = progress.phase === 'preparingData' ? ''
       : '，已完成 ' + Ui.countText(sheetsCompleted) + ' 張工作表、寫入 ' +
@@ -2570,8 +2573,8 @@
 
   /* ---- 按下的光（純呈現） -------------------------------------------------------
      按下藍色主要按鈕時，光從按下的位置亮起來，放開後淡掉。這依照 Apple Liquid Glass 的做法：
-     材質在被按下時從裡面亮起來，告訴使用者按到了。這裡只記下按下的位置，亮光由 app.css 的 :active::after 畫出；
-     用鍵盤按下時清掉位置，光從按鈕中央亮起。只寫 CSS 變數，不改 state、不送 action。 */
+     材質在被按下時從裡面亮起來，告訴使用者按到了。這裡只記下按下的位置，亮光由 app.css 的 :active::after 畫出。
+     用鍵盤按下時清掉位置，光就從按鈕中央亮起。這段只寫 CSS 變數，不改 state，也不送 action。 */
   function bindPressLight() {
     document.addEventListener('pointerdown', function (event) {
       if (event.button !== 0) { return; }
@@ -2594,14 +2597,14 @@
      整個 JE Tool 用 Liquid Glass 的質感，所以標題列是一片玻璃，流程欄、中欄、資料預覽與案件清單
      都從視窗頂端開始，上緣藏在標題列下面。標題列一列或兩列的高度不同，這裡量出它的下緣，寫入 .app-shell 的 --chrome-h，
      app.css 依它讓出各欄的上內距與 scroll-padding-top。內容捲到標題列下面時，在 .app-shell 加 data-under-chrome，
-     標題列的影子加深。只改呈現，不改 state、不送 action。 */
+     標題列的影子加深。這段只影響呈現，不改 state，也不送 action。 */
   function bindChromeHeight() {
     var shell = document.querySelector('.app-shell');
     var header = document.querySelector('.app-header');
     var summary = document.querySelector('.case-summary');
     if (!shell || !header) { return; }
 
-    // 目前看得到的捲動區有沒有內容捲到標題列下面；換畫面時也要重算，免得影子留在沒有捲動的畫面上。
+    // 檢查目前看得到的捲動區有沒有內容捲到標題列下面。換畫面時也要重算，免得影子留在沒有捲動的畫面上。
     function markUnder() {
       var scrolled = Array.prototype.some.call(document.querySelectorAll('.content, .project-picker, .toc-col'), function (scroller) {
         return scroller.getClientRects().length > 0 && scroller.scrollTop > 1;
@@ -2638,17 +2641,17 @@
 
   /* ---- 選取底的滑動（純呈現） ---------------------------------------------------
      換選取時，選取底從原本的位置滑到新的位置，讓人看到選取移到哪裡（Apple 的空間一致性）。
-     這裡量出每組目前選中的那一格，寫入 --glide-x、--glide-y、--glide-w、--glide-h，並在組上加 .has-glide；
-     選取底由 app.css 的 .has-glide::before 畫。很多選項組換選取時會整段重繪，所以每組記住上一次的位置：
-     同一批重繪裡在原地換上的新組，從舊的一組此刻看到的位置滑過去；一組消失後再出現、出現在別的位置，或視窗大小與字型改變時，
-     就直接放好，不滑動。Windows 高對比佈景不加 .has-glide，選中的樣式由 app.css 用系統色畫。
+     這裡量出每組目前選中的那一格，寫入 --glide-x、--glide-y、--glide-w、--glide-h，並在組上加 .has-glide，
+     選取底由 app.css 的 .has-glide::before 畫出。很多選項組換選取時會整段重繪，所以每組都記住上一次的位置。
+     同一批重繪裡在原地換上的新組，從舊的那一組此刻看到的位置滑過去。一組消失後再出現、出現在別的位置，或視窗大小與字型改變時，
+     就直接放到定位，不播滑動。Windows 高對比佈景不加 .has-glide，選中的樣式由 app.css 用系統色畫。
      整個 JE Tool 用 Liquid Glass 的質感，所以滑動照 Apple 控制項的做法：
      選取在滑動時浮起來變成玻璃（組的 ::after），朝目的地拉長，前緣先到、後緣跟上，到位後落回原本的一片（組的 ::before）。
      底線頁籤（line: true）只有底線滑過去，也是前緣先到。路徑在這裡算好交給瀏覽器播放，滑到一半又重繪時，從當下看到的形狀接著滑。
-     流程欄（rigid: true）不浮起也不拉長：放大縮小過於醒目，要維持原本的樣子與相同的寬度，
-     所以那一片照原樣、同樣大小平移到新的步驟。
+     流程欄（rigid: true）不浮起也不拉長，因為放大縮小太醒目，要維持原本的樣子與相同的寬度，
+     所以那一片照原樣、以相同大小平移到新的步驟。
      選中的字也跟著選取一起換：目的地的字等選取快到時才變粗、變色，原本的字在選取離開時就變回一般（item 是選項，text 是要換樣子的字）。
-     減少動態時直接放到新的位置。只改呈現，不改 state、不送 action。 */
+     減少動態時直接放到新的位置。這段只影響呈現，不改 state，也不送 action。 */
   var GLIDE_GROUPS = [
     { group: '.step-nav', item: '.toc-item', text: '.toc-item__label', active: '.toc-item--current', rigid: true },
     { group: '.seg-toggle', item: '.seg-toggle__btn', active: '.seg-toggle__btn[aria-selected="true"]' },
@@ -2671,7 +2674,7 @@
     var instantWithin = [];   // 寬度剛改變的欄：裡面的選取直接放好，其他欄照常滑動
     var observer;
 
-    // 組在版面上的位置，不受捲動影響；用來判斷重繪後的新組是不是在原地換上的。
+    // 算出組在版面上的位置，不受捲動影響，用來判斷重繪後的新組是不是在原地換上的。
     function layoutPosition(element) {
       var left = 0;
       var top = 0;
@@ -2684,8 +2687,8 @@
 
     // 每一緣各是一條彈簧，帶著自己的速度：滑到一半改去別的地方時，從此刻的位置與速度接著走（WWDC23「Animate with springs」）。
     // 選取像一滴水移過去：朝目的地的那一緣用快一點的彈簧先到，另一緣跟上，中途稍微拉長、到了收回原本的大小。
-    // 流程欄（rigid）四緣用同一條彈簧，大小相同時整片平移，不拉長也不縮放。
-    // 分段切換的選取在滑動時浮起成玻璃，用玻璃的彈簧（bounce 0.15）；流程欄與底線頁籤屬於內容層，不回彈。
+    // 流程欄（rigid）的四緣用同一條彈簧，大小相同時整片平移，不會拉長或縮放。
+    // 分段切換的選取在滑動時浮起變成玻璃，所以用玻璃的彈簧（bounce 0.15）。流程欄與底線頁籤屬於內容層，不會回彈。
     function glideMotion(from, to, carry, spec, now) {
       var forwardX = to.x + to.w / 2 >= from.x + from.w / 2;
       var forwardY = to.y + to.h / 2 >= from.y + from.h / 2;
@@ -2741,13 +2744,13 @@
 
     function px(value) { return Math.round(value * 10) / 10 + 'px'; }
 
-    // 字的樣子只看顏色與字重；兩種字型都是可變字重，所以字重可以平順地變。
+    // 字的樣子只看顏色與字重。兩種字型都是可變字重，所以字重可以平順地變。
     function textLook(element) {
       var style = global.getComputedStyle(element);
       return { color: style.color, fontWeight: style.fontWeight };
     }
 
-    // 組裡位置與大小和 rect 相同的那一個選項；滑到一半轉向時，起點不在任何選項上，就沒有。
+    // 找出組裡位置與大小和 rect 相同的那一個選項。滑到一半轉向時，起點不在任何選項上，所以會回傳 null。
     function itemAt(group, spec, rect) {
       var items = spec.item ? group.querySelectorAll(spec.item) : [];
       for (var i = 0; i < items.length; i += 1) {
@@ -2759,7 +2762,7 @@
 
     function textOf(spec, item) { return item && spec.text ? item.querySelector(spec.text) : item; }
 
-    // 字正在變的選項此刻的樣子；要在取消動畫之前讀。
+    // 讀出字正在變的選項此刻的樣子，要在取消動畫之前讀。
     function textInMotion(group) {
       var looks = new global.Map();
       (group.__glideAnimations || []).forEach(function (animation) {
@@ -2768,8 +2771,8 @@
       return looks;
     }
 
-    // 原本那一格的字在選取離開時就變回一般；目的地的字等選取快到時才變粗、變色，和選取一起到。
-    // 滑到一半改去別的地方時，字從此刻的樣子接著變：剛才的目的地退回一般，新的目的地仍等選取快到才變，不會先到。
+    // 原本那一格的字在選取離開時就變回一般，目的地的字等選取快到時才變粗、變色，和選取一起到。
+    // 滑到一半改去別的地方時，字從此刻的樣子接著變：剛才的目的地退回一般，新的目的地仍然等選取快到時才變。
     function animateText(group, spec, motion, options, prior) {
       var active = group.querySelector(spec.active);
       var activeText = textOf(spec, active);
@@ -2808,8 +2811,8 @@
       return animations;
     }
 
-    // 底線頁籤只有底線滑過去；流程欄的那一片同樣大小平移；分段切換的選取在滑動時浮起來變成玻璃，到了再落回原本的一片。
-    // motion.lifted 表示滑到一半就改去別的地方：玻璃已經浮起來，直接從當下的形狀轉向，不先閃回實心的一片。
+    // 底線頁籤只有底線滑過去，流程欄的那一片以相同大小平移，分段切換的選取則在滑動時浮起來變成玻璃，到了再落回原本的一片。
+    // motion.lifted 表示滑到一半就改去別的地方。這時玻璃已經浮起來，所以直接從當下的形狀轉向，不會先閃回實心的那一片。
     // elapsed 大於 0 時從那個進度接著播，用在整組被重繪換掉、但目的地沒變的時候。
     function animate(group, spec, motion, elapsed) {
       var prior = textInMotion(group);
@@ -2828,7 +2831,7 @@
           return { offset: frame.offset, transform: 'translate(' + px(frame.shape.x) + ', ' + px(frame.shape.y + frame.shape.h - 2) + ')', width: px(frame.shape.w) };
         }), Object.assign({ pseudoElement: '::before' }, options)));
       } else if (motion.rigid) {
-        // 大小沒變時只動位置，瀏覽器可以在合成層播放：換步驟時中欄重繪很重，這一片也不會停頓後一下跳到半路。
+        // 大小沒變時只動位置，瀏覽器可以在合成層播放。這樣換步驟時中欄重繪雖然很重，這一片也不會停頓之後一下跳到半路。
         var resize = Math.round(motion.from.w) !== Math.round(motion.to.w) || Math.round(motion.from.h) !== Math.round(motion.to.h);
         animations.push(group.animate(shapes.map(function (frame) {
           var key = { offset: frame.offset, transform: 'translate(' + px(frame.shape.x) + ', ' + px(frame.shape.y) + ')' };
@@ -2836,8 +2839,8 @@
           return key;
         }), Object.assign({ pseudoElement: '::before' }, options)));
       } else {
-        // 玻璃（組的 ::after）先浮起來蓋住原本的一片，原本的一片才淡掉；快到時目的地的一片先在玻璃底下出現，玻璃再淡掉。
-        // 兩片交接時互相蓋著，中間不會空一下。浮起只放大 2.5%，滑到一半最高、到了收回（Apple 讓觸控板操作的反應比直接觸控收斂）。
+        // 玻璃（組的 ::after）先浮起來蓋住原本的一片，原本的一片才淡掉。快到時，目的地的一片先在玻璃底下出現，玻璃再淡掉。
+        // 兩片交接時互相蓋著，中間不會空一下。浮起時只放大 2.5%，滑到一半時最大，到了就收回（Apple 讓觸控板操作的反應比直接觸控收斂）。
         var arrive = motion.arrive;
         var lens = shapes.map(function (frame) {
           var time = frame.time;
@@ -2885,7 +2888,7 @@
       frame = 0;
       instant = false;
       GLIDE_GROUPS.forEach(function (spec, specIndex) {
-        // 正在收起的舊畫面（JetMotion 放回去的舊元素）只是畫面，不算一組，也不佔順序。
+        // 正在收起的舊畫面（JetMotion 放回去的舊元素）只是殘留的畫面，不算一組，也不占順序。
         var groups = Array.prototype.filter.call(document.querySelectorAll(spec.group), function (group) {
           return !group.closest('[data-motion-leaving]');
         });
@@ -2905,9 +2908,9 @@
           var owner = holder ? holder.getAttribute('data-motion-key') : null;
           var entry = { group: group, rect: rect, at: at, owner: owner, motion: null };
           var fresh = !group.classList.contains('has-glide');
-          // 同一批重繪剛換掉舊的一組：新的一組接著舊的一組此刻看到的樣子。屬於同一個區塊（同一個 data-motion-key）就是同一組，
-          // 即使上方同時多了提示、整組被往下推也一樣（例如第三步換金額欄位格式時）；
-          // 沒有區塊識別的組，才用「在原地換上」判斷。選取畫在組自己的座標裡，組被推動時選取跟著組走。
+          // 同一批重繪剛換掉舊的一組時，新的一組接著舊的一組此刻看到的樣子。屬於同一個區塊（同一個 data-motion-key）就算同一組，
+          // 即使上方同時多了提示、整組被往下推也一樣（例如第三步換金額欄位格式時）。
+          // 沒有區塊識別的組，才看它是不是在原地換上。選取畫在組自己的座標裡，所以組被推動時選取會跟著組走。
           // 舊的一組在交叉淡化的舊畫面裡時，雖然還在頁面上，也算已經換掉。
           var replaced = fresh && !jump && last && last.group !== group &&
             (!last.group.isConnected || !!last.group.closest('[data-motion-leaving]')) &&
@@ -2921,13 +2924,13 @@
           if (jump) {
             stop(group);
           } else if (moving && (replaced || last.group === group) && sameRect(last.motion.to, rect)) {
-            // 目的地沒變：同一組繼續原本的滑動，不重新起跑；被換掉的新組從原本的進度接著播。
+            // 目的地沒變時，同一組繼續原本的滑動，不重新起跑，被換掉的新組則從原本的進度接著播。
             entry.motion = last.motion;
             if (last.group !== group) { animate(group, spec, last.motion, now - last.motion.start); }
           } else {
             if (replaced || (!fresh && last)) { start = visibleRect(last, now); }
             if (start && !sameRect(start, rect)) {
-              // 滑到一半改去別的地方：從此刻的形狀與速度接著走，選取已經浮起來，不先落回去。
+              // 滑到一半改去別的地方時，從此刻的形狀與速度接著走。因為選取已經浮起來，所以不會先落回去。
               var velocity = moving ? velocityAt(last.motion, now) : null;
               entry.motion = glideMotion(start, rect, { velocity: velocity, lifted: moving }, spec, now);
               animate(group, spec, entry.motion, 0);
@@ -2960,7 +2963,7 @@
     });
     document.addEventListener('change', schedule, true);
     global.addEventListener('resize', scheduleInstantly);
-    // 中欄與右側資料預覽的寬度在收合、展開資料預覽時沿彈簧變（app.css 的 .data-preview），選取跟著每一格放好，不在播完之後才跳。
+    // 收合或展開資料預覽時，中欄與右側資料預覽的寬度會沿彈簧變化（app.css 的 .data-preview），選取在每一格都跟著放好，不會等播完才跳過去。
     if (typeof global.ResizeObserver === 'function') {
       var columns = new global.ResizeObserver(function (entries) {
         entries.forEach(function (entry) { instantWithin.push(entry.target); });
@@ -2981,17 +2984,17 @@
   }
 
   /* ---- 動態共用的設定（純呈現） -------------------------------------------------------------
-     整個 JE Tool 的動態用 Apple 的彈簧（WWDC23「Animate with springs」）：duration 是看起來完成的時間，bounce 0 不回彈；
+     整個 JE Tool 的動態用 Apple 的彈簧（WWDC23「Animate with springs」）：duration 是看起來完成的時間，bounce 為 0 時不回彈。
      stiffness 是 (2π ÷ duration)²，阻尼比是 1 − bounce。被下一個操作打斷時，從此刻的位置與速度接著走向新的目標，
-     不會頓一下再從零速重新起跑。人機介面指引 Motion 說 Liquid Glass 用觸控板操作時的反應比直接觸控收斂，用滑鼠操作的 JET 跟著收斂，所以時間比 Apple 預設的 0.5 秒短一點。
-     app.css 的 --ease-spring 與 --motion-* 是同一組參數算出來的，兩邊要一起改。
-     長出來與收起來用下面 SPRINGS 的 open 與 close；字的淡入淡出不等版面動完就開始，很快完成，免得顯得太慢。
-     移除或清除東西時，要收起的那一個先輕微快速地晃一下再收起來：shake 是一條會來回的彈簧，
+     不會頓一下再從零速重新起跑。Apple 人機介面指引提到，Liquid Glass 用觸控板操作時的反應比直接觸控收斂，JET 用滑鼠操作，也跟著收斂，所以時間比 Apple 預設的 0.5 秒短一點。
+     app.css 的 --ease-spring 與 --motion-* 是用同一組參數算出來的，兩邊要一起改。
+     長出來與收起來用下面 SPRINGS 的 open 與 close。字的淡入淡出不等版面動完就開始，而且很快完成，免得顯得太慢。
+     移除或清除東西時，要收起的那一個先輕微快速地晃一下再收起來。shake 是一條會來回的彈簧，
      從原位帶著速度出發，左右晃兩下半就停（約 0.2 秒），見下面 JetMotion 的 removing。 */
   // 動態不能拖累進階條件篩選的操作，所以時間偏短。不回彈的彈簧形狀都一樣、只差時間長短，
   // 所以各動態用同一個比例取短，彼此的快慢順序一致。選取與帶過去的標籤約 0.3 秒，看得出從哪裡到哪裡，
-  // 不會一閃而過；收起的字先淡出，不需要看清去向，所以可以短到 0.22 秒。
-  // Apple 的玻璃在互動時帶一點彈性，「減少動態效果」才把彈性關掉，所以動態分成兩種性格：
+  // 不會一閃而過。收起的字先淡出，不需要看清去向，所以可以短到 0.22 秒。
+  // Apple 的玻璃在互動時帶一點彈性，只有開啟「減少動態效果」時才關掉彈性，所以動態分成兩種性格：
   // - 玻璃層被操作的東西用 bounce 0.15，接近 Apple 的 snappy：分段切換的玻璃選取、加入時帶過去的玻璃標籤，
   //   以及 app.css 的選單、對話框浮現與按鍵放開。看不出在彈，只是早一點到、收尾俐落，最多超過目標 0.6%。
   // - 內容層的版面改變維持 bounce 0：長出來、收起來、原地換掉、高度改變，以及流程欄與底線頁籤的選取。
@@ -3063,7 +3066,7 @@
     return Math.round((last + 0.004) * 1000);
   }
 
-  // 一段彈簧：值從 from 走向 to，初速 velocity（每秒）。at(now) 回傳此刻的值與速度；duration 是停下來的時間。
+  // 一段彈簧：值從 from 走向 to，初速 velocity（每秒）。at(now) 回傳此刻的值與速度。duration 是停下來的時間。
   function springSegment(preset, from, to, velocity, start) {
     var x0 = from - to;
     var v0 = velocity || 0;
@@ -3080,7 +3083,7 @@
     };
   }
 
-  // 從靜止開始的彈簧在 elapsed 毫秒時走了全程的多少；給只需要一條曲線的地方用。
+  // 算出從靜止開始的彈簧在 elapsed 毫秒時走了全程的多少，給只需要一條曲線的地方用。
   function springProgress(preset, elapsed) {
     if (elapsed <= 0) { return 0; }
     return 1 + springState(preset, -1, 0, elapsed / 1000)[0];
@@ -3090,10 +3093,10 @@
     return global.performance && typeof global.performance.now === 'function' ? global.performance.now() : Date.now();
   }
 
-  // 正由標籤帶過去的新一列（見 bindArrival）；JetMotion.carries 用它回答移焦點的一方要不要自己捲過去。
+  // 記下正由標籤帶過去的新一列（見 bindArrival）。JetMotion.carries 用它告訴移動焦點的一方，要不要自己捲過去。
   var carried = typeof global.WeakSet === 'function' ? new global.WeakSet() : null;
 
-  // 第一個符合的觸發元件與它的設定；沒有就回傳 null。
+  // 回傳第一個符合的觸發元件與它的設定，沒有就回傳 null。
   function matchTrigger(target, specs) {
     if (!target || !target.closest) { return null; }
     for (var i = 0; i < specs.length; i += 1) {
@@ -3107,8 +3110,8 @@
      加入、移除與清除在每個步驟都有動態，操作起來才一致。
      畫面多半是整段重繪，所以重繪前記下要比對的東西（capture），重繪後比對（play）：
      - 新出現的從 0 長到自己的大小，字等空間打開大半才淡入；
-     - 消失的，把重繪前的那一個放回原本的位置收到 0，字先淡出，收完才拿掉；後面的內容跟著收上來，不會一次跳上去。
-       放回去的舊元素不能按、讀屏軟體不唸，也拿掉 id、data-action 這類會被程式找到的識別；
+     - 消失的，把重繪前的那一個放回原本的位置收到 0，字先淡出，收完才拿掉。後面的內容跟著收上來，不會一次跳上去。
+       放回去的舊元素不能按，螢幕閱讀器也不會唸，並拿掉 id、data-action 這類會被程式找到的識別；
      - 長到一半或收到一半又重繪的，從此刻的樣子與速度接著播，連續快速操作也不會跳；
      - 外層也是新出現或消失時，只動最外層的那一個。data-motion-list 標出清單容器，清單裡的東西全部消失時仍放得回去。
      除了標了 data-motion-key 的東西，也比對它們底下直接一層、沒有自己識別的區塊，並處理原地的改變，全部流程畫面的動態才一致：
@@ -3118,14 +3121,14 @@
        裡面沒有接住的改變（例如表格換了列數），由內往外補上外層的高度改變。
      - 內容差很多的整塊（高過 THROUGH_HEIGHT，或頁籤換窗格的 swap）先淡掉舊的、再淡入新的，兩種內容不疊在一起。
      長出來、收起來與原地改變都用上面的 SPRINGS（Apple 的彈簧），被下一個操作打斷時帶著此刻的速度接著走。
-     正在輸入文字時不交叉淡化，免得每打一個字就閃一次；捲動容器本身不改高度，免得捲軸位置跑掉；
+     正在輸入文字時不交叉淡化，免得每打一個字就閃一次。捲動容器本身不改高度，免得捲軸位置跑掉。
      比一個畫面還高的區塊只改高度、不交叉淡化，免得整頁疊成兩層。
-     data-motion="fade" 只淡入淡出、不改大小，消失時在原處淡掉，用在整塊替換的窗格；data-motion="inline" 改成左右收放，用在一排的小標籤。
-     表格列不標，因為列不能縮到 0，表格交給包住它的區塊。換步驟這類整塊換掉的重繪由呼叫的一方決定不比對；
+     data-motion="fade" 只淡入淡出、不改大小，消失時在原處淡掉，用在整塊替換的窗格。data-motion="inline" 改成左右收放，用在一排的小標籤。
+     表格列不標，因為列不能縮到 0，表格交給包住它的區塊處理。換步驟這類整塊換掉的重繪，由呼叫的一方決定不比對。
      減少動態與 Windows 高對比佈景時直接換。
-     原地切換 hidden 的展開區不經過這裡，由 app.css 的 [data-collapsible] 處理；重繪期間 data-motion-rendering 讓它們不要重播。
-     只改呈現：不改 state、不送 action、不移動焦點與捲軸。 */
-  // 局部更新只查找仍在使用的元素；淡出複本及其子元素都屬於上一個畫面。
+     原地切換 hidden 的展開區不經過這裡，由 app.css 的 [data-collapsible] 處理，重繪期間的 data-motion-rendering 讓它們不要重播。
+     這段只影響呈現，不改 state、不送 action，也不移動焦點與捲軸。 */
+  // 局部更新只找仍在使用的元素，因為正在淡出的複本與它的子元素都屬於上一個畫面。
   function findLiveElement(root, selector) {
     if (!root) { return null; }
     var elements = root.querySelectorAll(selector);
@@ -3136,8 +3139,8 @@
   }
 
   var Motion = (function () {
-    // 舊複本只留下樣式用得到的 data- 屬性，其餘拿掉，程式與測試才找不到它。樣式要用的識別優先掛在 class 上；
-    // app.css 用到這裡沒留的屬性時，架構測試 AppearanceFrontendTests 會失敗，免得複本露出原形。
+    // 舊複本只留下樣式用得到的 data- 屬性，其餘拿掉，程式與測試才找不到它。樣式要用的識別優先掛在 class 上。
+    // app.css 用到這裡沒留下的屬性時，架構測試 AppearanceFrontendTests 會失敗，避免複本因為少了屬性而失去原本的樣式。
     var KEEP_ON_LEAVING = /^data-(?:motion$|motion-key$|common-card$|step-index$|child-|period-end-days$)/;
     var DROP_ON_LEAVING = ['id', 'name', 'for', 'form', 'aria-controls', 'aria-describedby', 'aria-labelledby',
       'aria-owns', 'aria-activedescendant', 'aria-live', 'tabindex'];
@@ -3173,8 +3176,8 @@
     // 長出來、收起來與原地改變的紀錄放在同一處：同一個東西在整段重繪與局部重繪之間都接得上。
     function registry() { return records; }
 
-    // 清單容器的身分：最近的外層 key，加上它自己的 data-motion-list；沒有名稱時用它的標籤與第一個 class，
-    // 外層多了「已完成」這類狀態 class 時仍是同一個清單。
+    // 清單容器的身分由最近的外層 key 加上它自己的 data-motion-list 組成。沒有名稱時改用它的標籤與第一個 class，
+    // 這樣外層多了「已完成」這類狀態 class 時，仍算同一個清單。
     function listOf(container) {
       if (!container || !container.getAttribute) { return ''; }
       var owner = container.closest('[data-motion-key]');
@@ -3186,7 +3189,7 @@
     function presenceAt(record, at) { return Math.min(Math.max(record.segment.at(at)[0], 0), 1); }
     function speedAt(record, at) { return record.segment.at(at)[1]; }
 
-    // 字等空間打開一些才出現，收起時先淡掉；打開到八成五時已經完全清楚，不拖到最後。
+    // 字等空間打開一些才出現，收起時先淡掉。打開到八成五時字已經完全清楚，不會拖到最後才出現。
     function opacityAt(presence) {
       var value = Math.min(Math.max((presence - 0.25) / 0.6, 0), 1);
       return value * value * (3 - 2 * value);
@@ -3251,8 +3254,8 @@
     }
 
     // 從 from 播到 to（0 或 1），帶著初速 options.velocity：長出來用 SPRINGS.open，收起來用 SPRINGS.close。
-    // fade 只改透明度；其餘依大小逐格算好，交給瀏覽器播放。options.delay 是晚多少毫秒才開始（等移除前的晃動），
-    // 這段時間停在起點；被下一次重繪打斷時，從起點接著走。
+    // fade 只改透明度，其餘依大小逐格算好，交給瀏覽器播放。options.delay 是延後多少毫秒才開始（用來等移除前的晃動），
+    // 這段時間停在起點。被下一次重繪打斷時，從起點接著走。
     function verticalFlexItem(element) {
       if (!element || !element.parentElement) { return false; }
       var style = global.getComputedStyle(element.parentElement);
@@ -3275,7 +3278,7 @@
           size.axis.forEach(function (name) { frame[name] = (size.natural[name] * presence).toFixed(2) + 'px'; });
           // flex 與 grid 的項目預設不會縮得比內容小，收放期間放開最小尺寸，大小才真的跟著變。
           frame[size.inline ? 'minWidth' : 'minHeight'] = '0px';
-          // 有高度上限的直向 flex 清單會把放開最小尺寸的項目一起壓扁；收放期間不伸縮，大小只照這裡算的。
+          // 有高度上限的直向 flex 清單，會把放開最小尺寸的項目一起壓扁，所以收放期間不讓它伸縮，大小只照這裡算的值。
           if (freezeFlex) {
             frame.flexShrink = '0';
             frame.flexGrow = '0';
@@ -3343,7 +3346,7 @@
     }
 
     // 這一層的東西是不是左右排（flex 橫排或多欄的 grid）。左右排的東西出現或消失時不上下收放，
-    // 在一排裡收高度看起來不對；它們只在原地改變時交叉淡化與改變高度。
+    // 因為在一排裡收高度看起來不對，所以它們只在原地改變時交叉淡化與改變高度。
     function acrossOf(element) {
       var style = global.getComputedStyle(element);
       if (style.display.indexOf('flex') >= 0) { return style.flexDirection.indexOf('row') === 0; }
@@ -3351,8 +3354,8 @@
       return false;
     }
 
-    // 每個東西在它的容器裡和哪些要比對的東西相鄰，依畫面上的順序；也記下容器本身是哪一個要比對的東西，
-    // 以及它在容器裡排第幾個，旁邊沒有可以對齊的東西時，照原本的位置放回去。
+    // 依畫面上的順序，記下每個東西在容器裡和哪些要比對的東西相鄰。也記下容器本身是哪一個要比對的東西，
+    // 以及它在容器裡排第幾個，這樣旁邊沒有可以對齊的東西時，可以照原本的位置放回去。
     function siblingsOf(items) {
       var keys = new global.Map();
       items.forEach(function (item) { keys.set(item.element, item.key); });
@@ -3457,7 +3460,7 @@
     }
 
     /* 重繪前打開的選單（共用的 .jet-menu，例如已儲存情境的「操作」）：重繪後同一個位置是收起的新選單，舊的會一下子不見，
-       例如按下「移除」後整步重繪。所以記下它們，重繪後在原處放一份很快淡出、稍微縮回按鈕，
+       例如按下「移除」後整步重繪。所以記下它們，重繪後在原處放一份複本，讓它很快淡出、稍微縮回按鈕，
        和直接關閉選單時 app.css 的淡出一樣。 */
     var OPEN_MENU_TOGGLES = '.jet-menu__toggle[aria-expanded="true"]';
     var MENUS = '.jet-menu';
@@ -3519,7 +3522,7 @@
       };
     }
 
-    // 外層所有標了識別的東西，由內往外；用來判斷消失的東西是不是在使用者清除的範圍裡。
+    // 由內往外列出外層所有標了識別的東西，用來判斷消失的東西是不是在使用者清除的範圍裡。
     function ownersOf(element) {
       var keys = [];
       for (var node = element.parentElement; node; node = node.parentElement) {
@@ -3533,10 +3536,10 @@
        整個條件組合、刪除案件與其他流程裡移除或清除東西時，要拿掉的東西先輕微快速地晃一下，
        讓使用者知道這個東西要被移除了。
        按下移除、清除或刪除的一方先用 removing 說明要拿掉的是哪些東西：keys 是那些東西自己的 data-motion-key，
-       within 是外層的 data-motion-key，表示裡面消失的東西都算，only 可以再限定是哪一種（CSS 選擇器）；
-       等確認或等 JetApi 回來才重繪的，用 wait 說最多等多久。接下來比對時，符合的舊元素先在原位左右晃一下，
+       within 是外層的 data-motion-key，表示裡面消失的東西都算，only 可以再限定是哪一種（CSS 選擇器）。
+       要等確認或等 JetApi 回來才重繪的，用 wait 指定最多等多久。接下來比對時，符合的舊元素先在原位左右晃一下，
        晃到第二下時才和這一次重繪的其他動態一起開始收起，所以看得到是哪一個要被拿掉，下面的內容也不會在晃動時就先移動。
-       只晃使用者自己要拿掉的東西：切換情境、篩選清單這類讓東西消失的重繪不晃。 */
+       只晃使用者自己要拿掉的東西，切換情境、篩選清單這類讓東西消失的重繪不會晃。 */
     function removing(intent) {
       if (!intent) { return; }
       var keys = [].concat(intent.keys || []).filter(Boolean);
@@ -3545,7 +3548,7 @@
       removals.push({ keys: keys, within: within, only: intent.only || null, until: motionNow() + (intent.wait || 1000) });
     }
 
-    // 消失的這一個是不是使用者要拿掉的；是的話回傳那一筆說明。
+    // 判斷消失的這一個是不是使用者要拿掉的，是的話回傳那一筆說明。
     function intendedRemoval(item, intents) {
       for (var i = 0; i < intents.length; i += 1) {
         var intent = intents[i];
@@ -3556,7 +3559,7 @@
       return null;
     }
 
-    // 晃動的路徑：SPRINGS.shake 從原位帶著速度出發，來回幾次後停下；最遠偏離 SHAKE_REACH 像素，偏離小於 3% 時就停在原位。
+    // 晃動的路徑：SPRINGS.shake 從原位帶著速度出發，來回幾次後停下。最遠偏離 SHAKE_REACH 像素，偏離小於 3% 時就停在原位。
     var shakePath = null;
     function shakeFrames() {
       if (shakePath) { return shakePath; }
@@ -3592,7 +3595,7 @@
       });
     }
 
-    // 把消失的舊元素放回新畫面裡原本的位置：先找後面還在的鄰居，再找前面的；都沒有時，放在同一個容器裡新出現的東西前面
+    // 把消失的舊元素放回新畫面裡原本的位置：先找後面還在的鄰居，再找前面的。都沒有時，放在同一個容器裡新出現的東西前面
     // （例如空白提示換成第一份報告），最後才放進同一個具名清單容器的開頭。
     // 同一個空隙裡有新出現的東西時（原地換掉，例如摘要換成編輯畫面），舊的一律放在新的前面，再由 play 讓兩個在原處交叉淡化，
     // 不會讓新的先出現在上面、把正在收起的舊的往下推，看起來像重複了一塊。
@@ -3651,7 +3654,7 @@
       return false;
     }
 
-    // 放回去的舊元素只是畫面：不能按、讀屏軟體不唸，也拿掉會被程式或測試找到的識別。
+    // 放回去的舊元素只是殘留的畫面，不能按，螢幕閱讀器也不會唸，並拿掉會被程式或測試找到的識別。
     function retire(ghost) {
       if (ghost.hasAttribute('data-motion-leaving')) { return; }
       ghost.setAttribute('data-motion-leaving', '');
@@ -3690,7 +3693,7 @@
       return found;
     }
 
-    // 預約：加入的條件會由這裡長出來時，交給呼叫的一方決定何時顯示內容（例如飛過去的標籤到了才出現）。
+    // 預約：加入的條件會在這裡長出來時，由呼叫的一方決定何時顯示內容（例如飛過去的標籤到了才出現）。
     function claim(candidates) {
       if (!expectations.length) { return null; }
       var expectation = expectations[0];
@@ -3706,7 +3709,7 @@
     // 視窗縮到最小或被蓋住時不播：畫面看不到，播了也只會在回來時一起補播。
     function pageHidden() { return document.visibilityState === 'hidden'; }
 
-    // 數列裡最長的一段遞增子序列；回傳每個位置是否在裡面。
+    // 找出數列裡最長的一段遞增子序列，回傳每個位置是否在裡面。
     function longestRising(values) {
       var size = values.map(function () { return 1; });
       var previous = values.map(function () { return -1; });
@@ -3731,7 +3734,7 @@
         var before = snapshot.items[key];
         var element = current[key];
         if (before.implicit || before.leaving || !before.visible || !element || !shown(element) || !element.parentElement) { return; }
-        // 只處理重繪重建出來的新元素；同一個元素被搬動時舊的那一份就是它自己，不能拿來收起。
+        // 只處理重繪時重建出來的新元素。同一個元素只是被搬動時，舊的那一份就是它自己，所以不能拿來收起。
         if (element === before.element || before.element.isConnected) { return; }
         if (listOf(element.parentElement) !== before.list) { return; }
         var keys = parents.get(element.parentElement);
@@ -3786,7 +3789,7 @@
     }
 
     // 舊的那一份每一格都對齊新的那一份：上面有東西正在收起或長出來時，兩份一起移動，不會錯開。
-    // 新的那一份被之後的重繪換掉時，舊的那一份也一起拿掉，不留在畫面上。
+    // 新的那一份被之後的重繪換掉時，舊的那一份也一起拿掉，免得留在畫面上。
     function follow(ghost, element, life) {
       followers.push({ ghost: ghost, element: element, life: life });
       if (followers.length === 1) { global.requestAnimationFrame(track); }
@@ -3803,7 +3806,7 @@
       if (followers.length) { global.requestAnimationFrame(track); }
     }
 
-    // 高度的彈簧逐格取樣；opacity(time) 有給時一併寫上透明度。
+    // 逐格取樣高度的彈簧，有給 opacity(time) 時一併寫上透明度。
     function heightFrames(segment, duration, opacity, element) {
       var frames = [];
       var count = frameCount(duration);
@@ -3834,7 +3837,7 @@
 
     // 把舊的那一份放進容器裡，但不改變新的畫面。有些樣式看前後是誰（例如預篩選說明後面的按鈕列多留一點空間），
     // 舊的那一份插在新的前面或後面，都可能讓這類樣式失效、新的畫面跟著跳一下。所以依序試 spots 裡的位置，
-    // 選一個 around（新的那一份、它前後的東西與容器）都不受影響的位置；都不行就不放，直接換。舊的那一份要先設成不佔位置。
+    // 選一個讓 around（新的那一份、它前後的東西與容器）都不受影響的位置。都不行就不放，直接換。舊的那一份要先設成不占位置。
     function seat(ghost, parent, spots, around) {
       function shape() {
         return around.map(function (node) {
@@ -3876,7 +3879,7 @@
       return depth;
     }
 
-    // 原地改變：切換時要流暢、不要一閃而過：
+    // 原地改變，讓切換流暢、不會一閃而過：
     // - options.height 為 true 時，element 的高度沿彈簧從 options.from 變成 options.to，下面的內容跟著平順移動；
     // - 有 options.ghost（舊的那一份）時，舊的疊在 element 底下晚一點淡掉，element 很快淡入，也就是原地交叉淡化；
     //   options.through 為 true 時改成先後淡換（見 THROUGH_OUT）。改高度時兩份跟著同樣的高度。
@@ -4044,7 +4047,7 @@
       });
       if (claimed) { claimed.data = claimed.expectation.measure(claimed.item.element); }
 
-      // 原地改變的候選：同一個東西重繪後高度變了，或重繪重建後自己的字變了。同樣在放回舊元素之前量與比對；
+      // 原地改變的候選：同一個東西重繪後高度變了，或重繪重建後自己的字變了。同樣在放回舊元素之前量與比對。
       // 舊的那一份裡面有要收起的東西時，那些東西會被搬去新的畫面，舊的那一份不再完整，所以不拿來交叉淡化。
       // 捲動容器只交叉淡化、不改高度，高度交給外層。
       var limit = global.innerHeight || 800;
@@ -4072,7 +4075,7 @@
         (swaps[list] = swaps[list] || []).push(item.element);
         arriving.set(item.element, item);
       });
-      // 換了順序的東西拿它舊的位置當鄰居；新的位置不算，其他舊元素才放得回原本的順序。
+      // 換了順序的東西拿它舊的位置當鄰居，新的位置不算，這樣其他舊元素才放得回原本的順序。
       function lookup(key) { return moved[key] ? (placed[key + MOVED] || null) : (current[key] || placed[key] || null); }
       function isEntering(element) { return arriving.has(element); }
       // 放回去的是舊元素的複本：重繪前的畫面原封不動，同一個畫面週期裡再重繪一次時（例如切換金額欄位格式時先清掉
@@ -4097,8 +4100,8 @@
         return true;
       });
 
-      // 使用者要拿掉的東西（見上面的 removing）先晃一下：它們不和新出現的東西原地交叉淡化，晃完自己收起來；
-      // 這一次重繪的其他動態晚 SHAKE_LEAD 才開始。已經在收起中、或只是換了順序的不晃。
+      // 使用者要拿掉的東西（見上面的 removing）先晃一下：它們不和新出現的東西原地交叉淡化，晃完自己收起來。
+      // 這一次重繪的其他動態晚 SHAKE_LEAD 才開始。已經在收起中，或只是換了順序的東西不晃。
       var doomed = new global.Set();
       var now = motionNow();
       removals = removals.filter(function (intent) { return intent.until > now; });
@@ -4115,7 +4118,7 @@
       var lead = doomed.size ? SHAKE_LEAD : 0;
 
       // 原地換掉：同一個空隙裡一串舊的收起、一串新的長出（例如摘要換成編輯畫面、借方與貸方兩欄換成一個金額欄），
-      // 依順序一對一在原處交叉淡化，新的從舊的高度變成自己的高度；多出來的舊的移到最後一個新的後面再收起，
+      // 依順序一對一在原處交叉淡化，新的從舊的高度變成自己的高度。多出來的舊的移到最後一個新的後面再收起，
       // 多出來的新的照常長出來（Apple 讓東西在兩個狀態之間變形，而不是消失再出現）。
       var pairs = [];
       var crossing = new global.Set();
@@ -4166,8 +4169,8 @@
       leaving = leaving.filter(function (item) { return !pairedLeaving.has(item); });
       entering = entering.filter(function (item) { return !crossing.has(item); });
 
-      // 裡面還有東西在長出來、收起來或改變高度時，外層的高度交給它們自然帶動，外層不另外改高度；
-      // 裡面有任何東西在動時，外層也不交叉淡化，只換它自己的字。只淡入的窗格不改大小，不算。
+      // 裡面還有東西在長出來、收起來或改變高度時，外層的高度交給它們自然帶動，外層不另外改高度。
+      // 裡面有任何東西在動時，外層也不交叉淡化，只換它自己的字。只淡入的窗格不改大小，所以不列入。
       var sizing = new global.Set();
       entering.forEach(function (item) { if (item.size) { sizing.add(item.element); } });
       leaving.forEach(function (item) { sizing.add(item.element); });
@@ -4215,7 +4218,7 @@
       });
       changing.forEach(function (item) { if (item.grow) { start(item, true); } });
 
-      // 外層的高度原本交給裡面的動態帶動；裡面沒有接住的改變（例如對照表換了列數，表格不能收放）仍會讓它一下變高或變矮。
+      // 外層的高度原本交給裡面的動態帶動，但裡面沒有接住的改變（例如對照表換了列數，表格不能收放）仍會讓它一下變高或變矮。
       // 這時外層自己沿彈簧從原本的高度變成新的高度。由內往外檢查，裡面補上之後，外層量到的就已經是對的。
       changing.filter(function (item) {
         return !item.started && !item.scrolls && item.before.height > 0 && Math.abs(item.to - item.before.height) > 2;
@@ -4226,7 +4229,7 @@
       // 最後是只換字的：原地交叉淡化，高度不變。
       changing.forEach(function (item) { if (item.fade && !item.started) { start(item, false); } });
 
-      // 只淡入的窗格（data-motion="fade"）消失時，在原來的位置淡掉，不會一下子不見；它不佔位置，旁邊的東西照常移動。
+      // 只淡入的窗格（data-motion="fade"）消失時，在原來的位置淡掉，不會一下子不見。它不占位置，旁邊的東西照常移動。
       fadingOut.forEach(function (item) {
         var ghost = item.element;
         var parent = ghost.parentElement;
@@ -4261,7 +4264,7 @@
     }
 
     // 重繪前記下畫面。同一個畫面週期裡連續重繪時（例如開啟案件時一次十幾次、重繪途中又觸發重繪），
-    // 中間的版本從沒畫到螢幕上，所以一律拿這個週期第一次記下的、使用者真的看過的畫面來比；
+    // 中間的版本從沒畫到螢幕上，所以一律拿這個週期第一次記下的、使用者真的看過的畫面來比。
     // 這個週期裡只要有一次是整塊換掉（allowed 為 false），之後的重繪也都不比對。
     // 視窗縮到最小時瀏覽器不排下一個畫面週期，記下的畫面超過一秒就不再沿用，免得之後的重繪一直拿很久以前的畫面比。
     function begin(root, allowed) {
@@ -4316,11 +4319,11 @@
     }
     enter.count = 0;
 
-    // 單一個元素此刻長出來或收起來到哪裡、速度多少；沒有在播時回傳 null。
+    // 回傳單一元素此刻長出來或收起來到哪裡、速度多少，沒有在播時回傳 null。
     function progress(element) {
       var record = element && element.__jetMotionRecord;
       if (!record || record.element !== element) { return null; }
-      // WAAPI 可能到下一個畫面週期才起跑；反向時讀實際播放時間與畫面大小，不能只用呼叫時鐘推算。
+      // WAAPI 可能到下一個畫面週期才起跑，所以反向時要讀實際的播放時間與畫面大小，不能只用呼叫當下的時鐘推算。
       var elapsed = typeof record.animation.currentTime === 'number'
         ? Math.max(record.animation.currentTime - (record.delay || 0), 0) : motionNow() - record.start;
       if (elapsed >= record.duration) { return null; }
@@ -4334,16 +4337,16 @@
       return { presence: presence, velocity: speedAt(record, at), to: record.segment.to };
     }
 
-    // 已經從畫面上拿掉的舊元素放進 holder 的最後一格（整列寬），收起來再拿掉；用在換步驟時原本那一步的內容收回它的那一列。
+    // 把已經從畫面上拿掉的舊元素放進 holder 的最後一格（占整列寬），收起來之後再拿掉。換步驟時，原本那一步的內容就用這個方式收回它的那一列。
     // from 是它被拿掉時 progress() 記下的進度（例如還在長出來就換步驟），從那裡接著收。
-    // 放回去的舊元素和其他收起中的舊元素一樣不能按、讀屏軟體不唸。不能播動態時不放回去，回傳 false。
+    // 放回去的舊元素和其他收起中的舊元素一樣不能按，螢幕閱讀器也不會唸。不能播動態時不放回去，並回傳 false。
     function leave(element, holder, from) {
       if (!element || !holder || !motionAllowed() || !canAnimate() || pageHidden()) { return false; }
       if (element.__jetMotionRecord) { element.__jetMotionRecord.animation.cancel(); }
       retire(element);
       element.style.flex = '0 0 100%';
-      // 排在那一列所有東西之後：列裡的展開箭頭用 order 排到最右邊，收回的內容排在它前面時，箭頭會被擠到下一行，
-      // 收完拿掉的那一格，下面各列一次往上跳，切換尾段因此抖動。
+      // 排在那一列所有東西之後。列裡的展開箭頭用 order 排到最右邊，如果收回的內容排在它前面，箭頭會被擠到下一行，
+      // 收完拿掉那一格時，下面各列會一次往上跳，切換的尾段因此抖動。
       var last = 0;
       Array.prototype.forEach.call(holder.children, function (child) {
         if (child !== element) { last = Math.max(last, parseFloat(global.getComputedStyle(child).order) || 0); }
@@ -4397,7 +4400,7 @@
       element.removeAttribute('data-motion-revealing');
     }
 
-    // 捲過的地方（含自己），依在 element 裡的順序記下；複製出來的舊窗格捲到同一個位置。
+    // 依在 element 裡的順序，記下捲動過的地方（包含 element 自己），讓複製出來的舊窗格捲到同一個位置。
     function scrolledWithin(element) {
       var found = [];
       if (element.scrollTop || element.scrollLeft) { found.push({ index: -1, left: element.scrollLeft, top: element.scrollTop }); }
@@ -4409,9 +4412,9 @@
     }
 
     // 頁籤底下原地換窗格，切換時不閃：新的窗格從舊窗格的高度平順變成自己的高度，
-    // 舊的那一份疊在底下先淡掉，新的接著淡入，兩份內容不會同時疊在一起；下面的內容跟著平順移動。
+    // 舊的那一份疊在底下先淡掉，新的接著淡入，兩份內容不會同時疊在一起，下面的內容也跟著平順移動。
     // fill 在新的窗格顯示之後、量高度之前補上內容。
-    // 兩個窗格要在同一個容器裡；不能播動態時直接換。
+    // 兩個窗格不在同一個容器裡，或不能播動態時，直接換。
     function swap(from, to, fill) {
       if (!to) { return; }
       var smooth = !!from && from !== to && !from.hidden && from.isConnected && from.getClientRects().length > 0 &&
@@ -4426,7 +4429,7 @@
       var ghost = from.cloneNode(true);
       var scrolled = scrolledWithin(from);
       from.hidden = true;
-      // 窗格自己的淡入（app.css 的 [data-motion-pane]）交給這裡的交叉淡化，不重複播。
+      // 窗格自己的淡入（app.css 的 [data-motion-pane]）改由這裡的交叉淡化處理，所以先關掉轉場，避免重複播放。
       var transition = to.style.transition;
       to.style.transition = 'none';
       setShown(to, true);
@@ -4465,7 +4468,7 @@
       };
     }
 
-    // 預約下一次比對時長出來的條件；同一個事件處理完還沒用到就作廢。
+    // 預約下一次比對時長出來的條件。同一個事件處理完之後還沒用到，就作廢。
     function expect(expectation) {
       expectations.push(expectation);
       global.setTimeout(function () {
@@ -4478,7 +4481,7 @@
       findLive: findLiveElement,
       begin: begin, play: play, morph: morph, still: still, enter: enter, fold: fold, unfold: unfold, setShown: setShown, swap: swap,
       dismiss: dismiss, expect: expect, removing: removing, shake: shakeNow, leave: leave, progress: progress, allowed: motionAllowed,
-      // 加入的條件正由標籤帶過去時，中欄的捲動交給標籤（見下面的 bindArrival），移焦點的一方不要再瞬間捲過去。
+      // 加入的條件正由標籤帶過去時，中欄的捲動交給標籤（見下面的 bindArrival），移動焦點的一方就不要再瞬間捲過去。
       carries: function (element) { return !!carried && !!element && carried.has(element); }
     };
   })();
@@ -4494,17 +4497,17 @@
      - 到了標題上，標籤的字剛好疊在新的一列的標題上一起淡掉，玻璃也淡掉，像標籤被放進去。
      新的一列先向 JetMotion 預約：它照一般的方式長出來、內容淡入，只有標題空著，等標籤放下才出現。
      新的一列在中欄看得到的範圍外時（例如第二條以後的條件常在畫面下方），中欄跟著標籤用同一條曲線平順捲到新的一列，
-     標籤飛向捲完之後的位置，兩者同時到；移焦點不會造成瞬間捲動（見 filter-step-view.js 的 revealAddedRule）。
-     飛行途中使用者自己捲動時，標籤改跟著新的一列走，不再搶捲軸。減少動態或 Windows 高對比佈景時不飛，也不捲。
-     這裡只畫一個不接收滑鼠的標籤與帶著中欄捲動，不改 state、不送 action，也不移動任何元件的位置。 */
+     標籤飛向捲完之後的位置，兩者同時到達。移動焦點也不會造成瞬間捲動（見 filter-step-view.js 的 revealAddedRule）。
+     飛行途中使用者自己捲動時，標籤改跟著新的一列走，不再搶捲軸。減少動態或 Windows 高對比佈景時，標籤不飛，中欄也不捲。
+     這裡只畫一個不接收滑鼠的標籤，並帶著中欄捲動，不改 state、不送 action，也不移動任何元件的位置。 */
   var ARRIVAL_SOURCES = [
     // 常用篩選條件和預篩選分頁是同一種清單列：標籤從同一列的名稱上浮起來。
     { trigger: '.filter-entry [data-common-card]', within: '.filter-check', label: '.filter-check__label' },
     // 欄位「加入」打開的選單裡的每一項，一般條件與常用查法都一樣，標籤從按下的那一項上浮起來。
-    // 這裡在點擊的捕捉階段就量位置，那時選單還開著；選單隨後由共用選單關上。
+    // 這裡在點擊的捕捉階段就量位置，那時選單還開著。選單隨後由共用選單關上。
     // 這一條要排在下一條前面：選單裡的一般條件也帶著欄位識別，排在後面會改從列的名稱上浮起來，和常用查法不一致。
     { trigger: '.filter-entry .filter-field__shortcuts > .jet-menu__item' },
-    // 欄位條件分頁一列一個欄位，按鈕上的字是「加入」：標籤從同一列的欄位名稱上浮起來，不從「加入」上浮起來。
+    // 欄位條件分頁一列一個欄位，按鈕上的字是「加入」，所以標籤改從同一列的欄位名稱上浮起來。
     { trigger: '.filter-entry [data-add-field]', within: '.filter-field', label: '.filter-field__name' },
     // 「預篩選」分頁是名稱加「加入」的清單列，按「加入」時同樣看得到標籤移進條件組。
     { trigger: '.filter-entry [data-add-prescreen]', within: '.filter-check', label: '.filter-check__label' }
@@ -4559,8 +4562,8 @@
       return Math.min(springProgress(SPRINGS.carry, elapsed), 1);
     }
 
-    // 新的一列要整列看得到時，中欄該捲到哪裡：和 scrollIntoView({ block: 'nearest' }) 一樣只捲需要的距離；
-    // 一列比看得到的範圍還高時對齊上緣，標題一定看得到。看得到的範圍不含上面的玻璃標題列。
+    // 算出要讓新的一列整列看得到時，中欄該捲到哪裡。和 scrollIntoView({ block: 'nearest' }) 一樣只捲需要的距離。
+    // 一列比看得到的範圍還高時對齊上緣，讓標題一定看得到。看得到的範圍不含上面的玻璃標題列。
     // row 是新的一列播完之後在中欄內容裡的上下緣，limit 是那時候最多能捲到哪裡。
     function scrollPlan(area, row, limit) {
       var frame = area.getBoundingClientRect();
@@ -4577,7 +4580,7 @@
       return Math.abs(end - start) < 1 ? null : { from: start, to: end, last: start, free: false };
     }
 
-    // 標題先空著；放下時淡入。
+    // 標題先空著，等標籤放下時才淡入。
     function hide(title) {
       return [title.animate([{ opacity: 0 }, { opacity: 0 }], { duration: 10000, fill: 'forwards' })];
     }
@@ -4634,7 +4637,7 @@
         if (carried) { carried.delete(row); }
       }
 
-      // 很高的一列放下後，焦點所在的欄位若還在看得到的範圍外，再平順捲過去一點。
+      // 很高的一列放下後，如果焦點所在的欄位還在看得到的範圍外，再平順捲過去一點。
       function settleFocus() {
         var focused = document.activeElement;
         if (!area || !focused || !row.isConnected || !row.contains(focused)) { return; }
@@ -4654,7 +4657,7 @@
         settleFocus();
       }
 
-      // 新的一列在半路被重繪換掉時，標籤就地淡掉，不突然消失。
+      // 新的一列在半路被重繪換掉時，標籤就地淡掉，不會突然消失。
       function fadeAway() {
         if (done) { return; }
         done = true;
@@ -4676,7 +4679,7 @@
         ink = label.animate([{ opacity: 1 }, { opacity: 0 }], { duration: ARRIVAL_SETTLE, easing: 'ease-in', fill: 'forwards' });
       }
 
-      // 中欄跟著標籤捲，和標籤用同一條曲線、同時到；回傳還要捲的距離。使用者自己捲了就放手，不搶捲軸。
+      // 中欄跟著標籤捲，和標籤用同一條曲線、同時到達，回傳值是還要捲的距離。使用者自己捲動時就放手，不再控制捲軸。
       function drive(eased) {
         if (!plan || plan.free) { return 0; }
         if (Math.abs(area.scrollTop - plan.last) > 2) { plan.free = true; return 0; }
@@ -4705,7 +4708,7 @@
           return;
         }
         // 標籤飛向捲完之後新的一列標題的位置，所以一路平順，不會被捲動帶著上下晃。
-        // 標籤沿直線滑過去，大小不變，只靠彈簧的起步與放慢表現移動；先往上拱再落下的弧線看起來像在跳。
+        // 標籤沿直線滑過去，大小不變，只靠彈簧的起步與放慢表現移動。先往上拱再落下的弧線看起來像在跳，所以不用。
         var to = { x: point.x - offset.x, y: point.y - offset.y - remaining };
         var x = from.x + (to.x - from.x) * eased;
         var y = from.y + (to.y - from.y) * eased;
@@ -4713,7 +4716,7 @@
         var rise = Math.min(elapsed / ARRIVAL_LIFT, 1);
         var scale = 0.98 + 0.02 * (1 - (1 - rise) * (1 - rise));
         token.style.transform = 'translate(' + x.toFixed(1) + 'px, ' + y.toFixed(1) + 'px) scale(' + scale.toFixed(4) + ')';
-        // 標籤一到標題上就放下，不等彈簧的時間走完。
+        // 標籤一到標題上就放下，不必等彈簧的時間走完。
         if (!landed && (eased >= 1 || elapsed - ARRIVAL_LEAVE >= ARRIVAL_TRAVEL * 0.9)) { land(); }
         if (landed && now - landed >= ARRIVAL_SETTLE) { finish(); return; }
         global.requestAnimationFrame(step);
@@ -4724,7 +4727,7 @@
 
     document.addEventListener('click', function (event) {
       var match = motionAllowed() ? matchTrigger(event.target, ARRIVAL_SOURCES) : null;
-      // 「已加入」再按一下是拿掉條件，不是加入，不飛。
+      // 按鈕顯示「已加入」時再按一下是拿掉條件，所以標籤不飛。
       if (!match || match.trigger.disabled || match.trigger.getAttribute('aria-pressed') === 'true') { return; }
       var holder = match.spec.within ? match.trigger.closest(match.spec.within) : match.trigger;
       var text = holder && match.spec.label ? holder.querySelector(match.spec.label) : match.trigger;
@@ -4732,7 +4735,7 @@
       var source = { text: String(text.textContent || '').replace(/\s+/g, ' ').trim(), box: textBox(text) };
       if (!source.text || !source.box.width) { return; }
       Motion.expect({
-        // 加入多條時落在「選取中」的那一列；沒有就用第一條新的。
+        // 加入多條時落在「選取中」的那一列，沒有的話就用第一條新的。
         choose: function (elements) {
           var rows = elements.filter(function (element) { return element.matches(ARRIVAL_ROWS); });
           return rows.filter(function (element) { return element.classList.contains('rule-row--selected'); })[0] || rows[0] || null;
@@ -4755,10 +4758,10 @@
 
   /* ---- 使用者要拿掉的東西（純呈現） ---------------------------------------------------
      移除或清除東西時，要拿掉的東西先輕微快速地晃一下再收起來（見上面 JetMotion 的 removing）。
-     移除鈕放在要拿掉的東西裡面時，在這裡記下：按下的那一刻找出按鈕外層的 scope，記下它的 data-motion-key；
+     移除鈕放在要拿掉的東西裡面時，在這裡記下：按下的那一刻找出按鈕外層的 scope，記下它的 data-motion-key。
      inside 為 true 表示拿掉的是 scope 裡面的東西（例如清除一組的條件），only 再限定是哪一種。
      按鈕不在要拿掉的東西裡面（例如再按一次常用篩選條件的卡片），或要先確認、等 JetApi 回來才重繪（例如刪除案件）時，
-     由畫面程式在確認的那一刻呼叫 JetMotion.removing。這裡只記下，不改 state、不送 action。 */
+     由畫面程式在確認的那一刻呼叫 JetMotion.removing。這裡只做記錄，不改 state，也不送 action。 */
   var REMOVAL_SOURCES = [
     // 第五步：移除一條條件或子條件組、清除一組的條件、移除整組，以及確認移除已儲存的情境（等 JetApi 回來才重繪）。
     { trigger: '[data-action="remove-rule"], [data-compound-remove]', scope: '.rule-row' },
@@ -4769,7 +4772,7 @@
     { trigger: '[data-action="pending-remove"]', scope: '.pending-row' },
     { trigger: '[data-remove-posting-value]', scope: '.value-chip' },
     { trigger: '[data-category-remove]', scope: '.category-row' },
-    // 第三步：取消勾選一個攸關資料元素欄位、或「全部取消」時，收起的名稱與型別先晃一下（勾選時沒有東西消失，不會晃）。
+    // 第三步：取消勾選一個攸關資料元素欄位，或按「全部取消」時，收起的名稱與型別先晃一下。勾選時沒有東西消失，所以不會晃。
     { trigger: '[data-rde-column]', scope: '.rde-field', inside: true, only: '.rde-field__controls' },
     { trigger: '[data-action="clear-all-rde"]', scope: '[data-motion-key="map-options-gl"]', inside: true, only: '.rde-field__controls' }
   ];
@@ -4788,10 +4791,10 @@
   }
 
   /* ---- 視窗不在前景時（純呈現） -------------------------------------------------------------
-     Apple 人機介面指引 Windows：不在作用中的視窗不使用 vibrancy，看起來比較收斂、離得比較遠。
+     依照 Apple 人機介面指引對視窗的建議，不在作用中的視窗不使用 vibrancy，看起來比較收斂、離得比較遠。
      使用者切到 Excel 等其他程式時，標題列、表頭、選單與對話框的玻璃改成不透明、不模糊背景（app.css 的 html.window-inactive），
-     回到 JE Tool 時恢復；切換本身不另加動態。只看視窗的 blur 與 focus 事件：頁面從沒取得焦點時維持平常的樣子。
-     只改呈現，不改 state、不送 action。 */
+     回到 JE Tool 時恢復，切換本身不另加動態。這裡只看視窗的 blur 與 focus 事件，所以頁面從沒取得焦點時維持平常的樣子。
+     這段只影響呈現，不改 state，也不送 action。 */
   function bindWindowFocus() {
     var root = document.documentElement;
     if (!root || !root.classList || typeof global.addEventListener !== 'function') { return; }
@@ -4813,8 +4816,8 @@
     bindRemoval();
     bindWindowFocus();
 
-    // JetApi action 常在 Ui.run factory 內接 .then()；由真正送出 request 的邊界通知，
-    // 才不會因最外層 promise 已失去 requestId 而讓取消鈕消失。
+    // JetApi action 常在 Ui.run 的 factory 裡接 .then()，所以改由真正送出 request 的地方通知，
+    // 取消鈕才不會因為最外層的 promise 已經沒有 requestId 而消失。
     if (global.JetApi && typeof global.JetApi.onRequestStarted === 'function') {
       global.JetApi.onRequestStarted(function (request) {
         if (request && CANCELLABLE_ACTIONS[request.action] && Store.getState().busy) {
@@ -4823,8 +4826,8 @@
         }
       });
     }
-    // 取消鈕對準的 request 一結束就清掉對象：同一項作業後面還有不能取消的階段時（例如開案後讀訊息紀錄），
-    // 取消鈕收起，不會對準已經結束的 request。
+    // 取消鈕對準的 request 一結束就清掉對象。同一項作業後面還有不能取消的階段時（例如開案後讀訊息紀錄），
+    // 取消鈕會收起，不會對準已經結束的 request。
     if (global.JetApi && typeof global.JetApi.onRequestFinished === 'function') {
       global.JetApi.onRequestFinished(function (request) {
         if (request && request.requestId && Store.getState().activeRequestId === request.requestId) {
@@ -4834,7 +4837,7 @@
       });
     }
 
-    // 長作業進度只更新 busy chrome；最終結果以 action 回應為準。
+    // 長時間作業的進度只更新作業遮罩上的文字，最終結果以 action 的回應為準。
     if (global.JetApi && typeof global.JetApi.on === 'function') {
       global.JetApi.on('import.progress', function (progress) {
         if (!progress) { return; }
@@ -4886,7 +4889,7 @@
         global.JetApi.operationCancel({ requestId: targetRequestId })
           .then(function (result) {
             var latest = Store.getState();
-            // 回覆晚到時，對準的 request 可能已經結束、取消鈕已收起；只要同一項作業還在、沒有換成別的 request，照樣說明。
+            // 回覆晚到時，對準的 request 可能已經結束、取消鈕也已收起。只要同一項作業還在、沒有換成別的 request，就照樣說明。
             var sameTarget = latest.activeRequestId === targetRequestId ||
               (!latest.activeRequestId && latest.cancellationRequested);
             if (latest.busy && sameTarget && result) {
@@ -4935,7 +4938,7 @@
       });
     }
 
-    // 流程總覽：標題列鈕開啟；靜態背景遮罩關閉（卡片內動態 ✕ 於 bindOverview 綁定）。
+    // 流程總覽由標題列的按鈕開啟，按靜態的背景遮罩關閉。卡片裡動態產生的 ✕ 在 bindOverview 綁定。
     var overviewOpenBtn = document.querySelector('[data-action="overview-open"]');
     if (overviewOpenBtn) {
       overviewOpenBtn.addEventListener('click', function () {
@@ -4961,8 +4964,8 @@
         bridgeProbeSettled = true;
         Store.setBridgeReady(true);
         Store.setDevToolsEnabled(ping && ping.devToolsEnabled === true);
-        // 與案件清單並行取得使用者身分（右上角身分徽章用）。
-        // 純 UI 狀態；失敗（bridge 錯誤）靜默略過，不阻斷啟動、不進訊息面板。
+        // 和讀取案件清單同時取得使用者身分，給右上角的身分徽章使用。
+        // 這只是畫面狀態，bridge 回傳錯誤時直接略過，不影響啟動，也不寫進訊息面板。
         global.JetApi.systemWhoAmI({}).then(function (who) {
           if (who) { Store.setCurrentUser(who); }
         }, function () { /* whoAmI 失敗靜默略過 */ });

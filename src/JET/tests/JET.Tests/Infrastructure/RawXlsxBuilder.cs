@@ -7,7 +7,7 @@ namespace JET.Tests.Infrastructure;
 /// 以 ZipArchive 手刻最小 .xlsx 的測試工具：產出 ClosedXML 寫不出的形狀
 /// （phoneticPr/rPh 注音、row/cell 無 r 屬性、無 dimension、inlineStr/str/e 型別、
 /// styled-empty cell、自訂 numFmt、chartsheet、零工作表）。
-/// 只供 OpenXmlSaxTableReader 測試使用；正常 fixture 仍走 TestWorkbookBuilder。
+/// 只供 OpenXmlSaxTableReader 的測試使用，一般的測試活頁簿仍用 TestWorkbookBuilder 建立。
 /// </summary>
 internal sealed class RawXlsxBuilder
 {
@@ -18,7 +18,7 @@ internal sealed class RawXlsxBuilder
     private string? _sharedStringsXml;
     private string? _stylesXml;
 
-    /// <summary>worksheetXml = worksheet 元素的「內容」（通常含 dimension? + sheetData）。</summary>
+    /// <summary>worksheetInnerXml 是 worksheet 元素裡面的內容，通常是 sheetData，前面可以加上 dimension。</summary>
     public RawXlsxBuilder AddSheet(string name, string worksheetInnerXml)
     {
         _sheets.Add((name, worksheetInnerXml, false));
@@ -31,7 +31,7 @@ internal sealed class RawXlsxBuilder
         return this;
     }
 
-    /// <summary>sstInnerXml = 一串原始 &lt;si&gt; 項目。</summary>
+    /// <summary>sstInnerXml 是一串原始的 &lt;si&gt; 項目。</summary>
     public RawXlsxBuilder WithSharedStrings(string sstInnerXml)
     {
         _sharedStringsXml =
@@ -39,7 +39,7 @@ internal sealed class RawXlsxBuilder
         return this;
     }
 
-    /// <summary>stylesInnerXml = styleSheet 元素的「內容」（numFmts? + cellXfs 等）。</summary>
+    /// <summary>stylesInnerXml 是 styleSheet 元素裡面的內容，例如 cellXfs，前面可以加上 numFmts。</summary>
     public RawXlsxBuilder WithStyles(string stylesInnerXml)
     {
         _stylesXml =

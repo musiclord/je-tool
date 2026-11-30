@@ -1,5 +1,5 @@
 'use strict';
-// 頁內表單的主要動作放在最後，取消緊鄰左側；預覽保留在最前面。
+// 頁內表單的主要動作放在最後，取消放在它左邊，預覽放在最前面。
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { usageJourneyFixture } = require('./support/frontend-fixtures.cjs');
@@ -19,6 +19,6 @@ for (const mode of ['classic', 'grid']) test('mapping ' + mode + ' places previe
   f.click('[data-action="remap-gl"]');
   f.store.setMappingUiMode(mode);
   const actions = f.$('[data-bind="mapping-gl"] .panel__actions').querySelectorAll('button').map(button => button.textContent);
-  // 打開右側資料預覽的檢視一律寫「資料預覽」，順序不變。
+  // 兩種配對檢視裡，打開右側資料預覽的按鈕都寫「資料預覽」，按鈕順序也相同。
   assert.deepEqual(actions, ['資料預覽', '取消變更', '重新確認配對']);
 });

@@ -5,12 +5,12 @@ using JET.Domain;
 namespace JET.Application;
 
 /// <summary>
-/// query.dataPreview：給使用者看的資料預覽，只讀不寫。
+/// query.dataPreview：給使用者看的資料預覽，只讀取資料，不會修改案件內容。
 /// 用途是欄位配對時對照欄名與實際內容，以及進階篩選前先看數值、日期與摘要大概是什麼樣子。
-/// 用 limit 與 offset 分批讀，每次最多回傳 200 筆，不一次讀完整份資料。
+/// 用 limit 與 offset 分批讀，每次最多回傳 200 筆，不會一次讀完整份資料。
 /// GL(未納入測試) 可以用 exclusionReason 只看一種未納入原因。
-/// GL 與 GL(未納入測試) 依已確認的 GL 配對列欄位，回應另帶 columnDetails 寫出每欄的名稱與型別；
-/// 金額一律是照存下的值換算的精確字串，畫面補成四位小數。
+/// GL 與 GL(未納入測試) 依已確認的 GL 配對列出欄位，回應另帶 columnDetails，寫出每欄的名稱與型別。
+/// 金額一律是照存下的值換算的精確字串，由畫面補成四位小數。
 /// </summary>
 public sealed class QueryDataPreviewHandler(
     IProjectStore projectStore,
@@ -34,7 +34,7 @@ public sealed class QueryDataPreviewHandler(
 
         var offset = Math.Max(0, PayloadReader.GetOptionalInt(payload, "offset") ?? 0);
 
-        // 畫面只在 GL(未納入測試) 送四種原因之一；其他值只有程式送錯資料才會出現。
+        // 畫面只在查詢 GL(未納入測試) 時送出五種原因之一，其他值只會在程式送錯資料時出現。
         GlExclusionReason? exclusionReason = null;
         var exclusionReasonName = PayloadReader.GetOptionalString(payload, "exclusionReason");
         if (exclusionReasonName is not null)
@@ -66,8 +66,8 @@ public sealed class QueryDataPreviewHandler(
                 projectId, dataset, document.MoneyScale, limit, cancellationToken, offset, exclusionReason, glColumns),
             cancellationToken);
 
-        // TB、科目配對與 PBC 兩頁也帶欄名與型別，畫面依型別決定哪一欄靠右，不逐格判斷是不是數字。
-        // PBC 兩頁的欄名就是來源欄名；只有已確認配對到金額位置的來源欄標成金額，還沒確認配對時全部是文字。
+        // TB、科目配對與 PBC 兩頁也帶欄名與型別，畫面依型別決定哪一欄靠右，不必逐格判斷是不是數字。
+        // PBC 兩頁的欄名就是來源欄名。只有已確認配對到金額位置的來源欄標成金額，還沒確認配對時全部是文字。
         object[]? columnDetails = dataset switch
         {
             DataPreviewDataset.Gl or DataPreviewDataset.GlExcluded => preview.ColumnDetails?

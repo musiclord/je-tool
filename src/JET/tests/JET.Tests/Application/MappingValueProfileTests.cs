@@ -34,7 +34,7 @@ public sealed class MappingValueProfileTests
     {
         using var host = new HandlerTestHost();
         await CreateAsync(host, provider);
-        // 與 OrdinalIgnoreCase 的固定案例同一答案，不採 JS 大寫或 provider 自有 collation。
+        // 下面每組字串算不算相同，答案都要和 OrdinalIgnoreCase 的固定案例一致，不能改用 JS 的大寫轉換或 provider 自己的 collation 判斷。
         var cases = new (string Left, string Right, bool Equal)[]
         {
             ("ß", "SS", false), ("ı", "I", false), ("ſ", "S", false), ("K", "K", false),

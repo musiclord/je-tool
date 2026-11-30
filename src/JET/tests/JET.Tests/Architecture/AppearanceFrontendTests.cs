@@ -3,7 +3,7 @@ using Xunit;
 namespace JET.Tests.Architecture;
 
 /// <summary>
-/// 前端畫面的邊界守衛：案件摘要不重複目前步驟、總覽維持唯讀，以及畫面外觀
+/// 檢查前端畫面的幾項界線：案件摘要不重複目前步驟、總覽維持唯讀，以及畫面外觀
 /// （設計資源全在本機、品牌字樣、頂部玻璃帶、可按的操作與一致的動畫）。
 /// 流程是六步：「完成」不是獨立的步驟，欄位配對也不併入匯入。六步模型、第六步完成摘要與總覽的分錄統計
 /// 由前端的行為測試核對。
@@ -66,7 +66,7 @@ public sealed class AppearanceFrontendTests
         var css = ReadFrontend("css", "app.css");
         var loadableMarkup = markup + Environment.NewLine + css;
 
-        // WebView2 離線執行：任何 runtime 載入面都不得出現外部 URL。
+        // WebView2 離線執行，所以執行時會載入的 index.html 與 app.css 都不能出現外部 URL。
         Assert.DoesNotContain("http://", loadableMarkup, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("https://", loadableMarkup, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("src=\"//", loadableMarkup, StringComparison.OrdinalIgnoreCase);
@@ -190,8 +190,8 @@ public sealed class AppearanceFrontendTests
         var css = ReadFrontend("css", "app.css");
         var app = ReadFrontend("js", "app.js");
 
-        // 是一整條：同一片玻璃從視窗左緣到右緣，兩列時也不在案件摘要那裡斷開；顏色是淺色的玻璃，不是深色框帶。
-        // 玻璃畫在 index.html 裡 aria-hidden 的空元素 .app-shell__glass，不用 .app-shell::before。
+        // 標題列是一整條：同一片玻璃從視窗左緣延伸到右緣，排成兩列時也不會在案件摘要那裡斷開。顏色用淺色的玻璃，不用深色框帶。
+        // 玻璃畫在 index.html 裡 aria-hidden 的空元素 .app-shell__glass 上，沒有用 .app-shell::before，因為
         // WebView2 維護無障礙樹時，掛著虛擬元素的 .app-shell 一改樣式就把整個畫面的子樹重送一遍，捲動時 data-under-chrome 切換就會頓一下。
         // 玻璃是 .app-shell 的第一個子元素、標題列的前一個，疊放順序和 ::before 相同。
         Assert.Matches(
@@ -263,7 +263,7 @@ public sealed class AppearanceFrontendTests
         Assert.Contains("transform: scale(1.025);", css, StringComparison.Ordinal);
         Assert.Contains("box-shadow: var(--recess);   /* 往下凹的欄位，和凸起的按鍵分得出來 */", css, StringComparison.Ordinal);
 
-        // 退路：關閉透明效果與要求高對比時玻璃改成不透明；高對比佈景用系統色的線取代玻璃的邊；減少動態時按下不鼓起。
+        // 系統關閉透明效果或要求高對比時，玻璃改成不透明。高對比佈景用系統色的線取代玻璃的邊，減少動態時按鍵按下也不鼓起。
         var reduced = css[css.IndexOf("@media (prefers-reduced-transparency: reduce) {\n  :root {\n    --glass-bar:", StringComparison.Ordinal)..];
         reduced = reduced[..reduced.IndexOf("\n}\n", StringComparison.Ordinal)];
         Assert.Contains("--glass-bar: var(--color-surface);", reduced, StringComparison.Ordinal);
@@ -392,7 +392,7 @@ public sealed class AppearanceFrontendTests
         Assert.Contains(".rule-card > .report-output:last-child {", css, StringComparison.Ordinal);
         Assert.Contains(".report-output .report-item::before {", css, StringComparison.Ordinal);
         // 直接放在畫布上的托盤顏色較深：獨立的報告區用托盤色 --color-tray，
-        // 工作面裡的報告區用紙面的內凹色。意圖：產出是比周圍低一階的托盤。
+        // 工作面裡的報告區用紙面的內凹色，讓產出看起來是比周圍低一階的托盤。
         var tray = css[css.IndexOf("\n.report-output {", StringComparison.Ordinal)..];
         tray = tray[..(tray.IndexOf('}') + 1)];
         Assert.Contains("background: var(--color-tray);", tray, StringComparison.Ordinal);
@@ -432,7 +432,7 @@ public sealed class AppearanceFrontendTests
         var app = ReadFrontend("js", "app.js");
 
         // JetMotion 淡掉中的舊複本會拿掉 data-action，樣式掛在它上面時「新增條件組」會在切換第五步頁籤時變回白底，
-        // 所以樣式掛在 .btn--add。意圖：會新增東西的按鈕前面有加號。
+        // 所以樣式掛在 .btn--add，讓會新增東西的按鈕前面都有加號。
         Assert.Contains(".btn.btn--add {", css, StringComparison.Ordinal);
         Assert.Contains("class=\"btn btn--ghost btn--add\" data-action=\"add-set\"", ProductSources.FilterStepFrontend(), StringComparison.Ordinal);
         Assert.Contains("../assets/icons/fluent/add_20_regular.svg", css, StringComparison.Ordinal);
@@ -443,8 +443,8 @@ public sealed class AppearanceFrontendTests
         menuPlus = menuPlus[..(menuPlus.IndexOf('}') + 1)];
         Assert.Contains("add_20_regular.svg", menuPlus, StringComparison.Ordinal);
         Assert.Contains("background: var(--color-muted);", menuPlus, StringComparison.Ordinal);
-        // 低調按鈕是白色按鍵。意圖：列內按鈕看得出可以按，
-        // 由白底與細框表達，不用強調色；加號是灰色。
+        // 低調按鈕是白色按鍵，用白底與細框讓列內按鈕看得出可以按，
+        // 不用強調色，加號是灰色。
         var lowKey = css[css.IndexOf(".btn--tiny,\n.btn--ghost.btn--tiny {", StringComparison.Ordinal)..];
         lowKey = lowKey[..(lowKey.IndexOf('}') + 1)];
         Assert.Contains("background: var(--color-surface-raised);", lowKey, StringComparison.Ordinal);
@@ -454,8 +454,8 @@ public sealed class AppearanceFrontendTests
         plus = plus[..(plus.IndexOf('}') + 1)];
         Assert.Contains("background: var(--color-muted);", plus, StringComparison.Ordinal);
 
-        // 加入條件時用帶過去的玻璃標籤 .arrival-token；展開區由 app.css 的 [data-collapsible] 處理，打開與收起都轉場。
-        // 意圖：加入看得到落在哪裡、展開的內容從標題長出來、只畫呈現、減少動態時不做。
+        // 加入條件時用帶過去的玻璃標籤 .arrival-token，讓人看得到條件落在哪裡。展開區由 app.css 的 [data-collapsible] 處理，
+        // 打開與收起都有轉場，內容從標題長出來。這些動態只影響畫面呈現，減少動態時不播放。
         Assert.Contains("function bindArrival()", app, StringComparison.Ordinal);
         Assert.Contains("'(prefers-reduced-motion: reduce)'", app, StringComparison.Ordinal);
         Assert.Contains("ghost.setAttribute('aria-hidden', 'true');", app, StringComparison.Ordinal);
@@ -463,8 +463,8 @@ public sealed class AppearanceFrontendTests
         Assert.Contains("pointer-events: none;", css[css.IndexOf(".arrival-token {", StringComparison.Ordinal)..], StringComparison.Ordinal);
         Assert.Contains("@starting-style {\n  [data-collapsible]:not([hidden]) {", css, StringComparison.Ordinal);
         Assert.Contains("[data-collapsible][hidden] {", css, StringComparison.Ordinal);
-        // 動態用 Apple 的彈簧，展開用 --motion-open、收起用 --motion-close。
-        // 意圖：收起時 display 也跟著轉場。
+        // 動態用 Apple 的彈簧，展開用 --motion-open、收起用 --motion-close，
+        // 收起時 display 也跟著轉場。
         Assert.Contains("display var(--motion-open) allow-discrete", css, StringComparison.Ordinal);
         Assert.Contains("display var(--motion-close) allow-discrete", css, StringComparison.Ordinal);
         Assert.Contains("::details-content", css, StringComparison.Ordinal);
@@ -473,8 +473,8 @@ public sealed class AppearanceFrontendTests
     [Fact]
     public void Frontend_TopAreaHasNoColorBand_AndLightOnlyAnswersAPress()
     {
-        // 不用漸層框帶與立體高光，依 Apple 的設計理念：頂部和畫布同一張紙，
-        // 層級靠版面與分組；光只在按下時出現，不跟著指標移動；選取底滑動，高對比佈景與降低透明度都有退路。
+        // 依 Apple 的設計理念，頂部不用漸層框帶與立體高光，和畫布是同一張紙，層級靠版面與分組表達。
+        // 光只在按下時出現，不跟著指標移動。選取底會滑動，高對比佈景與降低透明度時都有替代的樣式。
         var css = ReadFrontend("css", "app.css");
         var app = ReadFrontend("js", "app.js");
 
@@ -499,8 +499,8 @@ public sealed class AppearanceFrontendTests
     [Fact]
     public void Frontend_AddRemoveClearAndSwitchMoveTheSameWay_AcrossTheWholeTool()
     {
-        // 這裡鎖住共用的做法：重繪前後由 JetMotion 比對 data-motion-key，加入的長出來、消失的收起來；
-        // 原地切換的展開區由 [data-collapsible] 兩個方向都轉場；流程欄的那一片同樣大小平移；訊息區的開關固定在欄底。
+        // 這裡鎖住共用的做法。重繪前後由 JetMotion 比對 data-motion-key，加入的東西長出來，消失的收起來。
+        // 原地切換的展開區由 [data-collapsible] 處理，打開與收起都有轉場。流程欄的那一片選取底維持同樣大小平移，訊息區的開關固定在欄底。
         var app = ReadFrontend("js", "app.js");
         var css = ReadFrontend("css", "app.css");
         var index = ReadFrontend("index.html");
@@ -524,8 +524,8 @@ public sealed class AppearanceFrontendTests
         Assert.Contains("if (motion.rigid) {", app, StringComparison.Ordinal);
         Assert.DoesNotContain(".step-nav.has-glide::after", css, StringComparison.Ordinal);
 
-        // 帶過去的標籤用 SPRINGS.carry 的彈簧。
-        // 意圖：標籤移動有固定的時間與曲線。
+        // 帶過去的標籤用 SPRINGS.carry 的彈簧，
+        // 讓標籤移動有固定的時間與曲線。
         Assert.Contains("var ARRIVAL_TRAVEL = SPRINGS.carry.duration * 1000;", app, StringComparison.Ordinal);
         Assert.Contains("function travelProgress(elapsed) {", app, StringComparison.Ordinal);
         Assert.Contains("return Math.min(springProgress(SPRINGS.carry, elapsed), 1);", app, StringComparison.Ordinal);
@@ -561,9 +561,9 @@ public sealed class AppearanceFrontendTests
     [Fact]
     public void Frontend_AddedConditionsCarryTheScroll_AndInPlaceChangesStayContinuous()
     {
-        // 這裡鎖住的做法：第二條以後的條件也帶著捲動飛進條件組，中欄不跳動；訊息區的高度跟著動，視窗矮時開關留在畫面裡；
-        // 切換常用篩選條件時第一格不閃；切換頁籤時已打開的區塊不重新長一次；原地換掉的區塊，新的不出現在舊的上面；
-        // 收合目前的步驟有動態；清單裡的項目換順序時有動態。
+        // 這裡鎖住幾種做法。第二條以後的條件也帶著捲動飛進條件組，中欄不會跳動。訊息區的高度跟著動，視窗矮時開關留在畫面裡。
+        // 切換常用篩選條件時第一格不閃，切換頁籤時已打開的區塊不會重新長一次，原地換掉的區塊，新的不會出現在舊的上面。
+        // 收合目前的步驟，以及清單裡的項目換順序時，都有動態。
         var app = ReadFrontend("js", "app.js");
         var css = ReadFrontend("css", "app.css");
         var filter = ProductSources.FilterStepFrontend();
@@ -584,12 +584,12 @@ public sealed class AppearanceFrontendTests
         // 長出來用彈簧並帶著此刻的速度；移除前先輕微快速地晃一下，同一次重繪的其他動態因此晚一點開始，所以呼叫帶 velocity 與 delay。
         Assert.Contains("run(root, item.key, item.element, item.size, item.presence, 1, { velocity: item.velocity, delay: lead });", app, StringComparison.Ordinal);
 
-        // 收放時 flex 項目放開最小尺寸、gap 跟著收放；舊的放在同一個空隙裡新出現的東西前面；換順序的在原位收起、新位置長出。
+        // 收放時 flex 項目放開最小尺寸，gap 也跟著收放。舊的放在同一個空隙裡新出現的東西前面，換了順序的在原位收起、在新位置長出。
         Assert.Contains("frame[size.inline ? 'minWidth' : 'minHeight'] = '0px';", app, StringComparison.Ordinal);
         Assert.Contains("function gapOf(element, layout, flex, inline) {", app, StringComparison.Ordinal);
         Assert.Contains("while (neighbor.previousElementSibling && entering(neighbor.previousElementSibling)) { neighbor = neighbor.previousElementSibling; }", app, StringComparison.Ordinal);
         Assert.Contains("function reordered(snapshot, current) {", app, StringComparison.Ordinal);
-        // 看不到畫面時不播；記下的畫面最多沿用一秒；still 之後的重繪拿 still 的結果來比；中途轉向時字仍和選取一起到。
+        // 看不到畫面時不播放，記下的畫面最多沿用一秒。still 之後的重繪拿 still 的結果來比，中途轉向時文字仍和選取一起到位。
         Assert.Contains("function pageHidden() { return document.visibilityState === 'hidden'; }", app, StringComparison.Ordinal);
         Assert.Contains("if (root.__jetMotionPending && at - root.__jetMotionAt < 1000) {", app, StringComparison.Ordinal);
         Assert.Contains("if (quiet > 0) {\n          root.__jetMotionPending = false;", app, StringComparison.Ordinal);
@@ -598,8 +598,8 @@ public sealed class AppearanceFrontendTests
         // 頁籤底下的窗格重新出現時，裡面已打開的展開區不重播。
         Assert.Contains("function setShown(element, visible) {", app, StringComparison.Ordinal);
         Assert.Contains("[data-motion-revealing] :is([data-collapsible], [data-motion-pane]) {", css, StringComparison.Ordinal);
-        // 頁籤底下換窗格由 JetMotion.swap 原地淡換、高度平順改變，切換時不閃；新的窗格用 setShown 顯示。
-        // 意圖：三組頁籤都經過同一個原地切換，已打開的展開區不重播。
+        // 頁籤底下換窗格由 JetMotion.swap 原地淡換、高度平順改變，切換時不閃，新的窗格用 setShown 顯示。
+        // 三組頁籤都經過同一個原地切換，所以已打開的展開區不會重播。
         // 第五步共用的檢視狀態是 FilterStep.viewState；分頁切換用 showOnly 就地顯示。
         Assert.Contains("showOnly(container.querySelectorAll('[data-filter-pane]'), function (pane) { return pane.dataset.filterPane === FilterStep.viewState.workspacePane; },", filter, StringComparison.Ordinal);
         Assert.Contains("showOnly(container.querySelectorAll('[data-condition-pane]'), function (pane) { return pane.dataset.conditionPane === FilterStep.viewState.conditionSource; });", filter, StringComparison.Ordinal);
@@ -611,7 +611,7 @@ public sealed class AppearanceFrontendTests
 
         // 收合目前的步驟：整段內容先收回標題再換成一行；展開時整段從標題長出來。
         // 展開與收合一致套用動態，換步驟時舊的步驟內容也收回它那一列、新的從標題長出來，
-        // 所以先找出新的內容再判斷要不要長出來。意圖：展開與換步驟時整段從標題長出來。
+        // 所以先找出新的內容，再判斷要不要讓它從標題長出來。
         Assert.Contains("global.JetMotion.fold(body, function () { Store.setStepFlowCollapsed(true); });", app, StringComparison.Ordinal);
         Assert.Contains("var newBody = container.querySelector('.stepflow-item--current > .stepflow-item__body');", app, StringComparison.Ordinal);
         Assert.Contains("} else if ((stepFolded || switching) && !bodyGrowth) {\n          global.JetMotion.enter(newBody);", app, StringComparison.Ordinal);
@@ -807,7 +807,7 @@ public sealed class AppearanceFrontendTests
     [Fact]
     public void Frontend_RemovalsShakeFirst_AndFadesStayQuick_AcrossTheWholeTool()
     {
-        // 淡入淡出要快；展開與收合的元素要一致套用動態；進階條件篩選加入條件時的標籤不要跳躍；
+        // 淡入淡出要快，展開與收合的元素要一致套用動態，進階條件篩選加入條件時的標籤不要跳躍。
         // 清除條件、右側條件組合、移除案件，以及其他流程中要移除或清除的東西，移除前都輕微快速地晃一下。
         // 這裡鎖住共用的做法：晃動由 JetMotion 統一處理，按下移除的地方只說明要拿掉的是什麼。
         var app = ReadFrontend("js", "app.js");

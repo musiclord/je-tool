@@ -47,7 +47,7 @@ namespace JET
     }
 
     /// <summary>
-    /// Release 也啟用的最後一道例外後盾。它不依賴只在 Debug 開啟的診斷日誌，寫入失敗時自己吞掉例外，
+    /// Release 組建也會啟用的最後一道例外後盾。它不依賴只在 Debug 開啟的診斷日誌，寫入失敗時會直接忽略例外，
     /// 避免診斷動作在程序已不穩定時造成第二次崩潰。
     /// </summary>
     internal sealed class GlobalExceptionFallbackLog
@@ -90,7 +90,7 @@ namespace JET
             }
             catch
             {
-                // 例外後盾不得再影響主程式；磁碟滿、ACL 或 shutdown I/O 失敗時放棄該行。
+                // 例外後盾不能再影響主程式。磁碟已滿、ACL 權限不足或關閉時 I/O 失敗，都只放棄這一行紀錄。
             }
         }
     }

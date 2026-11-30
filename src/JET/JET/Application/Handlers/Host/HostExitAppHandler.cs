@@ -4,7 +4,7 @@ namespace JET.Application;
 
 /// <summary>
 /// host.exitApp：要求關閉 JET 的視窗。
-/// 這裡只關視窗，不儲存進度；前端要先呼叫 project.saveProgress 存好進度。
+/// 這裡只關視窗，不會儲存進度，所以前端要先呼叫 project.saveProgress 存好進度。
 /// </summary>
 public sealed class HostExitAppHandler(IHostShell hostShell) : IApplicationActionHandler
 {

@@ -186,7 +186,7 @@ public sealed class SqliteRepositoryTests
         return new StagingRow(number, values);
     }
 
-    /// <summary>單來源描述（路徑為刻意不存在的 fixture，repository 不觸碰檔案系統）。</summary>
+    /// <summary>建立單一來源的描述。路徑刻意指向不存在的檔案，因為 repository 不會讀寫檔案系統。</summary>
     private static ImportSourceDescriptor Source(string fileName) =>
         new($@"C:\{fileName}", fileName, null, null, null);
 
@@ -224,8 +224,9 @@ public sealed class SqliteRepositoryTests
     }
 
     /// <summary>
-    /// 上次確認的配對那一列讀不出來時當作沒有，但案件資料庫本身開不了時照常報錯，和讀有效配對一樣
-    /// （LocalMappingStateStore.FindPreviousAsync 的註解）。missing 是資料夾裡沒有資料庫檔，empty 是資料庫檔是 0 位元組。
+    /// 上次確認的配對那一列讀不出來時，當作沒有上次的配對。但案件資料庫本身開不了時，照常回報錯誤，
+    /// 和讀取現在有效的配對一樣（見 LocalMappingStateStore.FindPreviousAsync 的註解）。
+    /// missing 是資料夾裡沒有資料庫檔，empty 是資料庫檔為 0 位元組。
     /// </summary>
     [Theory]
     [InlineData("missing")]
@@ -281,14 +282,14 @@ public sealed class SqliteRepositoryTests
             await command.ExecuteNonQueryAsync();
         }
 
-        // 第 1 版格式的配對是較早版本的 JET 保存的，不照當時的語意讀取，而是明確告訴使用者重新建立案件。
+        // 第 1 版格式的配對是較早版本的 JET 存的。讀到這種配對時不照當時的語意解讀，直接告訴使用者要重新建立案件。
         var exception = await Assert.ThrowsAsync<JetActionException>(() => new LocalMappingStateStore(db).FindAsync(
             projectId,
             DatasetKind.Gl,
             CancellationToken.None));
 
         Assert.Equal(JetErrorCodes.InvalidProjectSchema, exception.Code);
-        // 較早版本的 JET 建立的案件，訊息全程式用同一句，寫明刪除後重建。
+        // 遇到較早版本的 JET 建立的案件時，整個程式都用同一句訊息，寫明要刪除後重新建立。
         Assert.Equal(
             "這個案件是較早版本的 JET 建立的，目前版本無法開啟。請在案件清單刪除這個案件，再用目前版本重新建立並匯入資料。",
             exception.Message);
@@ -307,7 +308,7 @@ public sealed class SqliteRepositoryTests
         // 只有建案會建立案件資料庫，讀寫前的檢查不順便建表，所以照建案的做法先建表。
         await db.EnsureCreatedAsync(projectId, CancellationToken.None);
 
-        // 批次 A（gl，3 列）+ commit mapping + 模擬 target 資料
+        // 建立批次 A（gl，3 列），投影出 target 資料，並保存 GL 的配對
         var batchA = (await importRepo.ReplaceBatchAsync(
             projectId, DatasetKind.Gl, [new ImportSourceInput(Source("a.xlsx"),
             ["doc", "date", "acc", "name", "desc", "debit", "credit"],
@@ -328,7 +329,7 @@ public sealed class SqliteRepositoryTests
             new CommittedMapping(DatasetKind.Gl, DualSpec().Mapping, "dual", batchA.BatchId, DateTimeOffset.UtcNow),
             CancellationToken.None);
 
-        // TB 也放一筆 mapping，驗證不受 GL replace 影響
+        // TB 也存一筆配對，確認它不受 GL 換批次影響
         await mappingStore.SaveAsync(
             projectId,
             new CommittedMapping(
@@ -337,7 +338,7 @@ public sealed class SqliteRepositoryTests
                 "direct", "tb-batch", DateTimeOffset.UtcNow),
             CancellationToken.None);
 
-        // 批次 B（gl，2 列）→ A 的 staging/batch/target/mapping 應全部清除
+        // 匯入批次 B（gl，2 列）後，批次 A 的 staging、batch、target 與 mapping 都應清除
         var batchB = (await importRepo.ReplaceBatchAsync(
             projectId, DatasetKind.Gl, [new ImportSourceInput(Source("b.xlsx"),
             ["doc", "date", "acc", "name", "desc", "debit", "credit"],
@@ -408,7 +409,7 @@ public sealed class SqliteRepositoryTests
         // 照建案的做法先建表。
         await db.EnsureCreatedAsync(projectId, CancellationToken.None);
 
-        // 交錯送入:批次排序鍵(source_row_number)依送入順序 → D1 在第1,3,4 位、D2 在第2,5 位。
+        // 交錯送入：批次排序鍵 source_row_number 照送入順序排列，D1 在第 1、3、4 位，D2 在第 2、5 位。
         var batch = (await importRepo.ReplaceBatchAsync(
             projectId, DatasetKind.Gl, [new ImportSourceInput(Source("a.xlsx"),
             ["doc", "date", "acc", "name", "desc", "debit", "credit"],
@@ -428,24 +429,23 @@ public sealed class SqliteRepositoryTests
             CancellationToken.None);
 
         Assert.Empty(result.Errors);
-        // 全部列都被編號(無 null)
+        // 每一列都有編號，沒有 null
         Assert.Equal(0, await ScalarAsync(db, projectId, "SELECT COUNT(*) FROM gl WHERE line_item IS NULL"));
-        // 逐傳票重設:D1 最後一列(source_row_number 最大)= "3"、D2 = "2"
+        // 每張傳票各自從 1 開始編號：D1 最後一列（source_row_number 最大）是 "3"，D2 是 "2"
         Assert.Equal(3, await ScalarAsync(db, projectId,
             "SELECT line_item FROM gl WHERE voucher_number='D1' ORDER BY source_row_number DESC LIMIT 1"));
         Assert.Equal(2, await ScalarAsync(db, projectId,
             "SELECT line_item FROM gl WHERE voucher_number='D2' ORDER BY source_row_number DESC LIMIT 1"));
-        // D1 第一列 = "1"
+        // D1 第一列是 "1"
         Assert.Equal(1, await ScalarAsync(db, projectId,
             "SELECT line_item FROM gl WHERE voucher_number='D1' ORDER BY source_row_number ASC LIMIT 1"));
     }
 
     /// <summary>
-    /// 設計不變量:lineItem 未對應時的逐傳票編號必須是冪等的——對同一批次重複投影,
-    /// 讀回的完整編號序列(依 voucher_number, source_row_number)兩次必須完全相同。
-    /// 投影會先 DELETE target 再重建,若編號依賴殘留的 rowid/插入順序而非 source_row_number,
-    /// 重投影就會漂移;此測試以「兩次投影後序列字串相等」鎖住冪等性。
-    /// oracle:metamorphic 關係(同輸入重跑 → 同輸出)。
+    /// lineItem 未對應時，逐傳票編號必須是冪等的：同一批次投影兩次，
+    /// 依 voucher_number 與 source_row_number 讀回的完整編號序列要完全相同。
+    /// 投影會先 DELETE target 再重建。編號如果依賴殘留的 rowid 或插入順序，而不是 source_row_number，
+    /// 重新投影後編號就會跑掉。這個測試比對兩次投影後的序列字串，確認兩者相等。
     /// </summary>
     [Fact]
     public async Task GlProjection_LineItemUnmapped_RenumberingIsIdempotent()
@@ -459,7 +459,7 @@ public sealed class SqliteRepositoryTests
         // 照建案的做法先建表。
         await db.EnsureCreatedAsync(projectId, CancellationToken.None);
 
-        // 多傳票、交錯送入(無 lineItem)。
+        // 多傳票交錯送入（無 lineItem）。
         var batch = (await importRepo.ReplaceBatchAsync(
             projectId, DatasetKind.Gl, [new ImportSourceInput(Source("a.xlsx"),
             ["doc", "date", "acc", "name", "desc", "debit", "credit"],
@@ -474,7 +474,7 @@ public sealed class SqliteRepositoryTests
 
         var glRepo = new LocalGlRepository(db);
 
-        // 第一次投影 → 讀回編號序列
+        // 第一次投影後讀回編號序列
         var first = await glRepo.ProjectStagingToTargetAsync(
             projectId, batch.BatchId, DualSpec(), 10_000, DateParseOptions.Default, periodStart: DateOnly.MinValue, periodEnd: DateOnly.MaxValue,
             postingStatusMapped: false, postingStatusPolicy: null, committedUtc: DateTimeOffset.UnixEpoch,
@@ -482,7 +482,7 @@ public sealed class SqliteRepositoryTests
         Assert.Empty(first.Errors);
         var sequenceAfterFirst = await LineItemSequenceAsync(db, projectId);
 
-        // 第二次投影(同批次)→ 序列應與第一次完全相同
+        // 同批次第二次投影，序列應與第一次完全相同
         var second = await glRepo.ProjectStagingToTargetAsync(
             projectId, batch.BatchId, DualSpec(), 10_000, DateParseOptions.Default, periodStart: DateOnly.MinValue, periodEnd: DateOnly.MaxValue,
             postingStatusMapped: false, postingStatusPolicy: null, committedUtc: DateTimeOffset.UnixEpoch,
@@ -490,17 +490,17 @@ public sealed class SqliteRepositoryTests
         Assert.Empty(second.Errors);
         var sequenceAfterSecond = await LineItemSequenceAsync(db, projectId);
 
-        // 既鎖住絕對值(交錯輸入下 D1→1,2,3 / D2→1,2),也鎖住重投影冪等。
+        // 同時確認編號本身正確（交錯輸入時 D1 為 1,2,3、D2 為 1,2），以及重新投影後不變。
         Assert.Equal("1,2,3,1,2", sequenceAfterFirst);
         Assert.Equal(sequenceAfterFirst, sequenceAfterSecond);
     }
 
     /// <summary>
-    /// 邊角:voucher_number 為 NULL 時,逐傳票編號把所有 NULL-doc 列視為單一分區,
-    /// 在該分區內依 source_row_number 決定性地編 1..k;真實傳票 "D1" 獨立編 1,2,互不干擾。
-    /// 為產生 NULL voucher_number,NULL-doc 列的 value 字典「不含」doc 鍵(present-but-blank ""
-    /// 不是 null),故這些列以 inline StagingRow 建構,不用一律塞 doc 的 Row()。
-    /// oracle:規格(ROW_NUMBER OVER (PARTITION BY voucher_number ...);SQLite 將 NULL 視為同一分區)。
+    /// voucher_number 為 NULL 的邊界情況：逐傳票編號把所有沒有傳票號碼的列當成同一個分區，
+    /// 在分區內依 source_row_number 固定編成 1 到 k。真實傳票 "D1" 自己編成 1 與 2，兩邊互不影響。
+    /// 要產生 NULL 的 voucher_number，這些列的值字典不能有 doc 鍵，因為有鍵但值為空字串 "" 時不算 null。
+    /// 所以這些列直接建構 StagingRow，不用一律帶 doc 的 Row()。
+    /// 預期值依規格：編號用 ROW_NUMBER OVER (PARTITION BY voucher_number ...)，SQLite 把 NULL 視為同一分區。
     /// </summary>
     [Fact]
     public async Task GlProjection_LineItemUnmapped_NullVoucherNumber_NumbersWithinNullGroup()
@@ -514,13 +514,13 @@ public sealed class SqliteRepositoryTests
         // 照建案的做法先建表。
         await db.EnsureCreatedAsync(projectId, CancellationToken.None);
 
-        // 缺 doc 鍵 → 投影後 voucher_number 為 NULL(present-but-blank 不算);仍給 debit 確保列可投影。
+        // 缺少 doc 鍵時，投影後的 voucher_number 為 NULL，有鍵但值為空字串則不算。這些列仍然填入 debit，確保可以投影。
         StagingRow NoDocRow(int n, string debit) => new(n, new Dictionary<string, string>
         {
             ["date"] = "2024-01-01", ["acc"] = "1101", ["name"] = "現金", ["desc"] = "t", ["debit"] = debit
         });
 
-        // 交錯:3 列無 doc(source_row_number 2,4,6)+ 傳票 D1 兩列(3,5)。
+        // 交錯排列：3 列沒有 doc（source_row_number 為 2、4、6），傳票 D1 有兩列（3、5）。
         var batch = (await importRepo.ReplaceBatchAsync(
             projectId, DatasetKind.Gl, [new ImportSourceInput(Source("a.xlsx"),
             ["doc", "date", "acc", "name", "desc", "debit", "credit"],
@@ -540,27 +540,27 @@ public sealed class SqliteRepositoryTests
             CancellationToken.None);
         Assert.Empty(result.Errors);
 
-        // 前置事實:NULL-doc 列確實寫成 voucher_number IS NULL；schema 不允許 NULL 時這裡就會失敗，下面的編號斷言也就沒有意義。
+        // 先確認沒有傳票號碼的列確實寫成 voucher_number IS NULL。下面的編號斷言要有 NULL 才有意義，所以 schema 不允許 NULL 時，這一步就會先失敗。
         Assert.Equal(3, await ScalarAsync(db, projectId,
             "SELECT COUNT(*) FROM gl WHERE voucher_number IS NULL"));
 
-        // 全部列(含 NULL-doc)都被編號:無 null line_item。
+        // 每一列都有編號，包括沒有傳票號碼的列，沒有 null 的 line_item。
         Assert.Equal(0, await ScalarAsync(db, projectId, "SELECT COUNT(*) FROM gl WHERE line_item IS NULL"));
 
-        // NULL 分區內依 source_row_number 決定性編 1..3:最後一列(rn 最大)= "3"、第一列 = "1"。
+        // NULL 分區內依 source_row_number 依序編成 1 到 3：最後一列（source_row_number 最大）是 "3"，第一列是 "1"。
         Assert.Equal(3, await ScalarAsync(db, projectId,
             "SELECT line_item FROM gl WHERE voucher_number IS NULL ORDER BY source_row_number DESC LIMIT 1"));
         Assert.Equal(1, await ScalarAsync(db, projectId,
             "SELECT line_item FROM gl WHERE voucher_number IS NULL ORDER BY source_row_number ASC LIMIT 1"));
 
-        // D1 獨立分區編 1,2,不受 NULL 分區影響。
+        // D1 自成一個分區，編成 1 與 2，不受 NULL 分區影響。
         Assert.Equal(2, await ScalarAsync(db, projectId,
             "SELECT line_item FROM gl WHERE voucher_number='D1' ORDER BY source_row_number DESC LIMIT 1"));
         Assert.Equal(1, await ScalarAsync(db, projectId,
             "SELECT line_item FROM gl WHERE voucher_number='D1' ORDER BY source_row_number ASC LIMIT 1"));
     }
 
-    /// <summary>讀回 line_item 序列(依 voucher_number, source_row_number 的逗號串接;text → 直接 group_concat)。</summary>
+    /// <summary>讀回 line_item 序列（依 voucher_number 與 source_row_number 排序後以逗號串接，text 欄可直接 group_concat）。</summary>
     private static async Task<string> LineItemSequenceAsync(SqliteProjectDatabase db, string projectId)
     {
         await using var connection = db.CreateConnection(projectId);
@@ -585,7 +585,7 @@ public sealed class SqliteRepositoryTests
         // 照建案的做法先建表。
         await db.EnsureCreatedAsync(projectId, CancellationToken.None);
 
-        // 來源含項次欄 "ln",值有跳號(10,20);對應後應逐字保留、不重編成 1,2。
+        // 來源有項次欄 "ln"，值有跳號（10、20）。對應這一欄後，投影要照原值保留 10、20，不會重新編成 1、2。
         StagingRow LineRow(int n, string doc, string ln, string debit) => new(n, new Dictionary<string, string>
         {
             ["doc"] = doc, ["date"] = "2024-01-01", ["acc"] = "1101", ["name"] = "現金", ["desc"] = "t",
@@ -634,7 +634,7 @@ public sealed class SqliteRepositoryTests
         // 照建案的做法先建表。
         await db.EnsureCreatedAsync(projectId, CancellationToken.None);
 
-        // 重現借貸欄誤配傳票總額的案例：借=貸，DualAmount 逐列淨額恆 0 → 整個母體退化。
+        // 重現借貸欄都誤配到傳票總額的情況：每列借方等於貸方，DualAmount 算出的逐列淨額都是 0，整批 GL 的金額全部變成 0。
         var batch = (await importRepo.ReplaceBatchAsync(
             projectId, DatasetKind.Gl, [new ImportSourceInput(Source("a.xlsx"),
             ["doc", "date", "acc", "name", "desc", "debit", "credit"],
@@ -648,15 +648,15 @@ public sealed class SqliteRepositoryTests
             CancellationToken.None));
 
         Assert.Equal(JetErrorCodes.GlAmountsAllZero, ex.Code);
-        // 整批 rollback:target 空(壞母體未落地)。
+        // 整批 rollback，gl 仍是空表，這批金額有問題的資料沒有寫入。
         Assert.Equal(0, await ScalarAsync(db, projectId, "SELECT COUNT(*) FROM gl"));
     }
 
     /// <summary>
-    /// 必填文字欄整欄空白偵測：來源若有兩個同名「摘要」欄且一空一有值，配到空的那欄
-    /// 會讓 blank_description 全列誤命中。投影成功，但 description 配到的來源欄整欄空 → ProjectionResult
-    /// 帶非阻斷警示，指名是哪個必填欄、配到哪個來源欄；有值的必填欄不誤報。
-    /// oracle：規格（GlMappedColumnAudit：必填文字欄整欄空白才警示，金額/日期欄不在此）。
+    /// 偵測必填文字欄整欄空白。來源如果有兩個同名的「摘要」欄，一欄空白、一欄有值，配到空白那一欄
+    /// 會讓 blank_description 每一列都誤命中。這時投影仍然成功，但 description 配到的來源欄整欄空白，
+    /// 所以 ProjectionResult 會帶一則不擋下流程的警示，指出是哪個必填欄、配到哪個來源欄。有值的必填欄不會被誤報。
+    /// 預期值依 GlMappedColumnAudit 的規格：只有必填文字欄整欄空白才警示，金額與日期欄不在檢查範圍內。
     /// </summary>
     [Fact]
     public async Task GlProjection_RequiredTextColumnAllEmpty_ReturnsActionableWarning()
@@ -670,7 +670,7 @@ public sealed class SqliteRepositoryTests
         // 照建案的做法先建表。
         await db.EnsureCreatedAsync(projectId, CancellationToken.None);
 
-        // desc 欄整欄空白（present-but-blank）；其餘必填欄正常、金額非退化（借/貸各 100）。
+        // 每一列都有 desc 鍵，但值都是空字串。其餘必填欄正常，金額也不會全是 0（借方、貸方各 100）。
         StagingRow EmptyDescRow(int n, string doc, string? debit, string? credit)
         {
             var v = new Dictionary<string, string>
@@ -694,15 +694,15 @@ public sealed class SqliteRepositoryTests
             postingStatusMapped: false, postingStatusPolicy: null, committedUtc: DateTimeOffset.UnixEpoch,
             CancellationToken.None);
 
-        Assert.Empty(result.Errors);                  // 投影成功（空摘要不阻斷）
+        Assert.Empty(result.Errors);                  // 投影成功，空摘要不會擋下投影
         Assert.Equal(2, result.ProjectedRowCount);
-        var warning = Assert.Single(result.Warnings); // 只有摘要一欄空
-        Assert.Contains("傳票摘要", warning);          // 指名必填欄
-        Assert.Contains("desc", warning);             // 指名所配的來源欄
-        Assert.DoesNotContain("會計科目編號", warning); // 有值的必填欄不誤報
+        var warning = Assert.Single(result.Warnings); // 只有摘要一欄是空的
+        Assert.Contains("傳票摘要", warning);          // 指出是哪個必填欄
+        Assert.Contains("desc", warning);             // 指出配到的來源欄
+        Assert.DoesNotContain("會計科目編號", warning); // 有值的必填欄不會被誤報
     }
 
-    /// <summary>正常母體（所有必填欄皆有值）不產生任何空欄警示。</summary>
+    /// <summary>所有必填欄都有值的正常 GL 不會產生任何空欄警示。</summary>
     [Fact]
     public async Task GlProjection_AllRequiredColumnsPopulated_NoWarnings()
     {
@@ -818,12 +818,12 @@ public sealed class SqliteRepositoryTests
     }
 
     /// <summary>
-    /// 控制總數的失效範圍：存入筆數與合計核對的控制總數 gl_control_total 的上游只有 GL，
-    /// 由 GL 投影隨 gl 一起 upsert。TB 投影（以及科目配對、行事曆與授權清單匯入）與 GL 無關，
-    /// **不得**把它連帶清掉。否則 GUI 最自然的「先 commit GL、後 commit TB」順序，會讓 GL 投影落地的
-    /// 控制總數被 TB commit 清除，存入筆數與合計核對變全 null（控制總數核對形同沒跑）。
-    /// 不變量：先投影 GL（寫入 gl_control_total）、再投影 TB，控制總數仍應存活且值不變。
-    /// oracle：規格（gl_control_total 上游只有 GL target；ResultReset 處理 TB 時不碰它）。
+    /// 控制總數的失效範圍：存入筆數與合計核對用的控制總數 gl_control_total 只來自 GL，
+    /// 由 GL 投影和 gl 一起寫入。TB 投影，以及科目配對、行事曆與授權清單的匯入，都和 GL 無關，所以不能連帶把它清掉。
+    /// 畫面上最常見的順序是先確認 GL、再確認 TB。如果 TB 投影清掉控制總數，GL 投影剛寫入的值就不見了，
+    /// 存入筆數與合計核對會全部變成 null，等於沒有核對。
+    /// 這個測試先投影 GL 寫入 gl_control_total，再投影 TB，確認控制總數仍在而且數值不變。
+    /// 預期值依規格：gl_control_total 的上游只有 GL 的 target 資料，ResultReset 處理 TB 時不會動到它。
     /// </summary>
     [Fact]
     public async Task TbProjection_DoesNotClearGlControlTotal()
@@ -837,7 +837,7 @@ public sealed class SqliteRepositoryTests
         // 照建案的做法先建表。
         await db.EnsureCreatedAsync(projectId, CancellationToken.None);
 
-        // 1) 先把 GL、TB 都匯入（GUI 順序），再投影 GL → gl_control_total 落地（stored_row_count=2）。
+        // 1) 照畫面上的順序先匯入 GL 與 TB，再投影 GL，寫入 gl_control_total（stored_row_count=2）。
         var glBatch = (await importRepo.ReplaceBatchAsync(
             projectId, DatasetKind.Gl, [new ImportSourceInput(Source("gl.xlsx"),
             ["doc", "date", "acc", "name", "desc", "debit", "credit"],
@@ -863,7 +863,7 @@ public sealed class SqliteRepositoryTests
         Assert.Equal(2, await ScalarAsync(db, projectId,
             "SELECT stored_row_count FROM gl_control_total WHERE singleton = 1"));
 
-        // 2) 之後才投影 TB（最自然順序：先 commit GL、後 commit TB）。
+        // 2) 接著才投影 TB，也就是最常見的順序：先確認 GL，再確認 TB。
         var tbSpec = new TbMappingSpec(
             new Dictionary<string, string>
             {
@@ -877,16 +877,16 @@ public sealed class SqliteRepositoryTests
         await tbRepo.ProjectStagingToTargetAsync(
             projectId, tbBatch.BatchId, tbSpec, 10_000, committedUtc: DateTimeOffset.UnixEpoch, CancellationToken.None);
 
-        // 不變量：TB 投影不得清掉 GL 的控制總數；清掉的話這裡的 COUNT 是 0，存入筆數與合計核對全是 null。
+        // TB 投影不能清掉 GL 的控制總數。被清掉的話，這裡的 COUNT 會是 0，存入筆數與合計核對也會全部是 null。
         Assert.Equal(1, await ScalarAsync(db, projectId, "SELECT COUNT(*) FROM gl_control_total"));
         Assert.Equal(2, await ScalarAsync(db, projectId,
             "SELECT stored_row_count FROM gl_control_total WHERE singleton = 1"));
     }
 
     /// <summary>
-    /// 借貸不平明細查詢回傳每張不平傳票的借方、貸方合計及差額，依差額絕對值降序排列。
-    /// 母體：U1(借 300、貸 100 → diff +200)、U2(借 50、貸 50 → 平)、U3(借 0、貸 30 → diff -30)。
-    /// oracle：規格（unbalanced = SUM(amount_scaled) != 0；diff = SUM(amount_scaled)；排序 ABS(diff) DESC）。
+    /// 借貸不平明細查詢要回傳每張不平傳票的借方合計、貸方合計與差額，依差額絕對值由大到小排列。
+    /// 測試資料：U1（借 300、貸 100，差額 +200）、U2（借 50、貸 50，平衡）、U3（借 0、貸 30，差額 -30）。
+    /// 預期值依規格：SUM(amount_scaled) != 0 的傳票算不平，差額就是 SUM(amount_scaled)，依 ABS(diff) DESC 排序。
     /// </summary>
     [Fact]
     public async Task Validation_UnbalancedDetail_ListsPerVoucherDebitCreditDiff_OrderedByAbsDiff()
@@ -900,17 +900,17 @@ public sealed class SqliteRepositoryTests
         // 照建案的做法先建表。
         await db.EnsureCreatedAsync(projectId, CancellationToken.None);
 
-        // 播種：U1(借300貸100→不平+200), U2(借50貸50→平), U3(借0貸30→不平-30)
+        // 建立測試資料：U1（借 300、貸 100，不平 +200）、U2（借 50、貸 50，平衡）、U3（借 0、貸 30，不平 -30）
         // amount_scaled：DEBIT 為正，CREDIT 為負。
         var batch = (await importRepo.ReplaceBatchAsync(
             projectId, DatasetKind.Gl, [new ImportSourceInput(Source("u.xlsx"),
             ["doc", "date", "acc", "name", "desc", "debit", "credit"],
             ToAsync([
                 Row(2, "U1", "300", null),    // U1 借 300
-                Row(3, "U1", null, "100"),    // U1 貸 100  → diff = +200
+                Row(3, "U1", null, "100"),    // U1 貸 100，差額為 +200
                 Row(4, "U2", "50", null),     // U2 借 50
-                Row(5, "U2", null, "50"),     // U2 貸 50   → diff = 0（平）
-                Row(6, "U3", null, "30")      // U3 貸 30   → diff = -30
+                Row(5, "U2", null, "50"),     // U2 貸 50，差額為 0（平衡）
+                Row(6, "U3", null, "30")      // U3 貸 30，差額為 -30
             ]))],
             CancellationToken.None)).Batch;
 
@@ -935,7 +935,7 @@ public sealed class SqliteRepositoryTests
 
         var result = await ValidationExecutionTestData.ExecuteForFactsAsync(repo, plan, CancellationToken.None);
 
-        // 只有 U1、U3 不平；U2 不出現
+        // 只有 U1、U3 不平，U2 不會出現
         Assert.Equal(2, result.UnbalancedVoucherCount);
         Assert.Equal(2, result.UnbalancedVouchers.Count);
 
@@ -955,9 +955,9 @@ public sealed class SqliteRepositoryTests
     }
 
     /// <summary>
-    /// 空值明細查詢對每列標示命中的旗標（可多項），且只回傳至少命中一項的列。
-    /// 母體：一列空科目＋空摘要（雙旗標）、一列核准日超出期間（過帳日在期內）、一列全正常（不出現）。
-    /// oracle：規格（旗標邏輯與 ReadBlankRecordsAsync 對稱；「核准日不在期間」以核准日判定；全正常列不出現；LIMIT 50）。
+    /// 資料缺漏輔助檢視的明細查詢會在每一列標出命中的旗標，一列可以同時命中多項，而且只回傳至少命中一項的列。
+    /// 測試資料有三列。第一列科目與摘要都空白，會有兩個旗標。第二列核准日超出期間，但過帳日在期內。第三列完全正常，不會出現在結果裡。
+    /// 預期值依規格：旗標的判定和 ReadBlankRecordsAsync 的計數一致，「核准日不在期間」以核准日判定，完全正常的列不會出現，最多回傳 50 筆。
     /// </summary>
     [Fact]
     public async Task Validation_BlankDetail_FlagsEachIssuePerRow_AndCaps()
@@ -972,9 +972,9 @@ public sealed class SqliteRepositoryTests
         await db.EnsureCreatedAsync(projectId, CancellationToken.None);
 
         // 「核准日不在期間」以核准日 approval_date 判定，配對鍵是 approvalDate，和舊版 JET 的「Approval date out of period」相同。
-        //故需配 approvalDate→approval 欄；NR2 的**過帳日在期內、
-        // 但核准日在期外**，藉此鎖住「此旗標看核准日、不看過帳日」。沿用 DualSpec 的借/貸欄並加 approvalDate。
-        // 注意：StagingRow 值字典若缺鍵則投影時欄位為 NULL。
+        // 所以這裡把 approvalDate 配到 approval 欄，並讓 NR2 的過帳日在期內、核准日在期外，確認這個旗標只看核准日，不看過帳日。
+        // 借貸欄沿用 DualSpec 的配法，另外加上 approvalDate。
+        // StagingRow 的值字典缺少某個鍵時，投影後那個欄位會是 NULL。
         var spec = new GlMappingSpec(new Dictionary<string, string>
         {
             [GlMappingKeys.VoucherNumber] = "doc",
@@ -990,15 +990,15 @@ public sealed class SqliteRepositoryTests
         StagingRow NullAccNoDesc(int n) => new(n, new Dictionary<string, string>
         {
             ["doc"] = "NR1", ["date"] = "2024-06-01", ["approval"] = "2024-06-01",
-            /* acc 故意不填 → NULL account_number */
+            /* acc 故意不填，投影後 account_number 為 NULL */
             ["name"] = "無科目無摘要",
-            /* desc 故意不填 → NULL description */
+            /* desc 故意不填，投影後 description 為 NULL */
             ["debit"] = "10"
         });
         StagingRow OutOfRange(int n) => new(n, new Dictionary<string, string>
         {
             ["doc"] = "NR2", ["date"] = "2024-06-01",       // 過帳日在期內
-            ["approval"] = "2023-12-31",                     // 核准日早於 periodStart 2024-01-01 → 旗標命中
+            ["approval"] = "2023-12-31",                     // 核准日早於 periodStart 2024-01-01，應命中旗標
             ["acc"] = "1101", ["name"] = "現金", ["desc"] = "核准日早於期間", ["debit"] = "20"
         });
         StagingRow Normal(int n) => new(n, new Dictionary<string, string>
@@ -1034,24 +1034,24 @@ public sealed class SqliteRepositoryTests
 
         var result = await ValidationExecutionTestData.ExecuteForFactsAsync(repo, plan, CancellationToken.None);
 
-        // 只有 NR1（空科目+空摘要）與 NR2（日期超出）出現；NR3 全正常不出現
+        // 只有 NR1（科目與摘要都空白）與 NR2（核准日超出期間）會出現，NR3 完全正常，不會出現
         Assert.Equal(2, result.BlankRecordRows.Count);
 
-        // NR1：空科目（BlankAccountNumber=true）+ 空摘要（BlankDescription=true）；文件號非空
+        // NR1：空科目（BlankAccountNumber=true）與空摘要（BlankDescription=true），傳票號碼不是空的
         var nr1 = result.BlankRecordRows.Single(r => r.VoucherNumber == "NR1");
         Assert.True(nr1.BlankAccountNumber);
         Assert.False(nr1.BlankVoucherNumber);
         Assert.True(nr1.BlankDescription);
         Assert.False(nr1.ApprovalDateNotInPeriod);
 
-        // NR2：日期超出期間（ApprovalDateNotInPeriod=true）；科目、傳票、摘要均正常
+        // NR2：核准日超出期間（ApprovalDateNotInPeriod=true），科目、傳票號碼與摘要都正常
         var nr2 = result.BlankRecordRows.Single(r => r.VoucherNumber == "NR2");
         Assert.False(nr2.BlankAccountNumber);
         Assert.False(nr2.BlankVoucherNumber);
         Assert.False(nr2.BlankDescription);
         Assert.True(nr2.ApprovalDateNotInPeriod);
 
-        // NR3 全正常，不出現
+        // NR3 完全正常，不會出現
         Assert.DoesNotContain(result.BlankRecordRows, r => r.VoucherNumber == "NR3");
     }
 
@@ -1079,7 +1079,7 @@ public sealed class SqliteRepositoryTests
         Assert.NotEmpty(overview.EngineVersion);
         Assert.Equal(5, overview.Tables.Single(t => t.Name == "pbc_gl").RowCount);
 
-        // 白名單外：sqlite_master 被排除、不存在的表 → null
+        // 白名單外：sqlite_master 被排除，不存在的表回傳 null
         Assert.Null(await inspector.GetTablePageAsync(projectId, "sqlite_master", 10, 0, CancellationToken.None));
         Assert.Null(await inspector.GetTablePageAsync(projectId, "nope; DROP TABLE x", 10, 0, CancellationToken.None));
 
@@ -1089,7 +1089,7 @@ public sealed class SqliteRepositoryTests
         Assert.Equal(2, page.Rows.Count);
         Assert.Contains("row_json", page.Columns);
 
-        // NULL cell → null（import_batch 無 NULL 欄，用 gl 驗證）
+        // NULL 欄位讀回 null（import_batch 無 NULL 欄，改用 gl 驗證）
         var glRepo = new LocalGlRepository(db);
         var batch = await importRepo.GetLatestBatchAsync(projectId, DatasetKind.Gl, CancellationToken.None);
         await glRepo.ProjectStagingToTargetAsync(projectId, batch!.BatchId, DualSpec(), 10_000, DateParseOptions.Default, periodStart: DateOnly.MinValue, periodEnd: DateOnly.MaxValue,

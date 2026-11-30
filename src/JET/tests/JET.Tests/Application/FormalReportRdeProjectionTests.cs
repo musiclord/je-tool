@@ -5,8 +5,8 @@ using Xunit;
 namespace JET.Tests.Application;
 
 /// <summary>
-/// 正式報表 RDE 投影的 synthetic regression。Oracle 只來自本測試宣告的
-/// committed ordinal 與各報表所涵蓋的情境集合，不讀取外部或真實案件資料。
+/// 用合成資料核對正式報表裡攸關資料元素（RDE）欄的投影。預期值只來自本測試宣告的
+/// committed ordinal 與各報表涵蓋的情境集合，不讀取外部檔案或真實案件資料。
 /// </summary>
 public sealed class FormalReportRdeProjectionTests
 {

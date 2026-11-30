@@ -22,7 +22,7 @@ public sealed class MappingValueProfileConnectionLifetimeTests
             [new ImportSourceInput(new ImportSourceDescriptor("synthetic-lifetime.xlsx", "synthetic-lifetime.xlsx", null, null, null),
             ["Mode"], Rows())], CancellationToken.None)).Batch;
 
-        // anchor 只維持原生資料庫實例；profile 與 existence 的各自連線都在 repository 回傳前關閉。
+        // anchor 連線只用來讓底層的原生資料庫保持開啟；profile 與 existence 各自開的連線，都在 repository 回傳前關閉。
         await using (var anchor = database.CreateConnection(projectId))
         {
             await anchor.OpenAsync();

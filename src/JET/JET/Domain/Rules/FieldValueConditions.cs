@@ -2,8 +2,8 @@ namespace JET.Domain;
 
 /// <summary>
 /// 通用值條件（type:"fieldValue"）：核心文字、日期、金額欄位與已配對的攸關資料元素欄位共用同一份比較方式選單。
-/// 日期另有「每月幾日屬於」與「每月幾日不屬於」（值為 1 到 31）；文字的「包含任一文字」
-/// 與「不包含任何文字」接受多個關鍵字（對齊 legacy 的包含就排除），開頭符合與結尾符合也一樣。
+/// 日期另有「每月幾日屬於」與「每月幾日不屬於」，值是 1 到 31。文字的「包含任一文字」
+/// 與「不包含任何文字」接受多個關鍵字，和舊版包含就排除的做法一致，開頭符合與結尾符合也一樣。
 /// </summary>
 public static class FieldValueConditions
 {
@@ -78,23 +78,23 @@ public static class FieldValueConditions
     public static bool IsTail(string? op) => op is "endsWithDigits" or "notEndsWithDigits";
 
     /// <summary>
-    /// 整數部分包含任一串數字（舊版 JET 的「特定數字篩選」）：和整數尾數一樣只看絕對值的整數部分，
-    /// 忽略正負號及小數；值是 1 到 <see cref="TrailingZeroThreshold.MaxCustomDigits"/> 位的數字，可以多串，以 <see cref="TailPatterns"/> 讀取。
+    /// 整數部分包含任一串數字（舊版 JET 的「特定數字篩選」）。和整數尾數一樣只看絕對值的整數部分，
+    /// 忽略正負號與小數。值是 1 到 <see cref="TrailingZeroThreshold.MaxCustomDigits"/> 位的數字，可以有多串，用 <see cref="TailPatterns"/> 讀取。
     /// </summary>
     public static bool IsDigitContains(string? op) => op is "containsDigits" or "notContainsDigits";
 
     /// <summary>
-    /// 只看國定假日清單的兩個比較方式。沒有上傳國定假日清單時第五步停用它們並寫原因；
-    /// 「非營業日」也看週末，沒有清單時仍可使用。
+    /// 只看國定假日清單的兩個比較方式。沒有上傳國定假日清單時，第五步會停用它們並寫出原因。
+    /// 「非營業日」還會看週末，所以沒有清單時仍可使用。
     /// </summary>
     public static bool IsHoliday(string? op) => op is "isHoliday" or "isNotHoliday";
 
-    /// <summary>只看補班日清單的兩個比較方式；沒有上傳補班日清單時第五步比照國定假日停用並寫原因。</summary>
+    /// <summary>只看補班日清單的兩個比較方式。沒有上傳補班日清單時，第五步比照國定假日停用它們並寫出原因。</summary>
     public static bool IsMakeupDay(string? op) => op is "isMakeupDay" or "isNotMakeupDay";
 
     /// <summary>
-    /// 尾數連續多個 0：整數部分的末 N 位都是 0，整數部分為 0 的金額不符合；忽略正負號及小數。
-    /// 值是 0 的個數，和尾數樣態同樣是 1 到 <see cref="TrailingZeroThreshold.MaxCustomDigits"/>。
+    /// 尾數連續多個 0：整數部分的末 N 位都是 0，但整數部分為 0 的金額不算符合，正負號與小數都忽略。
+    /// 值是 0 的個數，和尾數樣態一樣是 1 到 <see cref="TrailingZeroThreshold.MaxCustomDigits"/>。
     /// </summary>
     public static bool IsZeroRun(string? op) => op is "endsWithZeros" or "notEndsWithZeros";
 
@@ -109,7 +109,7 @@ public static class FieldValueConditions
     public static IReadOnlyList<string> TailPatterns(FilterConditionSpec rule) => rule.TypedValues is { Count: > 0 }
         ? rule.TypedValues : SplitInputList(rule.TypedValue);
 
-    /// <summary>文字的包含比對接受多個關鍵字；只帶單一 value 時視為一個關鍵字。</summary>
+    /// <summary>文字的包含比對接受多個關鍵字，只帶單一 value 時當成一個關鍵字。</summary>
     public static bool IsContains(string? op) => op is "contains" or "notContains";
 
     public static IReadOnlyList<string> ContainsKeywords(FilterConditionSpec rule) =>
@@ -124,7 +124,7 @@ public static class FieldValueConditions
 
     public static IReadOnlyList<string> AffixValues(FilterConditionSpec rule) => ContainsKeywords(rule);
 
-    /// <summary>每月幾日的值：1 到 31 的整數，去重；任一無法解析或越界即失敗。</summary>
+    /// <summary>解析每月幾日的值。每個值都要是 1 到 31 的整數，重複的值只留一個。清單是空的，或任何一個值無法解析或超出範圍時，解析失敗。</summary>
     public static bool TryParseDaysOfMonth(IReadOnlyList<string>? raw, out IReadOnlyList<int> days)
     {
         var parsed = new List<int>();
@@ -141,14 +141,14 @@ public static class FieldValueConditions
     }
 
     /// <summary>
-    /// 條件選的是不是 GL 中每一筆都有值的核心欄位。攸關資料元素欄位空白時不存值，一律不算；
+    /// 判斷條件選的是不是 GL 中每一筆都有值的核心欄位。攸關資料元素欄位空白時不存值，所以一律不算。
     /// 沒有帶清單的獨立檢查不知道案件的配對，也不算。
     /// </summary>
     internal static bool IsNeverBlank(FilterConditionSpec rule, IReadOnlyCollection<string>? neverBlankGlFields) =>
         rule.FieldId is null && rule.Field is not null && neverBlankGlFields is not null
         && neverBlankGlFields.Contains(rule.Field, StringComparer.Ordinal);
 
-    /// <summary>對一定有值的欄位選「空白」時的原因與改法；前端 filter-values.js 同一句。</summary>
+    /// <summary>對一定有值的欄位選「空白」時顯示的原因與改法，和前端 filter-values.js 用同一句。</summary>
     internal static string NeverBlankReason(string field) => field == JetFieldCatalog.GlAmount
         ? "GL 中的金額不會空白，來源空白的金額已當成 0；要找 0 元的分錄，請改用「指定金額」填 0"
         : $"GL 中的{FilterConditionLabels.GlFieldReadback(field)}不會空白，請移除這條條件";
@@ -167,12 +167,12 @@ public static class FieldValueConditions
 
 public static partial class FilterScenarioValidator
 {
-    /// <param name="fieldUnavailable">核心欄位沒有來源欄；原因已由規則需求表寫出，比較方式與值不必再檢查。</param>
+    /// <param name="fieldUnavailable">核心欄位沒有來源欄。原因已由規則需求表寫出，比較方式與值不必再檢查。</param>
     private static void ValidateFieldValue(FilterConditionSpec rule, string label,
         FilterValidationContext context, List<string> errors, bool fieldUnavailable)
     {
-        // 分錄方向與核心金額不接受「含正負號」，讀到時當成無法讀取的內容，已儲存情境裡的這種寫法也不讀回；
-        // 攸關資料元素的金額欄位可以選含正負號。
+        // 分錄方向與核心金額不接受「含正負號」，讀到時當成無法讀取的內容，已儲存情境裡的這種寫法也不會讀回。
+        // 攸關資料元素的金額欄位則可以選含正負號。
         if (rule.DrCr is not null)
             FilterScenarioCorruption.Add(errors, label, "field_value_side_invalid");
         if (rule.FieldId is null && rule.Field == JetFieldCatalog.GlAmount && rule.AmountBasis == TypedAmountBasisNames.Signed)
@@ -192,7 +192,7 @@ public static partial class FilterScenarioValidator
             errors.Add($"{label}：此欄位不適用此比較方式");
             return;
         }
-        // 「非空白」與「空白也列入」在一定有值的欄位上不改變結果，已存的情境照樣能用；只有「空白」一定是 0 筆，要請使用者改。
+        // 在一定有值的欄位上，「非空白」與「空白也列入」不會改變結果，已存的情境照樣能用。只有「空白」一定是 0 筆，所以要請使用者修改。
         if (rule.TypedOperator == "isBlank" && FieldValueConditions.IsNeverBlank(rule, context.NeverBlankGlFields))
         {
             errors.Add($"{label}：{FieldValueConditions.NeverBlankReason(rule.Field!)}");
@@ -262,7 +262,7 @@ public static partial class FilterScenarioValidator
             field, label, context, errors);
     }
 
-    // 子條件組的連接在畫面上只寫 AND 與 OR，提示照畫面上的字寫；前端 filter-values.js 同一句。
+    // 子條件組的連接方式在畫面上只寫 AND 與 OR，所以提示照畫面上的字寫，和前端 filter-values.js 用同一句。
     private static string FieldValueListLimitReason(string? op) =>
         $"每條最多 {FilterScenarioLimits.MaxTypedInValuesPerRule} 個值。請拆成多條條件，放進子條件組，用 "
         + (op is "notIn" or "notContains" or "notStartsWith" or "notEndsWith" or "notContainsDigits" or "notEndsWithDigits" ? "AND" : "OR") + " 連接。";

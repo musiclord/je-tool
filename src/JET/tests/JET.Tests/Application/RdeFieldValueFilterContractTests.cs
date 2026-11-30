@@ -6,8 +6,8 @@ using Xunit;
 namespace JET.Tests.Application;
 
 /// <summary>
-/// 欄位值條件選攸關資料元素欄位時的解析守衛：比較值的屬性都要是字串，原始拼法照樣保留；
-/// 另核對驗證與物化時帶入的攸關資料元素欄位清單與金額倍數。
+/// 欄位值條件選了攸關資料元素欄位時，解析要檢查比較值的屬性都是字串，並照樣保留原始拼法。
+/// 另外核對驗證情境與產生命中結果時帶入的攸關資料元素欄位清單與金額倍數。
 /// </summary>
 public sealed class RdeFieldValueFilterContractTests
 {
@@ -16,7 +16,7 @@ public sealed class RdeFieldValueFilterContractTests
     [Fact]
     public void RdeFieldValueRule_PreservesRawWireSpelling_IncludingUntrimmedOperands()
     {
-        // operand carrier 的原始拼法逐字保留（trim／正規化只屬比較語意，不改寫 wire）。
+        // operand carrier 的原始拼法逐字保留。去除前後空白與正規化只用在比較時，不會改寫傳送的值。
         var spec = Parse($$"""
             {"name":"typed","rationale":"contract","groups":[{"conditions":[
               {"join":"AND","type":"fieldValue","fieldId":"{{TextFieldId}}","operator":"in",
@@ -107,7 +107,7 @@ public sealed class RdeFieldValueFilterContractTests
     [Fact]
     public async Task MaterializeAllAsync_PassesCommittedRdeRegistryToCompilationContext()
     {
-        // 物化路徑（條件篩選報告、工作底稿與 filterHitsPage 補算）必須拿到已確認的攸關資料元素欄位清單，
+        // 產生命中結果的路徑，也就是條件篩選報告、工作底稿與 filterHitsPage 補算，必須拿到已確認的攸關資料元素欄位清單，
         // 否則用到攸關資料元素欄位的欄位值條件在編譯前就會失敗。
         var materializer = new RecordingMaterializer();
         var document = Project();
@@ -196,7 +196,7 @@ public sealed class RdeFieldValueFilterContractTests
         public Task CreateAsync(ProjectDocument created, CancellationToken cancellationToken) =>
             throw new NotSupportedException();
 
-        // 測試替身沿用原本的正常清單，不在產品介面提供相容實作。
+        // 替身由原本的正常清單組出清單項目，產品介面不另外提供相容用的實作。
         public Task<IReadOnlyList<ProjectStoreEntry>> ListEntriesAsync(CancellationToken cancellationToken) =>
             ProjectStoreTestEntries.FromAsync(ListAsync(cancellationToken));
 

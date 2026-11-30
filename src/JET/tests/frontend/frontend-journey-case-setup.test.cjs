@@ -1,30 +1,32 @@
 'use strict';
 // 第一步建立與修改案件，以及第二步匯入與行事曆的情境測試。
 //
-// 使用者的操作：
-//   建立與修改案件：填表建立案件；後端指出某一欄、沒指出欄位、指出不在白名單的欄位時各失敗一次；修改案件資料時失敗；
-//           填表到一半 Windows 身分才送到；表單剛打開就點進欄位；建好以後在頁首與案件清單看到案件名稱與客戶名稱。
-//           表單填到一半時別的作業失敗、步驟上方出現失敗提示，接著送出表單（建立案件與修改案件資料各一次）；
-//           案件建好以後接著開啟它時失敗或被取消，回到案件清單從清單開啟；JET 放不掉這個案件時再按一次「建立案件」；
-//           Debug 組建在開啟失敗後回到的案件清單按頁尾的「輸出診斷日誌」；
-//           從案件清單開啟案件，後端已經開啟、畫面沒有開成，以及這時放不掉案件。
-//           這三段在檔案最後，用整個 JET 畫面的 bootFullApp，原因寫在各段的開頭。
-//   匯入與行事曆：選 GL 與 TB 來源檔；匯入 0 筆的假日檔與補班檔；把整週都設成工作日；重存同一組非工作日但順序不同或重複；改成不同的非工作日。
-// 夾具：support/frontend-fixtures.cjs 的 usageJourneyFixture（正式 state、ui-core、各步驟腳本，可訂閱重繪）
-// 與 remapAppFixture（另加上 app.js 的頁首、案件清單與中欄重繪）。這裡用 usageJourneyFixture 的假 DOM 畫正式的表單，
-// 畫出來的欄位、屬性與焦點都看得到。
+// 這裡測的使用者操作如下。
+//   建立與修改案件：
+//   - 填表建立案件。建案時後端指出某一欄、沒有指出欄位、指出不在白名單的欄位，各失敗一次。修改案件資料時失敗。
+//   - 填表到一半 Windows 身分才送到、表單剛打開就點進欄位，以及建好以後在頁首與案件清單看到案件名稱與客戶名稱。
+//   - 表單填到一半時別的作業失敗，步驟上方出現失敗提示，接著送出表單。建立案件與修改案件資料各測一次。
+//   - 案件建好後接著開啟時失敗或被取消，回到案件清單再從清單開啟。JET 釋放不了案件鎖時，使用者再按一次「建立案件」。
+//   - Debug 組建在開啟失敗後回到案件清單，按頁尾的「輸出診斷日誌」。
+//   - 從案件清單開啟案件時，後端已經開啟、畫面卻沒有開成，以及這時釋放不了案件鎖。
+//   上面後四項分屬檔案最後的三段補充測試，改用整個 JET 畫面的 bootFullApp，原因寫在各段的開頭。
+//   匯入與行事曆：選 GL 與 TB 來源檔、匯入 0 筆的假日檔與補班檔、把整週都設成工作日、
+//   重存同一組非工作日但順序不同或有重複，以及改成不同的非工作日。
+// 夾具來自 support/frontend-fixtures.cjs。usageJourneyFixture 載入正式的 state、ui-core 與各步驟腳本，可以訂閱重繪。
+// remapAppFixture 另外加上 app.js 的頁首、案件清單與中欄重繪。這裡用 usageJourneyFixture 的假 DOM 畫出正式的表單，
+// 所以畫出來的欄位、屬性與焦點都看得到。
 //
-// jet-api 把 wire 錯誤轉成 err.field，由 frontend-journey-transport.test.cjs 負責。
-// 流程總覽的標題由 frontend-journey-overview.test.cjs 負責。
+// jet-api 會把後端回覆錯誤時帶的 field 放到 err.field，這部分由 frontend-journey-transport.test.cjs 測試。
+// 流程總覽的標題由 frontend-journey-overview.test.cjs 測試。
 //
-// 這個檔前面的測試刻意不斷言訊息面板的句子（建案成功、非工作日已更新或沒有變更、匯入完成等）、步驟提示框與操作名稱；
-// 這些在後面「訊息面板的句子」那一段斷言。後端原因句子只當作原樣顯示的合成字串，不比對正式句子。
-// 斷言的失敗值一律不是假 DOM 節點（節點只用 === 轉成布林）；預期值一律寫死；action payload 用 deepEqual 精確比對，並確認沒有 `__` 鍵。
+// 這個檔案前面的測試刻意不檢查訊息面板的句子（例如建案成功、非工作日已更新或沒有變更、匯入完成）、步驟提示框與操作名稱，
+// 這些集中在後面「訊息面板的句子」那一段檢查。後端的原因句子都用合成字串，只確認它原樣顯示，不比對正式的句子。
+// 斷言不直接拿假 DOM 節點當失敗值，節點只用 === 轉成布林值。預期值一律寫死，action payload 用 deepEqual 精確比對，並確認沒有 `__` 鍵。
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { usageJourneyFixture, remapAppFixture, settle, plain, readWwwroot, noDunderKeys, bootFullApp, flush } = require('./support/frontend-fixtures.cjs');
 
-// 瀏覽器的 form 可以用欄位名稱直接取到欄位（form.projectName）；create-step.js 送出時這樣讀，假 DOM 沒有，這裡補上。
+// 瀏覽器的 form 可以用欄位名稱直接取到欄位，例如 form.projectName。create-step.js 送出時就是這樣讀，但假 DOM 沒有這個功能，所以這裡補上。
 function namedForm(form) {
   assert.ok(form, 'form rendered');
   for (const node of form.querySelectorAll('input,select')) {
@@ -76,7 +78,7 @@ test('the create form collects the case details without an operator field and la
   assert.ok(operator.querySelector('input') === null, 'the current account cannot be typed in');
   assert.match(operator.textContent, /合成審計員/);
 
-  // 第一步的標籤不帶括號說明：「案件編號」「客戶名稱」不寫「（選填）」，因為必填欄已經用星號標示。
+  // 第一步的標籤不帶括號說明。「案件編號」與「客戶名稱」不寫「（選填）」，因為必填欄已經用星號標示。
   // 這兩個標籤逐字比對。建案表單沒有「資料儲存方式」這一欄，建案一律是 SQLite。
   const rows = form.querySelectorAll('.form__row');
   const labels = rows.map(labelText);
@@ -122,7 +124,7 @@ test('creating a case sends exactly the entered details without an operator, the
   assert.equal(f.$('[data-bind="case-id"]').textContent, '合成案件甲');
   assert.equal(f.$('[data-bind="case-client"]').textContent, '合成客戶股份有限公司');
 
-  // 建好以後第一步顯示建案者是後端記下的名稱。
+  // 建好以後，第一步顯示的建案者是後端記下的名稱。
   const summary = f.draw('create').querySelector('.kv-list').textContent;
   assert.match(summary, /合成案件甲/);
   assert.match(summary, /合成審計員/);
@@ -152,15 +154,15 @@ test('the case list names each case by its case name and lists the client and ca
   assert.ok(second.querySelector('.project-row__entity') === null, 'no empty client line');
 });
 
-// 同一錯誤呈現也支援日期與資料修改欄位，依 field 白名單定位，不解析訊息。
-// 後端訊息原樣顯示；這裡的訊息都是合成字串。
+// 日期欄與修改案件資料的欄位也用同一套錯誤呈現。要標示哪一欄只看後端給的 field 在不在白名單裡，不會從訊息文字推測。
+// 後端訊息原樣顯示，這裡的訊息都是合成字串。
 test('a create failure marks only the field the backend names and never guesses a field from the code or the message', async () => {
   const cases = [
     { name: 'named case name', error: { code: 'invalid_payload', field: 'projectName', message: '合成原因：名稱不可用。' }, marked: 'projectName' },
     { name: 'named period start', error: { code: 'invalid_payload', field: 'periodStart', message: '合成原因：日期。' }, marked: 'periodStart' },
     { name: 'field outside the allow-list', error: { code: 'invalid_payload', field: 'databaseProvider', message: '合成原因：資料儲存方式。' }, marked: null },
     { name: 'prototype key', error: { code: 'invalid_payload', field: '__proto__', message: '合成原因：案件名稱。' }, marked: null },
-    // 訊息與代碼都提到案件名稱，但沒有 field：不從文字猜。
+    // 訊息與代碼都提到案件名稱，但後端沒有給 field，所以前端不從文字猜要標示哪一欄。
     { name: 'no field', error: { code: 'invalid_payload', message: '案件名稱與客戶名稱的合成原因（projectName）。' }, marked: null }
   ];
   for (const { name, error, marked } of cases) {
@@ -181,7 +183,7 @@ test('a create failure marks only the field the backend names and never guesses 
     assert.ok(target === (marked ? form[marked] : summary), name + ': focus goes to ' + (marked || 'the reason'));
     assert.equal(f.requests.filter(r => r.action === 'projectLoad').length, 0, name + ': nothing is opened');
 
-    // 重新輸入時錯誤標示收起；表單內容不變。
+    // 重新輸入時錯誤標示會收起，已填的表單內容不變。
     form.fire('input', { target: form.projectName });
     assert.equal(summary.hidden, true, name + ': typing hides the reason');
     assert.deepEqual(form.querySelectorAll('[aria-invalid="true"]').map(node => node.getAttribute('name')), [], name);
@@ -190,7 +192,7 @@ test('a create failure marks only the field the backend names and never guesses 
 });
 
 // 建立案件表單的說明寫出建立前要確認的事：案件名稱與查核期間建立後不能修改、填錯時怎麼辦，
-// 以及期末財報準備日可以之後按「修改案件資料」補填。只核對這些資訊，不逐字比對說明句。
+// 以及期末財報準備日可以之後按「修改案件資料」補填。這裡只核對這些資訊有出現，不逐字比對說明句。
 test('the create form says what cannot change after creation and that the preparation date can be filled in later', () => {
   const f = createFixture();
   const note = f.page().querySelectorAll('.rule-card__sub').map(node => node.textContent).join('');
@@ -208,8 +210,8 @@ test('a failed save of the case details marks the preparation date only when the
       periodStart: '2025-01-01', periodEnd: '2025-12-31', prepStartDate: null, databaseProvider: 'sqlite' });
     f.click('[data-action="edit-project-metadata"]');
     let form = namedForm(f.$('[data-bind="project-update-form"]'));
-    // 修改表單的標籤一樣不寫「（選填）」。「客戶名稱」與「案件編號」逐字比對；
-    // 「期末財報準備日」只比對意思。列數與順序照樣鎖住。
+    // 修改表單的標籤一樣不寫「（選填）」。「客戶名稱」與「案件編號」逐字比對，
+    // 「期末財報準備日」只比對意思，列數與順序也一樣精確比對。
     const updateLabels = form.querySelectorAll('.form__row').map(labelText);
     assert.equal(updateLabels.length, 3);
     assert.deepEqual(updateLabels.slice(0, 2), ['客戶名稱', '案件編號']);
@@ -242,7 +244,7 @@ test('a late Windows identity updates only the account line and keeps the typed 
   const step = f.store.STEPS[0];
   f.app.renderContent(f.state, step);
   const notice = () => f.$('[data-bind="create-operator"]').textContent;
-  // 還沒有身分時說明是目前的 Windows 帳號（只比對意思）。
+  // 還沒有身分時，提示寫的是目前的 Windows 帳號，這裡只比對意思。
   assert.match(notice(), /Windows 帳號/);
 
   const input = f.$('[name="projectName"]');
@@ -286,12 +288,12 @@ test('a field clicked before the step title takes focus keeps the focus, while a
   f.timers.run();
   assert.ok(f.dom.document.activeElement === date, 'the step title does not take the focus from the clicked field');
 
-  // 沒有動表單時，標題照樣拿到焦點，鍵盤使用者從標題開始。
+  // 沒有動過表單時，步驟標題照樣取得焦點，讓鍵盤使用者從標題開始。
   const g = opened();
   g.timers.run();
   assert.ok(title(g), 'the step title takes focus when the auditor has not touched the form');
 
-  // 點在沒有控制項的地方，焦點仍在整個頁面上，標題照樣拿到焦點。
+  // 點在沒有控制項的地方時，焦點仍在整個頁面上，所以標題照樣取得焦點。
   const h = opened();
   h.$('[data-bind="create-form"]').dispatch('pointerdown');
   h.timers.run();
@@ -335,20 +337,20 @@ test('choosing GL and TB source files offers exactly the seven supported file ty
     assert.deepEqual(plain(pick.payload.extensions), ['.xlsx', '.xlsm', '.xls', '.csv', '.txt', '.mdb', '.accdb']);
     assert.match(pick.payload.title, name);
     pick.resolve({ files: [] }); await settle();
-    // 只比對意思：選檔畫面列出 Excel、CSV、文字檔與 Access。
+    // 選檔畫面的說明列出 Excel、CSV、文字檔與 Access，這裡只比對意思。
     const guidance = f.$('.wizard-pane__hint').textContent;
     for (const word of [/Excel/, /CSV/, /文字檔/, /Access/]) assert.match(guidance, word);
     guidanceOf[kind] = guidance;
     f.click('[data-action="wizard-cancel"]');
   }
-  // GL 與 TB 的選檔說明用同一套句子，只差在 GL 與 TB；TB 的說明不提期初、期末與查核期間。
+  // GL 與 TB 的選檔說明用同一套句子，只差在寫 GL 或 TB。TB 的說明不提期初、期末與查核期間。
   assert.equal(guidanceOf.tb, guidanceOf.gl.replace('建立 GL', '建立 TB'));
   assert.doesNotMatch(guidanceOf.tb, /期初|期末|查核期間/);
   assert.equal(f.requests.filter(r => r.action === 'hostSelectFiles').length, 2);
 });
 
 // TB 和 GL 走同一條多檔路徑。一次選兩個欄位相同的檔案，逐檔檢視後都列在待匯入清單，
-// 「開始匯入」只送一個匯入 action、帶兩個來源；匯入後按「加入」再選的檔案以 append 送出。
+// 「開始匯入」只送一個帶兩個來源的匯入 action。匯入後按「加入」再選的檔案，會以 append 送出。
 // 還沒匯入時，GL 與 TB 的卡片都寫出可以合併欄位相同的檔案，選檔說明也是同一句。
 test('GL and TB both send several files picked at once in one import and can add more files later', async () => {
   for (const kind of ['gl', 'tb']) {
@@ -401,8 +403,8 @@ test('GL and TB both send several files picked at once in one import and can add
   }
 });
 
-// 四列的按鈕寫出這一列要做的事，還沒匯入寫「匯入」，國定假日與補班日還沒設定寫「設定」，
-// 已經有資料寫「更改」；報讀名稱是按鈕的字接這一列的名稱。四列仍是同一種低調按鈕，見下一個測試。
+// 四列的按鈕寫出這一列要做的事：還沒匯入寫「匯入」，國定假日與補班日還沒設定寫「設定」，
+// 已經有資料寫「更改」。報讀名稱是按鈕的字加上這一列的名稱。四列仍是同一種低調按鈕，見下一個測試。
 test('each import task button says what the row needs: 匯入, 設定 or 更改', () => {
   const f = importFixture();
   const button = kind => f.$('[data-task-toggle="' + kind + '"]');
@@ -423,7 +425,7 @@ test('every import task uses the same action button and an opened task shows no 
   const f = importFixture();
   const actions = ['gl', 'tb', 'authorizedPreparer', 'calendar'].map(kind => f.$('[data-task-toggle="' + kind + '"]'));
   assert.ok(actions.every(action => action !== null), 'all four tasks are listed');
-  // 同功能的元件只留一套，展開用的按鈕都接共用的展開箭頭 jet-disclosure；四列仍是同一種按鈕。
+  // 同功能的元件只留一套。展開用的按鈕都套用共用的展開箭頭 jet-disclosure，四列仍是同一種按鈕。
   assert.deepEqual(actions.map(action => action.getAttribute('class')), Array(4).fill('import-task__action jet-disclosure'));
   f.click('[data-task-toggle="tb"]');
   assert.equal(f.$('[data-task-toggle="tb"]').getAttribute('aria-expanded'), 'true');
@@ -434,7 +436,7 @@ test('every import task uses the same action button and an opened task shows no 
   assert.ok(panelCard !== null, 'the opened card has its own rule');
   assert.match(panelCard[1], /box-shadow: none;/);
   assert.match(panelCard[1], /border-radius: 0;/);
-  // 這一句看展開中的按鈕有往下凹的樣式規則；它排在共用選擇器清單裡，後面接逗號或大括號都接受。
+  // 這一句確認展開中的按鈕有往下凹的樣式規則。它排在共用的選擇器清單裡，所以後面接逗號或大括號都算通過。
   assert.match(css, /\.import-task__action\[aria-expanded="true"\]\s*[,{]/);
 });
 
@@ -474,7 +476,7 @@ test('making every weekday a working day is saved and the summary says there are
   assert.deepEqual(plain(save.payload), { days: [] });
   save.resolve({ nonWorkingDays: [] }); await settle();
   assert.equal(calendarDone(f), true, 'a saved weekday setting completes the task');
-  // 只比對意思：整週都是工作日時，摘要寫非工作日為無。
+  // 整週都是工作日時，摘要寫每週休息日為無，這裡只比對意思。
   assert.match(calendarMeta(f), /每週休息日\s*無/);
   assert.deepEqual(boxes().filter(box => box.checked).map(box => box.getAttribute('data-weekday')), [], 'no weekday stays ticked');
 });
@@ -508,8 +510,8 @@ test('saving the same non-working days in another order or with repeats keeps re
 
 // =====================================================================================================
 // 訊息面板的句子
-// 前面的測試刻意不斷言訊息面板；訊息面板的句子集中在這一段斷言。
-// 訊息面板的句子逐字比對，失敗訊息裡的作業名稱除外；後端提醒與原因一律用合成字串。
+// 前面的測試刻意不檢查訊息面板，訊息面板的句子集中在這一段檢查。
+// 訊息面板的句子逐字比對，只有失敗訊息裡的作業名稱例外。後端提醒與原因一律用合成字串。
 // =====================================================================================================
 
 const ELAPSED = /耗時(?: \d+\.\d 秒|不到 0\.1 秒|\d+ 分 \d+ 秒)/.source;
@@ -523,7 +525,7 @@ test('messages: creating a case logs that it was created with each backend warni
   f.request('projectCreate').resolve({ projectId: '合成案件甲', warnings: ['合成：建案提醒。'] }); await settle();
   f.request('projectLoad').resolve({ project: { projectId: '合成案件甲', periodStart: '2025-01-01', periodEnd: '2025-12-31', databaseProvider: 'sqlite', currentStep: 0 } });
   await settle(); await settle();
-  // 後端提醒原樣顯示，屬需要注意。
+  // 後端傳回的提醒原樣顯示，訊息等級為需要注意（warn）。
   assert.deepEqual(messageList(f).slice(0, 2), [{ text: '合成：建案提醒。', level: 'warn' }, { text: '案件「合成案件甲」已建立。', level: 'info' }]);
   assert.equal(messageList(f).length, 2, 'no other completion line');
 
@@ -532,8 +534,7 @@ test('messages: creating a case logs that it was created with each backend warni
   fill(form, VALID_CREATE);
   submit(form);
   f.request('projectCreate').reject({ code: 'invalid_payload', field: 'projectName', message: '合成原因：名稱不可用。' }); await settle();
-  // 原因結尾的句號去掉，括號後面加句號。
-  // 作業名稱只確認提到建立案件。
+  // 失敗訊息會去掉原因結尾的句號，改在括號後面加句號。作業名稱只確認有提到建立案件。
   assert.match(messageList(f)[0].text, new RegExp('^[^：]*建立[^：]*案件[^：]*失敗：合成原因：名稱不可用（' + ELAPSED + '）。$'));
   assert.equal(messageList(f)[0].level, 'error');
   // 原因寫在表單上方的錯誤框，第一步不另加提示框。
@@ -563,7 +564,7 @@ test('messages: saving the case details logs that they were updated with each ba
 
   f = setup();
   f.request('projectUpdate').reject({ code: 'invalid_payload', message: '合成原因：期末財報準備日。' }); await settle();
-  // 作業名稱只確認提到儲存案件資料；其餘句型逐字比對。
+  // 作業名稱只確認有提到儲存案件資料，其餘句型逐字比對。
   assert.match(messageList(f)[0].text, new RegExp('^[^：]*儲存[^：]*案件[^：]*失敗：合成原因：期末財報準備日（' + ELAPSED + '）。$'));
   assert.equal(messageList(f)[0].level, 'error');
   assert.equal(f.store.getState().operationFailure, null, 'the reason is on the form, not in a step notice');
@@ -582,13 +583,13 @@ test('messages: holiday and make-up day imports log their day counts with the el
     assert.match(messageList(f)[0].text, new RegExp('^' + expected + '，' + ELAPSED + '。$'));
     assert.equal(messageList(f)[0].level, 'info');
   }
-  // 沒有選檔：這次其實沒有做事，不記。
+  // 沒有選檔時這次其實沒有做事，所以不記訊息。
   const before = messageList(f).length;
   f.click('[data-action="import-holiday"]');
   f.requests.filter(r => r.action === 'hostSelectFile').at(-1).resolve({ filePath: '', fileName: '' }); await settle(); await settle();
   assert.equal(messageList(f).length, before, 'choosing no file logs nothing');
 
-  // 非工作日真的改了才記；送出同一組（只是順序不同）不記。
+  // 非工作日真的改了才記訊息。存回來的是同一組星期、只是順序不同時，不記訊息。
   f.store.setCalendarState({ holidayCount: 3, makeupDayCount: 1, calendarImported: true, nonWorkingDays: [6, 0], nonWorkingDaysConfigured: true });
   const box = day => f.$('[data-bind="nonworking-days"] input[data-weekday="' + day + '"]');
   box(6).fire('change');
@@ -626,17 +627,17 @@ test('a holiday or make-up day list held open by Excel shows its reminder in the
 });
 
 // =====================================================================================================
-// 補充　建立與修改案件的表單在中央面板重畫之後
+// 補充：建立與修改案件的表單在中央面板重繪之後
 // =====================================================================================================
 //
-// 使用者的操作：建立案件的表單填到一半，別的作業失敗，步驟上方出現失敗提示；接著送出表單，後端指出某一欄有問題；
-// 修正後回首頁，再按「新增案件」。修改案件資料時，步驟上方還留著失敗提示就按儲存，後端回報存不進去。
-// 這兩個測試用整個 JET 畫面（共用夾具 bootFullApp）：中央面板由正式的 app.js 重畫，步驟上方的失敗提示出現與拿掉時
-// 表單整塊換掉，所以看得出已填的值與錯誤框是不是還在換上來的那一張表單上。
+// 使用者的操作：建立案件的表單填到一半時別的作業失敗，步驟上方出現失敗提示。接著送出表單，後端指出某一欄有問題，
+// 修正後回首頁，再按「新增案件」。另一個情境是修改案件資料時，步驟上方還留著失敗提示就按儲存，後端回報存不進去。
+// 這兩個測試用整個 JET 畫面的共用夾具 bootFullApp，中央面板由正式的 app.js 重畫。步驟上方的失敗提示出現與拿掉時，
+// 表單會整塊換掉，所以看得出已填的值與錯誤框是不是還在換上來的那一張表單上。
 
-// 目前步驟畫在畫面上的那一塊；每次都重新找，不留著舊的。
+// 回傳目前步驟畫在畫面上的那一塊。每次都重新查詢，才不會拿到重畫前的舊節點。
 function shownStep(f) { const node = f.$('.stepflow-item--current .stepflow-item__body'); assert.ok(node !== null, 'the current step is shown'); return node; }
-// 讓一項合成作業失敗：目前步驟的標題下方出現步驟失敗提示。
+// 讓一項合成作業失敗，目前步驟的標題下方就會出現步驟失敗提示。
 async function leaveStepFailure(f) {
   const done = f.ui.run('合成作業', () => f.api.systemPing({}));
   f.fail(f.sent('system.ping').at(-1), { code: 'synthetic', message: '合成作業原因。' }); await done; await flush();
@@ -656,15 +657,15 @@ test('the create form keeps what was typed and its error through redraws, and sh
   const box = () => { const node = form().querySelector('[data-bind="create-error"]'); return node.hidden ? '' : node.textContent; };
   const invalid = () => form().querySelectorAll('[aria-invalid="true"]').map(node => node.getAttribute('name'));
   for (const [name, value] of Object.entries(typed)) typeInto(form()[name], value);
-  // 期末財報準備日晚於查核截止日超過一年：提醒顯示（只比對意思）。
+  // 期末財報準備日晚於查核截止日超過一年時會顯示提醒，這裡只比對意思。
   assert.match(warning(), /確認年份/);
 
-  // 別的作業失敗，步驟上方出現失敗提示，表單整塊重畫：已填的值與提醒都還在。
+  // 別的作業失敗時步驟上方出現失敗提示，表單整塊重畫，已填的值與提醒都還在。
   await leaveStepFailure(f);
   assert.deepEqual(values(), typed, 'what was typed is still on the form after the step was redrawn');
   assert.match(warning(), /確認年份/, 'the reminder is drawn again');
 
-  // 送出：上一次的步驟失敗提示先拿掉（表單又重畫一次），後端指出案件名稱。原因寫在現在這張表單上，焦點到那一欄。
+  // 送出時會先拿掉上一次的步驟失敗提示，表單因此又重畫一次。接著後端指出案件名稱有問題，原因寫在現在這張表單上，焦點移到那一欄。
   form().dispatch('submit', { target: form() });
   const create = f.request('project.create');
   assert.deepEqual(plain(create.payload), typed);
@@ -675,20 +676,20 @@ test('the create form keeps what was typed and its error through redraws, and sh
   assert.equal(f.state().operationFailure, null, 'the reason is on the form, so there is no step notice');
   f.timers.run();
   assert.ok(f.dom.document.activeElement === form().projectName, 'the focus goes to the field on screen');
-  // 又重畫一次：原因、標示與已填的值都還在。
+  // 再重畫一次，原因、欄位標示與已填的值都還在。
   f.store.touch(); await flush();
   assert.equal(box(), '合成：案件名稱已經存在。', 'the reason is still there after a redraw');
   assert.deepEqual(invalid(), ['projectName']);
   assert.deepEqual(values(), typed);
 
-  // 重新輸入：原因收起，重畫也不回來；新打的值留著。
+  // 重新輸入後原因會收起，之後重畫也不會再出現，新打的值則留著。
   typeInto(form().projectName, '合成新案二');
   assert.equal(box(), '');
   f.store.touch(); await flush();
   assert.equal(box(), '', 'a redraw does not bring the cleared reason back');
   assert.equal(form().projectName.value, '合成新案二');
 
-  // 送出前就看得出的問題（查核起始日晚於截止日）也一樣留到重畫之後。
+  // 送出前就看得出的問題，例如查核起始日晚於截止日，也一樣留到重畫之後。
   typeInto(form().periodStart, '2026-01-01');
   form().dispatch('submit', { target: form() });
   assert.equal(f.sent('project.create').length, 1, 'nothing more is sent');
@@ -697,7 +698,7 @@ test('the create form keeps what was typed and its error through redraws, and sh
   assert.match(box(), /查核起始日.*晚於.*截止日/, 'the problem is still shown after a redraw');
   assert.deepEqual(invalid(), ['periodStart']);
 
-  // 回首頁再按「新增案件」：是一張空白的新表單，沒有上一次填的值與原因。
+  // 回首頁再按「新增案件」時，出現的是一張空白的新表單，沒有上一次填的值與原因。
   f.click('[data-action="app-back-picker"]'); await flush();
   f.reply('project.releaseLock', {}); await flush();
   f.reply('project.listLocal', { projects: [] }); await flush();
@@ -729,17 +730,17 @@ test('a failed save of the case details is shown on the edit form that is on scr
 });
 
 // =====================================================================================================
-// 補充　案件建立成功，接著的開啟沒有成功
+// 補充：案件建立成功，接著開啟時沒有成功
 // =====================================================================================================
 //
-// 使用者的操作：填表按「建立案件」，案件建好了，接著開啟它時失敗，或使用者按了「取消作業」。
-// 畫面回到案件清單，清單上方說明案件已經建立，使用者從清單開啟它。JET 放不掉這個案件時留在原畫面，使用者再按一次「建立案件」。
-// 用整個 JET 畫面（共用夾具 bootFullApp）：建立、開啟、放掉案件與重讀案件清單的請求都由正式的 jet-api.js 送出，看得到先後順序。
+// 使用者的操作：填表按「建立案件」，案件建好了，但接著開啟時失敗，或使用者按了「取消作業」。
+// 畫面回到案件清單，清單上方說明案件已經建立，使用者從清單開啟它。JET 釋放不了案件鎖時會留在原畫面，使用者再按一次「建立案件」。
+// 這裡用整個 JET 畫面的共用夾具 bootFullApp，建立、開啟、釋放案件鎖與重讀案件清單的請求都由正式的 jet-api.js 送出，看得到先後順序。
 
 const NEW_CASE = { projectId: '合成新案', databaseProvider: 'sqlite' };
 const NEW_CASE_LOADED = { project: { ...NEW_CASE, periodStart: '2025-01-01', periodEnd: '2025-12-31', currentStep: 0 } };
 
-// 填表建立「合成新案」，後端回覆已建立；回傳時開啟這個案件的請求已經送出、還沒回覆。
+// 填表建立「合成新案」，後端回覆已建立。函式回傳時，開啟這個案件的請求已經送出，還沒有回覆。
 async function createCaseAwaitingOpen() {
   const f = await bootFullApp([]);
   f.click('[data-action="picker-new"]'); await flush();
@@ -750,7 +751,7 @@ async function createCaseAwaitingOpen() {
   assert.deepEqual(plain(f.request('project.load').payload), { projectId: '合成新案' });
   return f;
 }
-// 案件清單上方的琥珀色提示，沒有時是 null；紅色錯誤框是另一個元素。
+// 回傳案件清單上方的琥珀色提示，沒有提示時回傳 null。紅色錯誤框是另一個元素。
 function listNotice(f) { const node = f.$('.picker-feedback--warning'); return node === null ? null : { text: node.textContent, role: node.getAttribute('role') }; }
 function caseActions(f) { return f.posted.map(request => request.action).filter(action => action.startsWith('project.')); }
 function onCaseList(f) { return f.state().view === 'picker' && f.$('[data-bind="project-picker"]').hidden === false && f.$('[data-bind="app-body"]').hidden === true; }
@@ -760,7 +761,7 @@ test('a case that was created but failed to open is released and listed, and the
   const f = await createCaseAwaitingOpen();
   f.fail('project.load', { code: 'synthetic', message: '合成：案件資料庫打不開。' }, 'open-after-create'); await flush();
 
-  // JET 先放掉這個案件，放掉以後才回到案件清單重讀清單。
+  // JET 先釋放案件鎖，釋放完才回到案件清單並重讀清單。
   assert.deepEqual(plain(f.request('project.releaseLock').payload), {});
   assert.equal(f.sent('project.listLocal').length, 1, 'the case list is not reloaded before the case is released');
   f.reply('project.releaseLock', {}); await flush();
@@ -770,17 +771,17 @@ test('a case that was created but failed to open is released and listed, and the
   assert.deepEqual(caseActions(f), ['project.listLocal', 'project.create', 'project.load', 'project.releaseLock', 'project.listLocal']);
   assert.deepEqual(listedCases(f), ['合成新案'], 'the new case is in the list');
 
-  // 提示寫案件已經建立、為什麼沒有開啟，以及接下來能做什麼；它不是紅色的錯誤框。
+  // 提示寫出案件已經建立、為什麼沒有開啟，以及接下來能做什麼。它以琥珀色提示呈現，畫面上沒有紅色錯誤框。
   assert.deepEqual(listNotice(f), { text: '案件「合成新案」已建立，但沒有開啟成功：合成：案件資料庫打不開。請從案件清單開啟這個案件。', role: 'status' });
   assert.ok(f.$('.picker-feedback') === null, 'no error box: the case was created');
   assert.deepEqual(plain(f.state().pickerFeedbackContext),
     { projectId: '合成新案', errorCode: 'synthetic', correlationId: 'open-after-create', devExportedPath: null });
-  // 訊息面板：建立是成功的，失敗的是開啟。
+  // 訊息面板把建立記成成功，只把開啟記成失敗。
   assert.ok(f.messages().some(m => m.text === '案件「合成新案」已建立。' && m.level === 'info'), 'the creation is logged as done');
   assert.deepEqual(f.messages().filter(m => m.level === 'error').map(m => /^[^：]*開啟[^：]*失敗：合成：案件資料庫打不開（/.test(m.text)), [true]);
   assert.deepEqual(f.messages().filter(m => /建立[^：]*失敗/.test(m.text)), [], 'nothing says the creation failed');
 
-  // 從清單開啟：只送開啟，不再建立一次；提示拿掉。
+  // 從清單開啟時只送出開啟的請求，不會再建立一次，清單上方的提示也會拿掉。
   f.click('[data-action="picker-open"]');
   assert.deepEqual(plain(f.request('project.load').payload), { projectId: '合成新案' });
   assert.equal(f.sent('project.load').length, 2);
@@ -806,14 +807,14 @@ test('exporting the diagnostic log for a created case that failed to open leaves
   assert.deepEqual(plain(f.request('dev.log.exportFile').payload), { projectId: '合成新案', correlationId: null });
   f.reply('dev.log.exportFile', { filePath: 'C:/synthetic/合成新案/dev-log.txt', lineCount: 3, source: 'fileSink' }); await flush();
 
-  // 匯出成功只在頁尾多寫檔案位置；清單上方仍是同一句琥珀色提示，不變成紅色的錯誤框。
+  // 輸出成功時只在頁尾多寫檔案位置。清單上方仍是同一句琥珀色提示，畫面上也沒有出現紅色錯誤框。
   assert.equal(f.state().busy, false);
   assert.equal(f.$('.picker-footer__result').textContent, '診斷日誌已輸出：C:/synthetic/合成新案/dev-log.txt');
   assert.ok(f.$('.picker-feedback') === null, 'no error box: the case was created');
   assert.deepEqual(listNotice(f), notice, 'the notice is still the amber one');
   assert.ok(f.$('[data-action="picker-dev-log-export"]') !== null, 'the log can be exported again');
 
-  // 從清單開啟又失敗時是紅色的錯誤框；這時匯出成功，錯誤框與裡面的原因也照樣留著。
+  // 從清單開啟又失敗時，顯示的是紅色錯誤框。這時再輸出診斷日誌成功，錯誤框與裡面的原因也照樣留著。
   f.click('[data-action="picker-open"]');
   f.fail('project.load', { code: 'synthetic', message: '合成：案件資料庫打不開。' }); await flush();
   assert.equal(listNotice(f), null);
@@ -851,7 +852,7 @@ test('when the created case cannot be released the screen stays, and pressing cr
   f.fail('project.load', { code: 'synthetic', message: '合成：案件資料庫打不開。' }); await flush();
   f.fail('project.releaseLock', { code: 'synthetic', message: '合成：案件鎖沒有釋放' }); await flush();
 
-  // 和按「回首頁」放不掉案件時一樣：留在原畫面，訊息面板寫無法離開。
+  // 和按「回首頁」卻釋放不了案件鎖時一樣，JET 留在原畫面，訊息面板寫無法離開。
   assert.equal(f.state().view, 'workflow');
   assert.equal(f.state().busy, false);
   assert.deepEqual(f.messages()[0], { text: '無法離開案件，已保留目前畫面：合成：案件鎖沒有釋放', level: 'error' });
@@ -859,14 +860,14 @@ test('when the created case cannot be released the screen stays, and pressing cr
   assert.equal(f.state().pickerFeedback, null, 'nothing is written for a case list that is not shown');
 
   const pressCreate = () => { const form = namedForm(shownStep(f).querySelector('[data-bind="create-form"]')); form.dispatch('submit', { target: form }); };
-  // 別的作業還在進行時按「建立案件」：這次不會開始，不開啟、不放掉案件，也不離開畫面。
+  // 別的作業還在進行時按「建立案件」，這次操作不會開始，所以不會開啟案件或釋放案件鎖，也不會離開畫面。
   const held = f.ui.run('合成作業', () => f.api.systemPing({}));
   pressCreate(); await flush();
   assert.deepEqual(caseActions(f), ['project.listLocal', 'project.create', 'project.load', 'project.releaseLock'], 'nothing more is sent while another operation runs');
   assert.equal(f.state().view, 'workflow');
   f.reply(f.sent('system.ping').at(-1), { devToolsEnabled: false }); await held; await flush();
 
-  // 再按一次「建立案件」：案件已經建好，只再開啟一次，不送出第二次建立。
+  // 別的作業結束後再按一次「建立案件」。因為案件已經建好，所以只會再開啟一次，不會送出第二次建立。
   pressCreate();
   assert.equal(f.sent('project.create').length, 1, 'the case is not created a second time');
   assert.equal(f.sent('project.load').length, 2, 'the created case is opened again');
@@ -877,14 +878,14 @@ test('when the created case cannot be released the screen stays, and pressing cr
 });
 
 // =====================================================================================================
-// 補充　從案件清單開啟案件，後端已經開啟，畫面沒有開成
+// 補充：從案件清單開啟案件時，後端已開啟但畫面套用失敗
 // =====================================================================================================
 //
-// 使用者的操作：在案件清單按「開啟」，後端已經開啟這個案件、握著它的案件鎖，畫面套用到一半出錯。
-// JET 先放掉這個案件再回到案件清單，清單上方的紅色錯誤框寫出原因，使用者可以再開一次。放不掉時和按「回首頁」放不掉一樣，留在原畫面。
-// 後端自己拒絕開啟時，後端沒有開著這個案件，不送放掉案件的請求。
+// 使用者的操作：在案件清單按「開啟」，後端已經開啟這個案件並持有案件鎖，但畫面套用到一半出錯。
+// JET 先釋放案件鎖再回到案件清單，清單上方的紅色錯誤框寫出原因，使用者可以再開一次。釋放不了時和按「回首頁」時一樣，留在原畫面。
+// 如果是後端自己拒絕開啟，後端並沒有開著這個案件，所以不送出釋放案件鎖的請求。
 
-// 畫面套用開啟的案件、跳到上次所在的步驟時出錯一次，之後照常。
+// 畫面套用開啟的案件、跳到上次所在的步驟時出錯一次，之後恢復正常。
 function failNextStepChange(f, message) {
   const setStepIndex = f.store.setStepIndex;
   f.store.setStepIndex = () => { f.store.setStepIndex = setStepIndex; throw new Error(message); };
@@ -893,14 +894,14 @@ function failNextStepChange(f, message) {
 test('a case opened from the list that the screen could not show is released, and the case list gives the reason', async () => {
   const f = await bootFullApp([NEW_CASE]);
 
-  // 後端拒絕開啟：不送放掉案件的請求，紅色錯誤框寫原因。
+  // 後端拒絕開啟時不送出釋放案件鎖的請求，紅色錯誤框寫出原因。
   f.click('[data-action="picker-open"]');
   f.fail('project.load', { code: 'synthetic', message: '合成：案件在另一個視窗開著。' }); await flush();
   assert.deepEqual(caseActions(f), ['project.listLocal', 'project.load']);
   assert.equal(f.state().busy, false);
   assert.match(f.$('.picker-feedback__body').textContent, /^開啟案件失敗：合成：案件在另一個視窗開著/);
 
-  // 後端開好了，畫面沒有開成：先放掉這個案件，放掉以後才回到案件清單重讀清單。
+  // 後端開好了、畫面卻沒有開成時，先釋放案件鎖，釋放完才回到案件清單重讀清單。
   failNextStepChange(f, '合成：畫面套用失敗');
   f.click('[data-action="picker-open"]');
   f.reply('project.load', NEW_CASE_LOADED); await flush();
@@ -914,12 +915,12 @@ test('a case opened from the list that the screen could not show is released, an
   assert.equal(f.state().project, null);
   assert.deepEqual(caseActions(f), ['project.listLocal', 'project.load', 'project.load', 'project.releaseLock', 'project.listLocal']);
   assert.deepEqual(listedCases(f), ['合成新案']);
-  // 開啟失敗是紅色的錯誤框，不是琥珀色提示。
+  // 開啟失敗時顯示的是紅色錯誤框，沒有琥珀色提示。
   assert.match(f.$('.picker-feedback__body').textContent, /^開啟案件失敗：合成：畫面套用失敗/);
   assert.equal(listNotice(f), null);
   assert.equal(f.state().pickerFeedbackContext.projectId, '合成新案');
 
-  // 再開一次照常開啟。
+  // 再開一次就照常開啟。
   f.click('[data-action="picker-open"]');
   f.reply('project.load', NEW_CASE_LOADED); await flush();
   f.reply('log.recent', { messages: [] }); await flush();
@@ -935,7 +936,7 @@ test('when a case opened from the list cannot be released the screen stays and s
   f.reply('project.load', NEW_CASE_LOADED); await flush();
   f.fail('project.releaseLock', { code: 'synthetic', message: '合成：案件鎖沒有釋放' }); await flush();
 
-  // 和按「回首頁」放不掉案件時一樣：留在原畫面，訊息面板寫無法離開。
+  // 和按「回首頁」卻釋放不了案件鎖時一樣，JET 留在原畫面，訊息面板寫無法離開。
   assert.equal(f.state().view, 'workflow');
   assert.equal(f.state().busy, false);
   assert.deepEqual(f.messages()[0], { text: '無法離開案件，已保留目前畫面：合成：案件鎖沒有釋放', level: 'error' });

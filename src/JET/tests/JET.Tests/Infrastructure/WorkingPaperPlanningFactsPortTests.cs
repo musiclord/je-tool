@@ -6,8 +6,8 @@ using Xunit;
 namespace JET.Tests.Infrastructure;
 
 /// <summary>
-/// 工作底稿 planning 只允許讀取兩個首頁存在性事實與有界情境計數；
-/// 完整明細仍須留在 writer 的 keyset streaming 路徑。
+/// 工作底稿的 planning 只讀兩項「有沒有資料」的事實，以及有上限的情境計數。
+/// 完整性差異與不平傳票各只讀第一頁的一筆，判斷有沒有資料；完整明細仍要留給 writer 用 keyset streaming 讀取。
 /// </summary>
 public sealed class WorkingPaperPlanningFactsPortTests
 {

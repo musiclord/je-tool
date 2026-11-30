@@ -6,7 +6,7 @@ namespace JET.Application;
 /// <summary>
 /// export.accountMappingTemplate：把 GL 與 TB 出現過的全部科目寫成科目配對範本，給使用者填分類。
 /// 檔名固定，直接寫進案件資料夾，預設每次都蓋掉舊檔；payload 的 onlyIfMissing 是 true 時，檔案已經存在就保留不重寫。
-/// 它不是報告，不進報告清單，也不核對內容。使用者用 Excel 開啟、填 C 欄、存回原檔，再用 import.accountMapping.fromFile 匯回。
+/// 範本不算報告，所以不會列入報告清單，JET 也不核對它的內容。使用者用 Excel 開啟、填好 C 欄並存回原檔後，再用 import.accountMapping.fromFile 匯回。
 /// </summary>
 public sealed class ExportAccountMappingTemplateHandler(
     IAccountMappingTemplateWriter writer,
@@ -22,7 +22,7 @@ public sealed class ExportAccountMappingTemplateHandler(
 
     public async Task<object?> HandleAsync(JsonElement payload, CancellationToken cancellationToken)
     {
-        // 前端會附上目前驗證結果的 resultId；這份工作檔讀的是已配對的科目，不讀驗證結果，所以讀取後不使用。
+        // 前端會附上目前驗證結果的 resultId。這份工作檔的內容來自已配對的科目，用不到驗證結果，所以讀了也不使用。
         _ = PayloadReader.GetOptionalString(payload, "resultId");
         var onlyIfMissing = false;
         if (payload.TryGetProperty("onlyIfMissing", out var mode))
@@ -36,7 +36,7 @@ public sealed class ExportAccountMappingTemplateHandler(
         var (projectId, repositories) = session.RequireActive();
         var repository = repositories.AccountMappingExport;
         var resultStore = repositories.Results;
-        // 正式組裝的資料庫組一定有這兩個 store；直接建構 handler 的測試可以不放（維持 null），沿用內建分類。
+        // 正式組裝的資料庫組一定有這兩個 store。直接建構 handler 的測試可以不提供，這時兩者是 null，範本改用內建分類。
         IAccountCategoryStore? categoryStore = repositories.AccountCategories;
         IMappingStateStore? mappingStore = repositories.MappingStates;
         var progressSession = new ExportProgressSession(_eventPublisher, cancellationToken);

@@ -22,8 +22,8 @@ public sealed class ProjectLeaseLockTests
         var projectId = created.GetProperty("projectId").GetString()!;
         var projectDir = Path.Combine(host.ProjectsRoot, projectId);
 
-        // 在案件資料夾內開一個檔並保持開啟（FileShare.None）→ Directory.Delete(recursive) 必拋 →
-        // 模擬「DB 刪除已成功、本機資料夾清理失敗」。
+        // 在案件資料夾裡建立一個檔案，以 FileShare.None 獨占開著，讓 Directory.Delete(recursive) 一定丟出例外，
+        // 用來模擬資料庫已經刪除成功、本機資料夾卻清不掉的情形。
         var blockerPath = Path.Combine(projectDir, "cleanup-blocker.tmp");
         using (var blocker = new FileStream(blockerPath, FileMode.Create, FileAccess.Write, FileShare.None))
         {
@@ -40,7 +40,7 @@ public sealed class ProjectLeaseLockTests
                 // 訊息稱「案件資料夾」，因為資料夾裡可能還有報告與底稿。
                                 "案件已刪除，但案件資料夾未能完全刪除，請自行確認並刪除剩餘的檔案。",
                 deleted.GetProperty("message").GetString());
-            // DB 刪除確實已發生（jet.db 於 folder-cleanup 之前刪除、交易已 commit）。
+            // 資料庫確實已經刪除：jet.db 在清理資料夾之前就刪掉，交易也已 commit。
             Assert.False(File.Exists(Path.Combine(projectDir, "jet.db")));
         }
     }

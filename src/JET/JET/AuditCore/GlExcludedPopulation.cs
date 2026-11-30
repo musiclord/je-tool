@@ -10,9 +10,9 @@ internal enum GlExcludedPopulationDisposition
 }
 
 /// <summary>
-/// 一列 GL 的分類：<see cref="Reason"/> 是 null 表示列入 GL，否則是未納入原因。
-/// GL 範圍、控制總數與驗證摘要只看由原因推出的 <see cref="Disposition"/>；日期不符的四種原因合計就是日期不符
-/// （四種原因分開標示）。
+/// 一列 GL 的分類結果。<see cref="Reason"/> 是 null 表示列入 GL，否則就是未納入的原因。
+/// GL 範圍、控制總數與驗證摘要只看由原因推出的 <see cref="Disposition"/>。四種日期不符的原因會分開標示，
+/// 合計起來就是日期不符。
 /// </summary>
 internal readonly record struct GlExcludedPopulationClassification(GlExclusionReason? Reason)
 {
@@ -54,8 +54,8 @@ internal sealed class GlExcludedPopulationMatcher
 }
 
 /// <summary>
-/// 分錄列入 GL 或 GL(未納入測試) 的規則只定義在這裡，不綁特定資料庫。整理分錄時先看總帳日期、再看過帳狀態，
-/// 每一列只會有一種分類。之後的 SQL 一律只讀存好的 <c>is_excluded</c>，不重新判斷查核期間或過帳狀態。
+/// 分錄要列入 GL 還是 GL(未納入測試)，規則只定義在這裡，和使用哪種資料庫無關。整理分錄時先看總帳日期、再看過帳狀態，
+/// 每一列只會有一種分類。之後的 SQL 一律讀取已存好的 <c>is_excluded</c>，不會重新判斷查核期間或過帳狀態。
 /// </summary>
 internal static class GlExcludedPopulation
 {
@@ -65,7 +65,7 @@ internal static class GlExcludedPopulation
     internal const string AfterPeriodStorageReason = "after_period";
     internal const string PostingStatusStorageReason = "posting_status";
 
-    /// <summary><c>gl.exclusion_reason</c> 的儲存值；五種原因各一個，列入 GL 的列存 NULL。</summary>
+    /// <summary><c>gl.exclusion_reason</c> 的儲存值。五種原因各有一個值，列入 GL 的列存 NULL。</summary>
     internal static string StorageReasonOf(GlExclusionReason reason) => reason switch
     {
         GlExclusionReason.BlankGlDate => BlankGlDateStorageReason,
@@ -76,7 +76,7 @@ internal static class GlExcludedPopulation
         _ => throw new ArgumentOutOfRangeException(nameof(reason), reason, "未知的 GL 未納入原因。")
     };
 
-    /// <summary>讀回儲存值；不是五種之一就是資料庫被改壞，直接丟出，不猜測原因。</summary>
+    /// <summary>把資料庫裡的儲存值讀回成未納入原因。值不是五種原因之一時，表示資料庫內容已被改壞，直接拋出例外而不猜測原本的原因。</summary>
     internal static GlExclusionReason ReasonOfStorage(string? storageReason) => storageReason switch
     {
         BlankGlDateStorageReason => GlExclusionReason.BlankGlDate,
@@ -89,9 +89,9 @@ internal static class GlExcludedPopulation
     };
 
     /// <summary>
-    /// 日期不符這組原因的 SQL 述詞：由 <see cref="GlExcludedPopulationClassification.Disposition"/> 是日期不符的原因產生，
-    /// C# 的分組和 SQL 只有這一個來源（四種原因分開標示；驗證摘要的日期不符仍是四種原因的合計）。
-    /// 儲存值是內部常數，直接嵌成字面值。
+    /// 產生日期不符這組原因的 SQL 條件。條件裡的原因取自 <see cref="GlExcludedPopulationClassification.Disposition"/>
+    /// 判為日期不符的那幾種，所以 C# 的分組和 SQL 用的是同一份定義。四種原因會分開標示，驗證摘要的日期不符仍是四種原因的合計。
+    /// 儲存值是內部常數，所以直接嵌成 SQL 字面值。
     /// </summary>
     internal static string ExcludedByPeriodSqlPredicate() =>
         "exclusion_reason IN (" + string.Join(", ", Enum.GetValues<GlExclusionReason>()
@@ -101,7 +101,7 @@ internal static class GlExcludedPopulation
 
     /// <summary>
     /// 之後的查詢要「只看納入測試的分錄」時共用的 SQL 條件，只有這一個定義。
-    /// <paramref name="tableAlias"/> 只能是呼叫端自己寫在 SQL 裡的資料表別名，不帶其他內容。
+    /// <paramref name="tableAlias"/> 會直接接進 SQL 字串，所以只能傳呼叫端自己寫在 SQL 裡的資料表別名。
     /// </summary>
     internal static string SqlPredicate(string? tableAlias = null)
     {
@@ -115,8 +115,8 @@ internal static class GlExcludedPopulation
     }
 
     /// <summary>
-    /// 查詢要「只看未納入測試的分錄」時共用的 SQL 條件，只有這一個定義；資料預覽的未納入測試頁與資料驗證的筆數都用它。
-    /// <paramref name="tableAlias"/> 只能是呼叫端自己寫在 SQL 裡的資料表別名，不帶其他內容。
+    /// 查詢要「只看未納入測試的分錄」時共用的 SQL 條件，只有這一個定義。資料預覽的未納入測試頁與資料驗證的筆數都用它。
+    /// <paramref name="tableAlias"/> 會直接接進 SQL 字串，所以只能傳呼叫端自己寫在 SQL 裡的資料表別名。
     /// </summary>
     internal static string ExcludedSqlPredicate(string? tableAlias = null)
     {
@@ -182,8 +182,8 @@ internal static class GlExcludedPopulation
     }
 
     /// <summary>
-    /// 先判斷總帳日期無法辨識、空白、早於查核起日或晚於查核迄日，再判斷過帳狀態，確保每列只落入一個 disposition。
-    /// 日期邊界為閉區間；未配對過帳狀態欄位時，期內列一律有效。
+    /// 依序判斷總帳日期是否無法辨識、空白、早於查核起日或晚於查核迄日，最後才判斷過帳狀態，所以每一列只會落入一種分類。
+    /// 查核期間包含起迄兩天。沒有配對過帳狀態欄位時，期間內的列一律列入 GL。
     /// </summary>
     internal static GlExcludedPopulationClassification Classify(
         DateOnly? glDate,

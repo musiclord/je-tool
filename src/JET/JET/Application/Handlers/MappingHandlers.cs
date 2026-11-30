@@ -8,13 +8,13 @@ namespace JET.Application;
 
 /// <summary>
 /// mapping.restoreDraft：從檔案讀回 GL 與 TB 的欄位配對草稿，也就是第三步的「由底稿匯入欄位」。
-/// 只讀不寫：不儲存配對，不把資料轉進正式資料表，也不推進流程。
-/// 檔案有 JET 記下的隱藏配對紀錄時照那一份帶入；沒有時讀「自動化工具-檔案欄位資訊」看得見的對照表推得草稿，
-/// 舊版產生的底稿也能帶入。
-/// 選到的來源欄在目前資料找不到時，不整份拒絕：對得上的照樣帶入，找不到的連同綁在它上面的設定拿掉，
-/// 列在 unmatchedFields 請使用者重選；沒有匯入 TB、檔案匯出時 TB 還沒確認配對，或推得的 TB 段沒有任何配對也沒有要重選的項目時，
+/// 這個動作只讀檔案，不會儲存配對、不會把資料轉進正式資料表，也不會推進流程。
+/// 檔案有 JET 記下的隱藏配對紀錄時照那一份帶入。沒有隱藏紀錄時，從「自動化工具-檔案欄位資訊」看得見的對照表推得草稿，
+/// 所以舊版產生的底稿也能帶入。
+/// 檔案裡選的來源欄在目前資料找不到時，對得上的欄位照樣帶入，找不到的欄位連同綁在它上面的設定一起拿掉，
+/// 列在 unmatchedFields 請使用者重選。沒有匯入 TB、檔案匯出時 TB 還沒確認配對，或推得的 TB 段既沒有配對也沒有要重選的項目時，
 /// 只帶入 GL，tb 回 null。
-/// 隱藏紀錄本身缺必要欄位或用了不支援的金額計算方式，仍整份拒絕；推得的草稿缺的欄位不整份拒絕。
+/// 隱藏紀錄本身缺少必要欄位，或用了不支援的金額計算方式時，整份拒絕帶入。從對照表推得的草稿缺少欄位時，照樣帶入其他欄位。
 /// </summary>
 public sealed class MappingRestoreDraftHandler(
     IMappingMetadataReader metadataReader,
@@ -49,7 +49,7 @@ public sealed class MappingRestoreDraftHandler(
         }
         else
         {
-            // 沒有隱藏紀錄時從看得見的對照表推得草稿；沒有匯入 TB 時不推 TB。
+            // 沒有隱藏紀錄時，從看得見的對照表推得草稿。沒有匯入 TB 時不推 TB 的配對。
             tbBatch = await repositories.Imports.GetLatestBatchAsync(projectId, DatasetKind.Tb, cancellationToken);
             var inferred = FieldInfoSheetMapping.Infer(
                 source.FieldInfoSheet!,
@@ -58,8 +58,8 @@ public sealed class MappingRestoreDraftHandler(
                 static () => "rde." + Guid.NewGuid().ToString("N"));
             metadata = inferred.Draft;
             unmatched.AddRange(inferred.Unmatched);
-            // GL 草稿會整份換掉。GL 的對照表推不出任何欄位時整份不帶入，使用者已選的欄位不動；
-            // 只有讀不懂的列也一樣。和讀檔時找不到 GL 的對照表一樣，不看 TB 段。
+            // 帶入時 GL 草稿會整份換掉，所以 GL 的對照表推不出任何欄位時整份不帶入，使用者已選的欄位保持不變。
+            // 對照表只有讀不懂的列時也一樣。這時也不看 TB 段，和讀檔時找不到 GL 的對照表相同。
             if (metadata.Gl.Mapping.Count == 0 && metadata.Gl.RdeFields.Count == 0)
             {
                 throw new JetActionException(
@@ -130,8 +130,8 @@ public sealed class MappingRestoreDraftHandler(
     }
 
     /// <summary>
-    /// 隱藏紀錄是使用者確認過的配對，本身缺必要欄位或沒有借貸代碼時整份拒絕。
-    /// 必要欄位看的是紀錄本身有沒有選；選了但在目前資料找不到，屬於要重選的欄位，不在這裡擋。
+    /// 隱藏紀錄是使用者確認過的配對，所以紀錄本身缺少必要欄位或沒有借貸代碼時，整份拒絕帶入。
+    /// 必要欄位只看紀錄本身有沒有選。紀錄選了、但在目前資料找不到的欄位屬於要請使用者重選的欄位，這裡先放行，之後再列進 unmatched。
     /// </summary>
     private static void RejectIncompleteRecordedMapping(
         IReadOnlyDictionary<string, string> glMapping,
@@ -187,8 +187,8 @@ public sealed class MappingRestoreDraftHandler(
     }
 
     /// <summary>
-    /// 只留下來源欄在目前資料找得到的配對；借方與貸方代碼是字面值，照樣帶入。找不到的寫進 unmatched：
-    /// dataset、配對位置的鍵與名稱，以及檔案裡選的來源欄。
+    /// 只保留來源欄在目前資料找得到的配對。借方與貸方代碼是字面值，照原樣帶入。
+    /// 找不到的欄位寫進 unmatched，內容是 dataset、配對位置的鍵與名稱，以及檔案裡選的來源欄。
     /// </summary>
     private static Dictionary<string, string> KeepMatchedColumns(
         IReadOnlyDictionary<string, string> mapping,
@@ -220,8 +220,8 @@ public sealed class MappingRestoreDraftHandler(
     }
 
     /// <summary>
-    /// 拿掉綁在找不到的來源欄上的設定：核准日的來源欄不見了改成沒有核准日，過帳狀態的來源欄不見了就不帶過帳政策，
-    /// 往下填補只留還有來源欄的欄位；攸關資料元素的來源欄不見了，這個欄位寫進 unmatched。
+    /// 拿掉綁在找不到的來源欄上的設定：核准日的來源欄不見時改成沒有核准日，過帳狀態的來源欄不見時不帶過帳政策，
+    /// 往下填補只留還有來源欄的欄位。攸關資料元素的來源欄不見時，把這個欄位寫進 unmatched。
     /// </summary>
     private static GlMappingOptions FitOptions(
         GlMappingOptions options,
@@ -377,7 +377,7 @@ public sealed class MappingCommitGlHandler : IApplicationActionHandler
 
         var mutationState = await WorkflowResultStateSupport.AfterMutationAsync(projectId, repositories.Results, repositories.ResultStaleStates,
             repositories.FilterScenarios, repositories.ReportStore, plan.Effects, _logger);
-        // 非阻斷提醒（如必填欄整欄空白，疑似配錯欄）；前端提交成功後一併顯示。多數情況為空陣列。
+        // 不會擋住確認的提醒，例如必填欄整欄空白、可能配錯欄。前端在確認成功後一併顯示，大多數時候是空陣列。
         var warnings = CommittedOperationLog.WithWarning(result.Projection.Warnings, operationLogWarning);
         // 第五步依這份清單停用用到未配對欄位的入口；和驗證器、第四步讀同一份欄位目錄的答案。
         var availableGlFields = JetFieldCatalog.AvailableGlFields(result.Spec.Mapping, result.Spec.Options);
@@ -441,7 +441,7 @@ public sealed class MappingCommitGlHandler : IApplicationActionHandler
             fillDownCount = result.Projection.FillDownCellCount,
             zerosThreshold,
             warnings,
-            // 日期提醒：哪個欄位有讀不成日期的值或年份不尋常的日期，第三步據此畫出提醒。
+            // 日期提醒：哪個欄位有讀不成日期的值或年份不尋常的日期，第三步依這份清單顯示提醒。
             dateNotices = result.Projection.DateNotices,
             authorizedPreparerState,
             invalidatedResults = mutationState.InvalidatedResults,
@@ -577,8 +577,8 @@ internal static class MappingCommitShared
         try { await updateProgress(); }
         catch (Exception exception)
         {
-            // 資料已經提交，失敗的只是記下案件進行到第幾步。不重做已經完成的作業，也不把路徑帶進錯誤訊息。
-            // 寫成支援日誌事件，記下例外型別與位置。
+            // 資料已經提交，失敗的只是記下案件進行到第幾步，所以不重做已經完成的作業，也不把路徑帶進錯誤訊息，
+            // 只在支援日誌記下例外的型別與位置。
             if (logger is not null) SupportStepDiagnostics.StepFailed(logger, "workflow.milestone", exception);
         }
     }
@@ -587,7 +587,7 @@ internal static class MappingCommitShared
 /// <summary>
 /// mapping.restoreDraft 驗證成功後，暫時記住哪些後端產生的攸關資料元素 fieldId 可以沿用。
 /// 只有同一個案件、同一個 GL 匯入批次的下一次確認配對能用，而且送來的欄位定義要和記下的完整定義相同。
-/// 它只存在記憶體裡，不是保存下來的草稿，也不改已確認的配對。
+/// 這些授權只放在記憶體裡，不會另存成草稿，也不會改動已確認的配對。
 /// </summary>
 public sealed class MappingRestoreDraftAuthorizationStore
 {
@@ -772,7 +772,7 @@ internal static class MappingCommitGlPayloadReader
             rdeFields = fields;
         }
 
-        // 往下填補的欄位：只收形狀，哪些欄位能填由 Domain 的規則決定。
+        // 往下填補的欄位在這裡只檢查 JSON 的形狀，哪些欄位能填由 Domain 的規則決定。
         IReadOnlyList<string> fillDownFields = [];
         if (payload.TryGetProperty("fillDownFields", out var fillDownElement))
         {
@@ -864,8 +864,8 @@ internal static class MappingCommitGlPayloadReader
         return element.GetString() ?? string.Empty;
     }
 
-    // 畫面照正常操作送不出這些資料，出現時只會是程式送錯資料或存檔損毀，使用者在畫面上無從修正；所以畫面只顯示非預期錯誤那一句，檢查代號記進支援日誌供查原因。
-    // path 是程式寫死的 payload 位置，不是使用者資料。
+    // 照畫面的正常操作送不出這些資料，出現時只會是程式送錯資料或存檔損毀，使用者在畫面上沒辦法修正。
+    // 所以畫面只顯示非預期錯誤那一句，檢查代號記進支援日誌供查原因。path 是程式寫死的 payload 位置，不含使用者資料。
     private static JetActionException Invalid(string check) =>
         JetPayloadRejection.Create(JetErrorCodes.InvalidPayload, check);
 }

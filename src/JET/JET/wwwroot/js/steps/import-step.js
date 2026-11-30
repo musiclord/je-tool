@@ -1,9 +1,9 @@
 /*
   第二步：匯入資料（多來源匯入精靈）。
-  一個 GL/TB 資料集 = 一個批次，可由多個檔案或多個工作表組成：
-  選檔（host.selectFiles）→ 逐檔預覽（import.inspectFile：工作表清單／偵測編碼與分隔符）→
-  確認後將所有來源以單一 action 匯入，同一交易整批 replace 或 append。
-  前端不解析檔案：欄名集合比對、編碼偵測、合併語意全部在後端。
+  每個 GL 或 TB 資料集對應一個批次，可由多個檔案或多個工作表組成：
+  先用 host.selectFiles 選檔，再用 import.inspectFile 逐檔預覽工作表清單、偵測編碼與分隔符，
+  確認後用一個 action 把所有來源在同一個交易裡整批 replace 或 append。
+  前端不解析檔案，欄名集合比對、編碼偵測與合併語意都由後端處理。
 */
 (function (global) {
   'use strict';
@@ -11,7 +11,7 @@
   var Store = global.JetStore;
   var Ui = global.JetUi;
 
-  // 送出的值是後端接受的三種編碼名稱；畫面寫一般常見的寫法，不露出系統用詞。
+  // 送出的值是後端接受的三種編碼名稱，畫面上則顯示一般常見的寫法。
   var ENCODING_OPTIONS = [
     { value: 'utf-8', label: 'UTF-8' },
     { value: 'big5', label: 'Big5（繁體中文）' },
@@ -35,22 +35,22 @@
   var wizard = { kind: null, mode: null, pending: [] };
   var preparerDraft = null;
 
-  // 匯入期間最後一次顯示的進度，依資料集（gl／tb）記下：忙碌狀態的重繪會重建精靈，
+  // 匯入期間最後一次顯示的進度，依資料集（gl 或 tb）記下：忙碌狀態的重繪會重建精靈，
   // 有值時直接畫成已展開的進度，不會先收起再隨下一個進度事件重新長出來。匯入完成或失敗時清掉。
   var progressShown = {};
 
-  // 更換或加入完成的「卡片成功態」一次性旗標。{ kind, mode:'replace'|'append', at:ms } | null
+  // 更換或加入完成後，讓卡片顯示成功狀態的一次性旗標。{ kind, mode:'replace'|'append', at:ms } | null
   var justImported = null;
   var justImportedTimer = null;
 
   // 匯入時正被 Excel 等程式開著的來源檔，後端另外列出的提醒（openElsewhereWarnings），依匯入項目記下：
   // gl、tb、authorizedPreparer、holiday、makeupDay。畫面把它放在那一項的匯入結果旁，使用者不必打開訊息面板
   // 就看得到；訊息面板也另記一則當紀錄。同一項再匯入成功時換成這次的提醒，
-  // 移除清單或換案件時清掉。純區域 UI，比照 justImported：不進 state.js、不持久化。
+  // 移除清單或換案件時清掉。它和 justImported 一樣只是這個檔案裡的畫面狀態，不放進 state.js，也不會保存下來。
   var openElsewhere = {};
 
-  // 任務清單各列的就地展開狀態（純區域 UI，比照 wizard／justImported：不進 state.js、不持久化）。
-  // key 對應四列：gl／tb／authorizedPreparer／calendar。點動作鈕切換，展開即在列下方嵌入既有卡片完整 UI。
+  // 任務清單各列就地展開的狀態。它和 wizard、justImported 一樣只是這個檔案裡的畫面狀態，不放進 state.js，也不會保存下來。
+  // key 對應 gl、tb、authorizedPreparer 與 calendar 四列。按動作按鈕切換，展開後在那一列下方嵌入原本卡片的完整畫面。
   var expanded = { gl: false, tb: false, authorizedPreparer: false, calendar: false };
 
   function resetWizard() {
@@ -78,8 +78,8 @@
     if (warnings.length) { openElsewhere[key] = warnings.slice(); } else { delete openElsewhere[key]; }
   }
 
-  // 匯入結果旁的琥珀色提示，一個檔案一則。動態識別用提醒文字本身（後端同一個檔案只回一次），
-  // 換成別的檔案時舊的收起、新的長出。
+  // 匯入結果旁的琥珀色提示，一個檔案一則。動畫用提醒文字本身當識別值，因為後端同一個檔案只回一則；
+  // 換成別的檔案時，舊的收起、新的長出來。
   function openElsewhereHtml(key) {
     return (openElsewhere[key] || []).map(function (text) {
       return '<p class="form-notice form-notice--warning" role="status" data-open-elsewhere="' + key + '" ' +
@@ -87,11 +87,11 @@
     }).join('');
   }
 
-  /* ---- 渲染 ----------------------------------------------------------------- */
+  /* ---- 畫面繪製 ------------------------------------------------------------- */
 
-  // 匯入步驟頂部：四列任務清單（GL／TB／授權編製人員清單／日期維度）。
-  // 每列＝狀態符號＋名稱(＋必要/選用標)＋單一關鍵數字＋單一動作鈕；點動作鈕就地展開該列既有卡片完整 UI。
-  // 四張卡的 render 與事件綁定都用各卡自己的函式，任務清單只放入口。
+  // 匯入步驟頂部的四列任務清單，依序是 GL、TB、授權編製人員清單，以及國定假日與補班日。
+  // 每列有狀態符號、名稱（附必要或選用標籤）、一個關鍵數字與一個動作鈕，按動作鈕就在原地展開那一列完整的匯入卡片。
+  // 四張卡片的畫面與事件綁定都由各自的函式處理，任務清單只提供入口。
   function render(container, state) {
     if (!state.project) {
       container.innerHTML = Ui.noProjectPanel('匯入資料');
@@ -122,11 +122,11 @@
     Ui.bindStepFooter(container);
   }
 
-  /* ---- 任務清單（呈現層：把四張卡收斂成四列，展開才嵌入完整卡片）------------- */
+  /* ---- 任務清單（把四張卡片收成四列，展開時才嵌入完整的卡片）------------- */
 
-  // 任務列外框：狀態符號 + 名稱(+必要/選用標) + 單一關鍵數字 + 單一動作鈕。
-  // opts.done 決定符號與名稱色（✓ 已備／— 未匯入）。四列的按鈕是同一種每列重複的動作，一律用同一種低調按鈕；
-  // 未匯入的授權清單也不另標成主要動作，否則多一圈外框，看起來像樣式漏掉，而且它是選用項目。
+  // 任務列的外框，裡面有狀態符號、名稱（附必要或選用標籤）、一個關鍵數字與一個動作鈕。
+  // opts.done 決定狀態符號與名稱的顏色（✓ 代表已備妥，— 代表未匯入）。四列的按鈕是每列都有的同一種動作，所以一律用同一種低調按鈕。
+  // 未匯入的授權編製人員清單也不另外標成主要動作，否則會多一圈外框，看起來像漏了樣式，而且它是選用項目。
   // 按鈕寫出這一列要做的事：還沒匯入寫「匯入」，國定假日與補班日還沒設定寫「設定」，已經有資料寫「更改」。
   // 展開（opts.open）時在列下方嵌入 cardHtml，也就是卡片的完整 UI。
   function taskItemHtml(key, opts, cardHtml) {
@@ -154,8 +154,8 @@
     );
   }
 
-  // GL／TB 列。關鍵數字一律讀 importState 欄位（rowCount／columns.length／sources.length，與 summaryFaceHtml 同源），
-  // 前端不計算、不臆造；Ui.countText 只加千分位，非計算。這一列的資料由這一列的按鈕展開。
+  // GL 與 TB 的任務列。關鍵數字一律讀 importState 的 rowCount、columns.length 與 sources.length，和 summaryFaceHtml 讀同一份資料，
+  // 前端不自己計算或推測，Ui.countText 也只負責加千分位。這一列的資料由這一列的按鈕展開。
   function datasetTask(kind, name, info) {
     var meta = info
       ? Ui.countText(info.rowCount) + ' 列，' + Ui.countText(info.columns.length) + ' 欄，' +
@@ -186,8 +186,8 @@
     }, authorizedPreparerCard(info));
   }
 
-  // 日期維度列（選用）。完成狀態只看後端保存的標記：成功匯入（即使零筆）
-  // 或曾儲存每週休息日設定；數量只用在摘要，不能用來反推流程狀態。
+  // 國定假日與補班日這一列（選用）。完成狀態只看後端保存的標記：成功匯入過（即使是零筆），
+  // 或曾經儲存每週休息日設定。數量只用在摘要，不能用來反推流程狀態。
   function calendarTask(calendar) {
     var completed = !!(calendar && (calendar.calendarImported || calendar.nonWorkingDaysConfigured));
     var parts = [];
@@ -198,7 +198,7 @@
     var nw = calendar && calendar.nonWorkingDaysConfigured
       ? nonWorkingSummary(calendar.nonWorkingDays)
       : '';
-    // 沒動過星期勾選時仍以六、日當週末，摘要寫出預設值，不寫「尚未設定」。
+    // 沒動過星期勾選時仍以六、日當週末，所以摘要寫出這個預設值，不寫「尚未設定」。
     if (nw) { parts.push(nw); } else { parts.push('每週休息日 六、日（預設）'); }
     var meta = parts.join('，');
 
@@ -211,8 +211,8 @@
     }, calendarCard(calendar));
   }
 
-  // 非工作日整數陣列 → 中文單字標籤（週一→週日排列），與 weekdayCheckboxesHtml 相同對照表；
-  // 純顯示轉換；非陣列才視為無資料，明示空集合代表「整週皆工作日」。
+  // 把非工作日的整數陣列轉成中文單字標籤，依週一到週日排列，和 weekdayCheckboxesHtml 用同一份對照。這只是顯示用的轉換。
+  // 不是陣列時才當成沒有資料；明確給空陣列代表「整週都是工作日」。
   function nonWorkingSummary(nonWorkingDays) {
     if (!Array.isArray(nonWorkingDays)) { return ''; }
     if (!nonWorkingDays.length) { return '每週休息日 無（整週皆工作日）'; }
@@ -226,7 +226,7 @@
     return labels.length ? '每週休息日 ' + labels.join('、') : '';
   }
 
-  // 就地展開／收合：切換該列的區域展開旗標並重繪。純呈現，不呼叫後端、不改任何資料。
+  // 就地展開或收合：切換那一列的展開旗標並重畫。這只影響畫面，不會呼叫後端，也不改任何資料。
   function bindTaskToggles(container) {
     container.querySelectorAll('[data-task-toggle]').forEach(function (btn) {
       btn.addEventListener('click', function () {
@@ -237,7 +237,7 @@
     });
   }
 
-  // 來源檔預覽與有效授權集合分開呈現；識別值整理與比對只在後端執行。
+  // 來源檔預覽與匯入後的有效名單分開顯示，識別值的整理與比對只在後端執行。
   function authorizedPreparerCard(info) {
     var body = info
       ? '<p class="import-card__status import-card__status--ok">授權編製人員清單：' + Ui.countText(info.rowCount) + ' 個人員代號或姓名' +
@@ -262,8 +262,8 @@
         }
       }
     }
-    // 有清單時的摘要包成一塊並標上 data-motion-key：移除授權清單後這一塊整個不畫，JetMotion 先晃一下再收起。
-    // 沒有清單時不畫這個容器，才會被當成消失的東西。
+    // 有清單時的摘要包成一塊並標上 data-motion-key：移除授權編製人員清單後這一塊整個不畫，JetMotion 會先晃一下再收起。
+    // 沒有清單時不畫這個容器，JetMotion 才會把它當成消失的東西。
     if (body) { body = '<div class="authorized-preparer__summary" data-motion-key="preparer-summary">' + body + '</div>'; }
     var draft = preparerDraft;
     var pending = '';
@@ -304,8 +304,8 @@
       '</div>' + pending + '</section>';
   }
 
-  // 讀來源檔前 10 列。被取消或另一項作業還在進行時不是讀檔失敗，畫面回到讀取前的樣子：
-  // 重讀同一份草稿時留著原本的預覽或原因；剛選檔或換工作表時，呼叫端用 returnTo 交代要回到哪一份草稿，沒有草稿就是 null。
+  // 讀取來源檔的前 10 列。被取消或另一項作業還在進行時不算讀檔失敗，畫面回到讀取前的樣子：
+  // 重讀同一份草稿時，留著原本的預覽或失敗原因；剛選檔或換工作表時，呼叫端用 returnTo 指定要回到哪一份草稿，原本沒有草稿時是 null。
   function readPreparerPreview(draft, returnTo) {
     var earlier = { previewData: draft.previewData, previewError: draft.previewError };
     draft.previewData = null;
@@ -339,7 +339,7 @@
     bind('cancel-authorized-preparer', function () { preparerDraft = null; Store.touch(); });
     bind('clear-authorized-preparer', function () {
       Ui.run('移除授權編製人員清單', function () {
-        // 真的開始移除時先說明要拿掉的是摘要與兩個只屬於清單的鈕；等 JetApi 回來的那次重繪它們先晃一下再收起。
+        // 真的開始移除時，先告訴 JetMotion 要拿掉的是摘要與兩個只屬於清單的按鈕；等 JetApi 回應後的那次重畫，它們會先晃一下再收起。
         if (global.JetMotion && typeof global.JetMotion.removing === 'function') {
           global.JetMotion.removing({ keys: ['preparer-summary', 'preparer-preview-action', 'preparer-clear-action'], wait: 15000 });
         }
@@ -371,7 +371,7 @@
           return data;
         });
       }, { completionMessage: function (data) {
-        // 完成句由 Ui.run 接上耗時後記一則；成功時只留一則。
+        // 完成訊息由 Ui.run 接上耗時後記一則，所以成功時只留一則。
         return data ? '授權編製人員清單匯入完成：' + Ui.countText(data.rowCount) + ' 個有效人員代號或姓名。' : '';
       } });
     });
@@ -415,7 +415,7 @@
     }); }
   }
 
-  // 日期維度：上傳假日與補班日 .xlsx，並設定每週休息日（週末判定）。前端不做判斷，以後端為準。
+  // 國定假日與補班日：上傳國定假日與補班日的 .xlsx，並設定每週休息日，用來判斷週末。前端不做判斷，以後端為準。
   function calendarCard(calendar) {
     var body = calendar && calendar.calendarImported
       ? '<p class="import-card__status import-card__status--ok">國定假日 ' +
@@ -427,7 +427,7 @@
     return (
       '<section class="import-card import-card--calendar" data-bind="import-card-calendar">' +
         '<h3 class="import-card__title">國定假日與補班日</h3>' +
-        // 開著檔案的提醒只在日曆已匯入時畫；沒有會清掉日曆的操作，這裡和科目配對托盤用同一個原則。
+        // 開著檔案的提醒只在日曆已匯入時才畫。畫面上沒有會清掉日曆的操作，這裡和科目配對托盤用同一個原則。
         body + (calendar && calendar.calendarImported ? openElsewhereHtml('holiday') + openElsewhereHtml('makeupDay') : '') +
         '<p class="calendar-nonworking__hint">國定假日清單讀 Date_of_Holiday 欄，補班日清單讀 Date_of_MakeUpday 欄，日期寫成 2026-12-31 的格式。</p>' +
         '<div class="import-card__actions">' +
@@ -445,7 +445,7 @@
     );
   }
 
-  // 一週七天的非工作日勾選；canonical .NET DayOfWeek（週日=0…週六=6），UI 以週一→週日排列。
+  // 一週七天的非工作日勾選。值用 .NET DayOfWeek 的數字（週日是 0，週六是 6），畫面依週一到週日排列。
   function weekdayCheckboxesHtml(nonWorkingDays) {
     var set = nonWorkingDays || [0, 6];
     var days = [
@@ -501,7 +501,7 @@
             });
           });
         }, {
-          // 完成句由 Ui.run 接上耗時後記一則，成功時只留一則；沒有選檔時不記。
+          // 完成訊息由 Ui.run 接上耗時後記一則，所以成功時只留一則；沒有選檔時不記。
           completionMessage: function (data) { return data ? '國定假日清單上傳完成：' + Ui.countText(data.count) + ' 天。' : ''; }
         });
       });
@@ -520,7 +520,7 @@
               filePath: file.filePath,
               fileName: file.fileName
             }).then(function (data) {
-              // 同國定假日清單：開著檔案的提醒放在卡片的匯入結果旁。
+              // 和國定假日清單一樣，開著檔案的提醒放在卡片的匯入結果旁。
               rememberOpenElsewhere('makeupDay', data);
               var existing = Store.getState().importState.calendar || {};
               Store.setCalendarState({
@@ -542,7 +542,7 @@
       });
     }
 
-    // 非工作日（週幾）勾選：任一變更即蒐集勾選的 canonical 值送後端，回傳後更新狀態。
+    // 非工作日（週幾）的勾選：任何一格變更時，收集所有勾選的 DayOfWeek 數字送到後端，回傳後更新狀態。
     // 這次勾選沒有存進去時（另一項作業還在進行、被取消或失敗），把這一格改回去，畫面上的勾選才和已存的設定一致。
     container.querySelectorAll('[data-bind="nonworking-days"] input[data-weekday]').forEach(function (cb) {
       cb.addEventListener('change', function () {
@@ -573,7 +573,7 @@
     });
   }
 
-  // 卡片三狀態互斥：工作區啟動時不渲染摘要與入口鈕 → 永不三鈕同框。
+  // 卡片的三種狀態互斥：工作區啟動時不顯示摘要與入口按鈕，避免三個按鈕同時出現。
   // 卡片內容包在一層有識別的外框裡：摘要、空白與匯入工作區互換時，JetMotion 讓舊的收起、新的長出來，卡片高度平順改變。
   function datasetCard(kind, title, info) {
     var body;
@@ -656,10 +656,10 @@
     );
   }
 
-  // 模式橫幅：明講意圖與後果（append / 破壞性 replace / 首次建立）。取代時用「需要注意」提示（琥珀），
-  // 它說明後果但不擋操作。
-  // 匯入進行中改顯示中性「匯入中」：使用者已按下「開始匯入」，「即將取代」的預警已過時，
-  // 不該在匯入期間（大檔可能數十秒）續掛破壞性警告，造成「完成後還掛著警告」的錯覺。
+  // 模式橫幅：說清楚這次要做什麼和後果（append、會蓋掉現有資料的 replace，或第一次建立）。
+  // 取代時用「需要注意」的琥珀色提示，它說明後果，但不擋住操作。
+  // 匯入進行中改顯示中性的「匯入中」。使用者已經按下「開始匯入」，「即將取代」的預警已經過時；
+  // 大檔匯入可能要數十秒，期間繼續掛著蓋掉資料的警告，會讓人以為完成後還有警告。
   function wizardBannerHtml(info) {
     if (wizard.importing) {
       return '<p class="wizard-pane__hint">匯入中…請稍候，完成後會顯示匯入結果。</p>';
@@ -681,7 +681,7 @@
     var includedCount = wizard.pending.filter(function (i) { return i.include && !i.inspectError; }).length;
     var pickLabel = hasFiles ? '再加入檔案' : '選擇來源檔（可多選）';
 
-    // 匯入進行中：只留橫幅與進度，收掉所有動作鈕（不能在匯入途中改選來源／取消）。
+    // 匯入進行中只保留橫幅與進度，收起所有動作按鈕，因為匯入途中不能改選來源或取消。
     var actions = wizard.importing ? '' : (
       '<div class="import-card__actions">' +
         '<button type="button" class="btn' + (hasFiles ? ' btn--ghost' : '') +
@@ -718,7 +718,7 @@
   }
 
   // 每個來源一列。檢視失敗的來源留在清單上並寫出原因：文字檔可在這一列改選編碼或分隔符重試，其他格式按「重新檢視」；
-  // 失敗的來源不能勾選送出。後端的提醒（例如只讀到一欄、可能是報表格式）另起一行，不擋匯入。
+  // 失敗的來源不能勾選送出。後端附帶的提醒（例如只讀到一欄、可能是報表格式）另起一行顯示，不擋住匯入。
   function pendingListHtml() {
     var rows = wizard.pending.map(function (item, index) {
       var name = Ui.esc(item.fileName) + (item.sheetName
@@ -737,11 +737,11 @@
             (failed
               ? '<button type="button" class="btn btn--ghost btn--tiny" data-action="pending-retry" ' +
                   'data-index="' + index + '">重新檢視</button>'
-              // 就地展開的檢視是淡底小標籤，箭頭在字前面；和打開右側資料預覽的「資料預覽」分開。
+              // 就地展開的檢視是淡底小標籤，箭頭在字前面，和打開右側資料預覽的「資料預覽」是不同的按鈕。
               : '<button type="button" class="jet-view jet-view--expand pending-row__preview" data-action="pending-preview" ' +
                   'data-index="' + index + '"' + Ui.disclosureAttributes(item.previewOpen) + '>預覽</button>') +
             '<button type="button" class="btn btn--ghost btn--tiny" data-action="pending-remove" ' +
-              // 報讀時念出是哪一個來源，每一列才分得出來。
+              // 螢幕報讀時念出是哪一個來源，每一列才分得出來。
               'data-index="' + index + '" aria-label="' + Ui.esc('移除來源 ' + item.fileName + (item.sheetName ? ' ' + item.sheetName : '')) +
               '" title="從清單移除這個來源">移除</button>' +
           '</div>' +
@@ -751,7 +751,7 @@
                   : (keepsHeaderRowOnError(item) ? ' 可在同一列改「欄名在第幾列」後重試。' : '')) + '</p>'
             : '') +
           // 失敗原因與提醒帶著來源自己的 key，重試成功或改選設定後原地長出、收起。
-          // 提醒用文字本身區分（同一段文字重複時再加上第幾次），不用位置，前面的提醒消失時後面的不會被當成換掉。
+          // 提醒用文字本身區分，同一段文字重複時再加上第幾次，不用位置區分，所以前面的提醒消失時，後面的不會被當成換掉。
           (item.notices || []).map(function (notice, noticeIndex, notices) {
             var repeat = notices.slice(0, noticeIndex).filter(function (other) { return other === notice; }).length;
             return '<p class="pending-row__notice" data-motion-key="' +
@@ -800,8 +800,8 @@
 
   // 欄名在第幾列開放給 GL 與 TB 的一般匯入。來源檔前面有標題列時，
   // 使用者在這一格填欄名所在的列，Excel 與文字檔都有；Access 資料表的欄名來自資料表本身，沒有這一格。
-  // 改了就重新讀前 10 列，欄數、提醒與預覽跟著換；它只解決表頭，表尾的合計列仍要在 Excel 刪。
-  // 上限是 Excel 一張工作表的列數；超過的值不送出。
+  // 改了就重新讀前 10 列，欄數、提醒與預覽跟著更新。它只處理表頭，表尾的合計列仍要在 Excel 刪掉。
+  // 上限是 Excel 一張工作表的列數，超過的值不送出。
   var MAX_HEADER_ROW = 1048576;
 
   function headerRowControlHtml(item, index) {
@@ -812,20 +812,20 @@
       ' 列</label>';
   }
 
-  // 工作表先前檢視成功過（有 sheetName），失敗來自改了欄名列或重新讀取：那一格照樣留在這一列，改小之後自動重新讀取；
-  // 從來沒檢視成功的來源沒有工作表可選，維持只顯示「重新檢視」。
+  // 工作表先前檢視成功過（有 sheetName），這次是改了欄名列或重新讀取才失敗時，那一格照樣留在這一列，改小之後自動重新讀取。
+  // 從來沒有檢視成功的來源沒有工作表可選，維持只顯示「重新檢視」。
   function keepsHeaderRowOnError(item) {
     return item.fileType !== 'csv' && item.fileType !== 'access' && !!item.sheetName;
   }
 
-  // JetMotion 用的識別：同一個來源（檔案路徑不分大小寫加上工作表）在重繪之間都是同一列。
+  // 給 JetMotion 用的識別值：同一個來源（不分大小寫的檔案路徑加上工作表）在每次重畫之間都算同一列。
   function pendingMotionKey(item) {
     return String(item.filePath || item.fileName || '').toLowerCase() + '|' + (item.sheetName || '');
   }
 
-  // 逐來源預覽：表頭 + 前 10 列原貌（import.previewFile）。有界，絕不載入完整母體。
-  // headerRowAdjustable：GL 與 TB 的來源列有「欄名在第幾列」，欄名不在第一列時改那一格；授權清單沒有這一格，
-  // 仍請使用者先在 Excel 刪掉標題列。Access 資料表的欄名來自資料表本身，不提標題列。
+  // 逐一預覽來源：顯示表頭與前 10 列的原貌（import.previewFile）。讀取的列數有上限，不會載入整份來源的資料。
+  // headerRowAdjustable 為真表示是 GL 與 TB 的來源列，有「欄名在第幾列」這一格，欄名不在第一列時改那一格。
+  // 授權編製人員清單沒有這一格，所以仍請使用者先在 Excel 刪掉標題列。Access 資料表的欄名來自資料表本身，所以提示不提標題列。
   function previewTableHtml(item, headerRowAdjustable) {
     var motion = ' data-motion-key="' + Ui.esc('pending-preview-' + pendingMotionKey(item)) + '"';
     if (!item.previewData) {
@@ -858,8 +858,8 @@
 
   /* ---- 匯入進度（import.progress 事件） ---------------- */
 
-  // 進度是 UX 提示：百分比以 inspect 的 rowCountEstimate 估算（dimension 推估、可能過時），
-  // 實際列數以匯入的 action 回應為準。estimate 缺席（CSV）→ 只顯示已寫入列數。
+  // 進度只是給使用者看的提示：百分比用 inspect 的 rowCountEstimate 估算，這個值由工作表的 dimension 推估，可能過時。
+  // 實際列數以匯入 action 的回應為準。沒有預估列數時（例如 CSV），只顯示已寫入的列數。
   function updateProgress(kind, item, itemIndex, totalItems, data) {
     var pane = document.querySelector('[data-bind="wizard-progress"]');
     var label = document.querySelector('[data-bind="wizard-progress-label"]');
@@ -876,7 +876,7 @@
     } else {
       shown = { label: position + sourceName + '　已寫入 ' + countText, width: '100%', indeterminate: true };
     }
-    // 先記下內容再找進度區：進度區暫時不在畫面上時也要記住，之後重建精靈時直接畫成最後一次的進度，不會先收起再長出。
+    // 先記下內容再找進度區，因為進度區暫時不在畫面上時也要記住，之後重建精靈時才能直接畫成最後一次的進度，不會先收起再長出來。
     progressShown[kind] = shown;
     if (!pane || !label || !fill) { return; }
     // 先寫文字再展開。不定進度的樣式依這次的估計值切換，和忙碌重繪依 progressShown 畫出來的一致。
@@ -892,7 +892,7 @@
     var card = container.querySelector('[data-bind="import-card-' + kind + '"]');
     if (!card) { return; }
 
-    // 卡片成功態:約 4 秒後淡出並收回常態(一次性,避免每次重繪堆疊計時器)。
+    // 卡片的成功狀態約 4 秒後淡出，回到平常的樣子。計時器只設一次，避免每次重畫都多疊一個。
     if (justImported && justImported.kind === kind && !justImportedTimer) {
       justImportedTimer = setTimeout(function () {
         var badge = document.querySelector('[data-bind="just-imported-' + kind + '"]');
@@ -905,7 +905,7 @@
       }, 4000);
     }
 
-    // 摘要面 / 空狀態入口（工作區未啟動時才存在）
+    // 摘要面與空狀態入口（只在工作區未啟動時顯示）
     var appendBtn = card.querySelector('[data-action="wizard-append-' + kind + '"]');
     if (appendBtn) {
       appendBtn.addEventListener('click', function () { openWorkspace(kind, label, 'append'); });
@@ -956,8 +956,8 @@
       });
     });
 
-    // 單列移除：誤加的來源可直接從待匯入清單拿掉，不必整個精靈取消。splice 後重繪即重新編號。
-    // 焦點交給接替的那一列的「移除」，清單空了就交給「選擇來源檔」。
+    // 移除單一列：誤加的來源可以直接從待匯入清單拿掉，不必取消整個精靈。splice 之後重畫就會重新編號。
+    // 焦點交給遞補上來那一列的「移除」，移除的是最後一列時交給前一列，清單空了就交給選擇來源檔的按鈕。
     card.querySelectorAll('[data-action="pending-remove"]').forEach(function (btn) {
       btn.addEventListener('click', function () {
         var index = Number(btn.getAttribute('data-index'));
@@ -977,7 +977,7 @@
       control.addEventListener('change', function () {
         if (key === 'include') {
           wizard.pending[index].include = control.checked;
-          Store.touch(); // 重建以更新「開始匯入（n）」計數
+          Store.touch(); // 重畫，更新「開始匯入」按鈕上的來源數
           return;
         }
         var changed = wizard.pending[index];
@@ -987,7 +987,7 @@
         };
         var value;
         if (key === 'headerRow') {
-          // 第 1 列是預設，不送；填成 1 以下或不是數字時也當成預設。
+          // 第 1 列是預設值，不送出；填 1 以下或不是數字時也當成預設值。
           var headerRow = parseInt(control.value, 10);
           if (headerRow > MAX_HEADER_ROW) {
             showSetting();
@@ -1003,11 +1003,11 @@
     });
   }
 
-  // 入口：開啟工作區（設定 kind/mode、清空待匯入清單）。
-  // 首次建立（空資料集、無破壞性疑慮）直接開檔，少一次點擊；
-  // 已有資料時不自動開檔——讓使用者先看到模式橫幅、可在開檔前反悔（尤其破壞性的重新匯入）。
-  // 「加入」「更換」和工作區互換，按下的那一個跟著不見：打開時焦點交給「選擇來源檔」，
-  // 取消時交回打開它的按鈕；不這樣做的話焦點會落到整個頁面。
+  // 入口：開啟工作區，設定 kind 與 mode 並清空待匯入清單。
+  // 第一次建立時資料集是空的，不會蓋掉資料，所以直接開啟選檔，少按一次。
+  // 已有資料時不自動開啟選檔，讓使用者先看到模式橫幅，選檔前還能改變主意，尤其是會蓋掉資料的重新匯入。
+  // 「加入」「更換」和工作區會互換，按下的那一個也跟著消失。所以打開時把焦點交給「選擇來源檔」，
+  // 取消時交回打開它的按鈕，否則焦點會落到整個頁面。
   function focusImport(selectors) {
     if (global.JetFocus && global.JetFocus.deferFirst) { global.JetFocus.deferFirst(selectors); }
   }
@@ -1023,7 +1023,7 @@
     focusImport(['[data-bind="import-card-' + kind + '"] [data-action="wizard-pick"]']);
   }
 
-  // 選檔 → 逐檔 inspect → 附加到工作區待匯入清單（Open XML 活頁簿的每個非空工作表各是一個來源）。
+  // 選檔後逐檔 inspect，加到工作區的待匯入清單（Open XML 活頁簿的每個非空工作表各算一個來源）。
   // 某個檔案檢視失敗時，它留在清單上並寫出原因，其餘檔案繼續檢視；再選一次同一個檔案不會重複加入。
   function pickSources(kind, label) {
     var project = Store.getState().project, workspace = wizard;
@@ -1054,7 +1054,7 @@
           }
           Store.touch();
         }).finally(function () {
-          // 中途取消仍呈現已完成檢視的來源；不把上一個案件的清單帶回目前畫面。
+          // 中途取消時，仍顯示已經檢視完成的來源。案件或精靈已經換掉時不重畫，以免把上一個案件的清單帶回目前畫面。
           if (Store.getState().project === project && wizard === workspace) { Store.touch(); }
         });
       });
@@ -1078,12 +1078,13 @@
     return file.fileName + (sheetName ? '［' + sheetName + '］' : '');
   }
 
-  // 一個檔案的檢視結果加入待匯入清單；已在清單上的來源記到 skipped。檢視失敗則加入一列失敗的來源，不拋出。
+  // 把一個檔案的檢視結果加入待匯入清單，已在清單上的來源記到 skipped。檢視失敗時改加入一列失敗的來源，錯誤不往外拋。
+  // 只有取消或另一項作業還在進行時，錯誤才會往外拋。
   function inspectAndQueue(file, skipped) {
     return global.JetApi.importInspectFile({ filePath: file.filePath }).then(function (info) {
       queueInspected(file, info, skipped);
     }, function (error) {
-      // 取消與另一項作業還在進行不是這個檔案讀不出：不列成失敗的來源，也不再讀後面的檔案。
+      // 取消，或另一項作業還在進行時，不代表這個檔案讀不出來，所以不列成失敗的來源，也不再讀後面的檔案。
       if (Ui.isCancelledOrInProgress(error)) { throw error; }
       if (hasPending(file.filePath, null)) { skipped.push(sourceLabel(file, null)); return; }
       wizard.pending.push({
@@ -1145,12 +1146,12 @@
     });
   }
 
-  // 重新讀來源的前 10 列。只有 import.previewFile 接受這一列選的編碼、分隔符與欄名在第幾列，所以重試檢視與改選都走這裡；
+  // 重新讀取來源的前 10 列。只有 import.previewFile 接受這一列選的編碼、分隔符與欄名在第幾列，所以重試檢視與改選都走這裡。
   // 欄數、提醒與預覽一起換新，「只讀到一欄」這類提醒才會跟著改選出現或消失。
   // 連續改選時只採用最後一次的結果。
-  // 被取消或另一項作業還在進行時不是讀不出檔案：這一列的勾選、原因與預覽都回到重讀前的樣子。
-  // setting 是使用者剛改的那一格（key 與 value）：重新讀取真的開始時才記進這一列，被取消時改回去，設定才和留著的預覽一致；
-  // 這次重新讀取沒有開始時這一列完全不動，由 setting.onBlocked 把畫面上的控制項改回去。
+  // 被取消或另一項作業還在進行時不算讀不出檔案，這一列的勾選、原因與預覽都回到重讀前的樣子。
+  // setting 是使用者剛改的那一格（key 與 value）。重新讀取真的開始時才記進這一列，被取消時改回去，設定才會和留著的預覽一致；
+  // 這次重新讀取沒有開始時，這一列完全不動，由 setting.onBlocked 把畫面上的控制項改回去。
   function refreshSource(item, label, setting) {
     var recovering = !!item.inspectError;
     Ui.run(label, function () {
@@ -1189,8 +1190,8 @@
     }, { onBlocked: setting ? setting.onBlocked : null });
   }
 
-  // 檢視失敗的來源重試。文字檔與先前檢視成功過的工作表走 refreshSource，保留這一列的編碼、分隔符與欄名列；
-  // 其他格式重新 import.inspectFile，成功後以檢視結果取代這一列（活頁簿會展開成多個工作表）。
+  // 重試檢視失敗的來源。文字檔與先前檢視成功過的工作表走 refreshSource，保留這一列的編碼、分隔符與欄名列。
+  // 其他格式重新呼叫 import.inspectFile，成功後用檢視結果取代這一列，活頁簿會展開成多個工作表。
   function retryInspect(kind, label, index) {
     var item = wizard.pending[index];
     if (!item) { return; }
@@ -1207,7 +1208,7 @@
         queueInspected({ filePath: item.filePath, fileName: item.fileName }, info, skipped);
         Store.touch();
       }, function (error) {
-        // 取消與另一項作業還在進行時，留著原本讀不出的原因。
+        // 取消，或另一項作業還在進行時，留著原本讀不出的原因。
         if (!Ui.isCancelledOrInProgress(error)) {
           item.inspectError = Ui.errorText(error, '檔案讀取失敗。');
           Store.touch();
@@ -1217,7 +1218,7 @@
     });
   }
 
-  // 展開/收合單一來源的「表頭 + 前 10 列」預覽；有界（limit 10），絕不載入完整母體。
+  // 展開或收合單一來源的表頭與前 10 列預覽。只讀前 10 列（limit 10），不會載入整份來源的資料。
   function togglePreview(kind, label, index) {
     var item = wizard.pending[index];
     if (!item) { return; }
@@ -1246,7 +1247,7 @@
         item.notices = data.notices || [];
         Store.touch();
       }).catch(function (error) {
-        item.previewOpen = false; // 失敗則收合，避免卡在「載入中」
+        item.previewOpen = false; // 失敗時收合，避免停在「載入預覽中…」
         item.previewData = null;
         Store.touch();
         throw error; // 交給 run() 顯示錯誤訊息
@@ -1254,8 +1255,8 @@
     });
   }
 
-  // 勾選來源以單一 action 整批送出；root mode 套用整批，任一來源失敗由後端 transaction 全部 rollback。
-  // 失敗時保留完整待匯入清單，讓使用者修正後直接重試同一批。
+  // 勾選的來源用一個 action 整批送出，最上層的 mode 套用到整批，任何一個來源失敗時，後端的交易會全部 rollback。
+  // 失敗時保留完整的待匯入清單，讓使用者修正後直接重試同一批。
   function includedWizardItems() {
     return wizard.pending.filter(function (i) { return i.include && !i.inspectError; });
   }
@@ -1278,7 +1279,7 @@
       return source;
     });
 
-    // 匯入期間訂閱 import.progress；結束（成功或失敗）一律解除
+    // 匯入期間訂閱 import.progress，結束時不論成功或失敗都解除訂閱
     var onProgress = function (data) {
       if (data.kind !== kind) { return; }
       var itemIndex = Math.max(0, Math.min(items.length - 1, Number(data.sourceNo || 1) - 1));
@@ -1287,7 +1288,7 @@
     var unsubscribe = function () { global.JetApi.off('import.progress', onProgress); };
 
     Ui.run('匯入 ' + label, function () {
-      // 匯入真的開始時才訂閱進度、進入匯入態；另一項作業還在進行時這裡不會執行，精靈留在原本的樣子。
+      // 匯入真的開始時才訂閱進度並進入匯入狀態；另一項作業還在進行時這裡不會執行，精靈留在原本的樣子。
       // 作業開始時不會重畫中央面板，所以這裡重畫一次：橫幅換成「匯入中」、動作鈕收起。
       global.JetApi.on('import.progress', onProgress);
       wizard.importing = true;
@@ -1306,15 +1307,15 @@
         return data;
       }).catch(function (error) {
         unsubscribe();
-        wizard.importing = false; // 退出匯入態，橫幅恢復預警、動作鈕回來供修正後重試
+        wizard.importing = false; // 離開匯入狀態，橫幅恢復預警，動作鈕也回來，讓使用者修正後重試
         delete progressShown[kind];
         Store.touch();
         focusImport(['[data-bind="import-card-' + kind + '"] [data-action="wizard-confirm"]',
           '[data-bind="import-card-' + kind + '"] [data-action="wizard-pick"]']);
-        throw error; // 交給 run() 顯示錯誤訊息（如 column_mismatch 的差集說明）
+        throw error; // 交給 run() 顯示錯誤訊息，例如 column_mismatch 說明兩邊欄位的差異
       });
     }, {
-      // 完成句由 Ui.run 接上耗時（用秒與分秒的共用寫法）後記一則。
+      // 完成訊息由 Ui.run 接上耗時後記一則，耗時用秒與分秒的共用寫法。
       completionMessage: function (data) {
         return data ? label + ' 匯入完成：本次新增 ' + Ui.countText(data.addedRowCount) + ' 列，目前共 ' +
           Ui.countText(data.rowCount) + ' 列、' + Ui.countText(data.columns.length) + ' 欄。' : '';

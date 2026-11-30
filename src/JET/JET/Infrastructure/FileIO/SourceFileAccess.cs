@@ -14,7 +14,8 @@ internal static class SourceFileAccess
 
     /// <summary>
     /// 其他程式（例如 Excel）是否正以可寫入的方式開著這個檔案：試開一個不准別人寫入的唯讀 handle，
-    /// 共用違規就是有人開著；不讀內容。檔案不在或判斷不了時回 false，讀檔時照原本的方式報錯。
+    /// 發生共用違規就代表有其他程式以可寫入的方式開著它，這個檢查不讀檔案內容。檔案不存在或無法判斷時回傳 false，
+    /// 之後讀檔時照原本的流程回報錯誤。
     /// </summary>
     internal static bool IsOpenElsewhere(string path)
     {

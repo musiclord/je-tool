@@ -69,7 +69,7 @@ public sealed partial class HandlerRepositoryScopeTests
         ("ImportCalendarFromFileHandler", "Import/ImportCalendarHandlers.cs", "FilterScenarios,ReferenceDataFacts,ReportStore,ResultStaleStates,Results"),
         ("CalendarSetNonWorkingDaysHandler", "Import/ImportCalendarHandlers.cs", "FilterScenarios,ReferenceDataFacts,ReportStore,ResultStaleStates,Results"),
         ("MappingRestoreDraftHandler", "MappingHandlers.cs", "Imports"),
-        // 確認 GL 配對後要更新授權清單比對摘要，所以也讀 AuthorizedPreparers，只讀不寫。
+        // 確認 GL 配對後需要更新授權清單比對摘要，所以也會讀取 AuthorizedPreparers，但只讀取不寫入。
         ("MappingCommitGlHandler", "MappingHandlers.cs", "AuthorizedPreparers,FilterScenarios,Imports,MappingFacts,MappingStates,ProjectOperationLog,ReportStore,ResultStaleStates,Results"),
         ("MappingCommitTbHandler", "MappingHandlers.cs", "FilterScenarios,Imports,MappingFacts,MappingStates,ProjectOperationLog,ReportStore,ResultStaleStates,Results"),
         ("MappingValueProfileHandler", "MappingValueProfileHandler.cs", "Imports,MappingValueProfiles"),

@@ -103,7 +103,7 @@ public sealed class ConfigurableInfSamplingTests
         }
 
         // step2 的下拉選單照範本的兩組選項。樣本超過範本第 111 列時，
-        // M 到 S 的範圍延伸到最後一個樣本；B 欄的選單和範本相同。step2 照舊版不保護。
+        // M 到 S 的範圍延伸到最後一個樣本，B 欄的選單和範本相同。step2 照舊版的做法不設工作表保護。
         using var document = DocumentFormat.OpenXml.Packaging.SpreadsheetDocument.Open(workingPaperPath, false);
         var workbookPart = document.WorkbookPart!;
         var sheet = workbookPart.Workbook!.Sheets!.Elements<DocumentFormat.OpenXml.Spreadsheet.Sheet>()
@@ -141,8 +141,8 @@ public sealed class ConfigurableInfSamplingTests
     }
 
     /// <summary>
-    /// 樣本超過範本的 59 列時，第 112 列起照第 111 列加列。A 欄寫序號；沒有寫值的格子只留第 111 列同一欄的樣式，
-    /// 不寫儲存格型別，整張表沒有型別是內嵌字串卻沒有內容的格子。下拉選單只延伸結束在第 111 列的範圍。
+    /// 樣本超過範本的 59 列時，第 112 列起照第 111 列加列。A 欄寫序號。沒有寫值的格子只沿用第 111 列同一欄的樣式，
+    /// 不寫儲存格型別，所以整張表不會有型別是內嵌字串卻沒有內容的格子。下拉選單只延伸結束在第 111 列的範圍。
     /// </summary>
     [Fact]
     public async Task RequestedCountAboveFiftyNine_AddedRowsLeaveBlankCellsUntyped()

@@ -10,10 +10,10 @@ namespace JET.Tests.Infrastructure;
 /// 合成資料同一張傳票的分錄散在各處，另有一列無效分錄、一列傳票號碼空白的收入貸方，以及摘要空白的分錄。
 /// 預期值由下面的資料直接數出：
 ///
-///   未預期借貸組合：PAIR 與 NONE 的收入貸方沒有正常的對方科目，列出整張傳票的有效分錄
-///     → PAIR 的 entry 1、4、7、10（entry 9 無效），NONE 的 entry 2、8；
-///     CS 有應收帳款作對方科目，不列；傳票號碼空白的 entry 5 不屬於任何傳票，不列。
-///   摘要空白：只列直接符合的有效分錄 → entry 3（entry 9 摘要也空白，但無效）。
+///   未預期借貸組合：PAIR 與 NONE 的收入貸方沒有正常的對方科目，所以列出整張傳票的有效分錄，
+///     也就是 PAIR 的 entry 1、4、7、10（entry 9 無效）與 NONE 的 entry 2、8。
+///     CS 有應收帳款作為對方科目，所以不列入。傳票號碼空白的 entry 5 不屬於任何傳票，也不列入。
+///   摘要空白：只列直接符合的有效分錄，也就是 entry 3。entry 9 的摘要也空白，但它是無效分錄。
 /// </summary>
 public sealed class PrescreenHitEntryStreamTests
 {
@@ -86,7 +86,7 @@ public sealed class PrescreenHitEntryStreamTests
         await ExecuteAsync(database, projectId, FixtureSql);
         var repository = new LocalPrescreenPageRepository(database);
 
-        // 尾數規則要有 0 的個數才能編譯；這裡給 3 個。
+        // 尾數規則要有 0 的個數才能編譯，這裡給 3 個。
         var context = Context with { ZerosThreshold = 3 };
         Assert.NotEmpty(PrescreenRuleKeys.FilterableKeys);
         foreach (var ruleKey in PrescreenRuleKeys.FilterableKeys)

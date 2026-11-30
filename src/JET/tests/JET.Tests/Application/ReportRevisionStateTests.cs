@@ -73,7 +73,7 @@ public sealed class ReportRevisionStateTests
         { validationResultId = prepared.ValidationResultId, revision = prepared.Revision }));
         await host.DispatchAsync("import.holiday", """{"dates":["2025-06-01"]}""");
         var prescreen = await host.DispatchAsync("prescreen.run");
-        // 上游修改會清除下游：行事曆修改清掉已存情境，舊版本不能再惰性重算；
+        // 上游修改會清除下游：行事曆修改清掉已存情境，舊版本不能再惰性重算，
         // 所以重新儲存同一情境，再用新版本匯出。
         var resaved = await host.DispatchAsync("filter.commit", """{"scenarios":[{"name":"合成借方","rationale":"固定答案","groups":[{"conditions":[{"type":"drCrOnly","drCr":"debit"}]}]}]}""");
         var revision = resaved.GetProperty("resultRef").GetProperty("revision").GetString();

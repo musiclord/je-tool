@@ -9,11 +9,11 @@ using Xunit;
 namespace JET.Tests.Infrastructure;
 
 /// <summary>
-/// JET 開啟案件時不讀資料庫裡的版本紀錄，改為比對資料庫和建表程式：結構齊全時不寫入任何東西；
-/// 缺少的索引與觸發條件，以及登記為定版後新增的表與欄位，在一個交易裡補上，失敗就整個復原；
-/// 缺少其他表或欄位的，是首次發布以前的 JET 建立的，請使用者刪除後重建，檔案保持原狀。
-/// 案件裡多出 JET 不認得的表或欄位時照常開啟，不改它們。
-/// 新建的案件照首次發布的值寫入版本紀錄，首次發布的 JET 才開得了新版建立的案件。
+/// JET 開啟案件時直接比對資料庫和建表程式，不讀資料庫裡的版本紀錄。結構齊全時不寫入任何東西。
+/// 缺少的索引與觸發條件，以及登記為定版後新增的表與欄位，會在一個交易裡補上，失敗就整個復原。
+/// 如果缺少的是其他表或欄位，表示案件是首次發布以前的 JET 建立的，這時請使用者刪除後重建，檔案保持原狀。
+/// 案件裡多出 JET 不認得的表或欄位時照常開啟，也不更動它們。
+/// 新建的案件照首次發布的值寫入版本紀錄，這樣首次發布的 JET 才開得了新版建立的案件。
 /// </summary>
 public sealed class ProjectSchemaCompatibilityTests
 {
@@ -41,7 +41,7 @@ public sealed class ProjectSchemaCompatibilityTests
         VALUES (1, 'batch-v5', 'DOC-V5', '7', 1000000);
         """;
 
-    // 首次發布的 JET 開啟案件時要讀到這個值，才認得是它能開的案件；JET 自己不讀它。
+    // 首次發布的 JET 開啟案件時要讀到這個值，才認得是它能開的案件。現在的 JET 自己不讀這個值。
     [Fact]
     public async Task NewDatabase_RecordsTheSchemaVersionThatTheFirstReleaseReads()
     {
@@ -71,7 +71,7 @@ public sealed class ProjectSchemaCompatibilityTests
         Assert.Equal(before, await File.ReadAllBytesAsync(path));
     }
 
-    // 已經建立的案件在 schema_info 留有 schema_version 這一列；不論存的是什麼，開啟時都不讀它，也不改它。
+    // 已經建立的案件在 schema_info 留有 schema_version 這一列。不論裡面存的是什麼，開啟時都不讀也不改。
     [Theory]
     [InlineData("'5'")]
     [InlineData("'20'")]
@@ -224,8 +224,8 @@ public sealed class ProjectSchemaCompatibilityTests
         // 用它建立的資料庫開啟後，資料表、欄位、索引、觸發條件與建表時寫入的初始資料，包括 schema_version 這一列，
         // 都要和新建的資料庫相同。兩邊相同，首次發布的 JET 也開得了新版建立的案件。
         // 改了建表程式卻沒有把新的表或欄位登記為定版後新增，這個測試會失敗。
-        // 比對時不計 SQL 的註解、空白與名稱的引號：ALTER TABLE 新增的欄位接在欄位清單最後、表格限制之前，
-        // 新建的資料表也把這個欄位寫在同一個位置，兩邊就會相同。
+        // 比對時不計 SQL 的註解、空白與名稱的引號。ALTER TABLE 新增的欄位會接在欄位清單最後、表格限制之前，
+        // 只要新建的資料表也把這個欄位寫在同一個位置，兩邊就會相同。
         using var root = new TempProjectRoot();
         var folder = new JetProjectFolder(root.Path);
         var database = new SqliteProjectDatabase(folder);
@@ -305,7 +305,7 @@ public sealed class ProjectSchemaCompatibilityTests
     [Fact]
     public async Task CompletionBlockedByAnotherWriter_IsReportedAsAFailedUpgrade()
     {
-        // 另一個程式正在寫入同一個資料庫時，補齊結構取不到交易；回報的訊息要請使用者關閉其他程式後再開啟一次。
+        // 另一個程式正在寫入同一個資料庫時，補齊結構會取不到交易。這時回報的訊息要請使用者關閉其他程式後再開啟一次。
         using var root = new TempProjectRoot();
         var folder = new JetProjectFolder(root.Path);
         var database = new SqliteProjectDatabase(folder);

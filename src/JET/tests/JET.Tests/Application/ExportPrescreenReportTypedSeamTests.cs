@@ -7,8 +7,8 @@ using Xunit;
 
 namespace JET.Tests.Application;
 
-// 預篩選報告寫出器只有一個正式入口，handler 一定先規劃並載入工作簿中繼資料；
-// 兩則測試各自守住投影與計畫的內容。
+// 預篩選報告寫出器只有一個正式入口，handler 一定先規劃並載入工作簿中繼資料。
+// 兩則測試分別驗證投影與計畫的內容。
 public sealed class ExportPrescreenReportTypedSeamTests
 {
     [Fact]
@@ -67,7 +67,7 @@ public sealed class ExportPrescreenReportTypedSeamTests
                     count = 0L
                 },
                 trailingZeros = new { status = "V", count = 4L, zerosThreshold = 3 },
-                // 預篩選結果一定帶 totalPreparerCount，沒有改用清單列數的退路；這份摘要帶人員數。
+                // 預篩選結果一定帶 totalPreparerCount，不會改用清單列數代替，所以這份摘要也帶人員數。
                 preparerSummary = new
                 {
                     status = "V",
@@ -170,7 +170,7 @@ public sealed class ExportPrescreenReportTypedSeamTests
                     naReason = "尚未完成科目配對",
                     count = 0L
                 },
-                // 保存的預篩選結果要記下那次用的 0 的個數，報告讀這裡；這則不看個數，帶 6。
+                // 保存的預篩選結果要記下那次用的 0 的個數，報告從這裡讀取。這則測試不核對個數，帶 6 即可。
                 trailingZeros = new { status = "V", count = 10_000L, zerosThreshold = 6 },
                 preparerSummary = new
                 {
@@ -246,14 +246,14 @@ public sealed class ExportPrescreenReportTypedSeamTests
 
     private static string CompletePrescreenSummary(string scenarioJson)
     {
-        // 共用夾具提供本測試不關心的完整零命中區塊；本測試自行指定的投影事實照原值覆蓋，預期值仍由上方固定答案決定。
+        // 共用夾具補齊本測試不關心、全部零命中的區塊，本測試自行指定的投影事實照原值覆蓋上去，預期值仍由上方的固定答案決定。
         var summary = JsonNode.Parse(ReportWriterTestSupport.PrescreenSummaryJson())!.AsObject();
         foreach (var property in JsonNode.Parse(scenarioJson)!.AsObject()) summary[property.Key] = property.Value?.DeepClone();
         return summary.ToJsonString(JetJsonStorage.Options);
     }
 
     // handler 從作用中案件的資料庫組取 writer 與 repository，建構式只有案件 store、
-    // session 與事件。沒有退回路徑，規劃替身與中繼資料用的 store 都必須提供。
+    // session 與事件。因為沒有退回的路徑，規劃替身與中繼資料用的 store 都必須提供。
     private static ExportPrescreenReportHandler CreateHandler(
         string projectId,
         IPrescreenReportWriter writer,
@@ -471,7 +471,7 @@ public sealed class ExportPrescreenReportTypedSeamTests
             CancellationToken cancellationToken)
         {
             Assert.Equal(expectedProjectId, projectId);
-            // 發布後清單有自己的短期限；使用者的晚到取消不得傳入此刷新。
+            // 發布後讀取清單有自己的短期限，使用者較晚送出的取消不能傳到這次讀取。
             Assert.True(cancellationToken.CanBeCanceled);
             Assert.False(cancellationToken.IsCancellationRequested);
             Assert.Equal(new[] { "content-written", "published" }, CatalogOrder);
@@ -492,7 +492,7 @@ public sealed class ExportPrescreenReportTypedSeamTests
             CancellationToken cancellationToken) =>
             throw new NotSupportedException();
 
-        // 正式匯出會重判索引；替身套用相同predicate。
+        // 正式匯出會重新判定索引；替身套用相同的 predicate。
         public Task<int> MarkStaleAsync(
             string projectId,
             Func<Report, bool> predicate,

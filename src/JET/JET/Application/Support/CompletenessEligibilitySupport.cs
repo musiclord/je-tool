@@ -75,7 +75,7 @@ internal static class CompletenessEligibilitySupport
     }
 
     /// <summary>
-    /// 組成回應時重新算一次「可否繼續後續步驟」，寫進 completenessTest：依摘要裡的原始數字與狀態重算，
+    /// 組成回應時，依摘要裡的原始數字與狀態重新算一次「可否繼續後續步驟」，寫進 completenessTest，
     /// 不沿用存檔裡當時算好的布林值。
     /// </summary>
     internal static JsonElement ToWireSummary(ResultRecord run)

@@ -3,8 +3,8 @@ using Xunit;
 namespace JET.Tests.Architecture;
 
 /// <summary>
-/// 空白過帳日的前端歸屬守衛。它只屬於總帳日期空白，不是資料缺漏輔助檢視的子項；
-/// 前端與後端在這條邊界上一致。
+/// 檢查前端怎麼歸類空白過帳日。它只算在總帳日期空白底下，不列為資料缺漏輔助檢視的子項，
+/// 和後端的歸類相同。
 /// </summary>
 public sealed class BlankGlDateFrontendTests
 {

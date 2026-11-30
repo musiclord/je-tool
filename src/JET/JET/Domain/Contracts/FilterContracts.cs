@@ -1,12 +1,12 @@
 namespace JET.Domain;
 
-/// <summary>同一 filter revision 的 GL 母體範圍。</summary>
+/// <summary>同一版篩選結果使用的篩選範圍。</summary>
 public enum GlPopulationScope
 {
     AuditPeriod
 }
 
-/// <summary>wire 與持久化使用的 populationScope 值，以及畫面顯示的名稱。</summary>
+/// <summary>前後端傳遞與寫入資料庫時用的 populationScope 值，以及畫面上顯示的名稱。</summary>
 public static class GlPopulationScopeValues
 {
     public const string AuditPeriod = "auditPeriod";
@@ -36,8 +36,8 @@ public static class GlPopulationScopeValues
 }
 
 /// <summary>
-/// 只描述一個 GL 母體所需的窄上下文。高風險條件彙總與其他只做母體裁切的查詢
-/// 不需要知道金額倍率、假日或篩選條件，因此不傳整個 <see cref="FilterConditionContext"/>。
+/// 只描述篩選範圍所需的精簡上下文。高風險條件彙總，以及其他只需要依篩選範圍取出分錄的查詢，
+/// 不需要知道金額倍率、假日或篩選條件，所以不傳整個 <see cref="FilterConditionContext"/>。
 /// </summary>
 public sealed record GlPopulationContext(
     GlPopulationScope PopulationScope,
@@ -45,9 +45,9 @@ public sealed record GlPopulationContext(
     string PeriodEnd);
 
 /// <summary>
-/// filter.preview 的執行上下文與結果。filter.preview 是無狀態查詢
-/// （COUNT + COUNT DISTINCT + LIMIT 50 預覽），不寫入結果；命中由儲存情境的 action 寫入 filter_hit。
-/// PeriodStart/PeriodEnd 固定界定查核期間母體（案件必填欄位）。
+/// filter.preview 的執行上下文與結果。filter.preview 是不留狀態的查詢，只算命中筆數與不重複的傳票數，
+/// 再取最多 50 筆預覽，結果不會寫進資料庫。命中由儲存情境的 action 寫進 filter_hit。
+/// PeriodStart 與 PeriodEnd 固定界定查核期間內要納入的分錄，兩者都是案件的必填欄位。
 /// </summary>
 public sealed record FilterConditionContext(
     int MoneyScale,
@@ -60,15 +60,15 @@ public sealed record FilterConditionContext(
     public DateParseOptions DateParseOptions { get; init; } = DateParseOptions.Default;
 
     /// <summary>
-    /// 欄位值條件用到攸關資料元素欄位時，編譯所需的欄位清單，fieldId 對應值的種類。
-    /// 預設是空集合，用到這類欄位的條件在編譯前就失敗，不會默默編出錯誤的 SQL。
-    /// 來源是目前案件已確認 GL 配對的 RDE 欄位定義，只有這一份，不另建目錄。
+    /// 欄位值條件用到攸關資料元素欄位時，編譯需要的欄位清單，記錄每個 fieldId 的值是哪一種。
+    /// 預設是空集合，這時用到這類欄位的條件會在編譯前就失敗，以免默默編出錯誤的 SQL。
+    /// 清單唯一的來源是目前案件已確認 GL 配對裡的 RDE 欄位定義，沒有另外維護的欄位目錄。
     /// </summary>
     public IReadOnlyList<GlRdeFieldMetadata> RdeFields { get; init; } = [];
 
     /// <summary>
-    /// 預篩選「分錄金額中有連續 0 的尾數」的 0 的個數，由已確認 GL 配對的控制總數算出；
-    /// 預篩選報告用那次預篩選記下的個數。null 時用到這條規則的條件在編譯時就丟出，不會默默換成別的個數。
+    /// 預篩選「分錄金額中有連續 0 的尾數」要求的 0 的個數，由已確認 GL 配對的控制總數算出。
+    /// 預篩選報告則用那次預篩選記下的個數。值是 null 時，用到這條規則的條件在編譯時就會丟出例外，以免默默換成別的個數。
     /// </summary>
     public int? ZerosThreshold { get; init; }
 }
@@ -88,7 +88,7 @@ public sealed record FilterPreviewResult(
     long VoucherCount,
     IReadOnlyList<FilterPreviewRow> PreviewRows)
 {
-    /// <summary>命中列所屬具名傳票在 GL 中的全部分錄數；只有整張傳票計數的情境才有值。</summary>
+    /// <summary>命中列所屬、有傳票號碼的傳票在 GL 中的全部分錄數。只有用整張傳票計數的情境才有值。</summary>
     public long? WholeVoucherRowCount { get; init; }
 }
 
@@ -101,8 +101,8 @@ public interface IFilterHitRepository
         CancellationToken cancellationToken);
 
     /// <summary>
-    /// 命中列所屬具名傳票在 GL 中的全部分錄數，集合與 Criteria Selection 工作表寫出的列相同。
-    /// 空白傳票號碼的命中列不屬於任何傳票，不計入。
+    /// 命中列所屬、有傳票號碼的傳票在 GL 中的全部分錄數，範圍和 Criteria Selection 工作表寫出的列相同。
+    /// 傳票號碼空白的命中列不屬於任何傳票，所以不算在內。
     /// </summary>
     Task<long> CountWholeVoucherRowsAsync(
         string projectId,
@@ -112,19 +112,19 @@ public interface IFilterHitRepository
 }
 
 /// <summary>
-/// filter.commit 命中落地的輸入單元：已解析的情境 spec + 其保存位置。
-/// 解析（definition JSON → spec）屬 Application 層（FilterScenarioPayloadParser）；Infrastructure
-/// 的 materializer 只吃 Domain 型別，不反向依賴 Application（分層規則：Infrastructure 僅引用 Domain）。
+/// filter.commit 寫入命中結果時的一個輸入，內容是已解析的情境 spec 與它的保存位置。
+/// 把 definition JSON 解析成 spec 是 Application 層的工作（FilterScenarioPayloadParser）。
+/// Infrastructure 的 materializer 只接收 Domain 型別，不反向依賴 Application，因為分層規則是 Infrastructure 只引用 Domain。
 /// </summary>
 public sealed record MaterializableScenario(int Position, FilterScenarioSpec Spec)
 {
-    /// <summary>結果表存放這個情境結果用的編號；沒有指定時等於位置，和一次寫入整批的新清單相同。</summary>
+    /// <summary>結果表存放這個情境結果時用的編號。沒有指定時等於位置，和一次寫入整批的新清單相同。</summary>
     public int ScenarioId { get; init; } = Position;
 }
 
 /// <summary>
-/// filter.commit 的整批發布邊界。情境定義與命中 entry_id 必須由同一 provider 實作於
-/// 同一 transaction 內 replace，失敗或取消時保留前一個完整 revision。
+/// filter.commit 整批發布的一個項目。整批發布時，情境定義與命中的 entry_id 必須由同一個 provider
+/// 在同一個交易裡替換，失敗或取消時保留前一個完整的版本。
 /// </summary>
 public sealed record FilterCommitItem(
     SavedFilterScenario Definition,
@@ -139,8 +139,8 @@ public interface IFilterCommitRepository
         CancellationToken cancellationToken);
 
     /// <summary>
-    /// 儲存或修改一個情境：同一個交易裡換掉這個情境的定義、命中與符合第幾組第幾條，
-    /// 其他情境的定義與結果都不動，也不重算；結果過期旗標不變。
+    /// 儲存或修改一個情境。在同一個交易裡換掉這個情境的定義、命中，以及每筆分錄符合第幾組第幾條的紀錄。
+    /// 其他情境的定義與結果都不動，也不重新計算，結果過期旗標維持原值。
     /// </summary>
     Task SaveOneAsync(
         string projectId,
@@ -150,15 +150,15 @@ public interface IFilterCommitRepository
 }
 
 /// <summary>
-/// filter.commit 命中落地：對每個已存情境把命中的 entry_id 落地到
-/// filter_hit，供 query.filterHitsPage keyset 分頁回取。契約置於 Domain（同 IFilterHitRepository），
-/// 供 Application handler 注入；provider 實作與路由在 Infrastructure。
+/// filter.commit 寫入命中結果的介面：把每個已存情境命中的 entry_id 寫進
+/// filter_hit，供 query.filterHitsPage 做 keyset 分頁查詢。這個介面和 IFilterHitRepository 一樣放在 Domain，
+/// 讓 Application handler 可以注入，provider 的實作與路由放在 Infrastructure。
 /// </summary>
 public interface IFilterHitMaterializer
 {
     /// <summary>
-    /// replaceAll 為 true 時替換全案並清除篩選失效旗標；false 只替換 scenarios 內的情境位置。
-    /// 所選重算不修改其他情境的命中，也不把全案旗標改成已更新。刪寫及旗標更新必須在同一交易。
+    /// replaceAll 為 true 時替換整個案件的命中，並清除篩選失效旗標。為 false 時只替換 scenarios 裡的情境位置，
+    /// 這樣只重算選到的情境，不修改其他情境的命中，也不把整個案件的旗標改成已更新。刪除、寫入與旗標更新必須在同一個交易裡完成。
     /// </summary>
     Task MaterializeAsync(
         string projectId,

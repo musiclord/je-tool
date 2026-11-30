@@ -5,8 +5,8 @@ using Xunit;
 namespace JET.Tests.Infrastructure;
 
 /// <summary>
-/// mapping.valueProfile 的 provider 固定答案：.NET Trim 空白、不分大小寫分組、
-/// count-desc／ordinal tie ordering、truncation、來源存在性核對與參數化特殊來源欄名必須等價。
+/// mapping.valueProfile 的固定答案測試。值先照 .NET 的 Trim 去掉空白，再不分大小寫分組，依筆數由多到少排列，
+/// 筆數相同時依值的字元碼排序。截斷、來源有沒有這個值的核對，以及用參數傳入的特殊來源欄名，結果都要和固定答案相同。
 /// </summary>
 public sealed class MappingValueProfileFixedAnswerTests
 {
@@ -38,8 +38,8 @@ public sealed class MappingValueProfileFixedAnswerTests
         await AssertLocalProfileAsync(database, folder);
     }
 
-    // 來源存在性核對和分組用同一個比對鍵：去空白、不分大小寫。請求空白值時，來源有空白列就算存在；
-    // 查無的值依請求順序回傳。
+    // 核對來源有沒有某個值時，和分組用同一個比對鍵，也就是去掉空白、不分大小寫。請求空白值時，來源有空白列就算存在。
+    // 來源找不到的值依請求的順序回傳。
     [Fact]
     public async Task Local_SourceValueCheck_MatchesOracle()
     {
@@ -51,8 +51,8 @@ public sealed class MappingValueProfileFixedAnswerTests
         await AssertMissingValuesAsync(new LocalMappingValueProfileRepository(database), projectId, batchId);
     }
 
-    // 「讀取來源值」依往下填補的勾選先填補再計數，每份來源內的空白補成上一列的值，
-    // 第二份來源開頭的空白不接第一份的值，仍算空白。不帶填補時照原樣計數。
+    // 「讀取來源值」勾選往下填補時會先填補再計數，每份來源內的空白補成上一列的值，
+    // 但第二份來源開頭的空白不接第一份的值，仍算空白。不帶填補時照原樣計數。
     [Fact]
     public async Task Local_ValueProfile_WithFillDown_CountsFilledValuesWithinEachSource()
     {
@@ -89,7 +89,7 @@ public sealed class MappingValueProfileFixedAnswerTests
             filled.Values);
     }
 
-    // 第一份來源：A、空白、空白、B、只有空白字元；第二份來源：空白、C、空白、沒有這一欄。
+    // 第一份來源依序是 A、空白、空白、B 與只有空白字元。第二份來源依序是空白、C、空白，最後一列沒有這一欄。
     private static IReadOnlyList<ImportSourceInput> FillDownSources() =>
     [
         new ImportSourceInput(Source("synthetic-fill-down-1.xlsx"), Columns,
@@ -168,7 +168,7 @@ public sealed class MappingValueProfileFixedAnswerTests
 
         Assert.Equal(SourceColumn, truncated.SourceColumn);
         Assert.Equal(6, truncated.BlankCount);
-        // A/a 合併成同一個值；空白、排序、截斷及特殊欄名也在這裡核對。
+        // A 與 a 合併成同一個值。空白、排序、截斷與特殊欄名也在這裡核對。
         Assert.Equal(2, truncated.DistinctCount);
         Assert.True(truncated.Truncated);
         Assert.Equal(new[] { new MappingValueProfileValue("A", 4) }, truncated.Values);

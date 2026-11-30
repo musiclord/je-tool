@@ -1,6 +1,6 @@
 'use strict';
-// 第二次輸入發生在交叉淡化尚未結束時，更新仍須落在正在使用的元素。
-// 使用正式步驟的輸入事件；只用替身保留動畫複本，不用假 DOM 檢查真實版面。
+// 第二次輸入發生在交叉淡化還沒結束時，更新仍要落在正在使用的元素上。
+// 這裡用正式步驟的輸入事件，只用替身保留動畫複本，不用假 DOM 檢查真實版面。
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const vm = require('node:vm');
@@ -9,7 +9,7 @@ const { usageJourneyFixture, mappingRenderFixture, readWwwroot, exposeAt } = req
 const live = (root, selector) => root.querySelectorAll(selector).filter(node => !node.closest('[data-motion-leaving]'));
 
 function holdCrossfade(f, selector, nested = false) {
-  // 模擬 morph 留在新元素前面的淡出複本。複本本身及複本內的子元素都不能成為下一次更新目標。
+  // 模擬 morph 留在新元素前面的淡出複本。複本本身和裡面的子元素都不能成為下一次更新的目標。
   f.window.JetMotion.morph = (root, render) => {
     const before = live(root, selector)[0];
     const attrs = before ? before.attributes.map(({ name, value }) => ' ' + name + '="' + value + '"').join('') : '';
@@ -22,7 +22,7 @@ function holdCrossfade(f, selector, nested = false) {
   };
 }
 
-// 橫排項目改高度時仍須填滿剩餘寬度；直向 flex 清單保留防止壓扁的限制。
+// 橫排項目改高度時仍要填滿剩餘寬度，直向 flex 清單則保留防止壓扁的限制。
 for (const [display, direction, frozen] of [['flex', 'row', false], ['flex', 'column', true], ['grid', 'row', false], ['block', 'column', false]]) {
   for (const operation of ['resize', 'enter']) test('motion ' + operation + ' only freezes vertical flex items: ' + display + ' ' + direction, () => {
     const f = usageJourneyFixture();
@@ -46,10 +46,10 @@ for (const [display, direction, frozen] of [['flex', 'row', false], ['flex', 'co
   });
 }
 
-// 換步驟時，離開的那一步的內容收回它的那一列（JetMotion.leave）。那一列是可換行的橫排，展開箭頭用 order 排在最右邊。
-// 收回的內容要排在箭頭之後；否則箭頭被擠到下一行，收完拿掉的那一格，下面各列一次往上跳約 40 像素。
-// 收的期間這一列不用列距，由內容的上外距帶著同樣的距離，這是 app.css 的規則；
-// 假 DOM 算不出版面，這裡只核對外距與高度都收到 0。
+// 換步驟時，離開的那一步的內容會用 JetMotion.leave 收回它的那一列。那一列是可換行的橫排，展開箭頭用 order 排在最右邊。
+// 收回的內容要排在箭頭之後，否則箭頭會被擠到下一行，收完拿掉那一格時，下面各列會一次往上跳約 40 像素。
+// app.css 規定內容收合期間這一列不用列距，改由內容的上外距保留同樣的距離。
+// 假 DOM 算不出版面，所以這裡只核對外距與高度都收到 0。
 test('step body folding back into its row ends flush with the row', () => {
   const f = usageJourneyFixture();
   f.window.addEventListener = () => {};
@@ -86,7 +86,7 @@ test('step body folding back into its row ends flush with the row', () => {
   assert.equal(frames.at(-1).height, '0.00px', 'the fold ends at zero height');
 });
 
-// 直接呈現三個有設定的小區塊，不顯示沒有獨立設定的總標題。
+// 配對設定直接列出三個小區塊，不放沒有自己設定項目的總標題。
 test('mapping options show their three sections without an empty overall heading', () => {
   const f = usageJourneyFixture('mapping');
   f.store.setImportResult('gl', { batchId: 'gl-synthetic', columns: ['Doc', 'Date', 'Account', 'Name', 'Memo', 'Amount'], rowCount: 3 });
@@ -142,8 +142,8 @@ for (const nested of [false, true]) {
   });
 }
 
-// 目前步驟的標題連按兩次應回到展開，不能被前一次收合的完成回呼再關掉。
-// 這裡控制時間與 WAAPI 完成事件，不量實際高度。
+// 目前步驟的標題連按兩次時要回到展開，不能被前一次收合的完成回呼再關掉。
+// 這裡由測試控制時間與 WAAPI 的完成事件，沒有量實際高度。
 for (const reduced of [false, true]) {
   for (const presses of [2, 3]) test('step fold responds to ' + presses + ' rapid presses with reduced motion ' + reduced, () => {
     const f = usageJourneyFixture('filter', { clock: true });
@@ -178,7 +178,7 @@ for (const reduced of [false, true]) {
           'each reversal starts at the supplied browser presentation height');
       }
       f.clock.advance(60);
-      // 瀏覽器目前呈現的高度獨立給定，不用產品的彈簧公式產生預期值。
+      // 瀏覽器目前呈現的高度由測試直接給定，不用產品的彈簧公式算出預期值。
       presentationHeight = index === 0 ? 180 : 120;
     }
     if (!reduced) {

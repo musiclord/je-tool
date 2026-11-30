@@ -227,7 +227,7 @@ public sealed class SqliteProjectDatabase(JetProjectFolder folder, ISqlStatement
             name TEXT NOT NULL PRIMARY KEY
         );
 
-        -- 前端「狀態與訊息」的保存處，由 log.append 寫入、log.recent 讀取；只是操作輔助紀錄，不是審計留痕。
+        -- 前端「狀態與訊息」的保存處，由 log.append 寫入、log.recent 讀取。這些訊息只方便使用者回頭查看，案件的操作紀錄另存在 operation_log。
         CREATE TABLE IF NOT EXISTS message_log (
             message_id   INTEGER PRIMARY KEY AUTOINCREMENT,
             occurred_utc TEXT NOT NULL,
@@ -236,7 +236,7 @@ public sealed class SqliteProjectDatabase(JetProjectFolder folder, ISqlStatement
         );
 
         -- 存入筆數與合計核對的控制總數，只有一列，每次把匯入資料寫進正式表時整列覆寫。
-        -- 記錄當時的來源列數、母體列數與借貸總額，供 validate.run 和正式表目前的數字比對。
+        -- 記錄當時的來源列數、GL 列數與借貸總額，供 validate.run 和正式表目前的數字比對。
         CREATE TABLE IF NOT EXISTS gl_control_total (
             singleton                        INTEGER PRIMARY KEY CHECK (singleton = 1),
             pbc_row_count                    INTEGER NOT NULL,
@@ -344,7 +344,7 @@ public sealed class SqliteProjectDatabase(JetProjectFolder folder, ISqlStatement
         VALUES (1, 0, 0, 0)
         ON CONFLICT(singleton) DO NOTHING;
 
-        -- 案件的操作留痕只能新增：兩個觸發器擋下修改與刪除。
+        -- 案件的操作紀錄只能新增：兩個觸發器擋下修改與刪除。
         CREATE TABLE IF NOT EXISTS operation_log (
             event_id       TEXT PRIMARY KEY,
             occurred_utc   TEXT NOT NULL,
@@ -471,7 +471,7 @@ public sealed class SqliteProjectDatabase(JetProjectFolder folder, ISqlStatement
     /// <summary>
     /// 開發用的唯讀檢視工具專用的連線：Mode=ReadOnly、私有快取、不進連線池。
     /// 每次查詢都重新開磁碟上的檔案，看到的一定是已經寫進檔案的資料，也不會改到任何東西。
-    /// 資料庫檔不存在時開啟就失敗，不會建檔。
+    /// 資料庫檔不存在時開啟會失敗，不會建出新的檔案。
     /// </summary>
     public DbConnection CreateReadOnlyConnection(string projectId)
     {
@@ -498,8 +498,8 @@ public sealed class SqliteProjectDatabase(JetProjectFolder folder, ISqlStatement
     }
 
     /// <summary>
-    /// 匯入用的連線。資料庫用 WAL 時，synchronous=NORMAL 仍然保證一致性；
-    /// temp_store 與 cache_size 減少大量寫入時的磁碟讀寫。這類跟著資料庫種類走的設定只放在 Infrastructure。
+    /// 匯入用的連線。資料庫用 WAL 時，synchronous=NORMAL 仍然保證一致性，
+    /// temp_store 與 cache_size 則減少大量寫入時的磁碟讀寫。這類跟著資料庫種類走的設定只放在 Infrastructure。
     /// </summary>
     public Task<DbConnection> OpenImportConnectionAsync(string projectId, CancellationToken cancellationToken) =>
         OpenDedicatedConnectionAsync(
@@ -550,7 +550,7 @@ public sealed class SqliteProjectDatabase(JetProjectFolder folder, ISqlStatement
         DbConnection connection, DbTransaction transaction, string table, CancellationToken cancellationToken) =>
         await SqliteDeferredIndexes.DropAsync(connection, transaction, table, cancellationToken);
 
-    /// <summary>SQLite 的批量寫入是把一句參數化 INSERT 包起來重複執行，見 <see cref="SqliteBulkRowWriter"/>。</summary>
+    /// <summary>SQLite 的批次寫入是把一句參數化 INSERT 包起來重複執行，見 <see cref="SqliteBulkRowWriter"/>。</summary>
     public IBulkRowWriter CreateBulkRowWriter(
         DbConnection connection, DbTransaction transaction, string table, IReadOnlyList<string> columns)
         => new SqliteBulkRowWriter(connection, transaction, table, columns);
@@ -646,7 +646,7 @@ public sealed class SqliteProjectDatabase(JetProjectFolder folder, ISqlStatement
         await using var connection = CreateConnection(projectId);
         await connection.OpenAsync(cancellationToken);
 
-        // 已經建過表的資料庫先和現行結構比對，只讀不寫：缺少不能補上的表或欄位時在任何寫入之前擋下，檔案保持原狀。
+        // 已經建過表的資料庫先和現行結構比對，比對時只讀不寫。缺少不能補上的表或欄位時，在任何寫入之前就擋下，檔案保持原狀。
         var existing = await HasSchemaInfoAsync(connection, cancellationToken);
         var requiresCompletion = existing && await _projectSchema.CheckAsync(connection, cancellationToken);
         if (!existing && !allowCreate)
@@ -725,7 +725,7 @@ public sealed class SqliteProjectDatabase(JetProjectFolder folder, ISqlStatement
     /// <summary>
     /// 一項改資料的作業結束後呼叫：把記錄檔裡已提交的資料併回 jet.db，再把記錄檔清成 0 位元組。
     /// 用一條不進連線池、不建立新檔的連線執行，jet.db 不存在時什麼都不做。有其他連線正在讀寫時，
-    /// SQLite 只併回能併的部分就回來，不等待；記錄檔留到下一次併回或關閉時再清。
+    /// SQLite 只併回目前能併的部分就返回，不會等那些連線結束，記錄檔留到下一次併回或關閉時再清。
     /// </summary>
     public async Task CheckpointAsync(string projectId, CancellationToken cancellationToken)
     {

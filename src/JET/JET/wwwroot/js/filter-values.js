@@ -2,8 +2,8 @@
 (function (global) {
   'use strict';
   var Ui = global.JetUi;
-  // 值清單上限一律用 Ui.TYPED_SET_MAX_VALUES：fieldValue 的清單與文字包含比對，
-  // 後端都以 FilterScenarioLimits.MaxTypedInValuesPerRule 驗證（架構測試守住本檔不寫死上限）。
+  // 值清單的上限一律用 Ui.TYPED_SET_MAX_VALUES。fieldValue 的清單與文字包含比對，
+  // 後端都用 FilterScenarioLimits.MaxTypedInValuesPerRule 檢查，架構測試也會確認本檔沒有寫死上限。
   // 標籤和 Domain 的 FieldValueConditions.Labels 相同，由 FilterAstFrontendContractTests 逐一核對每個鍵。
   var labels = { equals: '等於', notEquals: '不等於', contains: '包含任一文字', notContains: '不包含任何文字',
     startsWith: '開頭符合', notStartsWith: '開頭不符合', endsWith: '結尾符合', notEndsWith: '結尾不符合', in: '符合清單任一值', notIn: '不在清單中',
@@ -16,7 +16,7 @@
     // 包含與排除的名稱照舊版的「特定數字篩選」。
     containsDigits: '整數部分包含', notContainsDigits: '整數部分不包含',
     endsWithDigits: '整數尾數符合', notEndsWithDigits: '整數尾數不符合',
-    // 尾數連續多個 0：值是 0 的個數，讀回寫「尾數連續「6」個 0」。
+    // 尾數連續多個 0 的值是 0 的個數，例如讀回時會寫成尾數連續「6」個 0。
     endsWithZeros: '尾數連續', notEndsWithZeros: '尾數沒有連續',
     greaterThan: '大於', greaterThanOrEqual: '大於或等於', lessThan: '小於', lessThanOrEqual: '小於或等於',
     between: '介於', notBetween: '不介於', isBlank: '空白', isNotBlank: '非空白' };
@@ -37,8 +37,8 @@
     if (type === 'text' && (/^(contains|notContains)$/.test(op) || isAffix(op))) { return 'set'; }
     return 'value';
   }
-  // 開頭符合與結尾符合和包含一樣收多個值；後端 FieldValueConditions.IsAffix 同一組。
-  // 只帶 value、沒有 values 清單的情境，把 value 當成一個值，和後端 AffixValues 相同。
+  // 開頭符合與結尾符合和包含一樣可以收多個值，和後端 FieldValueConditions.IsAffix 是同一組。
+  // 情境只帶 value、沒有 values 清單時，把 value 當成一個值，和後端 AffixValues 的做法相同。
   function isAffix(op) { return /^(notS|s)tartsWith$|^(notE|e)ndsWith$/.test(op); }
   function isCalendar(op) { return /^is(Not)?(Weekend|Holiday|MakeupDay|NonBusinessDay)$/.test(op); }
   // 日曆選項下方只寫選到的那一項，並寫出本案的實際資料。
@@ -53,26 +53,26 @@
     if (/Weekend$/.test(operator)) { return '第二步設定的每週休息日：' + weekdayText(calendar.nonWorkingDays); }
     if (/Holiday$/.test(operator)) {
       return Number(calendar.holidayCount) > 0 ? '第二步上傳的國定假日清單，共 ' + Ui.countText(calendar.holidayCount) + ' 天'
-        // 沒有清單時這個條件停用並寫原因，原因和停用說明同一句。
+        // 沒有清單時這個條件會停用並寫出原因，原因和停用說明用同一句。
         : Ui.rulePrerequisiteReason(state, 'holidayCalendar') + '。';
     }
     if (/MakeupDay$/.test(operator)) {
       return Number(calendar.makeupDayCount) > 0 ? '第二步上傳的補班日清單，共 ' + Ui.countText(calendar.makeupDayCount) + ' 天'
-        // 沒有清單時這個條件比照國定假日停用並寫原因，原因和停用說明同一句。
+        // 沒有清單時這個條件比照國定假日停用並寫出原因，原因和停用說明用同一句。
         : Ui.rulePrerequisiteReason(state, 'makeupCalendar') + '。';
     }
     return '週末或國定假日，補班日除外';
   }
   function isTail(op) { return op === 'endsWithDigits' || op === 'notEndsWithDigits'; }
   function isDigitContains(op) { return op === 'containsDigits' || op === 'notContainsDigits'; }
-  // 整數尾數與整數部分包含的值都是逗號分隔的數字，輸入、計數與檢查相同。
+  // 整數尾數與整數部分包含的值都是逗號分隔的數字，輸入、計數與檢查的方式都相同。
   function isDigitList(op) { return isTail(op) || isDigitContains(op); }
   function isZeroRun(op) { return op === 'endsWithZeros' || op === 'notEndsWithZeros'; }
-  // 尾數連續多個 0 加入時預設的個數：第四步預篩選由 GL 借方平均算出的個數；還沒確認 GL 配對時留空，由使用者填。
+  // 加入尾數連續多個 0 時，預設的個數是第四步預篩選由 GL 借方平均算出的個數。還沒確認 GL 配對時留空，由使用者自己填。
   function zeroRunDefault() { var zeros = Ui.trailingZeroDigits(); return zeros ? String(zeros) : ''; }
-  // 尾數比對與尾數連續多個 0 都只看整數部分、忽略正負號，不接金額比較基準。
+  // 整數尾數、整數部分包含與尾數連續多個 0 都只看整數部分並忽略正負號，所以不套用金額比較基準。
   function ignoresSign(op) { return isTail(op) || isZeroRun(op) || isDigitContains(op); }
-  // 條件可用的欄位。核心欄位全部列出，mapped 照後端算好的可用欄位（Ui.glFieldAvailable）；攸關資料元素欄位都已配對。
+  // 列出條件可用的欄位。核心欄位全部列出，mapped 依後端算好的可用欄位（Ui.glFieldAvailable）決定，攸關資料元素欄位都是已配對的欄位。
   function fields(state) {
     return Ui.FILTER_DATE_FIELDS.map(function (key) { return { id: key, label: Ui.glFieldLabel(key), type: 'date' }; })
       .concat(Ui.FILTER_TEXT_FIELDS.map(function (key) { return { id: key, label: Ui.glFieldLabel(key), type: 'text' }; }))
@@ -86,35 +86,36 @@
   }
   function field(rule, state) { return fields(state).find(function (item) { return item.id === (rule.fieldId || rule.field); }); }
   function fieldType(rule, state) { var selected = field(rule, state); return selected ? selected.type : (rule.__valueType || 'date'); }
-  // GL 中每一筆都有值的核心欄位（金額、總帳日期、沿用總帳日期的核准日、自動編號的項次）沒有空白可篩：
-  // 不列「空白」的篩選方式、不放空白分錄也列入結果的勾選框，讀回也不寫空白怎麼處理。清單由後端算好（Ui.neverBlankGlField），
-  // 攸關資料元素欄位空白時不存值，不在清單裡。
+  // GL 中每一筆都有值的核心欄位（金額、總帳日期、沿用總帳日期的核准日、自動編號的項次）沒有空白可篩，
+  // 所以不列「空白」這個篩選方式，也不放讓空白分錄列入結果的勾選框，讀回時也不寫空白怎麼處理。這份清單由後端算好（Ui.neverBlankGlField）。
+  // 攸關資料元素欄位空白時不會存值，所以不在這份清單裡。
   function neverBlank(rule, state) { return !rule.fieldId && Ui.neverBlankGlField(state, rule.field); }
-  // 欄位空白的分錄預設不列入，勾選「此欄位空白的分錄也列入結果」（日期欄位是「沒有日期的分錄也列入結果」）才列入，
-  // 讀回寫「空白也符合」；與後端 GlRulePredicates.FieldValue 一致。
-  // 文字欄位的否定比較預設勾選（見 blankIncludedByDefault），勾選結果照樣明確送出。一定有值的欄位一律送不列入。
+  // 欄位空白的分錄預設不列入，使用者勾選「此欄位空白的分錄也列入結果」（日期欄位是「沒有日期的分錄也列入結果」）後才列入，
+  // 讀回時寫「空白也符合」，和後端 GlRulePredicates.FieldValue 一致。
+  // 文字欄位的否定比較預設會勾選（見 blankIncludedByDefault），勾選結果一樣明確送出。一定有值的欄位一律送出不列入空白（includeBlank 為 false）。
   function blankMatches(rule, state) { return rule.includeBlank === true && !neverBlank(rule, state); }
   function day(year, month, date) { var value = new Date(0); value.setUTCHours(0, 0, 0, 0); value.setUTCFullYear(year, month - 1, date); return value; }
   function iso(value) { return String(value.getUTCFullYear()).padStart(4, '0') + '-' + String(value.getUTCMonth() + 1).padStart(2, '0') + '-' + String(value.getUTCDate()).padStart(2, '0'); }
   function splitDelimited(raw) {
     return String(raw == null ? '' : raw).split(/[,，、\t\r\n]+/).map(function (value) { return value.trim(); }).filter(Boolean);
   }
-  // 文字欄位的值清單不分比較方式，都可用換行、半形或全形逗號、頓號與 Tab 分隔，每月幾日也一樣；
-  // 日期與金額的清單一行一個，金額的千分位逗號不拆。
+  // 文字欄位的值清單不論哪種比較方式，都可以用換行、半形或全形逗號、頓號與 Tab 分隔，每月幾日也一樣。
+  // 日期與金額的清單一行一個值，金額的千分位逗號不會被拆開。
   function delimitedList(rule, state) { return isDayOfMonth(rule.operator) || fieldType(rule, state) === 'text'; }
   // Mirrors the explicit formats in DateNormalizer. Unknown invariant-culture fallback formats
   // stay raw for the authoritative backend rather than being guessed by browser Date.parse.
   function normalizeDate(raw, state) {
     var text = String(raw).trim();
     var roc = !state || !state.project || state.project.rocDateEnabled !== false;
-    // 民國年補零成四位數（0114/06/11、0114-06-11、01140611）：開關打開時 0100 到 0199 當成民國年，排在西元的判定前面。
+    // 民國年也可能補零寫成四位數，例如 0114/06/11、0114-06-11、01140611。
+    // 民國年開關打開時，0100 到 0199 當成民國年，這項判斷排在西元年之前。
     var padded = roc && (/^0(1\d{2})[-/.](\d{1,2})[-/.](\d{1,2})$/.exec(text) || /^0(1\d{2})(\d{2})(\d{2})$/.exec(text));
     if (padded) {
       var year = Number(padded[1]) + 1911;
       var built = year + '-' + padded[2].padStart(2, '0') + '-' + padded[3].padStart(2, '0');
       return iso(day(year, Number(padded[2]), Number(padded[3]))) === built ? built : text;
     }
-    // 四位數年份在前的寫法，-、/、. 三種分隔符號都照寫出來的年份讀，年份 0001 到 9999；民國年也一樣三種符號都收。
+    // 四位數年份在前的寫法，不論用 -、/、. 哪一種分隔符號，都照寫出來的年份讀，年份範圍是 0001 到 9999。民國年同樣接受這三種符號。
     var match = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/.exec(text) || /^(\d{4})(\d{2})(\d{2})$/.exec(text);
     if (!match && roc) {
       match = /^(1\d{2})[-/.](\d{1,2})[-/.](\d{1,2})$/.exec(text) || /^(1\d{2})(\d{2})(\d{2})$/.exec(text);
@@ -124,9 +125,9 @@
       var expected = match[1].padStart(4, '0') + '-' + match[2].padStart(2, '0') + '-' + match[3].padStart(2, '0');
       return Number(match[1]) >= 1 && Number(match[1]) <= 9999 && iso(day(Number(match[1]), Number(match[2]), Number(match[3]))) === expected ? expected : text;
     }
-    // 純數字不當成日期，帶千分位的也一樣：和後端 DateNormalizer 相同，
-    // 保留原文由 problem() 與後端寫出無法辨識。
-    // 兩邊共用 tests/JET.Tests/Fixtures/date-normalization.json 的固定答案。
+    // 純數字不當成日期，帶千分位的也一樣，這點和後端 DateNormalizer 相同。
+    // 這時保留原文，由 problem() 與後端寫出無法辨識。
+    // 前後端用同一份固定測試案例 date-normalization.json 核對日期的讀法。
     return text;
   }
   function values(rule, state) {
@@ -167,11 +168,11 @@
     if (isZeroRun(rule.operator)) { text += '個 0'; }
     if (mode === 'range') { text += '「' + value.from + '」至「' + value.to + '」'; }
     if (mode === 'set') { text += '「' + value.values.join('、') + '」'; }
-    // 一定有值的欄位不寫空白怎麼處理；後端 FilterConditionRenderer.FieldValueAtom 的寫法相同。
+    // 一定有值的欄位不寫空白怎麼處理，和後端 FilterConditionRenderer.FieldValueAtom 的寫法相同。
     if ((mode !== 'none' || isCalendar(rule.operator)) && !neverBlank(rule, state) && (!compact || blankMatches(rule, state))) { text += blankMatches(rule, state) ? '；空白也符合' : '；空白不列入'; }
     return text;
   }
-  // 條件標題的欄位名稱；欄位已不存在時寫畫面名稱，不印程式代號。
+  // 回傳條件標題上的欄位名稱。欄位已經不存在時，由 Ui.missingConditionFieldName 寫出畫面上的名稱，避免顯示程式代號。
   function fieldTitle(rule, state) {
     var selected = field(rule, state);
     return selected ? selected.label : Ui.missingConditionFieldName(state, rule, 'title');
@@ -195,7 +196,7 @@
     if (!editorViews.has(rule)) { motionSerial += 1; editorViews.set(rule, { optionsOpen: false, periodEnd: false, days: 7, motionId: 'values-' + motionSerial }); }
     return editorViews.get(rule);
   }
-  // app.js 的 JetMotion 比對用的識別：跟著同一個條件物件，不用條件的位置；同一畫面有兩條日期條件選了同一天時也不會撞在一起。
+  // 給 app.js 的 JetMotion 比對用的識別。識別跟著同一個條件物件走，不依條件的位置決定，所以同一畫面有兩條日期條件選了同一天時也不會互相衝突。
   function motionId(rule) { return editorView(rule).motionId; }
   function dateChipKey(rule, date) { return 'date-' + motionId(rule) + '-' + date; }
   // 已選日期的標籤直接隨畫面輸出，整段重繪時才比得到哪一個新出現、哪一個被移除。
@@ -220,7 +221,7 @@
   }
   function accountTreeHtml(rule, state, focusKey) {
     var tree = accountTreeView(rule, state), selected = new Set(values(rule, state));
-    // 選分類時後端一律連下層分類的科目一起列出；案件的分類都沒有設上層時，不寫「包含下層分類」。
+    // 選分類時，後端一律連下層分類的科目一起列出。案件的分類都沒有設上層時，就不必寫「包含下層分類」。
     var hierarchy = Ui.categoryHierarchyInUse(state);
     tree.focusKey = focusKey + '-category';
     var categoryRows = Ui.categoryTreeHtml(state, tree, function (category) {
@@ -240,7 +241,7 @@
     });
     var accounts = groups.map(function (group) {
       var label = group.categoryId ? Ui.accountCategoryLabel(state, group.categoryId) : '尚未分類';
-      // 展開與收合的動態一致：每個分類的科目區跟著分類標識別，換分類或載入完成時舊的收起、新的長出來。
+      // 讓展開與收合的動態一致。每個分類的科目區用分類標上識別，換分類或載入完成時，舊的收起、新的長出來。
       return '<section class="account-tree__accounts" data-motion-key="' + Ui.esc('acct-' + motionId(rule) + '-' + (group.categoryId || 'none')) +
         '" aria-label="' + Ui.esc(label) + '的科目"><strong>' + Ui.esc(label) + '</strong>' +
         group.rows.map(function (row) {
@@ -258,16 +259,16 @@
       '<p class="rule-field__hint">' + (hierarchy ? '選分類時包含下層分類的科目；' : '') + '勾選後寫入上方科目編號清單，不改變符合或排除方式。</p>' +
       '<button type="button" class="btn btn--ghost btn--tiny" data-account-tree-category="">查看全部科目</button>' + categoryRows +
       '<p data-account-tree-status data-motion-key="' + Ui.esc('acct-status-' + motionId(rule)) + '" role="status">' + status + '</p>' +
-      // 每頁的科目數和明細表相同，清單放在有高度上限的框裡捲動，分頁列留在框下方看得到的位置；
-      // 勾選後整段重畫時捲動位置照舊，換頁時清單先清空，新的一頁從頂端開始。
+      // 每頁的科目數和明細表相同，清單放在有高度上限的框裡捲動，分頁列留在框下方看得到的位置。
+      // 勾選後整段重畫時捲動位置不變，換頁時清單先清空，新的一頁從頂端開始。
       (accounts ? '<div class="account-tree__list" data-motion-key="' + Ui.esc('acct-list-' + motionId(rule)) +
         '" data-preserve-scroll="' + Ui.esc('account-tree-' + motionId(rule)) + '">' + accounts + '</div>' : '') +
-      // 只有一頁時不畫分頁列，和共用分頁列只有一頁時不顯示相同；不留空的一格，選取區的間距才不變。
+      // 只有一頁時不畫分頁列，和共用分頁列只有一頁時不顯示的做法相同。這裡也不留空白的一格，選取區的間距才不會改變。
       // 分頁列有自己的識別，出現與收起時和其他區塊一樣有動態。
       (tree.previous.length || tree.nextCursor ? '<div class="account-tree__pager" data-motion-key="' + Ui.esc('acct-pager-' + motionId(rule)) + '">' +
         Ui.pageControlsHtml(tree.previous.length + 1, tree.totalCount, { previousAttribute: 'data-account-tree-previous',
           nextAttribute: 'data-account-tree-next', busy: tree.pending, canNext: !!tree.nextCursor }) + '</div>' : '') +
-      // 錯誤與重新載入按鈕用同一元件，保留節點識別以沿用展開與收合動態。
+      // 錯誤訊息與重新載入按鈕用同一個元件，保留節點識別，才能沿用展開與收合的動態。
       (tree.error ? Ui.loadFailureHtml(tree.error, tree.lastRequest ? { 'data-account-tree-retry': true } : null,
         { 'data-account-tree-error': true, 'data-motion-key': 'acct-error-' + motionId(rule) }) : '') +
       '</div></details>';
@@ -301,8 +302,8 @@
       if (next.length > Ui.TYPED_SET_MAX_VALUES) { tree.error = limitMessage(); return false; }
       tree.error = ''; rule.values = next; changed(true); return true;
     }
-    // previous 是換頁時這一頁之前走過的游標。換分類、搜尋、清除搜尋或勾選分類時不帶，從第一頁重新算頁數；
-    // 換頁時帶著，總頁數沿用第一頁讀回的總數。
+    // previous 是換頁時這一頁之前走過的游標。換分類、搜尋、清除搜尋或勾選分類時不帶 previous，從第一頁重新算頁數。
+    // 換頁時才帶，總頁數沿用第一頁讀回的總數。
     function readPage(payload, selection, previous) {
       if (!active()) { return; }
       var sequence = ++tree.sequence;
@@ -315,9 +316,9 @@
       try { request = global.JetApi.queryAccountMappingPage(payload); }
       catch (error) { request = Promise.reject(error); }
       redraw();
-      // 回應回來時要不要用。之後又送了別的讀取時，這一筆只是過期，科目樹由後面那一筆負責。
-      // 這一筆仍是最後一筆，但條件已經沒有科目樹、換了案件或資料，或使用者已經離開送出時的那一步：不用這個回應，
-      // 不改條件也不重畫，只把讀取中的記號收起；科目樹回到還沒讀取的樣子，不會一直寫「正在載入科目…」，也不留下之前的頁碼。
+      // 判斷回應回來時要不要用。如果之後又送了別的讀取，這一筆只是過期，科目樹交給後面那一筆處理。
+      // 如果這一筆仍是最後一筆，但條件已經沒有科目樹、換了案件或資料，或使用者已經離開送出時的那一步，就不用這個回應，
+      // 既不改條件也不重畫，只把讀取中的記號收起。這樣科目樹會回到還沒讀取的樣子，不會一直顯示「正在載入科目…」，也不會留下之前的頁碼。
       function accepted() {
         if (tree.sequence !== sequence) { return false; }
         var current = currentState();
@@ -353,8 +354,8 @@
     });
     root.querySelectorAll('[data-account-tree-select-category]').forEach(function (control) {
       control.addEventListener('change', function () {
-        // 勾選分類一律選整個分類與下層分類，不受搜尋字限制；
-        // 清單跟著顯示整個分類，搜尋框一併清空，畫面上看到的就是選到的範圍。
+        // 勾選分類時一律選取整個分類與下層分類，搜尋文字不會縮小選取範圍。
+        // 清單也跟著顯示整個分類並清空搜尋框，讓畫面上看到的就是選到的範圍。
         var request = payload(control.getAttribute('data-account-tree-select-category'), null);
         request.search = ''; tree.searchDraft = '';
         readPage(request, control.checked);
@@ -385,8 +386,8 @@
       if (tree.lastRequest) { readPage(tree.lastRequest.payload, tree.lastRequest.selection, tree.lastRequest.previous); }
     });
   }
-  // 只比一邊的比較各自一個選項，一個選項只對一種比較方式；選項名稱直接取上面讀回用的 labels，
-  // 選單上的字和條件讀回就是同一個詞。含不含門檻寫在名稱上，不另外放勾選框。
+  // 只比一邊的比較方式各自有一個選項，一個選項只對應一種比較方式。選項名稱直接取上面讀回用的 labels，
+  // 所以選單上的字和條件讀回是同一個詞。含不含門檻直接寫在選項名稱上，所以不需要另外的勾選框。
   var commonModes = {
     date: [
       { key: 'dates', label: '指定日期', yes: 'in', no: 'notIn', aliases: ['on', 'notEquals'] },
@@ -425,8 +426,8 @@
     ]
   };
   // 篩選方式選單依類別分組並加小標。
-  // 每一種篩選方式都要列在其中一組；「查核期末最後幾天」只在案件有查核截止日時出現。
-  // 只比一邊的比較接在指定值與區間後面，含門檻的排在不含門檻的前面。
+  // 每一種篩選方式都要列在其中一組，「查核期末最後幾天」只在案件有查核截止日時出現。
+  // 只比一邊的比較方式接在指定值與區間後面，含門檻的排在不含門檻的前面。
   var MODE_GROUPS = {
     date: [['指定日期', ['dates', 'range', 'onOrAfter', 'after', 'onOrBefore', 'before']], ['每月固定日', ['monthDays', 'monthStart', 'monthEnd', 'periodEnd']],
       ['週末與假日', ['weekend', 'holiday', 'makeup', 'nonBusiness']], ['空白', ['blank']]],
@@ -439,39 +440,39 @@
     });
   }
   function excluded(rule, mode) { return !!mode && (rule.operator === mode.no || rule.operator === 'notEquals'); }
-  // 文字欄位的否定比較預設把欄位空白的分錄也列入，使用者可以取消；日期與金額預設不列入。
+  // 文字欄位的否定比較預設把欄位空白的分錄也列入，使用者可以取消勾選。日期與金額預設不列入。
   function blankIncludedByDefault(type, operator) {
     return type === 'text' && ['notEquals', 'notContains', 'notStartsWith', 'notEndsWith', 'notIn'].indexOf(operator) >= 0;
   }
-  // 單一值那一格在各比較方式下裝的東西：每月天數、0 的個數、逗號分隔的數字串，其餘是日期、金額或文字本身；
-  // 用不到單一值的比較方式回空字串。
+  // 回傳單一值那一格在各比較方式下裝的內容，可能是每月天數、0 的個數或逗號分隔的數字串，其餘是日期、金額或文字本身。
+  // 用不到單一值的比較方式回傳空字串。
   function valueContent(operator, type) {
     if (isMonthWindow(operator)) { return 'monthDays'; }
     if (isZeroRun(operator)) { return 'zeroCount'; }
     if (isDigitList(operator)) { return 'digits'; }
     return carrier(operator, type) === 'value' ? 'plain' : '';
   }
-  // 換比較方式時，已填的值只在新方式下意思相同才留著：金額不當成尾數或 0 的個數，每月天數不當成日期，
-  // 指定的日期不當成每月幾日。新方式用不到單一值時也清空，之後再換到別種內容才不會把舊值帶出來。
-  // 起點與終點只有區間使用，不會被讀成別的意思，換方式時不動。
+  // 換比較方式時，已填的值只有在新方式下意思相同才保留，例如金額不會被當成尾數或 0 的個數，每月天數不會被當成日期，
+  // 指定的日期也不會被當成每月幾日。新方式用不到單一值時也會清空，之後再換到別種內容時才不會把舊值帶出來。
+  // 起點與終點只有區間會用，不會被讀成別的意思，所以換方式時保留原值。
   function changeOperator(rule, state, operator) {
     var type = fieldType(rule, state);
     if (valueContent(operator, type) !== valueContent(rule.operator, type)) { rule.value = ''; }
     if (carrier(operator, type) !== carrier(rule.operator, type) || isDayOfMonth(operator) !== isDayOfMonth(rule.operator)) { rule.values = []; }
-    // 換到預設不同的比較方式時，空白分錄也列入結果的勾選框回到新比較方式的預設；畫面一律把勾選結果送給後端。
+    // 換到預設值不同的比較方式時，空白分錄是否列入結果的勾選框會回到新比較方式的預設值。畫面一律把勾選結果送給後端。
     if (blankIncludedByDefault(type, operator) !== blankIncludedByDefault(type, rule.operator)) { rule.includeBlank = blankIncludedByDefault(type, operator); }
     rule.operator = operator;
   }
   var delimiterHint = '可用換行、半形或全形逗號、頓號與 Tab 分隔。';
-  // 日期清單的純數字判斷照後端 DateNormalizer：decimal.TryParse 搭配 NumberStyles.Number，不檢查千分位位置，也不收括號。
+  // 日期清單的純數字判斷照後端 DateNormalizer 的做法，也就是 decimal.TryParse 搭配 NumberStyles.Number，不檢查千分位位置，也不接受括號。
   function isPlainNumber(raw) {
     var text = String(raw == null ? '' : raw).trim();
     if (text === '-') { return true; }
     var match = /^([+-]?)\s*((?:\d[\d,]*(?:\.\d*)?|\.\d+))\s*([+-]?)$/.exec(text);
     return !!match && !(match[1] && match[3]) && Number.isFinite(Number((match[1] || match[3]) + match[2].replace(/,/g, '')));
   }
-  // 金額照後端 MoneyScaling.TryParseScaled 的規則讀成放大後的整數（BigInt）；不是有效金額，或放大後超出後端 long 可存的範圍時回傳 null。
-  // 兩邊共用 tests/JET.Tests/Fixtures/amount-parsing.json 的固定答案。
+  // 金額照後端 MoneyScaling.TryParseScaled 的規則讀成放大後的整數（BigInt）。不是有效金額，或放大後超出後端 long 可存的範圍時回傳 null。
+  // 前後端用同一份固定測試案例 amount-parsing.json 核對金額的讀法。
   // 去頭尾空白照 .NET string.Trim 的空白字元：包含 U+0085、不含 U+FEFF，和 JavaScript 的 trim 不同。
   var MONEY_TRIM_CHARS = '\\t\\n\\v\\f\\r \\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000';
   var MONEY_TRIM = new RegExp('^[' + MONEY_TRIM_CHARS + ']+|[' + MONEY_TRIM_CHARS + ']+$', 'g');
@@ -480,16 +481,16 @@
   var SCALED_MIN = BigInt('-9223372036854775808'), SCALED_MAX = BigInt('9223372036854775807');
   function scaledAmount(raw, moneyScale) {
     var text = String(raw == null ? '' : raw).replace(MONEY_TRIM, '');
-    // 會計格式的 0：單獨一個半形連字號。
+    // 會計格式的 0 寫成單獨一個半形連字號。
     if (text === '-') { return BigInt(0); }
     var match = MONEY_SHAPE.exec(text);
     if (!match) { return null; }
     var lead = match[1] || '', trail = match[4] || '';
-    // 括號要成對，而且不和正負號並用；開頭與尾端不能同時有正負號。
+    // 括號要成對，而且不能和正負號並用。開頭與尾端也不能同時有正負號。
     if ((lead === '(') !== (trail === ')')) { return null; }
     if (lead && lead !== '(' && trail) { return null; }
     var parts = match[2].split('.'), whole = parts[0], fraction = parts[1] || '';
-    // 千分位：第一組 1 到 3 位，其後每組剛好 3 位。
+    // 千分位的第一組是 1 到 3 位，之後每組剛好 3 位。
     var groups = whole.split(',');
     if (groups.length > 1 && (groups[0].length < 1 || groups[0].length > 3 ||
         groups.slice(1).some(function (group) { return group.length !== 3; }))) { return null; }
@@ -501,14 +502,14 @@
     if (lead === '-' || lead === '(' || trail === '-') { scaled = -scaled; }
     return scaled < SCALED_MIN || scaled > SCALED_MAX ? null : scaled;
   }
-  // 金額存放倍率由 project.load 提供；沒有時畫面不判斷金額，交給後端。
+  // 金額存放倍率由 project.load 提供。沒有倍率時畫面不判斷金額，交給後端處理。
   function projectMoneyScale(state) {
     var scale = state && state.project ? state.project.moneyScale : undefined;
     return typeof scale === 'number' && Number.isInteger(scale) && scale > 0 ? scale : null;
   }
-  // 值清單算進上限的個數。金額清單和後端的數法相同：讀得成的值看放大取整後的值，1,000 與 1000 算一個，
-  // 讀不成的值照原文各算一個；送出的仍是原文，換算由後端做。文字照送出的原文數，不在 JavaScript 猜大小寫是否相同。
-  // 沒有金額存放倍率時，金額也照原文數。
+  // 計算值清單中算進上限的個數。金額清單和後端的算法相同，讀得出金額的值看放大取整後的值，所以 1,000 與 1000 算同一個，
+  // 讀不出的值照原文各算一個。送出的仍是原文，換算由後端處理。文字照送出的原文計數，不在 JavaScript 判斷大小寫是否視為相同。
+  // 沒有金額存放倍率時，金額也照原文計數。
   function listCount(rule, state) {
     var list = values(rule, state);
     var moneyScale = fieldType(rule, state) === 'amount' && carrier(rule.operator, 'amount') === 'set' ? projectMoneyScale(state) : null;
@@ -525,7 +526,7 @@
     }
     if (selected && selected.type === 'amount' && !ignoresSign(rule.operator) && value.amountBasis === 'absolute') {
       var inputs = mode === 'set' ? value.values : mode === 'range' ? [value.from, value.to] : [value.value];
-      // 負數看放大取整後的值：-0.00004 放大後是 0，不算負數。
+      // 判斷是不是負數時看放大取整後的值，例如 -0.00004 放大後是 0，就不算負數。
       var moneyScale = projectMoneyScale(state);
       if (moneyScale !== null && inputs.some(function (input) { var scaled = scaledAmount(input, moneyScale); return scaled !== null && scaled < BigInt(0); })) {
         return selected && selected.extra ? '比較基準是絕對值，但填了負數；要比較正負號請改選「含正負號」。' :
@@ -539,7 +540,7 @@
     var choice = selectedMode(rule, state), view = editorView(rule);
     var main = '';
     if (choice) {
-      // 開頭寫「符合」「排除」；只有一種方向的比較方式只寫「符合」。
+      // 開頭用選單選「符合」或「排除」，只有一種方向的比較方式只寫「符合」。
       main += choice.no ? '<select data-value-polarity aria-label="符合或排除"><option value="keep"' + (!excluded(rule, choice) ? ' selected' : '') +
         '>符合</option><option value="exclude"' + (excluded(rule, choice) ? ' selected' : '') + '>排除</option></select>' : '<span>符合</span>';
     } else { main += '<span class="value-advanced-current">' + Ui.esc(labels[rule.operator] || '請設定比較方式') + '</span>'; }
@@ -550,11 +551,11 @@
         var options = group[1].map(function (key) {
           if (key === 'periodEnd') { return periodEndOption; }
           var item = commonModes[type].find(function (mode) { return mode.key === key; });
-          // 沒有國定假日清單或補班日清單時，只看清單的那一項停用並在名稱後寫原因，和未配對的欄位相同；
-          //已選的條件照樣顯示。
+          // 沒有國定假日清單或補班日清單時，對應的選項會停用，並在名稱後附上原因，和未配對的欄位做法相同。
+          // 已經選了這一項的條件仍照樣顯示。
           var listKey = !item ? null : item.key === 'holiday' ? 'holidayCalendar' : item.key === 'makeup' ? 'makeupCalendar' : null;
           var blocked = !!listKey && choice !== item && !Ui.rulePrerequisiteMet(state, listKey);
-          // 一定有值的欄位不列「空白」這一項；已存的條件選了它時照樣顯示，使用者看得到要改的是哪一條。
+          // 一定有值的欄位不列「空白」這一項。已存的條件選了它時仍照樣顯示，讓使用者看得到要改的是哪一條。
           if (item && item.key === 'blank' && choice !== item && neverBlank(rule, state)) { return ''; }
           return item ? '<option value="' + item.key + '"' + (choice === item && !view.periodEnd ? ' selected' : '') + (blocked ? ' disabled' : '') + '>' +
             item.label + (blocked ? '（' + Ui.esc(Ui.rulePrerequisiteReason(state, listKey)) + '）' : '') + '</option>' : '';
@@ -585,7 +586,7 @@
       main += '<input type="number" data-period-end-days min="1" max="366" value="' + view.days + '" aria-label="期末最後幾天"><span>天</span>' +
         '<p class="value-period-range">' + Ui.esc(rule.from || '') + ' 至 ' + Ui.esc(rule.to || '') + '（含起迄日）</p>';
     } else if (mode === 'range') {
-      // 區間兩端都包含，在兩個輸入框後面寫出來；日期和「查核期末最後幾天」用同一個詞。
+      // 區間包含兩端，所以在兩個輸入框後面寫出來。日期區間用的詞和「查核期末最後幾天」相同。
       main += '<div class="value-editor__range" aria-label="篩選區間">' + input('from', '起點（包含）') + '<span class="rule-row__sep">至</span>' + input('to', '終點（包含）') + '</div>' +
         '<span>' + (type === 'date' ? '（含起迄日）' : '（含上下限）') + '</span>';
     }
@@ -617,7 +618,7 @@
     }
     if (type === 'text' && mode === 'value') { main += '<p class="rule-field__hint">此比較方式只收一個值；不會將逗號或多行內容拆成多個條件。</p>'; }
     if (mode === 'set' || isDigitList(rule.operator)) { main += '<p class="rule-field__hint" data-value-count role="status">已輸入 ' + listCount(rule, state) + ' 個值，上限 ' + Ui.TYPED_SET_MAX_VALUES + '</p>'; }
-    // 展開與收合的動態一致：提醒原地收放，標 data-collapsible；收起時保留原來的字（見 bind）。
+    // 讓展開與收合的動態一致，提醒標上 data-collapsible 在原地收放。收起時保留原來的文字，見 bind。
     main += '<p class="form-notice form-notice--warning" data-value-warning data-collapsible role="status"' + (warning(rule, state) ? '' : ' hidden') + '>' + Ui.esc(warning(rule, state)) + '</p>';
     if (canIncludeBlank) {
       extra.push('<label class="value-blank"><input type="checkbox" data-value-key="includeBlank"' + (blankMatches(rule, state) ? ' checked' : '') + '>' +
@@ -637,7 +638,7 @@
   function bind(root, rule, state, changed) {
     if (!root) { return; }
     function fitLists() {
-      // 值清單（value-editor__values）一開始就是固定的多行高度，貼上或拆成多行都不改高度；
+      // 值清單（value-editor__values）一開始就是固定的多行高度，貼上或拆成多行都不改高度。
       // 這裡只調整單值與每月幾日這類單行輸入。
       root.querySelectorAll('textarea.value-editor__list:not(.value-editor__values)').forEach(function (input) {
         if (!input.getClientRects().length) { return; }
@@ -684,7 +685,7 @@
     }); }
     root.querySelectorAll('[data-value-key]').forEach(function (control) {
       control.addEventListener(control.tagName === 'SELECT' || control.type === 'checkbox' ? 'change' : 'input', function () {
-        // 欄位固定在條件列上；比較方式由上面的篩選方式與符合或排除兩個選單換，這裡只收值與選項。
+        // 欄位固定在條件列上，比較方式由上面的「篩選方式」與「符合或排除」兩個選單切換，這裡只處理值與選項。
         var key = control.getAttribute('data-value-key'), structural = key === 'includeBlank' || key === 'amountBasis';
         if (key === 'values') { rule.values = delimitedList(rule, state) ? splitDelimited(control.value) : control.value.split(/\r?\n/); }
         else if (key === 'daysOfMonth') { rule.values = splitDelimited(control.value); }
@@ -707,14 +708,14 @@
       chips.querySelectorAll('[data-date-remove]').forEach(function (button) {
         button.addEventListener('click', function () {
           var date = button.getAttribute('data-date-remove');
-          // 移除時先輕微快速地晃一下：被移除的日期標籤先晃，再在下一次重繪時收起。
+          // 移除時，被移除的日期標籤先輕微快速地晃一下，再在下一次重繪時收起。
           if (motion() && typeof motion().removing === 'function') { motion().removing({ keys: [dateChipKey(rule, date)] }); }
           rule.values = values(rule, state).filter(function (value) { return value !== date; });
           changed(true);
         });
       });
     }
-    // 在日期清單裡貼上或刪改時不會整段重繪，標籤在這裡重建；交給 JetMotion.morph，新的日期長出來、刪掉的收起來。
+    // 在日期清單裡貼上或刪改時不會整段重繪，所以標籤在這裡重建，並交給 JetMotion.morph 讓新的日期長出來、刪掉的收起來。
     function refreshChips() {
       var chips = Ui.findLive(root, '[data-selected-dates]');
       if (!chips) { return; }
@@ -726,8 +727,8 @@
     var clear = root.querySelector('[data-values-clear]');
     if (clear) { clear.addEventListener('click', function () {
       var jet = motion();
-      // 清除時先輕微快速地晃一下：所有日期標籤先晃再收起；值清單不會拿掉，只是被清空，
-      // 所以重繪後直接晃新的那一個（重繪是同步的；沒有重繪時晃原本那一個）。
+      // 清除時，所有日期標籤先輕微快速地晃一下再收起。值清單本身不會被拿掉，只是被清空，
+      // 所以重繪後直接晃新畫出來的那一個值清單。重繪是同步進行的，如果沒有重繪，就晃原本那一個。
       if (jet && typeof jet.removing === 'function') {
         jet.removing({ keys: values(rule, state).map(function (date) { return dateChipKey(rule, date); }) });
       }
@@ -773,8 +774,8 @@
     if (!selected) { return '重新選擇欄位，或回到第三步確認配對'; }
     var value = wire(rule, state), mode = carrier(rule.operator, selected.type);
     if (operators[selected.type].indexOf(rule.operator) < 0) { return selected.label + '需選擇比較方式'; }
-    // 一定有值的欄位選「空白」一定是 0 筆：寫出原因與改法，和後端 FieldValueConditions.NeverBlankReason 同一句。
-    // 「非空白」不改變結果，不擋。
+    // 一定有值的欄位選「空白」一定是 0 筆，所以直接寫出原因與改法，和後端 FieldValueConditions.NeverBlankReason 用同一句。
+    // 選「非空白」不會改變結果，所以不把它當成問題。
     if (rule.operator === 'isBlank' && neverBlank(rule, state)) {
       return rule.field === 'amount' ? 'GL 中的金額不會空白，來源空白的金額已當成 0；要找 0 元的分錄，請改用「指定金額」填 0'
         : 'GL 中的' + selected.label + '不會空白，請移除這條條件';
@@ -784,7 +785,7 @@
     if (isMonthWindow(rule.operator)) {
       return /^\d{1,2}$/.test(value.value.trim()) && Number(value.value) >= 1 && Number(value.value) <= 31 ? '' : '每月月初或月底天數須為 1 到 31 的整數';
     }
-    // 和後端 FieldValueConditions.TryParseZeroRun 同一個範圍與同一句。
+    // 範圍與提示句都和後端 FieldValueConditions.TryParseZeroRun 相同。
     if (isZeroRun(rule.operator)) {
       return /^\d{1,2}$/.test(value.value.trim()) && Number(value.value) >= 1 && Number(value.value) <= Ui.TAIL_DIGITS_MAX ? ''
         : '連續 0 的個數須為 1 到 ' + Ui.TAIL_DIGITS_MAX + ' 的整數';
@@ -796,10 +797,10 @@
       return '';
     }
     var inputs = mode === 'set' ? value.values : mode === 'range' ? [value.from, value.to] : mode === 'value' ? [value.value] : [];
-    // 個數照 listCount：文字照 wire() 送出的原文數，金額清單照放大取整後的值數。
+    // 個數由 listCount 計算，文字照 wire() 送出的原文計數，金額清單照放大取整後的值計數。
     var count = isDigitList(rule.operator) || mode === 'set' ? listCount(rule, state) : 0;
     if (count > Ui.TYPED_SET_MAX_VALUES) {
-      // 子條件組的連接在畫面上只寫 AND 與 OR，提示照畫面上的字寫；後端 FieldValueConditions 同一句。
+      // 子條件組的連接方式在畫面上只寫 AND 與 OR，所以提示也照畫面上的字寫，和後端 FieldValueConditions 用同一句。
       return '每條最多 ' + Ui.TYPED_SET_MAX_VALUES + ' 個值。請拆成多條條件，放進子條件組，用 ' +
         (/^(notIn|notContains|notStartsWith|notEndsWith|notContainsDigits|notEndsWithDigits)$/.test(rule.operator) ? 'AND' : 'OR') + ' 連接。';
     }
@@ -813,7 +814,7 @@
       }
       return '';
     }
-    // 原因句寫出無法辨識的那個值。每個值先照後端規則讀成放大後的整數，都讀得成才比上下限，比的是放大取整後的值。
+    // 原因句會寫出無法辨識的那個值。每個值先照後端規則讀成放大後的整數，全部讀得出來才比較上下限，比較的是放大取整後的值。
     if (selected.type === 'amount') {
       var moneyScale = projectMoneyScale(state);
       var scaled = moneyScale === null ? [] : inputs.map(function (input) { return scaledAmount(input, moneyScale); });

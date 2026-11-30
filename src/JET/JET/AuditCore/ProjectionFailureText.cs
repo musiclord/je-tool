@@ -4,24 +4,24 @@ using JET.Domain;
 namespace JET.AuditCore;
 
 /// <summary>
-/// 欄位配對無法轉換時給使用者看的說明。同一個來源欄、同一種問題只寫一次處理方式，再依值列出列號；
-/// 空白值寫成「空白」，不寫成「值「」」。每一組也放進 <see cref="JetErrorDetail"/>，帶上來源欄，
-/// 第三步據此逐組列出並提供「前往設定」。<c>message</c> 是開頭一句加上各組文字依序接起來，
+/// 欄位配對無法轉換時給使用者看的說明。同一個來源欄的同一種問題只寫一次處理方式，再依值列出列號。
+/// 空白值直接寫成「空白」，避免出現「值「」」這種寫法。每一組也放進 <see cref="JetErrorDetail"/> 並帶上來源欄，
+/// 第三步據此逐組列出並提供「前往設定」。<c>message</c> 是開頭一句再依序接上各組文字，
 /// 前端拿掉各組文字就得到開頭那句。
 /// </summary>
 internal static class ProjectionFailureText
 {
-    // 每組最多列出的不同值與每個值最多列出的列號；超過時寫出總數，避免錯誤區比資料本身還長。
+    // 每組最多列出幾個不同的值，以及每個值最多列出幾個列號。超過時改寫總數，避免錯誤區比資料本身還長。
     internal const int MaxValuesPerGroup = 10;
     internal const int MaxRowsPerValue = 10;
-    // 超過文字上限的值可能整段很長，只顯示前 50 字加「…」；分組仍用完整值。
+    // 超過文字上限的值可能整段很長，所以只顯示前 50 字再加「…」，分組時仍用完整的值。
     internal const int MaxDisplayedValueLength = 50;
 
     internal static JetActionException Create(ProjectionResult projection)
     {
         ArgumentNullException.ThrowIfNull(projection);
         var errors = projection.Errors;
-        // 開頭一句；清單只列一部分時再接一句。
+        // 先寫開頭一句，清單只列出一部分時再接一句。
         var partial = projection.ErrorGroups is null
             ? projection.TotalErrorCount > errors.Count && errors.Count > 0
             : projection.ErrorGroups.Any(group => group.OmittedValueRowCount > 0
@@ -76,7 +76,7 @@ internal static class ProjectionFailureText
         var values = rows
             .GroupBy(row => IsBlank(row.RawValue) ? string.Empty : row.RawValue.Trim())
             .ToList();
-        // 只有一個值時，開頭已寫了這組有幾列，列號被截斷時只標「等」，不再重複總數。
+        // 只有一個值時，開頭已經寫了這組有幾列，所以列號被截斷時只標「等」，不再重複寫總數。
         var singleValue = values.Count == 1;
         string located;
         if (singleValue && values[0].Key.Length == 0)
@@ -135,7 +135,7 @@ internal static class ProjectionFailureText
     {
         if (value.Length == 0) return "空白";
         if (value.Length <= MaxDisplayedValueLength) return $"「{value}」";
-        // 不把一個字拆成半個：截斷處是代理字組的前半時少取一格。
+        // 截斷處如果是代理字組的前半，就少取一格，避免把一個字拆成兩半。
         var length = char.IsHighSurrogate(value[MaxDisplayedValueLength - 1])
             ? MaxDisplayedValueLength - 1
             : MaxDisplayedValueLength;

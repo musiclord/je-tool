@@ -25,7 +25,7 @@ public sealed class LocalGlRepository(ILocalProjectDatabase database, ILogger<Lo
 
     private static readonly JsonSerializerOptions JsonOptions = JetJsonStorage.Options;
 
-    /// <summary>批量寫入 gl 時的欄位順序，交給 <see cref="IBulkRowWriter"/> 的值照這個順序排；entry_id 由資料庫自動編號。</summary>
+    /// <summary>批次寫入 gl 時的欄位順序，交給 <see cref="IBulkRowWriter"/> 的值照這個順序排；entry_id 由資料庫自動編號。</summary>
     private static readonly string[] TargetColumns =
     [
         "batch_id", "source_row_number",
@@ -121,13 +121,13 @@ public sealed class LocalGlRepository(ILocalProjectDatabase database, ILogger<Lo
         await using var insert = database.CreateBulkRowWriter(connection, transaction, JetSchemaCatalog.GlTableName, TargetColumns);
 
         var errors = new ProjectionErrorCollector();
-        // 讀不成日期的值、年份不在 1900 到 2100 年之間的日期，以及早於 1900-03-01、底稿寫成文字的日期不擋確認配對，
-        // 逐列記下來，和配對一起存下，給畫面的日期提醒；判斷無法辨識的原因時用和讀日期相同的案件設定。
+        // 讀不成日期的值、年份不在 1900 到 2100 年之間的日期，以及早於 1900-03-01、底稿寫成文字的日期，都不會擋下確認配對。
+        // 這些值逐列記下，和配對一起存下，給畫面的日期提醒用。判斷無法辨識的原因時，用和讀日期相同的案件設定。
         var dateNotices = new GlDateNoticeCollector(dateOptions);
         // 讀不成日期的總帳日期另外照無法轉換的寫法記一份：整批沒有一列納入 GL 時，用它說明是哪些值讀不成日期。
         var unrecognizedGlDates = new ProjectionErrorCollector();
         var insertedCount = 0;
-        // 只指定一側的代碼時，人工/自動清單代碼有沒有出現在來源裡，逐列記錄，提交後給不擋的提醒。
+        // 只指定一側的代碼時，會逐列記錄人工或自動清單代碼是否出現在來源裡，提交後顯示不阻擋流程的提醒。
         var manualAutoCodes = new ManualAutoListedCodeAudit(spec);
         // 使用者勾選的欄位把空白補成同一來源內上一列的值；暫存表不動，只改交給投影器的那一列。
         var fillDown = GlStagingFillDown.Create(spec);
@@ -177,7 +177,7 @@ public sealed class LocalGlRepository(ILocalProjectDatabase database, ILogger<Lo
                 {
                     errors.Observe(error! with { SourceLabel = sourceLabels?.GetValueOrDefault(sourceNo) });
 
-                    continue; // 續掃描以回報多筆錯誤，最終整批 rollback
+                    continue; // 繼續掃描以回報多筆錯誤，最後整批 rollback
                 }
 
                 if (errors.TotalErrorCount > 0)
@@ -199,7 +199,7 @@ public sealed class LocalGlRepository(ILocalProjectDatabase database, ILogger<Lo
 
                 // gl 的 source_row_number 存的是暫存表的 row_number，也就是批次內的排序鍵，INF 抽樣以它為準；
                 // 批次只有一個來源時它等於來源列號。
-                // 值照 TargetColumns 的順序放；null 由寫入器轉成 NULL；is_manual 存 1、0 或 NULL。
+                // 值照 TargetColumns 的順序放，null 由寫入器轉成 NULL，is_manual 存 1、0 或 NULL。
                 targetValues[1] = rowNumber;
                 targetValues[2] = projected.VoucherNumber;
                 targetValues[3] = projected.LineItem;
@@ -394,7 +394,7 @@ public sealed class LocalGlRepository(ILocalProjectDatabase database, ILogger<Lo
         }
 
         // 檢查有沒有必填的文字欄整欄都是空白；有的話可能是配錯欄，例如配到來源裡標頭重複、內容空白的那一欄。
-        // 這只是提醒，不擋下確認配對。檢查在同一個交易裡讀 gl。
+        // 這只是提醒，不會阻擋確認配對。檢查會在同一個交易裡讀取 gl。
         // 一筆都沒寫入時不檢查：沒有資料可以判斷，免得把「沒有資料」報成每一欄都配錯。
         IReadOnlyList<string> warnings = [];
         if (insertedCount > 0)

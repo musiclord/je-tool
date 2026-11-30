@@ -4,8 +4,8 @@ using Xunit;
 namespace JET.Tests.Application;
 
 /// <summary>
-/// host.exitApp 契約測試：handler 只委派 IHostShell.RequestExit 並回 ok（純 host capability）。
-/// IHostShell 是 host 邊界，用手寫的 recording stub 驗證，不用 mock 框架。
+/// host.exitApp 的契約測試。handler 只委派給 IHostShell.RequestExit 並回傳 ok，這是單純的 host 功能。
+/// IHostShell 是 host 的邊界，所以用手寫的 recording stub 驗證，沒有用 mock 框架。
 /// </summary>
 public sealed class HostExitAppHandlerTests
 {
@@ -24,7 +24,7 @@ public sealed class HostExitAppHandlerTests
     [Fact]
     public async Task ExitApp_WorksWithoutActiveProject()
     {
-        // 結束應用程式不需要 active project（picker 畫面也能退出）。
+        // 結束應用程式不需要作用中案件，在 picker 畫面也能退出。
         var shell = new RecordingHostShell();
         using var host = new HandlerTestHost(shell);
 

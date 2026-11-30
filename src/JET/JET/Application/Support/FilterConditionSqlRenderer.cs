@@ -6,8 +6,8 @@ using JET.Domain;
 namespace JET.Application;
 
 /// <summary>
-/// 把情境實際送進資料庫的條件寫成給使用者看的資料庫條件式。文字只由那一份查詢文字與參數轉出，不另外推導條件：
-/// 參數換成綁定的值；直接來自 GL 檔的文字與日期欄位寫成方括號裡的 GL 檔欄名；去頭尾空白的字元清單省略不寫；
+/// 把情境實際送進資料庫的條件寫成給使用者看的資料庫條件式。文字只由那一份查詢文字與參數轉出，不另外推導條件。
+/// 參數換成綁定的值，直接來自 GL 檔的文字與日期欄位寫成方括號裡的 GL 檔欄名，去頭尾空白的字元清單省略不寫。
 /// 用 AND、OR 連接的條件，以及 CASE 裡的每個 WHEN 與 ELSE，各放一行。
 /// JET 算出來的欄位、用到的其他資料表與省略的內容，在條件下方以「-- 」開頭逐行說明。
 /// </summary>
@@ -185,7 +185,7 @@ internal static partial class FilterConditionSqlRenderer
     [GeneratedRegex(@"'(?:[^']|'')*'|\(|\)|\b(?:CASE|END|BETWEEN)\b| (?:AND|OR|WHEN|ELSE) ", RegexOptions.CultureInvariant)]
     private static partial Regex JoinToken();
 
-    // 查詢裡指到 gl 資料表的別名，例如「gl g」「gl d」。別名一律小寫，SQL 關鍵字是大寫，不會誤認。
+    // 查詢裡指到 gl 資料表的別名，例如「gl g」「gl d」。別名一律小寫，SQL 關鍵字是大寫，所以兩者不會混淆。
     [GeneratedRegex(@"\bgl\s+(?<alias>[a-z][a-z0-9_]*)\b", RegexOptions.CultureInvariant)]
     private static partial Regex GlAlias();
 

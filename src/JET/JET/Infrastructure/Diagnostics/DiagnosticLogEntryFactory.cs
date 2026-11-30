@@ -49,7 +49,7 @@ internal static class DiagnosticLogEntryFactory
             },
             (object?)null);
 
-        // state 帶的是 LoggerMessage 的各個欄位，逐一放進 fields；{OriginalFormat} 是訊息模板本身，不放。
+        // state 帶的是 LoggerMessage 的各個欄位，除了訊息模板本身 {OriginalFormat} 以外，都逐一放進 fields。
         if (state is IEnumerable<KeyValuePair<string, object?>> statePairs)
         {
             foreach (var kv in statePairs)

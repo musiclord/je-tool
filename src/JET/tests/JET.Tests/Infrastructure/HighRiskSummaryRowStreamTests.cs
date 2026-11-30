@@ -9,13 +9,13 @@ namespace JET.Tests.Infrastructure;
 /// 條件篩選報告一個情境用一個查詢讀完整張傳票分錄，讀出的分錄、順序與命中標記，
 /// 要和畫面用的分頁查詢只指定這個情境、依傳票號碼升冪逐頁讀完相同。明細依傳票號碼排列，
 /// 同一張傳票照原本的列順序。合成資料的 entry_id 順序和傳票號碼順序不同，
-/// 另有傳票號碼空白的命中、不在母體裡的命中與分錄，以及情境編號和畫面位置不同的情境。預期值由下面的資料直接數出：
+/// 另有傳票號碼空白的命中、未納入測試的命中與分錄，以及情境編號和畫面位置不同的情境。預期值由下面的資料直接數出：
 ///
-///   位置 1（情境編號 11）：命中 entry 2（傳票 B）、entry 8（傳票號碼空白）、entry 6（傳票 C，但不在母體裡）
-///     → 只有傳票 B 是命中傳票，它的分錄依序是 entry 1、2、11，命中的是 entry 2
-///   位置 2（情境編號 12）：命中 entry 3（傳票 A）、entry 7（傳票 C）
-///     → 先列傳票 A 的 entry 3、4、9，再列傳票 C 的 entry 5、7（entry 6 不在母體裡），命中的是 entry 3 與 7
-///   位置 3（情境編號 13）：沒有命中 → 沒有分錄
+///   位置 1（情境編號 11）：命中 entry 2（傳票 B）、entry 8（傳票號碼空白）、entry 6（傳票 C，但未納入測試），
+///     因此只有傳票 B 是命中傳票，它的分錄依序是 entry 1、2、11，其中命中的是 entry 2。
+///   位置 2（情境編號 12）：命中 entry 3（傳票 A）、entry 7（傳票 C），
+///     因此先列傳票 A 的 entry 3、4、9，再列傳票 C 的 entry 5、7（entry 6 未納入測試），命中的是 entry 3 與 7。
+///   位置 3（情境編號 13）：沒有命中，因此沒有分錄。
 /// </summary>
 public sealed class HighRiskSummaryRowStreamTests
 {
@@ -81,8 +81,8 @@ public sealed class HighRiskSummaryRowStreamTests
     }
 
     /// <summary>
-    /// 畫面的分頁查詢只指定一個情境、依傳票號碼升冪，每頁 2 筆逐頁讀到底；同一張傳票的分錄依 entry_id 升冪。
-    /// 命中標記是這筆分錄有沒有這個情境的命中位置。
+    /// 用畫面的分頁查詢只指定一個情境，依傳票號碼升冪每頁 2 筆逐頁讀到底，同一張傳票的分錄依 entry_id 升冪。
+    /// 命中標記表示這筆分錄有沒有這個情境的命中位置。
     /// </summary>
     private static async Task<List<(long EntryId, bool IsHit)>> WalkEveryPageAsync(
         IHighRiskSummaryRowPageRepository rows,

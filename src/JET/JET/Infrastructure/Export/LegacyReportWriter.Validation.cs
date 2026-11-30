@@ -245,7 +245,7 @@ internal sealed partial class LegacyReportWriter
         string operatorId,
         CancellationToken cancellationToken)
     {
-        // 「核准日不在期間」照驗證結果寫：筆數是 null 表示驗證時傳票核准日不可用，報告寫 N/A，不自己看配對。
+        // 「核准日不在期間」照驗證結果寫。筆數是 null 表示驗證時傳票核准日不可用，報告寫 N/A，不另外依目前的配對判斷。
         var approvalDateNotInPeriodCount = projection.ApprovalDateNotInPeriodCount;
         editor.RewriteWorksheetPart(
             "ValidationReport",
@@ -439,8 +439,8 @@ internal sealed partial class LegacyReportWriter
                     WriteFieldInfoRow(sheet, rowIndex++, row, defaultStyle, wrappedStyle, widths[0]);
                 }
 
-                // 原有報表格式在這裡有兩列實體空白列；必須真的寫出 Row，
-                // 不能只跳過 row index。
+                // 原有報表格式在這裡有兩列實際存在的空白列，所以要真的寫出 Row，
+                // 只跳過 row index 不夠。
                 sheet.WriteFixedRow(rowIndex++, []);
                 sheet.WriteFixedRow(rowIndex++, []);
                 var glTitleRow = rowIndex++;
@@ -558,7 +558,7 @@ internal sealed partial class LegacyReportWriter
         differences.Complete();
         if (differences.RowCount == 0)
         {
-            // 保存的驗證結果說有差異科目，但目前的資料查不到任何一列，表示來源資料在驗證之後變了，不是範本損壞。
+            // 保存的驗證結果說有差異科目，但目前的資料查不到任何一列，表示來源資料在驗證之後變了，問題不在範本。
             // 錯誤碼和 MissingRawGlSource 一樣用 StaleResult；如果丟 InvalidDataException，
             // 填範本的外層會把它回報成無法填入內附的範本。
             throw new JetActionException(
@@ -638,7 +638,7 @@ internal sealed partial class LegacyReportWriter
             }
 
             // 舊版 JET 鎖 B17:D 到「17 加差異科目數」那一列，比最後一筆多一列；這一列補上鎖定的空白格。
-            // 最後一筆剛好寫在列數上限時沒有下一列，就不補。
+            // 若最後一筆剛好寫在列數上限，就沒有下一列需要補上。
             if (rowIndex <= _continuationRowLimit)
             {
                 sheet.WriteFixedRow(
@@ -1125,7 +1125,7 @@ internal sealed partial class LegacyReportWriter
         CancellationToken cancellationToken,
         Action<WorkingPaperProgress>? progress)
     {
-        // 照舊版，V_Report 6 列出所有不平傳票的完整原始 GL 分錄，不是每張傳票彙總成一列。
+        // 照舊版，V_Report 6 逐筆列出所有不平傳票的完整原始 GL 分錄，不把每張傳票彙總成一列。
         // 分頁查詢的每一頁都要重新彙總全部傳票的借貸；這裡用一個查詢讀完全部 entry_id，哪些傳票不平只算一次，
         // 讀出的分錄與順序和逐頁讀完相同。
         var entryIds = new BufferedEntryIds(ct =>

@@ -10,7 +10,7 @@ using static JET.Tests.Application.ResultInvalidationTestSupport;
 
 namespace JET.Tests.Application;
 
-/// <summary>結果失效：GL、TB、假日、科目配對與授權清單改寫後，驗證與預篩選結果的去留。</summary>
+/// <summary>結果失效：GL、TB、假日、科目配對與授權編製人員清單改寫後，驗證與預篩選結果的去留。</summary>
 public sealed class ResultInvalidationUpstreamRewriteTests
 {
     [Fact]
@@ -21,11 +21,11 @@ public sealed class ResultInvalidationUpstreamRewriteTests
         await host.DispatchAsync("validate.run");
         await host.DispatchAsync("prescreen.run");
 
-        // 前置:結果確實已保存（否則「失效」測試會假性通過）。
+        // 前置檢查：確認結果已儲存，避免「失效」測試假性通過。
         Assert.NotEqual(JsonValueKind.Null, LatestResultKind(await LoadAsync(host, context.ProjectId), "validate"));
         Assert.NotEqual(JsonValueKind.Null, LatestResultKind(await LoadAsync(host, context.ProjectId), "prescreen"));
 
-        // 上游改寫:重匯入 GL（replace 清理交易,機制 a）。
+        // 上游改寫：重新匯入 GL，走 replace 的清理交易。
         var glFile = await DemoProjectPipeline.DispatchDemoFixtureAsync("demo.exportGlFile");
         await host.DispatchAsync("import.gl.fromFile", JsonSerializer.Serialize(new
         {
@@ -47,7 +47,7 @@ public sealed class ResultInvalidationUpstreamRewriteTests
         Assert.NotEqual(JsonValueKind.Null, LatestResultKind(await LoadAsync(host, context.ProjectId), "validate"));
         Assert.NotEqual(JsonValueKind.Null, LatestResultKind(await LoadAsync(host, context.ProjectId), "prescreen"));
 
-        // 上游改寫:重新提交 GL 配對（重投影交易,機制 b）。
+        // 上游改寫：重新提交 GL 配對，走重新投影的交易。
         await host.DispatchAsync("mapping.commit.gl", JsonSerializer.Serialize(new
         {
             mapping = JsonSerializer.Deserialize<Dictionary<string, string>>(
@@ -91,7 +91,7 @@ public sealed class ResultInvalidationUpstreamRewriteTests
         Assert.NotEqual(JsonValueKind.Null, LatestResultKind(await LoadAsync(host, context.ProjectId), "validate"));
         Assert.NotEqual(JsonValueKind.Null, LatestResultKind(await LoadAsync(host, context.ProjectId), "prescreen"));
 
-        // 上游改寫:重匯入假日曆（行事曆 replace 交易,機制 c;餵週末/假日預篩選）。
+        // 上游改寫：重新匯入假日曆，走行事曆的 replace 交易。假日曆供週末與假日預篩選使用。
         var holidays = context.Demo.GetProperty("holidays").EnumerateArray().Select(h => h.GetString()).ToList();
         await host.DispatchAsync("import.holiday", JsonSerializer.Serialize(new { dates = holidays }));
 
@@ -109,7 +109,7 @@ public sealed class ResultInvalidationUpstreamRewriteTests
         Assert.NotEqual(JsonValueKind.Null, LatestResultKind(await LoadAsync(host, context.ProjectId), "validate"));
         Assert.NotEqual(JsonValueKind.Null, LatestResultKind(await LoadAsync(host, context.ProjectId), "prescreen"));
 
-        // 上游改寫:行事曆檔案匯入(行事曆 replace 交易,機制 c)。
+        // 上游改寫：從檔案匯入行事曆，同樣走行事曆的 replace 交易。
         var path = TestWorkbookBuilder.WriteWorkbook(ws =>
         {
             ws.Cell(1, 2).Value = "Holiday Table";
@@ -143,7 +143,7 @@ public sealed class ResultInvalidationUpstreamRewriteTests
         Assert.NotEqual(JsonValueKind.Null, LatestResultKind(await LoadAsync(host, context.ProjectId), "validate"));
         Assert.NotEqual(JsonValueKind.Null, LatestResultKind(await LoadAsync(host, context.ProjectId), "prescreen"));
 
-        // 上游改寫:匯入科目配對（replace 清理交易,機制 a;餵未預期借貸組合規則）。
+        // 上游改寫：匯入科目配對，和重新匯入 GL 一樣走 replace 的清理交易。科目配對供未預期借貸組合規則使用。
         var file = await DemoProjectPipeline.DispatchDemoFixtureAsync(
             "demo.exportAccountMappingFile");
         await host.DispatchAsync("import.accountMapping.fromFile", JsonSerializer.Serialize(new

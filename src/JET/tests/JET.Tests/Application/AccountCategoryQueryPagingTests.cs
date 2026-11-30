@@ -63,7 +63,7 @@ public sealed class AccountCategoryQueryPagingTests
         Assert.Empty(Codes(await QueryAsync(host, "builtin.cash", "樹外")));
         Assert.Equal(new[] { "A210" }, Codes(await QueryAsync(host, "builtin.cash", "a21")));
 
-        // 省略分類時保留原完整科目清單，未配對的科目也不被隱藏。
+        // 沒有指定分類時回傳完整的科目清單，還沒配對分類的科目也會列出。
         Assert.Equal(new[] { "A100", "A200", "A210", "B300", "C400", "U500" }, Codes(await QueryAsync(host, null)));
         await host.DispatchAsync("project.releaseLock");
         await host.DispatchAsync("project.load", JsonSerializer.Serialize(new { projectId }));
@@ -84,7 +84,7 @@ public sealed class AccountCategoryQueryPagingTests
         var selection = await QueryAsync(host, "builtin.cash", pageSize: 100);
         Assert.Equal(Enumerable.Range(1, 100).Select(number => $"C{number:D3}"), Codes(selection));
         Assert.False(string.IsNullOrEmpty(selection.GetProperty("nextCursor").GetString()));
-        // 每頁最多 200 筆；逐頁核對全部 501 筆。
+        // 要求的頁大小超過 200 時每頁仍最多回 200 筆，這裡逐頁核對全部 501 筆。
         var remaining = await QueryAsync(host, "builtin.cash", pageSize: 500,
             cursor: selection.GetProperty("nextCursor").GetString());
         Assert.Equal(Enumerable.Range(101, 200).Select(number => $"C{number:D3}"), Codes(remaining));

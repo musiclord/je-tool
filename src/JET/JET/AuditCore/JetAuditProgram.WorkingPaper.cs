@@ -3,10 +3,10 @@ using JET.Domain;
 namespace JET.AuditCore;
 
 /// <summary>
-/// Application 交來規劃工作底稿的輸入。引用的驗證結果與情境版本是否仍然有效，必須先由 ReportExportSupport 檢查；
-/// 這份輸入不另做第二套失效判斷。
-/// <see cref="ScenarioRevision"/> 是 null 表示案件還沒有儲存任何篩選情境；
-/// <see cref="CompletenessNaReason"/> 有值表示這次驗證無法執行 GL 與 TB 逐科目比對。
+/// Application 交來規劃工作底稿的輸入。引用的驗證結果與情境版本是否仍然有效，要先由 ReportExportSupport 檢查，
+/// 這裡不會再判斷一次。
+/// <see cref="ScenarioRevision"/> 是 null，表示案件還沒有儲存任何篩選情境。
+/// <see cref="CompletenessNaReason"/> 有值，表示這次驗證無法執行 GL 與 TB 的逐科目比對。
 /// </summary>
 internal sealed record WorkingPaperRequest(
     string ProjectId,
@@ -23,8 +23,8 @@ internal sealed record WorkingPaperRequest(
     string? CompletenessNaReason = null);
 
 /// <summary>
-/// 工作底稿逐列標記的範圍。DirectHitRows 保留篩選結果實際命中的列；
-/// HitVoucherRows 只用於舊版明確以整張傳票呈現的情境。
+/// 工作底稿逐列標記的範圍。DirectHitRows 只標篩選結果實際命中的列。
+/// HitVoucherRows 只用在舊版明確以整張傳票呈現的情境。
 /// </summary>
 internal enum WorkingPaperScenarioTagScope
 {
@@ -32,7 +32,7 @@ internal enum WorkingPaperScenarioTagScope
     HitVoucherRows
 }
 
-/// <summary>Application 已驗證且選入底稿的情境 metadata；取自案件已存的情境，個數與順序跟著已存情境。</summary>
+/// <summary>Application 已驗證並選入底稿的情境 metadata。它取自案件已存的情境，個數與順序也和已存情境相同。</summary>
 internal sealed record WorkingPaperScenarioSelection(
     int Position,
     string Name,
@@ -42,8 +42,8 @@ internal sealed record WorkingPaperScenarioSelection(
 
 /// <summary>
 /// 規劃工作底稿時 Infrastructure 查回的結果：完整性差異與不平傳票各自有沒有資料、每個情境的命中數，
-/// 以及 TB 與 GL 配對後的欄位定義。母體的資料列、分頁讀到的列與 OpenXML 版面都不進 AuditCore。
-/// 字典裡沒有的情境，命中數當成 0。
+/// 以及 TB 與 GL 配對後的欄位定義。GL 的資料列、分頁讀到的列與 OpenXML 版面都不會進入 AuditCore。
+/// 字典裡沒有的情境，命中數視為 0。
 /// </summary>
 internal sealed record WorkingPaperPlanningFacts(
     bool HasCompletenessDifferences,
@@ -69,7 +69,7 @@ internal sealed record WorkingPaperScenarioPlan(
 
 /// <summary>
 /// 一張工作表的計畫：要不要產生、要不要附例外表、用哪些情境，以及表上的說明文字。
-/// 工作表的名稱與順序取自 Domain 的 <see cref="WorkingPaperSheetCatalog"/>；
+/// 工作表的名稱與順序取自 Domain 的 <see cref="WorkingPaperSheetCatalog"/>。
 /// 欄標、儲存格位置、版面、樣式、串流寫出與續頁工作表仍由寫出程式負責。
 /// </summary>
 internal sealed record WorkingPaperSheetPlan(
@@ -118,7 +118,7 @@ internal static class WorkingPaperResultTexts
 
     internal const string VoucherBalanceExceptionTableTitle = "出現借貸不平之個別傳票說明：";
 
-    // 沒有 TB 也照常產出底稿，第一步寫無法比對的說明，科目清單留空、不產生 Step1-3。
+    // 沒有 TB 時照常產出底稿：Step 1 寫無法比對的說明，科目清單留空，也不產生 Step1-3。
     internal const string CompletenessNotApplicableConclusion =
         "基於上述程序，查核團隊對於JE測試母體之完整性，尚需另行說明以取得足夠的查核證據。";
 
@@ -149,8 +149,8 @@ internal enum WorkingPaperHighRiskVoucherDetailValueSource
 }
 
 /// <summary>
-/// step4-1 實際輸出的一欄。<c>Header</c> 與欄位順序由 GL 配對後的欄位定義決定；
-/// <c>RawFieldName</c> 只在值取自來源檔原始列時使用，用它從原始列取值。
+/// step4-1 實際輸出的一欄。<c>Header</c> 與欄位順序由 GL 配對後的欄位定義決定。
+/// <c>RawFieldName</c> 只在值取自來源檔原始列時使用，程式用它從原始列取值。
 /// </summary>
 internal sealed record WorkingPaperHighRiskVoucherDetailColumn(
     string Header,
@@ -161,8 +161,8 @@ internal sealed record WorkingPaperHighRiskVoucherDetailColumn(
     string? RdeFieldId = null);
 
 /// <summary>
-/// 工作底稿的計畫，只留在記憶體裡。Plan 先記下輸入；
-/// Finalize 才依 Infrastructure 查回的結果，照固定順序定出每張工作表的計畫。
+/// 工作底稿的計畫，只留在記憶體裡。Plan 先記下輸入，
+/// Finalize 再依 Infrastructure 查回的結果，照固定順序定出每張工作表的計畫。
 /// </summary>
 internal sealed record WorkingPaperPlan(
     WorkingPaperRequest Request,
@@ -177,8 +177,8 @@ internal sealed record WorkingPaperPlan(
     bool IsFinalized);
 
 /// <summary>
-/// 規劃工作底稿時查詢用的介面，由 Infrastructure 實作。實作只讀筆數這類大小有上限的結果；
-/// 寫出程式分頁讀的資料列、交易、檔案與 OpenXML 都不在這個介面。
+/// 規劃工作底稿時查詢用的介面，由 Infrastructure 實作。實作只讀筆數這類大小有上限的結果。
+/// 寫出程式分頁讀取的資料列、交易、檔案與 OpenXML 都不經過這個介面。
 /// </summary>
 internal interface IWorkingPaperPlanningFactsPort
 {
@@ -219,7 +219,7 @@ public static partial class JetAuditProgram
     private static readonly IReadOnlyList<WorkingPaperHighRiskVoucherDetailColumn> NoHighRiskVoucherDetailColumns =
         Array.AsReadOnly(Array.Empty<WorkingPaperHighRiskVoucherDetailColumn>());
 
-    // 舊版 step4-1 的固定欄序：十二個標準欄，第十三是過帳碼_JE；其餘 JET 欄位照欄位序號。
+    // 舊版 step4-1 的固定欄序：前十二個是標準欄，第十三個是過帳碼_JE，其餘 JET 欄位照欄位序號排在後面。
     private static readonly IReadOnlyList<string> HighRiskVoucherDetailPriorityFields =
         Array.AsReadOnly(new[]
         {
@@ -260,7 +260,7 @@ public static partial class JetAuditProgram
         "或未入帳直接對財務報表之調整(Other adjustments)，\n則可將此類調整記錄於此處，或說明無此類情形。\n";
 
     /// <summary>
-    /// 記下 Application 已確認仍然有效的驗證結果與情境版本；這一步不重新檢查報告檔是否過期，也不讀資料列。
+    /// 記下 Application 已確認仍然有效的驗證結果與情境版本。這一步不會重新檢查報告檔是否過期，也不讀資料列。
     /// </summary>
     internal static WorkingPaperPlan Plan(WorkingPaperRequest request)
     {
@@ -296,9 +296,9 @@ public static partial class JetAuditProgram
     /// <summary>
     /// 情境只有一組、這組只有一條預篩選條件，而且規則定義標明單獨使用時列整張命中傳票，就以整張命中傳票呈現。
     /// 目前只有「未預期借貸組合」照舊版這樣呈現，標示寫在
-    /// <see cref="PrescreenRuleDefinition.ListsWholeHitVouchersWhenAlone"/>。這個判斷同時供
-    /// 條件篩選報告摘要的列數口徑與工作底稿的逐列標記使用；篩選結果本身仍只
-    /// 記錄直接命中的收入貸方列。複合情境維持同列條件，避免擴張其他規則的結果。
+    /// <see cref="PrescreenRuleDefinition.ListsWholeHitVouchersWhenAlone"/>。條件篩選報告摘要的列數算法
+    /// 和工作底稿的逐列標記都用這個判斷，篩選結果本身仍只記錄直接命中的收入貸方列。
+    /// 複合情境仍照同列條件判斷，以免擴大其他規則的結果。
     /// </summary>
     internal static bool UsesLegacyWholeVoucherRows(
         FilterScenarioSpec scenario)
@@ -330,7 +330,7 @@ public static partial class JetAuditProgram
 
     /// <summary>
     /// 決定每張工作表要不要產生、用哪些情境。沒有完整性差異時不產生 step1-3。
-    /// step1-1 一定產生，但只有存在不平傳票時才附例外表。step4 用所選的全部情境；
+    /// step1-1 一定產生，但只有存在不平傳票時才附例外表。step4 用所選的全部情境，
     /// step4-1 只用命中分錄數大於 0 的情境。
     /// </summary>
     internal static WorkingPaperPlan Finalize(
@@ -369,7 +369,7 @@ public static partial class JetAuditProgram
             .Where(scenario => scenario.RowHitCount > 0)
             .Select(scenario => scenario.Position)
             .ToArray();
-        // 逐科目比對無法執行時，只有 GL 的科目不算差異，Step1-3 不產生。
+        // 逐科目比對無法執行時，只出現在 GL 的科目不算差異，也不產生 Step1-3。
         var accountComparisonNaReason = request.CompletenessNaReason;
         var hasCompletenessDifferences = accountComparisonNaReason is null && facts.HasCompletenessDifferences;
         var naText = string.Equals(
@@ -419,7 +419,7 @@ public static partial class JetAuditProgram
                     "基於上述程序，查核團隊對出現差異之科目均已取得足夠的查核證據，已確認其原因尚屬合理或進行調節使其無差異，" +
                     "因此可確認JE測試母體之完整性。",
                 naText: naText),
-            // step2 的說明、測試程序與欄標都是範本的原字，底稿計畫不帶這張表的文字。
+            // step2 的說明、測試程序與欄標都照範本原文，底稿計畫不帶這張表的文字。
             Sheet(WorkingPaperSheetCatalog.InfSampling),
             Sheet(
                 WorkingPaperSheetCatalog.HighRiskSummary,
@@ -481,9 +481,9 @@ public static partial class JetAuditProgram
         Array.AsReadOnly(values);
 
     /// <summary>
-    /// step4-1 的欄位依欄位資訊的來歷挑出 JET 欄位，不看欄名結尾。
-    /// 標準欄依舊版的固定順序排在前面，其餘 JET 欄位照欄位序號；
-    /// 攸關資料元素只列所選情境用到的，表頭照舊版加 _JE。
+    /// step4-1 依欄位資訊記錄的來歷挑出 JET 欄位，而不是看欄名的結尾。
+    /// 標準欄依舊版的固定順序排在前面，其餘 JET 欄位照欄位序號排在後面。
+    /// 攸關資料元素只列所選情境用到的，表頭照舊版加上 _JE。
     /// </summary>
     private static IReadOnlyList<WorkingPaperHighRiskVoucherDetailColumn> ProjectHighRiskVoucherDetailColumns(
         IReadOnlyList<FieldInfo> definitions,
@@ -580,9 +580,9 @@ public static partial class JetAuditProgram
     private const int WorkingPaperStylesMaximumDecimalPlaces = 4;
 
     /// <summary>
-    /// 欄值來源依對應的 JET 欄位決定。系統產生的欄讀整理後的值，所以同總帳日期的傳票核准日寫總帳日期的值；
-    /// 配對後改名的欄讀原始資料列，只有勾了往下填補的欄位讀填補後的值；
-    /// 人工/自動寫「人工」「自動」，空白留白。
+    /// 每一欄的值從哪裡讀，依對應的 JET 欄位決定。系統產生的欄讀整理後的值，所以傳票核准日選「與總帳日期相同」時，
+    /// 寫的是總帳日期的值。配對後改名的欄讀原始資料列，只有勾選往下填補的欄位讀填補後的值。
+    /// 「人工/自動分錄」欄寫「人工」或「自動」，空白時留白。
     /// </summary>
     private static WorkingPaperHighRiskVoucherDetailColumn ToHighRiskVoucherDetailColumn(
         FieldInfo definition,
@@ -616,7 +616,8 @@ public static partial class JetAuditProgram
             JetFieldCatalog.GlAmount => WorkingPaperHighRiskVoucherDetailValueSource.SignedAmount,
             _ => WorkingPaperHighRiskVoucherDetailValueSource.RawField
         };
-        // 投影器一定會記來源欄名；沒有記來源欄名的改名欄位只會出現在直接組出來的欄位定義，例如測試，這時讀不到原始資料列，只能讀整理後的值。
+        // 投影器一定會記下來源欄名。沒有來源欄名的改名欄位，只會出現在直接組出來的欄位定義裡，例如測試。
+        // 這時讀不到原始資料列，只能讀整理後的值。
         var readsNormalized = definition.Origin == FieldInfoOrigin.Generated
             || string.IsNullOrEmpty(definition.Description)
             || field.MappingSlots.Any(slot => fillDownFields.Contains(slot.Key));

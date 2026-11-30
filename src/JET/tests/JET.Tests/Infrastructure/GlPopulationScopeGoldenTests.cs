@@ -10,26 +10,28 @@ using Xunit;
 namespace JET.Tests.Infrastructure;
 
 /// <summary>
-/// revision-level populationScope 的 golden fixture，由 SQLite 的子類別執行。
-/// Oracle 是依篩選條件的規則與投影後有效分錄母體手算的 21 列固定資料；
-/// 每條斷言都鎖定 voucher_number + line_item 身分，不只比較筆數。
+/// revision 層級篩選範圍（populationScope）的固定答案測試，由 SQLite 的子類別執行。
+/// 預期結果是依篩選條件的規則與投影後納入測試的分錄，從 21 列固定資料手算出來。
+/// 每條斷言除了筆數，也逐一核對 voucher_number 與 line_item。
 /// </summary>
 public abstract class GlPopulationScopeGoldenTests
 {
     protected const int MoneyScale = 10_000;
 
     /// <summary>
-    /// 固定 fixture（21 列，MoneyScale=10,000，查核期間 2025-01-01～2025-12-31）：
-    /// C01：Revenue 貸方有效、正常 Receivables 對方分別為期外與 status-excluded，否證 counterpart 子查詢繞過「只看納入測試的分錄」。
-    ///      未預期借貸組合另要求同傳票在 GL 中有金額大於 0 的分錄（照舊版 R3），
-    ///      C01 的正金額列都在母體外，所以它對未預期借貸組合不命中，由它鎖住正金額子查詢也只看納入測試的分錄。
-    /// F01/F02：同科目各一筆有效／期外，另有一筆 status-excluded；maxEntries=1 鎖 frequency 子查詢 scope。
-    /// N01：gl_date=NULL，固定不進查核期間母體。
-    /// ZP/ZN/ZSUB：1,000.99、-1,000.99、0.99；Z6/Z6N：1,000,000.1234／999,999.9999，
-    /// 鎖主單位整數尾零、固定六零邊界，並排除次單位與零值。
-    /// DIG/SHORT：-12,345.67 與 45.67，鎖 trailingDigits 先截主單位且 k 位數不足不匹配。
-    /// T1：有效命中列＋期外／NULL／status-excluded 伴隨列；T2：有效伴隨列＋期外唯一命中列，
-    /// 鎖高風險條件彙總外層、hit 與 voucherTotal 同 scope。
+    /// 固定測試資料共 21 列，MoneyScale=10,000，查核期間 2025-01-01 到 2025-12-31。
+    /// 下面說的狀態排除，是 gl_date 在查核期間內、但 is_excluded 是 1 的列，模擬過帳狀態不符而沒有納入測試的分錄。
+    /// C01：Revenue 貸方納入測試，正常的 Receivables 對方一筆在期外、一筆狀態排除。
+    ///      如果 counterpart 子查詢繞過「只看納入測試的分錄」，這張傳票就會讓測試失敗。
+    ///      未預期借貸組合照舊版 R3 的寫法，另外要求同一張傳票在 GL 中有金額大於 0 的分錄。
+    ///      C01 的正金額列都沒有納入測試，所以它不命中未預期借貸組合，藉此確認正金額子查詢也只看納入測試的分錄。
+    /// F01 與 F02：同一科目各有一筆，F01 納入測試、F02 在期外，另有一筆狀態排除。用 maxEntries=1 確認頻率子查詢的範圍。
+    /// N01：gl_date 是 NULL，固定不會成為查核期間內納入測試的分錄。
+    /// ZP、ZN、ZSUB 是 1,000.99、-1,000.99、0.99，Z6 與 Z6N 是 1,000,000.1234 與 999,999.9999，
+    /// 用來確認主單位整數的尾零與固定六個 0 的邊界，次單位與零值不算。
+    /// DIG 與 SHORT 是 -12,345.67 與 45.67，確認 trailingDigits 先取主單位整數，位數不足 k 位時不匹配。
+    /// T1 有一列納入測試的命中列，另有期外、NULL 與狀態排除的伴隨列。T2 有一列納入測試的伴隨列，唯一的命中列在期外。
+    /// 這兩張傳票用來確認高風險條件彙總的外層、命中結果與 voucherTotal 都套用相同的範圍。
     /// </summary>
     protected const string FixtureSql =
         """
@@ -168,14 +170,14 @@ public abstract class GlPopulationScopeGoldenTests
             HasAuthorizedPreparers: false,
             NonWorkingDays: [0, 6])
         {
-            // 0 的個數照舊版由 GL 算出，請求要帶 0 的個數。這則測試直接建立請求，帶入 6 個；由 GL 算出個數另由 PrescreenRunHandlerTests 核對。
+            // 0 的個數照舊版由 GL 算出，請求要帶 0 的個數。這則測試直接建立請求並帶入 6 個，從 GL 算出個數的部分另由 PrescreenRunHandlerTests 核對。
             ZerosThreshold = 6
         });
 
         var result = await PrescreenFactsPort.ExecuteAsync(plan, CancellationToken.None);
 
         Assert.Equal(0, result.PrepPeriodApprovalCount);
-        // C01 的正金額列都不在 GL 中，照舊版 R3 不命中未預期借貸組合。
+        // C01 的正金額列都不在 GL 中，所以照舊版 R3 的寫法，它不命中未預期借貸組合。
         Assert.Equal(0, result.UnexpectedAccountPairCount);
         Assert.Equal(12, result.TotalEntryCount);
         Assert.Equal(12, result.TotalPreparerCount);
@@ -240,7 +242,7 @@ public abstract class GlPopulationScopeGoldenTests
             .ToList();
     }
 
-    // 唯一母體：auditPeriod 只消費 is_excluded；期外、NULL 與 status-excluded 均排除。
+    // 篩選範圍只有 auditPeriod 一種，它只看 is_excluded，所以期外、gl_date 是 NULL 與狀態排除的列都不在範圍內。
     [Theory]
     [InlineData(GlPopulationScope.AuditPeriod, new[]
     {
@@ -257,11 +259,11 @@ public abstract class GlPopulationScopeGoldenTests
         Assert.Equal(expectedIdentities, await HitIdentitiesAsync(matchEverything, scope));
     }
 
-    // C01 的正常對方只存在於期外或 status-excluded 列，收入無一般對方科目必須命中 Revenue 貸方。
-    // 未預期借貸組合照舊版 R3 還要求同傳票在 GL 中有金額大於 0 的分錄，取自同一個母體；
-    // C01 的正金額列都在母體外，所以不命中。
-    // 若正金額子查詢繞過「只看納入測試的分錄」，C01 會被期外的應收借方湊成命中，這一列因此仍有否證力。
-    // 正常對方與正金額兩個子查詢共用同一個母體述詞，正常對方的母體範圍由收入無一般對方科目這一列一起鎖住。
+    // C01 的正常對方只存在於期外或狀態排除的列，所以收入無一般對方科目必須命中 Revenue 貸方。
+    // 未預期借貸組合照舊版 R3 的寫法，還要求同一張傳票在 GL 中有金額大於 0 的分錄，判斷時用的是同一個篩選範圍。
+    // C01 的正金額列都沒有納入測試，所以不命中。
+    // 如果正金額子查詢繞過「只看納入測試的分錄」，C01 會被期外的應收借方湊成命中，所以預期沒有命中的未預期借貸組合案例仍能抓出這種錯誤。
+    // 正常對方與正金額兩個子查詢共用同一個篩選範圍述詞，正常對方子查詢的篩選範圍則由收入無一般對方科目那個案例確認。
     [Theory]
     [InlineData(FilterConditionType.Prescreen, GlPopulationScope.AuditPeriod, new string[0])]
     [InlineData(FilterConditionType.RevenueWithoutNormalCounterpart, GlPopulationScope.AuditPeriod, new[] { "C01|1" })]
@@ -284,7 +286,7 @@ public abstract class GlPopulationScopeGoldenTests
         var exactPair = Rule(FilterConditionType.AccountPair) with
         {
             PairMode = AccountPairModes.Exact,
-            // 用分類身分陣列表達這一組分類。
+            // 用分類 ID 的陣列表示這一組分類。
             DebitCategoryIds = [AccountCategoryBuiltIns.ReceivablesId],
             CreditCategoryIds = [AccountCategoryBuiltIns.RevenueId]
         };
@@ -292,7 +294,7 @@ public abstract class GlPopulationScopeGoldenTests
         Assert.Equal(expectedIdentities, await HitIdentitiesAsync(Scenario(exactPair), scope));
     }
 
-    // 同一分組鍵在 GL 中只有 1 列；期外與 status-excluded 不能拉高 frequency count。
+    // 同一個分組鍵在 GL 中只有 1 列，期外與狀態排除的列不能讓 frequency count 變多。
     // 條件用「科目與人員統計」的分錄筆數小於或等於 1。
     [Theory]
     [InlineData("createdBy", "CrossPreparer", GlPopulationScope.AuditPeriod, new[] { "C01|1" })]
@@ -315,7 +317,7 @@ public abstract class GlPopulationScopeGoldenTests
     [Fact]
     public async Task EndsWithZeroDigits_DecimalAndNegativeAmounts_UsesMajorUnitInteger()
     {
-        // 照舊版取主單位整數：±1,000.99 的主單位整數都是 1,000，所以命中 3 個尾零；0.99 與零值不命中。
+        // 照舊版取主單位整數。±1,000.99 的主單位整數都是 1,000，所以命中 3 個尾零，0.99 與零值不命中。
         // 條件寫成同一個子條件組裡的「整數尾數符合 000」與「大於或等於 1」。
         var rule = Parsed("""{"type":"group","conditions":[{"type":"fieldValue","field":"amount","operator":"endsWithDigits","values":["000"],"amountBasis":"absolute"},{"type":"fieldValue","field":"amount","operator":"greaterThanOrEqual","value":"1","amountBasis":"absolute"}]}""");
 
@@ -327,7 +329,7 @@ public abstract class GlPopulationScopeGoldenTests
     [Fact]
     public async Task PrescreenTrailingZeros_FractionalAmount_UsesSixZeroMajorUnitBoundary()
     {
-        // BVA：1,000,000.1234 的整數部分在六零邊界上，999,999.9999 是下鄰；只有前者命中。
+        // 邊界測試：1,000,000.1234 的整數部分剛好在六個 0 的邊界上，999,999.9999 剛好在邊界下方，只有前者命中。
         var rule = Rule(FilterConditionType.Prescreen) with
         {
             PrescreenKey = PrescreenRuleKeys.TrailingZeros
@@ -341,7 +343,7 @@ public abstract class GlPopulationScopeGoldenTests
     [Fact]
     public async Task TrailingDigits_DecimalAndNegativeAmount_UsesMajorUnitIntegerAndLengthGuard()
     {
-        // 照舊版取主單位整數的末 3 位：-12,345.67 → 345；45.67 因主單位只有兩位不匹配。
+        // 照舊版取主單位整數的末 3 位：-12,345.67 取 345，45.67 因主單位只有兩位而不匹配。
         // 條件用「金額」的「整數尾數符合」。
         var rule = Parsed("""{"type":"fieldValue","field":"amount","operator":"endsWithDigits","values":["345"],"amountBasis":"absolute"}""");
 

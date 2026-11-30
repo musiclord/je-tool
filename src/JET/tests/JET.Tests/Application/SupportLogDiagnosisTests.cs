@@ -44,7 +44,7 @@ public sealed class SupportLogDiagnosisTests
         Assert.Contains("rowCount=1", refs, StringComparison.Ordinal);
 
         // 每筆事件帶同一個程序代號與遞增序號；匯出檔開頭寫明格式版本與同一個程序代號。
-        // 案件紀錄自己寫的起點與程序資訊序號為 0，不是事件，不列入遞增檢查。
+        // 案件紀錄自己寫的起點與程序資訊序號是 0，它們不算事件，所以不列入遞增檢查。
         var instance = log.Metadata.GetProperty("fields").GetProperty("processInstance").GetString()!;
         Assert.Matches("^[0-9a-f]{12}$", instance);
         Assert.Equal(3, log.Metadata.GetProperty("fields").GetProperty("schemaVersion").GetInt32());
@@ -173,7 +173,7 @@ public sealed class SupportLogDiagnosisTests
     [Fact]
     public void PayloadShape_KeepsKnownCodesAndHidesCaseMappingUnknownValuesAndUserText()
     {
-        // changeMode 與 source 的值長得像代碼但不是該欄位認得的代碼；source 在 C# 端接受任意文字。
+        // changeMode 與 source 的值長得像代碼，但不是那個欄位認得的代碼。source 在 C# 端接受任意文字。
         using var document = JsonDocument.Parse("""
             {"projectId":"PRIVATE_CASE","mapping":{"drCr":"DrCr","voucherNumber":"PRIVATE_COLUMN"},"amountMode":"dual",
              "changeMode":"PRIVATE_CODE","PRIVATE KEY":1,
@@ -234,7 +234,7 @@ public sealed class SupportLogDiagnosisTests
         var text = SupportExceptionFormatter.Format(captured)!;
         Assert.StartsWith("JET.Domain.JetActionException HResult=0x80131500 code=bridge_error", text, StringComparison.Ordinal);
         Assert.Contains("System.IO.IOException HResult=0x80070020", text, StringComparison.Ordinal);
-        // 八層巢狀呼叫全部保留，不只留前幾層。
+        // 八層巢狀呼叫要全部保留下來，不能只留前幾層。
         Assert.Equal(8, text.Split('\n').Count(line => line.Contains("SupportLogDiagnosisTests.Nested +IL_", StringComparison.Ordinal)));
         Assert.DoesNotContain("PRIVATE", text, StringComparison.Ordinal);
     }

@@ -3,11 +3,11 @@ using JET.Domain;
 namespace JET.AuditCore;
 
 /// <summary>
-/// GL 各種規則的 SQL 條件都定義在這裡；隨資料庫不同的片段經 <see cref="ISqlDialect"/> 產生。
+/// GL 各種規則的 SQL 條件都定義在這裡。隨資料庫而不同的片段由 <see cref="ISqlDialect"/> 產生。
 /// 每個方法回傳一段 WHERE 條件，分錄表的別名固定是 g，條件用到的值依序加進參數清單。
 /// 建立 DbCommand 與綁定參數只由 Infrastructure 負責。
 /// prescreen.run 的計數和第五步的篩選條件用的是同一份片段。
-/// SQL 裡的識別字一律出自 GlFieldWhitelist 或這個檔案的常數；使用者輸入的值只會成為參數。
+/// SQL 裡的識別字一律出自 GlFieldWhitelist 或這個檔案的常數，使用者輸入的值只會成為參數。
 /// 「同一張傳票裡有沒有某種分錄」一律寫成不引用 g 的子查詢，先取出一次符合的傳票號碼，再用 IN 或 NOT IN 接回本列。
 /// 子查詢若引用 g，每一筆分錄都要重掃一次自己的傳票，工作量會隨單張傳票的分錄數平方成長。
 /// 子查詢排除傳票號碼是 NULL 的分錄，本列的傳票號碼也先確認不是 NULL，IN 與 NOT IN 的結果才只有真和假。
@@ -30,16 +30,16 @@ internal sealed partial class GlRulePredicates(
     }
 
     /// <summary>
-    /// 未預期借貸組合（unexpected_account_pair）照舊版 R3 寫：本列是收入貸方（amount_scaled &lt; 0），
-    /// 同一張傳票、同一個母體範圍裡，沒有應收款項、現金或預收款且金額大於 0 的分錄，
+    /// 未預期借貸組合（unexpected_account_pair）照舊版 R3 的寫法判斷：本列是收入貸方（amount_scaled &lt; 0），
+    /// 同一張傳票在納入測試的分錄裡沒有金額大於 0 的應收款項、現金或預收款分錄，
     /// 但至少有一筆金額大於 0 的分錄。
-    /// 整張傳票沒有正金額分錄時借貸一定不平，借貸不平測試會列出來，這條規則不挑。
-    /// 正常對方科目要大於 0，0 元的應收或現金不算有正常對方科目，和舊版相同。
-    /// 直接命中的只有收入貸方這一列；第四步與預篩選報告要列整張傳票時，由列出命中分錄的地方展開，這個判斷式只挑收入貸方。
-    /// 「收入無一般對方科目」是另一條常用篩選條件：對方科目不含現金，借方側採 amount_scaled >= 0，也不要求正金額分錄。
-    /// 現銷傳票與沒有正金額分錄的傳票只有它挑中；傳票的應收或預收借方只有 0 元、另有其他正金額分錄時，只有這條規則挑中。
-    /// 其他借貸組合條件（accountPair、specialAccountCategoryPair）照樣以 amount_scaled >= 0 判定借方側。
-    /// 需科目配對已匯入。
+    /// 整張傳票沒有正金額分錄時借貸一定不平，借貸不平測試已經會列出這種傳票，所以這條規則不挑它。
+    /// 和舊版相同，正常對方科目的金額要大於 0，0 元的應收或現金不算有正常對方科目。
+    /// 這個判斷式只挑收入貸方這一列。第四步與預篩選報告要列出整張傳票時，由列出命中分錄的地方展開。
+    /// 另一條常用篩選條件「收入無一般對方科目」的對方科目不含現金，借方側用 amount_scaled >= 0 判定，也不要求傳票有正金額分錄。
+    /// 所以現銷傳票與沒有正金額分錄的傳票只有它會挑中。傳票的應收或預收借方只有 0 元、另有其他正金額分錄時，則只有這條規則會挑中。
+    /// 其他借貸組合條件（accountPair、specialAccountCategoryPair）也同樣以 amount_scaled >= 0 判定借方側。
+    /// 使用前要先匯入科目配對。
     /// </summary>
     public string UnexpectedAccountPair(
         FilterSqlParameterPlanBuilder command,
@@ -77,8 +77,8 @@ internal sealed partial class GlRulePredicates(
     }
 
     /// <summary>
-    /// 收入的一般對方科目分類：應收款項、現金與預收款項，只有這一個定義。
-    /// 未預期借貸組合用它判斷同一張傳票有沒有一般的對方科目；科目配對也用它判斷案件有沒有設定對方科目。
+    /// 收入的一般對方科目分類是應收款項、現金與預收款項，只在這裡定義一次。
+    /// 未預期借貸組合用它判斷同一張傳票有沒有一般的對方科目，科目配對也用它判斷案件有沒有設定對方科目。
     /// </summary>
     internal static IReadOnlyList<string> RevenueCounterpartRoles { get; } =
     [
@@ -123,7 +123,7 @@ internal sealed partial class GlRulePredicates(
     /// 「沒有」在這個方法裡用 NOT 加在 DocHas 的片段前面判斷，呼叫端不必處理。
     /// 後兩種模式照舊版連另一側一起標記，和 <see cref="AccountPair"/> 的 debitAnchor、creditAnchor 模式相同。
     /// drAndCr 的 SQL 和 AccountPair 的 exact 模式相同。兩者在畫面上是不同的條件，模式名稱不同，這裡還多了「沒有」的模式，
-    /// 所以刻意各寫一份；共用的只有 <see cref="CategorySides"/> 產生的四個片段。
+    /// 所以刻意各寫一份，共用的只有 <see cref="CategorySides"/> 產生的四個片段。
     /// </summary>
     public string SpecialAccountCategoryPair(
         FilterSqlParameterPlanBuilder command,
@@ -149,9 +149,9 @@ internal sealed partial class GlRulePredicates(
 
     /// <summary>
     /// 借方類別 A 與貸方類別 B 的四個 SQL 片段，AccountPair 與 SpecialAccountCategoryPair 共用。
-    /// RowIs 開頭的兩個片段判斷本列 g 是不是在那一側、而且科目屬於所選的任一分類；
+    /// RowIs 開頭的兩個片段判斷本列 g 是不是在那一側，而且科目屬於所選的任一分類。
     /// DocHas 開頭的兩個片段判斷同一張傳票裡有沒有這樣的分錄。「沒有」的模式是在 DocHas 的片段前面加 NOT。
-    /// 傳票號碼是 NULL 的分錄不屬於任何傳票：DocHas 的片段是假，前面加 NOT 就是真。
+    /// 傳票號碼是 NULL 的分錄不屬於任何傳票，所以 DocHas 的片段是假，前面加 NOT 就變成真。
     /// 每個片段每呼叫一次，就把那一側的全部分類加進參數，所以呼叫的順序就是參數的順序。
     /// 分類清單已由 Domain 去掉重複並排序，同一組分類不管原本怎麼排，產生的 SQL 都逐字相同。
     /// 兩側都只判斷「是否屬於清單裡的任一分類」（`IN`），不把兩側的分類兩兩配對，
@@ -214,11 +214,11 @@ internal sealed partial class GlRulePredicates(
     }
 
     /// <summary>
-    /// 依條件指定的選取方式比對：分類本身（node）、下層（subtree）或審計角色（role）。
-    /// 沒有指定選取方式時和 role 相同，比對審計角色 semantic_role，角色相同的自訂分類都會命中。
-    /// 分類的 ID 一律用參數綁定；改分類的顯示名稱不影響命中。
+    /// 依條件指定的選取方式比對，可以比對分類本身（node）、下層（subtree）或分類用途（role）。
+    /// 沒有指定選取方式時和 role 相同，比對分類用途 semantic_role，用途相同的自訂分類都會命中。
+    /// 分類的 ID 一律用參數綁定，改分類的顯示名稱不影響命中。
     /// 分類清單是空的就直接丟出例外。「沒有」的模式在 DocHas 的片段前面加 NOT，遇到空清單會變成全部命中，
-    /// 所以一定要在組 SQL 之前擋下：驗證器先擋一次，這裡是最後一道。
+    /// 所以一定要在組 SQL 之前攔下。驗證器會先檢查一次，這裡是最後一道檢查。
     /// </summary>
     private static string CategorySelectionRoles(
         FilterSqlParameterPlanBuilder command,
@@ -248,7 +248,7 @@ internal sealed partial class GlRulePredicates(
         Func<string> DocHasDebitSide,
         Func<string> DocHasCreditSide);
 
-    // 驗證器已先檢查過同樣的條件；走到這裡是驗證器與執行時檢查不一致的程式錯誤。畫面只顯示非預期錯誤那一句，
+    // 驗證器已先檢查過同樣的條件，走到這裡表示驗證器與執行時的檢查不一致，是程式錯誤。畫面只顯示非預期錯誤那一句，
     // 檢查代號記進支援日誌。check 只能是程式寫死的代號。
     private static JetActionException Invalid(string check) => FilterCompileCheck.Create(check);
 
@@ -274,7 +274,7 @@ internal sealed partial class GlRulePredicates(
     public string BlankDescription() => BlankText("g.description");
 
     /// <summary>非授權編製人員（non_authorized_preparer）：created_by 非空白且不在授權清單。
-    /// 人員識別值的比對去頭尾空白、不分大小寫，和人員清單、編製等於核准同一規則。
+    /// 比對人員識別值時去掉頭尾空白、不分大小寫，人員清單和「編製與核准同一人」也用同一套規則。
     /// 條件開頭先用 EXISTS 確認授權清單有資料。清單是空的時候，NOT IN 空清單會變成全部命中，
     /// 所以清單是空的就讓整個條件不成立、沒有命中，和 prescreen.run 回報 na 的結果一致。
     /// 即使驗證器或 handler 的前置檢查被跳過，這個條件也不會誤命中。</summary>
@@ -290,7 +290,7 @@ internal sealed partial class GlRulePredicates(
         return $"g.dr_cr = {p}";
     }
 
-    /// <summary>filter manualAuto 條件；is_manual 為 NULL（來源未提供旗標）的列永不匹配。</summary>
+    /// <summary>filter manualAuto 條件。來源沒有提供人工旗標時 is_manual 是 NULL，這些列永遠不會符合。</summary>
     public string ManualAuto(FilterSqlParameterPlanBuilder command, bool isManual)
     {
         var p = NextParam(command, isManual ? 1 : 0);
@@ -328,9 +328,9 @@ internal sealed partial class GlRulePredicates(
     /// <summary>
     /// 收入無一般對方科目（revenue_without_normal_counterpart）：本列是收入類的貸方（amount_scaled &lt; 0），
     /// 而且同一張傳票裡，沒有任何借方（amount_scaled >= 0）分錄的科目屬於應收款項或預收款。現金不算一般對方科目。
-    /// 和未預期借貸組合(<see cref="UnexpectedAccountPair"/>)不同：對方科目不含現金、0 元的借方也算對方科目，
-    /// 也不要求傳票裡有正金額分錄。現銷傳票與沒有正金額分錄的傳票只有這條挑中；應收或預收借方只有 0 元、另有其他正金額分錄時，只有未預期借貸組合挑中。
-    /// 需科目配對已匯入。
+    /// 這條和未預期借貸組合（<see cref="UnexpectedAccountPair"/>）不同的地方是對方科目不含現金，0 元的借方也算對方科目，
+    /// 也不要求傳票裡有正金額分錄。所以現銷傳票與沒有正金額分錄的傳票只有這條會挑中。應收或預收借方只有 0 元、另有其他正金額分錄時，則只有未預期借貸組合會挑中。
+    /// 使用前要先匯入科目配對。
     /// </summary>
     public string RevenueWithoutNormalCounterpart(
         FilterSqlParameterPlanBuilder command,
@@ -359,8 +359,8 @@ internal sealed partial class GlRulePredicates(
     }
 
     /// <summary>
-    /// 收入之人工分錄(manual_revenue_entry):科目分類 = Revenue 且 is_manual = 1
-    /// (來源未提供人工旗標的列為 NULL,永不匹配,同 manualAuto)。需科目配對已匯入。
+    /// 收入之人工分錄（manual_revenue_entry）：科目分類是 Revenue，而且 is_manual = 1。
+    /// 來源沒有提供人工旗標時 is_manual 是 NULL，和 manualAuto 一樣永遠不會符合。使用前要先匯入科目配對。
     /// </summary>
     public string ManualRevenueEntry(FilterSqlParameterPlanBuilder command, string schemaPrefix = "")
     {
@@ -374,8 +374,8 @@ internal sealed partial class GlRulePredicates(
     }
 
     /// <summary>
-    /// 科目配對一律用 category_id 連到分類表；寫入科目配對的兩條路徑都一定會寫 category_id。
-    /// 連到分類表之後，規則比對的是 semantic_role 或 category_id，不比對顯示名稱。
+    /// 科目配對一律用 category_id 連到分類表，寫入科目配對的兩條路徑都一定會寫 category_id。
+    /// 連到分類表之後，規則只比對 semantic_role 或 category_id，顯示名稱不參與比對。
     /// </summary>
     private static string CategoryJoin(
         string schemaPrefix,
@@ -386,15 +386,14 @@ internal sealed partial class GlRulePredicates(
 
     /// <summary>
     /// 特定金額尾數（trailing_digits）：把金額主單位整數（捨去小數）的末 k 位和使用者指定的 k 位樣態逐字比對，
-    /// 任一組樣態相等就命中；小數位、顯示補零、scale 與格式化結果都不納入比對。
+    /// 任一組樣態相等就命中。小數位、顯示補零、scale 與格式化結果都不納入比對。
     ///
-    /// 以整數運算表達:
-    ///   整數化金額 intAmount = ABS(amount_scaled) / scale   ——整數除法,捨去小數;
-    ///   尾數比對   intAmount % 10^k = 樣態之數值             ——末 k 位相等。
-    /// 字尾長度:數字要「以 k 位樣態結尾」須本身至少有 k 位,位數少於 k 的整數不算相符。
-    /// 故 k≥2 時加 intAmount ≥ 10^(k-1);k=1 時每個整數(含 0)都 ≥1 位、不設下界。
-    /// 照舊版,整數 0 命中樣態 "0"。
-    /// 樣態已由 validator 保證為純數字。
+    /// 用整數運算表達：
+    ///   整數化金額 intAmount = ABS(amount_scaled) / scale，用整數除法捨去小數。
+    ///   尾數比對 intAmount % 10^k = 樣態的數值，也就是末 k 位相等。
+    /// 數字要以 k 位樣態結尾，本身至少要有 k 位，位數少於 k 的整數不算相符。
+    /// 因此 k 大於或等於 2 時要加上 intAmount >= 10^(k-1) 的條件。k 等於 1 時，包含 0 在內的每個整數都至少有 1 位，所以不設下界。
+    /// 照舊版的做法，整數 0 會命中樣態 "0"。樣態已由 validator 確認是純數字。
     /// </summary>
     public string TrailingDigits(
         FilterSqlParameterPlanBuilder command,
@@ -418,17 +417,17 @@ internal sealed partial class GlRulePredicates(
 
                 var modulus = NextParam(command, tenK);
                 var tail = NextParam(command, long.Parse(trimmed, System.Globalization.CultureInfo.InvariantCulture));
-                // 整數化金額：捨去小數的主單位整數。
+                // 整數化金額是捨去小數後的主單位整數。
                 var intAmount = dialect.IntegerQuotient($"ABS({amountColumn})", scale);
                 var tailMatch = $"{intAmount} % {modulus} = {tail}";
 
                 if (digitCount == 1)
                 {
-                    // k=1：整數末位比對,無長度下界(每個整數含 0 都 ≥1 位)。
+                    // k = 1 時只比對整數末位。包含 0 在內的每個整數都至少有 1 位，所以不設長度下界。
                     return $"({tailMatch})";
                 }
 
-                // k≥2：整數須至少 k 位(≥ 10^(k-1)),否則字串短於樣態、長度不符即不相等。
+                // k >= 2 時整數至少要有 k 位，也就是 >= 10^(k-1)，位數比樣態短的整數不算相符。
                 var minKDigits = NextParam(command, tenK / 10);
                 return $"({intAmount} >= {minKDigits} AND {tailMatch})";
             })
@@ -438,9 +437,9 @@ internal sealed partial class GlRulePredicates(
     }
 
     /// <summary>
-    /// 整數部分包含任一串數字：對應舊版「特定數字篩選」的「包含」。和舊版不同的是，JET 先取絕對值，輸入也只當成數字比對，不當成正規表示式；
-    /// 和整數尾數相同地忽略正負號及小數：整數化金額 ABS(amount_scaled) / scale 轉成文字，包含任一串數字即命中。
-    /// 樣態已由 validator 保證為純數字；文字轉換用 VARCHAR(40)（BIGINT 最多 19 位）。
+    /// 整數部分包含任一串數字，對應舊版「特定數字篩選」的「包含」。和舊版不同的是，JET 先取絕對值，輸入也只當成數字比對，不當成正規表示式。
+    /// 和整數尾數一樣忽略正負號與小數，把整數化金額 ABS(amount_scaled) / scale 轉成文字，包含任一串數字就命中。
+    /// 樣態已由 validator 確認是純數字。文字轉換用 VARCHAR(40)，BIGINT 最多只有 19 位。
     /// </summary>
     public string IntegerPartContains(
         FilterSqlParameterPlanBuilder command,
@@ -459,9 +458,9 @@ internal sealed partial class GlRulePredicates(
     }
 
     /// <summary>
-    /// 金額尾數連續 N 個 0：預篩選「分錄金額中有連續 0 的尾數」與第五步金額的「尾數連續多個 0」共用。
-    /// 就是 N 個 0 的尾數樣態，另加整數部分不是 0。N 至少 2 時尾數樣態本身要求整數至少 N 位，這個下界不改變結果；
-    /// N 為 1 時尾數樣態會讓整數部分為 0 的金額命中，由下界排除。
+    /// 金額尾數連續 N 個 0，由預篩選「分錄金額中有連續 0 的尾數」與第五步金額的「尾數連續多個 0」共用。
+    /// 條件是 N 個 0 的尾數樣態，再加上整數部分不是 0。N 至少 2 時，尾數樣態本身已經要求整數至少 N 位，這個下界不改變結果。
+    /// N 為 1 時，尾數樣態會讓整數部分為 0 的金額命中，要靠這個下界排除。
     /// </summary>
     public string ZeroRun(
         FilterSqlParameterPlanBuilder command,
@@ -474,8 +473,8 @@ internal sealed partial class GlRulePredicates(
     }
 
     /// <summary>
-    /// 編製與核准同一人(preparer_equals_approver):created_by 與 approved_by 皆非空白
-    /// 且(忽略大小寫與前後空白)相等。createdBy/approvedBy 未配對時對應欄為 NULL,零命中。
+    /// 編製與核准同一人（preparer_equals_approver）：created_by 與 approved_by 都不是空白，
+    /// 而且去掉頭尾空白、不分大小寫比對後相等。createdBy 或 approvedBy 沒有配對時，對應欄位是 NULL，所以不會有任何命中。
     /// </summary>
     public string PreparerEqualsApprover() =>
         $"({SqlBlankText.IsNotBlank(dialect, "g.created_by")} " +
@@ -484,7 +483,7 @@ internal sealed partial class GlRulePredicates(
 
     /// <summary>
     /// 文字欄位包含任一關鍵字：逐字比對、不分大小寫、關鍵字去頭尾空白，NULL 視為空字串。摘要特定描述與第五步「包含任一文字」
-    /// 都用這一個方法；沒有可用的關鍵字時不命中。
+    /// 都用這一個方法。沒有可用的關鍵字時不會命中。
     /// </summary>
     public string ContainsAnyKeyword(
         FilterSqlParameterPlanBuilder command,
@@ -500,7 +499,7 @@ internal sealed partial class GlRulePredicates(
         return clauses.Count == 0 ? "1 = 0" : $"({string.Join(" OR ", clauses)})";
     }
 
-    /// <summary>參數名以現有計畫項目數量遞增，避免跨片段衝突。</summary>
+    /// <summary>參數名依參數清單裡現有的項目數量遞增，避免不同片段的參數名稱衝突。</summary>
     private static string NextParam(FilterSqlParameterPlanBuilder command, object value) =>
         command.AddValue(value);
 }

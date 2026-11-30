@@ -30,8 +30,8 @@ internal sealed record ReportPageSetup(
     uint? FitToHeight = null);
 
 /// <summary>
-/// 報表工作表的顯示與列印設定，只包含範本裡看得到的項目。沒有指定的屬性不寫進檔案，
-/// 不替範本沒有的設定自行決定一個值。
+/// 報表工作表的顯示與列印設定，只包含範本裡看得到的項目。沒有指定的屬性就不寫進檔案，
+/// 範本沒有的設定也不會自行決定一個值。
 /// </summary>
 internal sealed record ReportSheetOptions(
     bool? ShowGridLines = null,
@@ -239,7 +239,7 @@ internal sealed class ReportSheetWriter : IDisposable
     }
 
     /// <summary>
-    /// 只放掉資源，不補寫結尾，也不丟出例外。沒有先關閉就釋放，表示匯出已經失敗或取消，這張工作表的內容不要了。
+    /// 只釋放資源，不會補寫結尾，也不會丟出例外。沒有先關閉就釋放，表示匯出已經失敗或取消，這張工作表的內容用不到了。
     /// </summary>
     public void Dispose()
     {
@@ -312,7 +312,7 @@ internal sealed class ReportSheetWriter : IDisposable
         }
     }
 
-    /// <summary>寫到一半的輸出之後不再補結束標記。取消不是寫入失敗，不記工作表位置。</summary>
+    /// <summary>記下輸出停在半途，之後不再補寫結束標記。取消不算寫入失敗，所以不記下工作表位置。</summary>
     private bool Fault(Exception error, IEnumerable<Cell> cells)
     {
         _faulted = true;
@@ -402,7 +402,7 @@ internal sealed class ReportSheetWriter : IDisposable
     private void WriteSheetView(ReportSheetOptions? options)
     {
         // Excel 在高 DPI 環境開啟沒有 sheetViews 的新工作表時，可能把列高折半。
-        // 所以一定寫出一個指向活頁簿第一個檢視的 sheetView；沒有指定的顯示設定仍然不寫。
+        // 所以一定寫出一個指向活頁簿第一個檢視的 sheetView，但沒有指定的顯示設定仍然不寫。
         options ??= new ReportSheetOptions();
 
         if (options.FreezeRows >= ExcelWorksheetConstraints.MaxRows

@@ -6,15 +6,15 @@ namespace JET.Tests.Application;
 /// <summary>
 /// <see cref="CurrentPrincipal"/> 的小單元測試。
 /// 帳號短名是最後一個反斜線之後的片段，分成有網域前綴、多段與沒有反斜線三種情況，預期值依這個定義手算。
-/// 建案者名稱的取法：使用者全名去掉前後空白後可用就用它；沒有查詢、查詢失敗、等超過等待上限、
+/// 建案者名稱的取法是：使用者全名去掉前後空白後可用就用它。沒有查詢、查詢失敗、等超過等待上限、
 /// 全名空白、含控制字元或超過 256 字時，用帳號短名。查詢在等待上限內完成時，要等到結果再決定。
 /// </summary>
 public sealed class CurrentPrincipalTests
 {
     [Theory]
-    [InlineData("CONTOSO\\alice", "alice")] // 網域\帳號 → 取最後一段
-    [InlineData("A\\B\\carol", "carol")]     // 多段（罕見）→ 仍取最後一個反斜線之後
-    [InlineData("bob", "bob")]                // 無反斜線 → 短名等於 Name
+    [InlineData("CONTOSO\\alice", "alice")] // 網域\帳號的形式，取最後一段
+    [InlineData("A\\B\\carol", "carol")]     // 多段的形式很少見，仍取最後一個反斜線之後的片段
+    [InlineData("bob", "bob")]                // 沒有反斜線時，短名就等於 Name
     public void ShortName_SplitsOnLastBackslash(string name, string expectedShortName)
     {
         Assert.Equal(expectedShortName, new CurrentPrincipal(name).ShortName);
@@ -23,7 +23,7 @@ public sealed class CurrentPrincipalTests
     [Fact]
     public void Name_IsPreservedVerbatim_AsAclAndDirectoryKey()
     {
-        // 短名只是顯示衍生；Name 仍是合格化的 Windows 帳號（ACL／使用者目錄的鍵），不得被短名取代。
+        // 短名只用來顯示。Name 要原樣保留完整的 Windows 帳號，案件鎖記錄持有人時用的就是它，所以不能換成短名。
         Assert.Equal("CONTOSO\\alice", new CurrentPrincipal("CONTOSO\\alice").Name);
     }
 

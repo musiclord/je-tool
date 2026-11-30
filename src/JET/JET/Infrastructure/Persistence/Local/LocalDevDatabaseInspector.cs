@@ -7,7 +7,7 @@ namespace JET.Infrastructure;
 
 /// <summary>
 /// 開發用的 SQLite 檢視工具，給 dev.db.* action 使用。它用自己的唯讀連線直接讀磁碟上的資料庫檔：
-/// 不建表、不寫入，看到的一定是已經寫進檔案的資料。資料庫檔不存在時回 file_not_found，不建檔。
+/// 不建表、不寫入，看到的一定是已經寫進檔案的資料。資料庫檔不存在時會回傳 file_not_found，不會自動建立新檔。
 /// 「列出資料表」與「資料庫版本」兩句查詢取自 <see cref="ISqlDialect.ListTablesSql"/> 與
 /// <see cref="ISqlDialect.EngineVersionSql"/>。
 /// 呼叫端指定的資料表名稱要先出現在列出的資料表清單裡才會組進 SQL；組的時候加雙引號，名稱裡的雙引號寫成兩個。

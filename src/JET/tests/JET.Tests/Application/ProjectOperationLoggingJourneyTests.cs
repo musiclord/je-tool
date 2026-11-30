@@ -5,8 +5,8 @@ using Xunit;
 namespace JET.Tests.Application;
 
 /// <summary>
-/// production composition 的最小 audit journey：初次匯入／初次 mapping 不留痕；重匯入、recommit、
-/// 正式報表發布／汰換與明示清理各由唯一寫入點 append 一筆。
+/// 用正式組裝走一次最小的操作紀錄流程。初次匯入與初次配對不留紀錄。
+/// 重新匯入、重新提交配對與正式報表發布，各由唯一的寫入點附加一筆，覆蓋舊報告的汰換也記在發布那一筆。
 /// </summary>
 public sealed class ProjectOperationLoggingJourneyTests
 {

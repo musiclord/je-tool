@@ -7,13 +7,13 @@ using Xunit;
 namespace JET.Tests.Application;
 
 /// <summary>
-/// 回應契約鎖:手寫語意斷言。
-/// 目的:把各 action 的回應形狀變成可執行的測試。欄位被改名、拿掉、改型別或悄悄新增時,
-/// 這裡會失敗,由維護者確認變動是否預期,前端與 C# 之間的介面不會在沒有察覺時改變。
+/// 這組回應契約測試用手寫的語意斷言，把各 action 的回應形狀寫成可執行的測試。
+/// 欄位被改名、拿掉、改型別或多出新欄位時，測試會失敗，由維護者確認這個變動是否預期，
+/// 前端與 C# 之間的介面就不會在沒人察覺時改變。
 ///
-/// 鎖的是「欄位集合＋型別＋巢狀結構」,不鎖屬性順序、不鎖具體數值。
-/// 巢狀的 run 形狀(validationResult、prescreenResult 內)由各自 action 的契約鎖負責,project.load 只鎖外層信封。
-/// 陣列元素形狀「有資料才檢查」;明細陣列(unbalancedVouchers、blankRows)另以固定 seed 保證有資料、確實鎖到。
+/// 測試檢查欄位集合、型別與巢狀結構，不檢查屬性順序與實際數值。
+/// validationResult 與 prescreenResult 內部的巢狀執行結果由各自 action 的契約測試檢查，project.load 只檢查外層結構。
+/// 陣列元素的形狀只在陣列有資料時檢查，所以明細陣列（unbalancedVouchers、blankRows）另外用固定的 seed 確保有資料，元素形狀一定檢查得到。
 /// </summary>
 public sealed class ActionContractTests(DemoProjectFixture fixture) : IClassFixture<DemoProjectFixture>
 {
@@ -97,7 +97,7 @@ public sealed class ActionContractTests(DemoProjectFixture fixture) : IClassFixt
             Assert.Contains(e.GetProperty("notInTb").ValueKind, new[] { JsonValueKind.True, JsonValueKind.False });
         });
 
-        // 存入筆數與合計核對的 eligibleSource 與 gl 都維持固定子物件；沒有這組數字時全部欄位（含 match）為 null。
+        // 存入筆數與合計核對的 eligibleSource 與 gl 一律是固定的子物件，沒有這組數字時，所有欄位（含 match）都是 null。
         var storedTotals = JsonShape.Obj(completeness, "storedTotals");
         JsonShape.HasExactKeys(
             storedTotals,
@@ -135,7 +135,7 @@ public sealed class ActionContractTests(DemoProjectFixture fixture) : IClassFixt
         JsonShape.Arr(voucherBalance, "unbalancedVouchers"); // 元素形狀見 ValidateRun_DetailArrays
 
         var inf = JsonShape.Obj(data, "infSamplingTest");
-        // 抽樣設定讀回。
+        // 回應會帶回抽樣設定。
         JsonShape.HasExactKeys(inf, "status", "sampleSize", "requestedSampleSize", "seed");
         JsonShape.Str(inf, "status");
         JsonShape.Number(inf, "sampleSize");
@@ -172,7 +172,7 @@ public sealed class ActionContractTests(DemoProjectFixture fixture) : IClassFixt
         JsonShape.Str(resultRef, "logicVersion");
     }
 
-    /// <summary>明細陣列以固定 seed 保證非空,確實鎖住元素形狀(借貸不平與空值)。</summary>
+    /// <summary>明細陣列以固定 seed 確保有資料，確實檢查借貸不平與空值明細的元素形狀。</summary>
     [Fact]
     public async Task ValidateRun_DetailArrays_ElementShapeIsLocked()
     {
@@ -201,7 +201,7 @@ public sealed class ActionContractTests(DemoProjectFixture fixture) : IClassFixt
         Assert.True(blankRows.GetArrayLength() >= 1, "seed 應產生空值列");
         JsonShape.Element(blankRows, e =>
         {
-            // 空值明細每一列帶傳票核准日，第四步「核准日不在期間」的明細才顯示得出來；
+            // 空值明細的每一列都帶傳票核准日，第四步「核准日不在期間」的明細才顯示得出來。
             JsonShape.HasExactKeys(e, "voucherNumber", "accountNumber", "glDate", "approvalDate", "description", "issues");
             JsonShape.Str(e, "voucherNumber", nullable: true);
             JsonShape.Str(e, "accountNumber", nullable: true);
@@ -266,8 +266,8 @@ public sealed class ActionContractTests(DemoProjectFixture fixture) : IClassFixt
         });
 
         var rareAccounts = JsonShape.Obj(data, "rareAccounts");
-        // 回應不帶完整母體的較少使用科目數，只有全科目數與命中分錄列數。
-        // 鎖定完整欄位集合。
+        // 回應不帶以整份 GL 計算的較少使用科目數，只帶全科目數與命中分錄列數。
+        // 這裡檢查完整的欄位集合。
         JsonShape.HasExactKeys(rareAccounts, "status", "distinctAccountCount", "accounts");
         JsonShape.Str(rareAccounts, "status");
         JsonShape.Number(rareAccounts, "distinctAccountCount");
@@ -294,8 +294,8 @@ public sealed class ActionContractTests(DemoProjectFixture fixture) : IClassFixt
             JsonShape.Number(rule, "approvalCount", nullable: true);
         }
 
-        // 預篩選規則全期命中分布：每一條逐筆規則在整個查核期間的命中分錄數、命中傳票數與符合比例。
-        // N/A 由 naReason 與 nullable 數值表達，不另增會與既有 status='na' 混淆的欄位。
+        // rulePeriod 是預篩選規則的全期命中分布，列出每一條逐筆規則在整個查核期間的命中分錄數、命中傳票數與符合比例。
+        // 規則無法執行時用 naReason 與可為 null 的數值表示，不另外加欄位，以免和既有的 status='na' 混淆。
         var rulePeriod = JsonShape.Obj(data, "rulePeriod");
         JsonShape.HasExactKeys(rulePeriod, RulePeriodWireKeys.Block);
         JsonShape.Number(rulePeriod, "population");
@@ -309,8 +309,8 @@ public sealed class ActionContractTests(DemoProjectFixture fixture) : IClassFixt
             JsonShape.Number(rule, "ratePct", nullable: true);
         });
 
-        // 集中度分析：不適用時 preparers、rareAccounts、distinctAccountCount 為 null，
-        // 因此三者在型別上都可為空；示範案件有配對編製人員，所以這裡測的是非空分支。
+        // 集中度分析不適用時，preparers、rareAccounts、distinctAccountCount 都是 null，所以三者的型別都允許 null。
+        // 示範案件有配對編製人員，這裡測的是有值的情形。
         var concentration = JsonShape.Obj(data, "concentration");
         JsonShape.HasExactKeys(
             concentration, "status", "naReason", "preparers", "rareAccounts", "distinctAccountCount");
@@ -379,7 +379,7 @@ public sealed class ActionContractTests(DemoProjectFixture fixture) : IClassFixt
     [Fact]
     public async Task FilterPreview_ResponseShape_IsLocked()
     {
-        // 廣域條件(|金額| ≥ 0)保證命中,使 previewRows 非空、可鎖元素形狀。
+        // 廣域條件（|金額| ≥ 0）一定有命中，previewRows 不會是空的，才檢查得到元素形狀。
         var payload = JsonSerializer.Serialize(new
         {
             scenario = new
@@ -484,8 +484,8 @@ public sealed class ActionContractTests(DemoProjectFixture fixture) : IClassFixt
         var data = await fixture.Host.DispatchAsync(
             "query.dataPreview", JsonSerializer.Serialize(new { dataset = "gl" }));
 
-        // 資料預覽依配對列欄位，欄名和欄位配對畫面相同：回應另帶 columnDetails，
-        // 和 columns 同順序寫出每欄的名稱與型別。
+        // 資料預覽依欄位配對列出欄位，欄名和欄位配對畫面相同。回應另帶 columnDetails，
+        // 依 columns 的順序寫出每欄的名稱與型別。
         JsonShape.HasExactKeys(data, "dataset", "columns", "columnDetails", "rows", "totalCount", "stats");
         JsonShape.Str(data, "dataset");
         JsonShape.Number(data, "totalCount");
@@ -502,8 +502,8 @@ public sealed class ActionContractTests(DemoProjectFixture fixture) : IClassFixt
             data.GetProperty("columnDetails").EnumerateArray().Select(detail => detail.GetProperty("key").GetString()));
         JsonShape.Element(JsonShape.Arr(data, "rows"), r => Assert.Equal(JsonValueKind.Array, r.ValueKind));
 
-        // gl（GL）一律帶 stats(非 null)。
-        // 資料預覽的金額固定顯示四位小數：統計列的金額用字串照存下的值傳，畫面補四位時不經過浮點數。
+        // gl（GL）一律帶 stats（不為 null）。
+        // 資料預覽的金額固定顯示四位小數，所以統計列的金額照存下的值用字串傳送，畫面補足四位小數時不經過浮點數。
         var stats = JsonShape.Obj(data, "stats");
         JsonShape.HasExactKeys(stats, "amountAbsMin", "amountAbsMax", "glDateMin", "glDateMax", "voucherCount");
         JsonShape.Str(stats, "amountAbsMin");
@@ -519,8 +519,8 @@ public sealed class ActionContractTests(DemoProjectFixture fixture) : IClassFixt
         var data = await fixture.Host.DispatchAsync(
             "query.dataPreview", JsonSerializer.Serialize(new { dataset = "glExcluded", limit = 1 }));
 
-        // 資料預覽依配對列欄位：示範案件配對了傳票核准日、傳票建立人員與
-        // 人工或自動分錄，沒有配對過帳狀態，所以列核心八欄、這三欄與未納入原因，共十二欄；回應另帶 columnDetails。
+        // 資料預覽依欄位配對列出欄位。示範案件配對了傳票核准日、傳票建立人員與人工或自動分錄，
+        // 沒有配對過帳狀態，所以列出核心八欄、這三欄與未納入原因，共十二欄，回應另帶 columnDetails。
         JsonShape.HasExactKeys(data, "dataset", "columns", "columnDetails", "rows", "totalCount", "stats");
         Assert.Equal(
             [
@@ -554,10 +554,10 @@ public sealed class ActionContractTests(DemoProjectFixture fixture) : IClassFixt
     {
         using var host = new HandlerTestHost();
         var context = await DemoProjectPipeline.SetupAsync(host);
-        // 先跑一次 validate/prescreen,讓 validationResult、prescreenResult 都有值(物件而非 null)。
+        // 先執行一次 validate 與 prescreen，讓 validationResult 與 prescreenResult 都是物件而非 null。
         var validation = await host.DispatchAsync("validate.run");
         await host.DispatchAsync("prescreen.run");
-        // 至少建立一筆正式報告，讓 project.load 的元素形狀（含 fileState）確實被鎖住。
+        // 先產生至少一筆正式報告，project.load 的報告元素形狀（含 fileState）才檢查得到。
         // 科目配對範本是工作檔，不會出現在 reports。
         await host.DispatchAsync(
             "export.validationReports",
@@ -692,7 +692,7 @@ public sealed class ActionContractTests(DemoProjectFixture fixture) : IClassFixt
         Assert.Equal(0, scenarioCheck.GetProperty("recalculatedCount").GetInt32());
         Assert.Equal(0, JsonShape.Arr(scenarioCheck, "problems").GetArrayLength());
 
-        // validationResult、prescreenResult 各為 null 或物件(巢狀 run 形狀由各自契約鎖負責)。
+        // validationResult 與 prescreenResult 各自是 null 或物件，內部的執行結果形狀由各自 action 的契約測試檢查。
         JsonShape.Obj(data, "validationResult", nullable: true);
         JsonShape.Obj(data, "prescreenResult", nullable: true);
     }
@@ -700,8 +700,8 @@ public sealed class ActionContractTests(DemoProjectFixture fixture) : IClassFixt
     [Fact]
     public async Task ProjectListLocal_ResponseShape_IsLocked()
     {
-        // 用獨立 host + 單一 sqlite 案，鎖 project.listLocal 的信封與本地條目形狀：
-        // 頂層只有 projects，條目九鍵。
+        // 用獨立的 host 建立單一 SQLite 案件，檢查 project.listLocal 的外層結構與本機案件條目的形狀。
+        // 頂層只有 projects，每個條目有九個鍵。
         using var host = new HandlerTestHost();
         await host.DispatchAsync("project.create", """
             { "projectCode": "CONTRACT-1", "clientName": "E", "operatorId": "op",
@@ -723,7 +723,7 @@ public sealed class ActionContractTests(DemoProjectFixture fixture) : IClassFixt
     [Fact]
     public async Task SystemWhoAmI_ResponseShape_IsLocked()
     {
-        // 身分徽章契約：恰兩鍵，principal 與 shortName 都是字串。
+        // 身分徽章的回應恰好有兩個鍵，principal 與 shortName 都是字串。
         using var host = new HandlerTestHost();
 
         var data = await host.DispatchAsync("system.whoAmI");
@@ -738,7 +738,7 @@ public sealed class ActionContractTests(DemoProjectFixture fixture) : IClassFixt
     {
         var data = await fixture.Host.DispatchAsync("query.completenessDiffPage",
             JsonSerializer.Serialize(new { pageSize = 200 }));
-        // 每頁須回完整查詢總數以計算頁數。
+        // 每一頁都要回傳完整的查詢總數，畫面才算得出頁數。
         JsonShape.HasExactKeys(data, "rows", "nextCursor", "totalCount");
         JsonShape.Number(data, "totalCount");
         JsonShape.Element(JsonShape.Arr(data, "rows"), e =>
@@ -750,7 +750,7 @@ public sealed class ActionContractTests(DemoProjectFixture fixture) : IClassFixt
     {
         var data = await fixture.Host.DispatchAsync("query.voucherBalancePage",
             JsonSerializer.Serialize(new { pageSize = 200 }));
-        // 每頁須回完整查詢總數以計算頁數。
+        // 每一頁都要回傳完整的查詢總數，畫面才算得出頁數。
         JsonShape.HasExactKeys(data, "rows", "nextCursor", "totalCount");
         JsonShape.Number(data, "totalCount");
         JsonShape.Element(JsonShape.Arr(data, "rows"), e =>
@@ -762,10 +762,10 @@ public sealed class ActionContractTests(DemoProjectFixture fixture) : IClassFixt
     {
         var data = await fixture.Host.DispatchAsync("query.blankRecordsPage",
             JsonSerializer.Serialize(new { category = "blankDescription", pageSize = 200 }));
-        // 每頁須回完整查詢總數以計算頁數。
+        // 每一頁都要回傳完整的查詢總數，畫面才算得出頁數。
         JsonShape.HasExactKeys(data, "rows", "nextCursor", "totalCount");
         JsonShape.Number(data, "totalCount");
-        // 每列帶傳票核准日；
+        // 每一列都帶傳票核准日。
         JsonShape.Element(JsonShape.Arr(data, "rows"), e =>
             // 「核准日不在期間」裡讀不成日期的核准日另帶來源原文 approvalDateRawValue，其他類別是 null。
             JsonShape.HasExactKeys(e, "voucherNumber", "accountNumber", "glDate", "approvalDate", "approvalDateRawValue", "description"));
@@ -774,7 +774,7 @@ public sealed class ActionContractTests(DemoProjectFixture fixture) : IClassFixt
     [Fact]
     public async Task QueryFilterHitsPage_ResponseShape_IsLocked()
     {
-        // 先 commit 一個 demo 母體確有命中的情境(nonAuthorizedPreparer),保證 rows 非空、元素鍵集合確實鎖到。
+        // 先提交一個示範 GL 確有命中的情境（nonAuthorizedPreparer），確保 rows 非空且能檢查元素鍵集合。
         await fixture.Host.DispatchAsync("filter.commit", JsonSerializer.Serialize(new
         {
             scenarios = new[] { new {
@@ -786,7 +786,7 @@ public sealed class ActionContractTests(DemoProjectFixture fixture) : IClassFixt
 
         var data = await fixture.Host.DispatchAsync("query.filterHitsPage",
             JsonSerializer.Serialize(new { scenarioPosition = 1, pageSize = 200 }));
-        // 每頁須回完整查詢總數以計算頁數。
+        // 每一頁都要回傳完整的查詢總數，畫面才算得出頁數。
         JsonShape.HasExactKeys(data, "columns", "rows", "nextCursor", "totalCount");
         JsonShape.Number(data, "totalCount");
         var columns = JsonShape.Arr(data, "columns");
@@ -795,7 +795,7 @@ public sealed class ActionContractTests(DemoProjectFixture fixture) : IClassFixt
             columns.EnumerateArray().Select(column => column.GetProperty("key").GetString()!).ToArray());
         JsonShape.Element(columns, column =>
         {
-            // 固定欄帶 sortable。
+            // 固定欄位都帶 sortable。
             JsonShape.HasExactKeys(column, "key", "label", "valueType", "isCustom", "sortable");
             JsonShape.Str(column, "key");
             JsonShape.Str(column, "label");
@@ -812,7 +812,7 @@ public sealed class ActionContractTests(DemoProjectFixture fixture) : IClassFixt
     [Fact]
     public async Task QueryHighRiskSummaryScenarios_ResponseShape_IsLocked()
     {
-        // 先 commit 一個 demo 母體確有命中的情境(nonAuthorizedPreparer),保證 scenarios 非空、元素鍵集合確實鎖到。
+        // 先提交一個示範 GL 確有命中的情境（nonAuthorizedPreparer），確保 scenarios 非空且能檢查元素鍵集合。
         await fixture.Host.DispatchAsync("filter.commit", JsonSerializer.Serialize(new
         {
             scenarios = new[] { new {
@@ -844,7 +844,7 @@ public sealed class ActionContractTests(DemoProjectFixture fixture) : IClassFixt
     [Fact]
     public async Task QueryHighRiskSummaryVoucherPage_ResponseShape_IsLocked()
     {
-        // 先 commit 一個 demo 母體確有命中的情境(nonAuthorizedPreparer),保證 rows 非空、元素鍵集合確實鎖到。
+        // 先提交一個示範 GL 確有命中的情境（nonAuthorizedPreparer），確保 rows 非空且能檢查元素鍵集合。
         await fixture.Host.DispatchAsync("filter.commit", JsonSerializer.Serialize(new
         {
             scenarios = new[] { new {
@@ -856,7 +856,7 @@ public sealed class ActionContractTests(DemoProjectFixture fixture) : IClassFixt
 
         var data = await fixture.Host.DispatchAsync("query.highRiskSummaryVoucherPage",
             JsonSerializer.Serialize(new { pageSize = 200 }));
-        // 每頁須回完整查詢總數以計算頁數。
+        // 每一頁都要回傳完整的查詢總數，畫面才算得出頁數。
         JsonShape.HasExactKeys(data, "rows", "nextCursor", "totalCount");
         JsonShape.Number(data, "totalCount");
         var rows = JsonShape.Arr(data, "rows");
@@ -874,12 +874,12 @@ public sealed class ActionContractTests(DemoProjectFixture fixture) : IClassFixt
     [Fact]
     public async Task QueryInfSamplePage_ResponseShape_IsLocked()
     {
-        // 先跑 validate.run 落地 INF 樣本,保證 rows 非空、元素鍵集合確實鎖到。
+        // 先執行 validate.run 寫入 INF 樣本，確保 rows 非空且能檢查元素鍵集合。
         await fixture.Host.DispatchAsync("validate.run");
 
         var data = await fixture.Host.DispatchAsync("query.infSamplePage",
             JsonSerializer.Serialize(new { pageSize = 200 }));
-        // 每頁須回完整查詢總數以計算頁數。
+        // 每一頁都要回傳完整的查詢總數，畫面才算得出頁數。
         JsonShape.HasExactKeys(data, "columns", "rows", "nextCursor", "totalCount");
         JsonShape.Number(data, "totalCount");
         var columns = JsonShape.Arr(data, "columns");
@@ -889,7 +889,7 @@ public sealed class ActionContractTests(DemoProjectFixture fixture) : IClassFixt
             columns.EnumerateArray().Select(column => column.GetProperty("key").GetString()!).ToArray());
         JsonShape.Element(columns, column =>
         {
-            // 固定欄帶 sortable。
+            // 固定欄位都帶 sortable。
             JsonShape.HasExactKeys(column, "key", "label", "valueType", "isCustom", "sortable");
             JsonShape.Str(column, "key");
             JsonShape.Str(column, "label");
@@ -906,7 +906,7 @@ public sealed class ActionContractTests(DemoProjectFixture fixture) : IClassFixt
     [Fact]
     public async Task ExportWorkingPaperStream_ResponseShape_IsLocked()
     {
-        // export 會寫實體檔且 materialize filter_hit,故用獨立 host(不污染共用 fixture)。
+        // 匯出會寫出實體檔案，也會把命中結果寫入 filter_hit，所以用獨立的 host，以免影響共用的 fixture。
         using var host = new HandlerTestHost();
         await DemoProjectPipeline.SetupAsync(host);
         var validation = await host.DispatchAsync("validate.run");
@@ -934,10 +934,10 @@ public sealed class ActionContractTests(DemoProjectFixture fixture) : IClassFixt
                 scenarioPositions = new[] { 1 }
             }));
 
-            // 回應分開所選底稿成功、全案結果狀態及清單刷新提醒。
-            // 此處選全部情境且清單可讀，filterResultsCurrent 與 reportWarning 有固定答案。
-            // 產生報告寫不進操作紀錄時回報成功並提醒，回應帶 warnings；這裡寫得進操作紀錄，
-            // 所以是空陣列。
+            // 回應分開列出所選底稿是否成功、全案結果狀態與清單更新提醒。
+            // 這裡選了全部情境，清單也讀得到，所以 filterResultsCurrent 與 reportWarning 有固定答案。
+            // 產生報告時如果寫不進操作紀錄，仍會回報成功，並在 warnings 帶出提醒。
+            // 這裡寫得進操作紀錄，所以 warnings 是空陣列。
             JsonShape.HasExactKeys(data, "ok", "publishedReport", "sheetStats", "reports", "filterResultsCurrent", "reportWarning", "warnings");
             Assert.True(data.GetProperty("filterResultsCurrent").GetBoolean());
             Assert.Equal(JsonValueKind.Null, data.GetProperty("reportWarning").ValueKind);
@@ -986,7 +986,7 @@ public sealed class ActionContractTests(DemoProjectFixture fixture) : IClassFixt
     [Fact]
     public async Task ExportAccountMappingTemplate_ResponseShape_IsLocked()
     {
-        // 範本是工作檔：回傳完整路徑讓前端顯示，不回報告物件、不進報告清單。
+        // 範本是工作檔，所以回應只帶完整路徑讓前端顯示，不帶報告物件，也不會列進報告清單。
         using var host = new HandlerTestHost();
         await DemoProjectPipeline.SetupAsync(host);
         var validation = await host.DispatchAsync("validate.run");
@@ -1054,8 +1054,8 @@ public sealed class ActionContractTests(DemoProjectFixture fixture) : IClassFixt
     [Fact]
     public async Task QueryHighRiskSummaryRowPage_ResponseShape_IsLocked()
     {
-        // 先 commit 一個 demo 母體確有命中的情境(nonAuthorizedPreparer),保證命中傳票存在、
-        // 其所有行被列出、元素鍵集合(含 matchedPositions)確實鎖到。
+        // 先提交一個示範 GL 確有命中的情境（nonAuthorizedPreparer），確保命中傳票存在、
+        // 整張傳票的所有分錄都有列出，並確實檢查元素鍵集合（含 matchedPositions）。
         await fixture.Host.DispatchAsync("filter.commit", JsonSerializer.Serialize(new
         {
             scenarios = new[] { new {
@@ -1067,7 +1067,7 @@ public sealed class ActionContractTests(DemoProjectFixture fixture) : IClassFixt
 
         var data = await fixture.Host.DispatchAsync("query.highRiskSummaryRowPage",
             JsonSerializer.Serialize(new { pageSize = 200 }));
-        // 每頁須回完整查詢總數以計算頁數。
+        // 每一頁都要回傳完整的查詢總數，畫面才算得出頁數。
         JsonShape.HasExactKeys(data, "rows", "nextCursor", "totalCount");
         JsonShape.Number(data, "totalCount");
         var rows = JsonShape.Arr(data, "rows");
@@ -1085,12 +1085,12 @@ public sealed class ActionContractTests(DemoProjectFixture fixture) : IClassFixt
 }
 
 /// <summary>
-/// JSON 形狀斷言小工具:鎖「鍵集合(順序無關)＋型別」,不鎖順序或數值。
-/// 一致的寫法套用到每個 action,不為單一 action 另寫特例。
+/// 檢查 JSON 形狀的斷言小工具，只比對鍵集合與型別，不管鍵的順序與實際數值。
+/// 每個 action 都用同樣的寫法，不替單一 action 另寫特例。
 /// </summary>
 internal static class JsonShape
 {
-    /// <summary>斷言 obj 是物件,且鍵集合「恰等於」expectedKeys——同時抓到漏欄位與悄悄多出的欄位。</summary>
+    /// <summary>斷言 obj 是物件且鍵集合恰等於 expectedKeys，能同時抓出遺漏與多出的欄位。</summary>
     public static void HasExactKeys(JsonElement obj, params string[] expectedKeys)
     {
         Assert.Equal(JsonValueKind.Object, obj.ValueKind);
@@ -1103,7 +1103,7 @@ internal static class JsonShape
 
     public static void Str(JsonElement obj, string key, bool nullable = false) => Kind(obj, key, JsonValueKind.String, nullable);
 
-    /// <summary>斷言鍵為物件(可空)並回傳之,供進一步檢查;null 時直接回傳該 null 元素。</summary>
+    /// <summary>斷言鍵的值是物件並回傳，方便繼續檢查。允許 null 且值是 null 時，直接回傳這個 null 元素。</summary>
     public static JsonElement Obj(JsonElement obj, string key, bool nullable = false)
     {
         var v = obj.GetProperty(key);
@@ -1112,7 +1112,7 @@ internal static class JsonShape
         return v;
     }
 
-    /// <summary>斷言鍵為陣列並回傳之。</summary>
+    /// <summary>斷言鍵的值是陣列並回傳。</summary>
     public static JsonElement Arr(JsonElement obj, string key)
     {
         var v = obj.GetProperty(key);
@@ -1120,7 +1120,7 @@ internal static class JsonShape
         return v;
     }
 
-    /// <summary>有資料才檢查第一個元素的形狀(空陣列不阻擋,但形狀鎖在有資料時生效)。</summary>
+    /// <summary>陣列有資料時才檢查第一個元素的形狀，空陣列直接通過。</summary>
     public static void Element(JsonElement array, Action<JsonElement> assertElement)
     {
         if (array.GetArrayLength() > 0) { assertElement(array[0]); }

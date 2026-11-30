@@ -96,7 +96,7 @@ public sealed class ProjectDeleteHandler : IApplicationActionHandler
         };
         await using var heldDeletionLease = deletionLease;
 
-        // 拿到刪案鎖之後，才取得報告 store 的鎖；這把鎖放在案件資料夾外面。刪案時只用它擋住其他正在讀寫報告檔的程式，
+        // 拿到刪案鎖之後，才取得報告 store 的鎖，這把鎖放在案件資料夾外面。刪案時只用它擋住其他正在讀寫報告檔的程式，
         // 不先讀取或復原報告的 journal，因為 journal 馬上會跟著案件資料夾一起刪掉。這把鎖一直持有到資料庫與案件資料夾都處理完。
         SupportOperationStage.Enter("report_lease");
         await using var reportDeletionLease = await reportStore.AcquireProjectDeletionLeaseAsync(
@@ -117,8 +117,8 @@ public sealed class ProjectDeleteHandler : IApplicationActionHandler
             SupportOperationStage.Enter("folder_delete");
             try
             {
-                // 支援紀錄保留到刪除案件，跟著案件資料夾刪除。先停止寫入這個案件，
-                // 紀錄檔不會在刪除時被占用；之後這個案件的事件只留在記憶體。
+                // 支援紀錄保留到刪除案件時，跟著案件資料夾一起刪除。先停止寫入這個案件的紀錄檔，
+                // 刪除時它才不會被占用；之後這個案件的事件只留在記憶體。
                 if (_supportHistory is not null) await _supportHistory.ForgetAsync(projectId, CancellationToken.None);
                 await _projectStore.DeleteAsync(projectId, cancellationToken);
             }

@@ -9,10 +9,10 @@ using Xunit;
 namespace JET.Tests.Application;
 
 /// <summary>
-/// 共用的 demo 案件建置流程，依序送出這些 action：
-/// loadDemo → create → export xlsx → import.*.fromFile → calendar → mapping commit → validate。
-/// Debug-only demo actions 由本測試專用 dispatcher 提供；正式 workflow actions 仍走 production composition。
-/// 測試以此為 deterministic 母體，並以 QueryScalarAsync 做獨立 SQL recount。
+/// 共用的示範案件建置流程，依序送出 loadDemo、create、匯出 xlsx、import.*.fromFile、calendar、mapping commit 與 validate 等 action。
+/// 示範 action 在正式程式裡只有 Debug 組建才註冊，所以改由這裡測試專用的 dispatcher 提供；
+/// 其他正式流程的 action 仍送進 <c>AppCompositionRoot</c> 組裝的 dispatcher。
+/// 測試以這份內容固定的示範案件為核對對象，並用 QueryScalarAsync 直接查資料庫，做獨立的 SQL 重算。
 /// 同一組參數在一個測試程序裡只建一次，之後每個測試複製一份（<see cref="CaseTemplates"/>）。
 /// </summary>
 internal static class DemoProjectPipeline
@@ -23,8 +23,8 @@ internal static class DemoProjectPipeline
     public sealed record Context(string ProjectId, JsonElement Demo);
 
     /// <summary>
-    /// 測試專用的 Debug demo action seam。Release 測試可繼續建立 deterministic fixture，
-    /// 但 production <c>AppCompositionRoot</c> 的 dispatcher 不會因此重新註冊 demo actions。
+    /// 測試專用的示範 action 入口。Release 組建的測試也能照樣建出固定的測試案件，
+    /// 正式 <c>AppCompositionRoot</c> 的 dispatcher 不會因此重新註冊示範 action。
     /// </summary>
     internal static async Task<JsonElement> DispatchDemoFixtureAsync(
         string action,
@@ -182,7 +182,7 @@ internal static class DemoProjectPipeline
             new ProjectSession());
     }
 
-    /// <summary>獨立的參數化 SQL recount：不經 handler，直接查案件 DB。</summary>
+    /// <summary>獨立的參數化 SQL 重算：不經 handler，直接查詢案件資料庫。</summary>
     public static async Task<long> QueryScalarAsync(
         HandlerTestHost host,
         string projectId,
@@ -204,7 +204,7 @@ internal static class DemoProjectPipeline
         return result is null or DBNull ? 0L : Convert.ToInt64(result);
     }
 
-    /// <summary>獨立的參數化 SQL 單欄列表 recount:不經 handler,直接查案件 DB,回第一欄字串(NULL→null)。</summary>
+    /// <summary>獨立的參數化 SQL 單欄列表重算：不經 handler，直接查詢案件資料庫，回傳第一欄字串（NULL 轉成 null）。</summary>
     public static async Task<List<string?>> QueryStringListAsync(
         HandlerTestHost host,
         string projectId,
@@ -234,9 +234,9 @@ internal static class DemoProjectPipeline
 }
 
 /// <summary>
-/// xUnit class fixture：同類別測試共用一個已建置完成的 demo 案件。
-/// 約定：共用此 fixture 的測試只能呼叫規則執行 action 並斷言「該次呼叫自身的 response」
-/// （或穩定母體事實），不得依賴跨測試的執行順序。
+/// xUnit class fixture：同類別測試共用一個已建置完成的示範案件。
+/// 約定：共用這個 fixture 的測試只能呼叫規則執行 action 並斷言該次呼叫自身的回應
+/// （或固定不變的資料內容），不得依賴跨測試的執行順序。
 /// </summary>
 public sealed class DemoProjectFixture : IAsyncLifetime
 {

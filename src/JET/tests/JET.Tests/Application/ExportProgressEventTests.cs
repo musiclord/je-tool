@@ -6,7 +6,7 @@ using Xunit;
 
 namespace JET.Tests.Application;
 
-/// <summary>匯出進度契約：五個正式 action 的 event wire 與單調生命週期。</summary>
+/// <summary>匯出進度的契約：五個正式 action 送出的事件格式，以及只會往前推進的生命週期。</summary>
 public sealed class ExportProgressEventTests
 {
     private static readonly string[] AllowedPhases =
@@ -26,7 +26,7 @@ public sealed class ExportProgressEventTests
     [Fact]
     public void AccountMappingHandler_WritesWorkFileThroughProjectLocatorNotReportStore()
     {
-        // 範本是工作檔：handler 只拿案件資料夾定位器與建立輸出檔的埠，不依賴報告 store。
+        // 範本是工作檔，所以 handler 只用案件資料夾定位器與建立輸出檔的埠，不依賴報告 store。
         Assert.NotNull(typeof(ExportAccountMappingTemplateHandler).GetConstructor(
         [
             typeof(IAccountMappingTemplateWriter),
@@ -249,7 +249,7 @@ public sealed class ExportProgressEventTests
             Assert.Equal("publishingReport", updates[^1].GetProperty("phase").GetString());
         }
 
-        // 事件沒有成功旗標；是否完成以 awaited action response 的 ok 與 publishedReport、publishedReports 為準。
+        // 事件沒有成功旗標，是否完成要看 action 回應裡的 ok、publishedReport 與 publishedReports。
         Assert.True(export.Response.GetProperty("ok").GetBoolean());
     }
 

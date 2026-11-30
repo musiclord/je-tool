@@ -6,7 +6,7 @@ namespace JET.Tests.Infrastructure;
 
 /// <summary>
 /// 檔案沒有 JET 記下的隱藏配對時，讀「自動化工具-檔案欄位資訊」看得見的 A 到 E 欄。
-/// 舊版與新版 JET 的版面都用合成活頁簿檢查；配對怎麼推得另見 FieldInfoSheetMappingTests。
+/// 舊版與新版 JET 的版面都用合成活頁簿檢查。配對怎麼推得，另見 FieldInfoSheetMappingTests。
 /// </summary>
 public sealed class OpenXmlMappingMetadataReaderFieldInfoSheetTests
 {
@@ -214,7 +214,7 @@ public sealed class OpenXmlMappingMetadataReaderFieldInfoSheetTests
         Assert.Equal("找不到指定的檔案。請重新選擇檔案，或直接在下方選擇欄位。", notFound.Message);
     }
 
-    // 損壞的檔案列號大到換算成 int 會溢位（超過 2,147,483,647）時，照讀不到的檔案處理，不變成非預期的錯誤。
+    // 損壞的檔案裡，列號大到換算成 int 會溢位（超過 2,147,483,647）時，當成讀不到的檔案回報，不會變成非預期的錯誤。
     [Fact]
     public async Task ReadAsync_RowNumberTooLargeToRead_SaysTheFileCannotBeRead()
     {
@@ -241,7 +241,8 @@ public sealed class OpenXmlMappingMetadataReaderFieldInfoSheetTests
         }
     }
 
-    // 列沒有寫列號時照出現順序推列號；前一列的列號已是 int 上限時，推算溢位也照讀不到的檔案處理，不變成非預期的錯誤。
+    // 列沒有寫列號時，照出現的順序推算列號。前一列的列號已經是 int 上限時，推算會溢位，
+    // 這時也當成讀不到的檔案回報，不會變成非預期的錯誤。
     [Fact]
     public async Task ReadAsync_InferredRowNumberTooLargeToRead_SaysTheFileCannotBeRead()
     {
@@ -281,7 +282,8 @@ public sealed class OpenXmlMappingMetadataReaderFieldInfoSheetTests
         }
     }
 
-    // 儲存格沒有寫參照時照出現順序推欄號；前一格的欄號已是 int 上限時，推算溢位也照讀不到的檔案處理，不變成非預期的錯誤。
+    // 儲存格沒有寫參照時，照出現的順序推算欄號。前一格的欄號已經是 int 上限時，推算會溢位，
+    // 這時也當成讀不到的檔案回報，不會變成非預期的錯誤。
     // 欄名 FXSHRXW 換算成欄號剛好是 2,147,483,647。
     [Fact]
     public async Task ReadAsync_InferredColumnNumberTooLargeToRead_SaysTheFileCannotBeRead()
@@ -312,7 +314,7 @@ public sealed class OpenXmlMappingMetadataReaderFieldInfoSheetTests
         }
     }
 
-    // 隱藏紀錄被改過、含單獨的代理字元（無效的 UTF-16）時，和其他壞掉的 JSON 一樣算格式無效，不說成讀不到檔案。
+    // 隱藏紀錄被改過、含有單獨的代理字元（無效的 UTF-16）時，和其他壞掉的 JSON 一樣算格式無效，訊息不會說成讀不到檔案。
     // F1:H1 與 JET_Metadata 兩種紀錄都檢查。
     [Fact]
     public async Task ReadAsync_HiddenRecordsWithInvalidUtf16_RejectAsInvalidFormat()
@@ -351,7 +353,7 @@ public sealed class OpenXmlMappingMetadataReaderFieldInfoSheetTests
         }
     }
 
-    // 工作表的 XML 壞掉時，訊息只寫讀不到與下一步，不推測原因。
+    // 工作表的 XML 壞掉時，訊息只說讀不到檔案與下一步怎麼做，不推測壞掉的原因。
     [Fact]
     public async Task ReadAsync_BrokenWorksheetXml_SaysTheFileCannotBeRead()
     {
@@ -380,7 +382,8 @@ public sealed class OpenXmlMappingMetadataReaderFieldInfoSheetTests
         }
     }
 
-    // F1 到 H1 三格都空白才改讀看得見的表；有任何一格有內容而 F1 不是標記，算紀錄存在但格式不對，整份不帶入。
+    // F1 到 H1 三格都空白時，才改讀看得見的表。只要有任何一格有內容而 F1 不是標記，就算紀錄存在但格式不對，
+    // 整份都不帶入。
     [Theory]
     [InlineData("不是標記", null, null)]
     [InlineData(null, "2", null)]
@@ -406,7 +409,7 @@ public sealed class OpenXmlMappingMetadataReaderFieldInfoSheetTests
         }
     }
 
-    // 只有其他程式獨占檔案時才讀不到，訊息和其他匯入共用同一句；Excel 一般開著的檔照樣讀得到。
+    // 只有其他程式獨占檔案時才會讀不到，這時的訊息和其他匯入共用同一句。Excel 一般開著的檔案照樣讀得到。
     [Fact]
     public async Task ReadAsync_FileLockedByAnotherProgram_UsesTheSharedOpenMessage()
     {

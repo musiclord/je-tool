@@ -38,7 +38,7 @@ public sealed class TrailingZeroRunConditionsTests
     private static readonly string[] AllEntries =
         ["Z01", "Z02", "Z03", "Z04", "Z05", "Z06", "Z07", "Z08", "Z09", "Z10", "Z11", "Z12"];
 
-    // 每個金額的整數部分結尾有幾個 0：Z04、Z05 一個，Z06 兩個，Z08 五個，Z09、Z10 六個，Z11 七個，Z12 十二個；
+    // 每個金額的整數部分結尾有幾個 0：Z04、Z05 一個，Z06 兩個，Z08 五個，Z09、Z10 六個，Z11 七個，Z12 十二個。
     // Z01、Z02 的整數部分是 0，Z03、Z07 沒有 0。
     private static readonly (int Zeros, string[] Hits)[] Expected =
     [
@@ -82,7 +82,7 @@ public sealed class TrailingZeroRunConditionsTests
             Assert.Equal(hits, await Hits("""{"type":"prescreen","prescreenKey":"trailingZeros"}""", context with { ZerosThreshold = zeros }));
         }
 
-        // 條件環境沒有帶 0 的個數時，預篩選規則明確丟出，不會默默換成別的個數。
+        // 條件環境沒有帶 0 的個數時，預篩選規則會明確丟出例外，不會默默改用別的個數。
         await Assert.ThrowsAsync<InvalidOperationException>(() => Hits("""{"type":"prescreen","prescreenKey":"trailingZeros"}"""));
     }
 

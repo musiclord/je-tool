@@ -38,16 +38,16 @@ public sealed class ProjectHandlersTests
         Assert.True(File.Exists(Path.Combine(projectDir, "project.json")));
         Assert.True(File.Exists(Path.Combine(projectDir, "jet.db")));
 
-        // session 已設定：dev.db.overview 不需先 load 即可使用
+        // 建案後 session 已經設定好，不必先 load 就能使用 dev.db.overview。
         var overview = await host.DispatchAsync("dev.db.overview");
         Assert.True(overview.GetProperty("tables").GetArrayLength() >= 7);
     }
 
     /// <summary>
-    /// INF per-project 種子：建案時隨機生成一次並寫進 project.json 的 sampleSeed，
-    /// 值落在 [1, 2147483646]（避開 0 與 SQL 模數 2147483647 的倍數），並寫入
-    /// current sampleSeedVersion。缺少版本的 project.json 在讀取時就會被拒絕。
-    /// oracle：種子在建案時產生一次並寫進 project.json；直接讀 project.json 的原始 JSON 斷言，不綁 ProjectDocument 型別。
+    /// 每個案件各自的 INF 抽樣種子在建案時隨機產生一次，寫進 project.json 的 sampleSeed，
+    /// 值落在 [1, 2147483646]，避開 0 與 SQL 模數 2147483647 的倍數，同時寫入
+    /// 目前的 sampleSeedVersion。缺少版本的 project.json 在讀取時就會被拒絕。
+    /// 這裡直接讀 project.json 的原始 JSON 來斷言，不依賴 ProjectDocument 型別。
     /// </summary>
     [Fact]
     public async Task Create_PersistsSampleSeedWithinRange()
@@ -71,7 +71,7 @@ public sealed class ProjectHandlersTests
             doc.RootElement.GetProperty("sampleSeedVersion").GetInt32());
     }
 
-    /// <summary>兩次獨立建案的種子不同（隨機生成，非全域常數）。極小機率碰撞可接受；重跑即過。</summary>
+    /// <summary>兩次獨立建案的種子不同，表示每次建案都重新隨機產生，沒有共用一個全域常數。兩個種子剛好相同的機率極小，可以接受，遇到時重跑就會通過。</summary>
     [Fact]
     public async Task Create_TwoProjects_HaveDistinctSampleSeeds()
     {
@@ -119,14 +119,14 @@ public sealed class ProjectHandlersTests
                 """));
 
         Assert.Equal(JetErrorCodes.InvalidPayload, ex.Code);
-        // 前端不露出系統用詞：日期欄只送得出 yyyy-MM-dd，格式不對是程式送錯資料，訊息用非預期錯誤那一句。
-        // 整句比對，並核對支援日誌記下的檢查代號。
+        // 畫面的日期欄只送得出 yyyy-MM-dd，格式不對一定是程式送錯資料，所以訊息用非預期錯誤那一句，
+        // 不讓使用者看到系統內部的用詞。這裡比對整句訊息，並核對支援日誌記下的檢查代號。
         Assert.Equal(JetPayloadRejection.UnexpectedErrorMessage, ex.Message);
         Assert.Equal("payload_date_invalid", JetPayloadRejection.CheckOf(ex));
         Assert.Null(ex.Field);
     }
 
-    // ---- 案件名稱(projectName)→ projectId/資料夾名;選填,未提供回退 GUID ----
+    // ---- 案件名稱（projectName）會成為 projectId 與資料夾名稱。這個欄位可以不填，沒填時改用 GUID ----
 
     private const string CreateWithProjectName =
         """
@@ -225,7 +225,7 @@ public sealed class ProjectHandlersTests
     {
         using var host = new HandlerTestHost();
 
-        // 沒有 databaseProvider 欄位的 project.json 要明確拒絕，不猜成 sqlite。
+        // project.json 沒有 databaseProvider 欄位時要明確拒絕開啟，不能自己當成 sqlite。
         var projectId = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
         var projectDir = Path.Combine(host.ProjectsRoot, projectId);
         Directory.CreateDirectory(projectDir);
@@ -250,8 +250,8 @@ public sealed class ProjectHandlersTests
             host.DispatchAsync("project.load", $$"""{ "projectId": "{{projectId}}" }"""));
 
         Assert.Equal(JetErrorCodes.InvalidProjectSchema, exception.Code);
-        // 訊息不寫檔名與缺了哪個設定。
-        // 較早版本的 JET 建立的案件由設定檔版本（這裡是第 1 版）判斷，訊息寫明刪除後重建。
+        // 訊息不寫出檔名，也不寫缺了哪個設定。
+        // 是否為較早版本 JET 建立的案件，由設定檔版本判斷（這裡是第 1 版），訊息請使用者刪除後重建。
         Assert.Equal(
             $"案件「{projectId}」是較早版本的 JET 建立的，目前版本無法開啟。請在案件清單刪除這個案件，再用目前版本重新建立並匯入資料。",
             exception.Message);
@@ -285,7 +285,7 @@ public sealed class ProjectHandlersTests
 
         Assert.True(deleted.GetProperty("ok").GetBoolean());
         Assert.Equal(projectId, deleted.GetProperty("projectId").GetString());
-        // 資料夾(含 jet.db)整個移除,且不再出現在清單。
+        // 資料夾（含 jet.db）應整個移除，且不再出現在清單中。
         Assert.False(Directory.Exists(projectDir));
         var list = await host.DispatchAsync("project.listLocal");
         Assert.Equal(0, list.GetProperty("projects").GetArrayLength());
@@ -312,7 +312,7 @@ public sealed class ProjectHandlersTests
         var project = (await host.DispatchAsync("project.listLocal")).GetProperty("projects")[0];
 
         Assert.Equal("sqlite", project.GetProperty("databaseProvider").GetString());
-        // 從未開啟過 → lastOpenedUtc 為 null(前端據此 fallback 顯示建立時間)。
+        // 從未開啟過的案件，lastOpenedUtc 為 null（前端據此改顯示建立時間）。
         Assert.Equal(JsonValueKind.Null, project.GetProperty("lastOpenedUtc").ValueKind);
     }
 
@@ -327,36 +327,36 @@ public sealed class ProjectHandlersTests
         await host.DispatchAsync("project.load", $$"""{ "projectId": "{{projectId}}" }""");
 
         var project = (await host.DispatchAsync("project.listLocal")).GetProperty("projects")[0];
-        // 載入後 lastOpenedUtc 應被戳記為可解析的時間戳(非 null)。
+        // 載入後 lastOpenedUtc 應記錄為可解析的時間戳（非 null）。
         Assert.Equal(JsonValueKind.String, project.GetProperty("lastOpenedUtc").ValueKind);
         Assert.True(DateTimeOffset.TryParse(project.GetProperty("lastOpenedUtc").GetString(), out _));
     }
 
     // ---- 端到端流程（驅動 GUI 按鈕背後的同一組 project.* actions） ----
 
-    /// <summary>SQLite 案件依序建立、載入(currentStep=1,前端據此自動進入匯入)、出現在清單、刪除後從清單移除。</summary>
+    /// <summary>SQLite 案件依序建立、載入（currentStep=1，前端據此自動進入匯入）、出現在清單中，並在刪除後從清單移除。</summary>
     [Fact]
     public async Task Flow_Sqlite_CreateLoadListDelete()
     {
         using var host = new HandlerTestHost();
 
-        // 建立（GUI 預設選項即 sqlite）。
+        // 建立案件，畫面預設的選項就是 sqlite。
         var created = await host.DispatchAsync("project.create", CreatePayload);
         Assert.True(created.GetProperty("ok").GetBoolean());
         var projectId = created.GetProperty("projectId").GetString()!;
         Assert.True(File.Exists(Path.Combine(host.ProjectsRoot, projectId, "jet.db")));
 
-        // 載入：currentStep=1 → 前端 applyLoadedProject 映射到「匯入」步驟（自動前進，不停在建立畫面）。
+        // 載入時 currentStep=1，前端 applyLoadedProject 會據此直接進入「匯入」步驟，不會停在建立畫面。
         var loaded = await host.DispatchAsync("project.load", $$"""{ "projectId": "{{projectId}}" }""");
         Assert.Equal(1, loaded.GetProperty("project").GetProperty("currentStep").GetInt32());
         Assert.Equal("sqlite", loaded.GetProperty("project").GetProperty("databaseProvider").GetString());
 
-        // 在清單、provider 標籤正確。
+        // 確認案件出現在清單中，且 provider 標籤正確。
         var before = await host.DispatchAsync("project.listLocal");
         var row = SingleProject(before, projectId);
         Assert.Equal("sqlite", row.GetProperty("databaseProvider").GetString());
 
-        // 刪除 → 立即從清單移除、資料夾消失。
+        // 刪除後立即從清單移除，且案件資料夾也會消失。
         await host.DispatchAsync("project.delete", $$"""{ "projectId": "{{projectId}}" }""");
         Assert.False(Directory.Exists(Path.Combine(host.ProjectsRoot, projectId)));
         Assert.False(ProjectInList(await host.DispatchAsync("project.listLocal"), projectId));
@@ -374,7 +374,7 @@ public sealed class ProjectHandlersTests
                 CreatePayload.Insert(CreatePayload.LastIndexOf('}'), """, "databaseProvider": "postgres" """)));
 
         Assert.Equal(JetErrorCodes.InvalidPayload, ex.Code);
-        // 畫面送不出這種值，只有程式送錯資料才會出現：顯示非預期錯誤那一句，送出的值不出現。
+        // 畫面送不出這種值，只有程式送錯資料時才會出現，所以顯示非預期錯誤那一句，也不把送出的值寫進訊息。
         Assert.Equal(JetPayloadRejection.UnexpectedErrorMessage, ex.Message);
         Assert.Equal("database_provider_unsupported", JetPayloadRejection.CheckOf(ex));
         Assert.DoesNotContain("postgres", ex.Message);

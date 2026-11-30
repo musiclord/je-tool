@@ -7,7 +7,7 @@ namespace JET.Application;
 
 /// <summary>
 /// filter.preview：預覽一個還沒儲存的情境。先把前端送來的條件樹（AST）解析成規格，交給 Domain 驗證，
-/// 再用參數化的集合式 SQL 算出符合的傳票數、分錄數與前幾筆分錄。不儲存任何東西，previewRows 最多 50 筆。
+/// 再用參數化的集合式 SQL 算出符合的傳票數、分錄數與前幾筆分錄。這個動作不會寫入任何資料，previewRows 最多回傳 50 筆。
 /// </summary>
 public sealed class FilterPreviewHandler : IApplicationActionHandler
 {
@@ -97,7 +97,7 @@ public sealed class FilterPreviewHandler : IApplicationActionHandler
                 populationScope = GlPopulationScopeValues.ToValue(populationScope),
                 count = preview.Count,
                 voucherCount = preview.VoucherCount,
-                // 畫面上的「符合條件的分錄筆數」，口徑與 Criteria Selection 摘要相同。
+                // 畫面上的「符合條件的分錄筆數」，算法與 Criteria Selection 摘要相同。
                 summaryRowCount = result.PreviewSummaryRowCount,
                 countsWholeVoucherRows = plan.PreviewCountsWholeVoucherRows,
                 previewRows = preview.PreviewRows.Select(r => new
@@ -213,7 +213,7 @@ public sealed class FilterCommitHandler : IApplicationActionHandler
         foreach (var scenarioElement in scenariosElement.EnumerateArray())
         {
             // 名稱或動機留白時依條件補上自動文字，和第五步畫面帶入的文字相同；
-            // 去重、錯誤標示與存檔都用補上後的名稱。
+            // 重複名稱檢查、錯誤標示與存檔都使用補上後的名稱。
             var position = saved.Count + 1;
             var canonicalDocument = FilterScenarioPayloadParser.ParseDocument(
                 scenarioElement,
@@ -293,8 +293,8 @@ public sealed class FilterCommitHandler : IApplicationActionHandler
 }
 
 /// <summary>
-/// 第五步驗證要知道的兩份日曆清單有沒有上傳。沒有清單時，只看清單的條件停用並寫原因。
-/// 第五步的六個驗證入口都從這裡讀，不各自查。
+/// 記下第五步驗證要知道的兩份日曆清單有沒有上傳。缺少清單時，只看清單判斷的條件會停用並寫出原因。
+/// 第五步的六個驗證入口都從這裡讀，不會各自再查一次。
 /// </summary>
 internal readonly record struct FilterCalendarLists(bool HasHolidays, bool HasMakeupDays)
 {

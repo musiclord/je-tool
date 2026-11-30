@@ -14,7 +14,7 @@ namespace JET.Application;
 /// 讀 JSON 的程式和 <see cref="FilterScenarioPayloadParser"/> 一樣放在 Application；中文標籤只定義在 Domain 的 <see cref="FilterConditionLabels"/>，前端另有一份相同的文字，由測試核對兩邊一致。
 ///
 /// 已存情境裡的子條件組照條件樹原樣描述：只含一條排除補班日日期條件的讀回「非營業日」，
-/// 兩條預篩選組成的讀回「（週末過帳 或 假日過帳）」；本類只影響顯示文字。
+/// 兩條預篩選組成的讀回「（週末過帳 或 假日過帳）」；這個類別只影響顯示文字。
 ///
 /// 欄位名稱照原樣寫，不加任何符號，值用「」。畫面與文件（底稿與報告，<c>forDocument</c>）的寫法只差在統計條件：
 /// 畫面上的條件讀回、滑鼠提示與情境的自動名稱用「」包住欄位名稱，底稿與報告不加符號，欄位名稱前後各留一個半形空白。
@@ -544,7 +544,7 @@ public static class FilterConditionRenderer
     }
 
     /// <summary>
-    /// 把屬性讀成顯示用的字串。前端草稿的值都是字串，直接取用；遇到數字或布林時轉成它的字面寫法；
+    /// 把屬性讀成顯示用的字串。前端草稿的值都是字串，直接取用。遇到數字或布林時轉成它的字面寫法，
     /// 沒有這個屬性時回空字串。空字串在這裡代表沒有值。
     /// </summary>
     private static string Str(JsonElement element, string name)

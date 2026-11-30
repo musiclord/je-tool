@@ -11,9 +11,8 @@ public sealed class BlankRecordsPageTests(DemoProjectFixture fixture)
     [Fact]
     public async Task WalkAllPages_EqualsFullSet_NoGapNoDupOrderStable()
     {
-        // 排序鍵 entry_id 升冪;wire row 不含 entry_id,故以走訪總筆數對 recount,
-        // 並以 gl_date+voucherNumber 串接驗無重複(每列唯一)。游標序穩由 entry_id 保證,
-        // 此處以走訪到底「無漏無重、筆數相符」鎖住範式。
+        // 排序鍵是 entry_id 升冪，游標順序由它保證穩定。回應列不含 entry_id，所以這則測試逐頁讀到最後，
+        // 只比對總筆數和獨立重算是否相符；每列串成「傳票號碼|科目編號|gl_date」的字串，只用來計數。
         var all = new List<string>();
         string? cursor = null;
         do
@@ -32,7 +31,7 @@ public sealed class BlankRecordsPageTests(DemoProjectFixture fixture)
             cursor = nc.ValueKind == JsonValueKind.Null ? null : nc.GetString();
         } while (cursor is not null);
 
-        // category=blankDescription recount = 本期母體(gl_date ∈ 會計期間)內 description 空白或 NULL。
+        // category=blankDescription 的獨立重算：本期 GL（gl_date 落在會計期間內）中 description 為空白或 NULL 的列數。
         var total = await DemoProjectPipeline.QueryScalarAsync(fixture.Host, fixture.ProjectId,
             "SELECT COUNT(*) FROM gl " +
             "WHERE gl_date >= '2025-01-01' AND gl_date <= '2025-12-31' " +
@@ -44,9 +43,9 @@ public sealed class BlankRecordsPageTests(DemoProjectFixture fixture)
     [Fact]
     public async Task ApprovalDateNotInPeriod_WalkAllPages_EqualsApprovalDateRecount()
     {
-        // 「核准日不在期間」以核准日 approval_date 判定，分頁述詞不能用 gl_date
-        // （demo R1：核准日 2026-01-15 期外、過帳日在期內，用 gl_date 會走訪 0 列而計數端 40 列）。
-        // 分頁集合筆數 == 計數端 recount。
+        // 「核准日不在期間」以核准日 approval_date 判定，分頁的查詢條件不能用 gl_date。
+        // 示範資料的 R1 核准日是 2026-01-15，在期外，過帳日則在期內；如果用 gl_date，逐頁讀取會讀到 0 列，計數端卻有 40 列。
+        // 逐頁讀到的總筆數要等於計數端的獨立重算。
         var all = new List<string>();
         string? cursor = null;
         do
@@ -65,9 +64,9 @@ public sealed class BlankRecordsPageTests(DemoProjectFixture fixture)
             cursor = nc.ValueKind == JsonValueKind.Null ? null : nc.GetString();
         } while (cursor is not null);
 
-        // recount = 本期母體(gl_date ∈ 會計期間)內、核准日非空且落在會計期間之外的列。
-        // 母體限本期 gl_date：R1（過帳日在期內、核准日 2026-01-15 期外）入母體並命中；期外對照組
-        // （過帳日 2026-01-05 期外、核准日亦期外）不入母體，故不計。
+        // 獨立重算：本期 GL（gl_date 落在會計期間內）中，核准日非空且落在會計期間之外的列數。
+        // R1 的過帳日在期內、核准日 2026-01-15 在期外，所以屬於本期 GL 並且命中。
+        // 期外對照組的過帳日 2026-01-05 和核准日都在期外，不屬於本期 GL，所以不計入。
         var total = await DemoProjectPipeline.QueryScalarAsync(fixture.Host, fixture.ProjectId,
             "SELECT COUNT(*) FROM gl " +
             "WHERE gl_date >= '2025-01-01' AND gl_date <= '2025-12-31' " +

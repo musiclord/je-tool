@@ -5,10 +5,9 @@ using Xunit;
 namespace JET.Tests.Infrastructure;
 
 /// <summary>
-/// 核對與舊版等價的欄位定義：reader 這一側的 evidence。
-/// Oracle：與舊版等價的欄位定義持久化的規則——XLSX 依 native cell type
-/// 與日期／時間 number format；CSV/TXT 固定為文字。這裡只鎖 reader 觀察值，
-/// 跨列／Append 合併與持久化另由 repository seam 驗證。
+/// 核對與舊版等價的欄位定義在讀取器這一側觀察到的結果。
+/// XLSX 依原生儲存格型別與日期或時間的數字格式判斷，CSV 與 TXT 一律是文字。
+/// 這裡只核對讀取器每一列的觀察值，跨列與追加匯入的合併以及寫入資料庫，另由 repository 的測試驗證。
 /// </summary>
 public sealed class FieldInfoReaderTests
 {

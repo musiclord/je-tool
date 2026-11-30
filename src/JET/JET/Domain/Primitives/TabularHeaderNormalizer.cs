@@ -1,15 +1,15 @@
 namespace JET.Domain;
 
 /// <summary>
-/// 來源標頭正規化：trim、空白標頭 → COL_{columnNumber}、重複標頭加 _2/_3 字尾。
-/// Open XML 活頁簿與 CSV reader 共用同一套規則，確保 mapping 階段欄名一字不差；
-/// staging row_json 的 key 也使用同一組名稱。
+/// 來源標頭的正規化：去掉頭尾空白，空白標頭改名為 COL_{columnNumber}，重複的標頭依序加上 _2、_3 字尾。
+/// Open XML 活頁簿與 CSV 讀取器共用同一套規則，欄位配對時的欄名才會一字不差，
+/// staging 的 row_json 鍵名也用同一組名稱。
 /// </summary>
 public static class TabularHeaderNormalizer
 {
     /// <summary>
-    /// headers：來源欄位的 (欄位編號, 原始標頭)。xlsx 用實際 ColumnNumber、csv 用 1-based 序號。
-    /// 回傳值與輸入順序一一對應。
+    /// headers 是每個來源欄位的欄位編號與原始標頭，xlsx 用實際的 ColumnNumber，csv 用從 1 起算的序號。
+    /// 回傳的名稱和輸入順序一一對應。
     /// </summary>
     public static IReadOnlyList<string> Normalize(IReadOnlyList<(int ColumnNumber, string? RawName)> headers)
     {
@@ -48,8 +48,8 @@ public static class TabularHeaderNormalizer
     }
 
     /// <summary>
-    /// 佔位欄名判定：恰為 Normalize 對空白標頭產生的固定格式 COL_{數字}。
-    /// 去重字尾產物（COL_3_2）與一般欄名都不是佔位欄。
+    /// 判斷欄名是不是預留欄名，也就是剛好符合 Normalize 替空白標頭產生的固定格式 COL_{數字}。
+    /// 為了避免重複而加上字尾的欄名（例如 COL_3_2）與一般欄名都不算。
     /// </summary>
     public static bool IsPlaceholder(string name)
     {
@@ -72,10 +72,10 @@ public static class TabularHeaderNormalizer
     }
 
     /// <summary>
-    /// 批次有效欄位收斂：具名標頭一律保留（具名空欄是 schema 聲明）；
-    /// COL_{n} 佔位欄僅在串流中觀察到資料（observedKeys 含該名）才保留。
-    /// 標頭之外的觀察 key（reader lazy 合成的範圍外佔位欄）附加在後：
-    /// 佔位欄依欄號升冪，其餘依 ordinal 排序。provider 中立，各倉儲實作共用。
+    /// 決定一批匯入最後保留哪些欄位。具名標頭一律保留，因為具名的空欄也是來源結構的一部分。
+    /// COL_{n} 預留欄位只有在資料串流裡真的出現資料時才保留，也就是 observedKeys 裡有這個名稱。
+    /// 標頭以外觀察到的欄位，也就是讀取器延遲產生、位在標頭範圍外的預留欄位，接在後面。
+    /// 這些欄位裡，預留欄位依欄號升冪排在前面，其餘依 ordinal 排序。這個方法和資料庫種類無關，各倉儲實作共用。
     /// </summary>
     public static IReadOnlyList<string> FinalizeBatchColumns(
         IReadOnlyList<string> headerColumns,

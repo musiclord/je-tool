@@ -131,8 +131,9 @@ public sealed class ReportSheetWriterTests
     }
 
     /// <summary>
-    /// 開頁時宣告的範圍和實際寫出的格子不同，是程式算錯了範圍，不是使用者能處理的情形，所以丟出程式錯誤，不寫出 dimension 不對的檔案。
-    /// 格子落在宣告的範圍外時，寫那一列就失敗；宣告的範圍比寫出的大時，關閉工作表時才知道，在關閉時失敗。
+    /// 開頁時宣告的範圍和實際寫出的格子不同時，表示程式算錯了範圍，使用者沒辦法處理，
+    /// 所以丟出程式錯誤，也不寫出 dimension 不正確的檔案。
+    /// 格子落在宣告的範圍外時，寫那一列就會失敗。宣告的範圍比實際寫出的大時，要到關閉工作表才知道，所以在關閉時失敗。
     /// </summary>
     [Theory]
     [InlineData("A1:B2", "A1 B1 A2 B2 C3", true)]
@@ -196,7 +197,7 @@ public sealed class ReportSheetWriterTests
         string expected) =>
         Assert.Equal(expected, LegacyReportWriter.PagedSheetUsedRange(totalRows, part, columnCount, rowLimit).Reference);
 
-    /// <summary>換頁只在還有下一列資料時發生，所以資料剛好寫滿一頁時沒有下一頁；問沒有的頁是呼叫端算錯了。</summary>
+    /// <summary>只有還有下一列資料時才會換頁，所以資料剛好寫滿一頁時沒有下一頁。要求不存在的頁表示呼叫端算錯了，會丟出例外。</summary>
     [Theory]
     [InlineData(0L, 2, 17U)]
     [InlineData(16L, 2, 17U)]
@@ -208,7 +209,7 @@ public sealed class ReportSheetWriterTests
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             LegacyReportWriter.PagedSheetUsedRange(totalRows, part, 5, rowLimit));
 
-    /// <summary>空字串表示沒有任何格子；其他寫法和 dimension 相同，例如 A1 或 A1:B2。</summary>
+    /// <summary>空字串表示沒有任何格子，其他寫法和 dimension 相同，例如 A1 或 A1:B2。</summary>
     internal static SheetUsedRange Range(string reference)
     {
         if (reference.Length == 0)
@@ -222,7 +223,7 @@ public sealed class ReportSheetWriterTests
         return SheetUsedRange.Of(firstRow, firstColumn, lastRow, lastColumn);
     }
 
-    /// <summary>以空白分隔的格子位置，依列分組、由上往下排；每一格都是只有位置的空白格。</summary>
+    /// <summary>以空白分隔的格子位置，依列分組，由上往下排。每一格都是只有位置的空白格。</summary>
     private static IEnumerable<(uint Row, Cell[] Cells)> Rows(string cells) =>
         cells.Split(' ', StringSplitOptions.RemoveEmptyEntries)
             .Select(reference => (Reference: reference, Position: SheetUsedRange.ParseCellReference(reference)))

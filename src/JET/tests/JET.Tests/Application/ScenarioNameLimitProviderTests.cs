@@ -6,8 +6,8 @@ using Xunit;
 namespace JET.Tests.Application;
 
 /// <summary>
-/// 情境名稱上限 400 字。
-/// 剛好 400 字時完整存回；超過時儲存回錯誤，寫出上限，不默默截斷成 400 字。
+/// 情境名稱的上限是 400 字。
+/// 剛好 400 字時會完整存回。超過時儲存會回傳錯誤並寫出上限，名稱不會被默默截斷成 400 字。
 /// </summary>
 public sealed class ScenarioNameLimitProviderTests
 {
@@ -22,7 +22,7 @@ public sealed class ScenarioNameLimitProviderTests
 
     private static async Task AssertNameLimitAsync(HandlerTestHost host, string projectId)
     {
-        // 400 字，最後一個字不同，截斷時一定看得出來。
+        // 剛好 400 字，最後一個字和其他字不同，只要被截斷就一定看得出來。
         var atLimit = new string('名', 399) + "尾";
         await host.DispatchAsync("filter.commit", Commit(atLimit));
         await host.DispatchAsync("project.releaseLock");

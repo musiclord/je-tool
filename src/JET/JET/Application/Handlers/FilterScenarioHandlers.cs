@@ -4,7 +4,7 @@ using Microsoft.Extensions.Logging;
 
 namespace JET.Application;
 
-// 第五步一次只存、刪或重新檢查一個情境。
+// 第五步一次只存或刪一個情境，重新檢查則一次檢查全部已存情境。
 // 三個 handler 只負責取出用到的資料庫介面；讀出整批、決定寫回內容與組回應都在 FilterScenarioBatchWriter。
 // filter.commit 整批取代全部情境，正式畫面不呼叫，供程式直接建立情境與測試使用。
 
@@ -91,7 +91,7 @@ public sealed class FilterScenarioRemoveHandler : IApplicationActionHandler
 }
 
 /// <summary>
-/// filter.scenario.recheck：用目前規則重新檢查全部已存情境，能套用的改用目前規則，不能套用的列出原因，不整批失敗。
+/// filter.scenario.recheck：用目前規則重新檢查全部已存情境。能套用的改用目前規則，不能套用的列出原因，有情境不能套用時整批也不會失敗。
 /// </summary>
 public sealed class FilterScenarioRecheckHandler : IApplicationActionHandler
 {

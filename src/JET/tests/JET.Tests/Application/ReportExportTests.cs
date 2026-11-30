@@ -17,8 +17,8 @@ using JET.Tests.Infrastructure;
 namespace JET.Tests.Application;
 
 /// <summary>
-/// 五份正式報告與科目配對範本工作檔的 application 測試。Oracle 來自各匯出 action 的回應形狀、
-/// 六種工作簿的格式與一個自含的兩列 GL/TB 母體；不讀取外部參考檔或真實帳務資料。
+/// 五份正式報告與科目配對範本工作檔的 application 測試。預期值來自各匯出 action 的回應結構、
+/// 六種工作簿的格式，以及測試自己建立的兩列 GL 與 TB，不讀取外部參考檔或真實帳務資料。
 /// </summary>
 public sealed partial class ReportExportTests(ReportExportFixture fixture)
     : IClassFixture<ReportExportFixture>
@@ -112,7 +112,7 @@ public sealed partial class ReportExportTests(ReportExportFixture fixture)
         Assert.False(response.TryGetProperty("outputPath", out _));
         Assert.False(response.TryGetProperty("filePath", out _));
 
-        // 科目配對範本是工作檔，由 export.accountMappingTemplate 單獨產生；驗證批次只有兩份。
+        // 科目配對範本是工作檔，由 export.accountMappingTemplate 另外產生，所以驗證批次只有兩份報告。
         var reports = response.GetProperty("publishedReports");
         Assert.Equal(2, reports.GetArrayLength());
         Assert.Equal(
@@ -857,7 +857,7 @@ public sealed partial class ReportExportTests(ReportExportFixture fixture)
             RareAccounts: new("V", null, 9),
             BlankDescription: skipped)
         {
-            // 0 的個數照舊版由 GL 算出，投影帶那次預篩選的個數；這裡的尾零規則略過，帶 6 只為了組出完整的投影。
+            // 照舊版，尾數 0 的個數由 GL 算出，投影記下那次預篩選用的個數。這裡略過尾數 0 的規則，填 6 只是為了組出完整的投影。
             ZerosThreshold = 6
         };
         var context = new PrescreenReportContext(
@@ -886,14 +886,14 @@ public sealed partial class ReportExportTests(ReportExportFixture fixture)
         stream.Position = 0;
         using var workbook = new XLWorkbook(stream);
         var summary = workbook.Worksheet("Pre-screening_Report");
-        // R5、R6 的 D 欄照舊版原句，不寫項目數；狀態與不適用原因都取自投影。
+        // R5、R6 的 D 欄沿用舊版的原句，句子裡沒有項目數。狀態與不適用原因都取自投影。
         Assert.Equal("V", summary.Cell("A12").GetString());
         Assert.Equal("符合預篩選條件之明細項請詳 [R5] 工作表", summary.Cell("D12").GetString());
         Assert.Equal("符合預篩選條件之明細項請詳 [R6] 工作表", summary.Cell("D13").GetString());
         Assert.Equal("N/A（typed projection skip）", summary.Cell("D8").GetString());
     }
 
-    // 彙總列的內容由上一則走正式入口的測試守住。
+    // 彙總列的內容由上一則走正式入口的測試驗證。
 
     [Fact]
     public async Task ValidationReport_UnbalancedVoucher_WritesEveryOriginalGlLineNotAggregate()
@@ -941,8 +941,8 @@ public sealed partial class ReportExportTests(ReportExportFixture fixture)
         var validation = await host.DispatchAsync("validate.run");
         var resultId = validation.GetProperty("resultRef").GetProperty("resultId").GetString()!;
 
-        // 模擬本機 project DB 中目標列仍在，但其 staging 原始列已損壞．
-        // 報告不得以 entry_id 或空欄靜默代替。
+        // 模擬案件資料庫裡 gl 的列還在，但對應的 pbc_gl 原始列已經損壞。
+        // 報告不能默默改用 entry_id 或空白欄位代替原始資料。
         await DemoProjectPipeline.QueryScalarAsync(
             host,
             projectId,
@@ -1059,7 +1059,7 @@ public sealed partial class ReportExportTests(ReportExportFixture fixture)
         Assert.Equal("N/A", summary.Cell("E13").GetString());
         Assert.Equal("N/A", summary.Cell("F13").GetString());
         Assert.StartsWith("N/A", summary.Cell("D10").GetString(), StringComparison.Ordinal);
-        // R5、R6 的 D 欄照舊版原句，不寫「彙總 N 項」；R5 句中的欄位名稱不加任何符號。
+        // R5、R6 的 D 欄沿用舊版的原句，句子裡沒有「彙總 N 項」。R5 句子裡的欄位名稱不加任何符號。
         Assert.Equal(
             "因於資料欄未配對時未配對編制人員欄位，故此預篩選程序未執行",
             summary.Cell("D12").GetString());
@@ -1117,7 +1117,7 @@ public sealed partial class ReportExportTests(ReportExportFixture fixture)
         Assert.Equal("Criteria Selection 1", summary.Cell("A5").GetString());
         Assert.Contains("調整", summary.Cell("B5").GetString(), StringComparison.Ordinal);
         Assert.Equal(1, summary.Cell("C5").GetValue<long>());
-        // 舊版的 D 欄是直接符合條件的明細數；整張傳票帶出的其他列不計入。
+        // 舊版的 D 欄只計算直接符合條件的明細，同一張傳票一起帶出的其他列不算在內。
         Assert.Equal(1, summary.Cell("D5").GetValue<long>());
         Assert.Equal(
             OriginalGlHeaders,
@@ -1178,8 +1178,8 @@ public sealed partial class ReportExportTests(ReportExportFixture fixture)
                                 join = "AND",
                                 conditions = new object[]
                                 {
-                                    // 兩種舊式筆數條件是停用寫法，情境用等價的「科目與人員統計」，
-                                    // 預期文字是統計條件的讀回。
+                                    // 兩種舊式的筆數條件已經停用，所以情境改用等價的「科目與人員統計」，
+                                    // 預期文字就是統計條件讀回的文字。
                                     new
                                     {
                                         join = "AND",
@@ -1920,8 +1920,8 @@ public sealed class ReportExportFixture : IAsyncLifetime
 
     public async ValueTask InitializeAsync()
     {
-        // 操作人員由目前 principal 決定，不由 project.create payload 假造；
-        // 固定測試 principal，讓報表署名是可重現的 synthetic 值。
+        // 操作人員由目前的 principal 決定，不能由 project.create 的 payload 指定。
+        // 這裡固定測試用的 principal，讓報表署名是可以重現的合成值。
         Host = new HandlerTestHost(principalName: "tester");
         ProjectId = await SetupProjectAsync(Host);
 
@@ -1965,7 +1965,7 @@ public sealed class ReportExportFixture : IAsyncLifetime
     }
 
     // withCreatedBy 在同一份資料後面多一欄「建立人員」。第五步不能用 GL 沒有配對的欄位，
-    // 用到編製人員的情境需要這一欄；其他測試用原本的欄位。
+    // 用到編製人員的情境需要這一欄，其他測試則用原本的欄位。
     internal static Task<string> SetupProjectAsync(HandlerTestHost host, bool withCreatedBy = false) =>
         InlineWorkbookProject.SetupAsync(
             host,
@@ -1985,7 +1985,7 @@ public sealed class ReportExportFixture : IAsyncLifetime
         "export.validationReports",
         JsonSerializer.Serialize(new { resultId = ValidationResultId }));
 
-    /// <summary>科目配對範本是工作檔：回傳完整路徑，不在 reports 裡。</summary>
+    /// <summary>科目配對範本是工作檔，所以回傳的是完整路徑，不會列在 reports 裡。</summary>
     internal async Task<string> ExportAccountMappingTemplatePathAsync()
     {
         var response = await Host.DispatchAsync(

@@ -3,8 +3,8 @@ using JET.Domain;
 namespace JET.AuditCore;
 
 /// <summary>
-/// Application 交給資料驗證的輸入。只帶案件現況、這次執行的結果代號與時間，以及抽樣參數，
-/// 不帶 GL 與 TB 的資料列。可用欄位的意義同 <see cref="AuditProjectSnapshot"/>。
+/// Application 交給資料驗證的輸入。內容只有案件現況、這次執行的結果代號與時間，以及抽樣參數，
+/// 沒有 GL 與 TB 的資料列。可用欄位的意義和 <see cref="AuditProjectSnapshot"/> 相同。
 /// </summary>
 internal sealed record ValidationRequest(
     string ProjectId,
@@ -39,26 +39,26 @@ internal sealed record ValidationPlan(
 }
 
 /// <summary>
-/// 金額級距 SQL 用的一個門檻，已換算成 scaled 整數。<c>ParameterName</c> 是 AuditCore 定的固定參數名；
-/// Infrastructure 只把 <c>ValueScaled</c> 綁上去，不解讀級距的意義。
+/// 金額級距 SQL 用的一個門檻，已換算成 scaled 整數。<c>ParameterName</c> 是 AuditCore 定好的固定參數名。
+/// Infrastructure 只負責把 <c>ValueScaled</c> 綁到這個參數上，級距代表什麼由 AuditCore 決定。
 /// </summary>
 internal sealed record ValidationAmountThreshold(
     string ParameterName,
     long ValueScaled);
 
 /// <summary>
-/// 流程總覽金額級距的計畫。CASE 運算式、級距的鍵、順序，以及區間含不含邊界，都由 AuditCore 決定；
+/// 流程總覽金額級距的計畫。CASE 運算式、級距的鍵、順序，以及區間含不含邊界，都由 AuditCore 決定。
 /// 資料庫實作只把同一個片段套到自己的分錄表上。
 /// </summary>
 internal sealed record ValidationAmountDistributionPlan(
     IReadOnlyList<ValidationAmountThreshold> Thresholds);
 
-/// <summary>資料庫用一個 GROUP BY CASE 查回的一個級距與筆數；沒有分錄的級距不會出現。</summary>
+/// <summary>資料庫用 GROUP BY CASE 查回的一個級距與它的筆數。沒有分錄的級距不會出現在查詢結果裡。</summary>
 internal sealed record ValidationAmountBinCount(
     string Key,
     long Count);
 
-/// <summary>AuditCore 整理好的一個金額級距。累計百分比不算零元分錄，取到小數一位。</summary>
+/// <summary>AuditCore 整理好的一個金額級距。累計百分比不把零元分錄算進去，取到小數第一位。</summary>
 internal sealed record ValidationAmountDistributionBin(
     string Key,
     long Count,
@@ -69,8 +69,8 @@ internal sealed record ValidationAmountDistribution(
     IReadOnlyList<ValidationAmountDistributionBin> Bins);
 
 /// <summary>
-/// 分錄金額級距的唯一 catalog。顯示共 15 欄：zero 加 14 個非零 1–2–5 級距。
-/// SQL 以正負對稱界線表達絕對值區間，不直接呼叫 ABS，避免 BIGINT min 溢位。
+/// 分錄金額級距的唯一 catalog，共顯示 15 欄，也就是 zero 與 14 個非零的 1–2–5 級距。
+/// SQL 用正負對稱的界線表達絕對值區間，而不直接呼叫 ABS，因為對 BIGINT 的最小值取絕對值會溢位。
 /// </summary>
 internal static class ValidationAmountDistributionCatalog
 {
@@ -124,8 +124,8 @@ internal static class ValidationAmountDistributionCatalog
     }
 
     /// <summary>
-    /// 互斥 bucket CASE：lt1k 為嚴格小於；其餘有限級距包含本級上界；
-    /// gt10M 嚴格大於 10M。呼叫端須把本片段同時放進 SELECT 與 GROUP BY。
+    /// 產生級距互不重疊的 CASE 運算式。lt1k 只收絕對值嚴格小於 1k 的金額，其餘有限級距都包含本級的上界，
+    /// gt10M 收絕對值嚴格大於 10M 的金額。呼叫端要把這個片段同時放進 SELECT 與 GROUP BY。
     /// </summary>
     internal static string CaseExpression(string amountSql) =>
         $"""
@@ -156,8 +156,8 @@ internal static class ValidationAmountDistributionCatalog
 }
 
 /// <summary>
-/// <c>gl_control_total</c> 裡納入核對的來源筆數與借貸合計。是否相符不在 Infrastructure 算，
-/// 由 AuditCore 的 Finalize 拿它和目前 GL 的筆數與合計比對。
+/// <c>gl_control_total</c> 裡納入核對的來源筆數與借貸合計。Infrastructure 只負責查回這些數字，
+/// 是否相符由 AuditCore 的 Finalize 拿它們和目前 GL 的筆數與合計比對。
 /// </summary>
 internal sealed record ValidationControlTotalsFacts(
     long EligibleSourceRowCount,
@@ -166,7 +166,7 @@ internal sealed record ValidationControlTotalsFacts(
 
 /// <summary>
 /// 資料庫交易執行完後交回 AuditCore 的原始數字與明細。明細用 UnbalancedVoucher、BlankRecordRow 這些列型別，筆數有上限。
-/// status、N/A，以及存入筆數與合計是否相符，都不在 Infrastructure 決定。
+/// status、N/A，以及存入筆數與合計是否相符，都不由 Infrastructure 決定。
 /// </summary>
 internal sealed record ValidationFacts(
     GlPopulationSummary PopulationSummary,
@@ -187,7 +187,7 @@ internal sealed record ValidationFacts(
     IReadOnlyList<SourceQualityFindingRow>? SourceQualitySampleRows = null);
 
 /// <summary>
-/// 資料驗證 Finalize 的結果。<c>Data</c> 的形狀和 action 回應、報告使用的相同；
+/// 資料驗證 Finalize 的結果。<c>Data</c> 的結構和 action 回應、報告用的相同。
 /// <c>Manifest</c> 保留每項程序的適用性判定、狀態與計數。
 /// </summary>
 internal sealed record ValidationResult(
@@ -196,9 +196,9 @@ internal sealed record ValidationResult(
     ValidationAmountDistribution AmountDistribution);
 
 /// <summary>
-/// 資料驗證的執行介面，由 Infrastructure 實作。查詢各項數字、寫入 INF 樣本與儲存摘要都在同一個交易裡。
-/// <c>finalize</c> 由呼叫端提供，只用查回的數字與筆數有上限的明細決定 status 與摘要；
-/// Infrastructure 不解讀 action 回應的格式。
+/// 資料驗證的執行介面，由 Infrastructure 實作。查詢各項數字、寫入資料可靠性測試的樣本與儲存摘要都在同一個交易裡。
+/// <c>finalize</c> 由呼叫端提供，只用查回的數字與筆數有上限的明細決定 status 與摘要，
+/// 所以 Infrastructure 不需要理解 action 回應的格式。
 /// </summary>
 internal interface IValidationFactsPort
 {

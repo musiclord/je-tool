@@ -7,7 +7,7 @@ namespace JET.Infrastructure;
 /// 分頁讀出 INF 抽樣的樣本分錄明細，分頁用 keyset 方式：用上一頁最後一筆的排序鍵接下一頁。
 /// 從 inf_sample JOIN gl 取要顯示的欄位，借方與貸方金額各一欄；只讀呼叫端指定的 resultId 那一次抽出的樣本。
 /// 排序、搜尋與換頁條件由 <c>KeysetPaging.Plan</c> 依 <c>ResultPageSorting.InfSample</c> 組出，沒有指定排序時依 entry_id 升冪；
-/// LIMIT 的寫法取自 <see cref="ISqlDialect"/>。SELECT 多取 g.entry_id，用來編下一頁的 cursor；它不是回給前端的欄位。
+/// LIMIT 的寫法取自 <see cref="ISqlDialect"/>。SELECT 多取 g.entry_id，只用來編下一頁的 cursor，不會回給前端。
 /// 資料可靠性抽樣清單與底稿 step2 讀完全部樣本時改用 <see cref="IInfSampleStreamRepository"/>，一個查詢讀完。
 /// </summary>
 public sealed class LocalInfSamplePageRepository(ILocalProjectDatabase database)

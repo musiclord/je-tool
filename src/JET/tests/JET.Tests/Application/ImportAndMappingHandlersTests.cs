@@ -20,7 +20,7 @@ public sealed class ImportAndMappingHandlersTests
         }
         """;
 
-    /// <summary>5 列平衡 GL workbook：稀疏借貸欄 + 一筆文字金額 + 日期 cell。</summary>
+    /// <summary>5 列借貸平衡的 GL 活頁簿：借貸欄每列只填一側，其中一筆金額寫成文字，日期寫成日期儲存格。</summary>
     private static string WriteGlWorkbook()
     {
         return TestWorkbookBuilder.WriteWorkbook(ws =>
@@ -119,7 +119,7 @@ public sealed class ImportAndMappingHandlersTests
         using var host = new HandlerTestHost();
         await host.DispatchAsync("project.create", CreatePayload);
 
-        // 支援 .xls；.xlsb 不支援，要拒絕並保留多檔錯誤定位。
+        // 支援 .xls，但不支援 .xlsb，所以 .xlsb 要被拒絕。多檔匯入時還要指出是哪個檔案出錯，這部分由 Import_BatchPayload_UnsupportedLaterSource_NamesFailingFile 核對。
         var xlsPath = Path.Combine(Path.GetTempPath(), $"jet-{Guid.NewGuid():N}.xlsb");
         await File.WriteAllTextAsync(xlsPath, "not a real xls");
         try
@@ -141,7 +141,7 @@ public sealed class ImportAndMappingHandlersTests
         using var host = new HandlerTestHost();
         await host.DispatchAsync("project.create", CreatePayload);
 
-        // mode 白名單：replace / append（錯誤碼 unsupported_mode）
+        // mode 只接受 replace 與 append，其他值回錯誤碼 unsupported_mode。
         var glPath = WriteGlWorkbook();
         try
         {
@@ -164,7 +164,7 @@ public sealed class ImportAndMappingHandlersTests
         using var host = new HandlerTestHost();
         await host.DispatchAsync("project.create", CreatePayload);
 
-        // 狀態轉換負向：第一個來源必須走 replace
+        // 第一個來源一定要用 replace，還沒有批次就用 append 會被拒絕。
         var glPath = WriteGlWorkbook();
         try
         {
@@ -199,7 +199,7 @@ public sealed class ImportAndMappingHandlersTests
                     "import.gl.fromFile",
                     JsonSerializer.Serialize(new { filePath = mismatchPath, mode = "append" })));
 
-            // 雙向差集都要指名：來源多出 c、來源缺少 b（錯誤碼 column_mismatch）
+            // 兩個方向的差異都要指名：來源多出 c、來源缺少 b，錯誤碼是 column_mismatch。
             Assert.Equal(JetErrorCodes.ColumnMismatch, ex.Code);
             Assert.Contains("c", ex.Message);
             Assert.Contains("b", ex.Message);
@@ -301,7 +301,7 @@ public sealed class ImportAndMappingHandlersTests
         }
     }
 
-    /// <summary>Q1（5 列）+ Q2（4 列）兩個工作表、同一組欄名的活頁簿（多來源精靈的典型輸入）。</summary>
+    /// <summary>有 Q1（5 列）與 Q2（4 列）兩個工作表、欄名相同的活頁簿，是多來源精靈的典型輸入。</summary>
     private static string WriteQuarterWorkbook()
     {
         return TestWorkbookBuilder.WriteWorkbook(ws =>
@@ -344,8 +344,8 @@ public sealed class ImportAndMappingHandlersTests
         });
     }
 
-    // journey test：多工作表合併匯入的完整使用者旅程（replace Q1 → commit → append Q2 →
-    // 配對失效 → 重新 commit → resume）。分階段斷言屬同一行為鏈。
+    // 完整流程測試：多工作表合併匯入的整段操作。先用 replace 匯入 Q1 並確認配對，再用 append 追加 Q2，原配對隨之失效，
+    // 接著重開案件，最後重新確認配對。各階段的斷言屬於同一條操作流程。
     [Fact]
     public async Task Append_TwoWorksheets_FullPipeline()
     {
@@ -357,7 +357,7 @@ public sealed class ImportAndMappingHandlersTests
             var created = await host.DispatchAsync("project.create", CreatePayload);
             var projectId = created.GetProperty("projectId").GetString()!;
 
-            // 階段 1：第一個工作表以 replace 開批（rowCount = addedRowCount）
+            // 步驟 1：第一個工作表以 replace 建立批次（rowCount 等於 addedRowCount）
             var first = await host.DispatchAsync(
                 "import.gl.fromFile",
                 JsonSerializer.Serialize(new { filePath = path, sheetName = "Q1" }));
@@ -366,11 +366,11 @@ public sealed class ImportAndMappingHandlersTests
             var firstSource = Assert.Single(first.GetProperty("sources").EnumerateArray());
             Assert.Equal("Q1", firstSource.GetProperty("sheetName").GetString());
 
-            // 階段 2：commit 配對（之後會被 append 失效）
+            // 步驟 2：確認配對（之後會因追加匯入而失效）
             var commit = await host.DispatchAsync("mapping.commit.gl", GlCommitPayload);
             Assert.Equal(5, commit.GetProperty("projectedRowCount").GetInt32());
 
-            // 階段 3：第二個工作表 append（批次總列數累計、批次 ID 不變、欄序不變）
+            // 步驟 3：以 append 追加第二個工作表（批次總列數累計，批次 ID 與欄位順序不變）
             var second = await host.DispatchAsync(
                 "import.gl.fromFile",
                 JsonSerializer.Serialize(new { filePath = path, sheetName = "Q2", mode = "append" }));
@@ -384,14 +384,14 @@ public sealed class ImportAndMappingHandlersTests
             Assert.Equal("Q2", sources[1].GetProperty("sheetName").GetString());
             Assert.Equal(4, sources[1].GetProperty("rowCount").GetInt32());
 
-            // 階段 4：append 使配對失效（project.load 的 mapping.gl 為 null）、來源清單可 resume
+            // 步驟 4：追加匯入讓配對失效，project.load 的 mapping.gl 是 null，重開案件後來源清單照樣讀得回來
             var loaded = await host.DispatchAsync("project.load", JsonSerializer.Serialize(new { projectId }));
             Assert.Equal(JsonValueKind.Null, loaded.GetProperty("mapping").GetProperty("gl").ValueKind);
             var glState = loaded.GetProperty("importState").GetProperty("gl");
             Assert.Equal(9, glState.GetProperty("rowCount").GetInt32());
             Assert.Equal(2, glState.GetProperty("sources").GetArrayLength());
 
-            // 階段 5：重新 commit → 投影涵蓋全部 9 列（兩個來源合併為單一母體）
+            // 步驟 5：重新確認配對後，投影應涵蓋全部 9 列（兩個來源合併為同一份 GL）
             var recommit = await host.DispatchAsync("mapping.commit.gl", GlCommitPayload);
             Assert.Equal(9, recommit.GetProperty("projectedRowCount").GetInt32());
         }
@@ -420,7 +420,7 @@ public sealed class ImportAndMappingHandlersTests
             Assert.Equal(5, glImport.GetProperty("rowCount").GetInt32());
             Assert.Equal(7, glImport.GetProperty("columns").GetArrayLength());
 
-            // commit 先於 TB import → no_import_batch
+            // 尚未匯入 TB 就先確認配對時，應回報 no_import_batch
             var noBatch = await Assert.ThrowsAsync<JetActionException>(
                 () => host.DispatchAsync(
                     "mapping.commit.tb",
@@ -433,11 +433,11 @@ public sealed class ImportAndMappingHandlersTests
                 JsonSerializer.Serialize(new { filePath = tbPath }));
             Assert.Equal(2, tbImport.GetProperty("rowCount").GetInt32());
 
-            // 沒有自動建議，必須以明確手動配對繼續。
+            // 沒有自動建議的 action，必須明確手動配對才能繼續。
             await Assert.ThrowsAsync<KeyNotFoundException>(() => host.DispatchAsync(
                 "mapping.autoSuggest", "{}"));
 
-            // 缺 description → missing_required_mapping
+            // 缺少 description 欄位配對時，應回報 missing_required_mapping
             var missing = await Assert.ThrowsAsync<JetActionException>(
                 () => host.DispatchAsync(
                     "mapping.commit.gl",
@@ -473,13 +473,13 @@ public sealed class ImportAndMappingHandlersTests
                 """);
             Assert.Equal(2, tbCommit.GetProperty("projectedRowCount").GetInt32());
 
-            // 平衡 workbook → target SUM = 0；dev panel 路徑驗證
+            // 用開發工具的資料表查詢讀回投影後的 gl，確認借貸平衡的 5 列都寫進去了
             var page = await host.DispatchAsync(
                 "dev.db.tableData",
                 """{ "tableName": "gl", "limit": 50 }""");
             Assert.Equal(5, page.GetProperty("totalCount").GetInt64());
 
-            // project.load 回傳 resume 狀態
+            // project.load 回傳接續作業需要的狀態
             var loaded = await host.DispatchAsync(
                 "project.load",
                 JsonSerializer.Serialize(new { projectId }));
@@ -563,8 +563,8 @@ public sealed class ImportAndMappingHandlersTests
             var beforeBatchId = beforeMapping.GetProperty("sourceBatchId").GetString();
             var beforeStep = beforeLoad.GetProperty("project").GetProperty("currentStep").GetInt32();
 
-            // 模擬同一已提交 batch 的第二列來源值被外部改成讀不成金額的內容：recommit 會先處理
-            // 第一列，再於第二列失敗。projection transaction 必須把 delete/partial insert/config update 全部回滾。
+            // 模擬同一個已提交 batch 的第二列來源值被外部改成讀不成金額的內容。recommit 會先處理第一列，
+            // 再在第二列失敗，projection transaction 必須把刪除、寫到一半的插入與設定更新全部回滾。
             var database = new SqliteProjectDatabase(new JetProjectFolder(host.ProjectsRoot));
             await using (var connection = database.CreateConnection(projectId))
             {
@@ -611,7 +611,7 @@ public sealed class ImportAndMappingHandlersTests
         "114/01/02,D900,5100,進貨,民國日期列,\"1,250.00\",\n" +
         "114/01/02,D900,1101,現金,民國日期列,,\"1,250.00\"\n";
 
-    // 契約：import.*.fromFile 支援 .csv / .txt（.txt 視為 CSV 內容）
+    // import.*.fromFile 支援 .csv 與 .txt，.txt 當成 CSV 內容讀取。
     [Theory]
     [InlineData(".csv")]
     [InlineData(".txt")]
@@ -634,8 +634,8 @@ public sealed class ImportAndMappingHandlersTests
             var commit = await host.DispatchAsync("mapping.commit.gl", GlCommitPayload);
             Assert.Equal(4, commit.GetProperty("projectedRowCount").GetInt32());
 
-            // 投影結果（值＋身分）：D900 的民國日期 114/01/02 須標準化為 2025-01-02，
-            // 引號千分位金額 "1,250.00" 須以 scale 10000 轉為 12500000。
+            // 核對投影後的列與值：D900 的民國日期 114/01/02 要標準化為 2025-01-02，
+            // 引號千分位金額 "1,250.00" 要以 scale 10000 轉為 12500000。
             var table = await host.DispatchAsync(
                 "dev.db.tableData",
                 """{ "tableName": "gl", "limit": 50 }""");
@@ -664,7 +664,7 @@ public sealed class ImportAndMappingHandlersTests
     {
         using var host = new HandlerTestHost();
 
-        // Q1 是第一個工作表；request 指定 Q2 必須讀到 Q2 的標頭與列數
+        // Q1 是第一個工作表，request 指定 Q2 時必須讀到 Q2 的標頭與列數
         var path = TestWorkbookBuilder.WriteWorkbook(ws =>
         {
             ws.Name = "Q1";
@@ -721,7 +721,7 @@ public sealed class ImportAndMappingHandlersTests
         }
     }
 
-    /// <summary>單欄最小來源檔（payload 選項驗證用）；兩種副檔名都以 TestWorkbookBuilder.Delete 清理。</summary>
+    /// <summary>驗證 payload 選項用的最小來源檔。兩種副檔名都用 TestWorkbookBuilder.Delete 清理。</summary>
     private static string WriteMinimalSource(string extension)
     {
         return extension == ".csv"
@@ -733,12 +733,12 @@ public sealed class ImportAndMappingHandlersTests
             });
     }
 
-    // 決策表：可選欄位 × 副檔名適用性（import.*.fromFile），每列一個行為
+    // import.*.fromFile 的決策表：每列是一個可選欄位和副檔名的組合，各對應一種行為
     [Theory]
-    [InlineData(".csv", "sheetName", "Q1")]     // sheetName 僅適用 .xlsx
-    [InlineData(".csv", "encoding", "latin-1")] // encoding 白名單（utf-8/big5/utf-16）之外
+    [InlineData(".csv", "sheetName", "Q1")]     // sheetName 只適用 .xlsx
+    [InlineData(".csv", "encoding", "latin-1")] // encoding 不在允許的 utf-8、big5、utf-16 之內
     [InlineData(".xlsx", "encoding", "utf-8")]  // encoding 不適用 .xlsx
-    [InlineData(".csv", "delimiter", "::")]     // delimiter 必須是白名單單字元
+    [InlineData(".csv", "delimiter", "::")]     // delimiter 必須是允許清單裡的單一字元
     [InlineData(".xlsx", "delimiter", ",")]     // delimiter 不適用 .xlsx
     public async Task Import_InvalidOptionField_ThrowsInvalidPayload(string extension, string field, string value)
     {

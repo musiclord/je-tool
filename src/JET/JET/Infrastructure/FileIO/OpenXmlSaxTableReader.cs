@@ -16,7 +16,7 @@ namespace JET.Infrastructure;
 /// - 數值一律先從 double 轉成 decimal，再用 InvariantCulture 轉成字串，去掉浮點數的尾數誤差；
 ///   超出 decimal 範圍時改用 "R" 格式。
 /// - 標頭用共用的 TabularHeaderNormalizer 正規化，結果和文字檔讀取器完全相同。
-///   資料列超出標頭範圍的儲存格有資料時，補一個 COL_{欄號} 佔位欄，不會丟掉。
+///   資料列超出標頭範圍的儲存格有資料時，補一個 COL_{欄號} 預留欄，這些資料才不會被丟掉。
 /// - request.SheetName 指定要讀的工作表，不分大小寫；沒有指定時讀第一個資料工作表，chartsheet 不算。
 /// - 共用字串格的編號在共用字串表裡找不到時，檔案已經損壞，停下來指出工作表與儲存格，不當成空白讀進來。
 /// - 有公式、卻沒有存計算結果的格子讀成空白；request.FormulasWithoutResult 有值時，讀資料列時順便記下格數與第一格。
@@ -68,7 +68,7 @@ public sealed class OpenXmlSaxTableReader : ITabularFileReader
 
             if (header is null)
             {
-                // 空的工作表回傳空的欄名清單。檢視只是預覽，不是匯入；匯入精靈會顯示這張工作表沒有資料，不讓整個檔案失敗。
+                // 空的工作表回傳空的欄名清單。檢視只用來預覽，所以不讓整個檔案失敗，匯入精靈會顯示這張工作表沒有資料。
                 worksheets.Add(new WorksheetInspection(name, [], null));
                 continue;
             }
@@ -138,7 +138,7 @@ public sealed class OpenXmlSaxTableReader : ITabularFileReader
                 var columnNumber = cell.ColumnNumber;
                 if (!headerByColumn.TryGetValue(columnNumber, out var header))
                 {
-                    // 這一欄在標頭範圍之外卻有資料：第一次遇到時補一個佔位欄，有資料的欄不會被丟掉。
+                    // 這一欄在標頭範圍之外卻有資料：第一次遇到時補一個預留欄，有資料的欄不會被丟掉。
                     header = SynthesizePlaceholder(columnNumber, usedNames!);
                     headerByColumn[columnNumber] = header;
                 }
@@ -166,7 +166,7 @@ public sealed class OpenXmlSaxTableReader : ITabularFileReader
 
     /// <summary>
     /// 文件與底層 FileStream 的生命週期綁定：SDK 以路徑開檔在失敗時可能不釋放控制代碼
-    /// （鎖住使用者的來源檔），因此自管 stream，開檔失敗即釋放。
+    /// （進而鎖住使用者的來源檔），因此自行管理 stream，開檔失敗時立即釋放。
     /// </summary>
     private sealed class WorkbookHandle(SpreadsheetDocument document, FileStream stream) : IDisposable
     {
@@ -190,14 +190,14 @@ public sealed class OpenXmlSaxTableReader : ITabularFileReader
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            // 被其他程式獨占、沒有權限或磁碟讀取失敗：只寫檔名與下一步，不放 .NET 英文訊息與完整路徑。
+            // 檔案被其他程式獨占、沒有權限或磁碟讀取失敗時，訊息只寫檔名與下一步，不放 .NET 的英文訊息與完整路徑。
             stream?.Dispose();
             throw SourceFileErrors.CannotOpen(filePath, ex);
         }
         catch (Exception ex) when (ex is InvalidOperationException or FormatException
             or ArgumentException or OpenXmlPackageException or InvalidDataException)
         {
-            // FileFormatException（壞 zip / 非 OPC 套件）繼承 FormatException，已涵蓋
+            // FileFormatException（損壞的 zip 或不是 OPC 套件）繼承自 FormatException，這個 catch 已經涵蓋。
             stream?.Dispose();
             throw new JetActionException(
                 JetErrorCodes.FileReadError,
@@ -223,7 +223,7 @@ public sealed class OpenXmlSaxTableReader : ITabularFileReader
                 continue;
             }
 
-            // chartsheet / dialogsheet 不是資料工作表
+            // chartsheet 與 dialogsheet 不是資料工作表
             if (workbookPart.TryGetPartById(relationshipId, out var part) && part is WorksheetPart worksheetPart)
             {
                 sheets.Add((sheet.Name?.Value ?? string.Empty, worksheetPart));
@@ -425,7 +425,7 @@ public sealed class OpenXmlSaxTableReader : ITabularFileReader
     {
         var name = $"COL_{columnNumber}";
 
-        // 佔位欄名和檔案裡真正的標頭同名時，照標頭正規化的做法加上 _2、_3。這種情形很少見，編號的順序不保證。
+        // 預留欄名和檔案裡真正的標頭同名時，照標頭正規化的做法加上 _2、_3。這種情形很少見，編號的順序不保證。
         var suffix = 2;
         while (!usedNames.Add(name))
         {
@@ -493,7 +493,7 @@ public sealed class OpenXmlSaxTableReader : ITabularFileReader
     }
 
     /// <summary>
-    /// 只取 &lt;t&gt; 與 &lt;r&gt;&lt;t&gt;，排除 rPh / phoneticPr（注音標示不屬儲存格內容）。
+    /// 只取 &lt;t&gt; 與 &lt;r&gt;&lt;t&gt;，排除 rPh 與 phoneticPr（注音標示不屬儲存格內容）。
     /// 呼叫端再以 <see cref="ExcelText.Decode"/> 還原 Excel 的 _xHHHH_ 寫法：Excel 存檔時把控制字元寫成這種樣子，
     /// 使用者在 Excel 看到什麼，JET 就匯入什麼。
     /// </summary>
@@ -511,15 +511,15 @@ public sealed class OpenXmlSaxTableReader : ITabularFileReader
                 case Run run when run.Text is not null:
                     builder.Append(run.Text.Text);
                     break;
-                    // PhoneticRun（rPh）/ PhoneticProperties（phoneticPr）一律跳過
+                    // PhoneticRun（rPh）與 PhoneticProperties（phoneticPr）一律略過
             }
         }
 
         return builder.ToString();
     }
 
-    // 每個樣式的數字格式編號，依 cellXfs 的順序。styles.xml 恆小，DOM 載入；cellXfs 的 numFmtId 為準
-    // （不依賴 applyNumberFormat 旗標，與 Excel 實際呈現一致）。
+    // 每個樣式的數字格式編號，依 cellXfs 的順序。styles.xml 一定很小，所以直接用 DOM 載入。編號以 cellXfs 的 numFmtId 為準，
+    // 不看 applyNumberFormat 旗標，結果才和 Excel 實際顯示的一致。
     private static int[] ReadNumberFormatIds(WorkbookPart workbookPart) =>
         (workbookPart.WorkbookStylesPart?.Stylesheet?.CellFormats?.Elements<CellFormat>() ?? [])
             .Select(xf => (int)(xf.NumberFormatId?.Value ?? 0))
@@ -604,7 +604,7 @@ public sealed class OpenXmlSaxTableReader : ITabularFileReader
 
         if (!double.TryParse(rawValue, NumberStyles.Float, CultureInfo.InvariantCulture, out var number))
         {
-            // 數值儲存格的內容解析不成數字時，仍然保留原文，確認配對時會報錯。
+            // 數值儲存格的內容解析不成數字時，仍然保留原文，確認配對時會回報錯誤。
             // 欄位型別照儲存格型別記成數字，不因為內容像文字就改記成文字。
             return new ExtractedCellValue(rawValue.Trim(), LegacyFieldKind.Number, DecimalPlaces: 0);
         }

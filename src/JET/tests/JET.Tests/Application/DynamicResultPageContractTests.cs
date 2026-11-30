@@ -6,8 +6,8 @@ using Xunit;
 namespace JET.Tests.Application;
 
 /// <summary>
-/// filter／INF dynamic result columns 的 wire contract。全部資料為自含 synthetic workbook；
-/// oracle 直接來自 committed RDE ordinal、輸入列與 frozen wire type，不重算篩選 SQL。
+/// 篩選與 INF 動態結果欄位在回應裡的契約。資料全部來自測試自己產生的合成活頁簿。
+/// 預期值直接取自確認配對時存下的攸關資料元素順序、輸入列與固定的回應型別，不靠重新執行篩選 SQL 算出。
 /// </summary>
 public sealed class DynamicResultPageContractTests
 {
@@ -43,7 +43,7 @@ public sealed class DynamicResultPageContractTests
         using var host = new HandlerTestHost();
         var setup = await SetupRdeProjectAsync(host);
 
-        // AST 刻意 date 在 text 前；輸出仍須依 committed ordinal（amount, text, date）取 text, date。
+        // AST 刻意把 date 放在 text 前面，輸出仍要照確認配對時存下的順序（amount, text, date）取出 text 與 date。
         await host.DispatchAsync("filter.commit", JsonSerializer.Serialize(new
         {
             scenarios = new[]
@@ -168,7 +168,7 @@ public sealed class DynamicResultPageContractTests
                 manualValues = new[] { "true", "1" },
                 automaticValues = new[] { "false", "0" }
             },
-            // committed ordinal 刻意和字母順序、型別順序不同。
+            // 這裡存下的欄位順序刻意和字母順序、型別順序都不同。
             rdeFields = new object[]
             {
                 new { sourceColumn = "自訂金額", label = "自訂金額", valueType = "amount" },
@@ -205,7 +205,7 @@ public sealed class DynamicResultPageContractTests
         Assert.Equal(expected.Length, columns.Length);
         for (var index = 0; index < expected.Length; index++)
         {
-            // 欄位定義帶 sortable，固定欄可排序、攸關資料元素欄位不能。
+            // 欄位定義帶 sortable，固定欄可以排序，攸關資料元素欄位不能排序。
             JsonShape.HasExactKeys(columns[index], "key", "label", "valueType", "isCustom", "sortable");
             Assert.Equal(expected[index].Key, columns[index].GetProperty("key").GetString());
             Assert.Equal(expected[index].Label, columns[index].GetProperty("label").GetString());

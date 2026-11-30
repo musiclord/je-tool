@@ -29,7 +29,7 @@ public sealed class ActiveProjectSnapshotTests
         var running = handler.HandleAsync(EmptyPayload(), CancellationToken.None);
         await sqlitePages.Entered.Task.WaitAsync(TimeSpan.FromSeconds(10));
 
-        // 查詢還卡在第一組時，另一個請求載入了另一個 SQLite 案件 B；測的是查詢不換組。
+        // 查詢還卡在案件 A 的資料庫組裡時，另一個請求載入另一個 SQLite 案件 B。這裡要確認查詢不會中途改用案件 B 的資料庫組。
         session.Enter(
             "case-b",
             TestProjectRepositories.Unconfigured(ProjectDocument.DefaultDatabaseProvider) with
@@ -71,7 +71,7 @@ public sealed class ActiveProjectSnapshotTests
         return document.RootElement.Clone();
     }
 
-    /// <summary>記錄收到的案件編號；在放行之前停在查詢裡，用來模擬查詢進行中。</summary>
+    /// <summary>記錄收到的案件編號，並在放行之前停在查詢裡，用來模擬查詢進行中。</summary>
     private sealed class BlockingBlankPageRepository : IAccountMappingBlankPageRepository
     {
         private readonly TaskCompletionSource _release = new(TaskCreationOptions.RunContinuationsAsynchronously);

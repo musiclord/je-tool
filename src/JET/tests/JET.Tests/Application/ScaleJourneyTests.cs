@@ -50,27 +50,27 @@ internal enum ScaleJourneyShape
     /// <summary>每張傳票一借一貸，每一百張有一張符合條件。</summary>
     Spread,
 
-    /// <summary>每張傳票一借一貸，一半的傳票符合條件：單一情境命中的分錄很多。</summary>
+    /// <summary>每張傳票一借一貸，一半的傳票符合條件，所以單一情境命中的分錄很多。</summary>
     ManyHits,
 
-    /// <summary>固定 40 張傳票，分錄平均分到每一張：資料量加倍時每張傳票的分錄也加倍，一半的分錄符合條件。</summary>
+    /// <summary>固定 40 張傳票，分錄平均分到每一張，所以資料量加倍時每張傳票的分錄也加倍。一半的分錄符合條件。</summary>
     BigVouchers,
 }
 
 /// <summary>
 /// 用程式生成的合成 GL，照使用者操作的順序走完建案、匯入 GL 與 TB、
 /// 確認兩份配對、驗證、預篩選、條件保存、條件篩選報告與底稿，每一步記下耗時、程式的記憶體、資料庫檔與記錄檔大小，
-/// 最後檢查資料庫完整性。只記數字，不斷言快慢。
+/// 最後檢查資料庫完整性。測試只記錄這些數字，跑得再慢也不會失敗。
 /// 只在設定 JET_SCALE_JOURNEY=1 時執行，帶 Scale 特徵，一般的測試執行不會跑到它；要量時直接執行建置好的測試程式，
 /// 用 --filter-class 指定這個類別。
 /// 列數預設一百萬，JET_SCALE_JOURNEY_ROWS 可以寫一個數字，或用逗號隔開的幾個數字，依序各量一次，最後列出相鄰兩次的倍數。
 /// JET_SCALE_JOURNEY_SHAPE 選資料形狀：spread（預設）、manyHits 或 bigVouchers，說明見 <see cref="ScaleJourneyShape"/>。
 /// JET_SCALE_JOURNEY_MEASURE_WORK=1 時另記每一步的資料庫工作量與 SQL 次數；量工作量會讓 SQLite 變慢，所以預設不開，
 /// 量時間與量工作量分開執行。
-/// 這個量測另外記：每一步期間每 50 毫秒取樣的工作集與受控堆積尖峰、GC 暫停的合計與取樣到的最長一次，
+/// 這個量測另外記下每一步期間每 50 毫秒取樣的工作集與受控堆積尖峰、GC 暫停的合計與取樣到的最長一次，
 /// 以及條件篩選報告匯出到一半時取消，從要求取消到真的停下花了幾秒。
-/// 只量 SQLite；JET_SCALE_JOURNEY_PROVIDER 設成其他名稱時不量；
-/// JET_SCALE_JOURNEY_OUTPUT 指定時另把結果寫成檔案。資料全部合成，放在系統暫存資料夾，結束時刪除。
+/// 只量 SQLite，JET_SCALE_JOURNEY_PROVIDER 設成其他名稱時這次不量。
+/// 指定 JET_SCALE_JOURNEY_OUTPUT 時，另外把結果寫成檔案。資料全部合成，放在系統暫存資料夾，結束時刪除。
 /// </summary>
 public sealed class ScaleJourneyTests(ITestOutputHelper output)
 {

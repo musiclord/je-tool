@@ -12,7 +12,7 @@ public sealed class FrontendSourceOnlyRulesTests
     [Fact]
     public void MoneyDisplay_NeverFormatsNumbersToFourDecimalPlaces()
     {
-        // 畫面的金額一律兩位小數加千分位；這條只管畫面，不管報表與底稿。
+        // 畫面的金額一律兩位小數加千分位。這條只管畫面，報表與底稿不在範圍內。
         // 為什麼行為測試替代不了：前端測試只檢查已知畫面上的金額，
         // 之後新加的格式化程式不會被涵蓋；整個前端都不得出現四位小數，只能掃描全部原始碼。
         // 右側資料預覽的金額固定顯示四位，不受這條限制。

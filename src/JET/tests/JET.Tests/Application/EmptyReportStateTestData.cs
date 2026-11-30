@@ -2,8 +2,8 @@ using JET.Domain;
 
 namespace JET.Tests.Application;
 
-// 匯出須讀完整目前來源，這兩個替身只供明示沒有篩選情境的seam fixture。
-// 不加到Unconfigured的預設值；其他未宣告依賴仍保持null並立即失敗。
+// 匯出必須讀完整的目前來源，所以這兩個替身只給明確表示沒有篩選情境的 seam fixture 使用，
+// 不加進 Unconfigured 的預設值。其他沒有宣告的依賴仍維持 null，用到時會立即失敗。
 internal static class EmptyReportStateTestData
 {
     internal static IResultStaleStateStore StaleStates { get; } = new EmptyStaleStates();

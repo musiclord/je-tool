@@ -25,9 +25,9 @@ internal interface IAuditedReportPublishingStore
 }
 
 /// <summary>
-/// 包住報告清單的 store。每次成功發布正式報告後，由這裡在案件的操作紀錄加一筆，記下發布了幾份、取代了幾份同種類的舊報告；
-/// 只有這裡記這種紀錄。寫不進操作紀錄時報告檔已經發布，不讓這次發布失敗；失敗記進支援日誌，
-/// 經 <see cref="IAuditedReportPublishingStore"/> 發布時另回提醒。
+/// 包住報告清單的 store。每次成功發布正式報告後，由這裡在案件的操作紀錄加一筆，記下發布了幾份、取代了幾份同種類的舊報告，
+/// 這種紀錄只有這裡會寫。操作紀錄寫不進去時，報告檔已經發布，所以這次發布仍算成功；失敗會記進支援日誌，
+/// 經 <see cref="IAuditedReportPublishingStore"/> 發布時另外回傳提醒。
 /// 被包住的檔案 store 只負責把暫存檔改名成正式檔，以及讀寫報告清單檔，沒有清理功能。
 /// </summary>
 internal sealed class AuditedReportStore(
@@ -156,7 +156,7 @@ internal sealed class AuditedReportStore(
         IEnumerable<ReportKind> kinds,
         CancellationToken cancellationToken)
     {
-        // 工作底稿每次新增版本，舊檔仍保留，不計入同名覆蓋的數量。
+        // 工作底稿每次匯出都新增一個版本，舊檔仍然保留，所以不算進被取代的舊報告數量。
         var selected = kinds.Where(static kind => kind != ReportKind.WorkingPaper).ToHashSet();
         var reports = await inner.ListAsync(projectId, cancellationToken);
         return reports.LongCount(report => selected.Contains(report.Kind));

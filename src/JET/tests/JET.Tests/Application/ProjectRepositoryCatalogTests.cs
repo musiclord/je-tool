@@ -66,7 +66,7 @@ public sealed class ProjectRepositoryCatalogTests
     [Fact]
     public void Constructor_SetInWrongPosition_IsRejected()
     {
-        // 只有 SQLite 一個位置，放一組種類不是 SQLite 的資料庫組。
+        // catalog 只有 SQLite 一個位置，這裡故意放進種類不是 SQLite 的資料庫組。
         var duckDb = TestProjectRepositories.Unconfigured("duckdb");
 
         Assert.Throws<ArgumentException>(() => new ProjectRepositoryCatalog(duckDb));
@@ -75,7 +75,7 @@ public sealed class ProjectRepositoryCatalogTests
     [Fact]
     public void Session_EnterWithRepositories_PublishesSnapshotThatLaterEnterDoesNotChange()
     {
-        // 案件 B 用另一組 SQLite 替身；測的是快照不跟著換組。
+        // 案件 B 用另一組 SQLite 替身，確認先取得的快照不會跟著換組。
         var session = new ProjectSession();
         var caseA = TestProjectRepositories.Unconfigured(ProjectDocument.DefaultDatabaseProvider);
         var caseB = TestProjectRepositories.Unconfigured(ProjectDocument.DefaultDatabaseProvider);

@@ -15,13 +15,13 @@ namespace JET.Infrastructure;
 /// <item>寫不進檔案時操作照常完成：這幾筆先留在記憶體，下一次寫同一份紀錄時依原順序補上；失敗記一筆支援日誌。</item>
 /// </list>
 /// 執行人員和建案者用同一個方法取得：Windows 帳號的使用者全名，取不到時用帳號短名。
-/// 自己出錯時吞掉，不往外丟。
+/// 紀錄模組本身出錯時會把例外吞掉，不會往外丟。
 /// </summary>
 public sealed partial class ProcessingLogRecorder : IProcessingLog
 {
     private const string FilterVoucherPageAction = "query.filterVoucherPage";
 
-    // 寫不進去的紀錄最多留這麼多筆；再多就放棄最舊的，避免檔案一直被鎖住時佔用記憶體。
+    // 寫不進去的紀錄最多留這麼多筆；再多就放棄最舊的，避免檔案持續被鎖定時占用記憶體。
     private const int MaxPendingEntries = 200;
 
     private static readonly JsonSerializerOptions WireOptions = new(JsonSerializerDefaults.Web);

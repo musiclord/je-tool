@@ -197,7 +197,7 @@ public sealed class WorkingPaperDirectTemplatePackageTests
                 committed.GetProperty("resultRef").GetProperty("revision").GetString()!,
                 [1]);
             await using var output = new MemoryStream();
-            // 計畫用畫面的分頁查詢判斷有沒有差異，寫出程式用一個查詢讀完；兩者來自同一個物件。
+            // 建立寫出計畫時用畫面的分頁查詢判斷有沒有差異，寫出程式則用一個查詢一次讀完，兩者都來自同一個物件。
             var fixedDiffs = new FixedCompletenessDiffPageRepository();
             var localDiffs = new LocalCompletenessDiffPageRepository(new SqliteProjectDatabase(new JetProjectFolder(host.ProjectsRoot)));
             JET.AuditCore.ICompletenessDiffStreamRepository completenessDiffs = hasCompletenessDifference

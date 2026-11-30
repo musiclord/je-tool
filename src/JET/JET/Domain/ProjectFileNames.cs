@@ -1,8 +1,8 @@
 namespace JET.Domain;
 
 /// <summary>
-/// 案件資料夾內由 JET 命名的檔案。前綴由 projectId 去掉檔名不允許的字元而來，最長 48 字；
-/// 報告與工作檔共用同一個前綴，使用者在資料夾裡一眼就能看出屬於哪個案件。
+/// 案件資料夾裡由 JET 命名的檔案。檔名前綴取自 projectId，檔名不允許的字元換成底線，最長 48 字。
+/// 報告與工作檔共用同一個前綴，使用者在資料夾裡一眼就能看出檔案屬於哪個案件。
 /// </summary>
 public static class ProjectFileNames
 {
@@ -24,7 +24,7 @@ public static class ProjectFileNames
         return safeProjectId.Length <= 48 ? safeProjectId : safeProjectId[..48];
     }
 
-    /// <summary>給使用者填寫分類再匯回的帳戶對應範本；固定檔名，每次產生都覆蓋。</summary>
+    /// <summary>給使用者填寫分類後再匯回的科目配對範本。檔名固定，每次產生都會覆蓋舊檔。</summary>
     public static string AccountMappingTemplate(string projectId)
         => $"{SafePrefix(projectId)}_{AccountMappingTemplateSuffix}.xlsx";
 }

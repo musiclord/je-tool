@@ -10,8 +10,8 @@ using Xunit;
 namespace JET.Tests.Application;
 
 /// <summary>
-/// 作業序列化閘：變更型作業同一時間至多一項、第二項回 operation_in_progress；
-/// 唯讀作業不佔閘、可併行；依序 await 的變更型作業皆成功；分類漂移守衛。
+/// 變更型作業同一時間最多執行一項，第二項會收到 operation_in_progress。唯讀作業不受這個限制，可以同時執行。
+/// 依序 await 的變更型作業都會成功。另外也檢查每個 action 都有歸類。
 /// </summary>
 public sealed class ActionSerializationTests
 {
@@ -22,7 +22,7 @@ public sealed class ActionSerializationTests
         Assert.True(ActionExecutionPolicy.OpensProjectDatabase("export.accountMappingTemplate"));
     }
 
-    // 「會開案件資料庫的 action」清單決定哪些變更型作業結束後併回 SQLite 記錄檔，所以用這個測試守住它。
+    // 「會開案件資料庫的 action」清單決定哪些變更型作業結束後要併回 SQLite 記錄檔，所以用這個測試確認清單正確。
     [Fact]
     public void ProjectDatabaseActions_AreRegisteredAndClassified_AndCaseLifecycleActionsNeverOpen()
     {
@@ -125,11 +125,11 @@ public sealed class ActionSerializationTests
         var dispatcher = Dispatcher(handler);
         using var payload = JsonDocument.Parse("{}");
 
-        // 第一項變更型作業卡在 handler 內（閘已取得）
+        // 第一項變更型作業停在 handler 內，這時已取得 exclusive gate
         var first = dispatcher.DispatchAsync("validate.run", payload.RootElement, CancellationToken.None);
         await handler.Entered.Task;
 
-        // 第二項同型作業立即被回絕，不排隊
+        // 第二項同型作業立即被拒絕，不會排隊等待
         var ex = await Assert.ThrowsAsync<JetActionException>(
             () => dispatcher.DispatchAsync("validate.run", payload.RootElement, CancellationToken.None));
         Assert.Equal(JetErrorCodes.OperationInProgress, ex.Code);
@@ -164,7 +164,7 @@ public sealed class ActionSerializationTests
         Assert.True((bool)cancelResult!.GetType().GetProperty("requested")!.GetValue(cancelResult)!);
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => target);
 
-        // finally 已釋放 exclusive gate；下一個變更型 action 不被 operation_in_progress 擋下。
+        // finally 已釋放 exclusive gate，下一個變更型 action 不會被 operation_in_progress 擋下。
         await dispatcher.DispatchAsync("mapping.commit.gl", emptyPayload.RootElement, CancellationToken.None);
         Assert.Equal(1, immediate.Calls);
     }
@@ -181,7 +181,7 @@ public sealed class ActionSerializationTests
         var first = dispatcher.DispatchAsync("validate.run", payload.RootElement, CancellationToken.None);
         await exclusive.Entered.Task;
 
-        // 唯讀動作不佔閘：變更型作業仍在進行中，query.dataPreview 照樣完成
+        // 唯讀動作不受 exclusive gate 限制：變更型作業還在進行時，query.dataPreview 照樣完成
         var readResult = await dispatcher.DispatchAsync("query.dataPreview", payload.RootElement, CancellationToken.None);
         Assert.NotNull(readResult);
         Assert.Equal(1, readOnly.Calls);
@@ -337,7 +337,7 @@ public sealed class ActionSerializationTests
         var dispatcher = Dispatcher(handler);
         using var payload = JsonDocument.Parse("{}");
 
-        // 依序 await：閘在每次結束後釋放，第二項不會被誤擋
+        // 依序 await 時，exclusive gate 在每次結束後就釋放，第二項不會被誤擋
         await dispatcher.DispatchAsync("validate.run", payload.RootElement, CancellationToken.None);
         await dispatcher.DispatchAsync("validate.run", payload.RootElement, CancellationToken.None);
 
@@ -385,7 +385,7 @@ public sealed class ActionSerializationTests
         Assert.False(ActionExecutionPolicy.RequiresConditionalGate(action));
     }
 
-    // 漂移守衛：每個已註冊 action 都必須被 ActionExecutionPolicy 明確歸類（新增 action 未歸類時這個測試會失敗）。
+    // 分類遺漏檢查：每個已註冊的 action 都必須在 ActionExecutionPolicy 中明確歸類，新增 action 未歸類時這個測試就會失敗。
     [Fact]
     public void EveryRegisteredAction_IsClassifiedByPolicy()
     {

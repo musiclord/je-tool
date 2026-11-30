@@ -1,10 +1,10 @@
 namespace JET.Domain;
 
 /// <summary>
-/// 進階篩選條件 AST。
-/// 前端 Query Builder 只組裝 JSON；後端解析成本型別後交由
-/// Infrastructure 轉成參數化 SQL，在資料庫內以集合式查詢評估。
-/// 規則間與群組間的結合律為左折疊累積括號：((c1 OP c2) OP c3)。
+/// 進階篩選條件的 AST。
+/// 前端 Query Builder 只負責組出 JSON，後端解析成這裡的型別後，交給
+/// Infrastructure 轉成參數化 SQL，在資料庫裡用集合式查詢計算。
+/// 規則之間與群組之間都由左到右依序結合並加上括號，例如 ((c1 OP c2) OP c3)。
 /// </summary>
 public enum FilterJoin
 {
@@ -31,16 +31,16 @@ public enum FilterConditionType
 }
 
 /// <summary>
-/// 進階篩選 wire 與編譯的有界契約。每條條件的值清單先以畫面看得懂的上限擋下；
-/// 整個情境編譯出的 SQL 另以總參數上限 <see cref="FilterScenarioLimits.MaxCompiledParameters"/> 作最後防線。
+/// 進階篩選 wire 與編譯用到的上限。每條條件的值清單先用畫面看得懂的上限檢查，
+/// 整個情境編譯出的 SQL 另外受總參數上限 <see cref="FilterScenarioLimits.MaxCompiledParameters"/> 限制，作為最後一道檢查。
 /// </summary>
 public static class FilterScenarioLimits
 {
     public const int MaxNestingDepth = 8;
 
     /// <summary>
-    /// 科目配對單側可多選的分類上限。案件的科目分類沒有筆數上限，故雙側各自先以可理解的
-    /// UI 上限 fail closed；整個情境仍受 <see cref="MaxCompiledParameters"/> 的最後防線約束。
+    /// 科目配對單側可多選的分類上限。案件的科目分類沒有筆數上限，所以借貸兩側各自先用畫面看得懂的
+    /// 上限檢查，超過就拒絕。整個情境仍受 <see cref="MaxCompiledParameters"/> 這道最後檢查的限制。
     /// </summary>
     public const int MaxCategoryIdsPerSide = 100;
 
@@ -50,13 +50,13 @@ public static class FilterScenarioLimits
     public const int MaxCompiledParameters = 2_000;
 
     /// <summary>
-    /// 每個案件可保存的篩選情境上限。filter.commit 的 handler 與 AuditCore 規劃共用這個值；
-    /// 前端 ui-core.js 的 FILTER_MAX_SAVED_SCENARIOS 只是就近提示用的鏡像，由架構測試比對。
+    /// 每個案件可保存的篩選情境上限，filter.commit 的 handler 與 AuditCore 的規劃共用這個值。
+    /// 前端 ui-core.js 的 FILTER_MAX_SAVED_SCENARIOS 是同一個值的副本，只用來在畫面上先提示，由架構測試確認兩邊一致。
     /// </summary>
     public const int MaxSavedScenarios = 10;
 
     /// <summary>
-    /// 超過上限時回給畫面的句子。三個會檢查上限的入口都用這一句；前端 ui-core.js 用 FILTER_MAX_SAVED_SCENARIOS
+    /// 超過上限時回給畫面的句子。三個會檢查上限的入口都用這一句。前端 ui-core.js 用 FILTER_MAX_SAVED_SCENARIOS
     /// 拼出相同的句子，由架構測試比對。
     /// </summary>
     public static readonly string MaxSavedScenariosMessage =
@@ -64,12 +64,12 @@ public static class FilterScenarioLimits
 
     /// <summary>
     /// 情境名稱上限，儲存時超過就回錯誤。前端 ui-core.js 的
-    /// FILTER_MAX_SCENARIO_NAME_LENGTH 是輸入框的鏡像，由架構測試比對。
+    /// FILTER_MAX_SCENARIO_NAME_LENGTH 是輸入框使用的同一個上限，由架構測試比對。
     /// </summary>
     public const int MaxNameLength = TextStorageLimits.TextUtf16CodeUnits;
 }
 
-/// <summary>科目配對分析的三模式。</summary>
+/// <summary>科目配對分析的三種模式。</summary>
 public static class AccountPairModes
 {
     public const string Exact = "exact";
@@ -78,31 +78,32 @@ public static class AccountPairModes
 }
 
 /// <summary>
-/// 特殊科目類別配對（specialAccountCategoryPair）的三個模式。每個模式同時表達借方類別 A、貸方類別 B
-/// 與「存在」「不存在」的語意（含否定），和 AccountPairModes 的錨定語意分開，是不同的條件，見 GlRulePredicates。
+/// 特殊科目類別配對（specialAccountCategoryPair）的三種模式。每個模式同時指定借方類別 A、貸方類別 B，
+/// 以及兩者要「存在」還是「不存在」。它和 AccountPairModes 以其中一側為準的模式是不同的條件，見 GlRulePredicates。
 /// </summary>
 public static class SpecialAccountCategoryPairModes
 {
-    /// <summary>借方為 A 且貸方為 B：同傳票同時有 A 借與 B 貸。</summary>
+    /// <summary>借方為 A 且貸方為 B：同一張傳票同時有 A 借與 B 貸。</summary>
     public const string DrAndCr = "drAndCr";
 
-    /// <summary>借方為 A 且貸方「非」B：同傳票有 A 借、但無任何 B 貸。</summary>
+    /// <summary>借方為 A 且貸方「非」B：同一張傳票有 A 借，但沒有任何 B 貸。</summary>
     public const string DrNotCr = "drNotCr";
 
-    /// <summary>借方「非」A 且貸方為 B：同傳票有 B 貸、但無任何 A 借。</summary>
+    /// <summary>借方「非」A 且貸方為 B：同一張傳票有 B 貸，但沒有任何 A 借。</summary>
     public const string NotDrCr = "notDrCr";
 }
 
 /// <summary>
-/// 單一條件規則。各 Type 只使用對應欄位：
-/// Prescreen → PrescreenKey；FieldValue → Field 或 FieldId、TypedOperator 與比較值；
-/// DrCrOnly → DrCr（"debit"|"credit"）；ManualAuto → IsManual；
-/// AccountPair / SpecialAccountCategoryPair → PairMode + DebitCategoryIds/CreditCategoryIds；
-/// 常用篩選條件專用的型別：RevenueDebitNearQuarterEnd → WindowDays（季末視窗天數）；
-/// RevenueWithoutNormalCounterpart / ManualRevenueEntry / PreparerEqualsApprover → 無參數。
-/// UnknownJoin：wire 的 join 有值卻不是 AND/OR 時，解析層把原始值標記在這裡而不擲錯
-/// （materialize 重新解析已存 JSON 不經驗證，解析層必須容忍），由 FilterScenarioValidator
-/// 擋成 invalid_scenario；未知 join 若被默默當成 AND，前端組錯條件時就不會被發現。
+/// 單一條件規則。各 Type 只使用對應的欄位：
+///   Prescreen 用 PrescreenKey。
+///   FieldValue 用 Field 或 FieldId、TypedOperator 與比較值。
+///   DrCrOnly 用 DrCr，值是 "debit" 或 "credit"。ManualAuto 用 IsManual。
+///   AccountPair 與 SpecialAccountCategoryPair 用 PairMode，以及 DebitCategoryIds 與 CreditCategoryIds。
+///   常用篩選條件專用的型別中，RevenueDebitNearQuarterEnd 用 WindowDays，也就是季末視窗天數。
+///   RevenueWithoutNormalCounterpart、ManualRevenueEntry 與 PreparerEqualsApprover 沒有參數。
+/// UnknownJoin：wire 的 join 有值卻不是 AND 或 OR 時，解析層把原始值記在這裡，讓解析照常完成。
+/// 因為 materialize 重新解析已存的 JSON 時不經過驗證，解析層必須接受這種值，再由 FilterScenarioValidator
+/// 擋成 invalid_scenario。如果未知的 join 被默默當成 AND，前端組錯條件時就不會被發現。
 /// </summary>
 public sealed record FilterConditionSpec(
     FilterJoin Join,
@@ -126,36 +127,36 @@ public sealed record FilterConditionSpec(
     /// </summary>
     public IReadOnlyList<string> DebitCategoryIds { get; init; } = [];
 
-    /// <summary>科目配對貸方側的多選分類身分（`creditCategoryIds`）；語意同借方側。</summary>
+    /// <summary>科目配對貸方側的多選分類身分（`creditCategoryIds`），其餘和借方側相同。</summary>
     public IReadOnlyList<string> CreditCategoryIds { get; init; } = [];
 
-    /// <summary>驗證與編譯都以這份借方側分類集合為準（已去重、排序）。</summary>
+    /// <summary>驗證與編譯都以這份借方側分類集合為準（已去除重複並排序）。</summary>
     internal IReadOnlyList<string> EffectiveDebitCategoryIds =>
         AccountPairCategorySelection.Canonicalize(DebitCategoryIds);
 
-    /// <summary>驗證與編譯都以這份貸方側分類集合為準（已去重、排序）。</summary>
+    /// <summary>驗證與編譯都以這份貸方側分類集合為準（已去除重複並排序）。</summary>
     internal IReadOnlyList<string> EffectiveCreditCategoryIds =>
         AccountPairCategorySelection.Canonicalize(CreditCategoryIds);
 
-    /// <summary>欄位值條件選的攸關資料元素欄位身分（`rde.&lt;32 lowercase hex&gt;`）；核心 GL 欄位用 Field。</summary>
+    /// <summary>欄位值條件選的攸關資料元素欄位身分（`rde.&lt;32 lowercase hex&gt;`）。核心 GL 欄位改用 Field。</summary>
     public string? FieldId { get; init; }
 
     /// <summary>欄位值條件的比較方式代號（各欄位種類能用的見 <see cref="FieldValueConditions.Operators"/>）。</summary>
     public string? TypedOperator { get; init; }
 
-    /// <summary>單一比較值 `value` 的原始 wire 字串；null＝wire 沒帶。</summary>
+    /// <summary>單一比較值 `value` 的原始 wire 字串。null 表示 wire 沒有帶這個值。</summary>
     public string? TypedValue { get; init; }
 
-    /// <summary>介於與不介於的 `from` 原始 wire 字串；null＝wire 沒帶。</summary>
+    /// <summary>介於與不介於的 `from` 原始 wire 字串。null 表示 wire 沒有帶這個值。</summary>
     public string? TypedFrom { get; init; }
 
-    /// <summary>介於與不介於的 `to` 原始 wire 字串；null＝wire 沒帶。</summary>
+    /// <summary>介於與不介於的 `to` 原始 wire 字串。null 表示 wire 沒有帶這個值。</summary>
     public string? TypedTo { get; init; }
 
-    /// <summary>值清單 `values`；null＝wire 沒帶陣列，空陣列由驗證擋下。</summary>
+    /// <summary>值清單 `values`。null 表示 wire 沒有帶陣列，空陣列由驗證擋下。</summary>
     public IReadOnlyList<string>? TypedValues { get; init; }
 
-    /// <summary>金額欄位的欄位值條件必填的 `amountBasis` 原始 wire 字串；其他欄位不得帶它。</summary>
+    /// <summary>金額欄位的欄位值條件必填的 `amountBasis` 原始 wire 字串。其他欄位的條件不能帶它。</summary>
     public string? AmountBasis { get; init; }
 
     // 空白值的處理方式。null 表示情境存檔時沒有這個欄位，比對時當成不含空白。
@@ -179,10 +180,10 @@ public sealed record FilterConditionSpec(
 }
 
 /// <summary>
-/// 科目配對單側選擇的正規化（驗證與編譯的唯一收斂點）。
-/// 只認 `debitCategoryIds`／`creditCategoryIds` 陣列；沒有帶陣列時是空集合，
+/// 科目配對單側選擇的正規化，驗證與編譯都只用這裡整理出的結果。
+/// 只認 `debitCategoryIds` 與 `creditCategoryIds` 陣列，沒有帶陣列時是空集合，
 /// 由 validator 依配對模式要求必填。
-/// 去重後依 ordinal 排序，因此同一組分類的任何排列都編譯出逐字相同的 SQL。
+/// 去除重複後依 ordinal 排序，所以同一組分類不管怎麼排列，都會編譯出逐字相同的 SQL。
 /// </summary>
 internal static class AccountPairCategorySelection
 {
@@ -195,7 +196,7 @@ internal static class AccountPairCategorySelection
             .ToArray();
 }
 
-/// <summary>UnknownJoin 的語意同 FilterConditionSpec：未知 join 的原始值標記，由驗證層 fail-loud。</summary>
+/// <summary>UnknownJoin 的用法和 FilterConditionSpec 相同：記下未知 join 的原始值，由驗證層明確回報錯誤。</summary>
 public sealed record FilterGroupSpec(
     FilterJoin Join,
     IReadOnlyList<FilterConditionSpec> Conditions,
@@ -206,7 +207,7 @@ public sealed record FilterGroupSpec(
 }
 
 /// <summary>
-/// 篩選情境來源標記（wire 欄位 scenario.source）：標明此情境是使用者手寫，
+/// 篩選情境的來源標記（wire 欄位 scenario.source），標明這個情境是使用者手寫，
 /// 還是用了「常用篩選條件」的卡片。空值、null 與未知值一律視為使用者手寫。
 /// </summary>
 public static class FilterScenarioSources
@@ -238,27 +239,27 @@ public sealed record FilterValidationContext(
     bool HasCounterpartCategory = false)
 {
     /// <summary>
-    /// 條件能使用的 GL 語意欄位；正式查詢由 <see cref="JetFieldCatalog.AvailableGlFields"/> 依已確認的配對算出。
-    /// null 只供沒有配對資料的獨立述詞驗證，不檢查 GL 欄位。
+    /// 條件能使用的 GL 語意欄位，正式查詢由 <see cref="JetFieldCatalog.AvailableGlFields"/> 依已確認的配對算出。
+    /// null 只用在沒有配對資料的獨立述詞驗證，這時不檢查 GL 欄位。
     /// </summary>
     public IReadOnlyList<string>? AvailableGlFields { get; init; }
 
     /// <summary>
-    /// GL 中每一筆分錄都有值的欄位；正式查詢由 <see cref="JetFieldCatalog.NeverBlankGlFields"/> 依已確認的配對算出。
-    /// 對這些欄位選「空白」一定是 0 筆，檢查時擋下並寫出改法。null 的用法和 <see cref="AvailableGlFields"/> 相同，不檢查。
+    /// GL 中每一筆分錄都有值的欄位，正式查詢由 <see cref="JetFieldCatalog.NeverBlankGlFields"/> 依已確認的配對算出。
+    /// 對這些欄位選「空白」一定是 0 筆，所以檢查時擋下並寫出改法。null 的用法和 <see cref="AvailableGlFields"/> 相同，這時不做這項檢查。
     /// </summary>
     public IReadOnlyList<string>? NeverBlankGlFields { get; init; }
 
-    /// <summary>原因裡的分類名稱；沒有帶分類設定的呼叫端用內建名稱。</summary>
+    /// <summary>原因裡用的分類名稱。沒有帶分類設定的呼叫端用內建名稱。</summary>
     public AccountCategoryLabels CategoryLabels { get; init; } = AccountCategoryLabels.BuiltIn;
 
     /// <summary>
     /// 案件有沒有上傳國定假日清單。沒有清單時第五步停用假日條件並寫原因。
-    /// null 只供沒有案件資料的獨立述詞驗證，不檢查假日檔；正式查詢由 <c>FilterValidationContextFactory</c> 帶入。
+    /// null 只用在沒有案件資料的獨立述詞驗證，這時不檢查假日檔。正式查詢由 <c>FilterValidationContextFactory</c> 帶入。
     /// </summary>
     public bool? HasHolidayCalendar { get; init; }
 
-    /// <summary>案件有沒有上傳補班日清單；沒有清單時第五步比照國定假日停用補班日條件並寫原因。null 的用法同上。</summary>
+    /// <summary>案件有沒有上傳補班日清單。沒有清單時，第五步比照國定假日停用補班日條件並寫原因。null 的用法同上。</summary>
     public bool? HasMakeupCalendar { get; init; }
 
     /// <summary>交給規則需求表的案件事實。</summary>
@@ -275,16 +276,16 @@ public sealed record FilterValidationContext(
         HasMakeupCalendar);
 
     /// <summary>
-    /// 目前案件科目分類的全部分類身分，供科目配對多選驗證。預設只含五個內建 ID——
-    /// 它們由 <see cref="AccountCategoryInvariant"/> 保證不可刪除，因此沒有帶科目分類的
-    /// 呼叫端仍會擋掉未知 custom ID，不會 fail open。
+    /// 目前案件科目分類的全部分類身分，給科目配對的多選驗證使用。預設只含五個內建 ID，
+    /// <see cref="AccountCategoryInvariant"/> 保證它們不能刪除，所以沒有帶科目分類的
+    /// 呼叫端仍會擋掉未知的 custom ID，不會因為缺少資料而放行。
     /// </summary>
     public IReadOnlyList<string> CategoryIds { get; init; } =
         AccountCategoryBuiltIns.All.Select(static category => category.CategoryId).ToArray();
 
     /// <summary>
-    /// 目前案件已確認配對的攸關資料元素欄位，欄位值條件只能選這裡的欄位。預設空集合＝任何用攸關資料元素欄位的
-    /// 條件都因欄位不存在而擋下，不會誤放行。
+    /// 目前案件已確認配對的攸關資料元素欄位，欄位值條件只能選這裡的欄位。預設是空集合，這時任何用到攸關資料元素欄位的
+    /// 條件，都會因為欄位不存在而被擋下，避免誤放行。
     /// </summary>
     public IReadOnlyList<GlRdeFieldMetadata> RdeFields { get; init; } = [];
 
@@ -295,12 +296,12 @@ public sealed record FilterValidationContext(
 }
 
 /// <summary>
-/// 條件 AST 的領域驗證：回傳所有錯誤訊息（空集合 = 合法）。
-/// 識別字安全的第一道防線：Field / PrescreenKey 必須在白名單內。
+/// 條件 AST 的領域驗證，回傳所有錯誤訊息，空集合表示合法。
+/// 這裡是識別字安全的第一道檢查：Field 與 PrescreenKey 必須在白名單內。
 /// </summary>
 public static partial class FilterScenarioValidator
 {
-    // 已停用的預篩選鍵，只用來辨認用到它的已儲存情境，並說明要刪除這條條件，不是可用條件。
+    // 已停用的預篩選鍵。它不能再當成條件使用，只用來辨認用到它的已儲存情境，並說明要刪除這條條件。
     private const string RetiredBackdatedPostingKey = "backdatedPosting";
 
     public static IReadOnlyList<string> Validate(FilterScenarioSpec scenario, FilterValidationContext context,
@@ -325,7 +326,7 @@ public static partial class FilterScenarioValidator
             var group = scenario.Groups[groupIndex];
             var groupLabel = $"第 {groupIndex + 1} 組";
 
-            // 未知 join fail-loud（含左折疊時被忽略的第一個群組——亂值代表前端組裝有誤）。
+            // join 是未知的值時明確回報錯誤。第一個群組的 join 在由左到右結合時用不到，也照樣檢查，因為亂填的值表示前端組裝有誤。
             if (group.UnknownJoin is not null)
             {
                 FilterScenarioCorruption.Add(errors, groupLabel, "group_join_invalid");
@@ -374,13 +375,13 @@ public static partial class FilterScenarioValidator
             FilterScenarioCorruption.Add(errors, label, "nesting_too_deep");
             return;
         }
-        // 未知 join fail-loud（含左折疊時被忽略的第一條規則），與型別專屬錯誤合併列出。
+        // join 是未知的值時明確回報錯誤。第一條規則的 join 在由左到右結合時用不到，也照樣檢查。這個錯誤和各型別自己的錯誤一起列出。
         if (rule.UnknownJoin is not null)
         {
             FilterScenarioCorruption.Add(errors, label, "condition_join_invalid");
         }
 
-        // 條件需要的案件資料只看規則需求表，第四步與前端停用說明讀同一張表（第五步不能用 GL 沒有配對的欄位）。
+        // 條件需要的案件資料只看規則需求表，第四步與前端的停用說明也讀同一張表。第五步不能用 GL 沒有配對的欄位。
         var facts = context.RuleFacts;
         var unmet = JetRuleRequirements.Unmet(JetRuleRequirements.ForFilterCondition(rule), facts);
         foreach (var prerequisite in unmet)
@@ -396,7 +397,7 @@ public static partial class FilterScenarioValidator
                 if (rule.Type == FilterConditionType.Voucher)
                 {
                     if (insideVoucher) errors.Add($"{label}：整張傳票條件中不可再加入整張傳票條件");
-                    // 整張傳票條件不接受借貸範圍，讀到時當成無法讀取的內容，已儲存情境裡的這種寫法也不讀回。
+                    // 整張傳票條件不接受借貸範圍，讀到時當成無法讀取的內容，已儲存情境裡有這種寫法時也不會讀回來。
                     if (rule.Side is not null) FilterScenarioCorruption.Add(errors, label, "voucher_side_invalid");
                     if (rule.Quantifier is not ("any" or "all" or "none")) FilterScenarioCorruption.Add(errors, label, "voucher_quantifier_invalid");
                 }
@@ -453,7 +454,7 @@ public static partial class FilterScenarioValidator
             case FilterConditionType.RevenueWithoutNormalCounterpart:
             case FilterConditionType.ManualRevenueEntry:
             case FilterConditionType.PreparerEqualsApprover:
-                // 需要的分類與欄位都在規則需求表；缺收入科目與缺對方科目各寫一句。
+                // 需要的分類與欄位都由規則需求表檢查，缺收入科目與缺對方科目時各寫一句原因。
                 break;
             default:
                 FilterScenarioCorruption.Add(errors, label, "condition_type_unsupported");
@@ -601,7 +602,7 @@ public static partial class FilterScenarioValidator
             }
 
             default:
-                // 文字欄位沒有介於；比較方式在前面已依欄位種類檢查。
+                // 文字欄位沒有介於這種比較方式，前面已依欄位種類檢查過比較方式。
                 break;
         }
     }
@@ -640,9 +641,9 @@ public static partial class FilterScenarioValidator
     }
 
     /// <summary>
-    /// 科目配對分析：需科目配對已匯入；模式決定必填分類——
-    /// exact 需借貸雙方、debitAnchor 只需借方、creditAnchor 只需貸方。
-    /// 每一側都是案件科目分類的分類身分的多選集合；單選分類欄位不讀。
+    /// 科目配對分析的驗證。要先匯入科目配對，必填的分類由模式決定：
+    /// exact 借貸兩側都要選，debitAnchor 只要選借方，creditAnchor 只要選貸方。
+    /// 每一側都是案件科目分類的分類身分多選集合，單選的分類欄位不會讀取。
     /// </summary>
     private static void ValidateAccountPair(FilterConditionSpec rule, string label, FilterValidationContext context, List<string> errors)
     {
@@ -667,8 +668,9 @@ public static partial class FilterScenarioValidator
     }
 
     /// <summary>
-    /// 單側多選分類的共同驗證：至少一個、不超過上限、每個身分都存在於目前案件的科目分類。
-    /// 空集合必須擋在這裡——否定模式的 NOT EXISTS 遇到空集合會反轉成全命中（同非授權編製人員的空名單檢查）。
+    /// 單側多選分類的共同驗證：至少要有一個、不能超過上限，而且每個身分都要存在於目前案件的科目分類。
+    /// 空集合一定要在這裡擋下，因為否定的模式會在判斷前面加 NOT，遇到空集合會變成全部命中，
+    /// 和非授權編製人員要檢查空名單的道理相同。
     /// </summary>
     private static void ValidateCategorySelection(
         IReadOnlyList<string> categoryIds,
@@ -689,7 +691,7 @@ public static partial class FilterScenarioValidator
             return;
         }
 
-        // 分類身分是內部代號；已刪除的分類拿不到顯示名稱，因此只說明有分類不存在並給出下一步。
+        // 分類身分是內部代號，已刪除的分類也拿不到顯示名稱，所以原因裡只說明有分類不存在，並給出下一步。
         if (categoryIds.Any(categoryId => !context.CategoryIds.Contains(categoryId, StringComparer.Ordinal)))
         {
             errors.Add($"{label}：所選{sideLabel}分類中含有已刪除的分類");
@@ -697,9 +699,9 @@ public static partial class FilterScenarioValidator
     }
 
     /// <summary>
-    /// 考量特殊科目類別配對：顯式雙類別 + 否定。AccountPair 的姊妹條件，三模式
-    /// （drAndCr / drNotCr / notDrCr）皆需科目配對已匯入、且借方類別 A 與貸方類別 B
-    /// 兩者皆在白名單內（否定模式同樣需要 B 或 A 才能判定「不存在」，故雙方一律必填）。
+    /// 考量特殊科目類別配對的驗證。這個條件明確指定借方與貸方兩個類別，並有「不存在」的模式，是和 AccountPair 相近的另一個條件。
+    /// drAndCr、drNotCr、notDrCr 三種模式都要先匯入科目配對，借方類別 A 與貸方類別 B 也都必須在白名單內。
+    /// 否定模式同樣要有 B 或 A 才能判斷「不存在」，所以兩側一律必填。
     /// </summary>
     private static void ValidateSpecialAccountCategoryPair(FilterConditionSpec rule, string label, FilterValidationContext context, List<string> errors)
     {
@@ -716,12 +718,12 @@ public static partial class FilterScenarioValidator
     }
 
     /// <summary>
-    /// 預篩選條件本身的檢查：已停用或不能當條件的鍵。需要的配對、名單與分類由規則需求表檢查；
-    /// 授權編製人員清單沒有匯入時，空名單會讓 NOT IN 述詞反轉成全命中，所以需求表一定要列這一項。
+    /// 預篩選條件本身的檢查，找出已停用或不能當條件的鍵。需要的配對、名單與分類由規則需求表檢查。
+    /// 授權編製人員清單沒有匯入時，空名單會讓 NOT IN 述詞反轉成全部命中，所以需求表一定要列這一項。
     /// </summary>
     private static void ValidatePrescreen(FilterConditionSpec rule, string label, List<string> errors)
     {
-        // 傳票日期與回溯過帳是已停用的條件；已儲存情境用到時，明確說明這條條件要刪除。
+        // 傳票日期與回溯過帳是已停用的條件。已儲存情境用到時，明確說明這條條件要刪除。
         if (string.Equals(rule.PrescreenKey, RetiredBackdatedPostingKey, StringComparison.Ordinal))
         {
             errors.Add($"{label}：「回溯過帳」條件已停用，請刪除此條件");
@@ -734,19 +736,19 @@ public static partial class FilterScenarioValidator
         }
     }
 
-    /// <summary>條件用到目前已沒有的欄位；不印內部代號。</summary>
+    /// <summary>條件用到目前已經沒有的欄位時的原因，句子裡不印內部代號。</summary>
     internal static string MissingFieldReason(string? field) => "此條件使用的欄位已不存在";
 
     private static string DateFormatReason(string? value) => $"日期「{value}」無法辨識，請以 2026-12-31 的格式輸入";
 
-    /// <summary>金額不是數字；解析情境時讀到的金額不是數字，也用這一句。</summary>
+    /// <summary>金額不是數字時的原因。解析情境時讀到的金額不是數字，也用這一句。</summary>
     internal static string AmountFormatReason(string? value) => $"金額「{value}」不是數字";
 
     internal static string ValueCountReason(int max) => $"請填 1 到 {max} 個值";
 
     /// <summary>
-    /// 金額的「整數尾數符合」：尾數樣態放在 Keywords，
-    /// 每組須為 1–12 位純數字（位數上限沿用 trailing zeros 的 long 溢位防線）。
+    /// 金額的「整數尾數符合」，尾數樣態放在 Keywords，
+    /// 每組都要是 1 到 12 位的純數字。位數上限沿用 trailing zeros 為了避免 long 溢位而設的上限。
     /// </summary>
     /// <param name="noun">原因裡怎麼稱呼這些數字：整數尾數寫「尾數」，整數部分包含寫「數字」。</param>
     private static void ValidateTrailingDigits(FilterConditionSpec rule, string label, List<string> errors, string noun = "尾數")

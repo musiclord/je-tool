@@ -13,9 +13,9 @@ using static JET.Tests.Infrastructure.WorkingPaperWriterTestSupport;
 namespace JET.Tests.Infrastructure;
 
 /// <summary>
-/// 報告與工作底稿的工作表寫入器在取消或失敗時放掉檔案與暫存資源：釋放時不補寫結尾、不丟出新的例外，
-/// 建立到一半失敗時，已經開啟的壓縮檔項目與暫存檔也一併放掉。資料都由程式合成。
-/// 範本副本只看測試自己留住的那一份；壓縮檔項目有沒有放掉，看同一個壓縮檔能不能馬上開始寫下一張工作表。
+/// 報告與工作底稿的工作表寫入器在取消或失敗時，要放掉檔案與暫存資源。釋放時不補寫結尾，也不丟出新的例外。
+/// 建立到一半失敗時，已經開啟的壓縮檔項目與暫存檔也要一併放掉。資料都由程式合成。
+/// 範本副本只檢查測試自己留住的那一份。壓縮檔項目有沒有放掉，則看同一個壓縮檔能不能馬上開始寫下一張工作表。
 /// </summary>
 public sealed class ExportWriterResourceReleaseTests
 {
@@ -34,7 +34,7 @@ public sealed class ExportWriterResourceReleaseTests
             // 緩衝裡還有寫不出去的內容：暫存資料夾所在磁碟已滿。
             Assert.Equal(DiskFullHResult, Assert.Throws<IOException>(stream.Flush).HResult);
 
-            // 匯出已經失敗或取消，暫存檔的內容用不到了；放掉時不能再丟出錯誤蓋掉原本的原因。
+            // 匯出已經失敗或取消，暫存檔的內容用不到了。放掉時不能再丟出錯誤，以免蓋掉原本的原因。
             var error = Record.Exception(spool.Dispose);
 
             Assert.Null(error);
@@ -49,7 +49,7 @@ public sealed class ExportWriterResourceReleaseTests
             }
             catch (IOException)
             {
-                // 放掉失敗時測試自己關閉暫存檔，不留下開著的檔案；結果已由上面的斷言判定。
+                // 放掉失敗時，測試自己關閉暫存檔，避免留下開著的檔案。結果已經由上面的斷言判定。
             }
         }
     }
@@ -84,7 +84,7 @@ public sealed class ExportWriterResourceReleaseTests
         // 這張工作表還開著的時候，壓縮檔不讓下一張開始寫。
         Assert.IsType<InvalidOperationException>(TryStartSheet(next));
 
-        // 第 2 列寫完、第 3 列還沒寫時取消；範本後面還有三列沒有處理。
+        // 第 2 列寫完、第 3 列還沒寫時取消，這時範本後面還有三列沒有處理。
         cancellation.Cancel();
         var error = Record.Exception(sheet.Dispose);
 
@@ -111,7 +111,7 @@ public sealed class ExportWriterResourceReleaseTests
         Assert.NotNull(copy);
         Assert.True(copy.CanRead && File.Exists(copy.Name), "寫到一半時，範本工作表副本應該還開著。");
 
-        // 第 2 列寫完、第 3 列還沒寫時取消；範本後面還有三列沒有處理。
+        // 第 2 列寫完、第 3 列還沒寫時取消，這時範本後面還有三列沒有處理。
         cancellation.Cancel();
         var error = Record.Exception(overlay.Dispose);
 
@@ -148,7 +148,7 @@ public sealed class ExportWriterResourceReleaseTests
             BuildWriter(host, new WorkingPaperWriterOptions(), progressRowInterval: 1).FillTemplateAsync(
                 template.Editor, context, plan, cancellation.Token, OnProgress));
 
-        // step4 寫完第一列時還開著，壓縮檔不讓下一張開始寫；取消之後馬上就可以。
+        // step4 寫完第一列時還開著，壓縮檔不讓下一張開始寫。取消之後，下一張馬上就能開始寫。
         Assert.True(cancelled, "step4 沒有寫到第一列，測不到這個情形。");
         Assert.IsType<InvalidOperationException>(startedWhileHighRiskVoucherOpen);
         Assert.Null(template.TryStartNextSheet());
@@ -364,7 +364,7 @@ public sealed class ExportWriterResourceReleaseTests
             }
             catch (IOException)
             {
-                // 放掉失敗時測試自己關閉副本，不留下開著的檔案；結果已由上面的斷言判定。
+                // 放掉失敗時，測試自己關閉副本，避免留下開著的檔案。結果已經由上面的斷言判定。
             }
         }
     }
@@ -425,8 +425,8 @@ public sealed class ExportWriterResourceReleaseTests
     }
 
     /// <summary>
-    /// 在超過所在磁碟剩餘空間的位置寫一個位元組。這個位元組先留在緩衝區，之後寫出、定位或關檔時，Windows 會回報磁碟已滿；
-    /// 檔案大小不變，不會真的占用磁碟。
+    /// 在超過所在磁碟剩餘空間的位置寫一個位元組。這個位元組先留在緩衝區，之後寫出、定位或關檔時，Windows 會回報磁碟已滿。
+    /// 檔案大小維持不變，所以不會真的占用磁碟。
     /// </summary>
     private static void WriteByteBeyondFreeSpace(Stream output, string directory)
     {
@@ -457,15 +457,15 @@ public sealed class ExportWriterResourceReleaseTests
         UseSourceCellStyle: (_, _) => true);
 
     /// <summary>
-    /// 試著在工作表所屬的壓縮檔開始寫這張工作表，開了就馬上關閉；回傳丟出的例外。
+    /// 試著在工作表所屬的壓縮檔開始寫這張工作表，開了就馬上關閉，回傳過程中丟出的例外。
     /// 壓縮檔同時只能寫一張工作表，所以回傳 null 表示這時沒有別的工作表開著。
     /// </summary>
     private static Exception? TryStartSheet(WorksheetPart part) =>
         Record.Exception(() => FormalWorkbookArchive.OpenWorksheetContent(part).Dispose());
 
     /// <summary>
-    /// 確認寫入器已經關閉這一份範本副本，檔案也跟著刪除。副本開著的時候檔案存在，關閉就自動刪除；
-    /// 測試留著這一份副本，沒有人釋放時它會一直開著。訊息不寫路徑。
+    /// 確認寫入器已經關閉這一份範本副本，檔案也跟著刪除。副本開著的時候檔案存在，關閉就自動刪除。
+    /// 測試手上留著這一份副本，如果沒有人釋放，它會一直開著。斷言訊息不寫路徑。
     /// </summary>
     private static void AssertClosedAndDeleted(FileStream templateCopy)
     {
@@ -506,11 +506,11 @@ public sealed class ExportWriterResourceReleaseTests
             return new OpenedWorkingPaperTemplate(workbook);
         }
 
-        /// <summary>在同一個壓縮檔開始寫一張新加的工作表；回傳的意思同 <see cref="TryStartSheet"/>。</summary>
+        /// <summary>在同一個壓縮檔開始寫一張新加的工作表，回傳值的意思和 <see cref="TryStartSheet"/> 相同。</summary>
         internal Exception? TryStartNextSheet() =>
             TryStartSheet(_document.WorkbookPart!.AddNewPart<WorksheetPart>());
 
-        /// <summary>關閉壓縮檔，讀出這張工作表已經寫進輸出的內容；它沒有開始寫過時回傳 null。</summary>
+        /// <summary>關閉壓縮檔，讀出這張工作表已經寫進輸出的內容。這張工作表沒有開始寫過時回傳 null。</summary>
         internal string? CloseAndReadSheet(string sheetName)
         {
             var sheet = Sheets().Single(item => item.Name?.Value == sheetName);
@@ -585,7 +585,7 @@ public sealed class ExportWriterResourceReleaseTests
     }
 
     /// <summary>
-    /// 測試自己建立的範本副本，放在 Windows 暫存資料夾、關閉時自動刪除。要求失敗之後，把內容寫進來時丟出合成的錯誤；
+    /// 測試自己建立的範本副本，放在 Windows 暫存資料夾，關閉時自動刪除。要求失敗之後，再把內容寫進來就會丟出合成的錯誤。
     /// 已經放進緩衝區的內容不經過這裡，關檔時照常寫進檔案。
     /// </summary>
     private sealed class CopyFailingTemporaryFile : FileStream
@@ -626,7 +626,7 @@ public sealed class ExportWriterResourceReleaseTests
         }
     }
 
-    /// <summary>可以定位的輸出；要求失敗之後，每一次寫入都丟出同一個讀寫錯誤。</summary>
+    /// <summary>可以定位的輸出。要求失敗之後，每一次寫入都丟出同一個讀寫錯誤。</summary>
     private sealed class FailingOutputStream : MemoryStream
     {
         private bool _failing;

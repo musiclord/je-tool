@@ -98,7 +98,7 @@ public sealed class MappingValueComparisonKeyTests
     private static MappingValueProfileHandler MetadataOnlyHandler()
     {
         var session = new ProjectSession();
-        // 未配置任何 Imports 或 MappingValueProfiles；一旦 comparisonOnly 讀母體就會失敗。
+        // 沒有配置任何 Imports 或 MappingValueProfiles，所以 comparisonOnly 只要去讀來源資料就會失敗。
         session.Enter("synthetic-only", TestProjectRepositories.Unconfigured(ProjectDocument.DefaultDatabaseProvider));
         return new MappingValueProfileHandler(session);
     }

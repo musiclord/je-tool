@@ -7,23 +7,22 @@ using Xunit;
 namespace JET.Tests.Application;
 
 /// <summary>
-/// query.highRiskSummaryRowPage 走訪測試。
-/// 每測試自建 host(filter.commit 改狀態,不可共用唯讀 fixture)。
+/// query.highRiskSummaryRowPage 分頁讀取測試。
+/// 每個測試自建 host（filter.commit 會改變狀態，不可共用唯讀 fixture）。
 ///
-/// 設計技術:狀態轉換(commit 多情境 → 走訪行層矩陣)+ 獨立 recount oracle(以 SQL 重算,
-/// 非以 C# 重實作規則,故為有效 oracle)。
-///   - 列集 oracle:命中傳票(任一行入 filter_hit)之**所有行**(含非命中行)以 entry_id 升冪。
-///     即 SELECT entry_id FROM gl WHERE voucher_number IN (命中傳票集),不限於命中行。
-///   - matchedPositions oracle:每行(以 entry_id)的 DISTINCT scenario_id(提交時情境編號等於位置) 升冪;非命中行為空 []。
-///   - 重點:命中傳票內**未命中任何情境的行**必須列出且 matchedPositions==[](獨立 recount 證實)。
-///   - 兩段查詢正確性:小 pageSize 跨頁走訪,斷言走訪集 == 全集 recount(不漏)、單一升冪 entry_id
-///     無重複(不溢)、且每行位置與 recount 逐筆相等(查詢 2 鍵範圍與查詢 1 一致)。
+/// 測試先提交多個情境，再逐頁讀取分錄列，並用獨立的 SQL 重算核對結果。預期值不用 C# 重寫一次規則，避免拿程式驗證自己：
+///   - 預期的列：命中傳票的每一列分錄，包括本身沒有命中的列，依 entry_id 升冪排列，
+///     也就是 SELECT entry_id FROM gl WHERE voucher_number IN (命中傳票集) 的結果。命中傳票是至少有一列在 filter_hit 的傳票。
+///   - 預期的 matchedPositions：每列依 entry_id 查出不重複的 scenario_id 並升冪排列，提交時情境編號等於位置。未命中的列是空陣列。
+///   - 重點：命中傳票裡沒有命中任何情境的分錄列仍要列出，matchedPositions 是空陣列，這一點也用獨立重算核對。
+///   - 兩段查詢的分頁：用較小的 pageSize 跨頁讀取，確認讀到的結果和獨立重算完全一致，沒有遺漏，entry_id 也嚴格升冪、沒有重複。
+///     每列的位置清單也要和獨立重算逐筆相等，表示第二段查詢的鍵範圍和第一段一致。
 /// </summary>
 public sealed class HighRiskSummaryRowPageTests
 {
     private const int DemoMoneyScale = 10_000;
 
-    /// <summary>命中(nonAuthorizedPreparer)+ 命中(廣域金額)+ 0 命中(天價金額)三情境,position 1/2/3。</summary>
+    /// <summary>建立三個情境（位置 1 到 3）：會命中的 nonAuthorizedPreparer、會命中的廣域金額條件，以及 0 命中的極高金額條件。</summary>
     private static string ThreeScenarioPayload() =>
         JsonSerializer.Serialize(new
         {
@@ -32,7 +31,7 @@ public sealed class HighRiskSummaryRowPageTests
                 new {
                     name = "非授權編製人員", rationale = "命中情境",
                     groups = new[] { new { join = "and", conditions = new object[] {
-                        // 用示範資料中整張傳票兩列皆命中的非授權編製人員。
+                        // 用示範資料裡整張傳票兩列都命中的非授權編製人員。
                         new { join = "and", type = "prescreen", prescreenKey = "nonAuthorizedPreparer" } } } } },
                 new {
                     name = "廣域金額", rationale = "命中情境",
@@ -46,9 +45,9 @@ public sealed class HighRiskSummaryRowPageTests
         });
 
     /// <summary>
-    /// 只命中「借方行」的單一情境(drCrOnly=debit):每張平衡傳票含借/貸兩側,故命中傳票內的
-    /// **貸方行必為非命中行**——可靠製造「命中傳票內存在非命中行」,讓非命中行斷言不依賴 demo 巧合
-    /// (相對於 amount>=0 這種會命中全部行的情境)。
+    /// 只命中借方列的單一情境（drCrOnly 為 debit）。每張平衡傳票都同時有借方與貸方，所以命中傳票裡的貸方列一定沒有命中，
+    /// 可以穩定做出「命中傳票裡有未命中的列」的資料，未命中列的斷言就不必靠示範資料剛好符合。
+    /// 金額大於等於 0 這類情境會命中全部的列，做不到這一點。
     /// </summary>
     private static string DebitOnlyPayload() =>
         JsonSerializer.Serialize(new
@@ -64,11 +63,11 @@ public sealed class HighRiskSummaryRowPageTests
 
     private sealed record WalkedRow(long EntryId, decimal Amount, int[] MatchedPositions);
 
-    /// <summary>逐頁帶 nextCursor 走訪 query.highRiskSummaryRowPage 到底,回傳串接後的列(含本頁回算 entry_id)。</summary>
+    /// <summary>逐頁帶 nextCursor 讀完 query.highRiskSummaryRowPage，回傳串起來的完整清單，每列附上反查得到的 entry_id。</summary>
     private static async Task<List<WalkedRow>> WalkAsync(
         HandlerTestHost host, string projectId, int pageSize)
     {
-        // wire 不含 entry_id,但測試需以 entry_id 做 oracle 對位。改以「文件號+列號」唯一定位回查 entry_id。
+        // 回應不含 entry_id，但測試要用 entry_id 對照預期結果，所以用傳票號碼加項次這組唯一的值反查 entry_id。
         var all = new List<WalkedRow>();
         string? cursor = null;
         do
@@ -93,7 +92,7 @@ public sealed class HighRiskSummaryRowPageTests
         return all;
     }
 
-    /// <summary>以 (voucher_number, line_item) 回查唯一 entry_id(demo GL 每傳票各列號唯一)。</summary>
+    /// <summary>用傳票號碼與項次反查唯一的 entry_id，示範 GL 每張傳票裡的項次都不重複。</summary>
     private static async Task<long> ResolveEntryIdAsync(
         HandlerTestHost host, string projectId, string? doc, string? lineItem)
     {
@@ -119,11 +118,11 @@ public sealed class HighRiskSummaryRowPageTests
         var ctx = await DemoProjectPipeline.SetupAsync(host);
         await host.DispatchAsync("filter.commit", ThreeScenarioPayload());
 
-        // 小 pageSize 強制跨頁(走到查詢 1 keyset 非首頁分支 + 查詢 2 的 (@lo,@hi] 範圍)。
+        // 用較小的 pageSize 強制跨頁，讓第一段查詢走到 keyset 的續頁分支，第二段查詢走到 (@lo,@hi] 範圍。
         const int pageSize = 9;
         var walked = await WalkAsync(host, ctx.ProjectId, pageSize);
 
-        // 列集 oracle:命中傳票之所有行(含非命中行)= entry_id IN (傳票屬命中傳票集) 升冪。
+        // 預期的列：命中傳票的所有分錄列，包含沒有命中的列，依 entry_id 升冪排列。
         var expectedEntryIds = await QueryLongListAsync(host, ctx.ProjectId,
             "SELECT g.entry_id FROM gl g " +
             "WHERE g.voucher_number IN ( " +
@@ -134,18 +133,18 @@ public sealed class HighRiskSummaryRowPageTests
 
         var walkedEntryIds = walked.Select(w => w.EntryId).ToList();
 
-        // 跨頁須真有多頁(>pageSize)才證明 keyset 兩段查詢分頁,而非單頁看似通過。
+        // 結果要真的超過一頁，才證明得了兩段查詢的 keyset 分頁，否則只讀一頁也可能看似通過。
         Assert.True(walkedEntryIds.Count > pageSize,
             $"母體須跨頁(>{pageSize} 行)才能證明 keyset 分頁,實得 {walkedEntryIds.Count}。");
 
-        // 不漏:走訪集 == 全集 recount(值＋順序)。
+        // 沒有遺漏：逐頁讀到的結果和完整重算的值與順序完全一致。
         Assert.Equal(expectedEntryIds, walkedEntryIds);
 
-        // 不溢:單一升冪、無重複。
+        // 沒有重複：entry_id 嚴格升冪，每個只出現一次。
         Assert.Equal(walkedEntryIds.OrderBy(id => id).ToList(), walkedEntryIds);
         Assert.Equal(walkedEntryIds.Distinct().Count(), walkedEntryIds.Count);
 
-        // 每行:matchedPositions == DISTINCT scenario_id(提交時情境編號等於位置) recount;amount == amount_scaled recount。
+        // 逐列核對：matchedPositions 等於獨立重算的不重複 scenario_id，提交時情境編號等於位置。金額等於 amount_scaled 換算後的值。
         foreach (var row in walked)
         {
             var expectedPositions = (await QueryLongListAsync(host, ctx.ProjectId,
@@ -161,7 +160,7 @@ public sealed class HighRiskSummaryRowPageTests
             Assert.Equal((decimal)amountScaled / DemoMoneyScale, row.Amount);
         }
 
-        // 0 命中情境(position 3)不應出現在任何行的 matchedPositions。
+        // 0 命中情境（位置 3）不應出現在任何列的 matchedPositions 中。
         Assert.DoesNotContain(walked, w => w.MatchedPositions.Contains(3));
     }
 
@@ -171,13 +170,13 @@ public sealed class HighRiskSummaryRowPageTests
         using var host = new HandlerTestHost();
         var ctx = await DemoProjectPipeline.SetupAsync(host);
 
-        // 只 commit 行層子集情境(借方行),確保命中傳票內存在「未命中該情境」的貸方行。
+        // 只提交命中借方列的情境，確保命中傳票裡一定有沒命中這個情境的貸方列。
         await host.DispatchAsync("filter.commit", DebitOnlyPayload());
 
         var walked = await WalkAsync(host, ctx.ProjectId, 200);
         Assert.NotEmpty(walked);
 
-        // 獨立 recount:命中傳票之所有行裡,哪些 entry_id 不在 filter_hit(=非命中行)。
+        // 獨立重算：在命中傳票的所有分錄列裡，找出不在 filter_hit 的未命中列 entry_id。
         var nonMatchedEntryIds = (await QueryLongListAsync(host, ctx.ProjectId,
             "SELECT g.entry_id FROM gl g " +
             "WHERE g.voucher_number IN ( " +
@@ -187,13 +186,13 @@ public sealed class HighRiskSummaryRowPageTests
             "  AND NOT EXISTS (SELECT 1 FROM filter_hit rr WHERE rr.entry_id = g.entry_id) " +
             "ORDER BY g.entry_id;")).ToHashSet();
 
-        // 本測試的價值前提:命中傳票內確實存在非命中行(否則「非命中行」斷言空轉)。
+        // 先確認前提成立：命中傳票裡確實有未命中的列，否則下面逐列的斷言等於沒有檢查。
         Assert.True(nonMatchedEntryIds.Count > 0,
             "demo 命中傳票內應存在未命中該情境的行,否則非命中行覆蓋無效。");
 
         var walkedByEntry = walked.ToDictionary(w => w.EntryId);
 
-        // 每個非命中行:必須列出(在走訪集),且 matchedPositions 必為空 []。
+        // 每個未命中的列都要出現在分頁結果裡，而且 matchedPositions 是空陣列。
         foreach (var entryId in nonMatchedEntryIds)
         {
             Assert.True(walkedByEntry.ContainsKey(entryId),
@@ -201,7 +200,7 @@ public sealed class HighRiskSummaryRowPageTests
             Assert.Empty(walkedByEntry[entryId].MatchedPositions);
         }
 
-        // 反向:命中行的 matchedPositions 必非空(證明 [] 非全域行為)。
+        // 反過來核對命中的列：它們的 matchedPositions 一定有值，證明空陣列只出現在未命中的列。
         var matchedEntryIds = (await QueryLongListAsync(host, ctx.ProjectId,
             "SELECT DISTINCT entry_id FROM filter_hit ORDER BY entry_id;")).ToHashSet();
         Assert.True(matchedEntryIds.Count > 0);
@@ -218,7 +217,7 @@ public sealed class HighRiskSummaryRowPageTests
         using var host = new HandlerTestHost();
         await DemoProjectPipeline.SetupAsync(host);
 
-        // 未 commit 任何情境 → filter_hit 空 → 行層矩陣空頁、無位置。
+        // 還沒提交任何情境時 filter_hit 是空的，查詢要回傳空頁，nextCursor 是 null。
         var page = await host.DispatchAsync("query.highRiskSummaryRowPage");
         Assert.Equal(0, page.GetProperty("rows").GetArrayLength());
         Assert.Equal(JsonValueKind.Null, page.GetProperty("nextCursor").ValueKind);
@@ -231,13 +230,13 @@ public sealed class HighRiskSummaryRowPageTests
         var ctx = await DemoProjectPipeline.SetupAsync(host);
         await host.DispatchAsync("filter.commit", ThreeScenarioPayload());
 
-        // 透過正式流程使結果失效；情境定義保留。
-        // 上游修改會清除下游，所以行事曆修改會連情境一起清掉；這裡用開案規則升版的情境整批取代。
+        // 透過正式流程讓結果失效，但保留情境定義。
+        // 上游修改會清除下游，行事曆修改會連情境一起清掉，所以這裡改用開案時規則升版的做法，整批取代情境。
         await SavedScenarioReplay.ReplaceLikeRuleUpgradeAsync(host, ctx.ProjectId);
         Assert.Equal(0, await DemoProjectPipeline.QueryScalarAsync(host, ctx.ProjectId,
             "SELECT COUNT(*) FROM filter_hit;"));
 
-        // 首頁取回應觸發惰性補算 → 回命中傳票之所有行。
+        // 讀第一頁時要觸發惰性補算，並回傳命中傳票的所有分錄列。
         var walked = await WalkAsync(host, ctx.ProjectId, 200);
         Assert.True(walked.Count > 0, "惰性補算後應有命中傳票之行");
 

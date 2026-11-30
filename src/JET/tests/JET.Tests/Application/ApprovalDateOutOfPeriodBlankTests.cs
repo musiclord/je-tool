@@ -4,7 +4,7 @@ using Xunit;
 namespace JET.Tests.Application;
 
 /// <summary>
-/// 資料驗證的「核准日不在期間」照舊版把核准日空白的分錄也算進來；
+/// 資料驗證的「核准日不在期間」照舊版把核准日空白的分錄也算進來。
 /// 傳票核准日沒有配對時這一項不執行，明細樣本也不能因為核准日全是空白而列出每一筆。
 /// 合成總帳的總帳日期都在查核期間內，資料由程式逐列宣告。
 /// </summary>
@@ -58,7 +58,8 @@ public sealed class ApprovalDateOutOfPeriodBlankTests
 
         var validation = await host.DispatchAsync("validate.run");
 
-        // 沒有傳票核准日時核准日全是空白；這一項不執行，筆數寫原因，明細樣本不標任何一筆（合成資料也沒有其他三類空白）。
+        // 沒有配對傳票核准日時核准日全是空白，所以這一項不執行，筆數是 null 並改帶不執行的原因，明細樣本也不標任何一筆。
+        // 合成資料也沒有其他三類空白，所以整份明細樣本是空的。
         var blankRecords = validation.GetProperty("blankRecordsTest");
         Assert.Equal(JsonValueKind.Null, blankRecords.GetProperty("approvalDateNotInPeriodCount").ValueKind);
         Assert.NotNull(blankRecords.GetProperty("approvalDateNotInPeriodNaReason").GetString());

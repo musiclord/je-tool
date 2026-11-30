@@ -5,8 +5,8 @@ using Xunit;
 namespace JET.Tests.Infrastructure;
 
 /// <summary>
-/// 附加匯入（mode:"append"）的 repository 層行為（多來源模型）。
-/// oracle：規格手算的小型固定資料集；斷言鎖「值＋身分」（列號集合、來源序號、欄名差集）。
+/// 多來源模型下，附加匯入（mode:"append"）在 repository 層的行為測試。
+/// 預期值來自依規格手算的小型固定資料集，斷言除了核對值，也核對列號集合、來源序號與欄名差集這些識別資訊。
 /// </summary>
 public sealed class SqliteImportAppendTests
 {
@@ -64,7 +64,7 @@ public sealed class SqliteImportAppendTests
         },
         GlAmountMode.DualAmount);
 
-    /// <summary>每個測試自建獨立環境（FIRST / Independent）。</summary>
+    /// <summary>每個測試各自建立獨立的環境，符合 FIRST 原則的 Independent。</summary>
     private sealed class Env : IDisposable
     {
         private readonly TempProjectRoot _root = new();
@@ -129,7 +129,7 @@ public sealed class SqliteImportAppendTests
         using var env = new Env();
         var first = await env.ReplaceThreeRowsAsync();
 
-        // 附加來源自己的檔內列號也是 2 起（標頭=1）；批次排序鍵必須從既有最大值（4）續編
+        // 附加來源自己的檔內列號也從 2 開始（標頭是 1），批次排序鍵必須接著既有的最大值 4 續編
         var result = await env.ImportRepo.AppendToBatchAsync(
             env.ProjectId, DatasetKind.Gl, [new ImportSourceInput(Source("q2.csv", encoding: "big5"), GlColumns,
             ToAsync([Row(2, "D3", "7", null), Row(3, "D3", null, "7")]))],
@@ -140,11 +140,11 @@ public sealed class SqliteImportAppendTests
         Assert.Equal(5, result.Batch.RowCount);
         Assert.Equal(GlColumns, result.Batch.Columns); // 欄序以第一個來源為準
 
-        // 排序鍵：{2,3,4} + 續編 {5,6}；來源列號保留檔內原值 {2,3}
+        // 排序鍵是原有的 {2,3,4} 再續編 {5,6}，來源列號保留檔內原本的 {2,3}
         var keys = await env.StagingKeysAsync();
         Assert.Equal([(2, 1, 2), (3, 1, 3), (4, 1, 4), (5, 2, 2), (6, 2, 3)], keys);
 
-        // 來源紀錄（值＋身分）
+        // 核對第二個來源紀錄的來源序號與各項值
         Assert.Equal(2, result.Batch.Sources.Count);
         var second = result.Batch.Sources[1];
         Assert.Equal(2, second.SourceNo);
@@ -175,7 +175,7 @@ public sealed class SqliteImportAppendTests
         using var env = new Env();
         await env.ReplaceThreeRowsAsync();
 
-        // 來源把 credit 改名 extra1：差集兩個方向都必須指名（錯誤碼 column_mismatch）
+        // 來源把 credit 改名成 extra1，兩個方向的差集都必須在訊息裡指名，錯誤碼是 column_mismatch
         IReadOnlyList<string> renamed = ["doc", "date", "acc", "name", "desc", "debit", "extra1"];
 
         var ex = await Assert.ThrowsAsync<JetActionException>(
@@ -188,7 +188,7 @@ public sealed class SqliteImportAppendTests
         Assert.Contains("extra1", ex.Message);
         Assert.Contains("credit", ex.Message);
 
-        // 批次未被污染
+        // 既有的批次沒有被改動
         Assert.Equal(3, await env.ScalarAsync("SELECT COUNT(*) FROM pbc_gl"));
         Assert.Equal(1, await env.ScalarAsync("SELECT COUNT(*) FROM import_batch_source"));
     }
@@ -217,7 +217,7 @@ public sealed class SqliteImportAppendTests
         using var env = new Env();
         var first = await env.ReplaceThreeRowsAsync();
 
-        // 先投影 + commit mapping，模擬「已完成配對」狀態
+        // 先投影並 commit mapping，模擬已經完成配對的狀態
         var glRepo = new LocalGlRepository(env.Database);
         var projection = await glRepo.ProjectStagingToTargetAsync(
             env.ProjectId, first.Batch.BatchId, DualSpec(), 10_000, DateParseOptions.Default, periodStart: DateOnly.MinValue, periodEnd: DateOnly.MaxValue,
@@ -243,7 +243,7 @@ public sealed class SqliteImportAppendTests
             ToAsync([Row(2, "D3", "7", null)]))],
             CancellationToken.None);
 
-        // 附加 = 母體改變 → 該 dataset 的 target 與 mapping 失效；TB mapping 不受影響
+        // 附加資料會改變這個資料集的內容，所以它的 target 與 mapping 都要失效，TB 的 mapping 則不受影響
         Assert.Equal(0, await env.ScalarAsync("SELECT COUNT(*) FROM gl"));
         Assert.Null(await mappingStore.FindAsync(env.ProjectId, DatasetKind.Gl, CancellationToken.None));
         Assert.NotNull(await mappingStore.FindAsync(env.ProjectId, DatasetKind.Tb, CancellationToken.None));
@@ -268,15 +268,15 @@ public sealed class SqliteImportAppendTests
 
         Assert.Equal(5, result.ProjectedRowCount);
 
-        // target.source_row_number 存批次排序鍵（V3 抽樣基礎）：兩個來源的檔內列號 {2,3} 重複，
-        // 排序鍵 {2,3,4,5,6} 必須唯一——否則 V3 抽樣排序不穩定
+        // target.source_row_number 存的是批次排序鍵，資料可靠性測試（V3）的抽樣以它為基礎。兩個來源的檔內列號 {2,3} 會重複，
+        // 所以排序鍵 {2,3,4,5,6} 必須唯一，否則抽樣的排序不穩定
         Assert.Equal(5, await env.ScalarAsync(
             "SELECT COUNT(DISTINCT source_row_number) FROM gl"));
         Assert.Equal(2 + 3 + 4 + 5 + 6, await env.ScalarAsync(
             "SELECT SUM(source_row_number) FROM gl"));
     }
 
-    // ---- 欄位集合收斂。oracle：規格手算的小型固定資料集。----
+    // ---- 欄位集合收斂，預期值來自依規格手算的小型固定資料集 ----
 
     private static StagingRow RawRow(int number, params (string Key, string Value)[] cells)
     {
@@ -290,7 +290,7 @@ public sealed class SqliteImportAppendTests
     {
         using var env = new Env();
 
-        // 標頭縫隙佔位欄 COL_2 整欄無資料 → 批次欄位剔除；columns_json 持久化值同步
+        // 標頭中間有一格空白，讀取時會替它產生 COL_2 欄。這一欄整欄沒有資料，所以要從批次欄位中移除，存進資料庫的 columns_json 也要跟著更新
         var result = await env.ImportRepo.ReplaceBatchAsync(
             env.ProjectId, DatasetKind.Gl, [new ImportSourceInput(Source("h1.xlsx", sheetName: "上半年"),
             ["doc", "COL_2", "amt"],
@@ -326,7 +326,7 @@ public sealed class SqliteImportAppendTests
         using var env = new Env();
         await env.ReplaceThreeRowsAsync(); // 先前匯入的批次：q1.csv，3 列
 
-        // 一次取代匯入兩個來源：具名欄相同，事前比對通過；第二個來源的佔位欄 COL_8 有資料，讀完才發現欄位不同。
+        // 一次取代匯入兩個來源。具名欄相同，所以事前比對通過，但第二個來源自動產生的 COL_8 欄有資料，讀完才發現欄位不同。
         // 訊息和追加時共用同一句，交易還原後先前匯入的批次完全不變。
         var ex = await Assert.ThrowsAsync<JetActionException>(
             () => env.ImportRepo.ReplaceBatchAsync(
@@ -350,8 +350,8 @@ public sealed class SqliteImportAppendTests
     {
         using var env = new Env();
 
-        // 雙工作表稀疏標頭形狀：前表具名 {A,B,D} + 空欄佔位 COL_3（無資料），後表具名 {A,B,D} 連續。
-        // 具名集合相同 → 收斂後可合併為一個批次
+        // 兩張工作表：前一張的標頭中間有一格空白，具名欄是 {A,B,D}，空白的那一格產生沒有資料的 COL_3。後一張的具名欄 {A,B,D} 是連續的。
+        // 兩邊的具名欄集合相同，收斂後可以合併成同一個批次
         await env.ImportRepo.ReplaceBatchAsync(
             env.ProjectId, DatasetKind.Gl, [new ImportSourceInput(Source("h1.xlsx", sheetName: "上半年"),
             ["A", "B", "COL_3", "D"],
@@ -373,7 +373,7 @@ public sealed class SqliteImportAppendTests
     {
         using var env = new Env();
 
-        // 反向：第一個來源無佔位欄，附加來源帶無資料佔位欄 → 仍合併成功
+        // 反過來，第一個來源沒有自動產生的 COL_n 欄，附加來源帶著沒有資料的 COL_3，仍要能合併成功
         await env.ImportRepo.ReplaceBatchAsync(
             env.ProjectId, DatasetKind.Gl, [new ImportSourceInput(Source("h2.xlsx", sheetName: "下半年"),
             ["A", "B", "D"],
@@ -394,10 +394,10 @@ public sealed class SqliteImportAppendTests
     public async Task AppendBatch_PlaceholderWithDataOnlyInAppendedSource_FailsAfterStreamingAndRollsBack()
     {
         using var env = new Env();
-        await env.ReplaceThreeRowsAsync(); // 批次欄位 = GlColumns（7 具名欄）
+        await env.ReplaceThreeRowsAsync(); // 批次欄位是 GlColumns 的 7 個具名欄
 
-        // 附加來源的佔位欄 COL_8 真的帶資料：具名欄的快速檢查通過，串流讀完後的最終檢查必須拒絕
-        //（有資料的欄位不得默默消失），已匯入的批次也完全不變。
+        // 附加來源自動產生的 COL_8 欄真的有資料。具名欄的快速檢查會通過，但串流讀完後的最終檢查必須拒絕，
+        // 因為有資料的欄位不能默默消失。已匯入的批次也要完全不變。
         var ex = await Assert.ThrowsAsync<JetActionException>(
             () => env.ImportRepo.AppendToBatchAsync(
                 env.ProjectId, DatasetKind.Gl, [new ImportSourceInput(Source("q2.csv"),
@@ -408,7 +408,7 @@ public sealed class SqliteImportAppendTests
         Assert.Equal(JetErrorCodes.ColumnMismatch, ex.Code);
         Assert.Contains("COL_8", ex.Message);
 
-        // rollback 斷言：staging 列數、來源紀錄數、批次 row_count 全部回到附加前
+        // 交易還原後，staging 列數、來源紀錄數與批次的 row_count 都回到附加前的值
         Assert.Equal(3, await env.ScalarAsync("SELECT COUNT(*) FROM pbc_gl"));
         Assert.Equal(1, await env.ScalarAsync("SELECT COUNT(*) FROM import_batch_source"));
         Assert.Equal(3, await env.ScalarAsync("SELECT row_count FROM import_batch"));
@@ -419,7 +419,7 @@ public sealed class SqliteImportAppendTests
     {
         using var env = new Env();
 
-        // 批次的 COL_3 有資料（屬有效欄位）；附加來源完全沒有此欄 → 終檢拒絕並指名缺少
+        // 批次的 COL_3 有資料，算是有效的欄位。附加來源完全沒有這一欄，最終檢查要拒絕，並在訊息裡指出缺少這一欄
         await env.ImportRepo.ReplaceBatchAsync(
             env.ProjectId, DatasetKind.Gl, [new ImportSourceInput(Source("h1.xlsx"),
             ["A", "COL_3"],
@@ -458,7 +458,7 @@ public sealed class SqliteImportAppendTests
         Assert.Equal(0, result.ProjectedRowCount);
         var error = Assert.Single(result.Errors);
 
-        // 多來源批次：錯誤指回「哪個檔案（含工作表）的第幾列」——列號是檔內列號 3，不是批次鍵 6
+        // 多來源批次的錯誤要指回哪個檔案、哪張工作表的第幾列。列號用的是檔內列號 3，而不是批次鍵 6
         Assert.Equal(3, error.SourceRowNumber);
         Assert.Equal("q2.xlsx [Q2]", error.SourceLabel);
     }

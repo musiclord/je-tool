@@ -1,6 +1,6 @@
 namespace JET.Domain;
 
-/// <summary>所選母體中的科目或人員頻率；與固定預篩選較少使用規則分開。</summary>
+/// <summary>第五步「科目與人員統計」條件看科目或人員在所選篩選範圍內出現幾次，和預篩選固定的較少使用規則分開。</summary>
 public static class EntityFrequencyConditions
 {
     public static readonly IReadOnlyList<string> Fields = ["accountNumber", "createdBy", "approvedBy"];
@@ -10,7 +10,7 @@ public static class EntityFrequencyConditions
         ["lessThanOrEqual"] = "小於或等於", ["greaterThanOrEqual"] = "大於或等於"
     };
 
-    /// <summary>欄位要有來源欄由規則需求表檢查；這裡只檢查統計方式與次數。</summary>
+    /// <summary>欄位有沒有配對到來源欄由規則需求表檢查，這裡只檢查統計的欄位、單位、比較方式與次數。</summary>
     internal static void Validate(FilterConditionSpec rule, string label, List<string> errors)
     {
         if (rule.Field is null || !Fields.Contains(rule.Field))

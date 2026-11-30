@@ -18,7 +18,7 @@ internal sealed record SortColumn(string Key, string Sql, SortValueKind Kind);
 /// </summary>
 internal sealed record PageSortCatalog(SortColumn StableKey, IReadOnlyList<SortColumn> Columns, string? SearchSql)
 {
-    // 固定的其他搜尋欄位；只來自程式目錄，不接受請求中的 SQL。
+    // 其他固定要搜尋的欄位。這些欄位只來自程式內的目錄，請求不能帶入 SQL。
     internal IReadOnlyList<string> AdditionalSearchSql { get; init; } = [];
 
     public SortColumn? Find(string key) =>
@@ -30,9 +30,9 @@ internal sealed record PageSortCatalog(SortColumn StableKey, IReadOnlyList<SortC
 /// <summary>
 /// 一頁查詢要拼進 SQL 的三段文字與參數：
 /// <list type="bullet">
-/// <item><see cref="SelectSuffix"/>：有排序時接在 SELECT 清單最後，取出排序值供編下一頁游標；沒有排序時是空字串。</item>
-/// <item><see cref="Predicate"/>：以「 AND (...)」開頭的搜尋與游標述詞，接在既有 WHERE 之後；首頁且無搜尋時是空字串。</item>
-/// <item><see cref="OrderBy"/>：完整的 ORDER BY 子句。有排序時 NULL 一律排最後（用 CASE 表達，不依賴資料庫的預設）。</item>
+/// <item><see cref="SelectSuffix"/>：有排序時接在 SELECT 清單最後，取出排序值供編下一頁游標。沒有排序時是空字串。</item>
+/// <item><see cref="Predicate"/>：以「 AND (...)」開頭的搜尋與游標述詞，接在既有 WHERE 之後。第一頁而且沒有搜尋時是空字串。</item>
+/// <item><see cref="OrderBy"/>：完整的 ORDER BY 子句。有排序時用 CASE 讓 NULL 一律排在最後，不受資料庫預設的 NULL 排序影響。</item>
 /// </list>
 /// </summary>
 internal sealed class KeysetPagePlan
@@ -80,8 +80,8 @@ internal sealed class KeysetPagePlan
 }
 
 /// <summary>
-/// keyset 分頁的排序、搜尋與游標述詞組譯。沒有排序時用「穩定鍵升冪、游標只裝穩定鍵」的形狀；
-/// 有排序時 ORDER BY 為「NULL 最後、排序欄、穩定鍵」，游標帶排序值與穩定鍵，續頁述詞依方向展開成布林式。
+/// 組出 keyset 分頁的排序、搜尋與游標述詞。沒有排序時依穩定鍵升冪排列，游標只記穩定鍵。
+/// 有排序時 ORDER BY 依序是 NULL 排最後、排序欄、穩定鍵，游標記下排序值與穩定鍵，接續下一頁的述詞再依排序方向展開成布林式。
 /// </summary>
 internal static class KeysetPaging
 {
@@ -177,7 +177,7 @@ internal static class KeysetPaging
             _ => text
         };
 
-    // 接續位置和這次的排序對不上：和資料或情境改變時一樣回 stale_result，畫面的「重新載入」據此改讀第一頁。
+    // 接續位置和這次的排序對不上時，和資料或情境改變時一樣回 stale_result，畫面的「重新載入」會據此改讀第一頁。
     private static JetActionException CursorMismatch() => new(
         JetErrorCodes.StaleResult,
         "排序已改變，無法接續上一頁，請從第一頁重新載入。");

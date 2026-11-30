@@ -5,8 +5,8 @@ using Xunit;
 namespace JET.Tests.Application;
 
 /// <summary>
-/// host.selectFile 契約測試：handler 只委派 host boundary，並回傳路徑與檔名。
-/// IHostShell 是 host 邊界，用手寫的 recording stub，不用 mock 框架。
+/// host.selectFile 的契約測試。handler 只委派給 host 的邊界，並回傳路徑與檔名。
+/// IHostShell 是 host 的邊界，所以用手寫的 recording stub，沒有用 mock 框架。
 /// </summary>
 public sealed class HostSelectFileHandlerTests
 {

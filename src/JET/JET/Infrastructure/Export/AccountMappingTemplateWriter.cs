@@ -10,7 +10,7 @@ namespace JET.Infrastructure;
 /// 寫出舊版 JET 版型的科目配對範本。AccountMapping 工作表的資料從第 4 列開始，A、B 欄鎖定，
 /// 只有 C 欄從第 4 列到最後一筆資料不鎖定，並套上分類的下拉選單。
 /// 第二張 List 工作表放目前案件的科目分類名稱，不鎖定，使用者可以在清單最後加上新的分類名稱。
-/// 寫出時先複製固定範本，再由上往下依序重寫 AccountMapping 與 List 這兩張工作表；範本的其他工作表不能改。
+/// 寫出時先複製固定範本，再由上往下依序重寫 AccountMapping 與 List 這兩張工作表，範本裡其他工作表都保持原樣。
 /// </summary>
 public sealed class AccountMappingTemplateWriter :
     IAccountMappingTemplateWriter,
@@ -255,8 +255,8 @@ public sealed class AccountMappingTemplateWriter :
     }
 
     /// <summary>
-    /// 科目代號、科目名稱與分類名稱在案件資料裡都有字數上限，遠低於 Excel 每格上限，實際不會截斷；
-    /// 仍照一般文字寫出，萬一超過也不會寫出 Excel 打不開的檔案。科目配對範本的文字寫成 inline string。
+    /// 科目代號、科目名稱與分類名稱在案件資料裡都有字數上限，遠低於 Excel 每格的上限，實際上不會被截斷。
+    /// 這裡仍照一般文字的寫法寫出，萬一超過，也不會產生 Excel 打不開的檔案。科目配對範本的文字寫成 inline string。
     /// </summary>
     private static XElement TextCell(
         WorksheetPart part,

@@ -3,14 +3,14 @@ using System.Text;
 namespace JET.Tests.Infrastructure;
 
 /// <summary>
-/// CSV / .txt 測試 fixture：bytes 級寫入 temp 檔，可控編碼與 BOM。
-/// 每個測試自建自刪（FIRST：Independent）。
+/// CSV 與 .txt 的測試檔：直接把位元組寫進暫存檔，可以指定編碼與 BOM。
+/// 每個測試自己建檔、自己刪檔，測試之間互不影響。
 /// </summary>
 internal static class TestCsvBuilder
 {
     static TestCsvBuilder()
     {
-        // 測試端產 Big5 bytes 也需要 CodePages provider（與 EncodingDetector 相同註冊，冪等）。
+        // 測試端產生 Big5 位元組也需要 CodePages provider。註冊方式和 EncodingDetector 相同，重複註冊不會出錯。
         Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
     }
 
@@ -42,7 +42,7 @@ internal static class TestCsvBuilder
         }
         catch (IOException)
         {
-            // temp 檔清不掉不影響測試結果
+            // 暫存檔刪不掉不影響測試結果
         }
     }
 

@@ -4,14 +4,14 @@ using Xunit;
 namespace JET.Tests.AuditCore;
 
 /// <summary>
-/// 中央三層表名登錄(<see cref="JetSchemaCatalog"/>)的結構不變量與逐表對照。
-/// 純 AuditCore 單元測試(無 I/O):鎖「身分」(實體名 / 審計用名稱唯一)+「值」(逐表 canonical / layer /
-/// audience),並守住「每筆都有層 + 曝光」「DataView/StructureOnly 必有非空的審計用名稱」等不變量。
-/// 實體表是否「漏登錄」由 Infrastructure 的漂移守門測試對真 SQLite 把關(本檔不碰資料庫)。
+/// 中央三層表名登錄（<see cref="JetSchemaCatalog"/>）的結構不變量與逐表對照測試。
+/// 這是純 AuditCore 單元測試，不碰 I/O。它檢查實體名與審計用名稱都不重複，逐表核對審計用名稱、層級與曝光設定，
+/// 也確認每筆都有已定義的層級與曝光值，DataView 與 StructureOnly 的表都有非空的審計用名稱。
+/// 實體表是否有漏登錄，另外由 Infrastructure 層針對真實 SQLite 的測試把關。
 /// </summary>
 public sealed class JetSchemaCatalogTests
 {
-    /// <summary>實體表名是查表的鍵,必須唯一(序數)。</summary>
+    /// <summary>實體表名是查表的鍵，逐字元比對（區分大小寫）時不得重複。</summary>
     [Fact]
     public void All_PhysicalNames_AreUnique()
     {
@@ -20,7 +20,7 @@ public sealed class JetSchemaCatalogTests
         Assert.Equal(names.Count, names.Distinct(StringComparer.Ordinal).Count());
     }
 
-    /// <summary>審計用名稱是對外身分,必須唯一(序數)——兩張實體表不得映到同一個審計用名稱。</summary>
+    /// <summary>審計用名稱是對外身分，逐字元比對（區分大小寫）時不得重複，兩張實體表不得對應到同一個審計用名稱。</summary>
     [Fact]
     public void All_CanonicalNames_AreUnique()
     {
@@ -29,7 +29,7 @@ public sealed class JetSchemaCatalogTests
         Assert.Equal(names.Count, names.Distinct(StringComparer.Ordinal).Count());
     }
 
-    /// <summary>每筆都必須是已定義的 layer + audience 列舉值(防 default(0) 漏填)。</summary>
+    /// <summary>每筆的 layer 與 audience 都必須是列舉裡有定義的值，不能是轉型得來、沒有對應成員的數值。</summary>
     [Fact]
     public void All_Entries_HaveDefinedLayerAndAudience()
     {
@@ -40,7 +40,7 @@ public sealed class JetSchemaCatalogTests
         });
     }
 
-    /// <summary>每筆都必須有非空白的實體名、審計用名稱、說明(目錄不得有半填條目)。</summary>
+    /// <summary>每筆都必須有非空白的實體名、審計用名稱與說明，目錄裡不能有只填一半的條目。</summary>
     [Fact]
     public void All_Entries_HaveNonEmptyNamesAndDescription()
     {
@@ -53,8 +53,8 @@ public sealed class JetSchemaCatalogTests
     }
 
     /// <summary>
-    /// 曝光於資料預覽 / 結構總覽者(DataView / StructureOnly)必有非空的審計用名稱——
-    /// 結構總覽拿這個名字顯示,不得是空字串。
+    /// 會在資料預覽或結構總覽顯示的表（DataView 與 StructureOnly）必須有非空的審計用名稱，
+    /// 結構總覽會拿這個名稱來顯示，不得為空字串。
     /// </summary>
     [Fact]
     public void ExposedEntries_HaveNonEmptyCanonicalName()
@@ -74,7 +74,7 @@ public sealed class JetSchemaCatalogTests
         Assert.Equal(7, JetSchemaCatalog.ByAudience(SchemaAudience.DataView).Count());
     }
 
-    /// <summary>DataView 集合的實體名鎖定:結構總覽標成可瀏覽的就是這七張表。</summary>
+    /// <summary>鎖定 DataView 集合的實體表名：結構總覽標記為可瀏覽的就是這七張表。</summary>
     [Fact]
     public void DataView_PhysicalNames_AreLocked()
     {
@@ -98,8 +98,8 @@ public sealed class JetSchemaCatalogTests
     }
 
     /// <summary>
-    /// 逐表決策對照(physical → canonical / layer / audience)。值與身分一起鎖住:
-    /// 改審計用名稱、改層、改曝光任一即失敗。涵蓋全部 30 張登錄表。
+    /// 逐表對照實體表名對應的審計用名稱、層級與曝光設定。
+    /// 涵蓋全部 30 張登錄表，只要審計用名稱、層級或曝光設定任一項異動就會失敗。
     /// </summary>
     [Theory]
     // Source / DataView
@@ -149,11 +149,11 @@ public sealed class JetSchemaCatalogTests
         Assert.Equal(Assert.IsType<SchemaAudience>(expectedAudience), entry.Audience);
     }
 
-    /// <summary>決策表的列數必須等於目錄總數(逐表對照不得漏列任何登錄條目)。</summary>
+    /// <summary>對照清單的列數必須等於目錄總數，確保逐表對照沒有漏列任何登錄條目。</summary>
     [Fact]
     public void DecisionTable_Covers_EveryEntry()
     {
-        // 上面 [Theory] 列舉的 physical 名集合,必須與 All 完全相同(雙向涵蓋)。
+        // 上面 [Theory] 列舉的實體表名集合必須與 All 完全相同，確保雙向涵蓋。
         var decisionTablePhysicals = new HashSet<string>(StringComparer.Ordinal)
         {
             "pbc_gl", "pbc_tb", "account_mapping",
@@ -175,7 +175,7 @@ public sealed class JetSchemaCatalogTests
         Assert.Equal(catalogPhysicals, decisionTablePhysicals);
     }
 
-    /// <summary>ResolveCanonical:已登錄回審計用名稱;未登錄(臆造名)回 null(不臆造 fallback)。</summary>
+    /// <summary>ResolveCanonical 對已登錄的表名回傳審計用名稱，對未登錄的表名回傳 null，不會自己產生替代名稱。</summary>
     [Fact]
     public void ResolveCanonical_KnownAndUnknown()
     {
@@ -184,7 +184,7 @@ public sealed class JetSchemaCatalogTests
         Assert.Null(JetSchemaCatalog.ResolveCanonical("no_such_table"));
     }
 
-    /// <summary>審計用名稱不含 V/R/A 這類流水代號（審計用名稱是審計詞彙，不是工程代號）。</summary>
+    /// <summary>審計用名稱不得包含 V、R、A 這類流水代號，應維持可讀的業務詞彙。</summary>
     [Fact]
     public void All_CanonicalNames_AreCodeFree()
     {

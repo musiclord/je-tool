@@ -7,8 +7,8 @@ using Xunit;
 namespace JET.Tests.Infrastructure;
 
 /// <summary>
-/// GL/TB 多來源匯入的 repository 最低交易 seam：第一個來源已完整送入真實 provider、
-/// 第二個來源串流再故障時，整批必須回到呼叫前快照；解除故障後同一批可直接重試。
+/// GL 與 TB 多來源匯入在 repository 層的交易邊界：第一個來源已完整寫入真正的 provider，
+/// 第二個來源串流到一半才故障時，整批必須回到呼叫前的狀態。解除故障後，同一批可以直接重試。
 /// </summary>
 public sealed class ImportBatchAtomicityProviderTests
 {

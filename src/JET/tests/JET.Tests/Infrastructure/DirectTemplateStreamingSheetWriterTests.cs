@@ -50,8 +50,8 @@ public sealed class DirectTemplateStreamingSheetWriterTests
     }
 
     /// <summary>
-    /// 範本固定列的格子加上開頁時宣告的資料列範圍，就是這張工作表的 dimension。範本原有的 dimension 換成新的範圍，
-    /// 位置照範本，在 sheetPr 之後、sheetViews 之前；範本留下的舊範圍不沿用。
+    /// 範本固定列的格子加上開頁時宣告的資料列範圍，就是這張工作表的 dimension。新的範圍會取代範本原有的 dimension，
+    /// 位置和範本相同，在 sheetPr 之後、sheetViews 之前，範本留下的舊範圍不會沿用。
     /// </summary>
     [Fact]
     public void TemplateRowsAndDeclaredDataRows_AreWrittenAsOneDimension()
@@ -83,8 +83,8 @@ public sealed class DirectTemplateStreamingSheetWriterTests
     }
 
     /// <summary>
-    /// 宣告的資料列範圍和實際寫出的格子不同，是程式算錯了範圍，丟出程式錯誤。
-    /// 格子落在範圍外時寫那一列就失敗；宣告的列沒有寫完時，關閉工作表時失敗。
+    /// 宣告的資料列範圍和實際寫出的格子不同時，表示程式算錯了範圍，所以丟出程式錯誤。
+    /// 格子落在範圍外時，寫那一列就會失敗。宣告的列沒有寫完時，則在關閉工作表時失敗。
     /// </summary>
     [Theory]
     [InlineData(18U, 8U, 17U, "A B C D E F G H I", true)]
@@ -117,7 +117,7 @@ public sealed class DirectTemplateStreamingSheetWriterTests
         Assert.Equal(failsWhileWriting, !closing);
     }
 
-    /// <summary>資料列的範圍只能從第一筆資料列起往下，蓋到範本固定列的範圍是呼叫端算錯了。</summary>
+    /// <summary>資料列的範圍只能從第一筆資料列開始往下。範圍蓋到範本的固定列時，表示呼叫端算錯了，建立寫入器時就丟出例外。</summary>
     [Fact]
     public void DeclaredDataRangeAboveTheFirstDataRow_Throws()
     {
@@ -130,9 +130,9 @@ public sealed class DirectTemplateStreamingSheetWriterTests
     }
 
     /// <summary>
-    /// 寫完資料列、關閉工作表時，輸出檔才寫不進去：外層照例在 finally 再 Dispose 一次，
-    /// 往外丟的仍是寫不進去的那個錯誤，不換成「寫入器已經在錯誤狀態」之類的新例外。
-    /// 合成範本在 sheetData 之後有大量合併儲存格，關閉時要寫出的內容超過壓縮與 XML 的緩衝，寫出一定會碰到輸出檔。
+    /// 資料列寫完後，到關閉工作表時輸出檔才寫不進去。外層照慣例會在 finally 再呼叫一次 Dispose，
+    /// 往外丟出的仍是原本寫不進去的那個錯誤，不會被換成「寫入器已經在錯誤狀態」之類的新例外。
+    /// 合成範本在 sheetData 之後有大量合併儲存格，關閉時要寫出的內容超過壓縮與 XML 的緩衝區，所以一定會實際寫到輸出檔。
     /// </summary>
     [Fact]
     public void OutputFailsWhileClosing_DisposingAgainKeepsTheWriteError()
@@ -191,7 +191,7 @@ public sealed class DirectTemplateStreamingSheetWriterTests
     }
 
     /// <summary>
-    /// 合成範本：第 1 列有 A1 與 G1、第 16 列有 C16，所以固定列的格子範圍是 A1:G16；範本留著不對的舊 dimension A1:B2。
+    /// 合成範本的第 1 列有 A1 與 G1，第 16 列有 C16，所以固定列的格子範圍是 A1:G16。範本裡還留著不正確的舊 dimension A1:B2。
     /// </summary>
     private static WorksheetPart AddTemplateSheet(SpreadsheetDocument document)
     {
@@ -219,7 +219,7 @@ public sealed class DirectTemplateStreamingSheetWriterTests
     private static (uint Row, Cell[] Cells) Row(uint row, params string[] columns) =>
         (row, columns.Select(column => new Cell { CellReference = column + row }).ToArray());
 
-    /// <summary>可以定位的輸出；要求失敗之後，每一次寫入都丟出同一個讀寫錯誤。</summary>
+    /// <summary>可以定位的輸出串流。要求它失敗之後，每一次寫入都丟出同一個讀寫錯誤。</summary>
     private sealed class FailingOutputStream : MemoryStream
     {
         internal const string Message = "合成的輸出檔寫入失敗";

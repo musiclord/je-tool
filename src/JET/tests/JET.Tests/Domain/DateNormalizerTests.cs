@@ -6,17 +6,17 @@ using Xunit;
 namespace JET.Tests.Domain;
 
 /// <summary>
-/// DateNormalizer 規格測試。
-/// oracle：規格手算——民國年 = 西元年 − 1911（114 + 1911 = 2025）。純數字不當日期，
-/// 45292 雖然是 OADate 的 2024-01-01 也不接受。前後端共用的固定答案在 tests/JET.Tests/Fixtures/date-normalization.json。
-/// 設計技術：決策表（格式 × RocYearEnabled）＋ BVA（ROC 年、sanity guard 年份邊界、序列值邊界）。
+/// DateNormalizer 的規格測試，預期答案都依規格手算。民國年等於西元年減 1911，例如 114 + 1911 = 2025。
+/// 純數字不當成 Excel 序列值換成日期，45292 雖然是 OADate 的 2024-01-01 也不接受。
+/// 前後端共用的固定答案放在 tests/JET.Tests/Fixtures/date-normalization.json。
+/// 測試涵蓋各種格式與 RocYearEnabled 開關的組合，以及民國年、寬鬆解析的年份上下限與序列值的邊界。
 /// </summary>
 public sealed class DateNormalizerTests
 {
     private static readonly DateParseOptions RocOn = new(RocYearEnabled: true);
     private static readonly DateParseOptions RocOff = new(RocYearEnabled: false);
 
-    // 決策表：通用格式（與 RocYearEnabled 無關，兩種開關結果一致）
+    // 通用格式不受 RocYearEnabled 影響，兩種開關設定的結果都相同。
     [Theory]
     [InlineData("2024-01-01", "2024-01-01")]   // ISO 直通
     [InlineData("2025/6/11", "2025-06-11")]    // yyyy/M/d
@@ -49,13 +49,13 @@ public sealed class DateNormalizerTests
         Assert.Null(offResult);
     }
 
-    // 決策表：民國年格式 × 開關
+    // 民國年格式在開啟民國年選項時應正確轉換。
     [Theory]
     [InlineData("114/6/11", "2025-06-11")]   // 斜線分隔
     [InlineData("114.6.11", "2025-06-11")]   // 點分隔
     [InlineData("1140611", "2025-06-11")]    // 7 位數（開啟時是民國年；關閉時是純數字而拒絕）
-    [InlineData("100/1/1", "2011-01-01")]    // BVA：ROC 年下界 100（100 + 1911 = 2011）
-    [InlineData("199/12/31", "2110-12-31")]  // BVA：ROC 年上界 199（199 + 1911 = 2110）
+    [InlineData("100/1/1", "2011-01-01")]    // 民國年下界 100（100 + 1911 = 2011）
+    [InlineData("199/12/31", "2110-12-31")]  // 民國年上界 199（199 + 1911 = 2110）
     public void TryNormalize_RocFormats_ConvertWhenEnabled(string raw, string expected)
     {
         Assert.True(DateNormalizer.TryNormalize(raw, RocOn, out var isoDate));
@@ -77,7 +77,7 @@ public sealed class DateNormalizerTests
         Assert.False(DateNormalizer.TryNormalize("114/6/11", RocOff, out _));
     }
 
-    // 驗 1900–2100 的固定邊界，未呼叫被測程式反算答案。
+    // 這裡驗 1900 到 2100 年的固定邊界，答案是手寫的，沒有呼叫被測程式反算。
     // 序列值邊界「2」與「73415」不換成 1900-01-01 與 2100-12-31，
     // 和其他純數字一樣拒絕。
     [Theory]
@@ -91,8 +91,8 @@ public sealed class DateNormalizerTests
 
     // 純數字不當成序列值，所有純數字都拒絕。
     [Theory]
-    [InlineData("0")]        // BVA：序列值下鄰
-    [InlineData("2958466")]  // BVA：序列值上鄰
+    [InlineData("0")]        // 比序列值下限小 1
+    [InlineData("2958466")]  // 比序列值上限大 1
     [InlineData("1")]        // 當成序列值會是 1899-12-31，同樣拒絕。
     [InlineData("73416")]    // 2101-01-01。
     [InlineData("2958465")]  // 當成序列值會是 9999-12-31，同樣拒絕。
@@ -117,12 +117,12 @@ public sealed class DateNormalizerTests
         Assert.False(DateNormalizer.TryNormalize(raw, RocOff, out _));
     }
 
-    // 負向：歧義與非法格式（兩種開關都必須拒絕）
+    // 歧義與非法格式在兩種開關設定下都必須拒絕。
     [Theory]
-    [InlineData("11/05/06")]   // 兩位數年：無法分辨民國/西元/日月序
-    [InlineData("1/2/3")]      // 短年份三段式同屬歧義類
+    [InlineData("11/05/06")]   // 兩位數年份無法分辨民國、西元或日月順序
+    [InlineData("1/2/3")]      // 短年份三段式同屬歧義格式
     [InlineData("20251301")]   // yyyyMMdd 形狀但月份 13 非法
-    [InlineData("114/13/1")]   // ROC 月份非法（RocOff 時落入歧義三段式，同樣拒絕）
+    [InlineData("114/13/1")]   // 民國年月份非法（關閉民國年時落入歧義三段式，同樣拒絕）
     [InlineData("not-a-date")]
     public void TryNormalize_AmbiguousOrInvalid_Rejected(string raw)
     {
@@ -133,18 +133,18 @@ public sealed class DateNormalizerTests
     [Fact]
     public void TryNormalize_RocEnabled_SevenDigitWithInvalidMonth_RejectedNotSerial()
     {
-        // 1141315 命中民國年 7 位數形狀但月份 13 非法：民國年判定優先，不得回退成序列值。
+        // 1141315 符合民國年七位數的形狀，但月份 13 不存在。這時以民國年的判定為準，不能退回去當成序列值。
         Assert.False(DateNormalizer.TryNormalize("1141315", RocOn, out _));
 
         // 同樣受 1900 到 2100 的限制：民國年關閉時也不能退回 5024 年的超限序列日期。
         Assert.False(DateNormalizer.TryNormalize("1141315", RocOff, out _));
     }
 
-    // BVA：寬鬆 fallback 的年份 sanity guard（1900–2100）
+    // 寬鬆解析的合理年份範圍檢查（1900 到 2100 年）
     [Theory]
     [InlineData("June 11, 2025", "2025-06-11")]   // 寬鬆解析讀得出的寫法
-    [InlineData("Jan 1, 1900", "1900-01-01")]     // guard 下界
-    [InlineData("Dec 31, 2100", "2100-12-31")]    // guard 上界
+    [InlineData("Jan 1, 1900", "1900-01-01")]     // 年份下界
+    [InlineData("Dec 31, 2100", "2100-12-31")]    // 年份上界
     public void TryNormalize_LooseFallbackWithinGuard_Accepted(string raw, string expected)
     {
         Assert.True(DateNormalizer.TryNormalize(raw, RocOn, out var isoDate));
@@ -152,8 +152,8 @@ public sealed class DateNormalizerTests
     }
 
     [Theory]
-    [InlineData("Jan 1, 1899")]    // BVA：guard 下鄰
-    [InlineData("Jan 1, 2101")]    // BVA：guard 上鄰
+    [InlineData("Jan 1, 1899")]    // 年份低於下界
+    [InlineData("Jan 1, 2101")]    // 年份高於上界
     public void TryNormalize_LooseFallbackOutsideGuard_Rejected(string raw)
     {
         Assert.False(DateNormalizer.TryNormalize(raw, RocOn, out _));
@@ -335,7 +335,7 @@ public sealed class DateNormalizerTests
         Assert.Equal(new DateProblem(kind, start, length), DateNormalizer.DescribeUnrecognized(raw, options));
     }
 
-    // 年份多打成五位數以上時，JET 不猜它是哪一年，仍是無法辨識的日期；只標出年份那一段，問題種類是年份超過四位數。
+    // 年份多打成五位數以上時，JET 不猜它是哪一年，一樣當成無法辨識的日期，只標出年份那一段，問題種類是年份超過四位數。
     // 月日寫錯也一樣先標年份。位置都是手算的，照去掉頭尾空白後的原文算。
     [Theory]
     [InlineData("99999/02/01", 0, 5)]
@@ -357,7 +357,7 @@ public sealed class DateNormalizerTests
     }
 
     // 全形數字不是常見的日期寫法，半形與全形混用也一樣：兩種民國年設定都讀不成日期，
-    // 日期提醒照「不是日期」標出整個值，判斷時不能出錯。
+    // 日期提醒照「不是日期」標出整個值，判斷過程也不能拋出例外。
     [Theory]
     [InlineData("２０２５/０６/１１")]
     [InlineData("２０２５-０６-１１")]
@@ -407,8 +407,8 @@ public sealed class DateNormalizerTests
         Assert.False(DateNormalizer.TryNormalize(text, RocOff, out _));
     }
 
-    // 前後端讀同一份日期固定答案
-    // tests/JET.Tests/Fixtures/date-normalization.json，前端的日期清單測試讀同一份；一邊改了規則另一邊就失敗。
+    // 這裡和前端的日期清單測試讀同一份日期固定答案
+    // tests/JET.Tests/Fixtures/date-normalization.json，其中一邊改了規則，另一邊就會失敗。
     public static TheoryData<string> SharedFixtureRaws()
     {
         var data = new TheoryData<string>();

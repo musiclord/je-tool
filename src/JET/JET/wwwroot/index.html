@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>JE Tool</title>
   <link rel="stylesheet" href="./css/app.css">
-  <!-- 載入順序：傳輸（jet-api）→ 狀態（state）→ 共用核心（ui-core）→
-       各步驟渲染器（自行註冊）→ 總覽 BI 區塊渲染器 → 開發面板 → 殼層與啟動（app） -->
+  <!-- 依序載入傳輸層（jet-api）、狀態管理（state）、共用核心（ui-core）、
+       各步驟的畫面模組（各自註冊）、總覽的 BI 區塊（overview-bi）、開發面板，最後載入殼層與啟動入口（app）。 -->
   <script defer src="./js/jet-api.js"></script>
   <script defer src="./js/state.js"></script>
   <script defer src="./js/ui-core.js"></script>
@@ -32,7 +32,7 @@
 </head>
 <body>
   <main id="app" class="app-shell" data-jet-root>
-    <!-- 標題列的玻璃是一個空元素，不畫在 .app-shell 的虛擬元素上，原因見 app.css 的 .app-shell__glass。 -->
+    <!-- 標題列的玻璃畫在這個空元素上，沒有用 .app-shell 的虛擬元素，原因寫在 app.css 的 .app-shell__glass 說明裡。 -->
     <div class="app-shell__glass" aria-hidden="true"></div>
     <!-- 頂部標題列：標誌、名稱與目前帳號在左，案件摘要是這一頁的標題，操作組在右。 -->
     <header class="app-header">
@@ -41,8 +41,8 @@
         <span class="badge" data-bind="user-identity" title="目前登入的使用者與編號">偵測中</span>
       </div>
       <div class="app-header__status">
-        <!-- 流程總覽開啟鈕：僅 workflow 視圖顯示（比照 back-picker 的 hidden 切換）。
-             6 點點陣圖示（第 5 點用重點色），純 CSS 與 HTML，不引入圖檔或圖示字型。 -->
+        <!-- 開啟流程總覽的按鈕只在工作流程畫面顯示，和 back-picker 一樣用 hidden 切換。
+             圖示是 6 個點排成的點陣，第 5 點用重點色，只用 CSS 與 HTML 畫出，沒有用圖檔或圖示字型。 -->
         <button type="button" class="btn btn--ghost overview-btn" data-action="overview-open"
           title="開啟流程總覽：查看六步進度、目前焦點與 GL 摘要" hidden>
           <span class="overview-btn__dots" aria-hidden="true">
@@ -78,23 +78,23 @@
       </div>
     </section>
 
-    <!-- 主要工作區：picker 有獨立 inline 回饋；workflow 的狀態與訊息面板位於 app-body 左欄。 -->
+    <!-- 主要工作區。案件清單畫面有自己的就地回饋，工作流程的狀態與訊息面板則在 app-body 的左欄。 -->
     <div class="app-main" data-bind="app-main">
-      <!-- 案件清單畫面（啟動入口；開啟或建立案件後切換到工作流程） -->
+      <!-- 案件清單畫面是啟動時的入口，開啟或建立案件後切換到工作流程。 -->
       <section class="project-picker" aria-label="案件清單" data-bind="project-picker" hidden></section>
 
       <div class="app-body" data-bind="app-body">
-        <!-- 左欄：目錄（TOC）＋進度＋底部可收合訊息 -->
+        <!-- 左欄：流程目錄、進度，以及底部可以收合的訊息區 -->
         <div class="toc-col">
           <span class="toc-col__eyebrow"><span class="flow-heading__track" aria-hidden="true"></span>流程</span>
 
-          <!-- 主要流程步驟：app.js 於此注入目錄清單與進度列 -->
+          <!-- 主要流程步驟：app.js 在這裡填入目錄清單與進度列 -->
           <nav class="step-nav" aria-label="流程步驟" data-bind="step-nav"></nav>
 
-          <!-- 狀態 / 訊息區：位於左欄底部；picker 視圖時 app-body 隱藏，picker 操作錯誤由獨立 inline 回饋顯示。
+          <!-- 狀態與訊息區在左欄底部。在案件清單畫面時 app-body 會隱藏，案件清單的操作錯誤由那個畫面就地顯示。
                已開啟案件的訊息紀錄存在案件資料庫（log.append、log.recent）。
-               「訊息」那一列是唯一的開關，固定在欄底；訊息清單與兩個操作從它上方長出來，收合時收回它後面，
-               所以展開後要收合，仍按同一個位置。 -->
+               「訊息」那一列是唯一的開關，固定在欄底。訊息清單與兩個操作從它上方展開，收合時收回它後面，
+               所以展開後要收合時，仍然按同一個位置。 -->
           <aside class="messages messages--collapsed" aria-label="狀態與訊息" data-bind="messages-panel">
             <div class="messages__panel" id="messages-panel" aria-live="polite">
               <ul class="messages__list" data-bind="message-list"></ul>
@@ -114,16 +114,16 @@
           </aside>
         </div>
 
-        <!-- 中欄：由上而下步驟文件流 -->
+        <!-- 中欄：各步驟的內容由上而下排列 -->
         <section class="content" aria-label="步驟內容" data-bind="content"></section>
 
-        <!-- 右欄：常駐資料預覽（頁籤切換資料表＋橫向捲動表格）。
-             picker 視圖時整個 app-body 以 hidden 隱藏，右欄一併隱藏（不單獨切換 hidden）。
-             data-preview.js 於 [data-bind=data-preview-body] 注入表格，於 __tabs／__note 注入頁籤與註記；
-             收合狀態由 state.dataPreviewCollapsed 驅動 app.js 切 .data-preview--collapsed（純 UI）。 -->
+        <!-- 右欄：常駐的資料預覽，用頁籤切換資料表，表格可以橫向捲動。
+             在案件清單畫面時整個 app-body 以 hidden 隱藏，右欄跟著一起隱藏，所以右欄本身不另外切換 hidden。
+             data-preview.js 會在 [data-bind=data-preview-body] 填入表格，並在 __tabs 與 __note 填入頁籤與註記。
+             收合狀態記在 state.dataPreviewCollapsed，app.js 依它切換 .data-preview--collapsed，只影響畫面呈現。 -->
         <aside class="data-preview" aria-label="資料預覽" data-bind="data-preview">
-          <!-- 左邊界拖曳把手：欄多時可拖寬以便檢閱，回流程時拖窄或用收合鈕。
-               寬度存於 --data-preview-width（inline），不進 state、不進後端 payload（純 UI）。 -->
+          <!-- 左邊界的拖曳把手：欄位較多時可以拖寬方便檢閱，回到流程時再拖窄或按收合按鈕。
+               寬度寫在行內樣式的 --data-preview-width，只影響畫面呈現，不會寫進 state，也不會放進送往後端的 payload。 -->
           <div class="data-preview__resize" role="separator" aria-orientation="vertical"
             aria-label="拖曳調整資料預覽寬度（雙擊還原）" title="拖曳調整寬度，雙擊還原"></div>
           <div class="data-preview__head">
@@ -134,7 +134,7 @@
           <div class="data-preview__rail" role="button" tabindex="0"
             title="展開資料預覽" aria-label="展開資料預覽">資料預覽</div>
           <div class="data-preview__tabs"></div>
-          <!-- GL(未納入測試) 的未納入原因篩選；data-preview.js 注入選項，只在這份資料顯示。 -->
+          <!-- GL(未納入測試) 的未納入原因篩選。選項由 data-preview.js 填入，只在檢視這份資料時顯示。 -->
           <div class="data-preview__filter" data-bind="data-preview-filter" data-collapsible hidden></div>
           <div class="data-preview__body" data-bind="data-preview-body"></div>
           <div class="data-preview__note"></div>
@@ -142,10 +142,10 @@
       </div>
     </div>
 
-    <!-- 流程總覽：標題列「總覽」按鈕開啟的補充視窗（modal overlay）。
-         純檢視、不改變流程狀態（導航除外）；資料全讀既有 state（見 app.js renderOverview）。
-         背景遮罩不是控制項，不掛 data-action；點擊關閉由 app.js 的 bindOverviewDialog 依 class 綁定。卡片內的 ✕ 與內容由 app.js 於開啟時填入。
-         顯示與否由純 UI 狀態 state.overviewOpen 驅動（app.js 切 [hidden]）。 -->
+    <!-- 流程總覽是按標題列「總覽」按鈕開啟的補充視窗（modal overlay）。
+         它只供檢視，除了導航之外不改變流程狀態，資料全部讀自現有的 state（見 app.js 的 renderOverview）。
+         背景遮罩不算控制項，所以沒有 data-action，點擊關閉由 app.js 的 bindOverviewDialog 依 class 綁定。卡片內的 ✕ 與內容由 app.js 在開啟時填入。
+         是否顯示由只屬於畫面的 state.overviewOpen 決定，app.js 依它切換 [hidden]。 -->
     <div class="overview-modal" hidden>
       <div class="overview-modal__backdrop"></div>
       <div class="overview-modal__card" role="dialog" aria-modal="true" aria-labelledby="overview-title"></div>
@@ -153,7 +153,7 @@
 
     <!-- 開發工具：資料庫檢視（僅 Debug 組建顯示與註冊，不屬於正式的操作流程） -->
     <details class="dev-panel" data-bind="dev-panel">
-      <!-- 標題不寫資料庫種類；實際的資料庫資訊看面板內 dev-info 那一行，由後端的檢視程式回報。 -->
+      <!-- 標題不寫資料庫種類，實際使用的資料庫資訊顯示在面板內 dev-info 那一行，由後端的檢視程式回報。 -->
       <summary class="dev-panel__summary">DEV — 資料庫檢視</summary>
       <div class="dev-panel__body" data-bind="dev-panel-body"></div>
     </details>
@@ -164,11 +164,11 @@
       <div class="dev-panel__body" data-bind="dev-log-panel-body"></div>
     </details>
   </main>
-  <!-- 切換六步文件流時的單次定位宣告；放在 inert 主樹之外，不顯示、不進 state 或 wire。 -->
+  <!-- 在六個步驟之間切換時，宣告一次目前所在的步驟。它放在會被設為 inert 的主樹之外，畫面上不顯示，也不寫進 state 或送往後端。 -->
   <div class="visually-hidden" data-bind="step-announcer" role="status"
     aria-live="polite" aria-atomic="true"></div>
-  <!-- 作業進行中的整介面阻斷遮罩：<main> 的兄弟節點（不在被設 inert 的子樹內）。
-       作業進行中 app.js 立即對 <main> 設 inert（擋滑鼠／鍵盤／焦點），此可見層延遲約 200ms 才顯示。 -->
+  <!-- 作業進行中蓋住整個介面的遮罩。它和 <main> 同層，所以不在被設為 inert 的子樹裡。
+       作業開始時 app.js 會立刻對 <main> 設定 inert，擋下滑鼠、鍵盤與焦點；這個看得見的遮罩則延遲約 200ms 才顯示。 -->
   <div class="busy-overlay" data-bind="busy-overlay" role="status" aria-live="polite" hidden>
     <div class="busy-overlay__box">
       <span class="busy-overlay__spinner" aria-hidden="true"></span>

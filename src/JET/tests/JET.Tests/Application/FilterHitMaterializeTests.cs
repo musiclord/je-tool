@@ -6,16 +6,16 @@ using Xunit;
 namespace JET.Tests.Application;
 
 /// <summary>
-/// filter.commit 命中落地測試：filter.commit 保存情境後，
-/// 必須把每個情境的命中 entry_id 落地到 filter_hit，且筆數等於獨立 SQL recount；
-/// 任何重投影（GL re-commit）使該表隨結果失效集一併清空。
+/// 測試 filter.commit 寫入的命中結果。filter.commit 保存情境後，
+/// 必須把每個情境命中的 entry_id 寫入 filter_hit，筆數要等於獨立 SQL 重算的結果。
+/// 任何一次重新投影（GL re-commit）都會讓這張表和同一組失效的結果一起清空。
 ///
-/// 設計技術：狀態轉換 + metamorphic recount oracle。
-///   - oracle：filter_hit 命中數 == 對 gl 的獨立 recount。
-///     採 nonAuthorizedPreparer 情境（示範資料的「未授權者」分錄；demo 母體確有命中），
-///     recount 以建立人員名稱獨立重數（非以 C# 重實作規則），故為有效 oracle。
-///   - 失效不變量：重投影後 filter_hit 為空（與 validation_result、prescreen_result 及抽樣同失效集）。
-/// 每個測試自建 host（會變更狀態，不可共用 DemoProjectFixture）。
+/// 這組測試結合狀態轉換與獨立重算兩種核對方式：
+///   - filter_hit 的命中數要等於對 gl 的獨立 SQL 重算。
+///     這裡用 nonAuthorizedPreparer 情境（示範資料的「未授權者」分錄，示範 GL 一定有命中），
+///     重算直接用建立人員名稱計數，沒有用 C# 重寫規則，所以不會拿程式自己的結果驗證自己。
+///   - 失效檢查：重投影後 filter_hit 是空的，和 validation_result、prescreen_result 及抽樣一起失效。
+/// 每個測試都會變更狀態，所以各自建立 host，不共用 DemoProjectFixture。
 /// </summary>
 public sealed class FilterHitMaterializeTests
 {
@@ -50,7 +50,7 @@ public sealed class FilterHitMaterializeTests
         }
     }
 
-    // recount 數示範資料中建立人員為「未授權者」的分錄。
+    // 重算時計算示範資料裡建立人員是「未授權者」的分錄數。
     private const string NonAuthorizedRecount =
         "SELECT COUNT(*) FROM gl g " +
         "WHERE g.created_by = '未授權者';";
@@ -78,7 +78,7 @@ public sealed class FilterHitMaterializeTests
             "SELECT COUNT(*) FROM filter_hit WHERE scenario_id = 1;");
         var recount = await DemoProjectPipeline.QueryScalarAsync(host, ctx.ProjectId, NonAuthorizedRecount);
 
-        Assert.True(hits > 0); // 母體確有命中，避免 0==0 假性通過
+        Assert.True(hits > 0); // 示範 GL 一定要有命中，以免兩邊都是 0 時誤判通過
         Assert.Equal(recount, hits);
     }
 
@@ -91,7 +91,7 @@ public sealed class FilterHitMaterializeTests
         Assert.True(await DemoProjectPipeline.QueryScalarAsync(host, ctx.ProjectId,
             "SELECT COUNT(*) FROM filter_hit;") > 0);
 
-        // 重投影（GL re-commit，重投影交易；失效集隨之清除 filter_hit）。
+        // 重新確認 GL 配對（GL re-commit）會在同一個交易裡重新投影，並清除同一組失效的結果，filter_hit 也在其中。
         await host.DispatchAsync("mapping.commit.gl", JsonSerializer.Serialize(new
         {
             mapping = JsonSerializer.Deserialize<Dictionary<string, string>>(

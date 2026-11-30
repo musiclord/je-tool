@@ -208,9 +208,9 @@ public sealed class ReportWorkbookPresentationTests(ReportExportFixture fixture)
         var validationStyles = VisibleFieldInfoStyles(validation);
         var workingPaperStyles = VisibleFieldInfoStyles(workingPaper);
 
-        // 兩頁外觀跟著所在報告：驗證報告 10 點，底稿 11 點。兩頁仍是同樣的儲存格、黃色表頭、框線與對齊，
-        // 所以只把字級拿掉後比對，字級另外檢查。
-        // 兩份都沒有版本字樣，A1 不寫任何東西：這裡確認兩份都沒有 A1，其餘儲存格逐一比對。
+        // 這兩頁的字級跟著所在的報告，驗證報告用 10 點，底稿用 11 點。除此之外兩頁的儲存格、黃色表頭、框線與對齊都相同，
+        // 所以先把字級拿掉再比對，字級另外檢查。
+        // 兩份都沒有版本字樣，A1 不寫任何東西，所以這裡確認兩份都沒有 A1，其餘儲存格逐一比對。
         Assert.Equal(workingPaperStyles.Keys, validationStyles.Keys);
         Assert.DoesNotContain("A1", workingPaperStyles.Keys);
         foreach (var reference in workingPaperStyles.Keys)

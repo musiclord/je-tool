@@ -3,7 +3,7 @@ using JET.Domain;
 
 namespace JET.Application;
 
-/// <summary>刪案確認使用的報告數量。只讀指定案件的索引，不載入案件或切換目前 session。</summary>
+/// <summary>算出刪除案件前確認畫面要顯示的報告數量。這裡只讀指定案件的報告索引，不會載入案件，也不會切換目前的 session。</summary>
 public sealed class ProjectDeletePreviewHandler : IApplicationActionHandler
 {
     private readonly IProjectStore _projectStore;
@@ -26,7 +26,7 @@ public sealed class ProjectDeletePreviewHandler : IApplicationActionHandler
         var projectId = document.ProjectId;
         var reports = await _repositoryCatalog.For(document.DatabaseProvider).ReportStore
             .ListAsync(projectId, cancellationToken);
-        // 索引可能含同名歷史項目；只計可確認仍在的實體檔。其他未列索引的檔案由畫面另外明示一併刪除。
+        // 索引裡可能有同名的歷史項目，所以只計仍確認存在的實際檔案，同名的只算一次。索引沒有列出的其他檔案，由畫面另外寫明會一併刪除。
         var existing = reports.Where(item => item.FileState != ReportFileState.Missing
                 && item.Kind != ReportKind.AccountMapping)
             .DistinctBy(item => item.RelativeFileName,

@@ -7,8 +7,8 @@ namespace JET.Tests.Application;
 
 /// <summary>
 /// import.authorizedPreparer.fromFile 黑箱測試：
-/// 單欄姓名 .xlsx、匯入即投影、replace-only、TRIM/空白略過/去重。
-/// oracle：自建工作簿的去重後姓名集合 + 獨立 SQL recount。
+/// 單欄姓名 .xlsx、匯入即投影、只支援整份取代、去掉前後空白、略過空白列並移除重複姓名。
+/// 以自建工作簿整理後的不重複姓名集合搭配獨立 SQL 重算來核對結果。
 /// </summary>
 public sealed class ImportAuthorizedPreparerHandlerTests
 {
@@ -26,7 +26,7 @@ public sealed class ImportAuthorizedPreparerHandlerTests
         using var host = new HandlerTestHost();
         var context = await DemoProjectPipeline.SetupAsync(host);
 
-        // 8 資料列：含前後空白（TRIM 後同名）、重複、純空白列。去重後應為 3 個姓名。
+        // 連同標題共 8 列。資料列包含前後空白（去掉空白後同名）、重複值與純空白列，移除重複後應剩 3 個姓名。
         var path = TestWorkbookBuilder.WriteWorkbook(ws =>
         {
             ws.Cell(1, 1).Value = "AUTHORIZED_PREPARER";
@@ -57,7 +57,7 @@ public sealed class ImportAuthorizedPreparerHandlerTests
                 host, context.ProjectId, "SELECT COUNT(*) FROM authorized_preparer;");
             Assert.Equal(3, targetCount);
 
-            // TRIM 正規化：落地姓名不含前後空白。
+            // TRIM 正規化：寫入資料庫的姓名不含前後空白。
             Assert.Equal(1, await DemoProjectPipeline.QueryScalarAsync(
                 host, context.ProjectId,
                 "SELECT COUNT(*) FROM authorized_preparer WHERE name = '王小明';"));
@@ -96,7 +96,7 @@ public sealed class ImportAuthorizedPreparerHandlerTests
             await host.DispatchAsync("import.authorizedPreparer.fromFile",
                 JsonSerializer.Serialize(new { filePath = second, sourceColumn = "姓名" }));
 
-            // replace：第二次匯入整份取代,只剩「丙」。
+            // replace：第二次匯入會整份取代，只剩「丙」。
             Assert.Equal(1, await DemoProjectPipeline.QueryScalarAsync(
                 host, context.ProjectId, "SELECT COUNT(*) FROM authorized_preparer;"));
             Assert.Equal(1, await DemoProjectPipeline.QueryScalarAsync(
@@ -161,7 +161,7 @@ public sealed class ImportAuthorizedPreparerHandlerTests
         using var host = new HandlerTestHost();
         var context = await DemoProjectPipeline.SetupAsync(host);
 
-        // 3 個去重後姓名（含空白列、TRIM 後同名）。
+        // 略過空白列、移除重複後共有 3 個姓名，去掉前後空白後同名的算同一個。
         var path = TestWorkbookBuilder.WriteWorkbook(ws =>
         {
             ws.Cell(1, 1).Value = "姓名";
@@ -184,7 +184,7 @@ public sealed class ImportAuthorizedPreparerHandlerTests
             Assert.Equal(JsonValueKind.Object, state.ValueKind);
             Assert.Equal(3, state.GetProperty("rowCount").GetInt32());
 
-            // 授權清單不持久化 fileName/importedUtc（name 集合，不入 import_batch）。
+            // 授權清單只存姓名集合、不進 import_batch，因此不儲存 fileName 與 importedUtc。
             Assert.False(state.TryGetProperty("fileName", out _));
             Assert.False(state.TryGetProperty("importedUtc", out _));
         }

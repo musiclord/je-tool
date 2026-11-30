@@ -92,8 +92,8 @@ public sealed class ExportWorkingPaperStreamHandler : IApplicationActionHandler
         var document = await _projectStore.FindAsync(projectId, cancellationToken)
             ?? throw new JetActionException(JetErrorCodes.ProjectNotFound, ProjectFolderMessages.ActiveProjectMissing);
 
-        // 儲存情境時已經存下每個情境的結果，底稿直接用存好的結果，不重算；只照重算前的同一套檢查確認選定的情境仍能套用。
-        // 結果標成過期時，才只重算選定的情境；未選情境仍保存，且不因此取得「全案已更新」狀態。
+        // 儲存情境時已經存下每個情境的結果，匯出底稿直接使用存好的結果，不會重算。這裡只用重算前那一套檢查，確認選定的情境仍能套用。
+        // 結果標成過期時，才只重算選定的情境。未選的情境仍然保存，但不會因此取得「全案已更新」狀態。
         SupportOperationStage.Enter("filter_materialize");
         if (selectedPositions.Count > 0)
         {
@@ -208,7 +208,7 @@ public sealed class ExportWorkingPaperStreamHandler : IApplicationActionHandler
                         reportProgress.WriterProgress);
                     reportProgress.FinalizingWorkbook();
                 }, document.PeriodStart, document.PeriodEnd);
-        // 正式組裝的報告清單會寫操作紀錄；經這個介面發布才拿得到寫不進操作紀錄時的提醒。
+        // 正式組裝的報告清單會寫操作紀錄。只有經過這個介面發布，才拿得到寫不進操作紀錄時的提醒。
         Report report;
         string? operationLogWarning = null;
         if (reportStore is IAuditedReportPublishingStore auditedStore)

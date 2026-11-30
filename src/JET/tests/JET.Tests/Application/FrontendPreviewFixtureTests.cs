@@ -47,7 +47,7 @@ public sealed partial class FrontendPreviewFixtureTests
                     .EnumerateArray().Sum(value => value.GetProperty("count").GetInt64()));
                 mappingProfiles.Add(new JsonObject { ["payload"] = JsonNode.Parse(payload.GetRawText()), ["response"] = JsonNode.Parse(profile.GetRawText()) });
             }
-            // 預先產生幾個明示的新增代碼例子；其他輸入仍拒絕，不在 JS 重造大小寫或空白規則。
+            // 預先產生幾個明確列出的新增代碼例子。其他輸入仍然拒絕，不在 JS 裡另外重做大小寫或空白的規則。
             var sourceValues = profile.GetProperty("values").EnumerateArray().Select(value => value.GetProperty("value").GetString()!).ToArray();
             foreach (var code in new[] { "M", "ß", "SS" })
             {

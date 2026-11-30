@@ -24,7 +24,7 @@ public sealed class CompletenessDiffPageTests(DemoProjectFixture fixture)
             cursor = nc.ValueKind == JsonValueKind.Null ? null : nc.GetString();
         } while (cursor is not null);
 
-        // gl 側限本期、tb 側取全部(TB 本身即本期變動)——與完整性 CTE 同口徑;期外對照組不入 gl 彙總。
+        // gl 只取本期，tb 取全部，因為 TB 本身就是本期變動。這個算法和完整性 CTE 相同，期外的對照組不計入 gl 彙總。
         var total = await DemoProjectPipeline.QueryScalarAsync(fixture.Host, fixture.ProjectId,
             "WITH gl_by_account AS (SELECT account_number, SUM(amount_scaled) s FROM gl " +
             "  WHERE gl_date >= '2025-01-01' AND gl_date <= '2025-12-31' GROUP BY account_number), " +
@@ -44,7 +44,7 @@ public sealed class CompletenessDiffPageTests(DemoProjectFixture fixture)
     [Fact]
     public async Task MalformedCursor_ThrowsInvalidPayload()
     {
-        // 有傳 cursor 但無法解碼(非 Base64)→ fail loud,不靜默當首頁。
+        // 傳入的 cursor 不是合法的 Base64、無法解碼時，要直接回報錯誤，不能默默當成第一頁處理。
         var ex = await Assert.ThrowsAsync<JetActionException>(() => fixture.Host.DispatchAsync(
             "query.completenessDiffPage",
             JsonSerializer.Serialize(new { cursor = "not-a-valid-base64-cursor!!!", pageSize = 200 })));
@@ -55,7 +55,7 @@ public sealed class CompletenessDiffPageTests(DemoProjectFixture fixture)
     [Fact]
     public async Task OmittedCursor_ReturnsFirstPage()
     {
-        // cursor 省略(首頁)維持正常,不丟例外。
+        // 省略 cursor 時查詢第一頁，要正常回傳結果而不拋出例外。
         var page = await fixture.Host.DispatchAsync(
             "query.completenessDiffPage", JsonSerializer.Serialize(new { pageSize = 200 }));
 

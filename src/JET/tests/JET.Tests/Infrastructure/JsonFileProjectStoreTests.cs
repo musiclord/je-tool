@@ -79,12 +79,12 @@ public sealed class JsonFileProjectStoreTests
         createdUtc ?? DateTimeOffset.UtcNow,
         CurrentStep: 1,
         ProjectDocument.CurrentSchemaVersion,
-        // 目前版本建案一定寫入 INF 抽樣種子與版本；缺欄位的文件會被當成設定檔損壞拒絕。
+        // 目前版本建案時一定寫入 INF 抽樣種子與版本，缺這些欄位的文件會被當成設定檔損壞而拒絕。
         SampleSeed: 1_234_567,
         SampleSeedVersion: JetAuditProgram.CurrentInfSamplingAlgorithmVersion);
 
     // project.json 寫到磁碟後才換檔。斷電無法在自動測試裡重現，
-    // 這裡核對寫出的內容和 File.WriteAllTextAsync 寫出的一模一樣（UTF-8 不加 BOM），建案與之後的儲存都一樣，也沒有留下暫存檔。
+    // 所以這裡核對寫出的內容和 File.WriteAllTextAsync 寫出的一模一樣（UTF-8 不加 BOM），建案與之後的儲存都一樣，也沒有留下暫存檔。
     [Fact]
     public async Task ProjectJson_WrittenToDiskBeforePublishing_KeepsTheSameBytes()
     {
@@ -246,13 +246,13 @@ public sealed class JsonFileProjectStoreTests
             store.FindAsync(document.ProjectId, CancellationToken.None));
 
         Assert.Equal(JetErrorCodes.FileReadError, exception.Code);
-        // 訊息不寫鍵名與種子值。
+        // 訊息裡不能出現鍵名與種子值。
         Assert.Equal(
             $"案件「{document.ProjectId}」設定檔中的抽樣設定已損壞。為避免改變抽樣結果，JET 不會重新產生，請從備份還原案件資料夾。",
             exception.Message);
     }
 
-    // 抽樣種子的值寫壞到不合 JSON 語法時，同樣回報抽樣設定已損壞；先看設定檔版本的檢查不改變這個訊息。
+    // 抽樣種子的值壞到不合 JSON 語法時，同樣回報抽樣設定已損壞。先看設定檔版本的那道檢查也不會改變這個訊息。
     [Fact]
     public async Task SampleSeedWithBrokenJsonSyntax_FindReportsExplicitSeedError()
     {
@@ -274,8 +274,8 @@ public sealed class JsonFileProjectStoreTests
             exception.Message);
     }
 
-    // 較早版本的 JET 建立的案件只看 project.json 的設定檔版本判斷，不從 databaseProvider 缺席或 sampleSeedVersion
-    // 缺漏、小於 2 推斷。這則用設定檔版本是第 1 版的案件；那三種欄位的情況由下一則當成設定檔損壞。
+    // 是不是較早版本的 JET 建立的案件，只看 project.json 的設定檔版本判斷，不從 databaseProvider 沒有出現、
+    // sampleSeedVersion 缺漏或小於 2 來推斷。這則用設定檔版本是第 1 版的案件，那三種欄位情況由下一則測試當成設定檔損壞。
     [Theory]
     [InlineData("schemaVersion", 1)]
     public async Task LegacyProjectJson_FindRejectsAsOldProject_ListSkipsIt(
@@ -306,7 +306,7 @@ public sealed class JsonFileProjectStoreTests
         var exception = await Assert.ThrowsAsync<JetActionException>(() =>
             store.FindAsync(legacy.ProjectId, CancellationToken.None));
         Assert.Equal(JetErrorCodes.InvalidProjectSchema, exception.Code);
-        // 訊息不寫檔名與缺了哪個設定，要寫明刪除後重建。
+        // 訊息裡不寫檔名，也不寫缺了哪個設定，但要寫明刪除後重建。
         Assert.Equal(
             $"案件「{legacy.ProjectId}」是較早版本的 JET 建立的，目前版本無法開啟。請在案件清單刪除這個案件，再用目前版本重新建立並匯入資料。",
             exception.Message);
@@ -342,7 +342,7 @@ public sealed class JsonFileProjectStoreTests
         }
         """;
 
-    // 首次發布的設定檔是第 2 版。之後的版本改了設定檔的格式，也要讀得出這一版寫的設定檔，不能請使用者刪除案件。
+    // 首次發布的設定檔是第 2 版。之後的版本即使改了設定檔的格式，也要讀得出這一版寫的設定檔，使用者才不必刪除案件。
     [Fact]
     public async Task FirstReleasedProjectJson_CanStillBeRead()
     {
@@ -370,7 +370,7 @@ public sealed class JsonFileProjectStoreTests
         Assert.True(found.CalendarImported);
     }
 
-    // 首次發布的設定檔另有進位方式 roundingMode。金額的進位方式固定，不是案件設定，所以再存檔時不寫這一欄；
+    // 首次發布的設定檔另外有進位方式 roundingMode。金額的進位方式是固定的，不屬於案件設定，所以再存檔時不寫這一欄。
     // 設定檔版本仍是第 2 版，其他設定照舊讀得出來。
     [Fact]
     public async Task FirstReleasedProjectJson_SavedAgain_DropsRoundingMode()
@@ -399,7 +399,7 @@ public sealed class JsonFileProjectStoreTests
         Assert.Equal(1940292176L, reread.SampleSeed);
     }
 
-    // 設定檔沒有 roundingMode 時照常讀出案件。現行版本存的設定檔沒有這一欄，設定檔版本因此仍是第 2 版，不必提高。
+    // 設定檔沒有 roundingMode 時照常讀出案件。現行版本存的設定檔本來就沒有這一欄，所以設定檔版本維持第 2 版，沒有提高的必要。
     [Fact]
     public async Task ProjectJsonWithoutRoundingMode_CanBeRead()
     {
@@ -422,7 +422,7 @@ public sealed class JsonFileProjectStoreTests
         Assert.Equal(1_234_567L, found.SampleSeed);
     }
 
-    // 設定檔版本比現行版本新，是較新版本的 JET 寫過的案件：訊息請使用者改用較新版本，不叫他刪除案件。
+    // 設定檔版本比現行版本新，代表案件被較新版本的 JET 寫過。訊息要請使用者改用較新版本，而不是叫他刪除案件。
     [Fact]
     public async Task NewerProjectJson_IsRejectedWithTheNewerVersionMessage()
     {
@@ -471,7 +471,7 @@ public sealed class JsonFileProjectStoreTests
             exception.Message);
     }
 
-    // 設定檔版本是現行版本、卻缺了必要欄位或抽樣版本不對，是設定檔損壞：請使用者從備份還原，不當成較早版本的案件。
+    // 設定檔版本是現行版本，卻缺了必要欄位或抽樣版本不對時，代表設定檔損壞。訊息請使用者從備份還原，不把它當成較早版本的案件。
     [Theory]
     [InlineData("schemaVersion", null)]
     [InlineData("sampleSeedVersion", null)]
@@ -537,9 +537,9 @@ public sealed class JsonFileProjectStoreTests
     }
 
     /// <summary>
-    /// 交錯操作檢查：切換步驟寫入 project.json（project.saveProgress）的同時，
-    /// 資料預覽讀 project.json（query.dataPreview，併行 action），讀取不能被誤報成「無法讀取或解析」。
-    /// 寫入型 action 由 dispatcher 序列化，但唯讀查詢可和它們同時執行，所以讀寫必須互不干擾。
+    /// 交錯操作的檢查。切換步驟時寫入 project.json（project.saveProgress），同時資料預覽在讀 project.json
+    /// （query.dataPreview，可以併行的 action），這時讀取不能被誤報成「無法讀取或解析」。
+    /// 寫入型 action 由 dispatcher 排隊依序執行，但唯讀查詢可以和它們同時執行，所以讀寫必須互不干擾。
     /// </summary>
     [Fact]
     public async Task FindDuringConcurrentSaves_AlwaysReturnsACompleteDocument()
@@ -580,9 +580,9 @@ public sealed class JsonFileProjectStoreTests
     }
 
     /// <summary>
-    /// 換檔不是一步完成：<c>File.Replace</c> 進行中，正式檔名會有一小段時間不存在。
+    /// 換檔不是一步完成的。<c>File.Replace</c> 進行中，正式檔名會有一小段時間不存在。
     /// 讀取如果在等寫入完成之前就判斷檔案在不在，會把存在的案件讀成找不到。
-    /// 這裡拿寫入用的同一把鎖、把檔案暫時移開，固定重現換到一半的狀態，不靠時機碰運氣。
+    /// 這裡拿著寫入用的同一把鎖把檔案暫時移開，就能穩定重現換到一半的狀態，用不著靠時機碰運氣。
     /// </summary>
     [Fact]
     public async Task Find_WhileASaveIsSwappingTheFile_WaitsAndReturnsTheDocument()
@@ -603,8 +603,8 @@ public sealed class JsonFileProjectStoreTests
     }
 
     /// <summary>
-    /// 案件清單也一樣：正在儲存的案件不能因為換檔的一瞬間而從清單上消失；
-    /// 名稱合法、卻沒有 project.json 的資料夾仍然不列為案件。
+    /// 案件清單也一樣，正在儲存的案件不能因為換檔的一瞬間就從清單上消失。
+    /// 名稱合法、卻沒有 project.json 的資料夾，仍然不列為案件。
     /// </summary>
     [Fact]
     public async Task List_WhileASaveIsSwappingTheFile_KeepsTheProjectListed()
@@ -625,8 +625,8 @@ public sealed class JsonFileProjectStoreTests
     }
 
     /// <summary>
-    /// 拿著寫入用的同一把鎖、把 project.json 暫時移開，在這段期間開始 <paramref name="action"/>；
-    /// 放回檔案、放開鎖之後再等它完成。讀取若不等鎖，會在檔案移開時就直接回傳。
+    /// 拿著寫入用的同一把鎖把 project.json 暫時移開，並在這段期間開始 <paramref name="action"/>。
+    /// 放回檔案、放開鎖之後，再等它完成。讀取如果不等鎖，會在檔案移開時就直接回傳。
     /// </summary>
     private static async Task<T> WhileSwappingAsync<T>(
         JetProjectFolder folder,
@@ -653,8 +653,8 @@ public sealed class JsonFileProjectStoreTests
     }
 
     /// <summary>
-    /// 另一個程式（例如另一個 JET 視窗的案件清單、備份或防毒軟體）短暫開著 project.json、沒有允許刪除時，
-    /// 換檔會遇到共用違規；對方很快關檔，儲存應在短暫重試後完成，不要直接告訴使用者檔案被鎖住。
+    /// 其他程式短暫開著 project.json 而且沒有允許刪除時，例如另一個 JET 視窗正在讀案件清單，換檔會遇到共用違規。
+    /// 對方很快就會關檔，所以儲存應該在短暫重試後完成，不要直接告訴使用者檔案被鎖住。
     /// </summary>
     [Fact]
     public async Task Save_WhenAnotherReaderBrieflyHoldsTheFile_SucceedsAfterTheReaderCloses()
@@ -712,7 +712,7 @@ public sealed class JsonFileProjectStoreTests
         Assert.Null(await store.FindAsync("not-a-guid", CancellationToken.None));
     }
 
-    // 使用者在 Windows 裡用記事本或其他程式改 project.json，存檔時會被擋下；JET 建案與儲存照常寫入，寫完再設回唯讀。
+    // project.json 是唯讀的，其他程式修改後存檔時會被擋下。JET 建案與儲存時照常寫入，寫完再設回唯讀。
     [Fact]
     public async Task CreateAndSave_LeaveProjectJsonReadOnly_SoOtherProgramsCannotOverwriteIt()
     {
@@ -735,7 +735,7 @@ public sealed class JsonFileProjectStoreTests
         Assert.Empty(Directory.GetFiles(folder.GetProjectDirectory(document.ProjectId), "*.tmp"));
     }
 
-    // 以前的版本建立的案件，設定檔不是唯讀；下一次儲存，例如開案時記下開啟時間，就設成唯讀。
+    // 以前的版本建立的案件，設定檔不是唯讀。下一次儲存時，例如開案時記下開啟時間，就會設成唯讀。
     [Fact]
     public async Task Save_ProjectJsonWithoutReadOnly_SetsItReadOnlyAfterSaving()
     {
@@ -752,7 +752,7 @@ public sealed class JsonFileProjectStoreTests
         Assert.True(File.GetAttributes(path).HasFlag(FileAttributes.ReadOnly));
     }
 
-    // 換檔一直失敗時，原本的設定檔留著，而且照樣是唯讀，不因為 JET 為了換檔取消唯讀就一直開著。
+    // 換檔一直失敗時，原本的設定檔會留著，而且仍然是唯讀。JET 為了換檔暫時取消唯讀，失敗後也要設回去。
     [Fact]
     public async Task Save_WhenTheReplacementKeepsFailing_LeavesTheOldProjectJsonReadOnly()
     {

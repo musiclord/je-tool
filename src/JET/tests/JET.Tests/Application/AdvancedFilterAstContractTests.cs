@@ -5,7 +5,7 @@ using Xunit;
 
 namespace JET.Tests.Application;
 
-/// <summary>進階條件篩選的 wire、Domain 與 renderer 契約；所有內容皆為合成值。</summary>
+/// <summary>進階條件篩選在 wire 格式、Domain 與 renderer 之間的契約。測試內容全部是合成值。</summary>
 public sealed class AdvancedFilterAstContractTests
 {
     private static readonly FilterValidationContext Ready =
@@ -123,7 +123,7 @@ public sealed class AdvancedFilterAstContractTests
             """);
 
         var group = Assert.Single(scenario.Groups);
-        // 比對範圍只有同一分錄列，這裡看沒有未知值。
+        // 比對範圍只有同一分錄列一種，所以省略時不會留下未知值。
         Assert.Null(group.UnknownMatchScope);
         Assert.Equal(FilterJoin.Or, group.Conditions[1].Join);
         Assert.Empty(FilterScenarioValidator.Validate(scenario, Ready));
@@ -147,7 +147,7 @@ public sealed class AdvancedFilterAstContractTests
         var rule = scenario.Groups[0].Conditions[0];
         Assert.Equal(["builtin.receivables", "builtin.cash"], rule.DebitCategoryIds);
         Assert.Equal(["builtin.revenue"], rule.CreditCategoryIds);
-        // 規則沒有單選分類欄位；單選欄位只是未知欄位，判定只看陣列。
+        // 規則沒有單選的分類欄位，單選欄位只會當成未知欄位，判定只看陣列。
         Assert.Equal(["builtin.cash", "builtin.receivables"], rule.EffectiveDebitCategoryIds);
     }
 
@@ -162,7 +162,7 @@ public sealed class AdvancedFilterAstContractTests
             ]}]}
             """);
 
-        // 只認分類身分陣列；單選欄位照未知欄位處理，不換算成內建分類。
+        // 只認分類身分陣列。單選欄位照未知欄位處理，不會換算成內建分類。
         var rule = scenario.Groups[0].Conditions[0];
         Assert.Empty(rule.EffectiveDebitCategoryIds);
         Assert.Empty(rule.EffectiveCreditCategoryIds);

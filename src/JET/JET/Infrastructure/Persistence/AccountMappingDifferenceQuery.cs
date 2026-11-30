@@ -4,7 +4,7 @@ using JET.Domain;
 
 namespace JET.Infrastructure;
 
-/// <summary>「配對檔未列的科目」與空白範本共用 <see cref="AccountMappingPopulationQuery"/> 的可配對科目母體；科目編輯清單另含配對檔多出的科目。</summary>
+/// <summary>「配對檔未列的科目」與空白範本使用 <see cref="AccountMappingPopulationQuery"/> 的同一批可配對科目，科目編輯清單另外包含配對檔多出的科目。</summary>
 internal static class AccountMappingDifferenceQuery
 {
     private static string Cte(string prefix, ISqlDialect dialect) => AccountMappingPopulationQuery.Cte(prefix, dialect) + $$"""
@@ -45,8 +45,8 @@ internal static class AccountMappingDifferenceQuery
             cursorCode = decoded[(kind.Length + 1)..];
         }
         await using var command = connection.CreateCommand();
-        // 第一頁的總數用同一語句的純量子查詢，與 CountAsync 同寫法，另計一次科目母體；之後的頁不再計算。
-        // SQLite 在同一語句讀同一快照。
+        // 第一頁的總數在同一語句裡用純量子查詢計算，寫法和 CountAsync 相同，可配對科目會因此多算一次；之後的頁不再計算總數。
+        // SQLite 在同一語句裡讀的是同一份快照。
         command.CommandText = Cte(prefix, dialect) + $" SELECT account_number, account_name, "
             + (request.IncludeTotalCount ? $"(SELECT COUNT(*) FROM {table})" : "NULL") + $" AS total_count FROM {table} "
             + (hasCursor ? "WHERE account_number > @cursor " : "")

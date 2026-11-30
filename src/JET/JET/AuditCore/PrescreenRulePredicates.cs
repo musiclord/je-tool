@@ -3,8 +3,8 @@ using JET.Domain;
 namespace JET.AuditCore;
 
 /// <summary>
-/// 十條逐筆預篩選規則各對應一個述詞方法，一條規則一個定義。
-/// 第四步 prescreen.run 的計數、第五步「預篩選」條件的編譯與傳票明細的規則頁都從這裡取述詞，不各列一份對應。
+/// 十條逐筆預篩選規則各對應一個述詞方法，每條規則只在這裡定義一次。
+/// 第四步 prescreen.run 的計數、第五步「預篩選」條件的編譯與傳票明細的規則頁都從這裡取得述詞，各處不必再自己維護一份對應。
 /// 尾零規則和第五步金額的「尾數連續多個 0」用同一個 <see cref="GlRulePredicates.ZeroRun"/>，0 的個數由 GL 算出。
 /// </summary>
 internal static class PrescreenRulePredicates

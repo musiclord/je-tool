@@ -95,8 +95,8 @@ public sealed class ProjectOperationBestEffortJourneyTests
         Assert.All(reports, report => Assert.True(File.Exists(report.GetProperty("fullPath").GetString())));
 
         await AssertSupportEventAsync(host, projectId, "audit-best-effort-reimport", "data.reimport", "append");
-        // 重新匯入會清掉已提交的配對，重新配對前要讀紀錄表判斷需不需要記重新配對。
-        // 讀取失敗時寧可少記一筆，所以這裡只有讀取階段的事件，沒有寫入；回應照樣附提醒。
+        // 重新匯入會清掉已提交的配對，所以重新配對前要先讀紀錄表，判斷要不要記一筆重新配對。
+        // 讀取失敗時寧可少記一筆，所以這次只有讀取階段的失敗事件，沒有寫入階段的事件，回應仍附上提醒。
         await AssertSupportEventAsync(host, projectId, "audit-best-effort-recommit", "mapping.recommit", "check");
         await AssertSupportEventAsync(
             host, projectId, "audit-best-effort-recommit-again", "mapping.recommit", "append");

@@ -7,8 +7,8 @@ namespace JET.Tests.Application;
 
 /// <summary>
 /// 給使用者看的處理紀錄：GL 與 TB 各一份文字檔，放在案件資料夾。每一次處理完成後，依時間順序記下步驟名稱、時間、
-/// 執行人員、用到的條件與處理後的筆數，寫法參考舊版的歷程紀錄。紀錄由獨立的模組讀操作的輸入與回應寫出，
-/// 不參與審計判斷；寫不進檔案時操作照常完成，下一次寫入時補上。
+/// 執行人員、用到的條件與處理後的筆數，寫法參考舊版的歷程紀錄。紀錄由獨立的模組讀取操作的輸入與回應後寫出，
+/// 不會影響任何步驟的判斷結果。寫不進檔案時操作照常完成，紀錄等下一次寫入時補上。
 /// </summary>
 public sealed partial class ProcessingLogTests(ITestOutputHelper testOutput)
 {
@@ -18,8 +18,8 @@ public sealed partial class ProcessingLogTests(ITestOutputHelper testOutput)
         ["傳票號碼", "傳票日期", "核准日期", "科目代號", "科目名稱", "摘要", "金額", "借方旗標"];
 
     /// <summary>
-    /// 合成案件四張傳票、每張一借一貸；前兩張的借方摘要有「調整」。跑完第一步到第六步的條件篩選報告後，
-    /// GL 紀錄依序有每一步，TB 紀錄只有和 TB 有關的步驟；條件與筆數和畫面、報告上的一致。
+    /// 合成案件有四張傳票，每張一借一貸，前兩張的借方摘要有「調整」。從第一步跑到第六步的條件篩選報告後，
+    /// GL 紀錄依序記下每一步，TB 紀錄只記和 TB 有關的步驟，條件與筆數都和畫面、報告上的一致。
     /// </summary>
     [Fact]
     public async Task GlAndTbLogs_RecordEachStep_WithItsConditionsAndCounts()
@@ -33,7 +33,7 @@ public sealed partial class ProcessingLogTests(ITestOutputHelper testOutput)
             scenario = KeywordScenario("調整情境", "調整"),
         }));
         var revision = saved.GetProperty("resultRef").GetProperty("revision").GetString()!;
-        // 畫面打開已存情境時讀的條件文字與資料庫條件式；紀錄要寫一樣的內容。
+        // 畫面開啟已存情境時，讀的是這裡回傳的條件文字與資料庫條件式，處理紀錄要寫一樣的內容。
         var screen = await host.DispatchAsync("query.filterVoucherPage", JsonSerializer.Serialize(new
         {
             scenarioPosition = 1,
@@ -56,7 +56,7 @@ public sealed partial class ProcessingLogTests(ITestOutputHelper testOutput)
         var glBytes = await File.ReadAllBytesAsync(glPath);
         var tbBytes = await File.ReadAllBytesAsync(tbPath);
 
-        // 和舊版的歷程紀錄一樣是 UTF-8 加 BOM、Windows 換行，記事本與 Excel 都能直接開。
+        // 和舊版的歷程紀錄一樣使用 UTF-8 加 BOM 與 Windows 換行，一般文字編輯器與 Excel 都能直接開啟。
         foreach (var bytes in new[] { glBytes, tbBytes })
         {
             Assert.Equal(new byte[] { 0xEF, 0xBB, 0xBF }, bytes[..3]);
@@ -113,7 +113,7 @@ public sealed partial class ProcessingLogTests(ITestOutputHelper testOutput)
             gl,
             StringComparison.Ordinal);
 
-        // 欄位配對照第三步的欄位順序；金額的算法和底稿「自動化工具-檔案欄位資訊」寫同一句。
+        // 欄位配對依第三步的欄位順序列出，金額的算法和底稿「自動化工具-檔案欄位資訊」寫的是同一句話。
         Assert.Contains(
             Heading("確認 GL 欄位配對")
             + "欄位配對（JET 欄位 ← GL 檔欄名）：\n"
@@ -152,8 +152,8 @@ public sealed partial class ProcessingLogTests(ITestOutputHelper testOutput)
             gl,
             StringComparison.Ordinal);
 
-        // 預篩選每條規則一行：命中幾筆分錄、幾張傳票；不能執行的寫原因。「調整」是預設的特定描述，
-        // 借方平均 50 元有兩位整數，所以尾數看連續 1 個 0，100 元的分錄都算。
+        // 預篩選每條規則寫一行，記下命中幾筆分錄、幾張傳票，不能執行的規則則寫出原因。「調整」是預設的特定描述。
+        // 借方平均 50 元有兩位整數，所以尾數看連續 1 個 0，100 元的分錄都算命中。
         var prescreen = Entry(gl, "預篩選");
         Assert.StartsWith("母體：查核期間內的 GL 分錄 8 筆\n", prescreen, StringComparison.Ordinal);
         Assert.Contains("分錄摘要出現特定描述：2 筆分錄，2 張傳票\n", prescreen, StringComparison.Ordinal);
@@ -161,7 +161,7 @@ public sealed partial class ProcessingLogTests(ITestOutputHelper testOutput)
         Assert.Contains("空白摘要：0 筆分錄，0 張傳票\n", prescreen, StringComparison.Ordinal);
         Assert.Matches(PrescreenNotRunLine(), prescreen);
 
-        // 情境的條件與資料庫條件式和畫面上的一字不差；筆數和報告摘要頁的 C、D 欄同一個口徑。
+        // 情境的條件與資料庫條件式要和畫面上的一字不差，筆數和報告摘要頁的 C、D 欄用相同的算法。
         Assert.Contains(
             Heading("儲存篩選情境")
             + "情境 1：調整情境\n"
@@ -174,7 +174,7 @@ public sealed partial class ProcessingLogTests(ITestOutputHelper testOutput)
             gl,
             StringComparison.Ordinal);
 
-        // 匯出時記下檔案與每張明細表的資料列數；條件篩選報告的明細表列出整張傳票，另記標了 Y 的列數。
+        // 匯出時記下檔案與每張明細表的資料列數。條件篩選報告的明細表列出整張傳票，所以另外記下標了 Y 的列數。
         Assert.Contains(
             Heading("匯出條件篩選報告")
             + $"檔案：{Normalize(reportPath)}\n"
@@ -239,7 +239,7 @@ public sealed partial class ProcessingLogTests(ITestOutputHelper testOutput)
         Assert.Contains("日期提醒：傳票核准日（核准日期）有 2 筆日期早於 1900-03-01、底稿寫成文字，照來源資料保留\n", mapping, StringComparison.Ordinal);
     }
 
-    /// <summary>失敗或取消的操作沒有改動案件，不寫進處理紀錄；只讀的查詢也不寫。</summary>
+    /// <summary>失敗或取消的操作沒有改動案件，所以不寫進處理紀錄，只讀取資料的查詢也不寫。</summary>
     [Fact]
     public async Task FailedActionsAndQueries_AreNotRecorded()
     {
@@ -259,7 +259,7 @@ public sealed partial class ProcessingLogTests(ITestOutputHelper testOutput)
     }
 
     /// <summary>
-    /// 紀錄檔被別的程式鎖住時，操作照常完成；這次的紀錄先留著，下一次寫得進去時依原順序補上。
+    /// 紀錄檔被其他程式鎖定時，操作仍照常完成。這次的紀錄會先保留，等下次能寫入時再依原本的順序補上。
     /// </summary>
     [Fact]
     public async Task LockedLogFile_DoesNotFailTheAction_AndTheEntryIsWrittenLaterInOrder()
@@ -284,7 +284,7 @@ public sealed partial class ProcessingLogTests(ITestOutputHelper testOutput)
         Assert.Contains(Heading("匯入國定假日") + "國定假日：1 天\n" + "    2025-02-28\n", gl, StringComparison.Ordinal);
         Assert.Contains(Heading("設定每週休息日") + "每週休息日：星期六、星期日\n", gl, StringComparison.Ordinal);
 
-        // 支援日誌記下寫不進去的是哪一份紀錄、還有幾筆沒寫，不記內容或路徑。
+        // 支援日誌只記下是哪一份紀錄寫不進去、還有幾筆沒寫，不會記下紀錄內容與路徑。
         var exported = await host.DispatchAsync("support.log.export", JsonSerializer.Serialize(new { projectId }));
         var failures = (await File.ReadAllLinesAsync(exported.GetProperty("filePath").GetString()!))
             .Where(line => line.Contains("\"processing_log.write_failed\"", StringComparison.Ordinal))
@@ -332,7 +332,7 @@ public sealed partial class ProcessingLogTests(ITestOutputHelper testOutput)
     private static string Indent(string text) =>
         string.Concat(text.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n').Select(line => $"    {line}\n"));
 
-    /// <summary>時間、暫存檔名與隨機種子序號每次不同，換成固定字樣再比對；換行統一成 \n。</summary>
+    /// <summary>時間、暫存檔名與隨機種子序號每次都不同，所以先換成固定字樣再比對，換行也統一成 \n。</summary>
     private static string Normalize(string text)
     {
         var normalized = text.Replace("\r\n", "\n", StringComparison.Ordinal);

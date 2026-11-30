@@ -6,8 +6,8 @@ using Xunit;
 namespace JET.Tests.Infrastructure;
 
 /// <summary>
-/// 本地匯入 replace 的取消原子性。來源在取消後刻意繼續供列，讓測試能分辨 writer
-/// 是否主動合作取消；oracle 是舊批次的 batch/source/staging 身分與列數全部不變。
+/// 本地匯入 replace 被取消時要整批復原。來源在取消後刻意繼續供列，讓測試分辨得出 writer
+/// 有沒有主動配合取消。預期結果是舊批次的 batch、source 與 staging 都還是原來那一份，列數也全部不變。
 /// </summary>
 public sealed class LocalImportCancellationTests
 {

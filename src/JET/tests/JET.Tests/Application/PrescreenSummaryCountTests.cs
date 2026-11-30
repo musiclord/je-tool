@@ -8,8 +8,8 @@ public sealed class PrescreenSummaryCountTests
 {
     [Theory]
     [InlineData("sqlite")]
-    // 第四步照舊版沒有編製分錄較少的人員與使用較少的科目，不數 11 筆以下的科目與分錄；
-    // 較少使用之科目彙總只看查核期間的科目數，重新開啟後核對同一個科目數。
+    // 照舊版，第四步沒有編製分錄較少的人員與使用較少的科目這兩項，所以不另外數 11 筆以下的科目與分錄。
+    // 「較少使用之科目」的彙總只看查核期間的科目數，重新開啟案件後核對的也是同一個科目數。
     public async Task DistinctAccountCount_UsesAuditPeriodAndSurvivesReopen(string provider)
     {
         using var host = new HandlerTestHost();

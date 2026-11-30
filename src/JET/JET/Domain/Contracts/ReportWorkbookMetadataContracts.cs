@@ -21,7 +21,7 @@ internal static class ReportWorkbookMetadataFormat
     public const int MaximumChunkLength = 30_000;
 }
 
-/// <summary>AuditCore 排計畫與 Infrastructure 編碼、解碼 metadata 時共用的檢查；內容不合規定就丟例外，不繼續。</summary>
+/// <summary>AuditCore 排定報表計畫時，以及 Infrastructure 編碼或解碼 metadata 時，都用這組檢查。內容不合規定就直接丟出例外，中止後續處理。</summary>
 internal static class ReportWorkbookMetadataInvariant
 {
     public static void Validate(ReportWorkbookMetadata metadata)

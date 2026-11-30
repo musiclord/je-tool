@@ -1,8 +1,8 @@
 namespace JET.Domain;
 
 /// <summary>
-/// TB 變動金額計算模式。四種都照舊版的算法。
-/// 四種換算結果都進同一統一基準（借正貸負的本期變動 change_amount_scaled）。
+/// TB 變動金額的計算模式，四種都照舊版的算法。
+/// 四種模式算出的結果都換成同一個基準，也就是借正貸負的本期變動 change_amount_scaled。
 /// </summary>
 public enum TbChangeMode
 {

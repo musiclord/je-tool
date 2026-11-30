@@ -4,8 +4,7 @@ using Xunit;
 namespace JET.Tests.Application;
 
 /// <summary>
-/// 開發者工具的組建閘控（system.ping 與 dev.db.*）：
-/// Release 組建不註冊 dev.db.*、system.ping 回報 devToolsEnabled=false 供前端隱藏面板；
+/// 開發者工具依組建設定開關。Release 組建不註冊 dev.db.*，system.ping 回報 devToolsEnabled=false，讓前端隱藏開發面板。
 /// 正式功能（query.dataPreview）不受影響。
 /// </summary>
 public sealed class DevToolsGatingTests
@@ -36,7 +35,7 @@ public sealed class DevToolsGatingTests
     {
         using var host = new HandlerTestHost(enableDevTools: false);
 
-        // dev.db.* 不存在於 dispatcher（bridge 端映射為 unknown action 的 bridge_error）
+        // dispatcher 裡沒有 dev.db.*，bridge 端會把這種呼叫轉成 unknown action 的 bridge_error
         await Assert.ThrowsAsync<KeyNotFoundException>(
             () => host.DispatchAsync("dev.db.overview"));
         await Assert.ThrowsAsync<KeyNotFoundException>(
@@ -48,11 +47,11 @@ public sealed class DevToolsGatingTests
     {
         using var host = new HandlerTestHost(enableDevTools: false);
 
-        // dev.log.exportFile 同 dev.db.*：Release 不註冊 → unknown action
+        // dev.log.exportFile 和 dev.db.* 一樣，在 Release 組建不會註冊，呼叫時視為未知的 action。
         await Assert.ThrowsAsync<KeyNotFoundException>(
             () => host.DispatchAsync("dev.log.exportFile"));
 
-        // 可分享的支援日誌不是 DEV 工具：Release 也必須註冊，才能在案件載入失敗時從 picker 匯出。
+        // 可分享的支援日誌是正式功能，Release 組建也必須註冊，案件載入失敗時才能從 picker 匯出。
         Assert.Contains("support.log.export", host.Dispatcher.RegisteredActions);
     }
 
@@ -61,7 +60,7 @@ public sealed class DevToolsGatingTests
     {
         using var host = new HandlerTestHost(enableDevTools: false);
 
-        // 正式版的使用者預覽仍註冊：丟出的是業務錯誤（無 active project），不是 unknown action
+        // 正式版仍註冊使用者用的資料預覽。沒有作用中案件時丟出的是 NoActiveProject 業務錯誤，代表 dispatcher 找得到這個 action
         var ex = await Assert.ThrowsAsync<JetActionException>(
             () => host.DispatchAsync("query.dataPreview", """{ "dataset": "pbcGl" }"""));
 
@@ -71,8 +70,8 @@ public sealed class DevToolsGatingTests
     [Fact]
     public void ProductionComposition_DemoWireActionsMatchBuildConfiguration()
     {
-        // 刻意開啟 runtime dev flag：Release 守衛必須證明是條件編譯移除，
-        // 錯誤的 if (enableDevTools) 實作不能讓這則測試通過。
+        // 刻意開啟執行時期的開發旗標，確認 Release 組建是靠條件編譯拿掉示範 action。
+        // 如果實作誤用 if (enableDevTools) 判斷，這則測試在 Release 組建會失敗。
         using var host = new HandlerTestHost(enableDevTools: true);
 
 #if DEBUG
@@ -92,7 +91,7 @@ public sealed class DevToolsGatingTests
 
         await host.DispatchAsync("system.ping"); // 產生 action.start/end 診斷日誌
 
-        // 檔案 sink 與 ring buffer 並列:跑完即可直接讀 NDJSON 檔(免手動複製)
+        // 檔案 sink 與 ring buffer 同時寫入，跑完測試後可直接讀取 NDJSON 檔，不必手動複製。
         var file = Assert.Single(Directory.GetFiles(host.DiagnosticLogDirectory!, "jet-dev-*.ndjson"));
         Assert.Contains("action.start", await File.ReadAllTextAsync(file));
     }
@@ -104,7 +103,7 @@ public sealed class DevToolsGatingTests
 
         await host.DispatchAsync("system.ping");
 
-        // Release 閘控:enableDevTools=false → NullLoggerFactory → 檔案 sink 未註冊 → 不產生任何 .ndjson
+        // enableDevTools 為 false 時使用 NullLoggerFactory，不註冊檔案 sink，所以不會產生任何 .ndjson 檔。
         var dir = host.DiagnosticLogDirectory!;
         Assert.True(!Directory.Exists(dir) || Directory.GetFiles(dir, "jet-dev-*.ndjson").Length == 0);
     }

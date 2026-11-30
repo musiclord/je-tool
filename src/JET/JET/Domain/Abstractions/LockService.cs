@@ -1,43 +1,43 @@
 namespace JET.Domain;
 
 /// <summary>
-/// 取鎖結果（<see cref="ILockService.AcquireAsync"/> 的回傳型別）：封閉層級——只有
-/// <see cref="Acquired"/>（取得案件鎖）與 <see cref="Held"/>（另一個 JET 正持有，附持鎖者資訊）。
-/// private 建構子封住繼承，模式比對窮盡即安全。
+/// <see cref="ILockService.AcquireAsync"/> 回傳的取鎖結果，只有兩種：<see cref="Acquired"/> 表示已取得案件鎖，
+/// <see cref="Held"/> 表示另一個 JET 正持有這把鎖，並附上持鎖者資訊。
+/// 建構子設成 private，外部無法再繼承，所以模式比對只要處理這兩種就涵蓋了所有情況。
 /// </summary>
 public abstract record LockOutcome
 {
     private LockOutcome() { }
 
     /// <summary>
-    /// 取得案件鎖。<paramref name="NewlyAcquired"/> 為 true 表示本次插入或接管；false 表示呼叫者原本已持有，
-    /// 讓上層失敗補償不會誤放既有 session 的鎖。
+    /// 取得案件鎖。<paramref name="NewlyAcquired"/> 為 true 表示這次新取得或接管了鎖，false 表示呼叫者原本就持有。
+    /// 上層在失敗後復原時靠這個值判斷，才不會誤放掉既有 session 的鎖。
     /// </summary>
     public sealed record Acquired(bool NewlyAcquired = true) : LockOutcome;
 
-    /// <summary>另一個 JET 正持有——附持鎖者資訊，供 <c>project_locked</c> 訊息。</summary>
+    /// <summary>另一個 JET 正持有這把鎖。附上的持鎖者資訊用來組出 <c>project_locked</c> 訊息。</summary>
     public sealed record Held(string LockedBy, string MachineName, DateTimeOffset LockedUtc) : LockOutcome;
 }
 
 /// <summary>
-/// 案件鎖的埠。開啟案件時取得、離開時釋放，避免另一個執行個體同時修改同案。
-/// SQLite 案件用跨程序檔案鎖。埠置於 Domain，維持 Application 不依賴 Infrastructure。
+/// 案件鎖的介面。開啟案件時取得，離開時釋放，避免另一個 JET 同時修改同一個案件。
+/// SQLite 案件用跨程序的檔案鎖。介面放在 Domain，Application 就不必依賴 Infrastructure。
 /// </summary>
 public interface ILockService
 {
     /// <summary>
-    /// 取案件鎖：沒有人持有或自己已持有 → <see cref="LockOutcome.Acquired"/>；
-    /// 另一個 JET 正持有 → <see cref="LockOutcome.Held"/>（附持鎖者資訊）。
+    /// 取得案件鎖。沒有人持有或自己已經持有時回傳 <see cref="LockOutcome.Acquired"/>；
+    /// 另一個 JET 正持有時回傳 <see cref="LockOutcome.Held"/>，並附上持鎖者資訊。
     /// </summary>
     Task<LockOutcome> AcquireAsync(string projectId, string principal, CancellationToken cancellationToken);
 
-    /// <summary>釋放：只放開自己持有的鎖；不是自己持有的不做事。</summary>
+    /// <summary>釋放案件鎖。只放開自己持有的鎖，鎖不是自己的就什麼都不做。</summary>
     Task ReleaseAsync(string projectId, string principal, CancellationToken cancellationToken);
 }
 
 /// <summary>
-/// 刪案前的非阻塞互斥結果。刪案需要一個帶完成語意的 lease：資料庫尚未成功刪除時離開 lease，
-/// 不得誤放掉原本已由目前 session 持有的案件鎖；刪除 commit 後由 handler 明示完成。
+/// 刪除案件前取得互斥鎖的結果，取不到時立即回傳而不等待。刪案用的 lease 需要標記完成：
+/// 資料庫還沒成功刪除就離開 lease 時，不能誤放掉目前 session 原本持有的案件鎖。刪除 commit 之後，由 handler 明確標記完成。
 /// </summary>
 public abstract record ProjectDeletionLockOutcome
 {
@@ -49,15 +49,15 @@ public abstract record ProjectDeletionLockOutcome
         : ProjectDeletionLockOutcome;
 }
 
-/// <summary>刪案互斥 lease；只有資料庫刪除已 commit 時才呼叫 <see cref="Complete"/>。</summary>
+/// <summary>刪案用的互斥 lease。只有資料庫刪除已經 commit 時才呼叫 <see cref="Complete"/>。</summary>
 public interface IProjectDeletionLockLease : IAsyncDisposable
 {
     void Complete();
 }
 
 /// <summary>
-/// project.delete 專用互斥埠。它與一般的案件鎖分開，因為刪案的 lease 要等資料庫刪除成功才算完成
-/// （見 <see cref="IProjectDeletionLockLease"/>）。SQLite 案件以案件鎖的同一把檔案鎖保護閒置中的案件。
+/// project.delete 專用的互斥介面。它和一般的案件鎖分開，因為刪案的 lease 要等資料庫刪除成功才算完成，
+/// 詳見 <see cref="IProjectDeletionLockLease"/>。SQLite 案件用和案件鎖同一把檔案鎖，保護閒置中的案件。
 /// </summary>
 public interface IProjectDeletionLockService
 {

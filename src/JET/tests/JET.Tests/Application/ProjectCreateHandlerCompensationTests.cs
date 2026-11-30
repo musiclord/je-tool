@@ -161,7 +161,7 @@ public sealed class ProjectCreateHandlerCompensationTests
         public Task CreateAsync(ProjectDocument document, CancellationToken cancellationToken) =>
             Task.CompletedTask;
 
-        // 測試替身沿用原本的正常清單，不在產品介面提供相容實作。
+        // 這個測試替身的 ListEntriesAsync 由 ListAsync 的結果換算而來，產品介面本身沒有提供這種相容實作。
         public Task<IReadOnlyList<ProjectStoreEntry>> ListEntriesAsync(CancellationToken cancellationToken) =>
             ProjectStoreTestEntries.FromAsync(ListAsync(cancellationToken));
 

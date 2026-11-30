@@ -10,9 +10,9 @@ internal static class ProjectionErrorCodes
 }
 
 /// <summary>
-/// GL 與 TB 投影失敗時給使用者看的理由。每句先說值有什麼問題，句號之後說使用者接下來能做什麼；
-/// 不出現英文或內部名稱。ProjectionFailureText 以第一個句號分開兩段，同一欄同一種問題只寫一次處理方式，
-/// 寫成「來源欄「X」有 N 列＜問題＞：值與列號。＜處理方式＞。」，所以問題那段要能接在「有 N 列」後面讀。
+/// GL 與 TB 投影失敗時給使用者看的理由。每句先說值有什麼問題，句號之後說使用者接下來能做什麼，句中不出現英文或內部名稱。
+/// ProjectionFailureText 以第一個句號把理由分成兩段，同一欄的同一種問題只寫一次處理方式。組出的訊息格式是
+/// <c>來源欄「X」有 N 列＜問題＞：值與列號。＜處理方式＞。</c>，所以問題那段要能接在「有 N 列」後面讀。
 /// </summary>
 internal static class ProjectionErrorReasons
 {
@@ -31,8 +31,8 @@ internal static class ProjectionErrorReasons
     public const string AmountInvalid =
         "不是有效的金額。請確認來源的金額格式，或改選正確的金額欄";
 
-    // 金額保留到小數第四位，超過的位數在確認配對時四捨五入，不會因此失敗；案件也沒有調整位數的設定。
-    // 超出範圍多半是選錯了欄，所以請使用者確認來源金額或改選欄位。
+    // 金額保留到小數第四位，多出的位數會在確認配對時四捨五入，不會因此失敗，案件也沒有調整位數的設定。
+    // 所以超出範圍多半是選錯了欄，訊息才請使用者確認來源金額或改選欄位。
     public const string AmountOutOfRange =
         "金額超出可儲存的範圍。請確認來源金額是否正確，或改選正確的金額欄";
 

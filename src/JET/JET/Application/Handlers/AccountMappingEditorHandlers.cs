@@ -35,7 +35,7 @@ public sealed class QueryAccountMappingPageHandler(
 public sealed class AccountMappingSaveHandler(
     ProjectSession session, ILogger? logger = null) : IApplicationActionHandler
 {
-    // 句型比照讀不回結果狀態時的提醒。
+    // 這句提醒的寫法和讀不回結果狀態時的提醒相同。
     internal const string SummaryUnavailableWarning =
         "變更已儲存，但畫面上的科目配對摘要沒有更新；重新開啟案件就會更新，不必重做變更。";
 
@@ -60,8 +60,8 @@ public sealed class AccountMappingSaveHandler(
             changes.Add(new AccountMappingChange(code, categoryId));
         }
         await Task.Run(() => repositories.AccountMappingEditor.SaveAsync(projectId, changes, cancellationToken), cancellationToken);
-        // 分類已經存好，之後的讀取不受取消影響。讀不回科目配對摘要時回報成功並提醒，回應不帶摘要欄位，
-        // 前端保留畫面上原本的摘要；支援日誌記下錯誤類型，不記訊息內容。
+        // 分類已經存好，所以之後的讀取不再受取消影響。讀不回科目配對摘要時仍回報成功並附上提醒，回應不帶摘要欄位，
+        // 前端會保留畫面上原本的摘要。支援日誌只記錯誤類型，不記錯誤訊息的內容。
         AccountMappingState? state = null;
         try
         {

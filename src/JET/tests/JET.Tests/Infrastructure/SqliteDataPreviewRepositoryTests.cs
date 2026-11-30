@@ -6,9 +6,9 @@ using Xunit;
 namespace JET.Tests.Infrastructure;
 
 /// <summary>
-/// LocalDataPreviewRepository 對真 SQLite 的 contract 測試。
-/// oracle：calendar 用固定假日／補班 fixture 鎖身分與值；schemaOverview 由 JetSchemaCatalog
-/// 驅動，GL 母體則用固定有效／排除列鎖有界讀取。
+/// LocalDataPreviewRepository 在真實 SQLite 上的契約測試。
+/// 行事曆用固定的假日與補班資料核對內容與排序，schemaOverview 依 JetSchemaCatalog 產生，
+/// GL 與 GL(未納入測試) 兩頁則用固定的納入測試與未納入測試的列，確認讀取的筆數有上限。
 /// </summary>
 public sealed class SqliteDataPreviewRepositoryTests
 {
@@ -49,7 +49,7 @@ public sealed class SqliteDataPreviewRepositoryTests
         // 只有建案會建立案件資料庫，讀寫前的檢查不順便建表，所以照建案的做法先建表。
         await fixture.Database.EnsureCreatedAsync(fixture.ProjectId, CancellationToken.None);
 
-        // 固定 fixture：2 假日（含一筆有名稱）+ 1 補班；刻意亂序匯入以驗 ORDER BY date。
+        // 固定資料有 2 個假日（其中一個有名稱）與 1 個補班日，刻意不照日期順序匯入，用來確認 ORDER BY date。
         await fixture.Calendar.ReplaceDaysAsync(
             fixture.ProjectId,
             CalendarDayType.Holiday,
@@ -72,7 +72,7 @@ public sealed class SqliteDataPreviewRepositoryTests
         Assert.Equal(3, result.TotalCount);
         Assert.Null(result.Stats);
 
-        // 依 date 升冪、逐列身分（date / day_type 原值 / day_name；缺名 → null）。
+        // 依 date 升冪核對每一列的 date、day_type 原值與 day_name，沒有名稱時是 null。
         Assert.Equal(["2025-01-01", "holiday", null], result.Rows[0]);
         Assert.Equal(["2025-02-08", "makeup", "補班"], result.Rows[1]);
         Assert.Equal(["2025-10-10", "holiday", "國慶日"], result.Rows[2]);
@@ -104,7 +104,7 @@ public sealed class SqliteDataPreviewRepositoryTests
         using var fixture = new Fixture(provider);
         await SeedGlPopulationAsync(fixture);
 
-        // 資料預覽依配對列欄位：倉儲由呼叫端傳入欄位計畫，
+        // 資料預覽依配對結果列出欄位，倉儲的欄位計畫由呼叫端傳入，
         // 這裡用配對了過帳狀態的計畫。
         var effective = await fixture.Repository.GetPreviewAsync(
             fixture.ProjectId,
@@ -139,11 +139,11 @@ public sealed class SqliteDataPreviewRepositoryTests
         Assert.Equal(excluded.Columns, excluded.ColumnDetails!.Select(column => column.Key));
         Assert.Equal(3, excluded.TotalCount);
         var row = Assert.Single(excluded.Rows);
-        // 日期不符分成三種原因：總帳日期空白的列記成 blank_gl_date，讀成 blankGlDate。
+        // 總帳日期空白的列記成 blank_gl_date，讀回時是 blankGlDate。
         Assert.Equal(
             ["JV-200", "1", null, "5200", "一般費用", "期外", "10", "DEBIT", "POSTED", "blankGlDate"],
             row);
-        // 日期不符分成三種原因，計數共四個。
+        // 核對總帳日期空白、早於查核期間、晚於查核期間與過帳狀態不符這四種未納入原因的筆數。
         var excludedStats = Assert.IsType<GlExcludedPreviewStats>(excluded.Stats);
         Assert.Equal(1, excludedStats.BlankGlDateCount);
         Assert.Equal(0, excludedStats.BeforePeriodCount);
@@ -170,7 +170,7 @@ public sealed class SqliteDataPreviewRepositoryTests
         Assert.Equal(9, result.Columns.Count);
         Assert.Empty(result.Rows);
         Assert.Equal(0, result.TotalCount);
-        // 日期不符分成三種原因，計數共四個。
+        // 資料集是空的時候，總帳日期空白、早於查核期間、晚於查核期間與過帳狀態不符這四種未納入原因的筆數都是 0。
         var stats = Assert.IsType<GlExcludedPreviewStats>(result.Stats);
         Assert.Equal(0, stats.BlankGlDateCount);
         Assert.Equal(0, stats.BeforePeriodCount);
@@ -183,7 +183,7 @@ public sealed class SqliteDataPreviewRepositoryTests
     [InlineData(DataPreviewDataset.GlExcluded)]
     public async Task GetPreviewAsync_GlPagesWithoutColumnPlan_Throw(DataPreviewDataset dataset)
     {
-        // GL 兩頁的欄位由呼叫端依配對決定，倉儲不自己猜；漏傳時明確失敗。
+        // GL 兩頁的欄位由呼叫端依配對決定，倉儲不會自己推測，漏傳時直接拋出例外。
         using var fixture = new Fixture();
         await fixture.Database.EnsureCreatedAsync(fixture.ProjectId, CancellationToken.None);
 
@@ -208,7 +208,7 @@ public sealed class SqliteDataPreviewRepositoryTests
         Assert.Equal(["canonicalName", "physicalName", "layer", "audience", "browsable"], result.Columns);
         Assert.Null(result.Stats);
 
-        // 列 ≡ catalog 的 DataView + StructureOnly（Hidden 排除）；身分以審計用名稱鎖定。
+        // 列出的項目要和 catalog 裡 DataView 與 StructureOnly 的項目完全相同，Hidden 的不列，比對時用 CanonicalName。
         var expectedCanonical = JetSchemaCatalog.All
             .Where(e => e.Audience is SchemaAudience.DataView or SchemaAudience.StructureOnly)
             .Select(e => (string?)e.CanonicalName)
@@ -218,18 +218,18 @@ public sealed class SqliteDataPreviewRepositoryTests
         Assert.Equal(expectedCanonical, actualCanonical);
         Assert.Equal(expectedCanonical.Count, result.TotalCount);
 
-        // 正向：曝光表確實在（含一張 DataView、一張 StructureOnly）。
+        // 該列出的表確實都在，這裡各檢查一張 DataView 與一張 StructureOnly。
         Assert.Contains("PBC-GL", actualCanonical);
         Assert.Contains("VALIDATION_OVERVIEW", actualCanonical);
 
-        // 負向：Hidden 一張都不得出現（gl_control_total / message_log / schema_info / *_raw_row 暫存）。
+        // Hidden 的表一張都不能出現，例如 gl_control_total、message_log、schema_info 與 *_raw_row 暫存表。
         Assert.DoesNotContain("GL_CONTROL_TOTAL", actualCanonical);
         Assert.DoesNotContain("MESSAGE_LOG", actualCanonical);
         Assert.DoesNotContain("SCHEMA_INFO", actualCanonical);
         Assert.DoesNotContain("ACCOUNT_MAPPING_PBC", actualCanonical);
         Assert.DoesNotContain("AUTHORIZED_PREPARER_PBC", actualCanonical);
 
-        // 同時鎖實體名不外洩 Hidden、且 browsable 與 audience 一致。
+        // 同時確認實體名稱裡沒有 Hidden 的表，而且 browsable 與 audience 一致。
         var physicalNames = result.Rows.Select(r => r[1]).ToList();
         Assert.DoesNotContain("gl_control_total", physicalNames);
         Assert.DoesNotContain("message_log", physicalNames);
@@ -254,12 +254,12 @@ public sealed class SqliteDataPreviewRepositoryTests
             limit: 50,
             CancellationToken.None);
 
-        // GL 列：審計用名稱 / 實體名 / 層 / 用途 / 可瀏覽（逐欄身分，對齊 catalog 宣告）。
-        // 同一張表也承載 GL(未納入測試)。
+        // GL 這一列依序是 CanonicalName、實體名稱、分層、用途與可瀏覽標記，和 catalog 的宣告一致。
+        // 同一張表也存放 GL(未納入測試) 的資料。
         var gl = result.Rows.Single(r => r[0] == "GL、GL(未納入測試)");
         Assert.Equal(["GL、GL(未納入測試)", "gl", "Staging", "DataView", "是"], gl);
 
-        // StructureOnly 列：可瀏覽為「—」。
+        // StructureOnly 的列在可瀏覽欄寫「—」。
         var overview = result.Rows.Single(r => r[0] == "VALIDATION_OVERVIEW");
         Assert.Equal("—", overview[4]);
         Assert.Equal("StructureOnly", overview[3]);

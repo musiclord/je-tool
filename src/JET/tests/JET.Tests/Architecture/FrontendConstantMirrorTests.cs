@@ -55,7 +55,7 @@ public sealed class FrontendConstantMirrorTests
             Assert.Equal(50, NumericConstant(core, key));
             Assert.Contains(key + ": " + key, core, StringComparison.Ordinal);
         }
-        // 這些是 endpoint 實際的預設值，不是從看起來相符的前端字面值推得。
+        // 下面直接讀各 endpoint 實際的預設值，前端字面值看起來相同，不代表後端也是這個數字。
         Assert.Equal(50, HandlerDefault(typeof(MappingValueProfileHandler)));
         // 明細與欄位配對每頁最多 200 筆；驗證摘要與欄位值取樣是 50 筆。
         Assert.Equal(200, HandlerDefault(typeof(QueryDataPreviewHandler)));
@@ -87,7 +87,7 @@ public sealed class FrontendConstantMirrorTests
     [Fact]
     public void ValidationSummaryPreviewRows_UseTheSameDisplayOnlyLimitForAllProviders()
     {
-        // 用反射取得只供顯示的 ResultPreviewLimits；型別或常數不存在時是斷言失敗，不是編譯錯誤。
+        // 用反射取得只供顯示的 ResultPreviewLimits，型別或常數不存在時測試以斷言失敗回報，不會讓整個測試專案編譯失敗。
         var type = typeof(PageRequest).Assembly.GetType("JET.Domain.ResultPreviewLimits");
         Assert.NotNull(type);
         Assert.Equal(50, type.GetField("SummaryRows", BindingFlags.Public | BindingFlags.Static)?.GetRawConstantValue());

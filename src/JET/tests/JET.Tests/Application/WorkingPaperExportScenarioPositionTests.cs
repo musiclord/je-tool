@@ -10,8 +10,8 @@ using static JET.Tests.Application.WorkingPaperExportTestSupport;
 namespace JET.Tests.Application;
 
 /// <summary>
-/// WorkingPaper 匯出：情境位置重複或不存在時拒絕。一個情境都沒勾選時照樣產生底稿，
-/// 空的情境清單不拒絕，由 WorkingPaperWithoutScenarioTests 檢查產出的底稿。
+/// WorkingPaper 匯出：情境位置重複或不存在時拒絕匯出。一個情境都沒勾選、送來空的情境清單時，
+/// 照樣產生底稿，產出的底稿由 WorkingPaperWithoutScenarioTests 檢查。
 /// </summary>
 public sealed class WorkingPaperExportScenarioPositionTests
 {

@@ -1,9 +1,9 @@
 /*
   第五步：進階條件篩選。
-  前端只組裝 AST 與渲染；條件由後端轉參數化 SQL 評估，前端不計算規則。
+  前端只組裝 AST 並畫出畫面，條件由後端轉成參數化 SQL 評估，前端不自己計算規則。
 
-  條件入口與本次篩選並排；命名在保存時出現。已保存情境和高風險條件彙總另有檢視入口。
-  純檢視狀態留在第五步的檔案裡，切換不改 AST；常用篩選條件、自訂條件與報告的業務判定由後端負責。
+  加入條件的區塊和本次篩選並排，命名在儲存時出現。已儲存情境與高風險條件彙總放在另一個分頁檢視。
+  只影響畫面的檢視狀態留在第五步的檔案裡，切換時不改 AST。常用篩選條件、欄位條件與報告的業務判定都由後端負責。
 
   第五步的程式分成五個檔案，index.html 依序載入：
   filter-step-view.js（檢視狀態與資料世代）、filter-step-sources.js（條件來源的挑選）、filter-step-rules.js（條件列與摘要文字）、
@@ -62,21 +62,20 @@
   var draftResponseGuard = FilterStep.draftResponseGuard;
   var COMMON_CARD_KEY = FilterStep.COMMON_CARD_KEY;
 
-  // wire 投影（單一收斂點）：把一個情境（草稿或已存）深拷貝成 filter.preview 與 filter.scenario.save 的
-  // wire 形狀 { source?:'common', name, rationale, groups }，groups 內每條 rule 都遞迴剝除 __commonCard 等
-  // UI 專用鍵。深拷貝是關鍵：淺取 groups 會讓 wire 仍指向帶標記的 rule 物件。所有送往後端的
-  // scenario/draft 一律經此，確保 UI-only 標記絕不外洩到 wire；明確剝除，不假設後端會忽略多餘欄位。
+  // 把情境轉成送給後端的形狀，送往後端的情境與草稿都經過這裡。它把一個情境（草稿或已儲存）深拷貝成 filter.preview 與
+  // filter.scenario.save 要的結構 { source?:'common', name, rationale, groups }，並遞迴剝除每條 rule 裡 __commonCard 這類畫面專用的鍵。
+  // 一定要深拷貝，只淺取 groups 的話，送出的物件仍會指向帶標記的 rule。這裡明確剝除畫面專用的標記，不假設後端會忽略多餘的欄位。
   function toWireScenario(s) { return projectWireScenario(s, false); }
 
-  // isDraft：編輯器草稿才依名稱與動機旗標產生命名來源。已儲存但沒有命名來源的情境原樣送回，
-  // 不在儲存或移除其他情境時被記成系統產生，名稱與動機保留原文。
+  // isDraft 為真表示是編輯器的草稿，只有草稿才依名稱與動機的旗標產生命名來源。已儲存但沒有命名來源的情境照原樣送回，
+  // 所以儲存或移除其他情境時，它不會被記成系統產生的，名稱與動機也保留原文。
   function projectWireScenario(s, isDraft) {
-    // 條件組依畫面順序送出，不另排任何組。
+    // 條件組照畫面上的順序原樣送出。
     var ordered = s.groups || [];
     var wire = {
       name: s.name,
       rationale: s.rationale,
-      // 過濾掉沒有條件的群組：按「條件組」建到一半的空 set 不送出，後端不會報「群組沒有規則」。
+      // 過濾掉沒有條件的群組：按「條件組」建到一半的空群組不送出，後端就不會回報「群組沒有規則」。
       groups: ordered.filter(function (g) { return (g.conditions || []).length > 0; }).map(function (g) {
         return {
           join: g.join,
@@ -84,9 +83,9 @@
           conditions: (g.conditions || []).map(function (r) {
             var clean = {};
             Object.keys(r).forEach(function (k) {
-              // 剝除所有 __ 前綴鍵（UI-only 慣例，如 __commonCard）——按前綴而非逐鍵點名，未來新增
-              // UI 鍵不會漏剝而洩進 wire。後端儲存時雖只留各條件類型用得到的欄位（FilterConditionWireFields.cs），
-              // 預覽、查詢與草稿是否已儲存的比對也都用這份資料，畫面標記一律不送出。
+              // 剝除所有 __ 開頭的鍵，這是畫面專用鍵的慣例，例如 __commonCard。依前綴判斷而不逐一列出鍵名，
+              // 以後新增畫面專用的鍵也不會漏掉而送到後端。後端儲存時雖然只留各條件類型用得到的欄位（FilterConditionWireFields.cs），
+              // 但預覽、查詢與草稿是否已儲存的比對也都用這份資料，所以畫面標記一律不送出。
               if (k.indexOf('__') !== 0) {
                 clean[k] = Array.isArray(r[k]) ? r[k].slice() : r[k];
               }
@@ -99,7 +98,7 @@
     var source = scenarioSource(s);
     var originGroups = ordered.filter(function (g) { return (g.conditions || []).length > 0; });
     if (s.editorOrigins && !s.__restoredOrigins) { wire.editorOrigins = JSON.parse(JSON.stringify(s.editorOrigins)); }
-    // 編輯來源用第 2 版的格式，逐條記卡片代號；已存情境的編輯來源沒有讀回到條件上時原樣送回。
+    // 編輯來源用第 2 版的格式，逐條記下卡片代號。已儲存情境的編輯來源沒有讀回到條件上時，照原樣送回。
     else if (hasCommonMarker(s) || s.__restoredOrigins || isDraft) {
       wire.editorOrigins = { version: 2,
         nameIsAutomatic: !s.__nameDirty, rationaleIsAutomatic: !s.__rationaleDirty, groups: originGroups.map(function (g) {
@@ -121,26 +120,25 @@
     return clean;
   }
 
-  // 群組組合器：群組內規則 join 的一致值，任一規則為 OR 就是 OR，否則是 AND；空群組用 AND。
-  // 設定組合器就是把群組內每條規則的 join 設成同一個值，後端逐條依 join 評估，結果相同
-  // （全部 AND 是符合全部條件，全部 OR 是符合任一條件）。
+  // 群組組合器是群組內規則 join 的共同值：任何一條規則是 OR 就是 OR，否則是 AND，空群組用 AND。
+  // 群組有多條規則時，第一條的 join 不算。設定組合器就是把群組內每條規則的 join 設成同一個值，
+  // 後端逐條依 join 評估，結果相同：全部 AND 是符合全部條件，全部 OR 是符合任一條件。
   function groupCombinator(group) {
     var rules = group.conditions.length > 1 ? group.conditions.slice(1) : group.conditions;
     return rules.some(function (r) { return effectiveConditionJoin(r) === 'OR'; }) ? 'OR' : 'AND';
   }
 
-  // 有效組間運算子（單一情境層運算子的唯一推導點）：段控顯示、read-back、新組繼承、wire normalize
-  // 四處一律讀這裡，保證「畫面顯示＝實際送出」。取值：第二組存在時取其 join（後端 left-fold
-  // 下第一組的 join 沒有左運算元、不參與語意），否則預設 'OR'——與段控首次出現（加到第二組）時的
-  // 顯示一致。
+  // 有效組間運算子只在這裡推導。分段控制項的顯示、讀回文字、新組繼承與送出前的正規化都讀這裡，確保畫面顯示和實際送出一致。
+  // 有第二組時取第二組的 join，因為後端由左到右依序合併各組，第一組的 join 沒有左邊的運算元，不參與運算。
+  // 沒有第二組時預設 'OR'，和分段控制項第一次出現（加到第二組）時的顯示一致。
   function scenarioJoin(draft) {
     var groups = draft.groups || [];
     return groups[1] ? effectiveConditionJoin(groups[1]) : 'OR';
   }
 
-  // 草稿送出點專用投影：先把所有條件組的 join 收斂成有效組間運算子（單一情境層運算子模型），再走
-  // toWireScenario。這保證任何未預見的操作路徑下「顯示＝送出」都成立；只整理送出的副本，不在預覽
-  // 或儲存時改寫草稿。已儲存情境重開時帶 __preserveJoins，維持原有各組連接方式，不在此收斂。
+  // 草稿送出前的整理：先把所有條件組的 join 統一成有效組間運算子（單一情境層運算子模型），再交給
+  // projectWireScenario，確保不論走哪一條操作路徑，畫面顯示都和實際送出一致。這裡只整理送出的副本，不會在預覽
+  // 或儲存時改寫草稿本身。重開的已儲存情境帶有 __preserveJoins 時，保留原本各組的連接方式。
   function toWireDraft(draft) {
     if (draft.__preserveJoins) { return projectWireScenario(draft, true); }
     var join = scenarioJoin(draft);
@@ -163,7 +161,7 @@
       body = Ui.FilterVouchers.summary(preview);
     }
 
-    // 內容區獨立節點＋data-empty 標記：供值編輯時軟失效抽換（softExpirePreviewPane），不重建整面板。
+    // 內容區是獨立的節點並帶 data-empty 標記，值編輯時 softExpirePreviewPane 可以只把這一塊換成失效狀態，整個面板不必重建。
     return (
       '<section class="rule-card">' +
         '<h3 class="rule-card__title" data-preview-title tabindex="-1">預覽結果</h3>' +
@@ -173,7 +171,7 @@
   }
 
   function render(container, state) {
-    syncViewState(state); // 案件切換／已存清單替換時對齊檢視狀態（先於任何讀取 viewState 的 HTML 生成）
+    syncViewState(state); // 案件切換或已存清單替換時先同步檢視狀態，避免後續產生 HTML 讀到舊的 viewState
     FilterStep.shownContainer = container;
 
     if (!state.project) {
@@ -219,11 +217,11 @@
     return text;
   }
 
-  // 單一條件在畫面上就能看出的缺值或錯誤（驗證以後端為準）。回傳條件名稱與原因，沒有問題回 null。
-  // 原因若以條件名稱開頭就去掉重複的名稱，讓訊息讀成「第 1 組第 2 條「總帳日期」請填入……」。
+  // 單一條件在畫面上就能看出的缺值或錯誤，驗證仍以後端為準。回傳條件名稱與原因，沒有問題時回傳 null。
+  // 原因如果以條件名稱開頭，就去掉重複的名稱，讓訊息讀成「第 1 組第 2 條「總帳日期」請填入……」。
   function ruleProblem(rule) {
     var label = '', message = '';
-    // 條件本身缺前置條件時，寫後端同一句原因，和後端驗證錯誤的「第幾組第幾條：原因」一樣不重複條件名稱。
+    // 條件本身缺少前置條件時，原因照用後端的同一句，而且和後端驗證錯誤的「第幾組第幾條：原因」一樣不帶條件名稱。
     var requirement = rule.type === 'prescreen' ? prescreenRequirementNote(rule.prescreenKey) : ownRequirementNote(rule);
     if (requirement) { return { label: '', message: requirement }; }
     if (rule.type === 'fieldValue') {
@@ -263,7 +261,7 @@
     return found;
   }
 
-  // 某條條件要填值的輸入欄：先找值或日期的輸入欄，找不到再退回該列第一個可用控制項。
+  // 找出某條條件要填值的輸入欄：先找值或日期的輸入欄，找不到時改用這一列第一個可用的控制項。
   function ruleValueControl(gi, path) {
     var row = document.querySelector('.filter-workspace .rule-row[data-gi="' + gi + '"][data-ri="' + path.join('.') + '"]');
     if (!row || !row.getClientRects().length) { return null; }
@@ -276,8 +274,8 @@
       .filter(function (control) { return control.closest('.rule-row') === row; }).find(visible) || null;
   }
 
-  // 預覽或儲存前還缺什麼，寫成提示框的句子；沒有缺項、名稱也沒有重複時 text 是空字串。驗證以後端為準。
-  // 名稱與動機不必填：留白時後端補上依條件自動帶入的文字。
+  // 把預覽或儲存前還缺什麼寫成提示框的句子，沒有缺項、名稱也沒有重複時 text 是空字串。驗證仍以後端為準。
+  // 名稱與動機不必填，留白時後端會補上依條件自動帶入的文字。
   function incompleteCheck(draft, includeSavedScenarios, skipDuplicateName) {
     var noCondition = (draft.groups.length === 0 ||
       draft.groups.every(function (g) { return g.conditions.length === 0; }));
@@ -286,8 +284,8 @@
     var problems = draftRuleProblems(draft).map(function (item) { return item.text; });
     if (noCondition) { problems.push('至少一條篩選條件'); }
 
-    // 名稱不可和其他已儲存情境相同；是否重複以後端為準，這裡先在名稱欄旁說明，不必送出才知道。
-    // 「另存為新情境」時名稱會另附「（副本）」，不在這裡比對。
+    // 名稱不能和其他已儲存情境相同。是否重複以後端為準，這裡先在名稱欄旁說明，使用者不必送出才知道。
+    // 「另存為新情境」時名稱會另外加上「（副本）」，所以這裡不比對。
     var duplicate = includeSavedScenarios && !skipDuplicateName ? duplicateScenarioName(draft) : '';
     var duplicateText = duplicate ? '已有同名情境「' + duplicate + '」，請改用其他名稱。' : '';
     return {
@@ -298,16 +296,16 @@
 
   /* ---- 送出之後要留在畫面上的東西：條件列的錯誤，以及儲存鈕上方的提示 ----
      兩者都記在 FilterStep.viewState（ruleErrors、saveNotice），畫面由 drawRuleErrors 與 drawSaveNotice 照記下的內容畫上去：
-     每次重畫之後畫一次，內容有變動時再畫一次。後端的回應回來時，畫的對象是這一步現在畫在上面的那一塊畫面
-     （FilterStep.shownContainer），不是送出當時的那一塊：等待回應的期間中央面板可能已經重畫，原本那一塊不在畫面上了。 */
+     每次重畫之後畫一次，內容有變動時再畫一次。後端的回應回來時，畫在這一步目前顯示的那一塊畫面上
+     （FilterStep.shownContainer），因為等待回應的期間，中央面板可能已經重畫，送出當時的那一塊就不在畫面上了。 */
 
   // 一條條件送給後端的樣子。後端回報的錯誤說的是這個樣子，條件改了就不再適用。
   function sentRuleKey(rule) { return JSON.stringify(nestedWireRule(rule)); }
 
-  // 把後端 invalid_scenario 的 details（第幾組、第幾條、原因）記到草稿的條件上，回傳記下幾則；上一次記的先清掉。
-  // 沒有 details 的錯誤不記，維持 Ui.run 的整段訊息。這只是呈現，判定以後端為準。
-  // 後端的組號是送出後的順序；送出時略過空組，所以先換回草稿裡有條件的組。
-  // targetPosition 是這次儲存的情境在清單上的位置；細節標明屬於別的情境時不記在目前草稿上。
+  // 把後端 invalid_scenario 的 details（第幾組、第幾條、原因）記到草稿的條件上，並回傳記下幾則，上一次記的會先清掉。
+  // 沒有 details 的錯誤不記，照樣由 Ui.run 顯示整段訊息。這只影響呈現，判定以後端為準。
+  // 後端的組號是送出後的順序，而送出時會略過空組，所以先換回草稿裡有條件的組。
+  // targetPosition 是這次儲存的情境在清單上的位置，細節標明屬於別的情境時，不記在目前的草稿上。
   function recordRuleErrors(error, targetPosition) {
     var errors = [];
     if (error && Array.isArray(error.details)) {
@@ -336,7 +334,7 @@
   }
 
   // 把記下的條件錯誤畫到條件列：有錯的列標紅、在列的下面寫原因，已經不適用的拿掉。回傳第一個標紅的列，沒有時是 null。
-  // animate：錯誤剛出現或剛收起時，說明長出來、收回去（出現與消失都要有動態）；重畫之後照原樣畫回去時不重播。
+  // animate 為真時，錯誤剛出現或剛收起，說明會有長出來或收回去的動畫；重畫之後照原樣畫回去時不重播。
   function drawRuleErrors(container, animate) {
     if (!container) { return null; }
     var groups = Store.getState().filter.draft.groups || [];
@@ -380,18 +378,18 @@
 
   // 儲存鈕上方的提示框一次只寫一種提示，記在 viewState.saveNotice（kind、text、warning、pane）。每一種有自己的收起時機：
   //   incomplete  按下預覽或儲存時還有要補的，或名稱重複；同一份檢查通過就收起。
-  //   listChanged 這次沒有送出：編輯中的情境所在的清單已經換掉；草稿不再接在舊清單上就收起。
-  //   listFull    這次沒有送出：已經存滿；清單有空位就收起。
-  //   failed      後端沒有存成，原因又對不到條件列；原因說的是送出的那一份草稿，草稿改了就收起。
-  // 再按一次預覽或儲存、或換成另一份草稿時，不論哪一種都先收起。
-  // pane 是提示出現時使用者所在的分頁：在「已儲存情境」分頁出現的提示（例如選了「儲存並編輯」），
-  // 同一句也寫在那個分頁的最上面，不只寫在另一個分頁的儲存鈕上方。
+  //   listChanged 這次沒有送出，因為編輯中的情境所在的清單已經換掉。草稿不再接在舊清單上就收起。
+  //   listFull    這次沒有送出，因為已經存滿。清單有空位就收起。
+  //   failed      後端沒有存成，原因又對不到條件列。原因說的是送出的那一份草稿，草稿改了就收起。
+  // 再按一次預覽或儲存，或換成另一份草稿時，不論哪一種提示都先收起。
+  // pane 是提示出現時使用者所在的分頁。在「已儲存情境」分頁出現的提示（例如選了「儲存並編輯」），
+  // 同一句也會寫在那個分頁的最上面，而不只寫在另一個分頁的儲存鈕上方。
   function raiseSaveNotice(notice) {
     notice.pane = FilterStep.viewState.workspacePane;
     FilterStep.viewState.saveNotice = notice;
   }
 
-  // 現在仍適用的提示；情況已經不在的從記錄拿掉。rewrite 為真時，尚需補齊的句子照目前還缺的重寫。
+  // 回傳現在仍適用的提示，情況已經不在的從記錄拿掉。rewrite 為真時，「尚需補齊」的句子照目前還缺的項目重寫。
   function currentSaveNotice(rewrite) {
     var notice = FilterStep.viewState.saveNotice;
     if (!notice) { return null; }
@@ -413,8 +411,8 @@
   }
 
   // 把記下的提示畫到提示框：儲存鈕上方那一個，以及「已儲存情境」分頁最上面那一個（提示是在那個分頁出現時）。
-  // 提示收起時字留著，跟著一起收回去，不會先變成一個空框。
-  // typing：使用者正在輸入時只收起已經不適用的提示，不改寫句子，免得打字途中跳出新的缺項。
+  // 提示收起時保留文字，讓文字跟著框一起收回去，不會先變成空框。
+  // typing 為真表示使用者正在輸入，這時只收起已經不適用的提示，不改寫句子，免得打字途中跳出新的缺項。
   function drawSaveNotice(container, typing) {
     if (!container) { return; }
     var notice = currentSaveNotice(!typing);
@@ -431,8 +429,8 @@
     });
   }
 
-  // 預覽／保存前的前端引導：條件未補齊或名稱重複時，於欄位旁（紅框＋紅字）
-  // 與按鈕上方（form-notice）就近提示並不送出。純呈現——是否有效以後端的 invalid_scenario 為準。
+  // 預覽或儲存前先在前端檢查：條件尚未補齊或名稱重複時，在欄位旁加上紅框與紅字，
+  // 並在按鈕上方顯示提示框，這次不送出請求。這只是畫面上的引導，條件是否有效仍以後端回傳的 invalid_scenario 為準。
   function scenarioGate(container, includeSavedScenarios, skipDuplicateName) {
     var draft = Store.getState().filter.draft;
     var nameInput = container.querySelector('[data-bind="scenario-name"]');
@@ -458,7 +456,7 @@
     return false;
   }
 
-  // 提示剛出現在「已儲存情境」分頁時，把它捲到看得見的地方；儲存鈕上方那一個就在按下的按鈕旁邊，不必捲。
+  // 提示剛出現在「已儲存情境」分頁時，把它捲到看得見的地方。儲存鈕上方那一個就在剛按下的按鈕旁邊，所以不必捲動。
   function revealSaveNotice(container) {
     var notice = FilterStep.viewState.saveNotice;
     var box = container && notice && notice.pane === 'saved'
@@ -476,8 +474,8 @@
     return hit ? name : '';
   }
 
-  // 使用者輸入時放寬（不在打字途中跳出新錯誤）——只清除已補齊欄位的錯誤；
-  // 儲存鈕上方的提示與條件列的錯誤，各自的情況不在了才收起（見 drawSaveNotice、drawRuleErrors）。不在此新增任何錯誤。
+  // 使用者輸入時放寬檢查，不在打字途中跳出新的錯誤，只清除已經補齊那些欄位的錯誤。
+  // 儲存鈕上方的提示與條件列的錯誤，要等各自的情況不在了才收起（見 drawSaveNotice、drawRuleErrors）。這裡不新增任何錯誤。
   function softRefreshGate(container) {
     var draft = Store.getState().filter.draft;
     var feedback = container.querySelector('[data-bind="save-feedback"]');
@@ -495,9 +493,8 @@
     drawRuleErrors(container, true);
   }
 
-  // 規則值編輯後即時刷新讀回：值編輯走 patchFilterCondition（只 notify、不重建面板，以保住輸入
-  // 焦點），所以讀回（整段算好的 HTML）不會自己更新。這裡只抽換 .scenario-readback 這一段，不碰
-  // 任何輸入框，焦點不受影響（讀回是條件清單之後的獨立節點）。
+  // 規則值編輯後即時更新讀回文字：值編輯走 patchFilterCondition，只通知變更而不重建面板以保住輸入焦點，
+  // 所以算好的讀回 HTML 不會自動更新。這裡只抽換條件清單後的 .scenario-readback 節點，不會碰到任何輸入框，焦點不受影響。
   function softRefreshReadback(container) {
     syncSuggestedMetadata(container);
     var el = Ui.findLive(container, '.filter-readback .scenario-readback');
@@ -509,9 +506,9 @@
     });
   }
 
-  // 值編輯後把預覽面板軟更新為「已失效」空狀態：patchFilterCondition 已把 Store 的預覽清掉（值編輯改變
-  // 命中集合），但它只 notify 不重繪（保住輸入焦點），畫面上的舊命中數不會自己消失——這裡只抽換
-  // 預覽面板的內容區，不碰任何輸入框。已是空狀態時直接返回（冪等，連續打字不重複動 DOM、不抖動）。
+  // 值編輯後把預覽面板就地換成「已失效」的空狀態。值編輯會改變命中結果，所以 patchFilterCondition 已經把 Store 裡的預覽清掉，
+  // 但它只 notify、不重畫，以保住輸入焦點，畫面上舊的命中數不會自己消失。這裡只抽換預覽面板的內容區，不碰任何輸入框。
+  // 已經是空狀態時直接返回，所以連續打字也不會重複改動 DOM 或讓畫面抖動。
   function softExpirePreviewPane(container) {
     var body = Ui.findLive(container, '[data-bind="preview-pane-body"]');
     if (!body || body.getAttribute('data-empty') === '1') { return; }
@@ -526,9 +523,9 @@
       saveScenario(true);
     }); }
 
-    // 名稱／動機：值編輯只 patch（notify），不重建面板（保住輸入焦點）。
-    // dirty 旗標：非空手改＝鎖住自動命名對該欄的覆寫；清空（含只剩空白）＝交還自動命名（refreshAutomaticMetadata）。
-    // 手改範例帶入的文字後，該欄改由使用者負責，條件增減時不再改回自動。
+    // 名稱與動機欄位編輯時只更新狀態（notify），不重建面板，以保住輸入焦點。
+    // dirty 旗標區分自動與手動的內容：欄位有非空白文字時，自動命名不再覆寫這一欄；清空或只剩空白時，交回 refreshAutomaticMetadata 自動帶入。
+    // 手動修改範例帶入的文字後，這一欄改由使用者負責，條件增減時不再改回自動文字。
     var nameInput = container.querySelector('[data-bind="scenario-name"]');
     nameInput.addEventListener('input', function () {
       Store.patchFilterDraftMeta({ name: nameInput.value, __nameDirty: !!nameInput.value.trim(), __templateName: false });
@@ -585,7 +582,7 @@
             draftRevision === Store.getFilterDraftRev() &&
             selectedPopulationScope(latest) === populationScope;
         });
-        // 送出剝除標記後的 wire 形狀（draft 內卡片帶入的 rule 帶 __commonCard，絕不可外洩）。
+        // 送出剝除標記後的形狀。草稿裡由卡片帶入的 rule 帶有 __commonCard，這個標記不能送到後端。
         return global.JetApi.filterPreview({
           populationScope: populationScope,
           scenario: toWireDraft(draft)
@@ -603,7 +600,7 @@
           return data.scenario;
         }).catch(function (error) {
           if (!acceptResponse()) { return; }
-          // 取消與另一項作業還在進行不是預覽失敗：送出前畫面上的錯誤與提示照原樣放回來。
+          // 取消，或另一項作業還在進行時，不算預覽失敗，所以把送出前畫面上的錯誤與提示照原樣放回來。
           if (Ui.isCancelledOrInProgress(error)) { restoreSubmissionProblems(earlierProblems); throw error; }
           previewMarked = recordRuleErrors(error);
           revealRuleErrors();
@@ -615,7 +612,7 @@
       } });
     });
 
-    // 儲存沒有送出時，原因寫在儲存按鈕上方，不只留在訊息紀錄；訊息面板與提示用同一句。
+    // 儲存沒有送出時，原因除了留在訊息紀錄，也寫在儲存按鈕上方，訊息面板與提示用同一句。
     // 清單已變更與已存滿屬於「需要注意」，用琥珀色。
     function blockSave(kind, text) {
       Store.addMessage(text, 'warn');
@@ -623,7 +620,7 @@
       drawSubmissionProblems();
       revealSaveNotice(FilterStep.shownContainer);
     }
-    // 前端擋下、沒有送出的儲存不記「儲存篩選情境完成」。
+    // 前端擋下而沒有送出的儲存，不記「儲存篩選情境完成」。
     var SAVE_NOT_SENT = { notSent: true };
 
     // 回傳儲存作業的 Promise，讓「儲存並編輯」這類對話框等儲存結束再決定要不要繼續。
@@ -632,7 +629,7 @@
     function saveScenario(asCopy) {
       syncSuggestedMetadata(container);
       if (!scenarioGate(container, true, asCopy)) { return Promise.resolve(SAVE_NOT_SENT); }
-      // 儲存失敗時，原因有沒有寫在使用者現在看得到的地方；沒有的話改在步驟上方顯示提示框。
+      // failureShown 記下儲存失敗時，原因有沒有寫在使用者現在看得到的地方。沒有的話，改在步驟上方顯示提示框。
       var failureShown = false;
       return Ui.run('儲存篩選情境', function () {
         failureShown = false;
@@ -641,7 +638,7 @@
         var current = commitState.filter;
         var populationScope = selectedPopulationScope(commitState);
 
-        // 草稿過同一投影（深拷貝剝除 __commonCard，並保留 canonical source:'common'）。
+        // 草稿經過同一個轉換：深拷貝並剝除 __commonCard，同時保留標準寫法的 source:'common'。
         var editingIndex = asCopy ? null : current.draft.__editingIndex;
         var authored = toWireDraft(current.draft);
         if (asCopy) {
@@ -671,13 +668,13 @@
         if (position !== null) { payload.expectedName = current.savedScenarios[editingIndex].name; }
         var saveSnapshot = filterCommitSnapshot(commitState);
         return global.JetApi.filterScenarioSave(payload).then(function (data) {
-          // 完成句由 Ui.run 接上耗時後記一則，成功時只留一則；回應已過時就不記。
+          // 完成訊息由 Ui.run 接上耗時後記一則，所以成功時只留一則；回應已經過時就不記。
           return completeScenarioSave(saveSnapshot, data, data.position - 1, authored) ? data : null;
         }).catch(function (error) {
           if (!acceptsFilterCommit(saveSnapshot)) { return; }
           var sameDraft = Store.getState().filter.draft === saveSnapshot.draft && Store.getFilterDraftRev() === saveSnapshot.revision;
           if (Ui.isCancelledOrInProgress(error)) {
-            // 取消與另一項作業還在進行不是儲存失敗，不標條件列，也不在儲存按鈕上方寫原因；送出前畫面上的錯誤與提示照原樣放回來。
+            // 取消，或另一項作業還在進行時，不算儲存失敗，所以不標條件列，也不在儲存按鈕上方寫原因，只把送出前畫面上的錯誤與提示照原樣放回來。
             if (sameDraft) { restoreSubmissionProblems(earlierProblems); }
           } else if (sameDraft) {
             // 能對到條件列的錯誤就地標紅；重名這類沒有位置的錯誤寫在儲存按鈕上方。
@@ -696,7 +693,7 @@
           throw error;
         });
       }, {
-        // 儲存失敗的原因已經寫在條件列或儲存按鈕上方時，不再另外在步驟上方顯示；條件在等待期間改過、原因沒有地方寫時才顯示。
+        // 儲存失敗的原因已經寫在條件列或儲存按鈕上方時，不再另外在步驟上方顯示。只有條件在等待期間改過、原因沒有地方寫時才顯示。
         inlineError: function () { return failureShown; },
         completionMessage: function (data) {
           return data && data !== SAVE_NOT_SENT ? '已儲存篩選情境（' + data.savedCount + ' / 10）。' : '';
@@ -712,7 +709,7 @@
   function bind(container) {
     Ui.bindReports(container);
     syncSuggestedMetadata(container);
-    // 自動名稱與卡片身分在上一行收斂後，才記下換成這份草稿時沒有修改的內容。
+    // 自動名稱與卡片身分在上一行更新到一致之後，才記下這份草稿剛換上、還沒修改時的內容。
     if (FilterStep.viewState.cleanDraftKey === null) { FilterStep.viewState.cleanDraftKey = draftContentKey(Store.getState().filter.draft); }
     Ui.bindStepFooter(container);
     // 頁籤的方向鍵與「操作」選單的開關、鍵盤由 ui-core.js 的共用頁籤與選單處理。

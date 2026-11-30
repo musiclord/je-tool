@@ -3,7 +3,7 @@ using Xunit;
 namespace JET.Tests.Architecture;
 
 /// <summary>
-/// 預篩選規則全期命中分布的 wire key 正本。Application contract 測試與前端鏡射守衛
+/// 預篩選規則全期命中分布的 wire key 正本。Application contract 測試與前端鏡射檢查
 /// 共用本表；N/A 不另設 status，而由 naReason 與三個 null 數值表達。
 /// </summary>
 internal static class RulePeriodWireKeys
@@ -15,8 +15,8 @@ internal static class RulePeriodWireKeys
 }
 
 /// <summary>
-/// 預篩選規則全期命中分布的前端邊界守衛。所有命中數、去重傳票數與比率都由
-/// prescreen.run 的 rulePeriod 提供；前端只套用中文 mirror、格式化與 ECharts option。
+/// 檢查預篩選規則全期命中分布的前端顯示邊界。所有命中數、不重複傳票數與比率都由
+/// prescreen.run 的 rulePeriod 提供，前端只套用中文鏡像、格式化與 ECharts option。
 /// 這裡只核對前端鏡射了每個 wire key 與中文標籤；不適用、真的零與極小比率怎麼顯示、圖表設定與在總覽裡的位置，
 /// 由前端的行為測試核對。
 /// </summary>

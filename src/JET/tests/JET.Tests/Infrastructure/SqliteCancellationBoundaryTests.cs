@@ -8,12 +8,12 @@ namespace JET.Tests.Infrastructure;
 /// <summary>
 /// SQLite 的取消接在每一步執行上（見 CancellableSqliteCommand 與 CancellableSqliteDataReader）。這裡核對幾個時間點剛好落在
 /// 一步結束時的情形：取消在這一步算完、列已經出來時才送達，以及讀到後面某一列時發生錯誤。
-/// 用一個在 SQL 裡執行時就按下取消的函式，讓時間點固定，不靠等待。
+/// 測試在 SQL 裡呼叫一個會按下取消的函式，取消的時間點就固定在那一步，不必靠等待。
 /// </summary>
 public sealed class SqliteCancellationBoundaryTests
 {
-    // 一到二的兩列；第二列算出來時才呼叫指定的函式，第一列不呼叫。函式放在 ELSE：THEN 分支結束時有一個跳躍，
-    // SQLite 在跳躍時檢查中斷，放在 THEN 會在交出這一列之前就中止，測不到「列已經出來才收到取消」。
+    // 產生 1 和 2 兩列，第二列算出來時才呼叫指定的函式，第一列不呼叫。函式要放在 ELSE，因為 THEN 分支結束時有一個跳躍，
+    // SQLite 會在跳躍時檢查中斷；放在 THEN 的話，交出這一列之前就中止了，測不到「列已經出來才收到取消」。
     private const string TwoRowsCallingOnTheSecond =
         "WITH RECURSIVE r(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM r WHERE x < 2) "
         + "SELECT CASE WHEN x = 1 THEN 0 ELSE {0} END FROM r;";

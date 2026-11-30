@@ -4,14 +4,14 @@ using JET.Domain;
 namespace JET.Application;
 
 /// <summary>
-/// log.append：把前端「狀態與訊息」的一則訊息存進案件。
-/// 訊息只是方便使用者回看的紀錄，不是審計軌跡；要先開啟案件才能用。
+/// log.append：把前端「狀態與訊息」的一則訊息存進案件資料庫。
+/// 這些訊息只供使用者回頭查看，必須先開啟案件才能寫入。
 /// </summary>
 public sealed class LogAppendHandler(ProjectSession session) : IApplicationActionHandler
 {
     /// <summary>
-    /// 訊息超過這個長度就截斷，不拒絕。例如 column_mismatch 的訊息會列出兩邊各自多出的欄位，可能很長；
-    /// 存訊息不該因為太長而失敗。
+    /// 訊息超過長度上限時直接截斷，這次寫入照常完成。
+    /// 例如 column_mismatch 的訊息會列出兩邊各自多出的欄位，可能很長，存訊息不該因為太長而失敗。
     /// </summary>
     public const int MaxTextLength = 4000;
 

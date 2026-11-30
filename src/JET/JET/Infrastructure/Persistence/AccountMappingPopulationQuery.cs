@@ -3,7 +3,7 @@ using JET.AuditCore;
 namespace JET.Infrastructure;
 
 /// <summary>
-/// 可配對的科目母體：有效總帳和試算表的聯集。空白編號由資料品質明細揭露，不列成可配對科目。
+/// 可配對的科目：GL 與 TB 科目的聯集。空白的科目編號由資料品質明細揭露，不列成可配對科目。
 /// not_in_tb 是完整性 diff 的旗標（GL 有、TB 沒有 = 1）；同一個科目只會出現在 diff 的其中一段，所以取 MAX 不會混到兩段。
 /// 科目名稱就是完整性 diff 的名稱：diff 裡同一個科目編號只有一列，這裡的 MAX 只是配合分組，不會換成別的名稱。
 /// </summary>

@@ -28,8 +28,8 @@ public static partial class JetAuditProgram
         PrescreenPositioningRenderer.Render();
 
     /// <summary>
-    /// 資料驗證正式流程用的 Plan。各項程序適不適用，仍只由收 <see cref="AuditProjectSnapshot"/> 的公開 Plan 判定；
-    /// 這裡另外備好金額級距的門檻與「核准日不在期間」不能執行的原因，Infrastructure 直接使用，不必自己解讀。
+    /// 資料驗證正式流程用的 Plan。各項程序適不適用，仍然只由接收 <see cref="AuditProjectSnapshot"/> 的公開 Plan 判定。
+    /// 這裡另外先準備好金額級距的門檻，以及「核准日不在期間」不能執行時的原因，讓 Infrastructure 直接使用而不必自己解讀。
     /// </summary>
     internal static ValidationPlan Plan(ValidationRequest request)
     {
@@ -54,7 +54,7 @@ public static partial class JetAuditProgram
                 request.SampleSize,
                 ValidationAction));
 
-        // 「核准日不在期間」以傳票核准日判斷；能不能用只看規則需求表與欄位目錄算出的可用欄位，和預篩選同一套原因句。
+        // 「核准日不在期間」用傳票核准日判斷。能不能執行只看規則需求表與欄位目錄算出的可用欄位，原因說明和預篩選用同一套句子。
         var facts = snapshot.RuleFacts();
         var unmet = JetRuleRequirements.Unmet(JetRuleRequirements.OutOfPeriodApproval, facts);
         return new ValidationPlan(
@@ -65,8 +65,8 @@ public static partial class JetAuditProgram
     }
 
     /// <summary>
-    /// 資料驗證的 Finalize。存入筆數與合計是否相符，以及每項程序的 status 與 N/A，都在 AuditCore 決定；
-    /// 各項程序的 status 交給公開的 Finalize 來定，不另寫第二套判斷。
+    /// 資料驗證的 Finalize。存入的筆數與合計是否相符，以及每項程序的 status 與 N/A，都在 AuditCore 決定。
+    /// 各項程序的 status 交給公開的 Finalize 決定，這裡不另外寫一套判斷。
     /// </summary>
     internal static ValidationResult Finalize(
         ValidationPlan plan,
@@ -108,7 +108,7 @@ public static partial class JetAuditProgram
             facts.BlankAccountNumberCount,
             facts.BlankVoucherNumberCount,
             facts.BlankDescriptionCount,
-            // 傳票核准日不可用時不能判斷，筆數是 null，不以 0 冒充通過。
+            // 傳票核准日不可用時無法判斷，所以筆數填 null，避免 0 被當成檢查通過。
             plan.RunOutOfPeriodApproval ? facts.ApprovalDateNotInPeriodCount : null,
             facts.SourceQualityFindingCount,
             facts.UnbalancedVouchers,
@@ -147,9 +147,9 @@ public static partial class JetAuditProgram
     }
 
     /// <summary>
-    /// 資料庫只回有分錄的級距。這裡依 <see cref="ValidationAmountDistributionCatalog"/> 的順序補成固定 15 個級距，
-    /// 並算出累計百分比，分母是全部非零元的分錄數。零元級距不算累計百分比；非零元分錄數是 0 時也不算。
-    /// 這兩種情況都回 null，不寫成 0%。
+    /// 資料庫只回傳有分錄的級距。這裡依 <see cref="ValidationAmountDistributionCatalog"/> 的順序補成固定 15 個級距，
+    /// 並算出累計百分比，分母是全部非零元的分錄數。零元級距不算累計百分比，非零元分錄數是 0 時也不算，
+    /// 這兩種情況的累計百分比都是 null，不會寫成 0%。
     /// </summary>
     private static ValidationAmountDistribution FinalizeAmountDistribution(
         IReadOnlyList<ValidationAmountBinCount> rawCounts)
@@ -209,7 +209,7 @@ public static partial class JetAuditProgram
 
     /// <summary>
     /// 資料驗證與預篩選共用的前置條件：GL 欄位配對必須已經確認。Application 可以在讀其他案件資料之前先呼叫，
-    /// 讓 gl_mapping_not_confirmed 比其他錯誤先回報；判定本身只有 AuditCore 這一份。
+    /// 讓 gl_mapping_not_confirmed 比其他錯誤先回報。判定本身只寫在 AuditCore 這裡。
     /// </summary>
     internal static void RequireGlMapping([System.Diagnostics.CodeAnalysis.DoesNotReturnIf(false)] bool hasGlMapping)
     {
@@ -273,8 +273,8 @@ public static partial class JetAuditProgram
 
     private static IReadOnlyList<ProcedureDefinition> BuildProgram()
     {
-        // 正式流程只用這張表挑出 validate.run 與 prescreen.run 兩個家族的程序；
-        // 規則 slug 一律取 RuleCatalog；預篩選十二條照規則登錄的順序加入，不另列一份。
+        // 正式流程只用這張表挑出 validate.run 與 prescreen.run 兩個家族的程序。
+        // 規則 slug 一律取自 RuleCatalog，預篩選的十二條規則照規則登錄的順序加入，不在這裡另外列一份。
         var definitions = new List<ProcedureDefinition>
         {
             ValidationProcedures.Definition,
@@ -299,7 +299,7 @@ public static partial class JetAuditProgram
 
         if (string.Equals(definition.Slug, "inf_sampling_test", StringComparison.Ordinal))
         {
-            // 只支援目前的 INF 抽樣演算法版本；沒有版本或版本不同的案件直接拒絕，不用目前的排序法重新抽樣。
+            // 只支援目前的 INF 抽樣演算法版本。案件沒有記錄版本或版本不同時直接拒絕，不會改用目前的排序法重新抽樣。
             if (snapshot.SampleSeedVersion != InfSamplingPrf.CurrentAlgorithmVersion)
             {
                 // 開案與資料驗證前都已擋下抽樣設定不對的案件，畫面照正常操作走不到這裡。

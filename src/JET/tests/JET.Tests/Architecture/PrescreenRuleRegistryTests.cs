@@ -68,7 +68,7 @@ public sealed class PrescreenRuleRegistryTests
         var values = ReadProduct("AuditCore", "GlRulePredicates.Values.cs");
         var frequency = ReadProduct("AuditCore", "GlRulePredicates.Frequency.cs");
 
-        // 尾零屬於尾數樣態，沒有自己的方法；較少使用人員與較少使用科目由統計條件的同一個方法產生；自訂關鍵字與摘要特定描述共用同一個包含比對。
+        // 尾零屬於尾數樣態，沒有自己的方法。較少使用人員與較少使用科目由統計條件的同一個方法產生，自訂關鍵字與摘要特定描述共用同一個包含比對。
         Assert.DoesNotContain("string TrailingZeros(", predicates, StringComparison.Ordinal);
         Assert.DoesNotContain("string RarePreparer(", predicates, StringComparison.Ordinal);
         Assert.DoesNotContain("string RareAccount(", predicates, StringComparison.Ordinal);

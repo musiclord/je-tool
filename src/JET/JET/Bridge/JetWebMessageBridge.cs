@@ -67,12 +67,12 @@ public sealed class JetWebMessageBridge(CoreWebView2 webView, ActionDispatcher d
     }
 
     /// <summary>
-    /// 非預期例外回給畫面的固定訊息。例外原文可能是英文，也可能含本機路徑，因此不送到畫面；
-    /// ActionDispatcher 已在丟出前把例外寫進日誌，支援人員從支援日誌與本機診斷日誌判斷原因。
+    /// 非預期例外回給畫面的固定訊息。例外原文可能是英文，也可能含有本機路徑，所以不送到畫面。
+    /// ActionDispatcher 在丟出例外前已經把它寫進日誌，支援人員可以從支援日誌與本機診斷日誌判斷原因。
     /// </summary>
     public const string UnexpectedErrorMessage = JetPayloadRejection.UnexpectedErrorMessage;
 
-    /// <summary>JetActionException 與取消有穩定 wire code；其餘例外一律 bridge_error，訊息固定，不帶例外原文。</summary>
+    /// <summary>JetActionException 與取消各有穩定的 wire code。其他例外一律回傳 bridge_error 和固定訊息，例外原文不會送到畫面。</summary>
     public static JetErrorDto ToErrorDto(Exception exception)
     {
         return exception switch
@@ -102,7 +102,8 @@ public sealed class JetWebMessageBridge(CoreWebView2 webView, ActionDispatcher d
         catch (Exception exception) when (
             exception is COMException or ObjectDisposedException or InvalidOperationException)
         {
-            // 關窗途中 WebView 已拆除，遲到 response 已無接收者；靜默丟棄，避免 async void 二次 Post 崩潰。
+            // 關閉視窗途中 WebView 已經拆除，晚到的 response 沒有人接收，所以直接丟棄。
+            // 如果例外往外拋，async void 的處理程序會在 catch 裡再 Post 一次，再失敗時沒有地方接住，程式就會崩潰。
         }
     }
 }

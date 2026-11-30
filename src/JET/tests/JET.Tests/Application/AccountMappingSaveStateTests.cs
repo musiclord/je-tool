@@ -9,7 +9,7 @@ namespace JET.Tests.Application;
 
 /// <summary>
 /// 第四步科目分類存檔後讀不回科目配對摘要時，回報成功並提醒。分類已經存好，
-/// 不能把整個動作報成失敗。回應不帶摘要欄位並附提醒，畫面保留原本的摘要（前端情境由前端測試核對）；
+/// 不能把整個動作報成失敗。回應不帶摘要欄位並附提醒，畫面保留原本的摘要（前端情境由前端測試核對）。
 /// 存檔後的讀取不受取消影響。
 /// </summary>
 public sealed class AccountMappingSaveStateTests
@@ -70,7 +70,7 @@ public sealed class AccountMappingSaveStateTests
         return Assert.Single(page.Rows).CategoryId;
     }
 
-    /// <summary>匯入只有一個科目、分類為 Cash 的科目配對檔；之後的存檔把它改成 Revenue。</summary>
+    /// <summary>匯入只有一個科目、分類為 Cash 的科目配對檔，之後的存檔再把它改成 Revenue。</summary>
     private static async Task<ImportedProject> ImportedMappingAsync(TempProjectRoot root)
     {
         var folder = new JetProjectFolder(root.Path);
@@ -110,7 +110,7 @@ public sealed class AccountMappingSaveStateTests
     private sealed record ImportedProject(
         string ProjectId, ProjectSession Session, StateReads States, AccountMappingEditorRepository Editor);
 
-    /// <summary>存檔後的摘要讀取：可以讓它失敗，或在讀取時取消呼叫端的取消來源。</summary>
+    /// <summary>包住存檔後的摘要讀取，可以讓讀取失敗，或在讀取時取消呼叫端的取消來源。</summary>
     private sealed class StateReads(IAccountMappingStore inner) : IAccountMappingStore
     {
         public bool Fail { get; set; }

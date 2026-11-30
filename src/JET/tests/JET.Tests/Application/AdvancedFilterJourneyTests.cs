@@ -142,8 +142,8 @@ public sealed class AdvancedFilterJourneyTests
             await host.DispatchAsync("filter.commit", JsonSerializer.Serialize(new { scenarios = new[] { scenario } }));
             Assert.Equal(item.Rows, (await SavedRowsAsync(host)).Order(StringComparer.Ordinal));
         }
-        // 最後保存的是每張傳票的 Cash 借方與同傳票的 Other 貸方；旗標模式的貸方列金額為負，
-        // 固定金額順序與搜尋答案可跨頁核對。
+        // 最後保存的是每張傳票的 Cash 借方與同一張傳票的 Other 貸方。旗標模式的貸方列金額是負數，
+        // 金額順序與搜尋答案都是固定的，可以跨頁核對。
         Assert.Equal(["F|2", "E|2", "D|2", "C|2", "B|2", "A|2", "A|1", "B|1", "C|1", "D|1", "E|1", "F|1"],
             await SavedRowsAsync(host));
         Assert.Equal(["F|1", "E|1", "D|1", "C|1", "B|1", "A|1", "A|2", "B|2", "C|2", "D|2", "E|2", "F|2"],
@@ -183,7 +183,7 @@ public sealed class AdvancedFilterJourneyTests
         var missing = await Assert.ThrowsAsync<JetActionException>(() => host.DispatchAsync("filter.preview",
             JsonSerializer.Serialize(new { scenario = unmapped })));
         Assert.Equal(JetErrorCodes.InvalidScenario, missing.Code);
-        // 原因只寫「「欄位」尚未選擇來源欄」，不寫回欄位配對的下一步。
+        // 原因只寫「「欄位」尚未選擇來源欄」，不另外寫回到欄位配對的下一步。
         Assert.Contains("尚未選擇來源欄", missing.Message, StringComparison.Ordinal);
     }
 }

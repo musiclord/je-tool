@@ -39,7 +39,7 @@ public static class EncodingDetector
     /// <summary>
     /// 編碼在 import.inspectFile 回應的 encoding 欄位裡的寫法。
     /// 寫法和匯入參數 encoding 接受的值相同，檢視的結果可以直接填回匯入參數。
-    /// UTF-16 不分大端小端，都寫 utf-16；兩者都靠 BOM 判定，不需要另外指定。
+    /// UTF-16 的大端與小端都寫成 utf-16，因為兩者都靠 BOM 判定，不需要另外指定。
     /// </summary>
     public static string WireNameOf(Encoding encoding)
     {
@@ -86,13 +86,13 @@ public static class EncodingDetector
             return StrictUtf16(bigEndian: true); // UTF-16 BE
         }
 
-        // 2. 嚴格 UTF-8 驗證（容忍取樣切到多位元組字元尾端：最多回退 3 個位元組重試）
+        // 2. 嚴格的 UTF-8 驗證。取樣可能剛好切在多位元組字元中間，所以最多從尾端退回 3 個位元組重試。
         if (IsValidUtf8Sample(sample))
         {
             return StrictUtf8();
         }
 
-        // 3. Big5 fallback（台灣 ERP 匯出常態）。不可解碼時由讀取端報 file_read_error。
+        // 3. 都不是時當成 Big5，台灣 ERP 匯出的檔案常用這種編碼。無法解碼時由讀取端回報 file_read_error。
         return StrictBig5();
     }
 
@@ -109,7 +109,7 @@ public static class EncodingDetector
             }
             catch (DecoderFallbackException)
             {
-                // 可能是取樣邊界切斷多位元組字元：剝掉尾端再試
+                // 可能是取樣邊界切斷了多位元組字元，去掉尾端一個位元組再試
             }
         }
 

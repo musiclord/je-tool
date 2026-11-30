@@ -6,8 +6,8 @@ using Xunit;
 namespace JET.Tests.Application;
 
 /// <summary>
-/// Golden oracle：以正式 demo 匯入與配對後的 SQLite 母體，直接走 Plan、facts port 與 Finalize，
-/// 釘住資料驗證與預篩選每項程序的順序、狀態、計數與 N/A 原因。
+/// 正式示範資料匯入 SQLite 案件並確認配對後，直接執行 Plan、facts port 與 Finalize，
+/// 以固定答案核對資料驗證與預篩選每項程序的順序、狀態、計數與 N/A 原因。
 /// </summary>
 public sealed class AuditProgramDemoGoldenTests(DemoGoldenProviderFixture fixture)
     : IClassFixture<DemoGoldenProviderFixture>
@@ -78,7 +78,7 @@ public sealed class AuditProgramDemoGoldenTests(DemoGoldenProviderFixture fixtur
                 HasAuthorizedPreparers: true,
                 NonWorkingDays: [0, 6])
             {
-                // 0 的個數照舊版由 GL 算出，請求要帶 0 的個數。這則測試直接建立請求，帶入 6 個；由 GL 算出個數另由 PrescreenRunHandlerTests 核對。
+                // 0 的個數照舊版由 GL 算出，請求要帶 0 的個數。這則測試直接建立請求並帶入 6 個，由 GL 算出個數的部分另由 PrescreenRunHandlerTests 核對。
                 ZerosThreshold = 6
             });
         IPrescreenFactsPort factsPort =
@@ -102,8 +102,8 @@ public sealed class AuditProgramDemoGoldenTests(DemoGoldenProviderFixture fixtur
             ("holiday_posting", "V", 28L),
             ("holiday_approval", "V", 16L),
             ("blank_description", "V", 18L),
-            // 回溯過帳（backdated_posting）是已停用的條件，沒有這個程序。
-            // 第四步照舊版沒有編製分錄較少的人員與使用較少的科目這兩條規則，沒有 rare_preparer 與 rare_account 兩個程序。
+            // 回溯過帳（backdated_posting）是已停用的條件，所以沒有這個程序。
+            // 第四步照舊版沒有編製分錄較少的人員與使用較少的科目這兩條規則，所以也沒有 rare_preparer 與 rare_account 兩個程序。
             ("non_authorized_preparer", "V", 32L));
     }
 
@@ -119,7 +119,7 @@ public sealed class AuditProgramDemoGoldenTests(DemoGoldenProviderFixture fixtur
         Assert.Equal("2025-12-31", manifest.Plan.ProjectSnapshot.PeriodEnd);
     }
 
-    // 逐項比對程序順序、狀態與計數；demo 母體每項程序都適用，所以 N/A 原因一律為空。
+    // 逐項比對程序的順序、狀態與計數。示範資料的每項程序都適用，所以 N/A 原因一律為空。
     private static void AssertVerdicts(
         AuditRunManifest manifest,
         params (string Slug, string Status, long Count)[] expected)
@@ -137,7 +137,7 @@ public sealed class AuditProgramDemoGoldenTests(DemoGoldenProviderFixture fixtur
     }
 }
 
-/// <summary>在 SQLite 建一份示範案件並循序匯入，同類別測試重用，避免每條 golden 重建整份資料。</summary>
+/// <summary>在 SQLite 建一份示範案件並循序匯入，給同類別的測試重用，避免每則測試都重建整份資料。</summary>
 public sealed class DemoGoldenProviderFixture : IAsyncLifetime
 {
     private readonly Dictionary<string, (HandlerTestHost Host, DemoProjectPipeline.Context Context)> _cases = [];

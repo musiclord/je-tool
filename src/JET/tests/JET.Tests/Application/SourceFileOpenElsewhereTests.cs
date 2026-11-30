@@ -6,8 +6,8 @@ using Xunit;
 namespace JET.Tests.Application;
 
 /// <summary>
-/// 使用者常在 Excel 開著來源檔時選它匯入。Excel 開檔時自己能寫入、只准別人讀，
-/// 這裡用同樣的開檔方式佔住檔案：JET 照樣讀到最後一次存檔的內容，匯入回應多一則提醒，說尚未存檔的修改沒有匯入。
+/// 來源檔可能在 Excel 還開著時就被選來匯入。Excel 開檔時自己能寫入、只准別人讀，
+/// 這裡用同樣的開檔方式占用檔案：JET 照樣讀到最後一次存檔的內容，匯入回應多一則提醒，說尚未存檔的修改沒有匯入。
 /// 其他程式獨占檔案、連讀都不准時擋下匯入，那一組在 TbImportBranchTests。
 /// </summary>
 public sealed class SourceFileOpenElsewhereTests
@@ -44,7 +44,7 @@ public sealed class SourceFileOpenElsewhereTests
                 Assert.True(SourceFileAccess.IsOpenElsewhere(path));
             }
 
-            // 只讀不寫的程式（例如預覽窗格）改不了檔案，不算開著。
+            // 只讀不寫的程式（例如預覽窗格）改不了檔案，所以不算開著。
             using (new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
             {
                 Assert.False(SourceFileAccess.IsOpenElsewhere(path));

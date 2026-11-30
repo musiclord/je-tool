@@ -7,9 +7,9 @@ using Xunit;
 namespace JET.Tests.Application;
 
 /// <summary>
-/// 資料驗證報告與預篩選報告的編製日期，寫按下匯出那一天的本機日期，
-/// 和條件篩選報告同一規則。不寫執行資料驗證或預篩選的時間，也不取 UTC 的日期，
-/// 否則台灣早上 8 點以前執行的會寫成前一天。
+/// 資料驗證報告與預篩選報告的編製日期，寫的是按下匯出那一天的本機日期，和條件篩選報告的規則相同。
+/// 日期不取執行資料驗證或預篩選的時間，也不取 UTC 的日期，
+/// 否則在 UTC+8 的時區，早上 8 點以前執行時會寫成前一天。
 /// </summary>
 public sealed class ReportPreparedDateTests
 {
@@ -24,7 +24,7 @@ public sealed class ReportPreparedDateTests
         var prescreen = await host.DispatchAsync("prescreen.run");
         var prescreenResultId = prescreen.GetProperty("resultRef").GetProperty("resultId").GetString();
 
-        // 執行時間改到很久以前；準備案件時跑過的其他結果改得更早，這次的結果仍是最新的一筆。報告仍要寫匯出當天的本機日期。
+        // 把這次的執行時間改到很久以前，準備案件時跑過的其他結果改得更早，讓這次的結果仍是最新的一筆。報告仍要寫匯出當天的本機日期。
         await ExecuteAsync(host, context.ProjectId, provider,
             $"UPDATE validation_result SET generated_utc = CASE WHEN result_id = '{validationResultId}' " +
             "THEN '2020-01-02T00:00:00.0000000+00:00' ELSE '2019-01-02T00:00:00.0000000+00:00' END;");

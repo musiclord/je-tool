@@ -8,9 +8,9 @@ using Xunit;
 namespace JET.Tests.Application;
 
 /// <summary>
-/// filter.preview / filter.commit 黑箱測試。
-/// preview 計數一律與獨立參數化 SQL recount 比對；prescreen 條件與
-/// prescreen.run 的相等是共用述詞 seam 的行為證明。
+/// filter.preview 與 filter.commit 的黑箱測試。
+/// preview 的計數一律和獨立的參數化 SQL 重算結果比對。prescreen 條件的計數與
+/// prescreen.run 相同，證明兩者確實共用同一套述詞。
 /// </summary>
 public sealed class FilterHandlersTests(DemoProjectFixture fixture) : IClassFixture<DemoProjectFixture>
 {
@@ -36,7 +36,7 @@ public sealed class FilterHandlersTests(DemoProjectFixture fixture) : IClassFixt
 
     /* ---- 驗證與安全 ------------------------------------------------------ */
 
-    // 情境名稱留白也能儲存，系統依條件補上名稱；這裡斷言存下自動名稱、保留填寫的動機。
+    // 情境名稱留白也能儲存，系統會依條件補上名稱。這裡斷言存下的是自動名稱，填寫的動機也照樣保留。
     // 用獨立案件，存檔不影響共用案件的其他測試。
     [Fact]
     public async Task FilterPreview_MissingName_PreviewsAndSavesGeneratedName()
@@ -76,7 +76,7 @@ public sealed class FilterHandlersTests(DemoProjectFixture fixture) : IClassFixt
     [Fact]
     public async Task FilterPreview_UnknownField_ThrowsInvalidScenario()
     {
-        // 注入形欄位字串必須被白名單擋下。
+        // 看起來像 SQL 注入的欄位字串必須被白名單擋下。
         var payload = PreviewPayload(ValidScenario(
             new { join = "AND", type = "fieldValue", field = "voucher_number; DROP TABLE gl", @operator = "contains", values = new[] { "x" } }));
 
@@ -248,13 +248,13 @@ public sealed class FilterHandlersTests(DemoProjectFixture fixture) : IClassFixt
     [Fact]
     public async Task FilterPreview_AccountPairWithoutAccountMapping_ThrowsInvalidScenario()
     {
-        // 閘控:科目配對未匯入時 accountPair 述詞必須被擋下(invalid_scenario)。
-        // 自建 host 並關閉科目配對匯入，製造前置不足的情形(共用 fixture 預設已匯入)。
+        // 前置檢查：科目配對未匯入時，accountPair 述詞必須被擋下並回報 invalid_scenario。
+        // 自建 host 並關閉科目配對匯入，以製造前置條件不足的情形（共用 fixture 預設已匯入）。
         using var host = new HandlerTestHost();
         await DemoProjectPipeline.SetupAsync(host, importAccountMapping: false);
 
         var payload = PreviewPayload(ValidScenario(
-            // 只認分類身分陣列；用陣列才能讓「科目配對未匯入」成為唯一的失敗原因。
+            // 條件只認分類身分陣列，用陣列帶分類，才能讓「科目配對未匯入」成為唯一的失敗原因。
             new { join = "AND", type = "accountPair", debitCategoryIds = new[] { AccountCategoryBuiltIns.CashId }, creditCategoryIds = new[] { AccountCategoryBuiltIns.RevenueId } }));
 
         var ex = await Assert.ThrowsAsync<JetActionException>(
@@ -266,9 +266,9 @@ public sealed class FilterHandlersTests(DemoProjectFixture fixture) : IClassFixt
     [Fact]
     public async Task FilterPreview_NonAuthorizedPreparerWithoutAuthorizedList_ThrowsInvalidScenario()
     {
-        // 非授權編製人員的 filter 端閘控（鏡射 unexpectedAccountPair）：授權編製人員清單未匯入時，
-        // 空名單會讓 NOT IN 述詞反轉成全命中，validator 必須先擋下（invalid_scenario）。
-        // 自建 host 並關閉授權清單匯入，製造清單未匯入的情形(共用 fixture 預設已匯入)。
+        // 非授權編製人員的前置檢查（比照 unexpectedAccountPair）：授權編製人員清單未匯入時，
+        // 空名單會讓 NOT IN 述詞反轉成全命中，驗證器必須先擋下並回報 invalid_scenario。
+        // 自建 host 並關閉授權編製人員清單匯入，以製造清單未匯入的情形（共用 fixture 預設已匯入）。
         using var host = new HandlerTestHost();
         await DemoProjectPipeline.SetupAsync(host, importAuthorizedPreparer: false);
 
@@ -284,8 +284,8 @@ public sealed class FilterHandlersTests(DemoProjectFixture fixture) : IClassFixt
     [Fact]
     public async Task FilterCommit_NonAuthorizedPreparerWithoutAuthorizedList_ThrowsInvalidScenario()
     {
-        // commit 端同樣閘控（和 preview 一樣由 FilterScenarioValidator.Validate 擋下）。
-        // 自建 host 並關閉授權清單匯入，製造清單未匯入的情形(共用 fixture 預設已匯入)。
+        // commit 端套用相同的前置檢查（和 preview 一樣由 FilterScenarioValidator.Validate 擋下）。
+        // 自建 host 並關閉授權編製人員清單匯入，以製造清單未匯入的情形（共用 fixture 預設已匯入）。
         using var host = new HandlerTestHost();
         await DemoProjectPipeline.SetupAsync(host, importAuthorizedPreparer: false);
 
@@ -303,11 +303,11 @@ public sealed class FilterHandlersTests(DemoProjectFixture fixture) : IClassFixt
     [Fact]
     public async Task FilterPreview_NonAuthorizedPreparerWithAuthorizedList_MatchesRecount()
     {
-        // 名單匯入後放行：filter 命中數須等於同述詞的獨立 recount（正常路徑仍對）。
+        // 匯入授權編製人員清單後允許執行，filter 的命中數要等於同一述詞的獨立重算，確認正常情形的結果也正確。
         using var host = new HandlerTestHost();
         var context = await DemoProjectPipeline.SetupAsync(host);
 
-        // demo 編製者五人；只授權三人 → 另兩人為非授權命中。
+        // 示範資料的編製者共有五人，這裡只授權三人，其餘兩人即為非授權命中。
         var listPath = TestWorkbookBuilder.WriteWorkbook(ws =>
         {
             ws.Cell(1, 1).Value = "AUTHORIZED_PREPARER";
@@ -325,7 +325,7 @@ public sealed class FilterHandlersTests(DemoProjectFixture fixture) : IClassFixt
             var preview = await host.DispatchAsync("filter.preview", PreviewPayload(ValidScenario(
                 new { join = "AND", type = "prescreen", prescreenKey = "nonAuthorizedPreparer" })));
 
-            // EXISTS 自保前綴使名單非空時不改變命中集合 → 等於原始 NOT IN recount。
+            // EXISTS 保護前綴在名單非空時不會改變命中集合，結果應等於原始 NOT IN 的獨立重算。
             var recount = await DemoProjectPipeline.QueryScalarAsync(host, context.ProjectId,
                 "SELECT COUNT(*) FROM gl g WHERE g.gl_date BETWEEN '2025-01-01' AND '2025-12-31' "
                 + "AND g.created_by IS NOT NULL "
@@ -353,7 +353,7 @@ public sealed class FilterHandlersTests(DemoProjectFixture fixture) : IClassFixt
         Assert.Equal("invalid_scenario", ex.Code);
     }
 
-    /* ---- 條件型別語意（== 獨立 recount） ---------------------------------- */
+    /* ---- 條件型別的語意：命中數等於獨立重算 ---------------------------------- */
 
     [Fact]
     public async Task FilterPreview_OmittedScope_DefaultsToAuditPeriodAndMatchesPrescreenPopulation()
@@ -493,7 +493,7 @@ public sealed class FilterHandlersTests(DemoProjectFixture fixture) : IClassFixt
         var preview = await fixture.Host.DispatchAsync("filter.preview", PreviewPayload(ValidScenario(
             new { join = "AND", type = "fieldValue", field = "amount", @operator = "greaterThanOrEqual", value = "500000", amountBasis = "absolute" })));
 
-        // ABS：貸方（負值）列同樣納入。500000 × 10000 = 5e9。
+        // 比較的是絕對值，所以貸方（負值）的列也納入。500000 × 10000 = 5e9。
         var recount = await DemoProjectPipeline.QueryScalarAsync(
             fixture.Host, fixture.ProjectId,
             "SELECT COUNT(*) FROM gl WHERE gl_date BETWEEN '2025-01-01' AND '2025-12-31' "
@@ -553,7 +553,7 @@ public sealed class FilterHandlersTests(DemoProjectFixture fixture) : IClassFixt
             new { join = "AND", type = "prescreen", prescreenKey = "suspiciousKeywords" },
             new { join = "OR", type = "prescreen", prescreenKey = "holidayPosting" })));
 
-        // 獨立 recount：demo fixture 的摘要關鍵字命中 ⟺ 摘要為 5 個關鍵字種子之一。
+        // 獨立重算：在示範資料裡，摘要關鍵字命中的列，就是摘要屬於 5 個關鍵字種子之一的列。
         var recount = await DemoProjectPipeline.QueryScalarAsync(
             fixture.Host, fixture.ProjectId,
             """
@@ -568,7 +568,7 @@ public sealed class FilterHandlersTests(DemoProjectFixture fixture) : IClassFixt
         Assert.Equal(recount, preview.GetProperty("scenario").GetProperty("count").GetInt64());
     }
 
-    /* ---- join 結合方式：正規化與 fail-loud ---- */
+    /* ---- join 結合方式：大小寫正規化，以及無效的值直接回報錯誤 ---- */
 
     private const string SuspiciousOrHolidayRecountSql =
         """
@@ -590,8 +590,8 @@ public sealed class FilterHandlersTests(DemoProjectFixture fixture) : IClassFixt
               WHERE d.day_type = 'holiday' AND d.date = g.gl_date);
         """;
 
-    // 等價分割：join 的合法值不分大小寫（"or"/"Or"/"oR" 都屬 OR 等價類）。
-    // oracle：獨立參數化 SQL recount（OR 語意）——證明 normalize 後語意正確，不只是不報錯。
+    // 等價分割：join 的合法值不分大小寫（"or"、"Or"、"oR" 都屬於 OR）。
+    // 預期結果以獨立參數化 SQL 重算（OR 語意）核對，確認正規化後的語意正確，而不只是沒有發生錯誤。
     [Theory]
     [InlineData("or")]
     [InlineData("Or")]
@@ -608,9 +608,9 @@ public sealed class FilterHandlersTests(DemoProjectFixture fixture) : IClassFixt
         Assert.Equal(recount, preview.GetProperty("scenario").GetProperty("count").GetInt64());
     }
 
-    // 等價分割：AND 等價類的大小寫變體。oracle：獨立 recount（AND 語意）。
-    // 前提防呆：本 fixture 的 AND/OR 兩種結合命中數必須不同，否則本測試與
-    // OR 變體測試都失去鑑別力（等於什麼都沒驗）。
+    // 等價分割：AND 這一類的大小寫變體，預期值用 AND 語意的獨立重算。
+    // 先確認這個 fixture 用 AND 與用 OR 結合的命中數不同，否則這個測試和
+    // OR 變體的測試都分辨不出差別，等於什麼都沒驗。
     [Theory]
     [InlineData("and")]
     [InlineData("And")]
@@ -629,8 +629,8 @@ public sealed class FilterHandlersTests(DemoProjectFixture fixture) : IClassFixt
         Assert.Equal(andRecount, preview.GetProperty("scenario").GetProperty("count").GetInt64());
     }
 
-    // fail-loud（rule 層）：join 有值但不是 AND/OR → invalid_scenario，訊息指明收到的值。
-    // 刻意放在第一條規則（左折疊時會被忽略的位置）——契約明訂被忽略的位置同樣要驗。
+    // 條件層級的檢查：join 有值但不是 AND 或 OR 時，直接回報 invalid_scenario。
+    // 這裡刻意放在第一條規則，也就是左折疊時會被忽略的位置，因為契約規定這個位置同樣要檢查。
     [Theory]
     [InlineData("XOR")]
     [InlineData("ANDD")]
@@ -644,14 +644,14 @@ public sealed class FilterHandlersTests(DemoProjectFixture fixture) : IClassFixt
             () => fixture.Host.DispatchAsync("filter.preview", payload));
 
         Assert.Equal("invalid_scenario", ex.Code);
-        // 損毀的情境在畫面只寫通用句；這類錯誤只會出自程式送錯資料或存檔損毀，使用者在畫面上無從修正，所以原句與英文代碼改記支援日誌；
-        // 改鎖通用句與程式寫死的原因代號，檢查仍逐項區分。
+        // 損毀的情境在畫面上只顯示通用句。這類錯誤只會來自程式送錯資料或存檔損毀，使用者無法在畫面上修正，
+        // 所以原本的句子與英文代碼改記在支援日誌。這裡檢查通用句與程式寫死的原因代號，各項錯誤仍然分得出來。
         Assert.Equal("第 1 組第 1 條：此條件內容有誤，無法儲存。請刪除此條件後重新設定。", ex.Message);
         Assert.Contains(new FilterScenarioCorruptReason(1, 1, "condition_join_invalid"), FilterScenarioCorruption.ReasonsOf(ex));
         Assert.DoesNotContain(badJoin, ex.Message, StringComparison.Ordinal);
     }
 
-    // fail-loud（group 層）：第一個群組的 join 在左折疊時被忽略，但未知值仍須擋下。
+    // 條件組層級的檢查：第一個條件組的 join 在左折疊時會被忽略，但未知的值仍要擋下。
     [Theory]
     [InlineData("XOR")]
     [InlineData("聯集")]
@@ -671,15 +671,15 @@ public sealed class FilterHandlersTests(DemoProjectFixture fixture) : IClassFixt
             () => fixture.Host.DispatchAsync("filter.preview", payload));
 
         Assert.Equal("invalid_scenario", ex.Code);
-        // 損毀的情境在畫面只寫通用句；這類錯誤只會出自程式送錯資料或存檔損毀，使用者在畫面上無從修正，所以原句與英文代碼改記支援日誌；
-        // 改鎖通用句與程式寫死的原因代號，檢查仍逐項區分。
+        // 損毀的情境在畫面上只顯示通用句。這類錯誤只會來自程式送錯資料或存檔損毀，使用者無法在畫面上修正，
+        // 所以原本的句子與英文代碼改記在支援日誌。這裡檢查通用句與程式寫死的原因代號，各項錯誤仍然分得出來。
         Assert.Equal("第 1 組：此條件內容有誤，無法儲存。請刪除此條件後重新設定。", ex.Message);
         Assert.Contains(new FilterScenarioCorruptReason(1, null, "group_join_invalid"), FilterScenarioCorruption.ReasonsOf(ex));
         Assert.DoesNotContain(badJoin, ex.Message, StringComparison.Ordinal);
     }
 
-    // 向後相容：join 缺欄 / null / 空白 → 維持預設 AND，不報錯。
-    // 語意證明：第二條規則的 join 缺席時，命中數等於 AND 語意的獨立 recount。
+    // 向後相容：join 缺欄、為 null 或空白時，維持預設 AND 且不回報錯誤。
+    // 語意驗證：第二條規則的 join 屬於上面這三種情形時，命中數應等於 AND 語意的獨立重算結果。
     [Theory]
     [InlineData("")]
     [InlineData("\"join\": null, ")]
@@ -700,7 +700,7 @@ public sealed class FilterHandlersTests(DemoProjectFixture fixture) : IClassFixt
         Assert.Equal(recount, preview.GetProperty("scenario").GetProperty("count").GetInt64());
     }
 
-    /* ---- demo 情境與預覽上限 ---------------------------------------------- */
+    /* ---- 示範情境與預覽上限 ---------------------------------------------- */
 
     [Fact]
     public async Task FilterPreview_DemoScenario_CountsMatchSetBasedRecount()
@@ -791,8 +791,8 @@ public sealed class FilterHandlersTests(DemoProjectFixture fixture) : IClassFixt
             loaded.GetProperty("filterResultRef").GetProperty("populationScope").GetString());
     }
 
-    // 後端儲存時只保留該條件類型用得到的欄位，所以條件層的未知屬性 unknownRule 不會存下；
-    // 情境層與條件組層的未知屬性和數字原文照樣保留。
+    // 後端儲存時只保留這個條件類型用得到的欄位，所以條件層的未知屬性 unknownRule 不會存下。
+    // 情境層與條件組層的未知屬性和數字原文則照樣保留。
     [Fact]
     public async Task FilterCommit_KeepsScenarioAndGroupPropertiesAndNumberLexemes_AndRulesKeepOnlyUsedFields()
     {
@@ -911,9 +911,9 @@ public sealed class FilterHandlersTests(DemoProjectFixture fixture) : IClassFixt
     [Fact]
     public async Task ProjectLoad_OutdatedFilterLogicVersion_RecalculatesWithCurrentRules()
     {
-        // 開案時不要求逐案重新保存：舊版本但仍符合目前規則的情境，
+        // 開案時不要求使用者逐一重新保存情境。舊版本但仍符合目前規則的情境，
         // 由 project.load 改成目前版本並清掉舊命中，第一次查詢時才用新規則重算。
-        // 這裡斷言已改版且查得到命中。
+        // 這裡斷言已經改版，而且查得到命中。
         using var host = new HandlerTestHost();
         var context = await DemoProjectPipeline.SetupAsync(host);
         await host.DispatchAsync("filter.commit", JsonSerializer.Serialize(new
@@ -987,7 +987,7 @@ public sealed class FilterHandlersTests(DemoProjectFixture fixture) : IClassFixt
         var replayed = loaded.GetProperty("filterScenarios")[0];
         Assert.Equal("auditPeriod", replayed.GetProperty("populationScope").GetString());
         Assert.Equal(JsonValueKind.Null, loaded.GetProperty("filterResultRef").ValueKind);
-        // 母體不是查核期間的情境不自動改版，回應列出這個情境請使用者修改。
+        // 篩選範圍不是查核期間的情境不會自動改版，回應會列出這個情境請使用者修改。
         var check = loaded.GetProperty("filterScenarioCheck");
         Assert.Equal("needsEdit", check.GetProperty("status").GetString());
         Assert.Equal(1, Assert.Single(check.GetProperty("problems").EnumerateArray()).GetProperty("position").GetInt32());
@@ -1023,7 +1023,7 @@ public sealed class FilterHandlersTests(DemoProjectFixture fixture) : IClassFixt
     [Fact]
     public async Task FilterCommit_NonEmptyBatch_ReturnsPersistedUtcRevision()
     {
-        // 等價分割（非空批次）＋持久化 oracle：revision 必須逐字等於同批每列的 saved_utc。
+        // 等價分割（非空批次），並核對寫入資料庫的值：generatedUtc 必須等於同一批每一列寫入的 saved_utc，revision 也由這個時間組成。
         using var host = new HandlerTestHost();
         var context = await DemoProjectPipeline.SetupAsync(host);
         var scenarios = new[]
@@ -1150,7 +1150,7 @@ public sealed class FilterHandlersTests(DemoProjectFixture fixture) : IClassFixt
         var loaded = await host.DispatchAsync(
             "project.load", JsonSerializer.Serialize(new { projectId = context.ProjectId }));
 
-        // 6 步模型：index 5 = 匯出底稿。
+        // 畫面共有六步，currentStep 從 0 起算，5 是匯出底稿。
         Assert.Equal(5, loaded.GetProperty("project").GetProperty("currentStep").GetInt32());
     }
 
@@ -1208,8 +1208,8 @@ public sealed class FilterHandlersTests(DemoProjectFixture fixture) : IClassFixt
     [Fact]
     public async Task FilterPreview_DescriptionFieldValueContains_MatchesRecount()
     {
-        // demo R2 種子的借方行摘要含「調整」(KeywordDescription = 調整分錄);以此關鍵字
-        // 保證母體非空,filter 命中數須等於同述詞的獨立 description recount。
+        // 示範資料 R2 種子的借方列摘要含「調整」（KeywordDescription 是調整分錄），用這個關鍵字
+        // 一定有命中。filter 的命中數要等於同一條件的獨立摘要重算結果。
         var preview = await fixture.Host.DispatchAsync("filter.preview", PreviewPayload(ValidScenario(
             new { join = "AND", type = "fieldValue", field = "description", @operator = "contains", values = new[] { "調整" } })));
 
@@ -1228,7 +1228,7 @@ public sealed class FilterHandlersTests(DemoProjectFixture fixture) : IClassFixt
     [Fact]
     public async Task FilterPreview_EndsWithZeroDigits_FixedDigitsMatchesRecount()
     {
-        // 固定 4 位；先取主單位整數，再對 10^4 取模。
+        // 固定 4 位尾數：先取主單位整數，再對 10^4 取餘數。
         var preview = await fixture.Host.DispatchAsync("filter.preview", PreviewPayload(ValidScenario(
             ZeroRule(4))));
 
@@ -1273,8 +1273,8 @@ public sealed class FilterHandlersTests(DemoProjectFixture fixture) : IClassFixt
     [Fact]
     public async Task FilterPreview_TrailingZerosAndAmountThreshold_ComposesAuthorizationGate()
     {
-        // 金額尾數至少六個 0、而且金額達授權門檻的組合(ZeroRule 加 numRange)；
-        // 預覽筆數要等於獨立 recount，才抓得到 AND 或述詞接錯。
+        // 組合「金額尾數至少六個 0」與「金額達授權門檻」兩個條件（ZeroRule 搭配 numRange）。
+        // 預覽筆數要等於獨立重算結果，才抓得到 AND 或述詞組合錯誤的問題。
         var preview = await fixture.Host.DispatchAsync("filter.preview", JsonSerializer.Serialize(new
         {
             populationScope = GlPopulationScopeValues.AuditPeriod,
@@ -1297,7 +1297,7 @@ public sealed class FilterHandlersTests(DemoProjectFixture fixture) : IClassFixt
             }
         }));
 
-        // ZeroRule(6)：主單位整數不為 0 且 % 10^6 為 0；金額條件取 ABS ≥ 5,000,000×10000。
+        // ZeroRule(6) 是主單位整數不為 0，而且除以 10^6 的餘數為 0。金額條件是 ABS(amount_scaled) ≥ 5,000,000 × 10000。
         var recount = await DemoProjectPipeline.QueryScalarAsync(
             fixture.Host, fixture.ProjectId,
             "SELECT COUNT(*) FROM gl "
@@ -1335,7 +1335,7 @@ public sealed class FilterHandlersTests(DemoProjectFixture fixture) : IClassFixt
             // 只認分類身分陣列，單選分類寫成同一分類的陣列。
             new { join = "AND", type = "accountPair", pairMode = "creditAnchor", creditCategoryIds = new[] { AccountCategoryBuiltIns.RevenueId } })));
 
-        // 貸方錨定：輸出貸方錨定列＋同傳票借方列（>= 0）。
+        // 貸方錨定：輸出貸方錨定列與同一張傳票的借方列（金額大於等於 0）。
         var recount = await DemoProjectPipeline.QueryScalarAsync(
             host, context.ProjectId,
             """
@@ -1356,14 +1356,14 @@ public sealed class FilterHandlersTests(DemoProjectFixture fixture) : IClassFixt
         Assert.Equal(recount, preview.GetProperty("scenario").GetProperty("count").GetInt64());
     }
 
-    /* ---- 考量特殊科目類別配對（specialAccountCategoryPair）的 wire 端到端 --- */
+    /* ---- 考量特殊科目類別配對（specialAccountCategoryPair）：從送出的資料到命中結果的端到端測試 --- */
 
     [Fact]
     public async Task FilterPreview_SpecialAccountCategoryPairDrAndCr_WithMapping_MatchesRecount()
     {
-        // 科目配對已匯入（共用 fixture）→ 放行。A = Receivables 借、B = Revenue 貸：demo 的
-        // 賒銷種子傳票即「應收借（1131）＋ 收入貸（4101）」同傳票（DemoDataFactory.CreditSaleVouchers），保證母體非空。
-        // drAndCr 命中數須等於同述詞的獨立 recount（標記 Receivables 借「或」Revenue 貸的列）。
+        // 共用 fixture 已匯入科目配對，所以允許執行。A 是 Receivables 借方，B 是 Revenue 貸方。示範資料的
+        // 賒銷種子傳票（DemoDataFactory.CreditSaleVouchers）在同一張傳票借記應收 1131、貸記收入 4101，一定有命中。
+        // drAndCr 的命中數要等於同一條件的獨立重算，也就是標記 Receivables 借方或 Revenue 貸方的列。
         var preview = await fixture.Host.DispatchAsync("filter.preview", PreviewPayload(ValidScenario(
             // 只認分類身分陣列，單選分類寫成同一分類的陣列。
             new { join = "AND", type = "specialAccountCategoryPair", pairMode = "drAndCr", debitCategoryIds = new[] { AccountCategoryBuiltIns.ReceivablesId }, creditCategoryIds = new[] { AccountCategoryBuiltIns.RevenueId } })));
@@ -1398,13 +1398,13 @@ public sealed class FilterHandlersTests(DemoProjectFixture fixture) : IClassFixt
     [Fact]
     public async Task FilterPreview_SpecialAccountCategoryPairWithoutAccountMapping_ThrowsInvalidScenario()
     {
-        // 閘控：科目配對未匯入時三模式皆須被擋下（invalid_scenario）。自建 host 關閉科目配對匯入。
+        // 前置檢查：科目配對未匯入時，三種模式都必須被擋下並回報 invalid_scenario，這裡用 drAndCr 測。自建 host 並關閉科目配對匯入。
         using var host = new HandlerTestHost();
         await DemoProjectPipeline.SetupAsync(host, importAccountMapping: false);
 
         var ex = await Assert.ThrowsAsync<JetActionException>(() => host.DispatchAsync(
             "filter.preview", PreviewPayload(ValidScenario(
-                // 只認分類身分陣列；用陣列才能讓「科目配對未匯入」成為唯一的失敗原因。
+                // 條件只認分類身分陣列，用陣列帶分類，才能讓「科目配對未匯入」成為唯一的失敗原因。
                 new { join = "AND", type = "specialAccountCategoryPair", pairMode = "drAndCr", debitCategoryIds = new[] { AccountCategoryBuiltIns.CashId }, creditCategoryIds = new[] { AccountCategoryBuiltIns.RevenueId } }))));
 
         Assert.Equal("invalid_scenario", ex.Code);
@@ -1413,10 +1413,10 @@ public sealed class FilterHandlersTests(DemoProjectFixture fixture) : IClassFixt
     [Fact]
     public async Task FilterPreview_SpecialAccountCategoryPairNonWhitelistCategory_ThrowsInvalidScenario()
     {
-        // 分類不在白名單（共用 fixture 已匯入科目配對 → 僅分類越界觸發）。
+        // 分類不在白名單。共用 fixture 已匯入科目配對，所以錯誤只會來自分類不存在。
         var ex = await Assert.ThrowsAsync<JetActionException>(() => fixture.Host.DispatchAsync(
             "filter.preview", PreviewPayload(ValidScenario(
-                // 只認分類身分陣列；用陣列才能讓「分類不存在」成為唯一的失敗原因。
+                // 條件只認分類身分陣列，用陣列帶分類，才能讓「分類不存在」成為唯一的失敗原因。
                 new { join = "AND", type = "specialAccountCategoryPair", pairMode = "drAndCr", debitCategoryIds = new[] { "NotACategory" }, creditCategoryIds = new[] { AccountCategoryBuiltIns.RevenueId } }))));
 
         Assert.Equal("invalid_scenario", ex.Code);
@@ -1425,10 +1425,10 @@ public sealed class FilterHandlersTests(DemoProjectFixture fixture) : IClassFixt
     [Fact]
     public async Task FilterPreview_SpecialAccountCategoryPairIllegalPairMode_ThrowsInvalidScenario()
     {
-        // 非法 pairMode（沿用 accountPair 的模式名 exact 也屬非法——兩條件模式集合刻意分離）。
+        // pairMode 不合法。accountPair 的模式名 exact 在這裡也不合法，因為兩種條件的模式刻意分開定義。
         var ex = await Assert.ThrowsAsync<JetActionException>(() => fixture.Host.DispatchAsync(
             "filter.preview", PreviewPayload(ValidScenario(
-                // 只認分類身分陣列；用陣列才能讓「模式不合法」成為唯一的失敗原因。
+                // 條件只認分類身分陣列，用陣列帶分類，才能讓「模式不合法」成為唯一的失敗原因。
                 new { join = "AND", type = "specialAccountCategoryPair", pairMode = "exact", debitCategoryIds = new[] { AccountCategoryBuiltIns.CashId }, creditCategoryIds = new[] { AccountCategoryBuiltIns.RevenueId } }))));
 
         Assert.Equal("invalid_scenario", ex.Code);
@@ -1437,7 +1437,7 @@ public sealed class FilterHandlersTests(DemoProjectFixture fixture) : IClassFixt
     [Fact]
     public async Task FilterPreview_MissingScenario_ThrowsInvalidPayload()
     {
-        // 等價分割:payload 為物件但缺少必填 scenario 欄位。
+        // 等價分割：payload 為物件但缺少必填的 scenario 欄位。
         var ex = await Assert.ThrowsAsync<JetActionException>(
             () => fixture.Host.DispatchAsync("filter.preview", "{}"));
 
@@ -1447,7 +1447,7 @@ public sealed class FilterHandlersTests(DemoProjectFixture fixture) : IClassFixt
     [Fact]
     public async Task FilterPreview_NonObjectPayload_ThrowsInvalidPayload()
     {
-        // 等價分割:payload 不是物件時同樣缺少可讀取的 scenario 欄位。
+        // 等價分割：payload 不是物件時同樣缺少可讀取的 scenario 欄位。
         var ex = await Assert.ThrowsAsync<JetActionException>(
             () => fixture.Host.DispatchAsync("filter.preview", "[]"));
 
@@ -1457,7 +1457,7 @@ public sealed class FilterHandlersTests(DemoProjectFixture fixture) : IClassFixt
     [Fact]
     public async Task FilterCommit_MissingScenarios_ThrowsInvalidPayload()
     {
-        // 等價分割:payload 為物件但缺少必填 scenarios 陣列欄位。
+        // 等價分割：payload 為物件但缺少必填的 scenarios 陣列欄位。
         var ex = await Assert.ThrowsAsync<JetActionException>(
             () => fixture.Host.DispatchAsync("filter.commit", "{}"));
 
@@ -1467,20 +1467,20 @@ public sealed class FilterHandlersTests(DemoProjectFixture fixture) : IClassFixt
     [Fact]
     public async Task FilterCommit_ScenariosNotArray_ThrowsInvalidPayload()
     {
-        // 等價分割:scenarios 存在但不是陣列時必須拒絕。
+        // 等價分割：scenarios 存在但不是陣列時必須拒絕。
         var ex = await Assert.ThrowsAsync<JetActionException>(
             () => fixture.Host.DispatchAsync("filter.commit", "{\"scenarios\":{}}"));
 
         Assert.Equal("invalid_payload", ex.Code);
     }
 
-    /* ---- 常用篩選條件專用的型別與特定金額尾數的 wire 端到端 ---------------- */
+    /* ---- 常用篩選條件專用的型別與特定金額尾數：從送出的資料到命中結果的端到端測試 ---------------- */
 
     [Fact]
     public async Task FilterPreview_EndsWithDigits_MatchesControlledHits()
     {
-        // 特定金額尾數端到端：fieldValue 的 endsWithDigits 用 value 帶尾數樣態，再執行述詞；尾數不需科目配對。
-        // MoneyScale 預設 10000：1,999,999.00 主單位整數 1,999,999 尾數 999999；500.00 不符。
+        // 特定金額尾數的端到端測試：fieldValue 的 endsWithDigits 用 value 帶尾數樣態，再執行述詞，尾數條件不需要科目配對。
+        // MoneyScale 預設 10000，1,999,999.00 的主單位整數是 1,999,999，尾數是 999999，而 500.00 不符合。
         using var host = new HandlerTestHost();
         await InlineWorkbookProject.SetupAsync(host, builder => builder
             .WithColumns("傳票號碼", "傳票日期", "科目代號", "科目名稱", "摘要", "金額", "借方旗標")
@@ -1493,7 +1493,7 @@ public sealed class FilterHandlersTests(DemoProjectFixture fixture) : IClassFixt
             TailRule("999999"))));
 
         var scenario = preview.GetProperty("scenario");
-        Assert.Equal(2, scenario.GetProperty("count").GetInt64());        // JV-1 兩列（借/貸絕對值皆 1,999,999）
+        Assert.Equal(2, scenario.GetProperty("count").GetInt64());        // JV-1 兩列（借方與貸方的絕對值都是 1,999,999）
         Assert.Equal(1, scenario.GetProperty("voucherCount").GetInt64()); // 一張傳票
     }
 
@@ -1502,9 +1502,9 @@ public sealed class FilterHandlersTests(DemoProjectFixture fixture) : IClassFixt
     [InlineData("manualRevenueEntry", 0L, 0L)]
     public async Task FilterPreview_CommonParameterlessType_RunsEndToEnd(string type, long expectedCount, long expectedVouchers)
     {
-        // 核對正式 demo 的手算答案。
-        // 30 張 Others 借、Revenue 貸各命中一列；12 張應收借、Revenue 貸不命中。
-        // Revenue seed 全為自動，人工列只在不含 Revenue 的 baseline，所以人工收入固定為零。
+        // 核對正式示範資料的手算答案。
+        // 30 張 Others 借方、Revenue 貸方的傳票各命中一列，12 張應收借方、Revenue 貸方的傳票不命中。
+        // Revenue 種子全是自動分錄，人工分錄只出現在不含 Revenue 的一般傳票，所以人工收入固定為零。
         var preview = await fixture.Host.DispatchAsync("filter.preview", PreviewPayload(ValidScenario(
             new { join = "AND", type })));
 
@@ -1515,7 +1515,7 @@ public sealed class FilterHandlersTests(DemoProjectFixture fixture) : IClassFixt
     [Fact]
     public async Task FilterPreview_RevenueDebitNearQuarterEnd_WithoutAccountMapping_ThrowsInvalidScenario()
     {
-        // 季末前借記收入的閘控：科目配對未匯入時 validator 必須擋下（自建 host 關閉科目配對匯入）。
+        // 季末前借記收入的前置檢查：科目配對未匯入時，validator 必須擋下。這裡自建 host 並關閉科目配對匯入。
         using var host = new HandlerTestHost();
         await DemoProjectPipeline.SetupAsync(host, importAccountMapping: false);
 
@@ -1529,7 +1529,7 @@ public sealed class FilterHandlersTests(DemoProjectFixture fixture) : IClassFixt
     [Fact]
     public async Task FilterPreview_RevenueDebitNearQuarterEnd_WindowDaysOutOfRange_ThrowsInvalidScenario()
     {
-        // 科目配對已匯入（共用 fixture）→ 僅 windowDays=0 越界觸發 invalid_scenario。
+        // 科目配對已匯入（共用 fixture），因此只有 windowDays 為 0 超出範圍會觸發 invalid_scenario。
         var ex = await Assert.ThrowsAsync<JetActionException>(() => fixture.Host.DispatchAsync(
             "filter.preview", PreviewPayload(ValidScenario(
                 new { join = "AND", type = "revenueDebitNearQuarterEnd", windowDays = 0 }))));
@@ -1547,10 +1547,10 @@ public sealed class FilterHandlersTests(DemoProjectFixture fixture) : IClassFixt
         Assert.Equal("invalid_scenario", ex.Code);
     }
 
-    /* ---- 常用篩選條件來源的情境豁免名稱/動機必填（scenario.source）---- */
+    /* ---- 常用篩選條件來源的情境不必填名稱與動機（scenario.source）---- */
 
-    // 常用篩選條件來源、名稱與動機皆留空；測 metadata 時用不需 mapping 前置的特定金額尾數，
-    // 其他卡片的前置與命中另由 provider matrix 精確驗證。
+    // 來源是常用篩選條件，名稱與動機都留空。測 metadata 時用不需要配對前置條件的特定金額尾數。
+    // 需要 GL 欄位的四張卡，前置條件與命中另由 CommonFilterPrerequisiteProviderTests 與 CommonFilterPredicateProviderTests 核對。
     private static object CommonScenario(params object[] rules) => new
     {
         source = "common",
@@ -1586,18 +1586,18 @@ public sealed class FilterHandlersTests(DemoProjectFixture fixture) : IClassFixt
     [Fact]
     public async Task FilterPreview_CommonSourceWithEmptyNameAndRationale_IsAccepted()
     {
-        // source:"common" 豁免名稱/動機必填——即便兩者皆空也不應擲 invalid_scenario。
-        // 金額尾數條件不需額外的配對前置，能把本測試焦點收斂在 source metadata。
+        // source:"common" 的情境不必填名稱與動機，兩者都空白時也不應丟出 invalid_scenario。
+        // 金額尾數條件不需要額外的配對前置條件，這個測試就能只看 source metadata。
         var preview = await fixture.Host.DispatchAsync("filter.preview", PreviewPayload(CommonScenario(
             TailRule("000000"))));
 
-        // Demo 只有 15 張金額 2,000,000 的傳票符合六位零尾數，借貸兩列都命中；
-        // 其餘金額不足六位，固定為 30 列、15 張。
+        // 示範資料只有 15 張金額 2,000,000 的傳票符合六位零尾數，借貸兩列都命中。
+        // 其餘金額的零尾數不足六位，所以固定是 30 列、15 張。
         Assert.Equal(30, preview.GetProperty("scenario").GetProperty("count").GetInt64());
         Assert.Equal(15, preview.GetProperty("scenario").GetProperty("voucherCount").GetInt64());
     }
 
-    // 自訂條件的名稱與動機留白也能儲存，系統依條件補上；這裡斷言存下自動文字。
+    // 自訂條件的名稱與動機留白也能儲存，系統會依條件補上。這裡斷言存下的是自動產生的文字。
     [Fact]
     public async Task FilterPreview_NonCommonSourceWithEmptyNameAndRationale_PreviewsAndSavesGeneratedText()
     {
@@ -1621,8 +1621,8 @@ public sealed class FilterHandlersTests(DemoProjectFixture fixture) : IClassFixt
     [Fact]
     public async Task FilterCommit_CommonSourceWithEmptyNameAndRationale_PersistsNonEmptyAuditTrail()
     {
-        // 落地替補：常用篩選條件來源、名稱/動機留空 → commit 後 project.load 回傳的情境
-        // 名稱與動機皆為非空（filter_scenario.name/.rationale NOT NULL 的留痕不變量）。
+        // 寫入時自動補值：常用篩選條件來源的名稱與動機留空時，提交後由 project.load 讀回的情境
+        // 名稱與動機都不是空的，filter_scenario.name 與 rationale 不為 NULL 的規則因此維持成立。
         using var host = new HandlerTestHost();
         var context = await DemoProjectPipeline.SetupAsync(host);
 
@@ -1642,7 +1642,7 @@ public sealed class FilterHandlersTests(DemoProjectFixture fixture) : IClassFixt
             "常用篩選條件情境的留痕動機不得為空");
         Assert.Equal("common", scenarios[0].GetProperty("source").GetString());
 
-        // project.load summary 經 wire 重存後 source 仍須保留，不能退化成一般情境。
+        // 用 project.load 回傳的情境摘要再存一次後，source 仍要保留，不能變回一般情境。
         await host.DispatchAsync("filter.commit", JsonSerializer.Serialize(new
         {
             scenarios = new object[]
@@ -1702,8 +1702,8 @@ public sealed class FilterHandlersTests(DemoProjectFixture fixture) : IClassFixt
     }
 
     [Fact]
-    // 常用篩選條件的名稱與動機留白時，不補固定文字，
-    // 依條件產生和第五步畫面相同的文字。這兩個情境沒有卡片編輯來源，所以照自訂條件的寫法。
+    // 常用篩選條件的名稱與動機留白時，系統會依條件產生和第五步畫面相同的文字，不會一律補上同一段固定文字。
+    // 這兩個情境沒有卡片的編輯來源，所以照自訂條件的寫法產生。
     public async Task FilterCommit_TwoCommonScenariosWithEmptyMetadata_UsesConditionGeneratedNames()
     {
         using var host = new HandlerTestHost();

@@ -4,7 +4,7 @@ using Xunit;
 namespace JET.Tests.Architecture;
 
 /// <summary>
-/// validate.run amountDistribution 的 wire 與 presentation mirror 正本。
+/// validate.run 回應裡 amountDistribution 的 wire key 與前端顯示鏡像的正本。
 /// 順序是後端 canonical catalog 的輸出順序，前端不得新增、刪除或重排級距。
 /// </summary>
 internal static class AmountDistributionWireKeys
@@ -37,8 +37,8 @@ internal static class AmountDistributionWireKeys
 }
 
 /// <summary>
-/// 金額級距前端邊界守衛。Count 與 ECDF 都由 validate.run 提供；
-/// 前端只鏡射 exact keys、格式化並形成 ECharts option。這裡只核對 wire key 與級距表的鏡射；
+/// 檢查金額級距的前端顯示邊界。Count 與 ECDF 都由 validate.run 提供，
+/// 前端只鏡射 exact keys、格式化並組成 ECharts option。這裡只核對 wire key 與級距表的鏡射；
 /// 缺值與空白點怎麼畫、圖表設定與在總覽裡的位置，由前端的行為測試核對。
 /// </summary>
 public sealed class OverviewAmountDistributionFrontendTests

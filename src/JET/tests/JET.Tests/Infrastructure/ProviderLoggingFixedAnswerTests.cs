@@ -6,19 +6,19 @@ using Xunit;
 namespace JET.Tests.Infrastructure;
 
 /// <summary>
-/// 診斷事件的「類型與順序」要和固定的 eventName 序列（oracle）相同。
+/// 診斷事件的類型與順序必須和固定的預期 eventName 序列一致。
 /// </summary>
 public sealed class ProviderLoggingFixedAnswerTests
 {
-    // 正式 batch 入口在 columns/counts 後，commit 前再查一次來源中繼資料；不在 staging 列迴圈內記事件。
+    // 正式的 batch 入口寫完 columns 與 counts 之後、commit 之前，會再查一次來源中繼資料；staging 的逐列迴圈裡不記事件。
     private static readonly string[] ExpectedImportReplace =
     [
         "tx.begin", "sql.executed", "sql.executed", "sql.executed", "import.milestone",
         "sql.executed", "sql.executed", "sql.executed", "tx.commit", "import.milestone"
     ];
 
-    // GL 投影：begin → clear/select + lineItem 未對應時的逐傳票編號 UPDATE(3 條一次性 SQL) →
-    // commit → projection milestone（逐列 INSERT/bulk 不記）。DualSpec 未對應 lineItem 故含編號 UPDATE。
+    // GL 投影順序：先 tx.begin，再執行清除、讀取 staging 與 lineItem 未對應時的逐傳票編號 UPDATE（共 3 條一次性 SQL），
+    // 接著 tx.commit 與 projection.milestone（逐列 INSERT 與批次寫入不記事件）。DualSpec 未對應 lineItem，所以包含編號 UPDATE。
     private static readonly string[] ExpectedGlProjection =
     [
         "tx.begin", "sql.executed", "sql.executed", "sql.executed", "tx.commit", "projection.milestone"

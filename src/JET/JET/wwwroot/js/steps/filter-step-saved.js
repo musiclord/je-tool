@@ -1,6 +1,6 @@
 /*
-  第五步：進階條件篩選 —— 已存情境、高風險條件彙總與條件篩選報告。
-  已存清單的儲存、重新檢查與移除流程、展開後的命中預覽、高風險條件彙總與條件篩選報告的匯出。命中與排序都交給後端分頁。
+  第五步：進階條件篩選的已存情境、高風險條件彙總與條件篩選報告。
+  負責已存清單的儲存、重新檢查與移除流程，展開後的命中預覽，以及高風險條件彙總與條件篩選報告的匯出。命中與排序都交給後端分頁處理。
   第五步分成五個檔案，說明見 filter-step.js 開頭；各檔把自己的函式掛在 JetUi.FilterStep，其他檔案透過它呼叫。
 */
 (function (global) {
@@ -8,9 +8,9 @@
 
   var Store = global.JetStore;
   var Ui = global.JetUi;
-  // 第五步五個檔案共用的函式與檢視狀態；各檔在結尾把自己的函式掛上去。
+  // 第五步五個檔案共用的函式與檢視狀態，各檔在結尾把自己的函式掛上去。
   var FilterStep = Ui.FilterStep = Ui.FilterStep || {};
-  // 其他檔案定義的函式：呼叫時才去 FilterStep 取，所以和載入順序無關。
+  // 其他檔案定義的函式，呼叫時才到 FilterStep 取用，所以和載入順序無關。
   function forward(name) { return function () { return FilterStep[name].apply(null, arguments); }; }
   var showOnly = forward('showOnly');
   var selectedPopulationScope = forward('selectedPopulationScope');
@@ -26,11 +26,11 @@
   var readBackHtml = forward('readBackHtml');
   var render = forward('render');
   var restoreScenarioRemovalFocus = forward('restoreScenarioRemovalFocus');
-  // 其他檔案定義的常數：只讀，定義它的檔案先載入。
+  // 其他檔案定義的常數只讀不改。這裡在載入時就取值，所以定義它的檔案要先載入。
   var highRiskSummaryResponseGuard = FilterStep.highRiskSummaryResponseGuard;
   var COMMON_CARD_KEY = FilterStep.COMMON_CARD_KEY;
 
-  // JSON 物件屬性順序不是內容；清單或規則的陣列順序則仍有意義。
+  // 比較內容時不看 JSON 物件的屬性順序，所以先把屬性排序。清單或規則的陣列順序仍有意義，維持原樣。
   function scenarioContentKey(scenario) {
     return JSON.stringify(scenario, function (_, value) {
       if (!value || typeof value !== 'object' || Array.isArray(value)) { return value; }
@@ -49,7 +49,7 @@
       ? '已儲存「' + Ui.esc(draft.name) + '」。' : '條件或說明已變更，尚未儲存。';
   }
 
-  // 草稿內容的比較鍵：和儲存時送出的是同一個投影，只看條件、名稱與動機，不看畫面狀態。
+  // 草稿內容的比較鍵。它和儲存時送出的內容用同一個轉換（toWireDraft），只包含條件、名稱與動機，畫面狀態不算在內。
   function draftContentKey(draft) {
     return scenarioContentKey(toWireDraft(draft));
   }
@@ -67,8 +67,8 @@
     return state.filter.savedScenarios[draft.__editingIndex] || null;
   }
 
-  // 有沒有還沒存的修改：剛儲存過的情境和儲存的內容比，與「已儲存」提示同一個比較；
-  // 其他草稿和換成它之後第一次畫好時的內容比。
+  // 判斷有沒有還沒存的修改。剛儲存過的情境和儲存的內容比較，和「已儲存」提示用同一個比較方式。
+  // 其他草稿則和換成它之後第一次畫好時的內容比較。
   function hasUnsavedScenarioChanges() {
     var state = Store.getState(), draft = state.filter.draft;
     var edited = editedSavedScenario(state);
@@ -86,10 +86,11 @@
 
   FilterStep.saveDraftForReplacement = null; // bind 時接上目前畫面的儲存動作，回傳 Promise。
 
-  // 目前的情境有修改還沒儲存時，編輯或複製已存情境與套用範例都先詢問，
-  // 用第四步科目分類也在用的共用對話框（Ui.confirmUnsaved）；沒有修改時直接換。取消編輯是明確放棄修改，不經過這裡。
+  // 目前的情境有修改還沒儲存時，編輯或複製已存情境與套用範例前都會先詢問，
+  // 用的是第四步科目分類也在用的共用對話框（Ui.confirmUnsaved）。沒有修改時直接換掉。
+  // 取消編輯本身就是明確放棄修改，所以不經過這裡。
   // 不儲存時修改會被換掉，所以第二顆按鈕寫「不儲存，直接…」，和科目分類在退出時的寫法相同。
-  // 儲存情境不會清掉其他結果，預設焦點停在儲存，比照科目分類沒有東西會被清除時的做法。
+  // 儲存情境不會清掉其他結果，所以預設焦點停在儲存，比照科目分類沒有東西會被清除時的做法。
   function guardDraftReplacement(kind, name, proceed) {
     if (!hasUnsavedScenarioChanges()) { proceed(); return; }
     var edited = editedSavedScenario(Store.getState());
@@ -102,7 +103,7 @@
         : '目前的條件尚未儲存為情境。' + wording.effect + '這些條件。',
       continueLabel: '不儲存，直接' + wording.verb,
       saveLabel: '儲存並' + wording.verb,
-      // 儲存失敗或被擋下時留在原情境。原因寫在儲存按鈕上方；使用者在「已儲存情境」分頁時，同一句也寫在這個分頁最上面，
+      // 儲存失敗或被擋下時留在原情境。原因寫在儲存按鈕上方，使用者在「已儲存情境」分頁時，同一句也會寫在這個分頁最上面。
       // 對得到條件列的後端錯誤則改在步驟上方顯示。
       save: function () {
         return Promise.resolve(FilterStep.saveDraftForReplacement ? FilterStep.saveDraftForReplacement() : null)
@@ -112,13 +113,13 @@
     });
   }
 
-  // 保存只改變目前編輯器的狀態，不切換到其他工作。
-  // 保留預覽，並讓之後的保存寫回同一個位置，避免重複新增。
+  // 儲存只改變目前編輯器的狀態，畫面不會切換到其他工作。
+  // 預覽會保留，之後再儲存時寫回同一個位置，避免重複新增。
   function draftMetadataKey(draft) {
     return JSON.stringify([draft.name, draft.rationale, !!draft.__nameDirty, !!draft.__rationaleDirty]);
   }
 
-  // 錯誤細節帶 scenarioPosition 時，只有屬於這次儲存的那個情境才標在目前草稿上；沒帶位置的錯誤標在目前草稿上。
+  // 錯誤細節帶有 scenarioPosition 時，只有屬於這次儲存那個情境的錯誤才標在目前草稿上。沒有帶位置的錯誤一律標在目前草稿上。
   function belongsToTarget(detail, targetPosition) {
     return typeof targetPosition !== 'number' || typeof detail.scenarioPosition !== 'number' ||
       detail.scenarioPosition === targetPosition;
@@ -134,7 +135,7 @@
       : '儲存失敗：' + reason;
   }
 
-  // 「重新檢查並儲存情境」的結果。還有要修改的情境不算失敗。
+  // 產生「重新檢查並儲存情境」的結果句。還有情境需要修改時不算失敗。
   function scenarioRecheckSentence(data) {
     var check = data && data.filterScenarioCheck;
     var remaining = check && Array.isArray(check.problems) ? check.problems.length : 0;
@@ -155,7 +156,7 @@
       latest.filter.savedScenarios === snapshot.savedRef && sameGeneration(dataGeneration(latest), snapshot.generation);
   }
 
-  // 清單換版時，編輯中的情境必須跟著移位；只有移除該情境才清空草稿。
+  // 清單換版時，編輯中情境的位置要跟著調整。只有移除的正是編輯中的情境時，才清空草稿。
   function completeScenarioListChange(snapshot, data, removedIndex) {
     if (!acceptsFilterCommit(snapshot)) { return false; }
     var draft = Store.getState().filter.draft;
@@ -180,19 +181,19 @@
     var patch = null;
     if (sameDraft) {
       var saved = data.scenarios[index] || authored;
-      // 請求期間繼續編輯時保留新修改，並接上本次儲存的版本；原草稿未變才清空。
+      // 請求期間使用者繼續編輯時，保留新的修改並接上這次儲存的版本。原草稿沒有變動時才清空。
       patch = { __editingIndex: index, __editingSavedRef: data.scenarios, __templateName: false, __templateRationale: false };
       if (unchanged) {
         FilterStep.viewState.lastSavedName = saved.name;
         FilterStep.clearDraftDisclosures();
         FilterStep.selectedRule = null;
       }
-      // 比對基準的條件用送出時的內容：後端存檔時只保留每種條件用得到的欄位，回應裡的條件
-      // 比草稿精簡，直接拿來比會一直判成尚未儲存。名稱與動機仍用回應，有卡片的情境名稱留白時後端會補上預設名稱。
+      // 比對基準的條件用送出時的內容。後端存檔時只保留每種條件用得到的欄位，所以回應裡的條件
+      // 比草稿精簡，直接拿來比較會一直判定為尚未儲存。名稱與動機仍用回應的值，因為有卡片的情境名稱留白時，後端會補上預設名稱。
       FilterStep.viewState.savedDraftKey = scenarioContentKey(toWireScenario(
         Object.assign({}, authored, { name: saved.name, rationale: saved.rationale })));
     }
-    // 請求執行期間，使用者可能已開啟另一個已保存的情境。
+    // 請求執行期間，使用者可能已經開啟另一個已儲存的情境。
     if (!sameDraft && latest.filter.draft.__editingSavedRef === snapshot.savedRef) {
       patch = { __editingSavedRef: data.scenarios };
     }
@@ -212,11 +213,11 @@
     var items = saved.length === 0
       ? '<p class="empty-state" data-motion-key="saved-empty">尚未儲存情境。請到「篩選與檢視」設定條件並儲存。</p>'
       : saved.map(function (s, i) {
-          // 展開狀態取自 viewState：草稿編輯的 bump 重繪不得把已展開的詳情收回（內容由
-          // restoreViewState 以快取回填，不重抓）。
+          // 展開狀態取自 viewState，草稿編輯觸發的 bump 重繪不能把已展開的詳情收回。
+          // 內容由 restoreViewState 用快取回填，有快取時不重新讀取。
           var open = !!FilterStep.viewState.openScenarios[i];
           var confirmingRemoval = FilterStep.viewState.pendingRemovalIndex === i;
-          // 整列標題就是開關，再點一次收起；展開的內容放在下凹的底槽裡和下一個情境分開。
+          // 整列標題就是開關，再點一次就收起。展開的內容放在下凹的底槽裡，和下一個情境分開。
           // 同功能的元件只留一套，所以情境的整列標題和「傳票XXX的分錄」標題用同一種開關。
           return (
             '<article class="saved-scenario' + (open ? ' saved-scenario--open' : '') + '" data-motion-key="' + Ui.esc('saved-' + s.name) + '">' +
@@ -249,7 +250,7 @@
                   '</div>'
                 : '') +
               '<div class="saved-scenario__body" id="scenario-body-' + i + '" data-bind="scenario-body-' + i + '" data-collapsible' + (open ? '' : ' hidden') + '>' +
-                // 自動產生、只是把條件再念一次的動機不列，下面已經列出條件；列法見 Ui.scenarioRationaleText。
+                // 自動產生、只是把條件再唸一次的動機不列出，因為下面已經列出條件。判斷方式見 Ui.scenarioRationaleText。
                 (Ui.scenarioRationaleText(s) ? '<p class="saved-scenario__rationale">' + Ui.esc(Ui.scenarioRationaleText(s)) + '</p>' : '') +
                 '<div class="scenario-pills">' + scenarioPillsHtml(s.groups) + '</div>' +
                 '<div class="saved-scenario__preview" data-bind="scenario-preview-' + i + '" data-motion-key="' + Ui.esc('saved-preview-' + s.name) + '"></div>' +
@@ -262,9 +263,9 @@
       '<section class="rule-card" data-motion-list="saved">' +
         '<h3 class="rule-card__title" data-bind="saved-scenarios-title" tabindex="-1">已儲存篩選情境' +
           '<span class="check-item__count">' + saved.length + ' / 10</span></h3>' +
-        // 有情境無法套用目前規則時，原因、下一步與「重新檢查並儲存情境」只在上方「GL：查核期間內的分錄」說一次；
-        // 這裡和下面的彙總、報告只寫目前狀態，同一畫面不重複說明。
-        // 標題下不另寫已儲存版本的 GL 範圍；範圍只在上方說一次。
+        // 有情境無法套用目前規則時，原因、下一步與「重新檢查並儲存情境」只在上方「GL：查核期間內的分錄」那裡說明一次。
+        // 這裡和下面的彙總、報告只寫目前狀態，避免同一畫面重複說明。
+        // 已儲存版本的篩選範圍同樣只在上方說一次，標題下不另外寫。
         items +
       '</section>'
     );
@@ -308,10 +309,10 @@
   }
 
   /* ---- 高風險條件彙總：符合條件摘要與傳票符合的條件 ----
-     這裡不做業務判斷：只把 wire 回來的 matchedPositions 對映成 C 欄 ✓ 或空白並組成表格；
-     查詢、樞紐、計算與 SQL 都在後端三個 action（highRiskSummaryScenarios、VoucherPage、RowPage）。 */
+     這裡不做業務判斷，只把後端回傳的 matchedPositions 對應成 C 欄的 ✓ 或空白，再組成表格。
+     查詢、樞紐、計算與 SQL 都在後端的三個 action（highRiskSummaryScenarios、VoucherPage、RowPage）。 */
 
-  // 摺疊外殼；展開時惰性載入(bind() 的 toggle 處理)。無已存情境時不顯示展開鈕,直接友善空狀態。
+  // 產生彙總的摺疊外殼，展開時才由 bind() 的 toggle 延遲載入內容。還沒有已存情境時不顯示展開按鈕，直接呈現空狀態說明。
   function highRiskSummaryHtml(state) {
     var saved = state.filter.savedScenarios;
     if (saved.length === 0) {
@@ -332,7 +333,7 @@
       );
     }
 
-    // 展開狀態取自 viewState（跨 bump 重繪保留）；內容由 restoreViewState 以摘要快取回填。
+    // 展開狀態取自 viewState，bump 重繪後仍會保留。內容由 restoreViewState 用摘要快取回填。
     var open = FilterStep.viewState.highRiskSummaryOpen;
     return (
       '<section class="rule-card">' +
@@ -352,8 +353,8 @@
     );
   }
 
-  // 由情境摘要組「C 欄定義」：依 position 升冪,每欄 { position, label:'C{p}', name }。
-  // C 欄欄序與標頭一律以此為準：依 highRiskSummaryScenarios 回的 position 升冪。
+  // 由情境摘要組成「C 欄定義」，依 position 升冪排列，每欄包含 { position, label:'C{p}', name }。
+  // C 欄的欄序與標頭一律以這裡為準，也就是依 highRiskSummaryScenarios 回傳的 position 升冪排列。
   function buildTagColumns(scenarios) {
     return (scenarios || [])
       .slice()
@@ -363,8 +364,8 @@
       });
   }
 
-  // 情境摘要表(step3 交叉參考)：位置/條件名稱(=C 欄)/傳票命中數/分錄筆數。分錄筆數用後端的 summaryRowCount，
-  // 和條件篩選報告摘要同一個口徑（只用「未預期借貸組合」一個條件時是整張傳票的分錄數）。
+  // 情境摘要表（step3 交叉參考）列出每個 C 欄的表頭代號、情境名稱、傳票命中數與分錄筆數。分錄筆數用後端的 summaryRowCount，
+  // 計算方式和條件篩選報告的摘要相同。只用「未預期借貸組合」一個條件時，這個數字是整張傳票的分錄數。
   function scenarioSummaryTableHtml(columns) {
     var rows = columns.map(function (c) {
       var s = c.summary;
@@ -389,8 +390,8 @@
     );
   }
 
-  // 動態 C 欄的標頭只顯示 C{p}，完整情境名稱放在 title 與輔助技術可讀的隱藏文字；
-  // 名稱對照在「符合條件摘要」。十個條件的「傳票符合的條件」因此不必橫向捲動。
+  // 動態 C 欄的標頭只顯示 C{p}，完整情境名稱放在 title 與螢幕報讀軟體讀得到的隱藏文字裡，
+  // 名稱對照則在「符合條件摘要」。這樣即使有十個條件，「傳票符合的條件」也不必橫向捲動。
   function tagColumnHeadHtml(columns) {
     return columns.map(function (c) {
       return '<th class="preview-table__tag" title="' + Ui.esc(c.name) + '">' + Ui.esc(c.label) +
@@ -398,8 +399,8 @@
     }).join('');
   }
 
-  // 把 matchedPositions(陣列)對映成每個 C 欄的 ✓／空白 column 取值函式(供 appendRowsToTbody)。
-  // 純對映:matchedPositions 含該欄 position → '✓',否則空白。不做任何查詢/計算。
+  // 把 matchedPositions 陣列轉換成每個 C 欄的取值函式（供 appendRowsToTbody 使用）。
+  // 這裡只做對應，matchedPositions 包含該欄的 position 時顯示「✓」，否則留空，查詢與計算都在後端完成。
   function tagCellColumns(columns) {
     return columns.map(function (c) {
       return { cell: function (row) {
@@ -411,19 +412,19 @@
 
   // 已存情境展開後的傳票清單。s 帶著符合的傳票數、分錄筆數與 query.filterVoucherPage 的第一頁。
   // 後端一律回傳傳票清單。
-  // stillCurrent 是讀回這份結果時用的那一個回應檢查：案件、底層資料、已存清單與版本都沒變，也沒有重讀過，這份結果才還在用。
-  // 清單之後的換頁與展開分錄沿用它；從快取畫回來時不必再給。
+  // stillCurrent 是讀回這份結果時用的回應檢查。案件、底層資料、已存清單與版本都沒變，也沒有重新讀取過，這份結果才算還在使用。
+  // 清單之後的換頁與展開分錄都沿用它，從快取畫回來時不必再提供。
   function renderScenarioHitPreview(previewEl, s, stillCurrent) {
     previewEl.innerHTML = Ui.FilterVouchers.summary(s);
     previewEl.setAttribute('data-loaded', '1');
     Ui.FilterVouchers.mount(previewEl.querySelector('.filter-voucher-host'), s, stillCurrent);
   }
 
-  // 確保某個展開中的已存情境詳情有命中預覽：優先用 viewState 快取（bump 重繪後不重抓；已存定義只在
-  // commit 時變，跨草稿編輯保留快取是安全的），沒有快取才讀取並寫入快取。
-  // 有可用的已儲存版本時，直接讀儲存情境時存好的結果：傳票頁第一頁另帶符合的傳票數與分錄筆數，不另外即時預覽。
+  // 確保展開中的已存情境詳情有命中預覽。優先用 viewState 的快取，bump 重繪後不重新讀取。已存定義只在
+  // commit 時改變，所以草稿編輯期間保留快取是安全的。沒有快取時才讀取，並寫入快取。
+  // 有可用的已儲存版本時，直接讀儲存情境時存好的結果，傳票頁的第一頁會另外帶回符合的傳票數與分錄筆數，所以不必再即時預覽。
   // 還沒有可用的已儲存版本時（例如有情境還不能套用目前規則），用 filter.preview 依目前範圍即時計算。
-  // data-loaded 旗標防同一份 DOM 生命週期內重複載入（重複展開/收合不重抓）。
+  // data-loaded 旗標讓同一份 DOM 只載入一次，重複展開或收合時不重新讀取。
   function ensureScenarioPreview(container, index) {
     var previewEl = Ui.findLive(container, '[data-bind="scenario-preview-' + index + '"]');
     if (!previewEl || previewEl.getAttribute('data-loaded') === '1') { return; }
@@ -434,7 +435,7 @@
     var hasSavedVersion = !!committedScope;
 
     var scenarioPosition = index + 1;
-    // 沒有 committed revision 時，bounded preview 依目前 draft scope 即時計算，不跨 scope 快取。
+    // 沒有可用的已儲存版本（committed revision）時，有筆數上限的預覽依目前草稿的範圍即時計算，不使用快取，以免拿到其他範圍算出的結果。
     var cached = hasSavedVersion ? FilterStep.viewState.scenarioPreviews[index] : null;
     if (cached) {
       renderScenarioHitPreview(previewEl, cached);
@@ -458,7 +459,7 @@
 
     previewEl.textContent = '載入中…';
     Ui.runBackground('預覽已儲存情境', function () {
-      // savedScenarios 保存時即經 toWireScenario 剝乾淨；此處再過一次同一投影，保證送出形狀一致。
+      // savedScenarios 在儲存時已經用 toWireScenario 去掉多餘的欄位，這裡再轉換一次，確保送出的格式一致。
       var request = hasSavedVersion ? { scenarioPosition: scenarioPosition, scenarioRevision: resultRef.revision, populationScope: populationScope }
         : { scenario: toWireScenario(scenario), populationScope: populationScope };
       function firstPage() {
@@ -476,13 +477,13 @@
             });
           });
       return load.then(function (data) {
-        // 回應期間已存清單被替換（commit／移除／resume）：index 對位已變，結果作廢，
-        // 不寫入剛被 syncViewState 重置的快取（防止舊定義的預覽掛到新清單的同一序位上）。
+        // 等待回應期間，如果已存清單被替換（例如儲存、移除情境或開啟案件時還原），index 對應的情境已經改變，這筆結果作廢，
+        // 也不寫入剛被 syncViewState 重置的快取，以免舊定義的預覽掛到新清單的同一個位置上。
         if (!acceptResponse()) { return; }
         if (hasSavedVersion) { FilterStep.viewState.scenarioPreviews[index] = data.scenario; }
         fillSmoothly(previewEl, function () { renderScenarioHitPreview(previewEl, data.scenario, acceptResponse); });
       }).catch(function (error) {
-        // 舊案件／舊 revision 的失敗不可污染目前案件訊息；當前失敗則留可重試提示並交給共用訊息區。
+        // 舊案件或舊版本的請求失敗時，不能把錯誤混進目前案件的訊息。目前的請求失敗時，留下可重試的提示，並把錯誤交給共用訊息區。
         if (!acceptResponse()) { return; }
         // 會讓已存情境失效的上游修改都會清掉情境，這裡只剩暫時性的讀取失敗，提供重試即可。
         fillSmoothly(previewEl, function () {
@@ -499,7 +500,7 @@
   }
 
   // 彙總展開時讀取情境摘要，再依選中的頁籤呈現摘要或傳票符合的條件。
-  // 以 high-risk-summary-body 的 data-loaded 旗標當快取，重複展開不重抓；這裡只發 action、組表格、對映 ✓。
+  // 以 high-risk-summary-body 的 data-loaded 旗標當快取，重複展開時不重新讀取。這裡只送出 action、組表格與對應 ✓。
   function highRiskSummaryViewButton(key, label) {
     return '<button type="button" data-high-risk-summary-view="' + key + '"' +
       Ui.tabAttributes(FilterStep.viewState.highRiskSummaryView === key, 'high-risk-summary-panel-' + key, 'high-risk-summary-tab-' + key) + '>' + label + '</button>';
@@ -507,7 +508,7 @@
 
   function showHighRiskSummaryView(body) {
     var boxes = ['scenarios', 'vouchers'].map(function (key) { return body.querySelector('[data-bind="high-risk-summary-' + key + '"]'); });
-    // 換檢視時新的表格原地交叉淡化、高度平順改變；還沒畫過的表格在顯示之後、量高度之前先畫好。
+    // 換檢視時，新舊表格在原地交叉淡入淡出，高度平順改變。還沒畫過的表格會在顯示之後、量高度之前先畫好。
     showOnly(boxes, function (box) { return box.getAttribute('data-bind') === 'high-risk-summary-' + FilterStep.viewState.highRiskSummaryView; }, function () {
       var key = FilterStep.viewState.highRiskSummaryView;
       var box = body.querySelector('[data-bind="high-risk-summary-' + key + '"]');
@@ -535,21 +536,21 @@
 
       body.hidden = !body.hidden;
       toggle.setAttribute('aria-expanded', String(!body.hidden));
-      FilterStep.viewState.highRiskSummaryOpen = !body.hidden; // 跨 bump 重繪保留展開狀態
+      FilterStep.viewState.highRiskSummaryOpen = !body.hidden; // bump 重繪後仍保留展開狀態
       if (body.hidden) { return; }
 
       ensureHighRiskSummaryContent(container);
     });
   }
 
-  // 彙總內容實體渲染（展開惰性載入與 bump 重繪後的快取還原共用）。scenarios 為 queryHighRiskSummaryScenarios
-  // 回傳的摘要陣列；傳票符合的條件重新建立時從第一頁開始。
+  // 產生彙總內容畫面，展開時的延遲載入與 bump 重繪後的快取還原都用這個函式。scenarios 是 queryHighRiskSummaryScenarios
+  // 回傳的摘要陣列。「傳票符合的條件」重新建立時從第一頁開始。
   function renderHighRiskSummaryContent(body, scenarios) {
     var scenariosBox = body.querySelector('[data-bind="high-risk-summary-scenarios"]');
     var vouchersBox = body.querySelector('[data-bind="high-risk-summary-vouchers"]');
 
     var columns = buildTagColumns(scenarios || []);
-    // 把摘要掛回欄定義供摘要表顯示名稱與命中數。
+    // 把摘要掛回欄定義，讓摘要表顯示名稱與命中數。
     columns.forEach(function (c) {
       c.summary = (scenarios || []).filter(function (s) { return s.position === c.position; })[0];
     });
@@ -565,8 +566,8 @@
     body.setAttribute('data-loaded', '1');
   }
 
-  // 確保展開中的彙總有內容：優先用 viewState 摘要快取（草稿編輯不影響已存情境命中，跨重繪保留安全；
-  // savedScenarios 替換時由 syncViewState 重置），沒有快取才發 queryHighRiskSummaryScenarios 並寫入。
+  // 確保展開中的彙總有內容。優先用 viewState 的摘要快取，因為草稿編輯不影響已存情境的命中，重繪後保留快取是安全的，
+  // savedScenarios 被替換時則由 syncViewState 重置。沒有快取時才送出 queryHighRiskSummaryScenarios，並把結果寫入快取。
   function ensureHighRiskSummaryContent(container) {
     var body = Ui.findLive(container, '[data-bind="high-risk-summary-body"]');
     if (!body || body.getAttribute('data-loaded') === '1') { return; }
@@ -601,7 +602,7 @@
         FilterStep.viewState.highRiskSummaryData = data.scenarios || [];
         fillSmoothly(body, function () { renderHighRiskSummaryContent(body, FilterStep.viewState.highRiskSummaryData); });
       }).catch(function (error) {
-        // 舊案件／舊 revision 的失敗安靜作廢；當前失敗保持未載入狀態，就地說明並附「重新載入」，收合後再展開也會重讀。
+        // 舊案件或舊版本的請求失敗時，結果直接作廢，畫面上也不提示。目前的請求失敗時維持未載入狀態，就地說明並附上「重新載入」，收合後再展開也會重新讀取。
         if (!acceptResponse()) { return; }
         scenariosBox.innerHTML = Ui.loadFailureHtml('高風險條件彙總載入失敗。', { 'data-high-risk-summary-retry': true });
         var retry = scenariosBox.querySelector('[data-high-risk-summary-retry]');
@@ -705,12 +706,12 @@
           var state = Store.getState();
           if (state.filter.savedScenarios.length === 0) { return Promise.resolve(); }
           var snapshot = filterCommitSnapshot(state);
-          // 不送清單：後端從資料庫讀出全部情境，能套用目前規則的就更新，其餘列在回應的待修正清單，不整批失敗。
+          // 這裡不送情境清單，由後端從資料庫讀出全部情境，能套用目前規則的就更新。不能套用的情境列在回應的待修正清單裡，整批作業不會因此失敗。
           return global.JetApi.filterScenarioRecheck({
             populationScope: selectedPopulationScope(state)
           }).then(function (data) {
             if (!completeScenarioListChange(snapshot, data)) { return; }
-            // 完成句由 Ui.run 接上耗時後記一則；成功時只留一則。
+            // 完成句由 Ui.run 接上耗時後記成一則訊息，成功時只留這一則。
             return scenarioRecheckSentence(data);
           });
         }, { completionMessage: function (sentence) { return sentence || ''; } });
@@ -749,16 +750,16 @@
         btn.setAttribute('aria-expanded', String(!body.hidden));
         var article = btn.closest('.saved-scenario');
         if (article) { article.classList.toggle('saved-scenario--open', !body.hidden); }
-        FilterStep.viewState.openScenarios[index] = !body.hidden; // 跨 bump 重繪保留展開狀態
+        FilterStep.viewState.openScenarios[index] = !body.hidden; // bump 重繪後仍保留展開狀態
         if (body.hidden) { return; }
 
-        // 首次展開時才讀這個情境的命中預覽：有可用的已儲存版本時讀傳票頁第一頁，沒有時用 filter.preview 即時計算；
-        // 快取與還原都在 ensureScenarioPreview。
+        // 第一次展開時才讀這個情境的命中預覽。有可用的已儲存版本時讀傳票頁的第一頁，沒有時用 filter.preview 即時計算。
+        // 快取與還原都由 ensureScenarioPreview 處理。
         ensureScenarioPreview(container, index);
       });
     });
 
-    // 確認區直接在這一步裡重繪；經過 JetMotion，確認區長出來與收起來。
+    // 確認區直接在這一步裡重繪，交給 JetMotion 讓確認區有長出來與收起來的動態。
     function redrawStep() {
       if (global.JetMotion) { global.JetMotion.morph(container, function () { render(container, Store.getState()); }); }
       else { render(container, Store.getState()); }
@@ -796,7 +797,7 @@
           var target = removeState.filter.savedScenarios[index];
           if (!target) { return Promise.resolve(); }
           var snapshot = filterCommitSnapshot(removeState);
-          // 只送要移除的那一個；其他情境由後端照資料庫原樣保留，不重新檢查。
+          // 只送出要移除的那一個情境，其他情境由後端照資料庫原樣保留，也不會重新檢查。
           return global.JetApi.filterScenarioRemove({
             populationScope: selectedPopulationScope(removeState),
             position: index + 1,
@@ -808,7 +809,7 @@
           });
         }, {
           onError: function () {
-            // 等待回應的期間這一步可能已經重畫，所以在現在畫在畫面上的那一塊裡找確認鈕，不用按下時的那一塊。
+            // 等待回應期間這一步可能已經重畫，按下時的那一塊未必還在畫面上，所以到目前顯示的那一塊裡找確認鈕。
             if (global.JetFocus) {
               global.JetFocus.defer(function () {
                 var shown = FilterStep.shownContainer || container;

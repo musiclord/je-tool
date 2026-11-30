@@ -12,7 +12,7 @@ internal sealed partial class WorkingPaperWriter
     // ================= 封面與固定文字的工作表：只寫固定文字，沒有資料列 =================
 
     /// <summary>
-    /// 「資料預先整理之說明」:公司名、測試期間與固定說明。
+    /// 「資料預先整理之說明」：寫出公司名、測試期間與固定說明。
     /// A6 只保留儲存格格式，不寫字；舊版沒有寫這一格。
     /// </summary>
     private static void EmitCoverSheet(
@@ -57,7 +57,7 @@ internal sealed partial class WorkingPaperWriter
         AddStat(stats, sheet.CloseAndSummarize(cancellationToken), progress);
     }
 
-    /// <summary>「step5 財務報表關帳後調整之分錄」:A1 黃底橫幅(合併 A1:R1);其餘手填留空。</summary>
+    /// <summary>「step5 財務報表關帳後調整之分錄」：在 A1 寫出黃底橫幅並合併 A1:R1，其餘儲存格留空，讓使用者自己填寫。</summary>
     private static void EmitPostClosingEntriesSheet(
         WorkingPaperWriteSession session, List<SheetStat> stats, WorkingPaperSheetPlan? sheetPlan,
         CancellationToken cancellationToken,
@@ -266,8 +266,8 @@ internal sealed partial class WorkingPaperWriter
     /// 「自動化工具-假期假日資訊」：依序是週末表、國定假日表與補班日表。
     /// 週末表照案件設定的每週休息日寫出，見 <see cref="WeekendRows"/>。
     /// 國定假日與補班日一天一列，日數有限；日期由 yyyy-MM-dd 轉成 yyyy/MM/dd 顯示，假日的 IS_HOLIDAY 一律寫 Y。
-    /// 沒有匯入國定假日或補班日時,照舊版寫提示句,寫在原本該段標題的那一列:
-    /// 舊版把假日的提示句寫在第 12 列,有補班日時又被補班標題蓋掉,所以 JET 不照舊版的列號。
+    /// 沒有匯入國定假日或補班日時，照舊版寫提示句，寫在原本該段標題的那一列：
+    /// 舊版把假日的提示句寫在第 12 列，有補班日時又被補班標題蓋掉，所以 JET 不照舊版的列號。
     /// </summary>
     private async Task EmitCalendarInfoSheetAsync(
         WorkingPaperWriteSession session, List<SheetStat> stats,
@@ -606,9 +606,9 @@ internal sealed partial class WorkingPaperWriter
         "或未入帳直接對財務報表之調整(Other adjustments)，\n則可將此類調整記錄於此處，或說明無此類情形。\n";
 
     /// <summary>
-    /// 假期假日資訊的週末對照(DAYOFWEEK / WORKDAY)。照舊版由週一排到週日,
-    /// 案件設定為每週休息日的那幾天寫 Y、其他寫 N;WORKDAY=Y 表示「視為非工作日」,是舊版既定的意思。
-    /// 案件沒有設定時照 <see cref="NonWorkingDays.Default"/> 寫週六、週日;設定成空集合時七天都寫 N。
+    /// 假期假日資訊的週末對照（DAYOFWEEK 與 WORKDAY）。照舊版由週一排到週日，
+    /// 案件設定為每週休息日的那幾天寫 Y、其他寫 N；WORKDAY=Y 表示「視為非工作日」，是舊版既定的意思。
+    /// 案件沒有設定時照 <see cref="NonWorkingDays.Default"/> 寫週六、週日；設定成空集合時七天都寫 N。
     /// </summary>
     internal static IReadOnlyList<(string DayName, string Workday)> WeekendRows(IReadOnlyList<int>? nonWorkingDays)
     {

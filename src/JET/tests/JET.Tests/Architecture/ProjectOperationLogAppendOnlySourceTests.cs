@@ -4,8 +4,8 @@ using Xunit;
 namespace JET.Tests.Architecture;
 
 /// <summary>
-/// operation_log 的 append-only 程式紀律守衛。SQLite 已由資料庫的 trigger
-/// 在資料庫層強制；persistence 層一律不得出現針對該表的 UPDATE 或 DELETE。
+/// 檢查 operation_log 只會新增紀錄。SQLite 已由資料庫的 trigger 擋下修改與刪除，
+/// persistence 層的原始碼也一律不得出現針對這張表的 UPDATE 或 DELETE。
 /// </summary>
 public sealed partial class ProjectOperationLogAppendOnlySourceTests
 {

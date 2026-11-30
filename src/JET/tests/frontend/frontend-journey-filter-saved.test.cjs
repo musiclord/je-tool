@@ -1,26 +1,37 @@
 'use strict';
 require('./support/resource-guard.cjs');
-// 第五步預覽、儲存與已存情境的情境測試。
+// 第五步預覽、儲存與已存情境的情境測試。涵蓋的使用者操作分成下面幾段。
 //
-// 「第五步預覽與儲存新情境」：使用者點「空白摘要」卡，不填名稱與動機，預覽後儲存；拿掉這張卡改用欄位條件；
-// 預覽回來前又改了條件；後端回帶 details 的錯誤。
-// 「第五步已存情境」：展開已存情境與高風險條件彙總（成功、失敗後重試、換案件後才回來）；其他作業進行中展開與儲存；
-// 沒有可用版本時看彙總、報告與命中明細；編輯一個情境改名後儲存；移除一個情境（取消、換案件、再確認）；
-// 按「重新檢查並儲存情境」；產生條件篩選報告；後端只讓篩選命中失效、情境保留。
-// 「開案時有待修正的舊情境」：開案回應帶「規則升級已重算」或待修正清單，看第五、六步，一個一個修改。
-// 「新增條件不提供已停用的型別」：新增條件的每個入口都找不到已停用的型別。讀回部分在 frontend-journey-readback.test.cjs。
-// 補充「錯誤與提示畫在現在的畫面上」：步驟上方還留著上一次的失敗提示時再按儲存、預覽或確認移除；後端退回某一條條件後
-// 繼續加條件、改條件、打名稱；在「已儲存情境」分頁選「儲存並編輯」而目前的條件還不能儲存。夾具與做法寫在檔案最後那一段的開頭。
-// 已存情境另外兩段：傳票清單換頁或展開分錄還沒讀回來，那份結果就被換掉（換案件、已存清單換了、條件改了、情境重讀）；
-// 在「尚未儲存」對話框選了不儲存，換情境的那一步中途出錯後再按一次「編輯」。
+// 「第五步預覽與儲存新情境」
+//   - 點「空白摘要」卡，不填名稱與動機，預覽後儲存。
+//   - 拿掉這張卡，改用欄位條件。
+//   - 預覽回來前又改了條件。
+//   - 後端回覆帶 details 的錯誤。
+// 「第五步已存情境」
+//   - 展開已存情境與高風險條件彙總，包括成功、失敗後重試，以及換案件後回應才回來。
+//   - 其他作業進行中時展開與儲存。
+//   - 沒有可用版本時看彙總、報告與命中明細。
+//   - 編輯一個情境，改名後儲存。
+//   - 移除一個情境，包括取消、換案件與再確認。
+//   - 按「重新檢查並儲存情境」，以及產生條件篩選報告。
+//   - 後端只讓篩選命中失效，情境仍然保留。
+// 「開案時有待修正的舊情境」：開案回應帶「規則升級已重算」或待修正清單時，看第五、六步，並一個一個修改。
+// 「新增條件不提供已停用的型別」：新增條件的每個入口都找不到已停用的型別。讀回的部分在 frontend-journey-readback.test.cjs。
+// 補充「錯誤與提示畫在現在的畫面上」，這一段的夾具與做法寫在檔案最後那一段的開頭。
+//   - 步驟上方還留著上一次的失敗提示時，再按儲存、預覽或確認移除。
+//   - 後端退回某一條條件後，繼續加條件、改條件、打名稱。
+//   - 在「已儲存情境」分頁選「儲存並編輯」，但目前的條件還不能儲存。
+// 已存情境另外還有兩段。
+//   - 傳票清單換頁或展開分錄還沒讀回來，那份結果就被換掉，起因包括換案件、已存清單換了、條件改了與情境重讀。
+//   - 在「尚未儲存」對話框選了不儲存，換情境的那一步中途出錯後，再按一次「編輯」。
 //
-// 每個測試都執行正式的 state.js、ui-core.js 與第一到第六步的步驟腳本（共用夾具 usageJourneyFixture），
-// 在假 DOM 上畫出第五步或第六步，用點擊、選單與輸入操作；合成資料只控制邊界，後端回應都是寫死的合成值。
+// 每個測試都透過共用夾具 usageJourneyFixture 執行正式的 state.js、ui-core.js 與第一到第六步的步驟腳本，
+// 在假 DOM 上畫出第五步或第六步，再用點擊、選單與輸入操作。合成資料只用來控制邊界情形，後端回應都是寫死的合成值。
 // 儲存、另存、移除與重新檢查只送 filter.scenario.save、filter.scenario.remove、filter.scenario.recheck，
 // 一次只帶正在處理的那一個情境。
 //
-// 斷言依案例逐字核對或比對意思。
-// 預期值寫死，不由被測程式算出；送出的 payload 精確比對，而且不得帶 `__` 開頭的鍵。
+// 斷言依案例逐字核對或只比對意思。
+// 預期值都寫死，不由被測程式算出。送出的 payload 精確比對，而且不能帶 `__` 開頭的鍵。
 // 第五步的就地檢查、讀回與已存情境畫面的句子逐字比對。
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -33,24 +44,24 @@ const VALIDATED = { resultRef: { resultId: 'v1' }, completenessTest: { eligibili
 
 // 合成的已存情境。savedBlankDescription 是共用夾具裡空白摘要卡存成的情境（有第 2 版 editorOrigins）。
 // 本檔用卡片代號點卡片。第五步條件總覽的「欄位條件」分頁，程式裡的識別是 field。
-// 常用查法掛在各欄位底下；情境範例放在右側條件組合上方的托盤；非營業日之分錄那張卡直接加入一條條件。
+// 常用查法掛在各欄位底下，情境範例放在右側條件組合上方的托盤，非營業日之分錄那張卡則直接加入一條條件。
 const authored = name => ({ name, rationale: '合成自擬動機', groups: [{ join: 'AND', matchScope: 'row',
   conditions: [{ type: 'fieldValue', join: 'AND', field: 'description', operator: 'contains', values: ['合成'] }] }] });
 const savedBlankNamed = name => ({ ...F.savedBlankDescription(), name });
-// 對應不回卡片的已存情境：第 2 版編輯來源，卡片記 null；名稱與動機是使用者手寫的，條件是空白摘要的預篩選條件。
+// noCardScenario 是對應不回卡片的已存情境。它用第 2 版編輯來源，卡片記成 null，名稱與動機是使用者手寫的，條件則是空白摘要的預篩選條件。
 const noCardScenario = name => ({ name, rationale: '合成舊版動機', source: null, groups: [{ join: 'AND', matchScope: 'row',
   conditions: [{ type: 'prescreen', join: 'AND', prescreenKey: 'blankDescription' }] }],
   editorOrigins: { version: 2, nameIsAutomatic: false, rationaleIsAutomatic: false, groups: [{ cards: [null] }] } });
 
-// 本檔的夾具：共用的 usageJourneyFixture 載入第一到第六步的正式腳本、訂閱重繪，JetApi 記下每個請求。
-// 這裡另外把 JetFocus 改成立即聚焦（已存情境的移除流程要看焦點），補上 getComputedStyle，
-// 並依選項換掉夾具預設的已存情境、版本、驗證結果與待修正清單。只服務這個檔，所以留在這裡。
+// savedFixture 是本檔的夾具。共用的 usageJourneyFixture 載入第一到第六步的正式腳本並訂閱重繪，JetApi 會記下每個請求。
+// 這裡另外把 JetFocus 改成立即聚焦，因為已存情境的移除流程要檢查焦點。也補上 getComputedStyle，
+// 並依選項換掉夾具預設的已存情境、版本、驗證結果與待修正清單。這個夾具只給本檔用，所以留在這裡。
 function savedFixture(options = {}) {
   const { saved = [], resultRef = saved.length ? REF : null, check = null, stale = null, reports = [], rdeFields = null,
     validated = true, step = 'filter', pane = null, features = {} } = options;
   const f = F.usageJourneyFixture(step, { redraw: true });
   const { window, store, dom } = f;
-  // features 是預設關閉的功能開關（Ui.FEATURES）；下面設定案件狀態時第五步會重畫，開關跟著生效。
+  // features 是預設關閉的功能開關，也就是 Ui.FEATURES。下面設定案件狀態時第五步會重畫，開關會跟著生效。
   Object.assign(window.JetUi.FEATURES, features);
   window.getComputedStyle = () => ({ gridTemplateColumns: 'none' });
   window.JetFocus = {
@@ -71,7 +82,7 @@ function savedFixture(options = {}) {
   store.setFilterDraft(null);
   if (pane) f.click('[data-filter-pane-select="' + pane + '"]');
   const $$ = selector => dom.content.querySelectorAll(selector);
-  // 不檢查按鈕是否停用就觸發 click：用來確認「硬按」停用的按鈕不會送出請求。
+  // press 不檢查按鈕是否停用就觸發 click，用來確認「硬按」停用的按鈕也不會送出請求。
   function press(selector) { const node = f.$(selector); assert.ok(node, 'missing ' + selector); node.fire('click'); }
   function type(selector, value) { const node = f.$(selector); assert.ok(node, 'missing ' + selector); node.value = value; node.fire('input'); }
   const sent = action => f.requests.filter(request => request.action === action);
@@ -83,12 +94,12 @@ function savedFixture(options = {}) {
   return { ...f, $$, press, type, sent, scenarioWrites, messages, notice, draft, text };
 }
 
-// 送出的 payload 不得帶任何 `__` 開頭的鍵（畫面專用標記不屬於前後端契約，預覽、查詢與儲存都不送）。
+// 送出的 payload 不能帶任何 `__` 開頭的鍵。這些是畫面專用的標記，不屬於前後端契約，預覽、查詢與儲存都不送。
 function assertNoScreenKeys(payload, label) {
   assert.ok(!JSON.stringify(payload).includes('"__'), label + ' carries no screen-only key');
 }
 
-// 後端成功儲存一個情境的合成回應：清單照後端形狀整批帶回，position 是這個情境的位置（從 1 起算）。
+// saveResponse 是後端成功儲存一個情境的合成回應。清單照後端的形狀整批帶回，position 是這個情境的位置，從 1 起算。
 function saveResponse(scenarios, position, extra = {}) {
   return { ok: true, position, savedCount: scenarios.length, scenarios, resultRef: { revision: 'r2', populationScope: 'auditPeriod' },
     filterScenarioCheck: { status: 'current', recalculatedCount: scenarios.length, problems: [] },
@@ -134,7 +145,7 @@ for (const operation of ['new', 'edit', 'copy']) test('successful ' + operation 
   assert.deepEqual(plain(f.store.getState().filter.savedScenarios.map(item => item.name)), saved.map(item => item.name));
 });
 
-// 「從情境範例開始」托盤在同一次開案內記住開合；條件列的「查找說明」跟著草稿收起。
+// 「從情境範例開始」托盤在同一次開案內會記住開合狀態，條件列的「查找說明」則跟著草稿收起。
 // 情境範例預設隱藏，這個測試先把開關打開，托盤才會畫出來。
 // 儲存、取消編輯與移除編輯中的情境時，托盤維持開著，查找說明收起。
 // 查找說明的鍵以 rule-help- 開頭，這裡直接放一個合成的鍵代表。
@@ -206,7 +217,7 @@ test('a save answered with only the fields each condition uses still counts an u
   f.store.setFilterPreview({ count: 0, voucherCount: 0, summaryRowCount: 0, previewRows: [], populationScope: 'auditPeriod' });
   f.click('[data-action="save-scenario"]'); await settle();
   const sent = plain(f.request('filterScenarioSave').payload.scenario);
-  // 前提：送出的人工分錄條件確實帶著用不到的欄位，這裡看季末前天數 windowDays。
+  // 先確認送出的人工分錄條件確實帶著用不到的欄位，這裡檢查季末前天數 windowDays。
   assert.equal(sent.groups[0].conditions[0].type, 'manualAuto');
   assert.ok(Object.hasOwn(sent.groups[0].conditions[0], 'windowDays'));
   f.click('[data-add-field="voucherNumber"]');
@@ -239,8 +250,8 @@ test('editing places save a new scenario, cancel and save changes at the bottom'
 
 // 草稿有常用篩選條件的卡片才帶 source。
 // 名稱與動機留白時，JET 會依條件自動補上建議文字（refreshAutomaticMetadata），所以使用者清空欄位後按儲存，送出的是建議名稱。
-// 不論有沒有卡片，名稱與動機都能留白，由後端依條件補上：兩欄都沒有標示，留白照樣送出；條件缺值時仍擋下，提示不列名稱與動機。
-// 建議文字也是空白的草稿，畫面操作做不出來，所以這一段直接把草稿的名稱與動機設成手寫的空白（__nameDirty），確認照樣送出。
+// 不論有沒有卡片，名稱與動機都能留白，由後端依條件補上。兩欄都沒有標示，留白照樣送出。條件缺值時仍會擋下，提示裡不列名稱與動機。
+// 建議文字也是空白的草稿無法用畫面操作做出來，所以這一段直接把草稿的名稱與動機設成手寫的空白（__nameDirty），確認照樣送出。
 test('name and rationale may be left blank with or without a common card; only a condition missing its value stops the save', async () => {
   const f = savedFixture();
   f.click('[data-common-card="blankDescription"]');
@@ -251,7 +262,7 @@ test('name and rationale may be left blank with or without a common card; only a
     assert.doesNotMatch(label.textContent, /可選填/);
     assert.ok(label.querySelector('.form__req') === null, 'no required mark on name or rationale');
   }
-  // 使用者清空兩欄後按儲存：照樣送出，名稱與動機是空白摘要卡的建議文字。
+  // 使用者清空兩欄後按儲存，照樣會送出，名稱與動機是空白摘要卡的建議文字。
   f.type('[data-bind="scenario-name"]', '');
   f.type('[data-bind="scenario-rationale"]', '');
   f.click('[data-action="save-scenario"]'); await settle();
@@ -266,7 +277,7 @@ test('name and rationale may be left blank with or without a common card; only a
   assertNoScreenKeys(f.request('filterScenarioSave').payload, 'the common card save');
   f.request('filterScenarioSave').reject(new Error('合成儲存失敗。')); await settle(); await settle();
 
-  // 手寫成空白（畫面做不出、只在建議也空白時發生）：有卡片仍送出，名稱與動機是空字串，由後端依條件補上文字。
+  // 名稱與動機手寫成空白的情形畫面做不出來，只在建議文字也空白時發生。這時有卡片仍會送出，名稱與動機是空字串，由後端依條件補上文字。
   f.store.patchFilterDraftMeta({ name: '', rationale: '', __nameDirty: true, __rationaleDirty: true });
   f.click('[data-action="save-scenario"]'); await settle();
   assert.equal(f.scenarioWrites().length, 2);
@@ -275,7 +286,7 @@ test('name and rationale may be left blank with or without a common card; only a
   assert.equal(f.request('filterScenarioSave').payload.scenario.source, 'common');
   f.request('filterScenarioSave').reject(new Error('合成儲存失敗。')); await settle(); await settle();
 
-  // 拿掉最後一張卡，改用欄位條件：兩欄仍沒有標示，送出的草稿不再帶 source。
+  // 拿掉最後一張卡改用欄位條件後，兩欄仍然沒有標示，送出的草稿也不再帶 source。
   f.click('[data-common-card="blankDescription"]');
   f.click('[data-condition-source="field"]');
   f.click('[data-add-field="description"]');
@@ -284,13 +295,13 @@ test('name and rationale may be left blank with or without a common card; only a
     assert.doesNotMatch(label.textContent, /可選填/);
     assert.ok(label.querySelector('.form__req') === null, 'still no required mark without a common card');
   }
-  // 欄位條件還沒填值：按儲存不送出，提示說出是哪一條、缺什麼。
+  // 欄位條件還沒填值時按儲存不會送出，提示會說出是哪一條、缺什麼。
   f.click('[data-action="save-scenario"]'); await settle();
   assert.equal(f.scenarioWrites().length, 2, 'nothing is sent while a condition still lacks its value');
   // 位置字首與「尚需補齊：」逐字比對。
   // 「包含」是一行一個值的清單，沒填值時顯示「請填 1 到 100 個值」。名稱與動機沒有列出。
   assert.equal(f.notice(), '尚需補齊：第 1 組第 1 條「傳票摘要」請填 1 到 100 個值');
-  // 填好值之後，名稱與動機手寫成空白：照樣送出空字串，由後端依條件補上；兩欄都不標錯，也沒有欄位旁的提示。
+  // 填好值之後把名稱與動機手寫成空白，照樣送出空字串，由後端依條件補上。兩欄都不標成錯誤，欄位旁也沒有提示。
   f.type('[data-value-key="values"]', '合成');
   f.store.patchFilterDraftMeta({ name: '', rationale: '', __nameDirty: true, __rationaleDirty: true });
   f.click('[data-action="save-scenario"]'); await settle();
@@ -317,7 +328,7 @@ test('name and rationale may be left blank with or without a common card; only a
   assertNoScreenKeys(authoredSave, 'the self-authored save');
 });
 
-// 每個預覽與儲存請求都帶查核期間、和草稿脫鉤的條件副本，沒有畫面專用的鍵。
+// 每個預覽與儲存請求都帶查核期間，以及和草稿脫鉤的條件副本，不帶畫面專用的鍵。
 // 同一張傳票的比對用整張傳票條件表達，這裡加一條獨立的整張傳票條件，確認它照樣送出。
 // 含卡片的草稿帶 source，值是 'common'。
 test('preview and save send the audit period and detached explicit voucher conditions', async () => {
@@ -356,11 +367,11 @@ test('preview and save send the audit period and detached explicit voucher condi
   assert.deepEqual(Object.keys(preview.payload).sort(), ['populationScope', 'scenario']);
   assert.deepEqual(Object.keys(save.payload).sort(), ['populationScope', 'position', 'scenario']);
   assert.equal(save.payload.position, null, 'a new scenario has no position');
-  // 整理送出的內容不會改到草稿：標記仍在草稿上。
+  // 整理送出內容時不會改到草稿，標記仍留在草稿上。
   assert.equal(f.draft().groups[0].conditions[0].__commonCard, 'blankDescription');
 });
 
-// 預覽走 Ui.run，同一時間只會有一個草稿預覽在途；draftResponseGuard.issue 傳入的判斷式比對草稿版本、案件與資料版本。
+// 預覽走 Ui.run，同一時間只會有一個草稿預覽在途。draftResponseGuard.issue 傳入的判斷式會比對草稿版本、案件與資料版本。
 // 這則測試確認判斷式有比對草稿版本。
 test('a late preview never replaces "conditions changed", and a preview for another population or case is ignored', async () => {
   const f = savedFixture();
@@ -372,7 +383,7 @@ test('a late preview never replaces "conditions changed", and a preview for anot
   // 預覽分開顯示傳票數量與分錄筆數。
   assert.match(pane(), /1符合條件的傳票數量2符合條件的分錄筆數/);
 
-  // 再按一次預覽，回來之前改了條件：畫面說條件已變更，晚到的舊數字不採用，也不再讀傳票清單。
+  // 再按一次預覽，回應回來之前改了條件。畫面會說條件已變更，晚到的舊數字不採用，也不再讀傳票清單。
   f.click('[data-action="preview-scenario"]'); await settle();
   const late = f.request('filterPreview');
   f.click('[data-common-card="specificTrailingDigits"]');
@@ -384,14 +395,14 @@ test('a late preview never replaces "conditions changed", and a preview for anot
   assert.doesNotMatch(pane(), /9符合條件的傳票數量|9符合條件的分錄筆數/);
   assert.ok(f.store.getState().filter.preview === null, 'the late preview is not stored');
 
-  // 回應的範圍和請求不同：不採用。
+  // 回應的範圍和請求不同時，不採用這份回應。
   f.click('[data-action="preview-scenario"]'); await settle();
   f.request('filterPreview').resolve({ scenario: { count: 7, voucherCount: 7, summaryRowCount: 7, populationScope: 'allProjected' } }); await settle();
   f.request('queryFilterVoucherPage').resolve({ queryRevision: 'q2', rows: [], nextCursor: null }); await settle(); await settle();
   assert.ok(f.store.getState().filter.preview === null, 'a preview for another population is not stored');
   assert.doesNotMatch(pane(), /7符合條件的傳票數量|7符合條件的分錄筆數/);
 
-  // 預覽在途時換開另一個案件：回應不採用，也不再讀傳票清單。
+  // 預覽在途時換開另一個案件，回應不採用，也不再讀傳票清單。
   f.click('[data-action="preview-scenario"]'); await settle();
   const before = f.sent('queryFilterVoucherPage').length;
   f.store.setProject({ projectId: 'another-synthetic-case' });
@@ -400,28 +411,28 @@ test('a late preview never replaces "conditions changed", and a preview for anot
   assert.ok(f.store.getState().filter.preview === null);
 });
 
-// 錯誤細節的形狀：details 帶 group、rule、message，以及 scenarioPosition、scenarioName。
-// jet-api.js 把 details 帶到 Error 上這件事，由 frontend-journey-transport.test.cjs 負責。
+// 錯誤細節 details 帶 group、rule、message，以及 scenarioPosition、scenarioName。
+// jet-api.js 把 details 帶到 Error 上這件事，由 frontend-journey-transport.test.cjs 核對。
 test('a rejected save marks only the current draft and names another scenario that caused it', async () => {
   const f = savedFixture({ saved: [savedBlankNamed('情境甲'), savedBlankNamed('情境乙'), savedBlankNamed('情境丙')], pane: 'saved' });
   f.click('[data-action="edit-scenario"][data-index="0"]');
   
   const invalid = (message, position, name) => Object.assign(new Error('第 1 組第 1 條：' + message), { code: 'invalid_scenario',
     details: [{ group: 1, rule: 1, message, scenarioPosition: position, scenarioName: name }] });
-  // 錯誤屬於別的情境：不標在目前草稿，儲存鈕上方寫出是哪一個情境。
+  // 錯誤屬於別的情境時，不標在目前草稿上，儲存鈕上方會寫出是哪一個情境。
   f.click('[data-action="save-scenario"]'); await settle();
   f.request('filterScenarioSave').reject(invalid('合成原因', 2, '情境乙')); await settle(); await settle();
   assert.equal(f.$$('.rule-row--invalid').length, 0);
   // 儲存失敗時顯示情境位置、名稱與後端傳回的原因。
   assert.equal(f.notice(), '儲存失敗：情境 2「情境乙」：第 1 組第 1 條：合成原因');
-  // 錯誤屬於正在儲存的這一個：標在條件列，說明寫在那一列下面，儲存鈕上方不另寫。
+  // 錯誤屬於正在儲存的這一個時，標在條件列上，說明寫在那一列下面，儲存鈕上方不另外寫。
   f.click('[data-action="save-scenario"]'); await settle();
   f.request('filterScenarioSave').reject(invalid('合成原因', 1, '情境甲')); await settle(); await settle();
   const row = f.$('.rule-row[data-gi="0"][data-ri="0"]');
   assert.ok(row.classList.contains('rule-row--invalid'));
   assert.equal(row.querySelector('[data-rule-error]').textContent, '合成原因');
   assert.equal(f.notice(), '');
-  // 錯誤回來之前已改了條件：不標在新的條件上，也不寫在儲存鈕上方。
+  // 錯誤回來之前已經改了條件時，錯誤不標在新的條件上，也不寫在儲存鈕上方。
   f.click('[data-action="save-scenario"]'); await settle();
   const pending = f.request('filterScenarioSave');
   f.click('[data-common-card="specificTrailingDigits"]');
@@ -431,7 +442,7 @@ test('a rejected save marks only the current draft and names another scenario th
   assert.ok(!f.text().includes('另一個原因'));
 });
 
-// 使用者在這裡的目的是設定篩選情境，不是查看符合條件的傳票，所以儲存是主要按鈕，「查看符合的傳票」是次要按鈕。
+// 使用者在這裡主要是設定篩選情境，查看符合條件的傳票是次要的事，所以儲存是主要按鈕，「查看符合的傳票」是次要按鈕。
 // vm 沒有版面，只能看 class。
 test('saving is the primary action and looking at matching vouchers stays available as the secondary one', async () => {
   const f = savedFixture();
@@ -443,7 +454,7 @@ test('saving is the primary action and looking at matching vouchers stays availa
   
   assert.ok(classes('[data-action="save-scenario"]').includes('btn'));
   assert.ok(!classes('[data-action="save-scenario"]').includes('btn--ghost'), 'the save button in the panel is primary');
-  // 次要按鈕仍可用：按了照樣送出預覽。
+  // 次要按鈕仍然可以用，按下後照樣送出預覽。
   
   f.click('[data-action="preview-scenario"]'); await settle();
   assert.equal(f.sent('filterPreview').length, 1);
@@ -453,22 +464,22 @@ test('saving is the primary action and looking at matching vouchers stays availa
 // 第二部分　已存情境的展開、高風險條件彙總、編輯、移除、重新檢查、報告與上游失效
 // ================================================================================================
 
-// 每次回應都是新物件：正式程式會把傳票清單與畫面狀態掛在回應物件上。
+// 每次回應都是新物件，因為正式程式會把傳票清單與畫面狀態掛在回應物件上。
 const scenarioPreview = () => ({ scenario: { count: 3, voucherCount: 2, summaryRowCount: 3, populationScope: 'auditPeriod' } });
 const voucherPage = (voucherNumber, queryRevision = 'q1') => ({ queryRevision, nextCursor: null,
   rows: [{ voucherNumber, glDate: '2025-01-01', hitRowCount: 1, totalRowCount: 2, voucherTotal: 10 }] });
-// 儲存情境時已算好結果。有可用版本時，展開已存情境只讀一次傳票頁，
-// 第一頁另帶符合的傳票數與分錄筆數，不先即時預覽；沒有可用版本時才即時預覽。
+// 儲存情境時已經算好結果。有可用版本時，展開已存情境只讀一次傳票頁，
+// 第一頁另外帶回符合的傳票數與分錄筆數，不必先即時預覽。沒有可用版本時才即時預覽。
 const savedFirstPage = (voucherNumber, counts = { voucherCount: 2, summaryRowCount: 3 }) => ({ ...voucherPage(voucherNumber),
   ...counts, countsWholeVoucherRows: false });
 const HIGH_RISK_SUMMARY = { scenarios: [{ position: 1, name: '甲', voucherHitCount: 2, rowHitCount: 3, summaryRowCount: 3 }, { position: 2, name: '乙', voucherHitCount: 0, rowHitCount: 0, summaryRowCount: 0 }] };
 
-// 載入失敗的訊息需說明收合後再展開可重試。
+// 已存情境與高風險條件彙總讀取失敗時，會就地說明失敗並可以重試，訊息面板也只記一則。
 test('a saved scenario and the high-risk summary fail in place and can be retried; the failure also reaches the message panel once', async () => {
   const f = savedFixture({ saved: [savedBlankNamed('甲'), savedBlankNamed('乙')], pane: 'saved' });
   const body = () => f.$('[data-bind="scenario-preview-0"]');
   f.click('[data-action="toggle-scenario"][data-index="0"]'); await settle();
-  // 有可用版本時只讀存好的結果，送的是傳票頁，不是即時預覽。
+  // 有可用版本時只讀存好的結果，所以送出的是傳票頁請求，沒有即時預覽。
   assert.equal(f.sent('filterPreview').length, 0);
   assert.equal(f.sent('queryFilterVoucherPage').length, 1);
   assert.match(body().textContent, /載入中/);
@@ -484,7 +495,7 @@ test('a saved scenario and the high-risk summary fail in place and can be retrie
   assert.ok(retry !== null, 'a retry button is offered in place');
   retry.fire('click'); await settle();
   assert.equal(f.sent('queryFilterVoucherPage').length, 2, 'retrying asks again');
-  // 有可用版本時，傳票清單用已存情境的位置與版本讀，不送條件內容。
+  // 有可用版本時，傳票清單用已存情境的位置與版本讀取，請求裡沒有條件內容。
   assert.deepEqual(plain(f.request('queryFilterVoucherPage').payload),
     { scenarioPosition: 1, scenarioRevision: 'r1', populationScope: 'auditPeriod', pageSize: 200 });
   f.request('queryFilterVoucherPage').resolve(savedFirstPage('JV-1')); await settle(); await settle();
@@ -493,7 +504,7 @@ test('a saved scenario and the high-risk summary fail in place and can be retrie
   assert.match(body().textContent, /JV-1/);
   assert.equal(f.sent('filterPreview').length, 0, 'a saved result is not computed again');
 
-  // 高風險條件彙總讀取失敗：就地說明，收合後再展開會重新讀取。
+  // 高風險條件彙總讀取失敗時就地說明，收合後再展開會重新讀取。
   f.click('[data-action="toggle-high-risk-summary"]'); await settle();
   assert.equal(f.sent('queryHighRiskSummaryScenarios').length, 1);
   f.request('queryHighRiskSummaryScenarios').reject(new Error('合成彙總失敗')); await settle(); await settle();
@@ -501,7 +512,7 @@ test('a saved scenario and the high-risk summary fail in place and can be retrie
   f.click('[data-action="toggle-high-risk-summary"]');
   f.click('[data-action="toggle-high-risk-summary"]'); await settle();
   assert.equal(f.sent('queryHighRiskSummaryScenarios').length, 2, 'collapsing and expanding retries the high-risk summary');
-  // 再失敗一次：失敗說明旁有「重新載入」，按下就重讀，不必收合再展開。按鈕上的字和其他讀取失敗處相同，逐字比對。
+  // 再失敗一次時，失敗說明旁有「重新載入」按鈕，按下就會重讀，不必收合再展開。按鈕上的字和其他讀取失敗的地方相同，所以逐字比對。
   f.request('queryHighRiskSummaryScenarios').reject(new Error('合成彙總失敗')); await settle(); await settle();
   const summaryRetry = f.$('[data-bind="high-risk-summary-scenarios"] [data-high-risk-summary-retry]');
   assert.ok(summaryRetry !== null, 'the failure offers a reload button');
@@ -513,8 +524,9 @@ test('a saved scenario and the high-risk summary fail in place and can be retrie
   assert.match(f.$('[data-bind="high-risk-summary-scenarios"]').textContent, /甲/);
 });
 
-// 資料庫條件式：傳票清單第一頁帶回的文字，已儲存情境展開處與編輯中的預覽都看得到，預設收合，可以複製。
-// 文字是後端給的，這裡用合成值，含 < 與 & 確認照原樣顯示；這一塊和傳票清單一樣用 onclick 綁定，測試直接呼叫；「資料庫條件式」「複製」「已複製」「複製失敗」是畫面上的字，逐字比對。
+// 資料庫條件式是傳票清單第一頁帶回的文字，在已儲存情境展開處與編輯中的預覽都看得到，預設收合，可以複製。
+// 文字由後端提供，這裡用含 < 與 & 的合成值，確認照原樣顯示。這一塊和傳票清單一樣用 onclick 綁定，所以測試直接呼叫 onclick。
+// 「資料庫條件式」「複製」「已複製」「複製失敗」是畫面上的字，逐字比對。
 const CONDITION_SQL = "FROM gl g\nWHERE g.is_excluded = 0\n  AND (UPPER(TRIM([摘要])) IN ('合成 <值> & 其他'))\n\n-- gl：GL 的分錄，一筆一列。方括號裡是 GL 檔的欄名。";
 function withClipboard(f, accept = true) {
   const writes = [];
@@ -522,7 +534,7 @@ function withClipboard(f, accept = true) {
     if (!accept) return Promise.reject(new Error('synthetic clipboard denied'));
     writes.push(value); return Promise.resolve();
   } } };
-  // 剪貼簿拒絕後正式程式改用 execCommand('copy')；這裡讓它也失敗，才看得到「複製失敗」。
+  // 剪貼簿拒絕後，正式程式會改用 execCommand('copy')。這裡讓它也失敗，才看得到「複製失敗」。
   f.dom.document.execCommand = () => false;
   return writes;
 }
@@ -536,26 +548,26 @@ test('the database condition is shown collapsed under a saved scenario and in th
   f.click('[data-action="toggle-scenario"][data-index="0"]'); await settle();
   f.request('queryFilterVoucherPage').resolve({ ...savedFirstPage('JV-1'), conditionSql: CONDITION_SQL }); await settle(); await settle();
 
-  // 預設收合：只有一顆「資料庫條件式」，條件式的文字已經在頁面裡但藏著。
+  // 預設收合時只有一顆「資料庫條件式」按鈕，條件式的文字已經在頁面裡，只是藏起來。
   assert.equal(toggle().textContent, '資料庫條件式');
   assert.equal(toggle().getAttribute('aria-expanded'), 'false');
   assert.equal(panel().hidden, true);
   assert.equal(toggle().getAttribute('aria-controls'), panel().getAttribute('id'));
 
-  // 展開：文字和後端回的一字不差。
+  // 展開後，文字和後端回的一字不差。
   toggle().onclick(); await settle();
   assert.equal(toggle().getAttribute('aria-expanded'), 'true');
   assert.equal(panel().hidden, false);
   assert.equal(panel().querySelector('.condition-sql__text').textContent, CONDITION_SQL);
 
-  // 複製：寫進剪貼簿的是同一段文字，按鈕短暫改寫「已複製」。
+  // 按下複製後，寫進剪貼簿的是同一段文字，按鈕短暫改寫成「已複製」。
   const copy = () => panel().querySelector('[data-condition-sql-copy]');
   assert.equal(copy().textContent, '複製');
   copy().onclick(); await settle(); await settle();
   assert.deepEqual(writes, [CONDITION_SQL]);
   assert.equal(copy().textContent, '已複製');
 
-  // 再點一次收合；讀取分錄或換頁重畫傳票清單時，開合狀態不變。
+  // 再點一次就收合。讀取分錄或換頁重畫傳票清單時，開合狀態不變。
   toggle().onclick(); await settle();
   assert.equal(panel().hidden, true);
   assert.equal(toggle().getAttribute('aria-expanded'), 'false');
@@ -566,7 +578,7 @@ test('the database condition is shown collapsed under a saved scenario and in th
   g.request('queryFilterVoucherPage').resolve(savedFirstPage('JV-1')); await settle(); await settle();
   assert.equal(g.$('[data-bind="scenario-preview-0"]').querySelector('[data-condition-sql]'), null);
 
-  // 編輯中的預覽：同一塊，剪貼簿不能用時按鈕寫「複製失敗」。
+  // 編輯中的預覽也有同一塊，剪貼簿不能用時按鈕寫「複製失敗」。
   const d = savedFixture();
   withClipboard(d, false);
   d.click('[data-common-card="blankDescription"]');
@@ -594,7 +606,7 @@ test('answers that arrive after the case, the saved list or the version changed 
   oldHighRiskSummary.resolve({ scenarios: [{ position: 1, name: '舊案件的彙總', voucherHitCount: 9, rowHitCount: 9, summaryRowCount: 9 }] }); await settle(); await settle();
   assert.equal(f.messages().length, before, 'a failure from the previous case leaves no message');
   assert.ok(!f.text().includes('舊案件的讀取失敗'));
-  // 新案件裡展開：重新讀取，不沿用舊案件晚到的結果。
+  // 在新案件裡展開時會重新讀取，不沿用舊案件晚到的結果。
   f.click('[data-filter-pane-select="saved"]');
   f.click('[data-action="toggle-high-risk-summary"]'); await settle();
   assert.equal(f.sent('queryHighRiskSummaryScenarios').length, 2, 'the new case asks for its own high-risk summary');
@@ -603,7 +615,7 @@ test('answers that arrive after the case, the saved list or the version changed 
   f.click('[data-action="toggle-scenario"][data-index="0"]'); await settle();
   assert.equal(f.sent('queryFilterVoucherPage').length, 2, 'the new case asks for its own scenario result');
 
-  // 回應前已存清單被換掉（例如另一個情境剛存好）：晚到的第一頁不顯示，畫面不出現舊數字。
+  // 回應回來前已存清單被換掉，例如另一個情境剛存好。晚到的第一頁不顯示，畫面上也不出現舊數字。
   const pendingForOldList = f.request('queryFilterVoucherPage');
   f.store.setSavedScenarios([savedBlankNamed('甲'), savedBlankNamed('乙'), savedBlankNamed('丙')]);
   pendingForOldList.resolve(savedFirstPage('OLD-LIST-1', { voucherCount: 8, summaryRowCount: 8 })); await settle(); await settle();
@@ -611,7 +623,7 @@ test('answers that arrive after the case, the saved list or the version changed 
   assert.doesNotMatch(f.text(), /8符合條件的傳票數量|8符合條件的分錄筆數/);
   assert.ok(!f.text().includes('OLD-LIST-1'));
 
-  // 回應前已存情境的版本換了：同樣不採用，改用新版本重新讀取。
+  // 回應回來前已存情境的版本換了，同樣不採用，改用新版本重新讀取。
   f.click('[data-action="toggle-scenario"][data-index="0"]'); await settle();
   const pendingForOldVersion = f.request('queryFilterVoucherPage');
   assert.equal(pendingForOldVersion.payload.scenarioRevision, 'r1');
@@ -621,7 +633,7 @@ test('answers that arrive after the case, the saved list or the version changed 
   assert.ok(!f.text().includes('OLD-VERSION-1'));
   assert.equal(f.request('queryFilterVoucherPage').payload.scenarioRevision, 'r2', 'the open scenario is read again with the new version');
 
-  // 同一個情境收起再展開時又送了一次：先回來的新結果留著，晚到的舊結果不蓋掉它。
+  // 同一個情境收起再展開時又送了一次請求。先回來的新結果會留著，晚到的舊結果不會蓋掉它。
   const g = savedFixture({ saved: [savedBlankNamed('甲')], pane: 'saved' });
   g.click('[data-action="toggle-scenario"][data-index="0"]'); await settle();
   const first = g.request('queryFilterVoucherPage');
@@ -635,7 +647,7 @@ test('answers that arrive after the case, the saved list or the version changed 
   assert.match(g.$('[data-bind="scenario-preview-0"]').textContent, /NEW-1/);
   assert.ok(!g.text().includes('OLD-1'), 'the superseded answer does not replace the newer one');
 
-  // 高風險條件彙總在途時換開另一個案件，舊的彙總讀取失敗：不留訊息，新案件的畫面也不寫失敗。
+  // 高風險條件彙總在途時換開另一個案件，之後舊的彙總讀取失敗。這時不留訊息，新案件的畫面也不寫失敗。
   const h = savedFixture({ saved: [savedBlankNamed('甲')], pane: 'saved' });
   h.click('[data-action="toggle-high-risk-summary"]'); await settle();
   const staleHighRiskSummary = h.request('queryHighRiskSummaryScenarios');
@@ -645,8 +657,8 @@ test('answers that arrive after the case, the saved list or the version changed 
   assert.equal(h.messages().length, quiet, 'a high-risk summary failure from the previous case leaves no message');
   assert.ok(!h.text().includes('舊案件的彙總失敗'));
 
-  // 還沒有可用版本時仍是兩段：命中數已回來、傳票清單還在途時，已存清單被換掉：晚到的傳票清單不顯示，
-  // 也不留作快取；再展開時重新讀取。有可用版本時只有一段，同樣的情況由上面「已存清單被換掉」那一段涵蓋。
+  // 還沒有可用版本時，讀取仍分成兩段。命中數已經回來、傳票清單還在途時已存清單被換掉，晚到的傳票清單就不顯示，
+  // 也不留作快取，再展開時重新讀取。有可用版本時只有一段，同樣的情況由上面「已存清單被換掉」那一段涵蓋。
   const k = savedFixture({ saved: [savedBlankNamed('甲')], resultRef: null, pane: 'saved' });
   k.click('[data-action="toggle-scenario"][data-index="0"]'); await settle();
   k.request('filterPreview').resolve(scenarioPreview()); await settle();
@@ -659,8 +671,8 @@ test('answers that arrive after the case, the saved list or the version changed 
   assert.ok(!k.text().includes('LATE-1'));
 });
 
-// 傳票清單換頁或展開分錄的讀取還沒回來，畫面上那份結果就被換掉：換了案件、已存清單換了、條件改了，或還沒有可用版本的情境重讀了一次。
-// 晚到的回應說的是已經不在畫面上的清單：失敗不留訊息，成功也不顯示；仍在畫面上的清單照常顯示失敗與「重新載入」。
+// 傳票清單換頁或展開分錄的讀取還沒回來，畫面上那份結果就被換掉了，起因可能是換了案件、已存清單換了、條件改了，或還沒有可用版本的情境重讀了一次。
+// 晚到的回應說的是已經不在畫面上的清單，所以失敗不留訊息，成功也不顯示。仍在畫面上的清單則照常顯示失敗與「重新載入」。
 test('a voucher page or entry read that comes back after its list was replaced is dropped without a message', async () => {
   const lateFailure = async (f, pending, label) => {
     const before = f.messages().length;
@@ -689,7 +701,7 @@ test('a voucher page or entry read that comes back after its list was replaced i
   b.store.setSavedScenarios([savedBlankNamed('甲'), savedBlankNamed('乙')]);
   await lateFailure(b, nextPage, 'a page read for the replaced saved list');
 
-  // 編輯中的預覽：換頁的讀取在途時又加了一條條件，預覽已經作廢。
+  // 編輯中的預覽換頁，讀取還在途時又加了一條條件，這份預覽就作廢了。
   const c = savedFixture();
   c.click('[data-common-card="blankDescription"]');
   c.click('[data-action="preview-scenario"]'); await settle();
@@ -702,7 +714,7 @@ test('a voucher page or entry read that comes back after its list was replaced i
   assert.equal(c.store.getState().filter.preview, null, 'adding a condition discards the preview');
   await lateFailure(c, draftPage, 'a page read for the discarded draft preview');
 
-  // 還沒有可用版本的情境每次重畫都重讀一次；舊的那一份展開分錄的讀取晚到。
+  // 還沒有可用版本的情境每次重畫都會重讀一次，這裡是舊的那一份展開分錄的讀取晚到。
   const d = savedFixture({ saved: [savedBlankNamed('甲')], resultRef: null, pane: 'saved' });
   d.click('[data-action="toggle-scenario"][data-index="0"]'); await settle();
   d.request('filterPreview').resolve(scenarioPreview()); await settle();
@@ -713,7 +725,7 @@ test('a voucher page or entry read that comes back after its list was replaced i
   assert.equal(d.sent('filterPreview').length, 2, 'the redraw reads the scenario again');
   await lateFailure(d, liveEntries, 'an entry read for the result the redraw replaced');
 
-  // 晚到的是成功的回應時同樣不採用：不顯示那一頁，也不會為了已經不在畫面上的清單要求移動焦點。
+  // 晚到的是成功的回應時同樣不採用，不顯示那一頁，也不會為了已經不在畫面上的清單要求移動焦點。
   const g = savedFixture({ saved: [savedBlankNamed('甲')], pane: 'saved' });
   (await openSaved(g)).querySelector('[data-voucher-next]').onclick();
   const latePage = g.request('queryFilterVoucherPage');
@@ -724,7 +736,7 @@ test('a voucher page or entry read that comes back after its list was replaced i
   assert.equal(focusRequests, 0, 'a late page asks for no focus move');
   assert.ok(!g.text().includes('LATE-PAGE-1'), 'the late page is not shown');
 
-  // 對照：清單還在畫面上時，失敗照常寫在清單上並留一則訊息。
+  // 作為對照，清單還在畫面上時，失敗照常寫在清單上並留一則訊息。
   const e = savedFixture({ saved: [savedBlankNamed('甲')], pane: 'saved' });
   const host = await openSaved(e);
   host.querySelector('[data-voucher-next]').onclick();
@@ -776,13 +788,13 @@ test('without a usable version the high-risk summary and the criteria report sta
   assert.equal(f.$('.population-scope__status > span').textContent, '已儲存的篩選情境尚未套用目前規則。');
   assert.equal(f.$('.population-scope__notice').textContent,
     '上列情境全部修改並儲存或移除後，才會顯示高風險條件彙總與全部符合條件的分錄，也才能產生條件篩選報告與工作底稿。');
-  // 硬按停用的報告鈕：不送出、也不留訊息。
+  // 硬按停用的報告鈕不會送出，也不留訊息。
   const before = f.messages().length;
   f.press('[data-action="export-criteria-report"]'); await settle();
   assert.equal(f.sent('exportCriteriaSelectionReport').length, 0);
   assert.equal(f.messages().length, before);
 
-  // 展開情境仍可看前幾筆：沒有版本時用條件內容即時讀，不用已存位置。
+  // 展開情境仍可看前幾筆。沒有版本時改用條件內容即時讀取，請求裡沒有已存位置。
   f.click('[data-action="toggle-scenario"][data-index="0"]'); await settle();
   // 空白摘要卡用欄位空白條件。
   // 共用夾具用第 2 版編輯來源與 common 來源。
@@ -792,7 +804,7 @@ test('without a usable version the high-risk summary and the criteria report sta
   f.request('filterPreview').resolve({ scenario: { count: 3, voucherCount: 2, summaryRowCount: 3, populationScope: 'auditPeriod',
     previewRows: [{ voucherNumber: 'JV-P', glDate: '2025-01-01', accountNumber: '1001', amount: 5 }] } }); await settle();
   assert.deepEqual(plain(f.request('queryFilterVoucherPage').payload), { scenario: wire, populationScope: 'auditPeriod', pageSize: 200 });
-  // 正式後端一律回傳傳票清單；沒有版本時，照條件內容讀出的傳票清單直接列出。
+  // 正式後端一律回傳傳票清單。沒有版本時，照條件內容讀出的傳票清單直接列出。
   f.request('queryFilterVoucherPage').resolve(voucherPage('JV-P')); await settle(); await settle();
   const body = f.$('[data-bind="scenario-preview-0"]');
   assert.match(body.textContent, /JV-P/);
@@ -810,23 +822,23 @@ test('without a usable version the high-risk summary and the criteria report sta
     'step six says the saved scenarios do not follow the current rules yet');
 });
 
-// 來源由草稿的卡片標記推導；已存情境在自己被預覽或編輯儲存時保留來源；自擬情境不帶來源。
+// 來源由草稿的卡片標記推導。已存情境在自己被預覽或編輯儲存時會保留來源，自擬情境則不帶來源。
 // 儲存時只送正在編輯的那一個情境。
-// 這裡的「舊版情境」是對應不回卡片的第 2 版情境：預覽照原樣送回；編輯時對應不回卡片，名稱與動機和一般情境一樣沒有必填標示，
-// 重新儲存送第 2 版、不帶來源；重存後就是一般情境，加過的卡片標得回來。
+// 這裡的「舊版情境」是對應不回卡片的第 2 版情境。預覽時它照原樣送回，編輯時對應不回任何卡片，名稱與動機和一般情境一樣沒有必填標示。
+// 重新儲存時送出的仍是第 2 版，而且不帶來源。重存後它就是一般情境，加過的卡片也標得回來。
 test('previewing or editing one saved scenario keeps its common source, an old-version one maps back to no card, a self-authored one has none, and only that scenario is sent', async () => {
   const f = savedFixture({ saved: [authored('自擬'), savedBlankNamed('空白摘要情境'), noCardScenario('舊版情境')], pane: 'saved' });
   const prescreenBlank = [{ join: 'AND', matchScope: 'row', conditions: [{ type: 'prescreen', join: 'AND', prescreenKey: 'blankDescription' }] }];
-  // 空白摘要卡使用欄位空白條件；舊情境的條件照原文保留。
+  // 空白摘要卡使用欄位空白條件，舊情境的條件則照原文保留。
   const fieldBlank = [{ join: 'AND', matchScope: 'row', conditions: [{ type: 'fieldValue', join: 'AND', field: 'description', operator: 'isBlank', includeBlank: false }] }];
   const blankOrigins = { version: 2, nameIsAutomatic: true, rationaleIsAutomatic: true, groups: [{ cards: ['blankDescription'] }] };
   const authoredOrigins = { version: 2, nameIsAutomatic: false, rationaleIsAutomatic: false, groups: [{ cards: [null] }] };
-  // 有可用版本時展開只讀存好的結果，送位置與版本，不送條件內容；
-  // 條件內容只在還沒有可用版本時隨即時預覽送出，所以三種情境的送出形狀在沒有可用版本的夾具核對。
+  // 有可用版本時，展開只讀存好的結果，請求只帶位置與版本，沒有條件內容。
+  // 條件內容只在還沒有可用版本時隨即時預覽送出，所以三種情境的送出形狀改在沒有可用版本的夾具核對。
   const unversioned = savedFixture({ saved: [authored('自擬'), savedBlankNamed('空白摘要情境'), noCardScenario('舊版情境')], resultRef: null, pane: 'saved' });
   for (const index of [0, 1, 2]) unversioned.click('[data-action="toggle-scenario"][data-index="' + index + '"]');
   await settle();
-  // 展開預覽：三種情境照各自的來源送出；對應不回卡片的情境照存下的第 2 版編輯來源送回，沒有來源代碼。
+  // 展開預覽時，三種情境照各自的來源送出。對應不回卡片的情境照存下的第 2 版編輯來源送回，沒有來源代碼。
   assert.deepEqual(plain(unversioned.sent('filterPreview').map(request => request.payload)), [
     { populationScope: 'auditPeriod', scenario: { name: '自擬', rationale: '合成自擬動機', groups: [{ join: 'AND', matchScope: 'row',
       conditions: [{ type: 'fieldValue', join: 'AND', operator: 'contains', includeBlank: false, field: 'description', values: ['合成'] }] }] } },
@@ -838,7 +850,7 @@ test('previewing or editing one saved scenario keeps its common source, an old-v
   assert.deepEqual(plain(f.sent('queryFilterVoucherPage').map(request => request.payload)), [1, 2, 3].map(scenarioPosition =>
     ({ scenarioPosition, scenarioRevision: 'r1', populationScope: 'auditPeriod', pageSize: 200 })));
 
-  // 編輯對應不回卡片的情境：沒有卡片被標成已選，名稱與動機和一般情境一樣不標選填或必填；改名儲存時送第 2 版、不帶來源，只送這一個。
+  // 編輯對應不回卡片的情境時，沒有卡片被標成已選，名稱與動機和一般情境一樣不標選填或必填。改名儲存時送第 2 版、不帶來源，而且只送這一個情境。
   f.click('[data-action="edit-scenario"][data-index="2"]');
   assert.deepEqual(f.$$('[data-common-card][aria-pressed="true"]').length, 0, 'no card is marked as chosen');
   for (const label of f.$$('[data-save-panel] .form__label')) {
@@ -855,9 +867,9 @@ test('previewing or editing one saved scenario keeps its common source, an old-v
   const renamed = { name: '舊版情境（改名）', rationale: '合成舊版動機', source: null, groups: prescreenBlank, editorOrigins: authoredOrigins };
   f.request('filterScenarioSave').resolve(saveResponse([authored('自擬'), savedBlankNamed('空白摘要情境'), renamed], 3)); await settle(); await settle();
   // 儲存完成後顯示情境數，Ui.run 在句尾接上耗時。
-  // 耗時的寫法：不到 0.1 秒時寫「耗時不到 0.1 秒」，本檔各完成句都照這兩種寫法比對。
+  // 耗時寫成幾秒，不到 0.1 秒時寫「耗時不到 0.1 秒」，本檔各完成句都照這兩種寫法比對。
   assert.match(f.messages()[0].text, /^已儲存篩選情境（3 \/ 10），耗時(?: \d+(?:\.\d)? 秒|不到 0\.1 秒)。$/);
-  // 編輯自擬情境：送出時沒有 source。
+  // 編輯自擬情境時，送出的內容沒有 source。
   f.click('[data-filter-pane-select="saved"]');
   f.click('[data-action="edit-scenario"][data-index="0"]');
 
@@ -868,7 +880,7 @@ test('previewing or editing one saved scenario keeps its common source, an old-v
     editorOrigins: authoredOrigins } });
   assertNoScreenKeys(f.request('filterScenarioSave').payload, 'the self-authored edit');
 
-  // 改成和另一個已存情境同名：不送出並說明；「另存為新情境」不受同名限制，名稱加上「（副本）」。
+  // 改成和另一個已存情境同名時不會送出，並會說明原因。「另存為新情境」不受同名限制，名稱會加上「（副本）」。
   f.request('filterScenarioSave').reject(new Error('合成儲存失敗。')); await settle(); await settle();
   f.type('[data-bind="scenario-name"]', '空白摘要情境');
   f.click('[data-action="save-scenario"]'); await settle();
@@ -882,7 +894,7 @@ test('previewing or editing one saved scenario keeps its common source, an old-v
   assert.equal(copy.scenario.name, '空白摘要情境（副本）');
   assert.equal(Object.hasOwn(copy.scenario, 'source'), false);
 
-  // 編輯標得回卡片的空白摘要情境，拿掉那張卡改用欄位條件：已存的 common 來源不沿用，儲存時沒有 source。
+  // 編輯標得回卡片的空白摘要情境，拿掉那張卡改用欄位條件後，已存的 common 來源不再沿用，儲存時沒有 source。
   const g = savedFixture({ saved: [authored('自擬'), savedBlankNamed('空白摘要情境')], pane: 'saved' });
   g.click('[data-action="edit-scenario"][data-index="1"]');
   assert.equal(g.$('[data-common-card="blankDescription"]').getAttribute('aria-pressed'), 'true', 'the card maps back from the saved origin');
@@ -901,8 +913,8 @@ test('previewing or editing one saved scenario keeps its common source, an old-v
   assert.equal(Object.hasOwn(rewritten.scenario, 'source'), false, 'a restored common scenario without its card is no longer sent with the common source');
   assertNoScreenKeys(rewritten, 'the rewritten scenario');
 
-  // 對應不回卡片的情境加上一張卡存過一次後，送出的是第 2 版，那張卡帶 common 來源；之後再編輯，卡片標得回來；
-  // 把卡拿掉後就是一般情境，不帶來源。
+  // 對應不回卡片的情境加上一張卡存過一次時，送出的是第 2 版，那張卡帶 common 來源。之後再編輯，卡片標得回來。
+  // 把卡拿掉後，它就是一般情境，送出時不帶來源。
   const h = savedFixture({ saved: [noCardScenario('舊版情境'), noCardScenario('另一個舊版情境')], pane: 'saved' });
   h.click('[data-action="edit-scenario"][data-index="0"]');
   h.click('[data-common-card="specificTrailingDigits"]');
@@ -930,8 +942,8 @@ test('previewing or editing one saved scenario keeps its common source, an old-v
   assertNoScreenKeys(withoutCard, 'the scenario without its card saved again');
 });
 
-// 「非營業日之分錄」直接加入一條條件；已儲存情境裡也可能是只包一條條件的子條件組，照樣能讀，也認得是這張卡。
-// 使用者編輯這種情境時，卡片標成已選、條件照原樣留著；重新儲存時條件照原樣送回、編輯來源記這張卡、
+// 「非營業日之分錄」會直接加入一條條件。已儲存情境裡也可能存成只包一條條件的子條件組，這種情境照樣能讀，也認得出是這張卡。
+// 使用者編輯這種情境時，卡片標成已選，條件照原樣留著。重新儲存時條件照原樣送回，編輯來源記這張卡，
 // 來源代碼是 common。另一次編輯時再按一次卡片，拿掉的就是那個子條件組。
 test('a scenario saved with the earlier one-condition bracket of the non-business-day card is still that card when edited and saved again', async () => {
   const bracket = [{ join: 'AND', matchScope: 'row', conditions: [{ type: 'group', join: 'AND', conditions: [
@@ -958,7 +970,7 @@ test('a scenario saved with the earlier one-condition bracket of the non-busines
   assert.equal(g.$('[data-common-card="nonBusinessDay"]').getAttribute('aria-pressed'), 'false');
 });
 
-// 移除的確認問題出現在該情境那一列，說明移除的影響；移除只送那一個情境。
+// 移除的確認問題出現在要移除的情境那一列，說明移除的影響。移除時只送那一個情境。
 test('removing a saved scenario asks in its own row, cancel returns focus, a new list or case clears the question, and only confirming sends it', async () => {
   const f = savedFixture({ saved: [savedBlankNamed('甲'), savedBlankNamed('乙'), savedBlankNamed('丙')], pane: 'saved' });
   const active = () => f.dom.document.activeElement;
@@ -970,23 +982,23 @@ test('removing a saved scenario asks in its own row, cancel returns focus, a new
   const warning = area.querySelector('.form-notice');
   assert.ok(warning.classList.contains('form-notice--warning'), 'the impact is an amber reminder');
   assert.match(warning.textContent, /移除/);
-  // 黃色提示只顯示情境需要重新檢查。
+  // 黃色提示說明會移除這個情境，如果正在編輯它，目前的條件也會清空。
   assert.equal(warning.textContent, '移除這個情境；若正在編輯它，目前的條件也會清空。');
   assert.match(warning.textContent, /編輯/, 'it says what happens to the conditions being edited');
   assert.equal(f.$('[data-action="remove-scenario"][data-index="1"]').hidden, true);
   assert.ok(active() === f.$('[data-action="cancel-remove-scenario"][data-index="1"]'), 'focus moves to cancel');
   assert.equal(f.scenarioWrites().length, 0, 'pressing remove alone sends nothing');
 
-  // 取消：問題收起，焦點回到同一列的情境標題。
+  // 按取消後問題收起，焦點回到同一列的情境標題。
   f.click('[data-action="cancel-remove-scenario"][data-index="1"]');
   assert.ok(confirmArea() === null);
   assert.ok(active() === f.$('[data-action="toggle-scenario"][data-index="1"]'), 'focus returns to the same row');
 
-  // 已存清單被換掉（例如另一個動作存好了）：問題收起。
+  // 已存清單被換掉時，例如另一個動作剛存好，問題也會收起。
   f.click('[data-action="remove-scenario"][data-index="1"]');
   f.store.setSavedScenarios([savedBlankNamed('甲'), savedBlankNamed('乙'), savedBlankNamed('丙')]);
   assert.ok(confirmArea() === null, 'a replaced list clears the question');
-  // 換開另一個案件：問題也收起。
+  // 換開另一個案件時，問題也會收起。
   f.click('[data-action="remove-scenario"][data-index="1"]');
   f.store.setProject({ projectId: 'another-synthetic-case' });
   f.click('[data-filter-pane-select="saved"]');
@@ -1008,14 +1020,14 @@ test('removing a saved scenario asks in its own row, cancel returns focus, a new
   assert.equal(f.$('[data-action="toggle-scenario"][data-index="1"]').closest('.saved-scenario').querySelector('.saved-scenario__name').textContent, '2. 丙');
 });
 
-// 重新檢查不整批失敗。
+// 重新檢查會更新能更新的情境，列出仍需修改的情境，不會整批失敗。
 test('rechecking updates what it can, lists what still needs editing and never fails as a whole', async () => {
   const problems = [{ position: 1, name: '甲', messages: ['合成原因一'] }, { position: 2, name: '乙', messages: ['合成原因二'] }];
   const saved = [savedBlankNamed('甲'), savedBlankNamed('乙'), savedBlankNamed('丙')];
   const f = savedFixture({ saved, resultRef: null, check: { status: 'needsEdit', recalculatedCount: 0, problems } });
   const list = () => f.$('.filter-scenario-problems');
   assert.equal(list().querySelectorAll('li').length, 2);
-  // 連線失敗：說明是這個按鈕的動作失敗，清單不變。
+  // 連線失敗時，訊息說明是這個按鈕的動作失敗，清單不變。
   f.click('[data-action="resave-scenarios"]'); await settle();
   assert.deepEqual(plain(f.request('filterScenarioRecheck').payload), { populationScope: 'auditPeriod' }, 'no scenario list is sent');
   f.request('filterScenarioRecheck').reject(new Error('合成連線失敗')); await settle(); await settle();
@@ -1024,7 +1036,7 @@ test('rechecking updates what it can, lists what still needs editing and never f
   assert.match(f.messages()[0].text, /失敗/);
   assert.equal(list().querySelectorAll('li').length, 2);
 
-  // 一個仍需修改：其他的更新，清單只剩那一個，訊息是一般說明，不是失敗。
+  // 只有一個仍需修改時，其他情境會更新，清單只剩那一個，訊息的等級是一般說明。
   f.click('[data-action="resave-scenarios"]'); await settle();
   assert.equal(f.sent('filterScenarioRecheck').length, 2);
   f.request('filterScenarioRecheck').resolve({ ok: true, position: null, savedCount: 3, scenarios: saved, resultRef: null,
@@ -1038,7 +1050,7 @@ test('rechecking updates what it can, lists what still needs editing and never f
   assert.ok(f.$('[data-action="resave-scenarios"]') !== null, 'the button stays while a scenario still needs editing');
   assert.equal(f.sent('filterCommit').length, 0);
 
-  // 全部可以套用：清單與按鈕都收起，結果解鎖。
+  // 全部可以套用時，清單與按鈕都收起，結果解除鎖定。
   f.click('[data-action="resave-scenarios"]'); await settle();
   f.request('filterScenarioRecheck').resolve({ ok: true, position: null, savedCount: 3, scenarios: saved, resultRef: { revision: 'r3', populationScope: 'auditPeriod' },
     filterScenarioCheck: { status: 'current', recalculatedCount: 3, problems: [] }, staleState: { validation: false, prescreen: false, filter: false } });
@@ -1088,7 +1100,7 @@ test('when the backend invalidates only filter hits, expanded scenarios stay ope
   await settle();
   const toggle = f.$('[data-action="toggle-scenario"][data-index="0"]');
   assert.equal(f.$('[data-bind="scenario-body-0"]').hidden, false, 'the expanded scenario stays open');
-  // 同功能的元件只留一套：展開的字固定，開著由 aria-expanded 與箭頭表示。
+  // 同功能的元件只留一套，展開按鈕的字固定，是否開著由 aria-expanded 與箭頭表示。
   // 情境的整列標題就是開關，字是情境名稱。
   assert.equal(toggle.textContent, '1. 甲');
   assert.equal(toggle.getAttribute('aria-expanded'), 'true');
@@ -1097,7 +1109,7 @@ test('when the backend invalidates only filter hits, expanded scenarios stay ope
   assert.doesNotMatch(f.$('[data-bind="scenario-preview-0"]').textContent, /OLD-1/, 'the outdated rows are gone');
   assert.equal(f.$('[data-bind="high-risk-summary-body"]').hidden, false, 'the high-risk summary stays open');
   assert.equal(f.sent('queryHighRiskSummaryScenarios').length, 2, 'the high-risk summary is asked again');
-  // 過期旗標與報告清單照後端的回應；沒有被宣告失效的驗證結果保留。
+  // 過期旗標與報告清單照後端的回應更新，沒有被宣告失效的驗證結果則保留。
   assert.deepEqual(plain(f.store.getState().staleState), { validation: false, prescreen: false, filter: true });
   assert.deepEqual(plain(f.store.getState().reports), [criteriaReport('r1', true)]);
   assert.ok(f.store.getState().results.validate === validate, 'validation results that were not invalidated stay');
@@ -1106,11 +1118,11 @@ test('when the backend invalidates only filter hits, expanded scenarios stay ope
   assert.deepEqual(plain(f.store.getState().reports), [criteriaReport('r1', true)]);
 });
 
-// 命中明細的欄位取自後端的欄位資訊；抽樣明細的部分在 frontend-journey-step4.test.cjs。
+// 命中明細的欄位取自後端的欄位資訊，抽樣明細的部分在 frontend-journey-step4.test.cjs。
 // 攸關資料元素欄的值只從 customValues 取，同名的頂層鍵 999 是干擾值。
 const RDE_COLUMN = { key: 'rde.amount1', label: '合成金額欄', valueType: 'amount', isCustom: true };
 test('hit details show the backend RDE amount column with values from customValues', async () => {
-  // 實際使用的路：展開已存情境，點傳票那一列展開分錄。
+  // 照使用者實際的操作，先展開已存情境，再點傳票那一列展開分錄。
   // 傳票與分錄在同一張表，傳票是分組列，點整列就在下方列出分錄，分錄共用傳票表的欄位。
   // 表頭取自傳票頁，傳票頁與分錄頁的欄位資訊來自後端同一份欄位設定。
   // 有可用版本時展開只讀一次傳票頁。
@@ -1136,7 +1148,7 @@ test('hit details show the backend RDE amount column with values from customValu
 // 第三部分　開案時有待修正的舊情境
 // ================================================================================================
 
-// 開案：用正式的 JetUi.openProject 送 projectLoad，回應後讀訊息紀錄（logRecent），兩個都由測試回應。
+// openCase 用正式的 JetUi.openProject 送 projectLoad，回應後讀訊息紀錄 logRecent，兩個請求都由測試回應。
 async function openCase(f, load) {
   const opening = f.window.JetUi.openProject('合成案件');
   assert.deepEqual(plain(f.request('projectLoad').payload), { projectId: '合成案件' });
@@ -1146,14 +1158,14 @@ async function openCase(f, load) {
   await opening; await settle();
 }
 
-// 等級是需要注意（warn）：訊息分三級，這句列為 warn。
+// 訊息分三級，這句的等級是需要注意，也就是 warn。
 test('opening a case after a rule upgrade logs the confirmed sentence once, and only then', async () => {
   const recalculated = savedFixture();
   await openCase(recalculated, { filterScenarios: [savedBlankNamed('甲'), savedBlankNamed('乙')], filterResultRef: { revision: 'r9', populationScope: 'auditPeriod' },
     filterScenarioCheck: { status: 'recalculated', recalculatedCount: 2, problems: [] } });
   const upgrade = recalculated.messages().filter(message => /篩選規則已更新/.test(message.text));
   assert.deepEqual(upgrade, [{ text: '篩選規則已更新，已重算 2 個情境；之前的條件篩選報告與底稿需要重新產生。', level: 'warn' }]);
-  // 已是目前規則：不記這一句。
+  // 情境已經符合目前規則時，不記這一句。
   const current = savedFixture();
   await openCase(current, { filterScenarios: [savedBlankNamed('甲')], filterResultRef: { revision: 'r9', populationScope: 'auditPeriod' },
     filterScenarioCheck: { status: 'current', recalculatedCount: 0, problems: [] } });
@@ -1161,9 +1173,9 @@ test('opening a case after a rule upgrade logs the confirmed sentence once, and 
 });
 
 // 逐字比對過期提示、「條件內容無法讀取」與「尚未選擇比較方式」。
-// 原因句由後端產生，這裡確認畫面照樣逐筆列出、不改字；清單最後的下一步只寫一次。
-// 提示避免專業術語、不得過長，下一步不逐筆重複。
-// 甲用到 JET 認不得的 GL 欄位 voucherDate：條件標題與讀回不印程式代號，寫法和其他認不得的欄位相同。
+// 原因句由後端產生，這裡確認畫面照樣逐筆列出、不改字，清單最後的下一步只寫一次。
+// 提示避免專業術語，不能太長，下一步也不逐筆重複。
+// 甲用到 JET 認不得的 GL 欄位 voucherDate，條件標題與讀回不印出程式代號，寫法和其他認不得的欄位相同。
 const N1 = '請到「進階條件篩選」修改後儲存，或移除不需要的情境。';
 const DESCRIPTION_RULE = { type: 'fieldValue', join: 'AND', field: 'description', operator: 'contains', values: ['合成'] };
 const retiredFieldScenario = name => ({ name, rationale: '合成舊情境動機', groups: [{ join: 'AND', matchScope: 'row', conditions: [
@@ -1195,7 +1207,7 @@ test('scenarios to fix are listed one by one on steps five and six, and fixing t
   const R3_23 = '上列情境全部修改並儲存或移除後，才會顯示高風險條件彙總與全部符合條件的分錄，也才能產生條件篩選報告與工作底稿。';
   assert.equal(count(f.text(), R3_23), 1);
 
-  // 一個一個修改：先開甲。已存清單與編輯畫面都不出現程式代號 voucherDate。
+  // 一個一個修改，先開甲。已存清單與編輯畫面都不出現程式代號 voucherDate。
   f.click('[data-filter-pane-select="saved"]');
   f.click('[data-action="toggle-scenario"][data-index="0"]');
   assert.match(f.$('[data-bind="scenario-body-0"]').textContent, /已不存在的欄位 在非營業日/);
@@ -1204,17 +1216,17 @@ test('scenarios to fix are listed one by one on steps five and six, and fixing t
   assert.equal(retiredRow.querySelector('.filter-rule-heading strong').textContent, '欄位已不存在');
   // 條件卡片說明此欄位目前未配對。
   assert.ok(retiredRow.textContent.includes('此欄位目前未配對，請回第三步確認，或移除後重新加入。'));
-  // 讀回裡認不得的欄位那一段逐字比對；後面傳票摘要那一條只確認有接上。
+  // 讀回裡認不得的欄位那一段逐字比對，後面傳票摘要那一條只確認有接上。
   const readback = f.$('.filter-readback .scenario-readback').textContent;
   assert.ok(readback.startsWith('篩選條件：已不存在的欄位 在非營業日；空白不列入 且 '), readback);
   assert.match(readback, /傳票摘要/);
   assert.ok(!f.text().includes('voucherDate'), 'no program code is shown for the removed field');
-  // 照原樣按儲存：畫面先擋下，說明那一條要重新選擇欄位（位置字首、提示框原因與「尚需補齊：」逐字比對）。
+  // 照原樣按儲存時，畫面先擋下，並說明那一條要重新選擇欄位。位置字首、提示框原因與「尚需補齊：」都逐字比對。
   
   f.click('[data-action="save-scenario"]'); await settle();
   assert.equal(f.scenarioWrites().length, 0, 'a scenario that still uses the removed field is not sent');
   assert.equal(f.notice(), '尚需補齊：第 1 組第 1 條：重新選擇欄位，或回到第三步確認配對');
-  // 刪掉這一條後儲存：只送甲，送出的條件只剩傳票摘要那一條。
+  // 刪掉這一條後儲存，只送甲，送出的條件只剩傳票摘要那一條。
   retiredRow.querySelector('[data-action="remove-rule"]').fire('click');
   
   f.click('[data-action="save-scenario"]'); await settle();
@@ -1241,7 +1253,7 @@ test('scenarios to fix are listed one by one on steps five and six, and fixing t
   assert.deepEqual(items(), ['情境 2「丙」：尚未選擇比較方式。']);
   f.draw('export');
   assert.equal(f.$('[data-action="export-working-paper"]').disabled, true, 'step six stays locked while one scenario still needs editing');
-  // 最後改好丙：清單消失，第六步可以匯出。
+  // 最後改好丙之後清單消失，第六步可以匯出。
   f.draw('filter');
   f.click('[data-filter-pane-select="saved"]');
   f.click('[data-action="edit-scenario"][data-index="1"]');
@@ -1257,7 +1269,7 @@ test('scenarios to fix are listed one by one on steps five and six, and fixing t
   assert.equal(f.$('[data-action="export-working-paper"]').disabled, false, 'step six can export once every scenario is fixed');
 });
 
-// 沒有逐筆清單時（資料不一致，或後端只知道要重新檢查）：第五、六步各寫一次同一句，請使用者按「重新檢查並儲存情境」。
+// 資料不一致，或後端只知道要重新檢查而沒有逐筆清單時，第五、六步各寫一次同一句，請使用者按「重新檢查並儲存情境」。
 test('without a per-scenario list both steps say once that rechecking will list what to edit', async () => {
   const f = savedFixture();
   await openCase(f, { filterScenarios: [savedBlankNamed('甲')], filterResultRef: null,
@@ -1282,8 +1294,8 @@ const RDE_FIELDS = [
   { fieldId: 'rde.amt', label: '合成金額欄', valueType: 'amount', sourceColumn: 'SynAmount' },
   { fieldId: 'rde.txt', label: '合成文字欄', valueType: 'text', sourceColumn: 'SynText' },
   { fieldId: 'rde.flag', label: '合成未知型別欄', valueType: 'boolean', sourceColumn: 'SynFlag' }];
-// 新增條件的入口不提供已停用的型別；舊情境裡的這些型別讀回成已停用的條件，只能刪除。
-// 案件已確認攸關資料元素欄位、科目配對完整、有授權清單，舊的可用條件都成立，仍不得出現這些型別。
+// 新增條件的入口不提供已停用的型別。舊情境裡的這些型別讀回後是已停用的條件，只能刪除。
+// 即使案件已確認攸關資料元素欄位、科目配對完整，也有授權清單，舊的可用條件都成立，仍然不能出現這些型別。
 // 特定人員、特定摘要、空白摘要與特定尾數四張卡用欄位條件。兩種舊式筆數條件也停用，列在同一份清單。
 const LEGACY_TYPES = ['text', 'textSet', 'dateRange', 'numRange', 'typed', 'customKeywords', 'customTrailingZeros', 'trailingDigits',
   'customPreparerEntryCount', 'customAccountEntryCount'];
@@ -1300,12 +1312,12 @@ const assertCurrentTypes = (types, label) => {
   for (const type of types) assert.ok(CURRENT_TYPES.includes(type) && !LEGACY_TYPES.includes(type), label + ' adds the current type ' + type);
 };
 test('no entry for adding a condition offers an old-style condition type', () => {
-  // 情境範例預設隱藏；這個測試也要逐一套用範例，所以先把開關打開。
+  // 情境範例預設隱藏，這個測試也要逐一套用範例，所以先把開關打開。
   const f = savedFixture({ rdeFields: RDE_FIELDS, features: { scenarioTemplates: true } });
   f.store.setAuthorizedPreparerState({ rowCount: 2 });
-  // 每一段從空白草稿開始；空白草稿換掉時不會詢問是否儲存。
+  // 每一段都從空白草稿開始，空白草稿被換掉時不會詢問是否儲存。
   const reset = () => f.store.setFilterDraft(null);
-  // 常用篩選條件的卡片：每張卡帶入的型別寫死，來源身分另外保留。卡片用代號識別。
+  // 常用篩選條件的卡片，每張卡帶入的型別寫死，來源身分另外保留。卡片用代號識別。
   // 非營業日之分錄直接加入一條欄位條件，沒有包一層只有一條的子條件組。
   const expectedCards = { revenueDebitNearQuarterEnd: ['revenueDebitNearQuarterEnd'], fixedAssetDebitExpenseCredit: ['specialAccountCategoryPair'],
     revenueWithoutNormalCounterpart: ['revenueWithoutNormalCounterpart'], manualRevenueEntry: ['manualRevenueEntry'], specificPreparer: ['fieldValue'],
@@ -1319,8 +1331,8 @@ test('no entry for adding a condition offers an old-style condition type', () =>
   }
   assert.deepEqual(cards, expectedCards);
 
-  // 欄位條件分頁的欄位按鈕（含三種型別的攸關資料元素欄位）。類別組的借貸別、人工/自動分錄與科目分類各帶入一條既有型別的條件，
-  // 其他欄位帶入欄位條件。
+  // 欄位條件分頁的欄位按鈕，包含三種型別的攸關資料元素欄位。類別組的借貸別、人工/自動分錄與科目分類各帶入一條既有型別的條件，
+  // 其他欄位則帶入欄位條件。
   f.click('[data-condition-source="field"]');
   const fieldKeys = f.$$('[data-add-field]').map(button => button.getAttribute('data-add-field'));
   for (const id of ['rde.date', 'rde.amt', 'rde.txt']) assert.ok(fieldKeys.includes(id), id + ' has a field button');
@@ -1328,7 +1340,7 @@ test('no entry for adding a condition offers an old-style condition type', () =>
   for (const key of Object.keys(choiceTypes)) assert.ok(fieldKeys.includes(key), key + ' has a field button');
   for (const key of fieldKeys) { f.click('[data-add-field="' + key + '"]'); assert.deepEqual(ruleTypes(f.draft()), choiceTypes[key] || ['fieldValue'], key); reset(); }
 
-  // 欄位底下的常用查法：逐一按下其中可用的。
+  // 逐一按下欄位底下可用的常用查法。
   const checkKeys = f.$$('[data-add-shortcut]').filter(node => !node.disabled).map(node => node.getAttribute('data-add-shortcut'));
   assert.ok(checkKeys.length > 10, 'the field shortcuts are listed');
   for (const key of checkKeys) {
@@ -1337,7 +1349,7 @@ test('no entry for adding a condition offers an old-style condition type', () =>
     reset();
   }
 
-  // 預篩選分頁直接列出每一條預篩選規則：逐一按下其中可用的條件。
+  // 預篩選分頁直接列出每一條預篩選規則，這裡逐一按下其中可用的條件。
   f.click('[data-condition-source="prescreen"]');
   for (const key of f.$$('[data-add-prescreen]').filter(node => !node.disabled).map(node => node.getAttribute('data-add-prescreen'))) {
     f.click('[data-add-prescreen="' + key + '"]');
@@ -1377,15 +1389,15 @@ test('no entry for adding a condition offers an old-style condition type', () =>
   }
 });
 
-// 同功能的元件只留一套：已儲存情境的「操作」和資料預覽的「其他資料」用同一個共用選單（ui-core.js 的 bindMenus）。
-// 這裡照使用者的操作走一遍：用滑鼠與鍵盤打開、一次只開一個、Esc 與 Tab 與點其他地方關閉，按下動作後選單關閉、焦點去該去的地方。
+// 同功能的元件只留一套，已儲存情境的「操作」和資料預覽的「其他資料」用同一個共用選單，也就是 ui-core.js 的 bindMenus。
+// 這裡照使用者的操作走一遍：用滑鼠與鍵盤打開、一次只開一個、按 Esc、Tab 或點其他地方關閉，按下動作後選單關閉，焦點移到該去的地方。
 test('each saved scenario\'s actions menu opens from its button or the keyboard, only one at a time, and closes on Esc, Tab, an outside click or a chosen action', () => {
   const f = savedFixture({ saved: [savedBlankNamed('甲'), savedBlankNamed('乙')], pane: 'saved' });
   const active = () => f.dom.document.activeElement;
   const toggle = index => f.$$('.saved-scenario .jet-menu__toggle')[index];
   const menu = index => f.$('#saved-actions-' + index);
   const items = index => menu(index).querySelectorAll('[role="menuitem"]');
-  // 標記：按鈕指向自己那一列的選單；選單是 role="menu"，三個動作只能用方向鍵到達。
+  // 按鈕的標記指向自己那一列的選單，選單是 role="menu"，三個動作只能用方向鍵到達。
   assert.equal(toggle(0).getAttribute('aria-haspopup'), 'menu');
   assert.equal(toggle(0).getAttribute('aria-controls'), 'saved-actions-0');
   assert.equal(toggle(0).getAttribute('aria-expanded'), 'false');
@@ -1395,7 +1407,7 @@ test('each saved scenario\'s actions menu opens from its button or the keyboard,
   assert.deepEqual(items(0).map(item => item.textContent), ['編輯', '複製', '移除']);
   for (const item of items(0)) assert.equal(item.getAttribute('tabindex'), '-1');
 
-  // 鍵盤：方向鍵下打開並停在第一項，上下循環，Home、End 到頭尾，Esc 關閉並回到按鈕；方向鍵上打開時停在最後一項，Tab 關閉。
+  // 鍵盤操作：方向鍵下打開並停在第一項，上下循環，Home、End 到頭尾，Esc 關閉並回到按鈕。方向鍵上打開時停在最後一項，Tab 會關閉選單。
   toggle(0).focus();
   assert.equal(toggle(0).dispatch('keydown', { key: 'ArrowDown' }).defaultPrevented, true);
   assert.equal(toggle(0).getAttribute('aria-expanded'), 'true'); assert.equal(menu(0).hidden, false);
@@ -1412,7 +1424,7 @@ test('each saved scenario\'s actions menu opens from its button or the keyboard,
   active().dispatch('keydown', { key: 'Tab' });
   assert.equal(menu(0).hidden, true, 'Tab closes the menu');
 
-  // 滑鼠：再按一次同一個按鈕關閉；打開另一列的選單時，前一個關閉；點畫面其他地方關閉。
+  // 滑鼠操作：再按一次同一個按鈕會關閉，打開另一列的選單時前一個會關閉，點畫面其他地方也會關閉。
   toggle(0).dispatch('click'); assert.equal(menu(0).hidden, false);
   toggle(0).dispatch('click'); assert.equal(menu(0).hidden, true, 'the same button closes it again');
   toggle(0).dispatch('click');
@@ -1424,7 +1436,7 @@ test('each saved scenario\'s actions menu opens from its button or the keyboard,
   f.$('[data-bind="saved-scenarios-title"]').dispatch('click');
   assert.equal(menu(1).hidden, true, 'a click elsewhere closes the menu');
 
-  // 按下「移除」：選單關閉，確認問題在同一列出現，焦點在「取消」，選單裡的「移除」先藏起來。
+  // 按下「移除」後選單關閉，確認問題在同一列出現，焦點在「取消」，選單裡的「移除」先藏起來。
   toggle(1).dispatch('click');
   items(1)[2].focus(); items(1)[2].dispatch('click');
   assert.ok(f.$('.saved-scenario__confirm') !== null, 'the removal question appears');
@@ -1466,7 +1478,7 @@ test('an actions menu without room below opens upward, and a row with room below
   toggle(0).dispatch('click');
   assert.equal(opensUp(0), false, 'a row with room below opens downward');
 
-  // 捲動後再打開會重新量：同一列移到上方時改回往下展開。
+  // 捲動後再打開會重新量，同一列移到上方時改回往下展開。
   rowAt(1, 300);
   toggle(1).dispatch('click');
   assert.equal(opensUp(1), false, 'reopening measures the space again');
@@ -1499,7 +1511,7 @@ test('staying in the unsaved-changes dialog opened from a scenario\'s actions me
 });
 
 // 在「尚未儲存」對話框選了「不儲存，直接編輯」，換情境的那一步卻中途出錯（這裡讓寫入草稿的那一次丟出例外）。
-// 使用者再按一次「編輯」時，對話框照樣跳出來，不會被當成上一個對話框還開著而沒有反應；這一次順利換到要編輯的情境。
+// 使用者再按一次「編輯」時，對話框照樣跳出來，不會因為被當成上一個對話框還開著而沒有反應。這一次也順利換到要編輯的情境。
 test('when the step after the unsaved-changes dialog breaks, pressing edit again still opens the dialog', () => {
   const f = savedFixture({ saved: [savedBlankNamed('甲'), savedBlankNamed('乙')], pane: 'saved' });
   f.dom.document.body = f.dom.element('body');
@@ -1522,7 +1534,7 @@ test('when the step after the unsaved-changes dialog breaks, pressing edit again
   assert.equal(f.draft().__editingIndex, 1, 'this time the other scenario is opened for editing');
 });
 
-// 同功能的元件只留一套：第五步的兩組頁籤和其他頁籤一樣，方向鍵左右、Home、End 直接換頁，
+// 同功能的元件只留一套，第五步的兩組頁籤和其他頁籤一樣，方向鍵左右、Home、End 直接換頁，
 // 只有選中的頁籤留在 Tab 鍵順序裡。
 test('step five work and condition-source tabs switch with arrow keys, Home and End, and keep only the selected tab in the Tab order', () => {
   const f = savedFixture({ saved: [savedBlankNamed('甲')] });
@@ -1559,8 +1571,8 @@ test('step five work and condition-source tabs switch with arrow keys, Home and 
   assert.equal(f.$('[data-condition-pane="field"]').hidden, false);
 });
 
-// 同功能的元件只留一套：展開的字固定，開關寫在 aria-expanded，aria-controls 指向它打開的內容。
-// 情境的整列標題也是開關：字是情境名稱，再點一次收起。
+// 同功能的元件只留一套，展開按鈕的字固定，開關狀態寫在 aria-expanded，aria-controls 指向它打開的內容。
+// 情境的整列標題也是開關，字是情境名稱，再點一次就收起。
 test('the scenario title row and 查看彙總 keep their labels and report what they open through aria-expanded and aria-controls', async () => {
   const f = savedFixture({ saved: [savedBlankNamed('甲')], pane: 'saved' });
   const result = () => f.$('[data-action="toggle-scenario"][data-index="0"]');
@@ -1593,7 +1605,7 @@ test('the scenario title row and 查看彙總 keep their labels and report what 
 
 
 // TB 匯入回應帶後端失效清單時，第五步和 GL 匯入一樣清掉已存情境、草稿、預覽與命中快取，因為改動 TB 視同改動 GL。
-// 走正式匯入步驟套用回應的 applyResponse，不直接呼叫 store。
+// 這裡呼叫正式匯入步驟用來套用回應的 applyResponse，沒有直接操作 store。
 test('a trial-balance import response that invalidates filter results clears the saved scenarios and the hit cache like a GL import', async () => {
   const f = savedFixture({ saved: [savedBlankNamed('甲'), savedBlankNamed('乙')], pane: 'saved' });
   const vm = require('node:vm'), fs = require('node:fs'), path = require('node:path');
@@ -1607,7 +1619,7 @@ test('a trial-balance import response that invalidates filter results clears the
   const generation = before.filterResultGeneration;
   assert.equal(before.filter.savedScenarios.length, 2);
 
-  // 後端對 TB 匯入回的失效清單：驗證、預篩選、篩選命中與情境定義都失效，科目配對清掉（AuditDependencyPolicy 的 TbImport）。
+  // 後端照 AuditDependencyPolicy 的 TbImport 規則，對 TB 匯入回覆這份失效清單：驗證、預篩選、篩選命中與情境定義都失效，科目配對也清掉。
   f.window.exposedImport.applyResponse('tb', { batchId: 'tb-synthetic', rowCount: 3, columns: ['科目代號', '科目名稱', '本期變動'],
     sources: [{ fileName: 'synthetic-tb.xlsx' }],
     invalidatedResults: { validation: true, prescreen: true, filter: true, filterScenarios: true, accountMapping: true },
@@ -1631,8 +1643,8 @@ test('a trial-balance import response that invalidates filter results clears the
   assert.doesNotMatch(f.dom.content.textContent, /OLD-1/, 'the outdated hit rows are gone');
 });
 
-// 有卡片時自動產生的動機只列前五張卡的評估說明，只寫卡片名稱或「自訂：」加條件的那幾行不列，
-// 改寫過的動機照樣整段列出。下面兩則確認只寫卡片名稱的「空白摘要」不列出。
+// 有卡片時，自動產生的動機只列出前五張卡的評估說明，只寫卡片名稱或「自訂：」加條件的那幾行不列出。
+// 改寫過的動機照樣整段列出。下面兩則確認只寫卡片名稱的「空白摘要」不會列出。
 const generatedRationale = () => ({ ...authored('自訂自動'), rationale: '檢視符合以下條件的分錄：摘要包含 合成。' });
 
 test('saved scenarios hide the rationale generated from custom conditions and the card-name lines, and keep handwritten rationales', () => {
@@ -1654,8 +1666,8 @@ test('step six shows handwritten rationales and lists the conditions instead of 
   assert.match(meta[2], /摘要/, 'the conditions are listed instead of the card name');
 });
 
-// 有卡片時列出動機的三種情形。卡片的評估說明照 ui-core.js 的 FILTER_COMMON_CONDITIONS 逐字寫下；
-// 情境只用特定人員與空白摘要兩張卡，或特定人員加一條自訂條件，以及使用者改寫過的動機。
+// 有卡片時列出動機的三種情形，卡片的評估說明照 ui-core.js 的 FILTER_COMMON_CONDITIONS 逐字寫下。
+// 三種情形分別是只用特定人員與空白摘要兩張卡、特定人員加一條自訂條件，以及使用者改寫過的動機。
 const PREPARER_EVALUATION = '執行長、財務長及高階主管通常不預期會經手會計分錄編製或過帳。且因高階主管所處的位置常有能力能直接或間接操縱會計記錄來進行財務報表舞弊。誘因或壓力愈大，則愈有可能合理化其舞弊行為。';
 const preparerRule = { type: 'fieldValue', join: 'AND', field: 'createdBy', operator: 'in', values: ['合成主管'], includeBlank: false };
 const blankRule = { type: 'fieldValue', join: 'AND', field: 'description', operator: 'isBlank', includeBlank: false };
@@ -1688,10 +1700,11 @@ test('with cards the step-six options show only the evaluation notes, and a rewr
 // 第五部分　補充：後端回報的錯誤與儲存鈕上方的提示，畫在使用者現在看得到的畫面上
 // ================================================================================================
 //
-// 使用者的操作：上一次作業失敗、步驟上方還留著失敗提示時，再按儲存、預覽或確認移除；之後繼續加條件、改條件、打名稱；
-// 在「已儲存情境」分頁編輯另一個情境時選「儲存並編輯」，目前的條件還沒補齊，或後端退回其中一條。
-// 前三個測試用整個 JET 畫面（共用夾具 bootFullApp）：中央面板由正式的 app.js 重畫，步驟上方的失敗提示出現與拿掉時
-// 目前步驟的內容整塊換掉，所以看得出錯誤是不是標在換上來的那一塊。其餘用本檔的 savedFixture。
+// 這一段涵蓋的使用者操作：
+//   - 上一次作業失敗、步驟上方還留著失敗提示時，再按儲存、預覽或確認移除，之後繼續加條件、改條件、打名稱。
+//   - 在「已儲存情境」分頁編輯另一個情境時選「儲存並編輯」，但目前的條件還沒補齊，或後端退回其中一條。
+// 前三個測試用整個 JET 畫面，也就是共用夾具 bootFullApp。中央面板由正式的 app.js 重畫，步驟上方的失敗提示出現與拿掉時，
+// 目前步驟的內容會整塊換掉，所以看得出錯誤是不是標在換上來的那一塊。其餘測試用本檔的 savedFixture。
 
 const FULL_APP_CASE = { projectId: '合成情境案', databaseProvider: 'sqlite' };
 
@@ -1713,16 +1726,16 @@ async function fullAppAtStepFive(saved = []) {
   f.store.setStepIndex(4); await F.flush();
   return f;
 }
-// 目前步驟畫在畫面上的那一塊；每次都重新找，不留著舊的。
+// shownStep 取目前步驟畫在畫面上的那一塊。步驟內容可能整塊換掉，所以每次都重新找，不沿用舊的節點。
 function shownStep(f) { const node = f.$('.stepflow-item--current .stepflow-item__body'); assert.ok(node !== null, 'the current step is shown'); return node; }
 const stepFailure = f => f.$('.stepflow-item__failure');
-// 讓一項合成作業失敗：目前步驟的標題下方出現步驟失敗提示。
+// 讓一項合成作業失敗，目前步驟的標題下方就會出現步驟失敗提示。
 async function leaveStepFailure(f) {
   const done = f.ui.run('合成作業', () => f.api.systemPing({}));
   f.fail(f.sent('system.ping').at(-1), { code: 'synthetic', message: '合成作業原因。' }); await done; await F.flush();
   assert.ok(stepFailure(f) !== null, 'a step failure notice is showing');
 }
-// 某一列條件上的錯誤說明；沒有標紅時是 null。
+// ruleErrors 回傳某一列條件上的錯誤說明，沒有標紅時回傳 null。
 function ruleErrors(f, index) {
   const row = shownStep(f).querySelector('.rule-row[data-gi="0"][data-ri="' + index + '"]');
   assert.ok(row !== null, 'condition ' + index + ' is shown');
@@ -1745,20 +1758,20 @@ for (const action of ['save', 'preview']) test('a condition the backend rejects 
   assert.deepEqual(ruleErrors(f, 0), ['合成原因'], 'the condition on screen is marked with the reason');
   assert.equal(f.state().operationFailure, null, 'the reason is on the condition, so there is no step notice');
 
-  // 再送出一次：紅框先收起。這次被取消，不算失敗，畫面回到送出前的樣子，紅框與原因照樣放回來。
+  // 再送出一次時，紅框會先收起。這次被取消不算失敗，畫面回到送出前的樣子，紅框與原因照樣放回來。
   f.click('[data-action="' + action + '-scenario"]');
   assert.equal(ruleErrors(f, 0), null, 'sending again takes the mark away');
   f.fail(f.request(action === 'save' ? 'filter.scenario.save' : 'filter.preview'), { code: 'operation_cancelled', message: '合成：已取消' }); await F.flush();
   assert.deepEqual(ruleErrors(f, 0), ['合成原因'], 'a cancelled send leaves the screen as it was before it was sent');
 
-  // 別的原因造成重畫：紅框與原因還在。
+  // 別的原因造成重畫時，紅框與原因還在。
   f.store.touch(); await F.flush();
   assert.deepEqual(ruleErrors(f, 0), ['合成原因'], 'still marked after a redraw');
-  // 加入另一條條件會重畫整步：還沒修的那一條照樣標著，新加的不標。
+  // 加入另一條條件會重畫整步，還沒修的那一條照樣標著，新加的那一條不標。
   f.click('[data-common-card="blankDescription"]'); await F.flush();
   assert.deepEqual(ruleErrors(f, 0), ['合成原因'], 'adding another condition keeps the mark on the one not fixed yet');
   assert.equal(ruleErrors(f, 1), null, 'the new condition is not marked');
-  // 改了被標的那一條的值：紅框與原因收起，之後重畫也不回來。
+  // 改了被標的那一條的值之後，紅框與原因收起，之後重畫也不會回來。
   const value = shownStep(f).querySelector('.rule-row[data-gi="0"][data-ri="0"] [data-value-key="value"]');
   assert.ok(value !== null, 'the marked condition has a value box');
   value.value = '999'; value.dispatch('input'); await F.flush();
@@ -1780,7 +1793,7 @@ test('a save failure with no condition to point at is written above the save but
   assert.equal(f.state().operationFailure, null, 'the reason is above the save button, so there is no step notice');
   f.store.touch(); await F.flush();
   assert.equal(notice(), '儲存失敗：合成儲存失敗。', 'still there after a redraw');
-  // 再送出一次：上一次的原因先收起。這次被取消，不算失敗，畫面回到送出前的樣子，上一次的原因照樣放回來。
+  // 再送出一次時，上一次的原因會先收起。這次被取消不算失敗，畫面回到送出前的樣子，上一次的原因照樣放回來。
   f.click('[data-action="save-scenario"]');
   assert.equal(notice(), '', 'sending again takes the earlier reason away');
   f.fail(f.request('filter.scenario.save'), { code: 'operation_cancelled', message: '合成：已取消' }); await F.flush();
@@ -1803,7 +1816,7 @@ test('a failed removal puts the focus back on the confirm button that is on scre
 
 // 儲存鈕上方的提示框一次寫一種提示：尚需補齊、清單已變更、已存滿、儲存失敗。各自的情況還在時，打名稱或重畫都不會收起。
 test('the reminder above the save button stays while its own reason holds and goes when that reason is gone', async () => {
-  // 尚需補齊：欄位條件還沒填值。打名稱、重畫都還在；值補上才收起。
+  // 尚需補齊的情形：欄位條件還沒填值。打名稱或重畫時提示都還在，值補上才收起。
   let f = savedFixture();
   f.click('[data-condition-source="field"]');
   f.click('[data-add-field="description"]');
@@ -1817,7 +1830,7 @@ test('the reminder above the save button stays while its own reason holds and go
   assert.equal(f.notice(), '', 'filling the value takes the reminder away');
   assert.equal(f.scenarioWrites().length, 0);
 
-  // 已存滿 10 個：打動機、重畫都還在；清單有空位就收起。
+  // 已存滿 10 個的情形：打動機或重畫時提示都還在，清單有空位就收起。
   const ten = Array.from({ length: 10 }, (_, i) => savedBlankNamed('合成情境' + (i + 1)));
   f = savedFixture({ saved: ten });
   f.click('[data-common-card="specificTrailingDigits"]');
@@ -1831,7 +1844,7 @@ test('the reminder above the save button stays while its own reason holds and go
   f.store.setSavedScenarios(ten.slice(0, 9));
   assert.equal(f.notice(), '', 'the reminder goes once the list has room');
   assert.equal(f.scenarioWrites().length, 0);
-  // 換成另一份草稿：提示說的是上一份草稿，跟著收起。
+  // 換成另一份草稿時，提示說的是上一份草稿，所以跟著收起。
   f = savedFixture({ saved: ten });
   f.click('[data-action="edit-scenario"][data-index="0"]');
   f.click('[data-action="save-scenario-copy"]'); await settle();
@@ -1840,7 +1853,7 @@ test('the reminder above the save button stays while its own reason holds and go
   assert.equal(f.notice(), '', 'the reminder was about the draft that was replaced');
   assert.equal(f.scenarioWrites().length, 0);
 
-  // 清單已變更：編輯中的情境所在的清單被換掉。打名稱、重畫都還在。
+  // 清單已變更的情形：編輯中的情境所在的清單被換掉。打名稱或重畫時提示都還在。
   f = savedFixture({ saved: [savedBlankNamed('甲'), savedBlankNamed('乙')] });
   f.click('[data-action="edit-scenario"][data-index="0"]');
   f.store.setSavedScenarios([savedBlankNamed('甲'), savedBlankNamed('乙')]);
@@ -1853,7 +1866,7 @@ test('the reminder above the save button stays while its own reason holds and go
   assert.equal(f.notice(), LIST_CHANGED_SENTENCE, 'a redraw does not hide the changed-list reminder');
   assert.equal(f.scenarioWrites().length, 0);
 
-  // 儲存失敗：原因說的是送出的那一份草稿，草稿改了就收起；紅色，不是琥珀色。
+  // 儲存失敗的情形：原因說的是送出的那一份草稿，草稿一改就收起。這個提示用紅色，不用提醒用的琥珀色。
   f = savedFixture();
   f.click('[data-common-card="specificTrailingDigits"]');
   f.click('[data-action="save-scenario"]'); await settle();
@@ -1866,7 +1879,7 @@ test('the reminder above the save button stays while its own reason holds and go
   assert.equal(f.notice(), '', 'the failure was about the draft as sent');
 });
 
-// 在「已儲存情境」分頁選「儲存並編輯」：儲存鈕在另一個分頁，原因也要寫在這個分頁。
+// 在「已儲存情境」分頁選「儲存並編輯」時，儲存鈕在另一個分頁，所以原因也要寫在這個分頁。
 test('save and edit from the saved-scenarios tab says on that tab why the save did not go through', async () => {
   const f = savedFixture({ saved: [savedBlankNamed('甲'), savedBlankNamed('乙')], pane: 'saved' });
   f.dom.document.body = f.dom.element('body');
@@ -1887,7 +1900,7 @@ test('save and edit from the saved-scenarios tab says on that tab why the save d
   f.store.touch();
   assert.equal(here(), MISSING_VALUE_SENTENCE, 'still there after a redraw');
 
-  // 補好值再選一次，後端退回這一條：條件列在另一個分頁，這個分頁改用步驟上方的失敗提示；條件列照樣標著。
+  // 補好值再選一次，後端退回這一條。條件列在另一個分頁，所以這個分頁改用步驟上方的失敗提示，條件列也照樣標著。
   f.type('[data-value-key="values"]', '合成');
   assert.equal(here(), '', 'the reminder goes once the value is filled');
   f.click('[data-action="edit-scenario"][data-index="1"]'); chooseSave(); await settle();
@@ -1903,7 +1916,7 @@ test('save and edit from the saved-scenarios tab says on that tab why the save d
   assert.ok(row.classList.contains('rule-row--invalid'), 'the condition is marked where it is drawn');
   assert.equal(row.querySelector('[data-rule-error]').textContent, '合成原因');
 
-  // 已存滿時也一樣：這次沒有送出，原因寫在這個分頁，用琥珀色。
+  // 已存滿時也一樣，這次沒有送出，原因寫在這個分頁，用琥珀色顯示。
   const g = savedFixture({ saved: Array.from({ length: 10 }, (_, i) => savedBlankNamed('合成情境' + (i + 1))), pane: 'saved' });
   g.dom.document.body = g.dom.element('body');
   g.click('[data-common-card="specificTrailingDigits"]');

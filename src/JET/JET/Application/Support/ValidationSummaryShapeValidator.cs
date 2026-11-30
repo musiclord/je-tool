@@ -8,7 +8,7 @@ namespace JET.Application;
 /// <summary>
 /// 檢查已儲存的驗證結果摘要與預篩選結果摘要是不是目前版本的形狀；重新載入案件、後續步驟讀取結果與產生正式報表都用這裡檢查。
 /// logicVersion 只說明摘要自稱是哪個版本。這裡另外檢查欄位有沒有缺、有沒有重複、型別對不對，
-/// 以及不能同時成立的欄位有沒有互相矛盾；不合格就拒絕，不用 0、false 或空陣列補出目前版本的結果。
+/// 以及不能同時成立的欄位有沒有互相矛盾。不合格時直接拒絕，不會用 0、false 或空陣列湊出目前版本的結果。
 /// </summary>
 internal static class ValidationSummaryShapeValidator
 {
@@ -29,8 +29,8 @@ internal static class ValidationSummaryShapeValidator
     /// <summary>只檢查已存摘要的結構與型別，不重算預篩選判斷或命中數。</summary>
     internal static void RequirePrescreen(JsonElement root)
     {
-        // 已存的摘要可能沒有顯示用的彙總區塊；沒有時不補造，也不因此拒絕讀回。
-        // positioning 在讀回時換成目前的說明，不是已存的結果，這裡只拒絕重複欄名。
+        // 已存的摘要可能沒有顯示用的彙總區塊。沒有時不另外補上，也不因此拒絕讀回。
+        // positioning 讀回時會換成目前的說明，所以這裡對它只拒絕重複的欄名。
         RequireUniqueProperties(root);
         RequireObjectFields(root, "resultRef");
         ValidateResultRef(Property(root, "resultRef"), RuleLogicVersions.Prescreen);
@@ -366,7 +366,7 @@ internal static class ValidationSummaryShapeValidator
 
     private static void ValidateInf(JsonElement value)
     {
-        // 先確認是物件才找欄位：對不是物件的值呼叫 TryGetProperty 丟的是 InvalidOperationException，不會被當成形狀不對。
+        // 要先確認是物件才找欄位。對不是物件的值呼叫 TryGetProperty 會丟出 InvalidOperationException，這種例外不會被當成形狀不對。
         if (value.ValueKind != JsonValueKind.Object)
         {
             throw Invalid("infSamplingTest");

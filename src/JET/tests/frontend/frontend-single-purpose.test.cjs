@@ -3,7 +3,7 @@ require('./support/resource-guard.cjs');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { usageJourneyFixture, filterOperationFixture, plain } = require('./support/frontend-fixtures.cjs');
-// 每條條件只表達一件事。
+// 這個檔檢查每條條件只表達一件事。
 
 function draftFixture(rule) {
   const f = usageJourneyFixture('filter', { redraw: true });
@@ -27,8 +27,8 @@ test('classification has two modes and no entry-side menu', () => {
   assert.equal(f.window.JetUi.newFilterCondition('accountSide').drCr, undefined);
 });
 
-// 「包含下層分類」只有一種寫法，下拉選項和讀回、報告用同一個詞。
-// 「選取依據」預設隱藏，開關 Ui.FEATURES.categoryHierarchy 預設關著；先核對開關關著時沒有這個下拉，再打開開關重畫。
+// 「包含下層分類」只有一種寫法，下拉選項、條件讀回與報告都用同一個詞。
+// 「選取依據」由 Ui.FEATURES.categoryHierarchy 控制，開關預設關著，所以預設不顯示。測試先確認開關關著時沒有這個下拉選單，再打開開關重畫並核對選項。
 test('the subtree selection option reads 包含下層分類', () => {
   const f = draftFixture({ type: 'accountSide', categoryMode: 'is', categoryIds: ['builtin.cash'], categorySelection: 'subtree' });
   assert.equal(f.$('[data-rule-bind="categorySelection"]'), null, 'with the switch off there is no selection menu');
@@ -57,7 +57,7 @@ test('only additional money fields offer a signed comparison', () => {
   assert.equal(extra.window.JetUi.FilterValues.wire(extra.store.getState().filter.draft.groups[0].conditions[0], extra.store.getState()).amountBasis, 'signed');
 });
 
-// 「借方與貸方科目編號組合」是情境範例，套用後替換整份條件；借方與貸方各一個明示方向的子條件。
+// 「借方與貸方科目編號組合」是情境範例，套用後會替換整份條件。借方與貸方各是一個明確寫出方向的子條件。
 test('common account combinations use explicit side children and keep their original defaults', () => {
   // 情境範例預設隱藏，這裡先把開關打開，托盤與範例才會畫出來。
   const f = filterOperationFixture({ features: { scenarioTemplates: true } });
@@ -82,8 +82,8 @@ test('the preparer, keyword, blank description and trailing digit cards share fi
   assert.deepEqual(plain(f.draft().groups[0].conditions.map(rule => rule.__commonCard)), ['specificPreparer', 'blankDescription', 'specificTrailingDigits']);
 });
 
-// 「金額尾數連續多個 0」是一條條件，比較方式是尾數連續幾個 0，0 元不選入；條件列寫出整數部分為 0 的金額不符合。
-// 0 的個數照舊版由 GL 算出，跟著已確認的 GL 配對帶回；加入時帶這個案件的個數，這裡帶 5，確認用的是案件的個數。
+// 「金額尾數連續多個 0」是單一條件，比較的是尾數連續幾個 0，0 元不會選入。條件列上也寫明整數部分為 0 的金額不符合。
+// 0 的個數照舊版的做法由 GL 算出，跟著已確認的 GL 配對帶回。加入條件時帶入這個案件的個數，這裡設成 5，確認用的是案件的個數。
 test('the trailing-zero preset visibly excludes absolute amounts below one', () => {
   const f = filterOperationFixture();
   f.store.setMappingCommitted('gl', { mapping: {}, mode: 'signed', options: {}, zerosThreshold: 5 });
@@ -97,7 +97,7 @@ test('the trailing-zero preset visibly excludes absolute amounts below one', () 
     'the row says amounts whose whole part is 0 do not match');
 });
 
-// 子條件組的連接在畫面上只寫 AND 與 OR，提示寫「放進子條件組，用 OR 連接」。
+// 子條件組的連接方式在畫面上只寫 AND 與 OR，所以值超過上限時，提示也寫「放進子條件組，用 OR 連接」。
 test('oversized field lists explain how to split conditions into an OR subgroup', () => {
   const f = filterOperationFixture(), values = Array.from({ length: 101 }, (_, i) => String(i));
   for (const rule of [

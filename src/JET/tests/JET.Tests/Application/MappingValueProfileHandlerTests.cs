@@ -21,7 +21,7 @@ public sealed class MappingValueProfileHandlerTests
     public async Task ComparisonOnly_UsesBackendEqualityWithoutReadingAnyImportedData(string left, string right, bool equal)
     {
         var repository = new RecordingProfileRepository();
-        // 資料庫組沒有放匯入 repository（維持 null）：只比較時不得讀任何匯入資料。
+        // 資料庫組刻意不放匯入 repository，讓它維持 null，用來確認只比較時不會讀取任何匯入資料。
         var session = new ProjectSession();
         session.Enter(
             "project",
@@ -139,7 +139,7 @@ public sealed class MappingValueProfileHandlerTests
         Assert.Equal(expected, repository.FillDown);
     }
 
-    // 只比對文字時不讀來源，帶往下填補沒有意義；值不是布林也擋下。都不讀來源。
+    // 只比對文字時不會讀取來源，帶了往下填補沒有意義，所以會被擋下。值不是布林值時也會擋下。這兩種情況都不會讀取來源。
     [Theory]
     [InlineData("""{ "dataset": "gl", "sourceColumn": "Status", "fillDown": "true" }""")]
     [InlineData("""{ "dataset": "gl", "sourceColumn": "Status", "fillDown": 1 }""")]
@@ -284,7 +284,7 @@ public sealed class MappingValueProfileHandlerTests
                 true));
         }
 
-        // 替身把要核對的值都當成在來源裡，回空清單；只記值概況的呼叫次數，這裡不計入 Calls。
+        // 替身把要核對的值都當成存在於來源，回傳空清單。Calls 只記值概況的呼叫次數，所以這個方法不計入。
         public Task<IReadOnlyList<string>> FindMissingValuesAsync(
             string projectId,
             string batchId,

@@ -88,8 +88,8 @@ test('date lists keep plain numbers as typed instead of converting Excel serials
   assert.match(f.window.JetUi.FilterValues.problem(rule, f.store.getState()), /日期「45292」無法辨識/);
 });
 
-// 帶千分位的數字視為無法辨識的日期，和後端相同不當序列值換算，保留原文送出。
-// 沒有千分位的 45292 也不換算，同樣保留原文。
+// 帶千分位的數字讀不成日期，和後端一樣不當成序列值換算，照原文送出。
+// 沒有千分位的 45292 也不換算，同樣照原文送出。
 test('date lists keep numbers with thousands separators as typed', () => {
   const rule = { type: 'fieldValue', field: 'glDate', operator: 'in', values: ['1,234', '45,292', '45292'] };
   const f = dateFixture(rule);
@@ -97,9 +97,9 @@ test('date lists keep numbers with thousands separators as typed', () => {
     ['1,234', '45,292', '45292']);
 });
 
-// 前後端讀同一份日期固定答案 tests/JET.Tests/Fixtures/date-normalization.json，
-// C# 的 DateNormalizerTests 讀同一份；一邊改了規則另一邊就失敗。無法辨識的值前端保留原文，由後端寫出格式錯誤；
-// 標成 passThrough 的寬鬆寫法前端不解析，原文交給後端。
+// 前端和 C# 的 DateNormalizerTests 讀同一份日期固定答案 tests/JET.Tests/Fixtures/date-normalization.json，
+// 一邊改了規則，另一邊的測試就會失敗。無法辨識的值前端保留原文，由後端寫出格式錯誤。
+// 標成 passThrough 的寬鬆寫法前端不解析，直接把原文交給後端。
 test('date lists follow the shared date fixture under both ROC settings', () => {
   const fixture = JSON.parse(fs.readFileSync(path.join(__dirname, '../JET.Tests/Fixtures/date-normalization.json'), 'utf8'));
   assert.ok(fixture.cases.length > 50, 'the shared fixture lists every date case from both sides');
@@ -119,9 +119,9 @@ test('date lists follow the shared date fixture under both ROC settings', () => 
   assert.deepEqual(mismatches, []);
 });
 
-// 前後端讀同一份金額固定答案 tests/JET.Tests/Fixtures/amount-parsing.json，
-// C# 的 MoneyScalingTests 與 FieldValueOperandValidationTests 讀同一份；一邊改了規則另一邊就失敗。
-// 畫面照案件的金額存放倍率把值讀成放大後的整數：讀不成時寫出不是數字，兩端都讀得成才比上下限，負數提醒看放大後的值。
+// 前端和 C# 的 MoneyScalingTests、FieldValueOperandValidationTests 讀同一份金額固定答案 tests/JET.Tests/Fixtures/amount-parsing.json，
+// 一邊改了規則，另一邊的測試就會失敗。畫面照案件的金額存放倍率把輸入值讀成放大後的整數，讀不成時寫出不是數字。
+// 上下限兩端都讀得成時才比大小，負數提醒看的是放大後的值。
 test('amount conditions follow the shared amount fixture', () => {
   const fixture = JSON.parse(fs.readFileSync(path.join(__dirname, '../JET.Tests/Fixtures/amount-parsing.json'), 'utf8'));
   assert.ok(fixture.cases.length > 50 && fixture.ranges.length > 5, 'the shared fixture lists every amount case from both sides');
@@ -150,9 +150,9 @@ test('amount conditions follow the shared amount fixture', () => {
   assert.deepEqual(mismatches, []);
 });
 
-// 「指定金額」清單的 100 個值上限和後端同一種數法：讀得成的金額看依案件金額存放倍率放大取整後的值，
-// 所以 1,000 與 1000 算一個值，倍率 100 時 2000.004 與 2000 也算一個值；讀不成金額的值照原文各算一個。
-// 送出的清單仍是使用者輸入的原文，換算交給後端。攸關資料元素的金額欄位也一樣。
+// 「指定金額」清單的 100 個值上限和後端用同一種數法：讀得成的金額照案件的金額存放倍率放大取整後再數，
+// 所以 1,000 與 1000 算一個值，倍率 100 時 2000.004 與 2000 也算一個值，讀不成金額的值則照原文各算一個。
+// 送出的清單仍是使用者輸入的原文，換算交給後端。攸關資料元素的金額欄位也照這個數法。
 test('amount lists count the value limit by scaled amounts like the backend', () => {
   const hundred = Array.from({ length: 100 }, (_, i) => String((i + 1) * 1000));
   const rule = { type: 'fieldValue', field: 'amount', operator: 'in', amountBasis: 'absolute', values: [] };
@@ -169,7 +169,7 @@ test('amount lists count the value limit by scaled amounts like the backend', ()
     assert.deepEqual(plain(values.wire(merged, state).values), typed, operator + '：送出審計員輸入的原文');
     assert.match(values.render(merged, state, 'value-editor'), /已輸入 100 個值，上限 100/, operator);
     assert.equal(values.problem({ ...merged, values: typed.concat(['101,000.00']) }, state), limit[operator], operator + '：第 101 個不同金額');
-    // 讀不成金額的值照原文數，大小寫不同算兩個；超過上限時先寫上限，和後端相同。
+    // 讀不成金額的值照原文數，大小寫不同算兩個。超過上限時先寫上限，和後端一樣。
     const invalid = hundred.slice(0, 99);
     assert.equal(values.problem({ ...merged, values: invalid.concat(['abc', 'ABC']) }, state), limit[operator], operator + '：讀不成的值各算一個');
     assert.equal(values.problem({ ...merged, values: invalid.concat(['abc']) }, state), '金額「abc」不是數字', operator);
@@ -190,7 +190,7 @@ test('amount lists count the value limit by scaled amounts like the backend', ()
   assert.equal(values.problem({ ...rde, values: rde.values.concat(['101000']) }, f.store.getState()), limit.in);
 });
 
-// 日期的純數字判斷和金額讀法分開：帶千分位的數字即使千分位位置不對，仍是無法辨識的日期，和後端 DateNormalizer 相同。
+// 日期的純數字判斷和金額的讀法分開，帶千分位的數字就算千分位位置不對，也一樣是無法辨識的日期，和後端 DateNormalizer 相同。
 test('plain numbers with commas stay unrecognizable dates', () => {
   const rule = { type: 'fieldValue', field: 'glDate', operator: 'on', value: '' };
   const f = dateFixture(rule);
@@ -200,8 +200,8 @@ test('plain numbers with commas stay unrecognizable dates', () => {
   }
 });
 
-// 用「-」分隔的日期和用「/」分隔的一樣：四位數年份照寫出來的年份讀，不限 1900 到 2100 年；
-// 民國年開啟時三位數民國年換成西元。關閉時三位數年份讀不成日期，照原文送出並寫出無法辨識。
+// 用「-」分隔的日期和用「/」分隔的讀法一樣，四位數年份照寫出來的年份讀，不限 1900 到 2100 年。
+// 民國年開啟時，三位數的民國年換成西元。關閉時三位數年份讀不成日期，照原文送出並寫出無法辨識。
 test('date lists read hyphenated dates and ROC years like slashed ones', () => {
   const rule = { type: 'fieldValue', field: 'glDate', operator: 'in', values: ['1899-6-11', '2101-6-11', '114-6-11', '114-06-11'] };
   const f = dateFixture(rule);
@@ -217,8 +217,8 @@ test('date lists read hyphenated dates and ROC years like slashed ones', () => {
   assert.equal(f.window.JetUi.FilterValues.problem(off, state), '日期「114-6-11」無法辨識，請以 2026-12-31 的格式輸入');
 });
 
-// 沒有四位數年份或沒有日的寫法視為無法辨識的日期：前端不自行補齊，保留原文送出，
-// 由後端逐值寫出無法辨識；寫出年份與日的英文寫法也原樣交給後端判斷。
+// 沒有四位數年份或沒有日的寫法讀不成日期，前端不自行補齊，照原文送出，
+// 由後端逐值寫出無法辨識。有寫年份與日的英文寫法，也照原文交給後端判斷。
 test('date lists keep incomplete dates as typed for the backend to reject', () => {
   const rule = { type: 'fieldValue', field: 'glDate', operator: 'in', values: ['12/31', 'Dec 2025', '2025-12', 'June 11, 2025'] };
   const f = dateFixture(rule);

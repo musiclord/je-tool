@@ -404,7 +404,7 @@ public sealed class LocalValidationRunRepository(ILocalProjectDatabase database,
         return result is null or DBNull ? 0L : Convert.ToInt64(result);
     }
 
-    /// <summary>只給判斷 approval_date 是否在查核期間外的規則綁期間參數；不可以拿這兩個參數當限定母體的一般條件。</summary>
+    /// <summary>只替判斷 approval_date 是否在查核期間外的規則綁定期間參數。不能拿這兩個參數當成限定納入測試分錄的一般條件。</summary>
     private static void BindPeriod(DbCommand command, ValidationRequest input)
     {
         command.AddWithValue("@periodStart", input.PeriodStart);

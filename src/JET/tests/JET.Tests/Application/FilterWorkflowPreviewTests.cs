@@ -60,8 +60,8 @@ public sealed class FilterWorkflowPreviewTests
           """).RootElement;
         var saved = await host.DispatchAsync("filter.commit", JsonSerializer.Serialize(new { scenarios = new[] { scenario } }));
         Assert.Equal(scenario.GetProperty("editorOrigins").GetRawText(), saved.GetProperty("scenarios")[0].GetProperty("editorOrigins").GetRawText());
-        // 空白名稱不會讓儲存失敗；這裡要的是一次失敗的儲存，所以用不存在的欄位，
-        // 核對失敗的儲存不覆蓋已存情境。
+        // 空白名稱不會讓儲存失敗，而這裡需要一次失敗的儲存，所以改用不存在的欄位，
+        // 再核對失敗的儲存沒有覆蓋已存情境。
         var invalid = JsonDocument.Parse("""{"name":"","groups":[{"conditions":[{"type":"fieldValue","field":"no_such_field","operator":"contains","values":["x"]}]}]}""").RootElement;
         var failedSave = await Assert.ThrowsAsync<JetActionException>(() => host.DispatchAsync("filter.commit",
             JsonSerializer.Serialize(new { scenarios = new[] { invalid } })));
@@ -75,8 +75,8 @@ public sealed class FilterWorkflowPreviewTests
         Assert.False(page.TryGetProperty("resultKind", out _));
     }
 
-    // 沒有名稱的草稿也能儲存，系統依條件補上名稱與動機；
-    // 這裡斷言存下自動名稱與動機。
+    // 沒有名稱的草稿也能儲存，系統會依條件補上名稱與動機。
+    // 這裡確認存下的是自動產生的名稱與動機。
     [Fact]
     public async Task UnnamedDraft_CanPreviewReadAndSaveWithGeneratedName()
     {

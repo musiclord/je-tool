@@ -11,7 +11,7 @@ namespace JET.Tests.Infrastructure;
 
 /// <summary>
 /// 疊寫範本工作表時，產生端的列有兩種交法：交 XML 物件，或直接交產生端建立的列。
-/// 後者遇到不必和範本合併的列會直接寫出，不先轉成文字再解析。這裡確認兩種交法寫出的工作表逐位元組相同，
+/// 後者遇到不必和範本合併的列會直接寫出，省去先轉成文字再解析的步驟。這裡確認兩種交法寫出的工作表逐位元組相同，
 /// 樣式合併函式被呼叫的順序與參數也相同。
 /// </summary>
 public sealed class DirectTemplateOverlayGeneratedRowTests
@@ -63,7 +63,7 @@ public sealed class DirectTemplateOverlayGeneratedRowTests
                     Style: (uint?)cell.Attribute("s")),
                 StringComparer.Ordinal);
 
-        // 第 1 列不歸產生端，照範本；第 3 列和範本合併，這個情境的樣式跟產生端；第 4 列起整列由產生端決定。
+        // 第 1 列不歸產生端，照範本寫出。第 3 列和範本合併，這個情境用產生端的樣式。第 4 列起整列由產生端決定。
         Assert.Equal(("template-1", 1U), cells["A1"]);
         Assert.Equal(("row-3", 6U), cells["A3"]);
         Assert.Equal(("  leading and trailing  ", 7U), cells["A4"]);
@@ -77,8 +77,8 @@ public sealed class DirectTemplateOverlayGeneratedRowTests
     [Fact]
     public void GeneratedRow_WithACharacterXmlDoesNotAllow_FailsTheSameWayAsARowGivenAsXml()
     {
-        // 正式的寫出程式會先把這種字元編碼掉；這裡直接放進格子，確認兩種交法失敗時是同一種例外：
-        // 先轉成文字的做法在轉文字時就被擋下，直接寫出時在寫進工作表時被擋下。
+        // 正式的寫出程式會先把這種字元編碼掉，這裡直接放進格子，確認兩種交法失敗時丟出同一種例外：
+        // 先轉成文字的做法在轉文字時就被擋下，直接寫出的做法在寫進工作表時被擋下。
         static Row Invalid() => new(Text("A6", "bad\u000Bcharacter", 7)) { RowIndex = 6 };
 
         Assert.Throws<ArgumentException>(() => Write(

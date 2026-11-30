@@ -79,8 +79,8 @@ public sealed class AccountCategorySaveHandlerTests
             Item(item.CategoryId, item.Label, item.Ordinal, item.SemanticRole)));
         if (useKind == "scenario")
         {
-            // 上游修改會清除下游：分類設定的修改會清掉全部已存情境，
-            // 所以只被情境使用的分類可以刪除，情境一併清除。
+            // 上游修改會清除下游，分類設定的修改會清掉全部已存情境，
+            // 所以只被情境使用的分類可以刪除，情境會一併清除。
             var saved2 = await host.DispatchAsync("accountCategory.save", deleteCustom);
             Assert.Equal(3, saved2.GetProperty("revision").GetInt32());
             Assert.DoesNotContain(

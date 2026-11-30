@@ -1,20 +1,20 @@
 'use strict';
-// 畫面上的數量、主畫面步驟標題旁的狀態字與情境範例的動機。
+// 畫面上的數量、主畫面步驟標題旁的狀態字，以及情境範例動機的情境測試。
 //
-// 使用者的操作：
-//   匯入一萬多列的 GL 後看匯入卡寫的列數，以及來源清單上的列數與「欄名在第幾列」；
-//   在六個步驟之間移動，看目前步驟標題旁的狀態字，收合目前步驟後看那一列，再打開流程總覽對照；
-//   在第五步看兩個情境範例帶入的動機。
-// 夾具：support/frontend-fixtures.cjs 的 usageJourneyFixture（只畫中欄的步驟）與 remapAppFixture（步驟文件流與流程總覽）。
+// 這裡測的使用者操作：
+//   - 匯入一萬多列的 GL 後，看匯入卡寫的列數，以及來源清單上的列數與「欄名在第幾列」。
+//   - 在六個步驟之間移動，看目前步驟標題旁的狀態字，收合目前步驟後看那一列，再打開流程總覽對照。
+//   - 在第五步看兩個情境範例帶入的動機。
+// 夾具用 support/frontend-fixtures.cjs 的 usageJourneyFixture 只畫中欄的步驟，用 remapAppFixture 畫步驟文件流與流程總覽。
 // 畫面上的數量加千分位，Excel 列號這類位置不加。情境範例的動機寫要檢視什麼，不寫分錄可能是什麼。
-// 步驟標題旁的狀態字和流程總覽用同一套。預期值一律寫死，不由被測程式算出；資料都是程式生成的合成資料。
+// 步驟標題旁的狀態字和流程總覽用同一套。預期值一律寫死，不由被測程式算出。資料都是程式生成的合成資料。
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const vm = require('node:vm');
 const { usageJourneyFixture, remapAppFixture: baseRemapAppFixture, validationResultData, savedBlankDescription, readWwwroot } =
   require('./support/frontend-fixtures.cjs');
 
-// 流程總覽要 overview-bi.js；vm 沒有版面，計算後樣式回傳不影響結果的固定值（和 frontend-journey-completion.test.cjs 相同）。
+// 流程總覽需要 overview-bi.js。vm 沒有版面，所以 getComputedStyle 回傳不影響結果的固定值，做法和 frontend-journey-completion.test.cjs 相同。
 function remapAppFixture() {
   const f = baseRemapAppFixture();
   f.window.getComputedStyle = () => ({ gridTemplateColumns: 'none', display: 'block', position: 'static' });
@@ -56,7 +56,7 @@ test('the import card writes row counts with thousands separators and leaves the
   assert.ok(card !== null, 'the GL import card is drawn');
   assert.equal(card.querySelector('.import-card__status--ok').textContent, '已匯入 12,345 列、2 欄（1 個來源）。');
   assert.equal(card.querySelector('td.source-list__rows').textContent, '12,345');
-  // 欄名所在的列是 Excel 列號，不是數量。
+  // 欄名所在的列是 Excel 列號，表示位置，所以不加千分位。
   assert.match(card.querySelector('.source-list__detail').textContent, /欄名在第 1200 列/);
 });
 
@@ -68,7 +68,7 @@ test('the two scenario examples ask what to check instead of saying what the ent
     '檢視財報準備日起核准、在假日以人工入帳的分錄，是否為期末的不當調整；每月 1 到 3 日的分錄不列入。');
 });
 
-// 標題旁的狀態字和流程總覽同一階段的狀態字逐字相同；「尚缺」接在後面。
+// 標題旁的狀態字和流程總覽同一階段的狀態字逐字相同，「尚缺」接在狀態字後面。
 const HEADINGS = [
   { name: 'case created, standing on import', level: 1, step: 1, status: '可處理', missing: '尚缺：匯入 PBC-GL' },
   { name: 'GL imported, standing on import', level: 2, step: 1, status: '✓ 完成', missing: null },

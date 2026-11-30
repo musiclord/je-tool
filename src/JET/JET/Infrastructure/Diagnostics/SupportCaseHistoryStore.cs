@@ -8,7 +8,7 @@ namespace JET.Infrastructure;
 
 /// <summary>
 /// 把屬於案件的支援事件持續附加到案件資料夾的 <c>support-log/events.ndjson</c>。
-/// 紀錄存在案件資料夾內、整個案件一個檔、只記啟動代號與版本、保留到刪除案件。
+/// 紀錄放在案件資料夾內，每個案件一個檔，只記啟動代號與版本，一直保留到刪除案件為止。
 /// <list type="bullet">
 /// <item>事件由背景寫入器依序附加，使用者的操作不等磁碟。每次附加都以只允許別人讀取的方式開檔，
 /// 兩個 JET 程式碰到同一案件時輪流寫入；檔案被占用時稍候重試。</item>
@@ -30,7 +30,7 @@ public sealed class SupportCaseHistoryStore : ISupportCaseHistory, IDisposable
     // 每個案件最多保留的未寫入事件數，與記憶體裡支援日誌的容量相同。
     private const int DefaultMaxUnsaved = 2_000;
 
-    // 另一個 JET 程式附加一次只要幾毫秒；防毒或備份軟體短暫鎖住時，總共等一秒多再算成寫不進去。
+    // 另一個 JET 程式附加一次只要幾毫秒。其他程式短暫鎖住檔案時，總共重試一秒多才算成寫不進去。
     private static readonly TimeSpan[] SharingRetryDelays =
         [.. new[] { 10, 20, 40, 80, 160, 320, 640 }.Select(milliseconds => TimeSpan.FromMilliseconds(milliseconds))];
 
@@ -81,7 +81,7 @@ public sealed class SupportCaseHistoryStore : ISupportCaseHistory, IDisposable
         }
         catch (Exception exception)
         {
-            // 建不起來時之後的事件算成寫不進去，匯出時標出原因；不擋開案。
+            // 紀錄資料夾建不起來時，之後的事件都算成寫不進去，匯出時會標出原因，但開啟案件照常進行。
             failure = exception;
         }
 
@@ -164,7 +164,7 @@ public sealed class SupportCaseHistoryStore : ISupportCaseHistory, IDisposable
             }
             catch (Exception exception)
             {
-                // 寫入器不能停：非預期錯誤只放棄這一批，算進各案件的放棄筆數並記下原因；等候的呼叫端照常放行。
+                // 寫入器不能停下來。遇到非預期錯誤時只放棄這一批，算進各案件的放棄筆數並記下原因，等候中的呼叫端照常放行。
                 Abandon(items, exception);
             }
 
@@ -373,7 +373,7 @@ public sealed class SupportCaseHistoryStore : ISupportCaseHistory, IDisposable
                 state.Dropped += overflow;
             }
 
-            // 還沒在這個程序開啟的案件沒有紀錄檔不算寫入失敗，例如沒有紀錄檔的案件載入前或載入失敗：事件保留到開啟案件。
+            // 還沒在這個程序開啟的案件沒有紀錄檔時不算寫入失敗，例如沒有紀錄檔的案件在載入前或載入失敗時。這些事件保留到開啟案件之後再寫。
             if (state.Prepared || exception is not (DirectoryNotFoundException or FileNotFoundException))
             {
                 state.LastFailure = state.PrepareFailure ?? exception;
@@ -412,7 +412,7 @@ public sealed class SupportCaseHistoryStore : ISupportCaseHistory, IDisposable
             {
                 // 只允許別人讀取與刪除：另一個 JET 程式要寫入時會被擋下而重試，兩邊的行不會交錯；刪除案件時
                 // 不會因為正在附加而刪不掉。這個程序開過的案件在檔案不存在時建立檔案，其他案件只開啟既有檔案；
-                // 紀錄資料夾不存在時丟出 DirectoryNotFoundException，不建立資料夾。
+                // 紀錄資料夾不存在時直接丟出 DirectoryNotFoundException，這裡不會建立資料夾。
                 using var stream = new FileStream(path, state.Prepared ? FileMode.OpenOrCreate : FileMode.Open,
                     FileAccess.ReadWrite, FileShare.Read | FileShare.Delete, bufferSize: 1, FileOptions.None);
                 var text = new StringBuilder();

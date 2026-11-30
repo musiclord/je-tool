@@ -6,9 +6,9 @@ using Xunit;
 namespace JET.Tests.Infrastructure;
 
 /// <summary>
-/// 把 SQL 執行紀錄算成 digest，固定現有 SQL 行為的測試輔助。SQL、command order、實際參數 marker、
-/// 參數 name/value/order 與 rows affected 全部進入 digest；只正規化字串常值、quoted identifier 與註解以外的
-/// 非語意 whitespace，有給 schemaPrefix 時另把這個前綴換成 <c>{s}.</c>。
+/// 把 SQL 執行紀錄算成 digest 的測試輔助程式，用來固定現有的 SQL 行為。SQL、command 的順序、實際的參數 marker、
+/// 參數的 name、value 與順序，以及 rows affected 全部算進 digest。正規化只處理字串常值、quoted identifier 與註解以外、
+/// 不影響語意的 whitespace；有給 schemaPrefix 時，另外把這個前綴換成 <c>{s}.</c>。
 /// </summary>
 internal static class SqlExecutionSnapshot
 {

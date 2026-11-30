@@ -111,7 +111,7 @@ public sealed class FilterVoucherQueryService(IFilterVoucherRepository repositor
             }
             catch (JsonException exception) { throw Stale(exception); }
         }
-        // 傳票摘要頁可排序、可依傳票號碼查看；展開分錄頁固定依分錄順序，不吃 sort 與 search。
+        // 傳票摘要頁可排序、可依傳票號碼查看；展開分錄頁固定依分錄順序，不採用 sort 與 search。
         var catalog = ResultPageSorting.FilterVoucher;
         var pageRequest = new PageRequest(key, PageRequestReader.ReadPageSize(payload),
             detail ? null : PageRequestReader.ReadSort(payload, catalog), detail ? null : PageRequestReader.ReadSearch(payload, catalog), IncludeTotalCount: key is null);
@@ -121,7 +121,7 @@ public sealed class FilterVoucherQueryService(IFilterVoucherRepository repositor
         var page = savedScenario is null
             ? await repository.ReadAsync(projectId, spec, context, voucherNumber, pageRequest, wholeVoucher, ct)
             : await repository.ReadSavedAsync(projectId, savedScenario.ScenarioId, spec, context, voucherNumber, pageRequest, wholeVoucher, ct);
-        // 已儲存情境打開時的兩個數字讀存好的結果，和高風險條件彙總同一個口徑；畫面不必再即時預覽一次。
+        // 已儲存情境打開時的兩個數字讀存好的結果，算法和高風險條件彙總相同，畫面不必再即時預覽一次。
         (long VoucherCount, long SummaryRowCount)? savedCounts = null;
         if (savedScenario is not null && scenarioCounts is not null && !detail && cursor is null)
         {
@@ -200,7 +200,7 @@ public sealed class FilterVoucherQueryService(IFilterVoucherRepository repositor
             };
         }
 
-        // 已儲存情境的第一頁另外帶存好的筆數，畫面打開情境時直接顯示，不再即時預覽。
+        // 已儲存情境的第一頁另外帶存好的筆數，畫面打開情境時直接顯示這些數字，不必再即時預覽。
         return new
         {
             rows, totalCount = page.TotalCount, queryRevision, scenarioRevision = savedRevision,

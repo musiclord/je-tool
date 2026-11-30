@@ -10,18 +10,18 @@ using Xunit;
 namespace JET.Tests.Application;
 
 /// <summary>
-/// prescreen.run 的集中度分析（流程總覽的集中度分析區塊）wire 契約。母體刻意設計成
-/// 「編製人員數（52）＞ 彙總列上限（50）」，因此期間分錄總筆數與期間相異編製人員數這兩個純量若誤取 top-50 合計，就會被抓到：
-/// 期間分錄總筆數 118 ≠ 已列出 50 位的 116，期間相異編製人員 52 ≠ 50。
-/// 累積占比、其他彙總與前五佔比一律由後端算好（前端只鏡射），故此處以手算值對照。
+/// 測試 prescreen.run 回傳的集中度分析欄位，也就是流程總覽的集中度分析區塊。測試 GL 刻意讓編製人員數（52）
+/// 超過彙總列上限（50），所以期間分錄總筆數與期間相異編製人員數這兩個值如果誤用前 50 名的合計，測試就會失敗：
+/// 期間分錄總筆數 118 不等於已列出 50 位的 116，期間相異編製人員 52 也不等於 50。
+/// 累積占比、其他彙總與前五占比都由後端算好，前端只照樣顯示，所以這裡用手算值核對。
 /// </summary>
 public sealed class PrescreenConcentrationTests
 {
-    // 手算母體：C01..C12 依序 12、11 … 1 列（78 列），C13..C52 各 1 列（40 列）。
+    // 手算測試 GL：C01..C12 依序為 12、11 … 1 列（78 列），C13..C52 各 1 列（40 列）。
     private const int ExpectedPreparerCount = 52;
     private const int ExpectedEntryCount = 118;
     private const int ExpectedListedPreparers = 50;      // 既有彙總上限
-    private const int ExpectedListedEntryCount = 116;   // 上限內 50 位的合計（刻意小於全母體）
+    private const int ExpectedListedEntryCount = 116;   // 上限內 50 位的合計（刻意小於全部 GL）
     private const int ExpectedAccountCount = 25;
 
     [Fact]
@@ -41,8 +41,8 @@ public sealed class PrescreenConcentrationTests
     [Fact]
     public async Task PrescreenRun_Concentration_EmitsExactlyTheDeclaredWireKeys()
     {
-        // 與前端鏡射守衛共用同一份 wire key 正本（JET.Tests.Architecture.ConcentrationWireKeys）：
-        // 後端加欄位卻沒更新正本時，這個測試會失敗；更新了正本卻沒更新前端時，前端守衛會失敗。
+        // 這個測試和前端的對應檢查共用同一份欄位名稱清單（JET.Tests.Architecture.ConcentrationWireKeys）。
+        // 後端新增欄位卻沒更新清單時，這個測試會失敗。清單更新了、前端卻沒跟著改時，前端的檢查會失敗。
         using var host = new HandlerTestHost();
         await InlineWorkbookProject.SetupAsync(
             host,
@@ -82,7 +82,7 @@ public sealed class PrescreenConcentrationTests
         var counts = rare.Select(a => a.GetProperty("entryCount").GetInt64()).ToList();
         Assert.Equal(counts.OrderBy(c => c).ToList(), counts);
 
-        // 契約：取既有彙總（升冪、上限 50）的前 20 列，不另跑一次查詢、不重排。
+        // 集中度的較少使用科目直接取既有彙總的前 20 列。既有彙總已依筆數升冪排序、上限 50 列，這裡不另外查詢，也不重新排序。
         var existing = data.GetProperty("rareAccounts").GetProperty("accounts").EnumerateArray().Take(20)
             .Select(a => a.GetProperty("accountNumber").GetString()).ToList();
         Assert.Equal(existing, rare.Select(a => a.GetProperty("accountNumber").GetString()).ToList());
@@ -91,7 +91,7 @@ public sealed class PrescreenConcentrationTests
     [Fact]
     public async Task PrescreenRun_Concentration_WithoutPreparerMapping_IsNotApplicableWithoutNumbers()
     {
-        // 未配對「建立人員」→ preparer_summary 為 na；集中度整塊 na，且不得回任何數值格。
+        // 未配對「建立人員」時，preparer_summary 與整塊集中度分析皆為 na，且不得回傳任何數值欄位。
         using var host = new HandlerTestHost();
         await InlineWorkbookProject.SetupAsync(
             host,
@@ -117,8 +117,8 @@ public sealed class PrescreenConcentrationTests
     [Fact]
     public async Task ProjectLoad_SummaryWithoutConcentration_ReplaysWithoutFabricatingIt()
     {
-        // 開啟沒有集中度欄位的已存 summary_json 時，後端不補 0 或空物件冒充統計。
-        // 保存的不適用原因照原樣回放，不做替換。
+        // 開啟沒有集中度欄位的已存 summary_json 時，後端不會補上 0 或空物件假裝有統計結果，
+        // 已存的不適用原因也照原樣回傳。
         using var host = new HandlerTestHost();
         var projectId = await InlineWorkbookProject.SetupAsync(host, BuildConcentrationGl);
 
@@ -188,7 +188,7 @@ public sealed class PrescreenConcentrationTests
         Assert.Equal(ExpectedPreparerCount, preparers.GetProperty("totalPreparerCount").GetInt64());
         Assert.Equal(ExpectedEntryCount, preparers.GetProperty("totalEntryCount").GetInt64());
 
-        // 前提檢查：預篩選的人員彙總確實被 50 列上限截斷，兩個純量因此不可能由它加總得到。
+        // 先確認預篩選的人員彙總確實被 50 列上限截斷，所以上面兩個值不可能由它加總得到。
         var listed = data.GetProperty("preparerSummary").GetProperty("preparers").EnumerateArray().ToList();
         Assert.Equal(ExpectedListedPreparers, listed.Count);
         Assert.Equal(ExpectedListedEntryCount, listed.Sum(c => c.GetProperty("entryCount").GetInt64()));
@@ -199,20 +199,20 @@ public sealed class PrescreenConcentrationTests
         Assert.Equal(12, top[0].GetProperty("entryCount").GetInt64());
         Assert.Equal(1, top[0].GetProperty("manualCount").GetInt64());
 
-        // 累積占比以全母體 118 列為分母（非前 10 名合計）：12/118、50/118、75/118。
+        // 累積占比要除以全部 GL 的 118 列，前 10 名的合計不能當分母：12/118、50/118、75/118。
         Assert.Equal(10.2m, top[0].GetProperty("cumulativePct").GetDecimal());
         Assert.Equal(42.4m, top[4].GetProperty("cumulativePct").GetDecimal());
         Assert.Equal("C10", top[9].GetProperty("createdBy").GetString());
         Assert.Equal(63.6m, top[9].GetProperty("cumulativePct").GetDecimal());
 
-        // 其他 = 全母體 118 − 前 10 名 75；前五佔比 = 50/118。
+        // 其他 = 全部 GL 118 − 前 10 名 75，前五占比 = 50/118。
         Assert.Equal(43, preparers.GetProperty("othersEntryCount").GetInt64());
         Assert.Equal(42.4m, preparers.GetProperty("top5SharePct").GetDecimal());
     }
 
     /// <summary>
-    /// 母體：C01..C12 各 12、11 … 1 列，C13..C52 各 1 列（共 52 位、118 列）；
-    /// 科目輪流取 A01..A25（25 個相異科目，超過集中度的 20 列上限）。
+    /// 建立測試 GL：C01..C12 依序有 12、11 … 1 列，C13..C52 各 1 列，共 52 位、118 列。
+    /// 科目輪流使用 A01..A25，共 25 個不同科目，超過集中度的 20 列上限。
     /// </summary>
     private static void BuildConcentrationGl(InlineGlWorkbookBuilder builder)
     {
@@ -255,8 +255,8 @@ public sealed class PrescreenConcentrationTests
     }
 
     /// <summary>
-    /// 直接落地一份沒有集中度欄位的 prescreen summary（同 prescreen_result 通道），
-    /// 模擬已存的預篩選摘要沒有集中度欄位的情形。
+    /// 透過和 prescreen_result 相同的儲存方式，直接寫入一份沒有集中度欄位的 prescreen summary，
+    /// 模擬已存的預篩選摘要缺少集中度欄位的情形。
     /// </summary>
     private static async Task SavePrescreenSummaryWithoutConcentrationAsync(HandlerTestHost host, string projectId)
     {
@@ -289,8 +289,8 @@ public sealed class PrescreenConcentrationTests
                     new { accountNumber = "A01", accountName = "科目 A01", entryCount = 4, debitTotal = 400.0, creditTotal = 0.0 }
                 }
             },
-            // 集中度欄位只用於顯示，不影響規則判定與命中集合，所以 prescreen 的 logicVersion 不變；
-            // 沒有這些欄位的摘要仍是目前版本，照樣回放，只是沒有顯示用的彙總。
+            // 集中度欄位只用於顯示，不影響規則判定與命中集合，所以 prescreen 的 logicVersion 不變。
+            // 沒有這些欄位的摘要仍算目前版本，會照樣回傳，只是少了顯示用的彙總。
             resultRef = new
             {
                 resultId,

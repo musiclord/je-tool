@@ -42,7 +42,7 @@ public sealed class InfSampleSeedExportTests
         Assert.Equal(usedSeed, settings["sampleSeed"]!.GetValue<long>());
 
         // 驗證之後，案件設定的種子換成另一個合法的值，但沒有重新執行資料驗證。設定檔與案件資料庫一起改，
-        // 匯出時讀到的案件設定就是新的種子；A4 仍要寫抽出這批樣本的種子。
+        // 所以匯出時讀到的案件設定是新的種子，但 A4 仍要寫抽出這批樣本的種子。
         var editedSeed = usedSeed == 1 ? 2 : usedSeed - 1;
         await ProtectedSettingEdits.ApplyAsync(
             host.ProjectsRoot, projectId, document => document with { SampleSeed = editedSeed });
@@ -73,7 +73,7 @@ public sealed class InfSampleSeedExportTests
         }
     }
 
-    // 範本的 A4 是斜體、靠左靠上、不換行的文字格；寫進種子之後格式照範本。
+    // 範本的 A4 是斜體、靠左靠上、不換行的文字格，寫進種子之後格式仍照範本。
     private static void AssertSeedSentence(IXLCell cell, string expected)
     {
         Assert.Equal(XLDataType.Text, cell.DataType);

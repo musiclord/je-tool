@@ -27,7 +27,7 @@ public sealed class ExcelCellTextLimitExportTests
 
         var exported = await host.DispatchAsync("export.validationReports", Json(new { resultId }));
 
-        // 資料驗證報告一定列出 V1 的摘要；INF 報告只在抽到 V1 那一列時才有，所以只在有截斷時才預期它的提醒。
+        // 資料驗證報告一定列出 V1 的摘要。INF 報告只在抽到 V1 那一列時才有，所以只在有截斷時才預期它的提醒。
         var expected = new List<string>();
         foreach (var report in exported.GetProperty("publishedReports").EnumerateArray())
         {
@@ -63,7 +63,7 @@ public sealed class ExcelCellTextLimitExportTests
             """{"scenarios":[{"name":"合成借方","rationale":"合成理由","groups":[{"conditions":[{"type":"drCrOnly","drCr":"debit"}]}]}]}""");
         var revision = filtered.GetProperty("resultRef").GetProperty("revision").GetString();
 
-        // 預篩選報告只在某些表列出 V1 的摘要，所以只核對提醒和檔案裡的截斷格子一致；篩選結果與底稿一定列出 V1 的借方分錄。
+        // 預篩選報告只在某些表列出 V1 的摘要，所以只核對提醒和檔案裡的截斷格子一致。篩選結果與底稿一定列出 V1 的借方分錄。
         AssertWarnsForTruncatedCells(
             await host.DispatchAsync("export.prescreenReport", Json(new
             {
@@ -107,7 +107,7 @@ public sealed class ExcelCellTextLimitExportTests
         Assert.Equal(expected, Warnings(exported));
     }
 
-    /// <summary>給使用者看的句子逐字寫在這裡，當成獨立的預期值；這裡的檔案都不超過五張工作表。</summary>
+    /// <summary>給使用者看的句子逐字寫在這裡，當成獨立的預期值。這裡的檔案都不超過五張工作表。</summary>
     private static string ExpectedWarning(string fileName, IReadOnlyList<(string Sheet, int Count)> sheets) =>
         $"檔案「{fileName}」有 {sheets.Sum(sheet => sheet.Count)} 個儲存格的文字超過 Excel 每格 32,767 字的上限，"
         + "已寫到上限並在儲存格結尾註明已截斷："
@@ -153,7 +153,7 @@ public sealed class ExcelCellTextLimitExportTests
         return result;
     }
 
-    /// <summary>V1 借方 10、貸方 9 借貸不平，報告會列出它；科目 1000 的名稱與 V1 的摘要用呼叫端給的文字。</summary>
+    /// <summary>V1 借方 10、貸方 9 借貸不平，所以報告會列出它。科目 1000 的名稱與 V1 的摘要用呼叫端給的文字。</summary>
     private static async Task CreateCaseAsync(HandlerTestHost host, string description, string accountName)
     {
         await host.DispatchAsync("project.create", Json(new

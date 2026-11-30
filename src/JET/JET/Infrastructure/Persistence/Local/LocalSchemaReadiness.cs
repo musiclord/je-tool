@@ -8,8 +8,9 @@ namespace JET.Infrastructure;
 /// <see cref="ILocalProjectDatabase.EnsureReadyAsync"/>，只有第一次會真的開連線檢查，之後只確認檔案仍在。
 /// 建案時呼叫的 <see cref="IProjectDatabaseInitializer.EnsureCreatedAsync(string, ProtectedProjectSettings, CancellationToken)"/> 與開案時呼叫的
 /// <see cref="IProjectDatabaseInitializer.EnsureExistingAsync(string, Func{CancellationToken, Task{ProtectedProjectSettings}}, CancellationToken)"/> 一律重新檢查，
-/// 刪除案件時清掉紀錄，所以程式開著時用舊的備份檔覆蓋已關閉的案件，下次載入會重新核對結構，能補齊的就補齊，不能補齊的就拒絕。
-/// 只有建案會建立新的資料庫；開案與讀寫遇到資料庫不見或沒有內容時回報，不默默建出空的資料庫。
+/// 刪除案件時也會清掉紀錄。所以程式開著時如果用舊的備份檔覆蓋已關閉的案件，下次載入時會重新核對結構，
+/// 能補齊的就補上，補不齊的就拒絕開啟。
+/// 只有建案會建立新的資料庫。開案與讀寫遇到資料庫不見或沒有內容時會回報錯誤，不會默默建出一個空的資料庫。
 /// 同一個檔案的檢查一次只跑一個，避免兩個作業同時建表。
 /// </summary>
 internal sealed class LocalSchemaReadiness
@@ -33,8 +34,8 @@ internal sealed class LocalSchemaReadiness
 
     /// <summary>
     /// 開啟既有案件時呼叫，一律重新檢查。建案中的標記還在，表示上一次建案在完成前中斷，使用者沒有拿到這個案件，
-    /// 資料庫裡不會有資料：照建案的做法把初始化做完，再刪掉標記。標記不在時，資料庫一定要已經建好，
-    /// 不建立新的資料庫。<paramref name="ensureCreated"/> 的第一個參數是可不可以建立資料庫。
+    /// 資料庫裡不會有資料，所以照建案的做法把初始化做完，再刪掉標記。標記不在時，資料庫必須已經建好，
+    /// 這裡不會建立新的資料庫。<paramref name="ensureCreated"/> 的第一個參數是可不可以建立資料庫。
     /// </summary>
     internal async Task EnsureExistingAsync(
         string databasePath,

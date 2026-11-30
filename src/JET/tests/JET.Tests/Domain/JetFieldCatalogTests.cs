@@ -48,7 +48,7 @@ public sealed class JetFieldCatalogTests
     [Fact]
     public void GlDefinitions_MatchTheExpectedFieldList()
     {
-        // 矩陣倒數第二欄是輸出欄名 LegacyFieldName，傳票核准日、分錄來源模組與人工/自動分錄也有值。
+        // 矩陣倒數第二欄是輸出欄名 LegacyFieldName，傳票核准日、分錄來源模組與「人工/自動分錄」也有值。
         var expected = new[]
         {
             Slot("voucherNumber", "傳票號碼", 0, true, [], false, true,

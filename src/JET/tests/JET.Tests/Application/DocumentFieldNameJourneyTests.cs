@@ -7,9 +7,9 @@ using Xunit;
 namespace JET.Tests.Application;
 
 /// <summary>
-/// 底稿與條件篩選報告寫出的欄位名稱不加任何符號。條件說明裡的欄位名稱照原樣寫，值用「」包住；
+/// 底稿與條件篩選報告寫出的欄位名稱不加任何符號。條件說明裡的欄位名稱照原樣寫，值用「」包住。
 /// 底稿「自動化工具-檔案欄位資訊」的配對前欄位名稱和來源檔的欄名一字不差，欄名含空白、連字號、頓號、全形逗號或全形括號也一樣。
-/// 用合成案件走正式流程匯出兩份文件後讀檔核對。畫面讀回的寫法由 FilterConditionRendererTests 守住。
+/// 用合成案件走正式流程匯出兩份文件後讀檔核對。畫面讀回的寫法由 FilterConditionRendererTests 負責檢查。
 /// </summary>
 public sealed class DocumentFieldNameJourneyTests
 {

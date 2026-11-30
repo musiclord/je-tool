@@ -11,11 +11,11 @@ internal sealed partial class GlRulePredicates
             rule.CountFrom!.Value, rule.CountTo, context, schemaPrefix);
 
     /// <summary>
-    /// 科目或人員在所選母體內的分錄筆數或傳票張數符合比較式。
-    /// 第四步照舊版沒有「編製分錄較少的人員」「使用較少的科目」兩條規則，
-    /// 第五步欄位條件裡的同名常用查法用這個方法，預設 11 筆以下只是畫面帶入的參數。
-    /// 人員（建立人員、核准人員）依去空白、不分大小寫的識別值分組，和人員清單、編製等於核准同一規則；
-    /// 科目編號只去空白，不轉換大小寫。空白的科目或人員不列入。門檻參數綁定；子查詢與外層共用母體範圍。
+    /// 判斷科目或人員在所選篩選範圍內的分錄筆數或傳票張數是否符合比較條件。
+    /// 第四步照舊版沒有「編製分錄較少的人員」與「使用較少的科目」這兩條規則，
+    /// 第五步欄位條件裡的同名常用查法會呼叫這個方法，預設 11 筆以下只是畫面帶入的參數。
+    /// 人員（建立人員、核准人員）依去掉頭尾空白後不分大小寫的識別值分組，和人員清單、編製等於核准用同一套規則。
+    /// 科目編號只去掉頭尾空白，不轉換大小寫。空白的科目或人員不列入統計。門檻值用參數綁定，子查詢與外層查詢共用同一個篩選範圍。
     /// </summary>
     public string EntityFrequency(FilterSqlParameterPlanBuilder parameters, string field, string countUnit, string countOperator,
         int countFrom, int? countTo, FilterConditionContext context, string schemaPrefix)
@@ -30,7 +30,7 @@ internal sealed partial class GlRulePredicates
         var count = countUnit switch
         {
             "entries" => "COUNT(*)",
-            // 與傳票清單一致：同案件同號為一張，NULL 號碼不計張。
+            // 和傳票清單的算法一致：同一個案件裡同一個號碼算一張，NULL 號碼不計入張數。
             "vouchers" => "COUNT(DISTINCT f.voucher_number)",
             _ => throw new InvalidOperationException("Unknown frequency unit.")
         };

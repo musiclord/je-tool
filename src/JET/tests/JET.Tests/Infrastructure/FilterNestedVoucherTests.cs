@@ -17,7 +17,7 @@ public sealed class FilterNestedVoucherTests
             UPDATE gl SET approval_date='2025-01-03' WHERE voucher_number='EMPTY';
             """);
         var context = new FilterConditionContext(100, "2025-01-02", "2025-01-01", "2025-12-31");
-        // 照舊版 R3：未預期借貸組合要求同傳票至少有一筆金額大於 0 的分錄。
+        // 照舊版 R3，未預期借貸組合要求同一張傳票至少有一筆金額大於 0 的分錄。
         // EMPTY 只有一筆收入貸方，沒有正金額分錄，所以不命中。
         foreach (var (key, expected) in new[] { ("prepPeriodApproval", new[] { "EMPTY|1" }), ("unexpectedAccountPair", Array.Empty<string>()) })
         {
@@ -30,8 +30,8 @@ public sealed class FilterNestedVoucherTests
 
     [Theory]
     [InlineData("sqlite")]
-    // 用借貸別子條件組與「整張傳票條件」的「至少一筆符合」：佐證分開放是各自可由不同分錄符合，
-    // 放在同一個子條件組是要同一筆分錄同時符合。
+    // 用借貸別子條件組與「整張傳票條件」的「至少一筆符合」核對：兩個條件分開放時，可以由不同分錄各自符合；
+    // 放在同一個子條件組時，要同一筆分錄同時符合。
     public async Task SeparateAndCompoundVoucherWitnessesKeepDifferentMeanings(string provider)
     {
         await using var fixture = await FilterPredicateProviderFixture.CreateLocalAsync(provider, Seed);

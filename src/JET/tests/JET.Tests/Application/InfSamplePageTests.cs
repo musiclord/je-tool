@@ -6,14 +6,14 @@ using Xunit;
 namespace JET.Tests.Application;
 
 /// <summary>
-/// query.infSamplePage 走訪測試。
-/// 每測試自建 host(validate.run 改狀態,不可共用唯讀 fixture)。
+/// query.infSamplePage 逐頁讀取測試。
+/// validate.run 會改變狀態，所以每個測試自建 host，不共用唯讀的 fixture。
 ///
-/// 設計技術:狀態轉換(validate.run 落地樣本 → 走訪)+ recount oracle。
-///   - oracle:走訪到底的筆數 == inf_sample 最新 run 的列數
-///     == validate.run 回傳 infSamplingTest.sampleSize(demo 母體 ≥59 → 取 59)。
-///   - 小 pageSize 逼非首頁分支;斷言借/貸/日期/人員顯示欄存在。
-///   - 最新 run 限定:跑兩次 validate.run 後走訪筆數仍 == 單次 sampleSize(不累積跨 run)。
+/// 測試方式結合狀態轉換（先由 validate.run 寫入樣本，再逐頁讀取）與獨立重算核對：
+///   - 逐頁讀完的筆數要等於 inf_sample 最新一次驗證的列數，也等於 validate.run 回傳的
+///     infSamplingTest.sampleSize。示範資料的 GL 至少有 59 筆，所以樣本數是 59。
+///   - 用較小的 pageSize 走到續頁的程式路徑，並斷言借方、貸方、日期與人員的顯示欄都存在。
+///   - 只讀最新一次驗證：跑兩次 validate.run 後，逐頁讀到的筆數仍等於單次的 sampleSize，不會把兩次的樣本加在一起。
 /// </summary>
 public sealed class InfSamplePageTests
 {
@@ -24,7 +24,7 @@ public sealed class InfSamplePageTests
         var ctx = await DemoProjectPipeline.SetupAsync(host, runValidation: false);
         var validate = await host.DispatchAsync("validate.run");
         var sampleSize = validate.GetProperty("infSamplingTest").GetProperty("sampleSize").GetInt64();
-        Assert.True(sampleSize > 0); // demo 母體確有樣本,避免空跑
+        Assert.True(sampleSize > 0); // 確認示範資料真的抽出樣本，避免 0 筆時也通過
 
         var keys = new List<string>();
         var firstRow = default(JsonElement);
@@ -47,13 +47,13 @@ public sealed class InfSamplePageTests
         var sampleRows = await DemoProjectPipeline.QueryScalarAsync(host, ctx.ProjectId,
             "SELECT COUNT(*) FROM inf_sample;");
 
-        // 無漏無重由「走訪筆數 == 表列數 == 單次 run sampleSize」鎖住:keyset 以唯一 entry_id 升冪推進,
-        // 不可能重訪;故計數三方相等即證明逐頁無漏無重(不另以粗業務鍵驗 distinct——同票多列會共用
-        // doc|account|date,該鍵本就非唯一)。
+        // 逐頁讀到的筆數、表的列數與單次驗證的 sampleSize 三者相等，就確認了沒有漏讀或重複讀：keyset 以唯一的 entry_id
+        // 升冪推進，不可能重複讀到同一列。這裡不另外用傳票號碼、科目與日期檢查是否重複，
+        // 因為同一張傳票的多列會共用這三個值，這組值本來就不唯一。
         Assert.Equal(sampleSize, sampleRows);
         Assert.Equal(sampleSize, keys.Count);
 
-        // 借/貸/日期/人員顯示欄存在(拆欄 + ToDisplay)。
+        // 借方、貸方、日期與人員的顯示欄都要存在，這些欄位經過拆欄與 ToDisplay 轉換。
         Assert.True(sawRow);
         Assert.True(firstRow.TryGetProperty("debit", out _));
         Assert.True(firstRow.TryGetProperty("credit", out _));
@@ -65,17 +65,17 @@ public sealed class InfSamplePageTests
     [Fact]
     public async Task WalkAllPages_AfterSecondValidateRun_LimitsToLatestResult()
     {
-        // inf_sample 以 (result_id, entry_id) 跨 run 累積(validate.run 不清表);
-        // infSamplePage 須限定最新一次 validate run → 走訪筆數仍 == 單次 sampleSize,而非累積兩倍。
+        // inf_sample 以 (result_id, entry_id) 為鍵，跨多次驗證累積，validate.run 不會清表。
+        // 所以 infSamplePage 必須只讀最新一次 validate.run 的樣本，逐頁讀到的筆數要等於單次的 sampleSize，不能是累積的兩倍。
         using var host = new HandlerTestHost();
         var ctx = await DemoProjectPipeline.SetupAsync(host, runValidation: false);
         var first = await host.DispatchAsync("validate.run");
         var sampleSize = first.GetProperty("infSamplingTest").GetProperty("sampleSize").GetInt64();
-        await host.DispatchAsync("validate.run"); // 第二次 → 表內累積兩個 result_id
+        await host.DispatchAsync("validate.run"); // 第二次執行後，表裡累積了兩個 result_id 的樣本
 
         var accumulated = await DemoProjectPipeline.QueryScalarAsync(host, ctx.ProjectId,
             "SELECT COUNT(*) FROM inf_sample;");
-        Assert.Equal(sampleSize * 2, accumulated); // 釘住「表確實累積」這個前提
+        Assert.Equal(sampleSize * 2, accumulated); // 先確認表裡確實累積了兩次的樣本
 
         var walked = 0;
         string? cursor = null;
@@ -88,6 +88,6 @@ public sealed class InfSamplePageTests
             cursor = nc.ValueKind == JsonValueKind.Null ? null : nc.GetString();
         } while (cursor is not null);
 
-        Assert.Equal(sampleSize, walked); // 只回最新 run,不爆兩倍
+        Assert.Equal(sampleSize, walked); // 只回最新一次驗證的樣本，筆數不會變成兩倍
     }
 }

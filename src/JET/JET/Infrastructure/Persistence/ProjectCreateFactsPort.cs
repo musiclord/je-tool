@@ -120,7 +120,7 @@ internal sealed class ProjectCreateFactsPort(
     {
         var cleanupFailed = false;
 
-        // 案件鎖必須先釋放，再回滾資料庫；否則同一個帳號等待中的建案可能先繼承舊鎖，隨後又被這次的釋放刪掉。
+        // 案件鎖必須先釋放，再回復資料庫。順序反過來的話，同一個帳號等待中的建案可能先繼承舊鎖，隨後又被這次的釋放刪掉。
         if (lockAcquiredThisCall)
         {
             try
@@ -150,7 +150,7 @@ internal sealed class ProjectCreateFactsPort(
 
         if (cleanupFailed)
         {
-            // 資料庫回滾或釋放案件鎖失敗時保留資料夾，留下判斷殘留狀態需要的依據。
+            // 回復資料庫或釋放案件鎖失敗時保留資料夾，留下判斷殘留狀態需要的依據。
             return;
         }
 
@@ -160,7 +160,7 @@ internal sealed class ProjectCreateFactsPort(
         }
         catch (Exception)
         {
-            // 案件資料夾刪不掉時不往外丟，保留原本建案失敗的例外。
+            // 案件資料夾刪不掉時不往外丟，免得蓋掉原本建案失敗的例外。
         }
     }
 }

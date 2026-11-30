@@ -5,11 +5,10 @@ using Xunit;
 namespace JET.Tests.Architecture;
 
 /// <summary>
-/// 條件中文標籤的漂移守衛（比照 <see cref="SupportedActionsParityTests"/> 的樣式）：Domain 的
+/// 檢查條件中文標籤在前後端是否一致（比照 <see cref="SupportedActionsParityTests"/> 的做法）：Domain 的
 /// <see cref="FilterConditionLabels"/> 為正本，前端 <c>ui-core.js</c> 的標籤常數必須與之逐鍵相等。
-/// 標籤只改一邊時，Criteria summary 與前端藍色 read-back
-/// 會漂移；這裡逐鍵比對兩邊，漂移時測試失敗。<c>PRESCREEN_RULES</c> 為雙向比對，故新增 row-tag 鍵卻
-/// 漏接前端（如 <c>nonAuthorizedPreparer</c>）會立即失敗。
+/// 如果標籤只改了一邊，Criteria summary 與前端藍色 read-back 就會出現落差，這裡逐鍵比對兩邊，不一致時測試就會失敗。
+/// <c>PRESCREEN_RULES</c> 採雙向比對，因此新增 row-tag 鍵卻漏掉前端（如 <c>nonAuthorizedPreparer</c>）時會立即失敗。
 /// </summary>
 public sealed class FilterConditionLabelMirrorTests
 {
@@ -42,7 +41,7 @@ public sealed class FilterConditionLabelMirrorTests
     [Fact]
     public void DomainPrescreenLabelKeys_EqualFilterableRowTagKeys()
     {
-        // 標籤表的鍵集合不得與可篩選 row-tag 集合分岔：任一 row-tag 都要有中文標籤（否則渲染回退原鍵）。
+        // 標籤表的鍵集合必須和可篩選的 row-tag 集合相同，每個 row-tag 都要有中文標籤，否則畫面會退回顯示原始鍵名。
         Assert.Equal(
             PrescreenRuleKeys.FilterableKeys.OrderBy(k => k, StringComparer.Ordinal),
             FilterConditionLabels.PrescreenKeys.Keys.OrderBy(k => k, StringComparer.Ordinal));
@@ -126,11 +125,11 @@ public sealed class FilterConditionLabelMirrorTests
         }
     }
 
-    /// <summary>抽 <c>var NAME = [ { value: 'x', label: 'y' ... }, ... ]</c> 的 value→label 映射。</summary>
+    /// <summary>擷取 <c>var NAME = [ { value: 'x', label: 'y' ... }, ... ]</c> 的 value 與 label 對應表。</summary>
     private static Dictionary<string, string> ExtractValueLabelMap(string arrayName) =>
         ExtractPairs(arrayName, @"\{\s*value:\s*'(?<key>[^']+)'\s*,\s*label:\s*'(?<label>[^']+)'");
 
-    /// <summary>抽 <c>var NAME = [ { key: 'x', label: 'y' ... }, ... ]</c> 的 key→label 映射。</summary>
+    /// <summary>擷取 <c>var NAME = [ { key: 'x', label: 'y' ... }, ... ]</c> 的 key 與 label 對應表。</summary>
     private static Dictionary<string, string> ExtractKeyLabelMap(string arrayName) =>
         ExtractPairs(arrayName, @"\{\s*key:\s*'(?<key>[^']+)'\s*,\s*label:\s*'(?<label>[^']+)'");
 
@@ -148,7 +147,7 @@ public sealed class FilterConditionLabelMirrorTests
             map[m.Groups["key"].Value] = m.Groups["label"].Value;
         }
 
-        Assert.NotEmpty(map); // 空集合守門：解析失敗不得真空通過
+        Assert.NotEmpty(map); // 確認解析結果不是空集合，避免解析失敗時測試誤判通過
         return map;
     }
 

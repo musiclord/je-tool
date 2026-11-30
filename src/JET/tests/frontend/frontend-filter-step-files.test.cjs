@@ -1,13 +1,13 @@
 'use strict';
 require('./support/resource-guard.cjs');
-// 第五步程式的檔案結構。
+// 第五步前端程式的檔案結構測試。
 //
 // 第五步的程式分成五個檔案：filter-step-view.js（檢視狀態與資料世代）、filter-step-sources.js（條件來源的挑選）、
-// filter-step-rules.js（條件列與摘要文字）、filter-step-saved.js（已存情境、高風險條件彙總與條件篩選報告）與 filter-step.js
-// （送出形狀、送出前檢查與畫面組裝）。各檔把自己的最外層函式掛在 JetUi.FilterStep，其他檔案透過它轉呼叫。
-// 這個檔守住這個結構：五個檔案都存在、index.html 依序載入、每個檔案都是獨立的 IIFE 並掛在 JetUi.FilterStep、
-// 同一個函式只在一個檔案定義、轉呼叫與常數別名都有人定義，而且依序載入後第五步照常註冊。
-// 函式的行為由其他第五步情境測試核對，這裡不重寫那些斷言。
+// filter-step-rules.js（條件列與摘要文字）、filter-step-saved.js（已儲存情境、高風險條件彙總與條件篩選報告），
+// 以及 filter-step.js（送出格式、送出前檢查與畫面組裝）。各檔把自己的最外層函式掛在 JetUi.FilterStep，其他檔案透過它轉呼叫。
+// 這個測試檔檢查這套結構：五個檔案都存在、index.html 依序載入、每個檔案都是獨立的 IIFE 並掛在 JetUi.FilterStep 上、
+// 同一個函式只在一個檔案定義、每個轉呼叫與常數別名都找得到定義，而且依序載入後第五步能正常註冊。
+// 各函式的實際行為由其他第五步情境測試核對，這裡只檢查檔案結構。
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -15,7 +15,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const { root, readWwwroot } = require('./support/frontend-fixtures.cjs');
 
-// 載入順序：前四個檔案只掛函式與共用狀態，主檔最後載入並註冊第五步。
+// 清單照載入順序排列。前四個檔案只掛上函式與共用狀態，主檔最後載入並註冊第五步。
 const FILTER_STEP_FILES = ['steps/filter-step-view.js', 'steps/filter-step-sources.js', 'steps/filter-step-rules.js',
   'steps/filter-step-saved.js', 'steps/filter-step.js'];
 
@@ -81,7 +81,7 @@ test('依序載入五個檔案後第五步照常註冊，共用的檢視狀態�
   const step = window.JetUi.FilterStep;
   assert.equal(typeof step, 'object');
   assert.equal(registered.filter, step.render, '主檔把 FilterStep.render 註冊成第五步');
-  // commonPickerHtml 是常用篩選條件分頁的函式。
+  // commonPickerHtml 產生常用篩選條件分頁的 HTML。
   for (const name of ['render', 'bind', 'toWireDraft', 'syncViewState', 'commonPickerHtml', 'ruleSummaryLabel', 'readBackHtml', 'scenarioBuilderHtml'])
     assert.equal(typeof step[name], 'function', 'FilterStep.' + name + ' 是函式');
   assert.equal(typeof step.viewState, 'object', '共用的檢視狀態放在 FilterStep.viewState');

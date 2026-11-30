@@ -5,7 +5,7 @@ using Xunit;
 
 namespace JET.Tests.Application;
 
-/// <summary>合法零筆與搜尋無結果仍是已完成結果；讀取不應再次取得寫入鎖或重算全部情境。</summary>
+/// <summary>合法的零筆結果與搜尋沒有結果都算已完成的結果，讀取時不應再取得寫入鎖或重算全部情境。</summary>
 public sealed class FilterQueryFreshnessTests
 {
     public static TheoryData<string, string> Queries => new()
@@ -43,8 +43,8 @@ public sealed class FilterQueryFreshnessTests
         using var host = new HandlerTestHost();
         var context = await DemoProjectPipeline.SetupAsync(host, databaseProvider: provider);
         await host.DispatchAsync("filter.commit", ScenarioPayload("999999999999"));
-        // 上游修改會清除下游，所以行事曆修改會連情境一起清掉，不會留下待重算的零筆結果；
-        // 這裡用開案規則升版的情境整批取代製造待重算的狀態。
+        // 上游修改會清除下游，所以行事曆修改會連情境一起清掉，不會留下待重算的零筆結果。
+        // 這裡改用開案時規則升版的方式整批取代情境，製造出待重算的狀態。
         await SavedScenarioReplay.ReplaceLikeRuleUpgradeAsync(host, context.ProjectId, provider);
         Assert.Equal(1, await FilterStaleAsync(host, context.ProjectId, provider));
 

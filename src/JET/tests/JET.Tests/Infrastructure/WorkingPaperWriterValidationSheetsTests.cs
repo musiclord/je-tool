@@ -14,10 +14,10 @@ using static JET.Tests.Infrastructure.WorkingPaperWriterTestSupport;
 
 namespace JET.Tests.Infrastructure;
 
-/// <summary>底稿寫出器：step1 家族（完整性、借貸不平、編製人員、差異說明）與 step2 抽樣。</summary>
+/// <summary>底稿寫出器的 step1 系列工作表（完整性、借貸不平、編製人員、差異說明）與 step2 抽樣。</summary>
 public sealed class WorkingPaperWriterValidationSheetsTests
 {
-    // ================= step2 可靠性(借貸代號、帶號金額、欄寬與樣本順序);最後一則核對 step1 表頭的 A3 =================
+    // ================= step2 可靠性（借貸代號、帶號金額、欄寬與樣本順序），最後一則核對 step1 表頭的 A3 =================
 
     [Fact]
     public async Task InfSampling_SampleRows_LegacyDirectionAndSignedAmount_MatchInfSampleRecount()
@@ -31,16 +31,16 @@ public sealed class WorkingPaperWriterValidationSheetsTests
         using var workbook = await WriteDemoAndReadAsync(host, ctx.ProjectId);
         var sheet = workbook.Worksheet(InfSamplingSheet);
 
-        // 資料第 53 列起;A 樣本序號為列序 1..N(emitter 自累計),B 傳票號連續至首空。
+        // 資料從第 53 列開始。A 欄的樣本序號就是列的順序 1 到 N，由寫出器自己累計。B 欄的傳票號碼一路連續，直到第一個空白格。
         var docs = ReadColumnFrom(sheet, "B", 53);
         Assert.Equal(sampleSize, docs.Count);
-        Assert.Equal("1", sheet.Cell("A53").GetString()); // A 欄樣本序號自 1 起
+        Assert.Equal("1", sheet.Cell("A53").GetString()); // A 欄的樣本序號從 1 開始
         Assert.Equal(sampleSize, (long)sheet.Cell($"A{52 + (int)sampleSize}").GetDouble());
         Assert.True(sheet.Cell("A112").IsEmpty());
         Assert.Single(sheet.DataValidations.GetAllInRange(sheet.Cell("S111").AsRange().RangeAddress));
         Assert.Empty(sheet.DataValidations.GetAllInRange(sheet.Cell("S112").AsRange().RangeAddress));
 
-        // E/F 依範本為原始借貸代號與帶號金額；取首樣本 entry 獨立 recount。
+        // 照範本，E 欄寫原始的借貸代號，F 欄寫帶號金額。這裡取第一筆樣本的分錄，另外從資料庫重新計算預期值。
         var firstEntryId = await DemoProjectPipeline.QueryScalarAsync(host, ctx.ProjectId,
             "SELECT g.entry_id FROM inf_sample s " +
             "JOIN gl g ON g.entry_id = s.entry_id " +
@@ -60,7 +60,7 @@ public sealed class WorkingPaperWriterValidationSheetsTests
         AssertSafeAmountColumn(sheet, 6);
         AssertSingleLine(sheet.Cell("F53"));
 
-        // Demo 未配對來源模組與傳票核准人員，T 說明手填留空。
+        // 示範資料沒有配對來源模組與傳票核准人員。T 欄的說明由使用者手填，寫出時留空。
         // 照舊版只在配對了傳票核准人員時把 L51 改成「傳票核准人員」，沒配對時保留範本原字，L 欄沒有資料。
         Assert.True(sheet.Cell("J53").IsEmpty());
         Assert.Equal("其他有用在高風險條件的RDE欄位\n(若有，請自行新增修改)", sheet.Cell("L51").GetString());
@@ -68,8 +68,8 @@ public sealed class WorkingPaperWriterValidationSheetsTests
         Assert.True(sheet.Cell("T53").IsEmpty());
     }
 
-    // step2 樣本以上的說明、測試程序、三則註與欄標都是內嵌範本的原字，JET 不另外寫；
-    // A4 只在範本原句後接上這批樣本實際使用的隨機種子序號。Demo 沒有配對傳票核准人員，所以 L51 也是範本原字。
+    // step2 樣本上方的說明、測試程序、三則註與欄標，都是內嵌範本的原字，JET 不另外寫。
+    // A4 只在範本原句後面接上這批樣本實際用的隨機種子序號。示範資料沒有配對傳票核准人員，所以 L51 也是範本原字。
     [Fact]
     public async Task InfSampling_TextAndMergesAboveTheSamples_MatchTheEmbeddedTemplate()
     {
@@ -186,7 +186,7 @@ public sealed class WorkingPaperWriterValidationSheetsTests
         AssertSingleLine(sheet.Cell(lateRow, 20));
     }
 
-    // 資料可靠性樣本照舊版依傳票號碼排序，同一張傳票照原本的列順序；INF 報告與底稿 Step 2 都照這個順序。
+    // 資料可靠性樣本照舊版依傳票號碼排序，同一張傳票照原本的列順序。INF 報告與底稿 Step 2 都用這個順序。
     // 舊版在抽樣後依「傳票號碼_JE」升冪排序。
     // 依分錄順序第 k 筆（從 0 起）的樣本，傳票號碼改成 V(200 - k / 2)、摘要寫 k，所以傳票號碼的順序和分錄順序相反，
     // 而且每兩筆同一張傳票。兩份輸出都要依傳票號碼升冪，同一張傳票裡分錄順序在前的先列。
@@ -227,7 +227,7 @@ public sealed class WorkingPaperWriterValidationSheetsTests
         int[] blank = [10, 20, 30];
         string Key(int position) =>
             (blank.Contains(position) ? string.Empty : $"V{200 - position / 2:000}") + $"|ORDER-{position:00}";
-        // 空白的三筆在最前面；其餘的傳票號碼隨 k / 2 變小，所以依 k / 2 由大到小、同一張傳票裡 k 由小到大。
+        // 空白的三筆排在最前面。其餘樣本的 k / 2 越大，傳票號碼越小，所以依 k / 2 由大到小排，同一張傳票裡 k 由小到大。
         var expected = blank
             .Concat(Enumerable.Range(0, sampleSize)
                 .Where(position => !blank.Contains(position))
@@ -235,7 +235,7 @@ public sealed class WorkingPaperWriterValidationSheetsTests
                 .ThenBy(position => position))
             .Select(Key)
             .ToArray();
-        // 前提：傳票號碼的順序和分錄順序不同；只依分錄順序排列時，這個測試會失敗。
+        // 先確認傳票號碼的順序和分錄順序不同，這樣程式只依分錄順序排列時，這個測試才會失敗。
         Assert.NotEqual(Enumerable.Range(0, sampleSize).Select(Key).ToArray(), expected);
 
         using (var workbook = await WriteDemoAndReadAsync(host, ctx.ProjectId))
@@ -252,7 +252,7 @@ public sealed class WorkingPaperWriterValidationSheetsTests
         using var inf = new XLWorkbook(Path.Combine(host.ProjectsRoot, ctx.ProjectId, fileName));
         Assert.Equal(expected, SampleKeys(inf.Worksheet("INF Testing 可靠性測試"), sampleSize));
 
-        // 兩份輸出的樣本都從第 53 列起，B 欄是傳票號碼、K 欄是傳票摘要；傳票號碼空白的列，B 欄不論寫成空字串或空白字元都算空白。
+        // 兩份輸出的樣本都從第 53 列開始，B 欄是傳票號碼，K 欄是傳票摘要。傳票號碼空白的列，B 欄寫成空字串或空白字元都算空白。
         static string[] SampleKeys(IXLWorksheet sheet, int count) =>
             Enumerable.Range(53, count)
                 .Select(row => sheet.Cell(row, 2).GetString() is var voucher && string.IsNullOrWhiteSpace(voucher)
@@ -297,7 +297,7 @@ public sealed class WorkingPaperWriterValidationSheetsTests
             StringComparison.Ordinal);
     }
 
-    // ================= step1 完整性(全科目);中間一則核對 step1 家族各表的欄寬 =================
+    // ================= step1 完整性（列出全部科目），中間一則核對 step1 系列各表的欄寬 =================
 
     [Fact]
     public async Task Completeness_ListsEveryAccount_IncludingZeroDiff()
@@ -308,7 +308,7 @@ public sealed class WorkingPaperWriterValidationSheetsTests
 
         var sheet = workbook.Worksheet(CompletenessSheet);
 
-        // 全科目 recount(含 diff=0):CompletenessDiffCte 同語意,不加 tb_s<>gl_s 過濾。
+        // 另外計算全部科目的數目，包括差異為 0 的科目。語意和 CompletenessDiffCte 相同，只是不加 tb_s<>gl_s 的過濾。
         var allAccounts = await DemoProjectPipeline.QueryScalarAsync(
             host, projectId,
             "WITH gl_by_account AS (SELECT account_number, SUM(amount_scaled) s FROM gl GROUP BY account_number), " +
@@ -319,14 +319,14 @@ public sealed class WorkingPaperWriterValidationSheetsTests
             " SELECT g.account_number FROM gl_by_account g LEFT JOIN tb_by_account t ON t.account_number=g.account_number " +
             "   WHERE t.account_number IS NULL) x;");
 
-        // 第 19 列為欄標,資料自第 20 列起。逐列讀科目編號(B 欄)直到空白。
+        // 第 19 列是欄標，資料從第 20 列開始。逐列讀 B 欄的科目編號，直到空白為止。
         var codes = ReadColumnFrom(sheet, "B", 20);
         Assert.Equal(allAccounts, codes.Count);
-        // 1101(diff=0)與 2201(diff≠0)都在 → 證實「全科目」(非僅差異)。
+        // 差異為 0 的 1101 和差異不為 0 的 2201 都在，表示這張表列出全部科目，有沒有差異都列。
         Assert.Contains("1101", codes);
         Assert.Contains("2201", codes);
 
-        // 2201 列:D=TB 變動(scaled→顯示=500)、E=GL 彙總(0)、F=差異(tb_s-gl_s=500)。
+        // 2201 那一列的 D 欄是 TB 變動，scaled 值換成顯示值是 500。E 欄是 GL 彙總，值為 0。F 欄是差異，tb_s 減 gl_s 等於 500。
         var row2201 = FindRowByColumnValue(sheet, "B", "2201", 20);
         Assert.Equal(500d, sheet.Cell($"D{row2201}").GetDouble());
         Assert.Equal(0d, sheet.Cell($"E{row2201}").GetDouble());
@@ -431,7 +431,7 @@ public sealed class WorkingPaperWriterValidationSheetsTests
         var sheet = workbook.Worksheet(CompletenessSheet);
         var row2201 = FindRowByColumnValue(sheet, "B", "2201", 20);
 
-        // 獨立 recount:2201 的 tb_s - gl_s(scaled),再除 MoneyScale 還原顯示值。
+        // 另外計算 2201 的 tb_s 減 gl_s，得到 scaled 值，再除以 MoneyScale 換回顯示值。
         var diffScaled = await DemoProjectPipeline.QueryScalarAsync(
             host, projectId,
             "SELECT COALESCE((SELECT SUM(change_amount_scaled) FROM tb WHERE account_number='2201'),0) " +
@@ -440,7 +440,7 @@ public sealed class WorkingPaperWriterValidationSheetsTests
         Assert.Equal((double)diffScaled / MoneyScale, sheet.Cell($"F{row2201}").GetDouble());
     }
 
-    // ================= step1-1 借貸不平(有不平傳票才列明細);另有 step1 與 step1-1 的結論文字、step1-3 的表頭說明 =================
+    // ================= step1-1 借貸不平（有不平傳票才列明細），另外核對 step1 與 step1-1 的結論文字和 step1-3 的表頭說明 =================
 
     [Fact]
     public async Task VoucherBalance_UnbalancedPopulation_EmitsExceptionRow()
@@ -508,7 +508,7 @@ public sealed class WorkingPaperWriterValidationSheetsTests
     [Fact]
     public async Task CompletenessAndVoucherBalance_Conclusions_FollowLegacyResultTexts()
     {
-        // legacy 只在有差異科目時改寫 Step 1 的 B15、B17，只在有不平傳票時改寫 Step 1-1 的 B12。
+        // 舊版只在有差異科目時改寫 Step 1 的 B15 與 B17，只在有不平傳票時改寫 Step 1-1 的 B12。
         using var balancedHost = new HandlerTestHost();
         var balancedProject = await SetupBalancedAsync(balancedHost);
         using (var balanced = await WriteAndReadAsync(balancedHost, balancedProject))
@@ -540,7 +540,7 @@ public sealed class WorkingPaperWriterValidationSheetsTests
     [Fact]
     public async Task CompletenessDifference_Header_KeepsTemplateReconciliationGuidanceLine()
     {
-        // 範本 F16 有兩行；legacy 與資料驗證報告都保留第二行說明（ReportExportTests 已鎖住後者）。
+        // 範本 F16 有兩行。舊版與資料驗證報告都保留第二行說明，資料驗證報告的部分由 ReportExportTests 檢查。
         using var host = new HandlerTestHost();
         var projectId = await SetupUnbalancedAsync(host);
         using var workbook = await WriteAndReadAsync(host, projectId);
@@ -554,8 +554,8 @@ public sealed class WorkingPaperWriterValidationSheetsTests
     [Fact]
     public async Task VoucherBalance_UnbalancedPopulation_UsesLegacyRow16HeaderStylesAndPlainDataRows()
     {
-        // 舊版 JET 的表頭在第 16 列並套藍底白字，
-        // 資料自第 17 列起，不能被套成表頭樣式；理由欄要讓使用者在保護工作表中仍可填寫。
+        // 舊版 JET 的表頭在第 16 列，套藍底白字。
+        // 資料從第 17 列開始，這些列不能套成表頭樣式。工作表受保護時，使用者仍要能填寫理由欄。
         using var host = new HandlerTestHost();
         var projectId = await SetupUnbalancedAsync(host);
         var outputBytes = await WriteToBytesAsync(host, projectId);
@@ -591,8 +591,8 @@ public sealed class WorkingPaperWriterValidationSheetsTests
             Assert.Equal(
                 templateFormat.ApplyAlignment?.Value,
                 outputFormat.ApplyAlignment?.Value);
-            // 照舊版 JET 只鎖 B12:E 到資料末列；
-            // 表頭 B16:E16 鎖定、F16 可填。
+            // 照舊版 JET，只鎖 B12 到資料最後一列的 E 欄。
+            // 表頭的 B16 到 E16 鎖定，F16 可以填。
             Assert.Equal(reference != "F16", outputFormat.Protection?.Locked?.Value ?? true);
             Assert.Equal("FF0066FF", FillArgb(output.WorkbookPart!, outputFormat));
         }
@@ -623,17 +623,17 @@ public sealed class WorkingPaperWriterValidationSheetsTests
 
         var sheet = workbook.Worksheet(VoucherBalanceSheet);
 
-        // 平衡母體:結論文字在,但無任何例外傳票列(條件表不出)。
+        // 全部平衡的資料有結論文字，但沒有任何例外傳票列，條件表不會出現。
         Assert.Contains("結論", sheet.Cell("A12").GetString());
         var unbalanced = await DemoProjectPipeline.QueryScalarAsync(
             host, projectId,
             "SELECT COUNT(*) FROM (SELECT voucher_number FROM gl " +
             "GROUP BY voucher_number HAVING SUM(amount_scaled) <> 0) x;");
-        Assert.Equal(0, unbalanced); // 母體前置確認:確實無不平傳票
-        Assert.Equal(0, CountColumnFrom(sheet, "B", 13)); // 例外表欄標之後無資料列
+        Assert.Equal(0, unbalanced); // 先確認資料裡真的沒有不平的傳票
+        Assert.Equal(0, CountColumnFrom(sheet, "B", 13)); // 例外表欄標之後沒有資料列
     }
 
-    // ================= step1-2 編製人員(全名單)=================
+    // ================= step1-2 編製人員（完整名單）=================
 
     [Fact]
     public async Task PreparerSummary_ListsEveryPreparer_WithCountsAndAmounts_ManualColumnsBlank()
@@ -645,7 +645,7 @@ public sealed class WorkingPaperWriterValidationSheetsTests
         var sheet = workbook.Worksheet(PreparerSummarySheet);
         Assert.Equal("此處底稿係記錄分錄編製人員資訊", sheet.Cell("A4").GetString());
 
-        // 名單筆數 == distinct created_by recount。第 11 列欄標,資料自第 12 列起。
+        // 名單筆數要等於另外計算的 created_by 相異值數目。第 11 列是欄標，資料從第 12 列開始。
         var distinct = await DemoProjectPipeline.QueryScalarAsync(
             host, projectId, "SELECT COUNT(DISTINCT created_by) FROM gl;");
         var preparers = ReadColumnFrom(sheet, "B", 12);
@@ -653,7 +653,7 @@ public sealed class WorkingPaperWriterValidationSheetsTests
         Assert.Contains("甲", preparers);
         Assert.Contains("乙", preparers);
 
-        // 甲列:D=傳票數、E=金額彙總(借方 scaled→顯示);獨立 recount。
+        // 甲那一列的 D 欄是分錄筆數，E 欄是借方金額合計，由 scaled 值換成顯示值。兩欄都另外從資料庫重新計算後比對。
         var jiaRow = FindRowByColumnValue(sheet, "B", "甲", 12);
         var jiaCount = await DemoProjectPipeline.QueryScalarAsync(
             host, projectId, "SELECT COUNT(*) FROM gl WHERE created_by='甲';");
@@ -666,7 +666,7 @@ public sealed class WorkingPaperWriterValidationSheetsTests
         AssertSafeAmountColumn(sheet, 5);
         AssertSingleLine(sheet.Cell(jiaRow, 5));
 
-        // 手填欄(C 自動/人工、F 部門、G 職稱、H 說明)一律空白。
+        // 手填欄一律空白，包括 C 欄的自動或人工、F 欄的部門、G 欄的職稱與 H 欄的說明。
         Assert.True(sheet.Cell($"C{jiaRow}").IsEmpty());
         Assert.True(sheet.Cell($"F{jiaRow}").IsEmpty());
         Assert.True(sheet.Cell($"G{jiaRow}").IsEmpty());
@@ -758,7 +758,7 @@ public sealed class WorkingPaperWriterValidationSheetsTests
                 $"{column}{lastRow + 1} 應可填。"));
     }
 
-    // ================= step1-3 差異說明(僅 diff≠0)=================
+    // ================= step1-3 差異說明（只列差異不為 0 的科目）=================
 
     [Fact]
     public async Task CompletenessDifference_ContainsOnlyNonZeroDiffAccounts_ManualColumnsBlank()
@@ -769,7 +769,7 @@ public sealed class WorkingPaperWriterValidationSheetsTests
 
         var sheet = workbook.Worksheet(CompletenessDifferenceSheet);
 
-        // 僅 diff≠0:2201 在、1101/3301(diff=0)不在。第 16 列欄標,資料自第 17 列起。
+        // 只列差異不為 0 的科目，所以 2201 在，差異為 0 的 1101 與 3301 不在。第 16 列是欄標，資料從第 17 列開始。
         var codes = ReadColumnFrom(sheet, "B", 17);
         var diffCount = await DemoProjectPipeline.QueryScalarAsync(
             host, projectId,
@@ -787,7 +787,7 @@ public sealed class WorkingPaperWriterValidationSheetsTests
         Assert.DoesNotContain("1101", codes);
         Assert.DoesNotContain("3301", codes);
 
-        // 手填欄(E 原因、F 調節、G 調節後差異)空白;D 差異金額自動。
+        // D 欄的差異金額由 JET 寫入。E 欄的原因、F 欄的調節與 G 欄的調節後差異由使用者手填，寫出時空白。
         var row2201 = FindRowByColumnValue(sheet, "B", "2201", 17);
         Assert.Equal(500d, sheet.Cell($"D{row2201}").GetDouble());
         AssertSafeAmountColumn(sheet, 4);
@@ -797,7 +797,7 @@ public sealed class WorkingPaperWriterValidationSheetsTests
         Assert.True(sheet.Cell($"G{row2201}").IsEmpty());
     }
 
-    // ================= step1-3 只在有差異科目時產生,以及鎖定範圍 =================
+    // ================= step1-3 只在有差異科目時產生，以及鎖定範圍 =================
 
     [Fact]
     public async Task CompletenessDifference_ExistsWhenDiffPresent_WithoutTheRemovedReconciliationSheet()
@@ -832,7 +832,7 @@ public sealed class WorkingPaperWriterValidationSheetsTests
         var projectId = await SetupBalancedAsync(host);
         using var workbook = await WriteAndReadAsync(host, projectId);
 
-        // 全平衡母體(無 diff≠0 科目)→ step1-3 不出現；JET 不寫的 step1-3-1 也不出現。
+        // 全部平衡的資料沒有差異不為 0 的科目，所以不出現 step1-3，JET 不寫的 step1-3-1 也不出現。
         Assert.DoesNotContain(CompletenessDifferenceSheet, workbook.Worksheets.Select(ws => ws.Name));
         Assert.DoesNotContain(RemovedCompletenessReconciliationSheet, workbook.Worksheets.Select(ws => ws.Name));
     }

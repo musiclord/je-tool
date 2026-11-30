@@ -7,29 +7,29 @@ using Xunit;
 namespace JET.Tests.Infrastructure;
 
 /// <summary>
-/// 常用篩選條件的專用述詞（季末前借記收入、收入無一般對方科目、收入之人工分錄、特定金額尾數、編製與核准同一人）的正確性測試，
-/// 另有固定資產與費用組合的自訂分類子樹與非季末期末日兩個案例。
-/// 固定答案是手算的 9 張合成傳票（每張借貸兩列）；斷言比對命中的傳票號碼，不只比筆數。
+/// 常用篩選條件專用述詞的正確性測試，涵蓋季末前借記收入、收入無一般對方科目、收入之人工分錄、特定金額尾數，以及編製與核准同一人。
+/// 另有兩個案例，一個是固定資產與費用組合的自訂分類子樹，另一個是期末日不在季底的情況。
+/// 預期結果是手算的 9 張合成傳票，每張借貸各一列。斷言除了比對筆數，也逐一比對命中的傳票號碼。
 /// </summary>
 public sealed class CommonFilterPredicateTests
 {
     // MoneyScale=100、查核期間 2025 全年、期末財報準備日 2025-12-31。
     // 科目分類：4101 Revenue、1131 Receivables、2251 Receipt in advance、1101 Cash、5101 Others。
-    //   K01 2025-03-30  4101 借 500（甲/核甲，自動）   | 1101 貸   ← 季末前借記收入(Q1,X≥2)、編製＝核准
-    //   K02 2025-05-15  4101 借 600（乙/核丙，人工）   | 1101 貸   ← 收入人工分錄；遠離季底
-    //   K03 2025-07-01  1131 借 700（甲/核NULL）       | 4101 貸   ← 收入貸＋應收借（C 不命中）
-    //   K04 2025-08-01  1101 借 800（乙/核乙）         | 4101 貸   ← 收入貸＋現金借（C 命中）、編製＝核准
-    //   K05 2025-09-01  2251 借 900（丙/核NULL）       | 4101 貸   ← 收入貸＋預收借（C 不命中）
-    //   K06 2025-11-11  5101 借 1,999,999             | 1101 貸   ← 尾數 999999
-    //   K07 2025-12-01  5101 借 3,000,000             | 1101 貸   ← 尾數 000000
-    //   K08 2025-06-15  5101 借 0.39（主單位整數 0）   | 1101 貸   ← 次單位金額，不得命中 000000（字尾語意）
-    //   K09 2025-04-10  5101 借 39.00（主單位整數 39） | 1101 貸   ← 位數不足，不得命中 6 位樣態 000039
-    // 預期命中（傳票集合）：
-    //   revenueDebitNearQuarterEnd(X=2/3) → {K01}（K02 遠離季底；K03–K05 的 4101 在貸方）
-    //   revenueWithoutNormalCounterpart   → {K04}（K03 有應收借、K05 有預收借 → 排除）
-    //   manualRevenueEntry                → {K02}（唯一 is_manual=1 的 4101 列）
-    //   trailingDigits 999999 → {K06}；000000 → {K07}（K08 主單位整數 0 不得命中）；000039 → {}（K09 位數不足）
-    //   preparerEqualsApprover            → {K01, K04}（核准人員與建立人員同名且非空）
+    //   K01 2025-03-30  4101 借 500（建立甲、核准甲，自動）  | 1101 貸：季末前借記收入（Q1，X>=2），編製與核准同一人
+    //   K02 2025-05-15  4101 借 600（建立乙、核准丙，人工）  | 1101 貸：收入的人工分錄，離季底很遠
+    //   K03 2025-07-01  1131 借 700（建立甲，沒有核准人員）  | 4101 貸：收入在貸方、借方是應收，不命中收入無一般對方科目
+    //   K04 2025-08-01  1101 借 800（建立乙、核准乙）        | 4101 貸：收入在貸方、借方是現金，收入無一般對方科目與編製與核准同一人都命中
+    //   K05 2025-09-01  2251 借 900（建立丙，沒有核准人員）  | 4101 貸：收入在貸方、借方是預收，不命中收入無一般對方科目
+    //   K06 2025-11-11  5101 借 1,999,999                    | 1101 貸：尾數 999999
+    //   K07 2025-12-01  5101 借 3,000,000                    | 1101 貸：尾數 000000
+    //   K08 2025-06-15  5101 借 0.39（主單位整數 0）         | 1101 貸：次單位金額，依字尾比對規則不能命中 000000
+    //   K09 2025-04-10  5101 借 39.00（主單位整數 39）       | 1101 貸：位數不足，不能命中 6 位樣態 000039
+    // 預期命中的傳票：
+    //   revenueDebitNearQuarterEnd（X=2 或 3）：{K01}。K02 離季底很遠，K03 到 K05 的 4101 在貸方。
+    //   revenueWithoutNormalCounterpart：{K04}。K03 借應收、K05 借預收，都被排除。
+    //   manualRevenueEntry：{K02}，這是唯一 is_manual=1 的 4101 列。
+    //   trailingDigits：999999 命中 {K06}，000000 命中 {K07}，000039 沒有命中。K08 的主單位整數是 0，所以不能命中 000000，K09 則是位數不足。
+    //   preparerEqualsApprover：{K01, K04}，核准人員與建立人員同名而且不是空白。
     private const string FixtureSql =
         """
         INSERT INTO gl
@@ -127,7 +127,7 @@ public sealed class CommonFilterPredicateTests
         FilterConditionType type, IReadOnlyList<string>? keywords = null, int? windowDays = null) =>
         new(FilterJoin.And, type, null, null, keywords ?? [], null, null, WindowDays: windowDays);
 
-    // 「特定尾數」卡片加入的條件：「金額」的「整數尾數符合」，走正式的解析。
+    // 「特定尾數」卡片加入的條件是「金額」的「整數尾數符合」，這裡經過正式的解析程式產生。
     private static FilterConditionSpec Tail(params string[] patterns) => FilterScenarioPayloadParser.Parse(JsonDocument.Parse(
         """{"groups":[{"conditions":[{"type":"fieldValue","field":"amount","operator":"endsWithDigits","amountBasis":"absolute","values":"""
         + JsonSerializer.Serialize(patterns) + "}]}]}").RootElement, MoneyScale).Groups[0].Conditions[0];
@@ -139,28 +139,28 @@ public sealed class CommonFilterPredicateTests
         await using var fixture = await FilterPredicateProviderFixture.CreateLocalAsync(provider, FixtureSql);
         (FilterConditionSpec Rule, string[] Documents)[] cases =
         [
-            // BVA：X=1（僅季底當日 03-31）→ K01(03-30) 不命中；X=2（[03-30,03-31]）→ 含 K01；
-            // X=3 時 K02(05-15) 仍遠離任何季底 → 只剩 K01。
+            // 邊界測試：X=1 只含季底當天 03-31，K01（03-30）不命中。X=2 含 03-30 到 03-31，K01 命中。
+            // X=3 時 K02（05-15）仍然離每個季底都很遠，所以還是只有 K01。
             (Rule(FilterConditionType.RevenueDebitNearQuarterEnd, windowDays: 1), []),
             (Rule(FilterConditionType.RevenueDebitNearQuarterEnd, windowDays: 2), ["K01"]),
             (Rule(FilterConditionType.RevenueDebitNearQuarterEnd, windowDays: 3), ["K01"]),
-            // K03（應收借）、K05（預收借）有一般對方科目 → 排除；K04（現金借）無 → 命中。
+            // K03 借應收、K05 借預收，都有一般對方科目而被排除。K04 借的是現金，沒有一般對方科目，所以命中。
             (Rule(FilterConditionType.RevenueWithoutNormalCounterpart), ["K04"]),
-            // 唯一 is_manual=1 的 Revenue 列在 K02；其餘 4101 列 is_manual=0。
+            // is_manual=1 的 Revenue 列只有 K02 一筆，其餘 4101 列都是 is_manual=0。
             (Rule(FilterConditionType.ManualRevenueEntry), ["K02"]),
-            // 尾數比對是把金額捨去小數取整數後，看末 k 位是否和樣態相同，和舊版的比對相同。
-            // 位數 ≥ k 才可能以 k 位樣態結尾；位數 < k 時字串短於樣態、長度不符不相等：
-            // K08(整數 0) 不命中 000000，K09(整數 39) 僅 2 位、不命中 000039。多樣態任一相等即命中。
+            // 尾數比對和舊版一樣，把金額捨去小數取整數後，看最後 k 位是否和樣態相同。
+            // 整數至少有 k 位才可能以 k 位樣態結尾。位數少於 k 時字串比樣態短，長度不同就不相等，
+            // 所以 K08（整數 0）不命中 000000，K09（整數 39）只有 2 位，也不命中 000039。有多組樣態時，符合任一組就命中。
             // 這裡用「特定尾數」卡片加入的寫法。
             (Tail("999999"), ["K06"]),
             (Tail("000000"), ["K07"]),
             (Tail("999999","000000"), ["K06","K07"]),
             (Tail("000039"), []),
-            // k=1 邊界沒有長度下界：K08(0.39，整數 0) 對樣態 "0" 命中。
-            // 這是純機械比對，不因金額小而排除。
+            // k=1 時任何整數都夠長，所以 K08（0.39，整數 0）對樣態 "0" 也會命中。
+            // 比對只看數字本身，金額再小也不會被排除。
             (Tail("0"), ["K01","K02","K03","K04","K05","K07","K08"]),
             (Tail("9"), ["K06","K09"]),
-            // K01（甲=甲）、K04（乙=乙）命中；K02（乙≠丙）不命中，其他傳票沒有核准人員。
+            // K01 與 K04 的建立人員和核准人員同名，所以命中。K02 由乙建立、丙核准，所以不命中。其他傳票都沒有核准人員。
             (Rule(FilterConditionType.PreparerEqualsApprover), ["K01","K04"])
         ];
         foreach (var c in cases)

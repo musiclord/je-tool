@@ -26,7 +26,7 @@ internal static class SharedStringTableAssert
 
     internal static void TextCellsReferToTheSharedStringTable(byte[] package) => Assert.Empty(Problems(package));
 
-    /// <summary>每一個不符合的地方一筆說明，寫工作表名稱與格子位置，不寫格子的文字。</summary>
+    /// <summary>每一個不符合的地方寫一筆說明，內容是工作表名稱與格子位置，不含格子裡的文字。</summary>
     internal static IReadOnlyList<string> Problems(byte[] package)
     {
         using var document = SpreadsheetDocument.Open(new MemoryStream(package, writable: false), false);

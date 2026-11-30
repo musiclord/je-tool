@@ -5,8 +5,8 @@ using Xunit;
 namespace JET.Tests.Infrastructure;
 
 /// <summary>
-/// 本機案件寫操作紀錄失敗不擋作業，包裝類別吞下寫入與讀取失敗，
-/// 只記一筆支援日誌事件；取消照常往外丟，成功時原樣轉交。
+/// 本機案件的操作紀錄寫入失敗時不會中斷作業：包裝類別攔下寫入與讀取的失敗，只記一筆支援日誌事件。
+/// 收到取消時照常往外拋出，成功時把結果原樣轉交。
 /// </summary>
 public sealed class BestEffortProjectOperationLogTests
 {
@@ -94,7 +94,7 @@ public sealed class BestEffortProjectOperationLogTests
         Assert.Empty(provider.Snapshot());
     }
 
-    // 寫不進操作紀錄時回報成功並提醒；TryAppendAsync 告訴呼叫端有沒有寫進去，失敗仍不往外丟。
+    // 操作紀錄寫不進去時，作業照樣回報成功，另外提醒使用者。TryAppendAsync 會告訴呼叫端有沒有寫進去，寫入失敗時也不往外拋出例外。
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -114,7 +114,7 @@ public sealed class BestEffortProjectOperationLogTests
         Assert.Equal(innerFails ? 1 : 0, provider.Snapshot().Count());
     }
 
-    // 確認配對前讀不到紀錄表時回 null，讓呼叫端分得出「不需要紀錄」與「無法判斷」，後者照樣提醒。
+    // 確認配對前若讀不到紀錄表會回傳 null，讓呼叫端區分「不需要紀錄」與「無法判斷」，無法判斷時照樣提醒使用者。
     [Theory]
     [InlineData(true, true)]
     [InlineData(false, false)]

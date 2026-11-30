@@ -8,8 +8,8 @@ using Xunit;
 namespace JET.Tests.Infrastructure;
 
 /// <summary>
-/// .xls 讀取器的儲存格邊界。
-/// oracle：手刻的最小 BIFF2 活頁簿，只含合成值；錯誤儲存格用 BOOLERR 記錄寫入。
+/// .xls 讀取器的儲存格邊界測試。
+/// 測試資料是手寫的最小 BIFF2 活頁簿，只含合成值，錯誤儲存格用 BOOLERR 記錄寫入。
 /// </summary>
 public sealed class BinaryExcelTableReaderTests
 {
@@ -34,7 +34,7 @@ public sealed class BinaryExcelTableReaderTests
     [Fact]
     public async Task LeadingRowsToSkip_BeyondContent_SaysTheHeaderRowHasNoContent()
     {
-        // 欄名列填得比內容還多時，和 .xlsx 與文字檔同一句。
+        // 指定的欄名列超出檔案內容時，錯誤訊息和 .xlsx 與文字檔是同一句。
         var path = Path.Combine(Path.GetTempPath(), $"jet-xls-{Guid.NewGuid():N}.xls");
         WriteBiff2WithErrorCell(path);
         try
@@ -57,7 +57,7 @@ public sealed class BinaryExcelTableReaderTests
     [Fact]
     public async Task ErrorCell_KeepsExcelErrorText_LikeXlsx()
     {
-        // #N/A 這類錯誤儲存格不讀成空白、金額不變成 0；同一份活頁簿存成 .xlsx 會保留「#N/A」原文並以金額無效報錯，這裡也保留原文。
+        // #N/A 這類錯誤儲存格不會讀成空白，金額也不會變成 0。同一份活頁簿存成 .xlsx 時會保留「#N/A」原文並回報金額無效，.xls 也一樣保留原文。
         var path = Path.Combine(Path.GetTempPath(), $"jet-xls-{Guid.NewGuid():N}.xls");
         WriteBiff2WithErrorCell(path);
         try

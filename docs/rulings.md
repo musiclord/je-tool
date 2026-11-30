@@ -1,6 +1,6 @@
 # JET 裁定總表
 
-更新日期：2026-11-27
+更新日期：2026-11-30
 
 這份文件集中記錄使用者的裁定。每則仍有效的裁定只寫一次，附原話、原文出處與落實的位置；被後來的裁定取代的，
 另列在「已被取代的裁定」，寫明由哪一則取代。Agent 查使用者裁定時只讀這一份。
@@ -427,6 +427,7 @@
 | 2026-11-27-13 | 舊版篩選表測試的兩個案例代號照條件類型取名：`B_customKeywords` 改成 `B_fieldValueContains`，`D_customTrailingZeros` 改成 `D_fieldValueEndsWithDigits` | 「新名稱要用哪一組？確認後寫進名詞表。＝描述條件類型」 | [首次 SAT 文件製作計畫「2026-11-27：格式版本與已建立案件的相容」](specs/2026-11-06-sat-initial-documents-plan.md) | `src/JET/tests/JET.Tests/Application/LegacyFormWorkflowTests.cs`、`docs/glossary.md` 等 3 個檔 |
 | 2026-11-27-14 | 目前先維持和舊版相容：新版要開得了 `683f323` 建立的案件，資料庫也維持舊版開得了的樣子，因為使用者已經開始用它測試。Agent 照這個方向做：案件設定檔的 `schemaVersion`、欄位配對紀錄與報告配對紀錄的格式版本照舊寫入與核對，先不拿掉；新建的案件資料庫照首次發布寫入版本紀錄 21，JET 開啟案件時仍不讀它，只比對結構。取代 2026-11-27-11 裡拿掉這三個格式版本的那一段 | 「新版存檔時，要不要照舊寫這三個數字，讓舊版還讀得了？＝目前先繼續維持相容舊版的資料庫，現在的代碼目的是要整理雜亂的動線，並同時相容 "683f323300119f107d1563af9e4aa5f7e1a10f7a" 的案件，因為使用者已經開始測試了，如果我再更新版本導致資料庫不相容則會嚴重影響到專案整理驗收進度」 | [首次 SAT 文件製作計畫「2026-11-27：格式版本與已建立案件的相容」](specs/2026-11-06-sat-initial-documents-plan.md) | `src/JET/JET/Infrastructure/Persistence/Sqlite/SqliteProjectDatabase.cs`、`src/JET/tests/JET.Tests/Infrastructure/ProjectSchemaCompatibilityTests.cs` 等 5 個檔 |
 | 2026-11-27-15 | `src/JET` 的產品程式與測試的註解寫給檢閱程式的開發人員看：指稱操作 JET 的人寫「使用者」，不寫「審計員」；公司內部的資訊與審計業務的背景說明，不是看懂程式必要的就拿掉。畫面文字與後端送回畫面的訊息照 2026-11-27-03 維持定版。接續 2026-11-10-11 | 「我剛剛稍微看過修改後的程式，我不希望代碼註解包含太多詳細的公司資訊，請把 "審計員" 改成 "使用者" ，還有其他部分也請盡量一除非必要的資訊，這應該是由開發人員檢閱的系統，不用把公司業務都一起寫進去描述，無論是 JET 還是 test 都得檢查並修正」 | [首次 SAT 文件製作計畫「2026-11-27：註解改寫給開發人員看」](specs/2026-11-06-sat-initial-documents-plan.md) | `AGENTS.md`、`tools/harness/development-repository-tests/Architecture/SourceCommentPolicyTests.cs` 等 300 個檔 |
+| 2026-11-30-01 | `src/JET` 的程式註解只描述系統與程式怎麼運作，不直接或間接透露公司內部的資訊，例如在哪個部門使用、由誰管理主機，這類資訊改由 SAT 文件等專案文件記錄。註解的中文也要寫成自然的完整句子，不用分句符號把一般一句話就能說完的內容拆成好幾段。接續 2026-11-27-15 與 2026-11-27-12 | 「程式的註解不應該間接透露內部資訊，他應該僅能呈現系統跟程式的運作，其他攸關機敏資訊的則會交由專案文件去紀錄 (例如 SAT 文件)」「因為有先 agent 傾向過度依賴分句符號，把一般會用一個句子表示的內容刻意分段說明，導致整體語意非常不自然」 | [首次 SAT 文件製作計畫「2026-11-30：註解不透露內部資訊，並改寫帶 AI 味的中文」](specs/2026-11-06-sat-initial-documents-plan.md) | `AGENTS.md`、`tools/harness/development-repository-tests/Architecture/SourceCommentPolicyTests.cs` 等 809 個檔 |
 
 ## 案件與匯入
 

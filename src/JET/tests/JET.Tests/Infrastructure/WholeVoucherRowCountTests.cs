@@ -9,11 +9,11 @@ namespace JET.Tests.Infrastructure;
 /// 只用「未預期借貸組合」一個條件時，Criteria Selection 摘要與工作底稿以整張命中傳票計算分錄筆數
 /// （<see cref="JetAuditProgram.UsesLegacyWholeVoucherRows"/>）。第五步分開顯示
 /// 「符合條件的傳票數量」與「符合條件的分錄筆數」，數字要和過往底稿相同。這裡核對預覽、傳票清單與已存情境摘要
-/// 三條查詢，和報告寫出整張傳票列的查詢、畫面的分頁查詢是同一個集合。預期值由下面的合成資料直接數出：
+/// 三條查詢，確認它們和報告寫出整張傳票列的查詢、畫面的分頁查詢算的是同一個集合。預期值由下面的合成資料直接數出：
 ///
-///   PAIR：兩列收入貸方、三列營業成本借方，另有一列無效分錄 → 直接符合 2 列，整張有效分錄 5 列
-///   NONE：一列營業成本借方、一列收入貸方 → 直接符合 1 列，整張 2 列
-///   CS  ：賒銷，借應收、貸收入 → 不符合
+///   PAIR：兩列收入貸方、三列營業成本借方，另有一列無效分錄。直接符合的是 2 列，整張傳票的有效分錄是 5 列。
+///   NONE：一列營業成本借方、一列收入貸方。直接符合的是 1 列，整張傳票是 2 列。
+///   CS：這是賒銷，借應收、貸收入，所以不符合。
 /// </summary>
 public sealed class WholeVoucherRowCountTests
 {
@@ -58,14 +58,14 @@ public sealed class WholeVoucherRowCountTests
                 PrescreenRuleKeys.UnexpectedAccountPair, null, [], null, null)])]);
         Assert.True(JetAuditProgram.UsesLegacyWholeVoucherRows(scenario));
 
-        // 預覽：直接符合 3 列、2 張傳票；整張傳票的有效分錄是 5 + 2 = 7 列，無效分錄不算。
+        // 預覽直接符合 3 列、2 張傳票。整張傳票的有效分錄是 5 + 2 = 7 列，無效分錄不算。
         var previewRepository = new LocalFilterHitRepository(database);
         var preview = await previewRepository.PreviewAsync(projectId, scenario, Context, CancellationToken.None);
         Assert.Equal(3, preview.Count);
         Assert.Equal(2, preview.VoucherCount);
         Assert.Equal(7, await previewRepository.CountWholeVoucherRowsAsync(projectId, scenario, Context, CancellationToken.None));
 
-        // 傳票清單：整張傳票計數時，符合分錄數等於整張傳票的分錄數；一般計數維持直接符合的列。
+        // 傳票清單用整張傳票計數時，符合分錄數等於整張傳票的分錄數。一般計數仍然只算直接符合的列。
         var vouchers = new LocalFilterVoucherRepository(database);
         var whole = await vouchers.ReadAsync(projectId, scenario, Context, null, new PageRequest(null, 10),
             countWholeVoucherRows: true, CancellationToken.None);
@@ -92,7 +92,7 @@ public sealed class WholeVoucherRowCountTests
         Assert.Equal(7, await CountPagedRowsAsync(rows, projectId));
     }
 
-    // 與 Criteria Selection 報告寫出「#Criteria Select 1」相同的讀法：只看第 1 個情境，一個查詢讀完。
+    // 讀法和 Criteria Selection 報告寫出「#Criteria Select 1」時相同，只看第 1 個情境，用一個查詢讀完。
     private static async Task<long> CountReportRowsAsync(IHighRiskSummaryRowStreamRepository rows, string projectId)
     {
         var population = new GlPopulationContext(GlPopulationScope.AuditPeriod, Context.PeriodStart, Context.PeriodEnd);

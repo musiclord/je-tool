@@ -5,20 +5,20 @@ using Xunit;
 namespace JET.Tests.Application;
 
 /// <summary>
-/// 條件 AST → 中文布林式渲染器（<see cref="FilterConditionRenderer"/>）。
+/// 測試 <see cref="FilterConditionRenderer"/> 把條件 AST 轉成中文布林式文字的結果。
 ///
-/// oracle 策略（規格 oracle）：預期值以前端 <c>filter-step-rules.js</c> 的 <c>readBackHtml</c> ＋
-/// <c>ruleSummaryLabel(rule, 0)</c> 為準，逐一手算成字面斷言——渲染器必須與前端藍色 read-back
-/// 的 <c>.scenario-readback__expr</c> 文字內容同構。標籤（週末過帳、假日過帳…）來自 Domain
-/// FilterConditionLabels（前端鏡像，另有 FilterConditionLabelMirrorTests 守衛），此處不重測標籤內容，
-/// 只鎖布林式的結構：組內組合器、組間運算子、內層括號、非營業日括號的讀回、空組過濾。
+/// 預期值以前端 <c>filter-step-rules.js</c> 的 <c>readBackHtml</c> 與
+/// <c>ruleSummaryLabel(rule, 0)</c> 為準，逐一手算成字面斷言，確保產生的文字與前端
+/// <c>.scenario-readback__expr</c> 的讀回結果完全一致。標籤（週末過帳、假日過帳等）來自 Domain 的
+/// FilterConditionLabels（與前端對應，另有 FilterConditionLabelMirrorTests 負責檢查），這裡不重測標籤內容，
+/// 只驗證布林結構：組內組合器、組間運算子、內層括號、非營業日括號的讀回與空組過濾。
 ///
-/// 設計技術：決策表（Decision Table）——以「條件組數 × 組內規則數 × 有無非營業日」為條件維度，
-/// 每列一個代表情境。join 一律用大寫 AND/OR，和前端送出的值一致，讀回的比對分大小寫。
+/// 測試案例用決策表設計，以條件組數、組內規則數與有沒有非營業日為維度，每個測試是一個代表情境。
+/// 多數案例的 join 用大寫 AND 或 OR，和前端送出的值一致。讀回時 join 不分大小寫，也會去掉前後空白，另有案例專門核對這一點。
 /// </summary>
 public sealed class FilterConditionRendererTests
 {
-    // 省略借貸方向時，讀回只寫科目分類，不寫成借方。
+    // 條件沒有指定借貸方向時，讀回只寫科目分類，借方與貸方都不會出現。
     [Fact]
     public void ClassificationWithoutDirection_DoesNotDescribeItAsDebit()
     {
@@ -31,8 +31,8 @@ public sealed class FilterConditionRendererTests
         Assert.DoesNotContain("貸方", text);
     }
 
-    // 省略 categorySelection 的舊條件仍比對相同分類用途，讀回明說這個範圍。
-    // 十項固定預期帶此模式前綴，用完整等值比較。
+    // 省略 categorySelection 的舊條件仍以相同分類用途比對，讀回會明白寫出這個範圍。
+    // 這個檔案有十項固定預期帶「相同分類用途：」這個前綴，都用完整等值比較。
     [Fact]
     public void ValueConditions_ReadNaturallyWithoutParenthesizedAnnotations()
     {
@@ -74,7 +74,7 @@ public sealed class FilterConditionRendererTests
     [Fact]
     public void SingleGroup_SinglePrescreen_RendersAtomWithoutOperators()
     {
-        // 單組單規則＝無組合器、無括號。代表原子用週末過帳。
+        // 單組只有一條規則時，沒有組合器也沒有括號。代表條件用週末過帳。
         var result = Render(new
         {
             groups = new[] { new { join = "AND", conditions = new object[]
@@ -89,7 +89,7 @@ public sealed class FilterConditionRendererTests
     [Fact]
     public void SingleGroup_TwoRulesOrCombinator_JoinsWithOr()
     {
-        // 組內任一規則 join=OR → 整組 OR（groupCombinator）；單組不加外層括號。
+        // 組內第二條以後的規則有任一條 join 是 OR 時，整組用 OR 連接（groupCombinator），單組不加外層括號。
         var result = Render(new
         {
             groups = new[] { new { join = "AND", conditions = new object[]
@@ -195,12 +195,12 @@ public sealed class FilterConditionRendererTests
             result);
     }
 
-    // ---- 多組（ne≥2）：組間運算子 + 內層括號 ----
+    // ---- 多組（ne ≥ 2）：組間運算子與內層括號 ----
 
     [Fact]
     public void TwoGroups_ScenarioOr_SingleAtomGroups_NoInnerParens()
     {
-        // 兩組各單原子 → 內層不包括號；組間運算子取第二可編輯組 join=OR。
+        // 兩組都只有單一條件時，內層不加括號，組間運算子取第二個可編輯組的 join（OR）。
         var result = Render(new
         {
             groups = new object[]
@@ -222,7 +222,7 @@ public sealed class FilterConditionRendererTests
     [Fact]
     public void TwoGroups_ScenarioAnd_MultiAtomGroupWrappedInParens()
     {
-        // 組間 AND（editable[1].join=AND）；含 ≥2 原子的組要包內層括號，單原子組不包。
+        // 組間用 AND（editable[1].join 是 AND）。有兩條以上條件的組要包內層括號，只有一條條件的組不包。
         var result = Render(new
         {
             groups = new object[]
@@ -242,14 +242,14 @@ public sealed class FilterConditionRendererTests
         Assert.Equal("（傳票摘要 包含任一文字「調整」；空白不列入 且 金額絕對值 大於或等於「1000000」；空白不列入） 且 僅借方", result);
     }
 
-    // ---- 已存情境裡兩條預篩選自成一組的非營業日條件(I)：照一般條件組讀回 ----
-    // I 是組內的子條件組，讀回在括號辨識「週末過帳 或 假日過帳」。
+    // ---- 已存情境裡兩條預篩選自成一組的非營業日條件：照一般條件組讀回 ----
+    // 非營業日條件是組內的子條件組，讀回只在括號這一層辨識「週末過帳 或 假日過帳」。
     // 已保存的情境不轉換，舊形狀照條件樹讀回，與重開後畫面顯示的兩條預篩選一致。
 
     [Fact]
     public void OldPresetOnlyGroup_WithLeadingEmptyGroup_RendersOrdinaryOrGroup()
     {
-        // 空組被過濾（不留懸空運算子）；只剩兩條預篩選的非營業日組 → 一般「或」條件組。
+        // 空組會被過濾掉，讀回裡也不會留下多餘的運算子。只剩兩條預篩選的非營業日組時，讀回成一般的「或」條件組。
         var result = Render(new
         {
             groups = new object[]
@@ -269,7 +269,7 @@ public sealed class FilterConditionRendererTests
     [Fact]
     public void SingleAtomGroup_PlusOldPresetGroup_RendersAsSecondGroup()
     {
-        // 單組單規則接兩條預篩選的非營業日組：照兩組「且」讀回，多條件的第二組加括號。
+        // 只有一條規則的組後面接兩條預篩選的非營業日組時，照兩組「且」讀回，有多條條件的第二組加括號。
         var result = Render(new
         {
             groups = new object[]
@@ -292,7 +292,7 @@ public sealed class FilterConditionRendererTests
     [Fact]
     public void MultiRuleSingleGroup_PlusOldPresetGroup_KeepsBothGroupsParenthesized()
     {
-        // 單組含 ≥2 規則接兩條預篩選的非營業日組：兩組各自加括號，語意 (a 或 b) 且 (週末 或 假日) 不會被誤讀。
+        // 單組含 2 條以上規則並接上兩條預篩選的非營業日組時，兩組各自加括號，確保「（a 或 b）且（週末 或 假日）」的語意不被誤讀。
         var result = Render(new
         {
             groups = new object[]
@@ -313,7 +313,7 @@ public sealed class FilterConditionRendererTests
         Assert.Equal("（傳票摘要 包含任一文字「調整」；空白不列入 或 僅借方） 且 （預篩選：週末過帳 或 預篩選：假日過帳）", result);
     }
 
-    // ---- 非營業日(I) 子條件組：在原位置讀回「非營業日（週末或假日）」----
+    // ---- 非營業日子條件組：在原位置讀回「（週末過帳 或 假日過帳）」----
 
     private static object NonBusinessDayBracket(string join = "AND", string secondJoin = "OR", bool holidayFirst = false) => new
     {
@@ -329,7 +329,7 @@ public sealed class FilterConditionRendererTests
     [Fact]
     public void NonBusinessDayBracket_InsideGroup_RendersAtomInPlace()
     {
-        // 非營業日卡片加入目前條件組，成為第 2 條：讀回留在原位置，不搬到最後、不另加「情境」字樣。
+        // 非營業日卡片加入目前的條件組，成為第 2 條。讀回留在原位置，不會搬到最後，也不會另加「情境」字樣。
         var result = Render(new
         {
             groups = new[] { new { join = "AND", conditions = new object[]
@@ -340,14 +340,14 @@ public sealed class FilterConditionRendererTests
             } } }
         });
 
-        // 非營業日也排除補班日；舊 AST 保留週末或假日語意，不冒稱已排除補班日，位置與命中不變。
+        // 非營業日卡片的條件也會排除補班日，但這個舊 AST 保留週末或假日的語意，讀回不會寫成已排除補班日，位置與命中也不變。
         Assert.Equal("預篩選：空白摘要 且 （週末過帳 或 假日過帳） 且 僅借方", result);
     }
 
     [Fact]
     public void NonBusinessDayBracket_FollowsGroupCombinatorAndGroupJoins()
     {
-        // I 和同組其他條件的連接方式依該組設定；跨組仍照組間運算子。
+        // 非營業日子條件組和同組其他條件的連接方式依那一組的設定，跨組時仍照組間運算子。
         var result = Render(new
         {
             groups = new object[]
@@ -364,14 +364,14 @@ public sealed class FilterConditionRendererTests
             }
         });
 
-        // 非營業日也排除補班日，舊樹的讀回名稱只寫週末或假日；核對完整組內與組間連接的固定句。
+        // 非營業日卡片的條件也會排除補班日，但舊條件樹的讀回只寫週末或假日。這裡用固定句核對完整的組內與組間連接。
         Assert.Equal("（僅借方 或 （週末過帳 或 假日過帳）） 或 （週末過帳 或 假日過帳）", result);
     }
 
     [Fact]
     public void WeekendAndHolidayBracket_IsNotMistakenForNonBusinessDay()
     {
-        // 「週末 且 假日」語意不同，照一般括號讀回；只有一條或多一條的括號也不算。
+        // 「週末 且 假日」的語意不同，照一般括號讀回。括號裡只有一條或多出一條條件時，也不算非營業日。
         var andBracket = Render(new { groups = new[] { new { conditions = new[] { NonBusinessDayBracket(secondJoin: "AND") } } } });
         var extraChild = Render(new { groups = new[] { new { conditions = new object[] { new
         {
@@ -394,7 +394,7 @@ public sealed class FilterConditionRendererTests
         // 符合原因由 QueryFilterVoucherHandlers 把單一條件包成一組再讀回，前面加「第 N 組條件 M：」。
         var single = Render(new { groups = new[] { new { conditions = new[] { NonBusinessDayBracket() } } } });
 
-        // 非營業日也排除補班日，舊樹只描述週末或假日；讀回在一般條件位置，不含情境字樣。
+        // 非營業日卡片的條件也會排除補班日，但舊條件樹只描述週末或假日。讀回放在一般條件的位置，也不會出現「情境」字樣。
         Assert.Equal("（週末過帳 或 假日過帳）", single);
         Assert.DoesNotContain("情境", single, StringComparison.Ordinal);
     }
@@ -402,7 +402,7 @@ public sealed class FilterConditionRendererTests
     [Fact]
     public void EmptyScenario_RendersEmptyString()
     {
-        // 無群組 → 空字串（無條件可述；step3 該列條件欄留空）。
+        // 沒有任何條件組時，沒有條件可以描述，所以回傳空字串，step3 那一列的條件欄就留空。
         Assert.Equal(string.Empty, Render(new { groups = new object[0] }));
     }
 
@@ -440,8 +440,8 @@ public sealed class FilterConditionRendererTests
     [Fact]
     public void ManualAndCombinator_SameShapeGroup_RendersAsNormalGroup()
     {
-        // 使用者從自訂面板手動加兩條 prescreen（週末+假日）、組合器 AND：語意是「週末 且 假日」，
-        // 絕不可誤標為「非營業日（週末或假日）」（語意相反）。保存當下 read-back 顯示的就是 且 式。
+        // 使用者從自訂面板手動加入兩條預篩選（週末與假日）並以 AND 組合時，語意是「週末 且 假日」，
+        // 絕不可誤標為語意相反的「非營業日（週末或假日）」。保存當下的讀回文字顯示的就是「且」式。
         var result = Render(new
         {
             groups = new[] { new { join = "OR", conditions = new object[]
@@ -457,8 +457,8 @@ public sealed class FilterConditionRendererTests
     [Fact]
     public void ManualOrCombinator_SingleSameShapeGroup_RendersAsNormalGroup()
     {
-        // 手動 或 同形組（單組情境）：wire 上的 group join 經 toWireDraft 收斂為 "OR"（scenarioJoin 預設）。
-        // 保存當下的讀回把它當一般可編輯組，寫成「預篩選：週末過帳 或 預篩選：假日過帳」，沒有預設區塊；渲染器照同樣的方式讀回。
+        // 使用者手動用「或」組成的同形組（單組情境）：送出時 toWireDraft 把 group join 收斂成 "OR"，也就是 scenarioJoin 的預設值。
+        // 保存當下的讀回把它當成一般可編輯組，寫成「預篩選：週末過帳 或 預篩選：假日過帳」，沒有預設區塊，FilterConditionRenderer 也照同樣的方式讀回。
         var result = Render(new
         {
             groups = new[] { new { join = "OR", conditions = new object[]
@@ -471,14 +471,14 @@ public sealed class FilterConditionRendererTests
         Assert.Equal("預篩選：週末過帳 或 預篩選：假日過帳", result);
     }
 
-    // ---- 其餘原子型別與變體的讀回（決策表：每型別一代表值）----
-    // oracle：前端 ruleSummaryLabel(rule, 0) 手算（等價分割：每型別一代表值；
-    // manualAuto 補一負向變體、revenueDebitNearQuarterEnd 補缺值刪節號變體）。
+    // ---- 其餘條件型別與變體的讀回 ----
+    // 預期值照前端 ruleSummaryLabel(rule, 0) 手算，依等價分割每種型別取一個代表值。
+    // 另外 manualAuto 補一個否定的變體，revenueDebitNearQuarterEnd 補一個缺值時顯示刪節號的變體。
 
     [Theory]
     [InlineData("""{"join":"AND","type":"manualAuto","isManual":"true"}""", "人工分錄")]
     [InlineData("""{"join":"AND","type":"manualAuto","isManual":"false"}""", "自動分錄")]
-    // 讀回只認分類身分陣列；下面兩列用陣列帶分類。
+    // 讀回只認分類身分陣列，所以下面兩列用陣列帶分類。
     [InlineData("""{"join":"AND","type":"accountPair","pairMode":"exact","debitCategoryIds":["builtin.receivables"],"creditCategoryIds":["builtin.revenue"]}""",
         "相同分類用途：借貸科目組合：借方是 A 且貸方是 B（借方 Receivables，貸方 Revenue）")]
     [InlineData("""{"join":"AND","type":"specialAccountCategoryPair","pairMode":"drNotCr","debitCategoryIds":["builtin.receivables"],"creditCategoryIds":["builtin.revenue"]}""",
@@ -499,8 +499,8 @@ public sealed class FilterConditionRendererTests
 
     /* ---- 借貸組合多選讀回 ------------------------------------------------- */
 
-    // 多選讀回把每個分類身分還原成科目分類的顯示 label，依使用者選取順序、以 Domain 正本
-    // 的分隔字元串接；帶陣列時 scalar 不參與呈現（與判定端一致）。
+    // 多選讀回把每個分類身分還原成科目分類的顯示名稱，依使用者選取的順序，用 Domain 定義的分隔字元串接。
+    // 條件帶陣列時，debitCategory、creditCategory 這類單值欄位不參與顯示，和判定端一致。
     // 讀回的用語和畫面一致：借方與貸方用逗號分開。
     [Theory]
     [InlineData(
@@ -545,7 +545,7 @@ public sealed class FilterConditionRendererTests
             FilterConditionRenderer.Render(document.RootElement, labels));
     }
 
-    // 底稿與報告的條件說明，欄位名稱照原樣寫，不加任何符號，值用「」包住；畫面的讀回也不在欄位名稱加符號。
+    // 底稿與報告的條件說明，欄位名稱照原樣寫，不加任何符號，值用「」包住。畫面的讀回也不在欄位名稱加符號。
     // 兩種寫法只差在統計條件：畫面用「」包住欄位名稱，文件裡欄位名稱前後各留一個半形空白。
     // 認不得的欄位寫的是替代句，兩種寫法相同。
     [Fact]

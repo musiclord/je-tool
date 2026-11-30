@@ -5,8 +5,8 @@ using Xunit;
 namespace JET.Tests.Domain;
 
 /// <summary>
-/// 診斷日誌 NDJSON 序列化(單一事實來源:dev.log.exportFile 的 ring buffer 退路與檔案 sink 共用,確保兩條路徑格式一致)。
-/// oracle:System.Text.Json Web 規約(camelCase 屬性、WhenWritingNull 省略)+ 手算固定 entry。
+/// 診斷日誌 NDJSON 序列化測試（dev.log.exportFile 的 ring buffer 退路與檔案 sink 共用同一套邏輯，確保兩條路徑格式一致）。
+/// 依 System.Text.Json Web 規約（camelCase 屬性名稱、WhenWritingNull 省略 null 欄位），以固定範例紀錄驗證輸出。
 /// </summary>
 public sealed class DiagnosticNdjsonTests
 {
@@ -17,7 +17,7 @@ public sealed class DiagnosticNdjsonTests
         EventName: "action.start",
         Message: "action start",
         CorrelationId: "C1",
-        TransactionId: null,   // 應被省略(WhenWritingNull)
+        TransactionId: null,   // null 欄位應依 WhenWritingNull 省略
         ProjectId: "P1",
         Fields: new Dictionary<string, object?> { ["action"] = "project.loadDemo" },
         Exception: null);
@@ -27,7 +27,7 @@ public sealed class DiagnosticNdjsonTests
     {
         var line = DiagnosticNdjson.SerializeLine(SampleEntry());
 
-        Assert.DoesNotContain('\n', line);        // 單行;NDJSON 由呼叫端以 \n 串接
+        Assert.DoesNotContain('\n', line);        // 輸出必須是單行，NDJSON 換行由呼叫端以 \n 串接
         using var doc = JsonDocument.Parse(line);  // 完整可解析 JSON 物件
         Assert.Equal("action.start", doc.RootElement.GetProperty("eventName").GetString()); // camelCase
         Assert.Equal("C1", doc.RootElement.GetProperty("correlationId").GetString());

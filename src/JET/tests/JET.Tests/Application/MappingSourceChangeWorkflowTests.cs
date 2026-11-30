@@ -24,7 +24,7 @@ public sealed class MappingSourceChangeWorkflowTests
         mapping["drCr"] = "BadSide";
         mapping[debit ? "drCrDebitCode" : "drCrCreditCode"] = debit ? " x " : "y";
         await f.CommitAsync(mapping, mode);
-        // 固定來源為 60 個 X、3 個 Y、2 個空白，每筆 1 元，不由產品規則計算預期值。
+        // 固定來源為 60 個 X、3 個 Y、2 個空白，每筆 1 元。預期值直接照這些數字寫，不用產品規則計算。
         Assert.Equal(debit ? 60 : 62, await f.ScalarAsync("SELECT COUNT(*) FROM gl WHERE amount_scaled=10000;"));
         Assert.Equal(debit ? 5 : 3, await f.ScalarAsync("SELECT COUNT(*) FROM gl WHERE amount_scaled=-10000;"));
         await f.Host.DispatchAsync("project.releaseLock");

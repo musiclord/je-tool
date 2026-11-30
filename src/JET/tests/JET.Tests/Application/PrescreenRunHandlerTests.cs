@@ -9,9 +9,9 @@ using Xunit;
 namespace JET.Tests.Application;
 
 /// <summary>
-/// prescreen.run 黑箱測試。可定錨值取自 DemoDataFactory 的 seed 常數
-/// (摘要關鍵字、期末後核准、零尾數門檻、週末過帳、摘要空白等),規則命中數一律引用常數;
-/// 其餘以「handler 計數 == 獨立參數化 SQL recount」斷言。
+/// prescreen.run 黑箱測試。能固定的預期值取自 DemoDataFactory 的種子常數
+/// （摘要關鍵字、期末後核准、零尾數門檻、週末過帳、摘要空白等），這些規則的命中數一律引用常數。
+/// 其餘規則則斷言 handler 的計數等於另外用參數化 SQL 重新計算的筆數。
 /// </summary>
 public sealed class PrescreenRunHandlerTests(DemoProjectFixture fixture) : IClassFixture<DemoProjectFixture>
 {
@@ -31,8 +31,8 @@ public sealed class PrescreenRunHandlerTests(DemoProjectFixture fixture) : IClas
     {
         var data = await fixture.Host.DispatchAsync("prescreen.run");
 
-        // R2 種子:每張借方行摘要「調整分錄」命中(僅借方行),共 SuspiciousKeywordVouchers 列;
-        // baseline 安全摘要不含任何預設關鍵字。
+        // R2 種子每張只有借方行的摘要含「調整分錄」，所以命中 SuspiciousKeywordVouchers 列。
+        // 一般分錄用的安全摘要不含任何預設關鍵字。
         Assert.Equal(DemoDataFactory.SuspiciousKeywordVouchers, data.GetProperty("suspiciousKeywords").GetProperty("count").GetInt64());
     }
 
@@ -41,8 +41,8 @@ public sealed class PrescreenRunHandlerTests(DemoProjectFixture fixture) : IClas
     {
         var data = await fixture.Host.DispatchAsync("prescreen.run");
 
-        // recount 與 prescreen 母體同口徑（限本期 gl_date）——期外對照組核准日雖 ≥ 期末，
-        // 但總帳日期在查核期間外，不入母體，故不計。
+        // recount 和 prescreen.run 一樣只算本期 gl_date 的分錄。期外對照組的核准日雖然在期末當天或之後，
+        // 但總帳日期在查核期間外，不會納入測試，所以不計入。
         var recount = await DemoProjectPipeline.QueryScalarAsync(
             fixture.Host, fixture.ProjectId,
             "SELECT COUNT(*) FROM gl WHERE approval_date >= @prepStartDate " +
@@ -55,9 +55,10 @@ public sealed class PrescreenRunHandlerTests(DemoProjectFixture fixture) : IClas
     [Fact]
     public async Task PrescreenRun_DemoFixture_PrepPeriodApprovalHitsSeedVouchers()
     {
-        // R1 種子:核准日 2026-01-15(期末後)共 PrepPeriodApprovalVouchers 張,過帳日在期內;
-        // baseline 核准日 = 過帳日(平日、< 期末),不可能跨入期末日。母體限本期 gl_date：
-        // R1 過帳期內入母體；期外對照組（過帳 2026-01-05）核准日雖 ≥ 期末，但不入母體 → 不計。
+        // R1 種子共 PrepPeriodApprovalVouchers 張，核准日是期末後的 2026-01-15，過帳日在期內。
+        // 一般分錄的核准日等於過帳日，都是早於期末的平日，所以核准日不會到達期末日。
+        // 納入測試的分錄只限本期 gl_date。R1 種子過帳日在期內，會納入測試。期外對照組過帳日是 2026-01-05，
+        // 核准日雖然也在期末之後，但不納入測試，所以不計入。
         var distinctVouchers = await DemoProjectPipeline.QueryScalarAsync(
             fixture.Host, fixture.ProjectId,
             "SELECT COUNT(DISTINCT voucher_number) FROM gl WHERE approval_date >= '2025-12-31' " +
@@ -85,8 +86,8 @@ public sealed class PrescreenRunHandlerTests(DemoProjectFixture fixture) : IClas
         var data = await fixture.Host.DispatchAsync("prescreen.run");
 
         // scale 10000：先向零取得主單位整數，再檢查 10 的 N 次方倍數，N 是由範例資料獨立算出的 0 的個數。
-        // 小數尾數不參與 legacy 尾零判定；0 排除，母體固定查核期間。範例的一般分錄沒有整數部分是一萬倍數的金額，
-        // 所以選到的都是 30 筆種子分錄，這裡只證 handler 與獨立 SQL 同源。
+        // 小數部分不參與舊版的尾數 0 判斷，整數部分是 0 的金額也排除，範圍固定是查核期間內的 GL。範例的一般分錄沒有整數部分是一萬倍數的金額，
+        // 所以選到的都是 30 筆種子分錄，這裡只驗證 handler 與獨立 SQL 的結果一致。
         var modulus = (long)Math.Pow(10, DemoTrailingZeroDigits());
         var recount = await DemoProjectPipeline.QueryScalarAsync(
             fixture.Host, fixture.ProjectId,
@@ -99,7 +100,7 @@ public sealed class PrescreenRunHandlerTests(DemoProjectFixture fixture) : IClas
         Assert.Equal(DemoDataFactory.TrailingZerosVouchers * DemoDataFactory.LinesPerVoucher, recount);
     }
 
-    /// <summary>範例資料查核期間內的借方金額合計除以分錄筆數，平均整數部分的位數減一，至少 1 個、最多 12 個；不經過被測程式。</summary>
+    /// <summary>範例資料查核期間內的借方金額合計除以分錄筆數，平均整數部分的位數減一，至少 1 個、最多 12 個，計算時不經過被測程式。</summary>
     private static int DemoTrailingZeroDigits()
     {
         var demo = DemoDataFactory.Create();
@@ -140,8 +141,8 @@ public sealed class PrescreenRunHandlerTests(DemoProjectFixture fixture) : IClas
     {
         var data = await fixture.Host.DispatchAsync("prescreen.run");
 
-        // 週末過帳的種子:過帳日為週六(非補班)共 WeekendPostingVouchers 張、兩行皆命中;
-        // baseline 與其餘種子過帳日皆走平日池,不命中週末過帳。
+        // 週末過帳的種子共 WeekendPostingVouchers 張，過帳日是不補班的週六，兩行都會命中。
+        // 一般分錄與其餘種子的過帳日都在平日，所以不會命中週末過帳。
         Assert.Equal(
             DemoDataFactory.WeekendPostingVouchers * DemoDataFactory.LinesPerVoucher,
             data.GetProperty("weekendActivity").GetProperty("postingCount").GetInt64());
@@ -152,7 +153,7 @@ public sealed class PrescreenRunHandlerTests(DemoProjectFixture fixture) : IClas
     {
         var data = await fixture.Host.DispatchAsync("prescreen.run");
 
-        // 週五假日過帳 + 1/2 天核准 → 落在週六/週日（包含補班日，種子保證非空）。
+        // recount 依星期判斷週末，補班的週六也算在內。週末核准的種子過帳日是平日、核准日是週六，所以 recount 一定大於 0。
         var recount = await DemoProjectPipeline.QueryScalarAsync(
             fixture.Host, fixture.ProjectId,
             """
@@ -249,7 +250,7 @@ public sealed class PrescreenRunHandlerTests(DemoProjectFixture fixture) : IClas
     [Fact]
     public async Task PrescreenRun_MissingApprovalDateWithHolidayCalendar_PreservesCompositeWirePrecedence()
     {
-        // 決策表：缺 approvalDate＋有假日曆，週末核准保留 N/A，假日過帳命中則主導複合結果。
+        // 決策表：缺少 approvalDate 但有假日曆時，週末核准維持 N/A。假日過帳有命中時，合併兩側後的狀態以這個命中為準。
         using var host = new HandlerTestHost();
         await InlineWorkbookProject.SetupAsync(
             host,
@@ -288,7 +289,7 @@ public sealed class PrescreenRunHandlerTests(DemoProjectFixture fixture) : IClas
     [Fact]
     public async Task PrescreenRun_MissingApprovalDateWithoutHolidayCalendar_HolidayCalendarReasonComesFirst()
     {
-        // 決策表：缺 approvalDate＋缺假日曆，複合 wire 的 N/A 原因以假日曆前置為準。
+        // 決策表：同時缺少 approvalDate 與假日曆時，回應裡的 N/A 原因先列假日曆。
         using var host = new HandlerTestHost();
         await InlineWorkbookProject.SetupAsync(
             host,
@@ -316,8 +317,8 @@ public sealed class PrescreenRunHandlerTests(DemoProjectFixture fixture) : IClas
     [Fact]
     public async Task PrescreenRun_UnexpectedAccountPairIsNaWithoutAccountMapping()
     {
-        // 前置不足:未匯入科目配對 → unexpectedAccountPair 為 na。
-        // 自建 host 並關閉科目配對匯入，製造前置不足的情形(共用 fixture 預設已匯入)。
+        // 前置資料不足：尚未匯入科目配對時，unexpectedAccountPair 是 na。
+        // 自建 host 並關閉科目配對匯入，製造前置不足的情形（共用 fixture 預設已匯入）。
         using var host = new HandlerTestHost();
         await DemoProjectPipeline.SetupAsync(host, importAccountMapping: false);
 
@@ -331,8 +332,8 @@ public sealed class PrescreenRunHandlerTests(DemoProjectFixture fixture) : IClas
     {
         var data = await fixture.Host.DispatchAsync("prescreen.run");
 
-        // demo 編製者數遠少於彙總上限(50),故全員列出;名單基數 == 本期 distinct recount,
-        // 各人筆數合計 == 本期母體列數(編製者彙總限本期 gl_date；期外對照組 4 列不計)。
+        // 示範資料的編製者人數遠少於彙總上限 50 人，所以全部列出。名單人數等於本期不重複編製者的 recount，
+        // 各人筆數合計等於本期納入測試的分錄列數。編製者彙總只算本期 gl_date，期外對照組的 4 列不計入。
         var distinctPreparers = await DemoProjectPipeline.QueryScalarAsync(
             fixture.Host, fixture.ProjectId,
             "SELECT COUNT(DISTINCT created_by) FROM gl " +
@@ -374,15 +375,15 @@ public sealed class PrescreenRunHandlerTests(DemoProjectFixture fixture) : IClas
     {
         var data = await fixture.Host.DispatchAsync("prescreen.run");
 
-        // descNull 種子:每張借方行摘要空白共 BlankDescriptionVouchers 列;baseline 摘要皆非空。
+        // descNull 種子每張的借方行摘要空白，共 BlankDescriptionVouchers 列，一般分錄的摘要都不是空白。
         Assert.Equal(DemoDataFactory.BlankDescriptionVouchers, data.GetProperty("blankDescription").GetProperty("count").GetInt64());
     }
 
     [Fact]
     public async Task PrescreenRun_NonAuthorizedPreparerIsNaWithoutList()
     {
-        // 非授權編製人員閘控（鏡射 unexpectedAccountPair）：授權編製人員清單未匯入 → status na、count 0。
-        // 自建 host 並關閉授權清單匯入，製造清單未匯入的情形(共用 fixture 預設已匯入)。
+        // 非授權編製人員和 unexpectedAccountPair 一樣，要先匯入前置資料才會執行。尚未匯入授權編製人員清單時，status 是 na、count 是 0。
+        // 自建 host 並關閉授權清單匯入，製造清單未匯入的情形（共用 fixture 預設已匯入）。
         using var host = new HandlerTestHost();
         await DemoProjectPipeline.SetupAsync(host, importAuthorizedPreparer: false);
 
@@ -397,12 +398,12 @@ public sealed class PrescreenRunHandlerTests(DemoProjectFixture fixture) : IClas
     [Fact]
     public async Task PrescreenRun_WithAuthorizedList_NonAuthorizedMatchesRecount()
     {
-        // 名單匯入後閘控放行:handler 計數須等於同述詞的獨立 recount,且 status 不再 na。
-        // 自建 host 以隔離狀態變更(匯入授權清單)。
+        // 匯入名單後規則就能執行，handler 的計數必須等於相同條件的獨立 recount，status 也不再是 na。
+        // 匯入授權清單會改變案件狀態，所以自建 host，和共用 fixture 隔開。
         using var host = new HandlerTestHost();
         var context = await DemoProjectPipeline.SetupAsync(host);
 
-        // demo 高頻編製者有多位;只授權其中三人,其餘高頻編製者(及未授權者種子)→ 非授權命中。
+        // 示範資料有多位高頻編製者，這裡只授權其中三人，其餘高頻編製者與未授權者種子都會算入非授權命中。
         var listPath = TestWorkbookBuilder.WriteWorkbook(ws =>
         {
             ws.Cell(1, 1).Value = "AUTHORIZED_PREPARER";
@@ -439,8 +440,9 @@ public sealed class PrescreenRunHandlerTests(DemoProjectFixture fixture) : IClas
     [Fact]
     public async Task FilterPreview_CustomPreparerEntryCount_MatchesRecount()
     {
-        // 編製人員分錄筆數 200 以下：filter.preview 的命中數須等於同述詞的獨立 recount（handler 與獨立 SQL 同源，不另設命中量級假設）。
-        // 舊式 customPreparerEntryCount 是停用寫法，情境用等價的「科目與人員統計」。
+        // 編製人員分錄筆數 200 以下：filter.preview 的命中數必須等於相同條件的獨立 recount。
+        // 這裡只確認 handler 與獨立 SQL 的結果一致，命中筆數多少都可以。
+        // 舊的 customPreparerEntryCount 寫法已停用，情境改用等價的「科目與人員統計」條件。
         const int maxEntries = 200;
         var payload = JsonSerializer.Serialize(new
         {
@@ -471,8 +473,9 @@ public sealed class PrescreenRunHandlerTests(DemoProjectFixture fixture) : IClas
     [Fact]
     public async Task FilterPreview_CustomAccountEntryCount_MatchesRecount()
     {
-        // 科目分錄筆數 11 以下：filter.preview 的命中數須等於同述詞的獨立 recount（和第五步欄位條件的常用查法「較少使用的科目」預設條件相同）。
-        // 舊式 customAccountEntryCount 是停用寫法，情境用等價的「科目與人員統計」。
+        // 科目分錄筆數 11 以下，和第五步欄位條件的常用查法「較少使用的科目」預設條件相同。
+        // filter.preview 的命中數必須等於相同條件的獨立 recount。
+        // 舊的 customAccountEntryCount 寫法已停用，情境改用等價的「科目與人員統計」條件。
         const int maxEntries = 11;
         var payload = JsonSerializer.Serialize(new
         {

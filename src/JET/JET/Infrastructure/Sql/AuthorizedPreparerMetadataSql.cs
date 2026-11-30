@@ -73,7 +73,7 @@ internal static class AuthorizedPreparerMetadataSql
                 || string.IsNullOrWhiteSpace(sourceColumn)) return null;
         }
 
-        // 名單人員只計一次；只比對 GL，不算 GL(未納入測試) 的建立人員；GL 僅在資料庫內比對，不把大量識別值帶回記憶體。
+        // 名單上的人員只計一次，只和 GL 的建立人員比對，GL(未納入測試) 的建立人員不算。比對都在資料庫內完成，不會把大量識別值帶回記憶體。
         // 先在資料庫內取出不重複的建立人員，再去空白、轉大寫：GL 有幾百萬列時建立人員通常只有幾百種寫法，
         // 轉大寫的函式由 .NET 提供，逐列轉換會多出幾百萬次呼叫。同一個寫法轉出的結果相同，比對結果不變。
         var personKey = PersonIdentity.Key(dialect, "ap.name");

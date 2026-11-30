@@ -190,13 +190,13 @@ internal sealed class AccountMappingProjection
     private readonly AccountCategorySnapshot _categorySnapshot;
     private readonly Dictionary<string, AccountMappingRow> _projected =
         new(StringComparer.Ordinal);
-    // 匯入檔裡案件還沒有的分類名稱，照第一次出現的順序；同一個名稱不分大小寫只留第一次的寫法。
+    // 匯入檔裡案件還沒有的分類名稱，依第一次出現的順序排列。同一個名稱不分大小寫，只保留第一次出現的寫法。
     private readonly Dictionary<string, AccountCategory> _newCategories =
         new(StringComparer.OrdinalIgnoreCase);
     private readonly List<string> _firstErrors = [];
     private int _errorCount;
 
-    /// <summary>匯入前案件的科目分類；新增的分類接在這份清單後面。</summary>
+    /// <summary>匯入前案件的科目分類，新增的分類會接在這份清單後面。</summary>
     internal AccountCategorySnapshot CategorySnapshot => _categorySnapshot;
 
     /// <summary>
@@ -241,13 +241,13 @@ internal sealed class AccountMappingProjection
 
         row.Values.TryGetValue(_nameColumn, out var rawName);
         var name = string.IsNullOrWhiteSpace(rawName) ? null : rawName.Trim();
-        // 科目配對範本與工作底稿的科目配對工作表在沒有名稱可寫的科目寫「Not in TB」，不是科目名稱，當成沒有名稱。
+        // 科目配對範本與工作底稿的科目配對工作表，會在沒有名稱可寫的科目填上「Not in TB」，讀到這個值時當成科目沒有名稱。
         if (string.Equals(name, AccountMappingExportRow.NotInTbName, StringComparison.Ordinal))
         {
             name = null;
         }
 
-        // 共用的長度上限（TextStorageLimits）；超過就整批不儲存，不截斷。
+        // 長度上限沿用 TextStorageLimits 的共用值。文字超過上限時不會自動截短，這一列會記成錯誤，整批匯入都不儲存。
         if (code.Length > TextStorageLimits.KeyUtf16CodeUnits)
         {
             AddError($"第 {row.SourceRowNumber} 列：科目編號超過 {TextStorageLimits.KeyUtf16CodeUnits} 個字，請縮短來源資料。");
@@ -260,7 +260,7 @@ internal sealed class AccountMappingProjection
             return;
         }
 
-        // 同一個科目代號重複出現時，後面的列蓋掉前面的列；它在 Dictionary 裡的位置維持第一次出現時的順序。
+        // 同一個科目代號重複出現時，後面的列會蓋掉前面的列，但它在 Dictionary 裡的位置仍維持第一次出現時的順序。
         _projected[code] = new AccountMappingRow(
             row.SourceRowNumber,
             code,
@@ -292,7 +292,7 @@ internal sealed class AccountMappingProjection
         }
 
         var rows = _projected.Values.ToArray();
-        // 同一個科目重複出現時後列蓋掉前列，只出現在被蓋掉那幾列的新分類就沒有科目使用，不新增。
+        // 同一個科目重複出現時，後面的列會蓋掉前面的列。新分類如果只出現在被蓋掉的列，就沒有科目使用，所以不加進案件。
         var used = rows.Select(row => row.CategoryId).ToHashSet(StringComparer.Ordinal);
         var nextOrdinal = _categorySnapshot.Categories.Max(item => item.Ordinal) + 1;
         AddedCategories = _newCategories.Values
@@ -303,7 +303,7 @@ internal sealed class AccountMappingProjection
     }
 
     /// <summary>
-    /// 分類欄的一格先對案件已有的分類；對不到的名稱當成新的自訂分類，和舊版範本可以自行新增分類的做法一樣。
+    /// 分類欄的每一格先比對案件已有的分類。比對不到的名稱當成新的自訂分類，做法和舊版範本可以自行新增分類一樣。
     /// </summary>
     private bool TryResolveCategory(string? raw, out AccountCategory category, out string error)
     {
@@ -319,7 +319,7 @@ internal sealed class AccountMappingProjection
             return true;
         }
 
-        // 分類欄是照欄位順序認出來的時候，選到的可能不是科目配對的檔案或工作表，不把那一欄的內容當成新分類。
+        // 分類欄是照欄位順序認出來的時候，選到的可能不是科目配對的檔案或工作表，所以這時不把那一欄的內容當成新分類，而是回報錯誤。
         if (_categoryColumnFoundByPosition)
         {
             error = $"分類「{label}」不在本案件的科目分類中（{AccountCategoryCatalog.LabelList(_categorySnapshot)}），請改用清單中的分類名稱；"
@@ -333,7 +333,7 @@ internal sealed class AccountMappingProjection
             return false;
         }
 
-        // 和分類設定新增的分類一樣：沒有上層，不參與收入與現金等借貸組合檢查。排序在匯入完成時才定。
+        // 做法和在分類設定新增分類一樣，新分類沒有上層，也不參與收入、現金等借貸組合檢查。排序要等匯入完成時才決定。
         category = new AccountCategory(
             AccountCategoryInvariant.NewCustomId(),
             label,
@@ -397,7 +397,7 @@ internal sealed class AuthorizedPreparerProjection
     private readonly List<string> _firstErrors = [];
     private int _errorCount;
     private readonly string? _requestedColumn;
-    // 人員識別值去頭尾空白後不分大小寫去重（和 GL 建立人員的比對同一規則）；保留第一次看到的寫法。
+    // 人員識別值去掉頭尾空白後，不分大小寫刪除重複的值，規則和 GL 建立人員的比對相同。重複時保留第一次出現的寫法。
     private readonly HashSet<string> _names = new(StringComparer.OrdinalIgnoreCase);
     private string? _nameColumn;
     private bool _isResolved;
@@ -437,7 +437,7 @@ internal sealed class AuthorizedPreparerProjection
         var name = rawName?.Trim();
         if (name?.Length > TextStorageLimits.KeyUtf16CodeUnits)
         {
-            // 共用的長度上限（TextStorageLimits）；超過就整批不儲存，不截斷。
+            // 長度上限沿用 TextStorageLimits 的共用值。文字超過上限時不會自動截短，這一列會記成錯誤，整批匯入都不儲存。
             _errorCount++;
             if (_firstErrors.Count < MaxReportedErrors)
             {
@@ -500,7 +500,7 @@ internal sealed record CalendarFileRequest(
     bool FileExists,
     string Extension)
 {
-    /// <summary>案件的日期讀法，決定民國年的寫法算不算日期；沒有帶時用預設。</summary>
+    /// <summary>案件的日期讀法，決定民國年的寫法算不算日期。沒有帶時用預設值。</summary>
     public DateParseOptions DateOptions { get; init; } = DateParseOptions.Default;
 }
 
@@ -562,8 +562,8 @@ internal interface IReferenceDataFactsPort
         CancellationToken cancellationToken);
 
     /// <summary>
-    /// 清除依休息日算出的結果並記下新的休息日，提交前先執行 <paramref name="saveSettings"/>（寫入設定檔）；
-    /// 它失敗時整筆回復。
+    /// 清除依休息日算出的結果並記下新的休息日。提交前會先執行 <paramref name="saveSettings"/> 寫入設定檔，
+    /// 如果它失敗，整筆變更都會回復。
     /// </summary>
     Task ExecuteAsync(
         NonWorkingDaysPlan plan,
@@ -1020,8 +1020,8 @@ public static partial class JetAuditProgram
                 continue;
             }
 
-            // 清單的日期和 GL 的日期用同一種讀法，使用者不必為這兩份清單另外記一套寫法；
-            // Excel 的日期儲存格在讀檔時已經換成年月日的文字。讀不成日期的值照樣整份不儲存。
+            // 清單的日期和 GL 的日期用同一種讀法，使用者不必為這兩份清單另外記一套寫法。
+            // Excel 的日期儲存格在讀檔時已經換成年月日的文字。讀不成日期的值一樣會讓整份清單不儲存。
             if (!DateNormalizer.TryNormalize(date, plan.DateOptions, out var isoDate) || isoDate is null)
             {
                 errors.Add(
@@ -1048,7 +1048,7 @@ public static partial class JetAuditProgram
                 name = string.IsNullOrWhiteSpace(rawName) ? null : rawName.Trim();
             }
 
-            // 共用的長度上限（TextStorageLimits）；超過就整批不儲存，不截斷。
+            // 長度上限沿用 TextStorageLimits 的共用值。文字超過上限時不會自動截短，這一列會記成錯誤，整份清單都不儲存。
             if (name?.Length > TextStorageLimits.CalendarDayNameUtf16CodeUnits)
             {
                 errors.Add(
@@ -1119,7 +1119,7 @@ public static partial class JetAuditProgram
         return new ProjectCreateResult(facts.Document);
     }
 
-    // 缺少的必填欄寫畫面上的欄位名稱，不寫程式代號。
+    // 錯誤訊息列出缺少的必填欄時，用的是畫面上的欄位名稱，程式代號不會出現在訊息裡。
     private static void EnsureMappingValid(MappingValidationResult validation, IReadOnlyList<JetMappingSlot> slots)
     {
         if (validation.MissingRequiredKeys.Count > 0)
@@ -1175,7 +1175,7 @@ public static partial class JetAuditProgram
             AuditMutationEffects.For(AuditMutation.Calendar));
     }
 
-    // 畫面只送 replace；其他值只有程式送錯資料才會出現。
+    // 畫面只會送 replace，其他值只有在程式送錯資料時才會出現。
     private static void RequireReplaceOnly(
         string mode,
         string check)
@@ -1199,7 +1199,7 @@ public static partial class JetAuditProgram
     private static string ExtensionOf(string filePath) => Path.GetExtension(filePath);
 
     /// <summary>
-    /// 在清單檔的欄名裡找指定的欄：欄名包含關鍵字就算，不分大小寫，也不計較欄名裡的空白、底線與連字號，
+    /// 在清單檔的欄名裡找指定的欄。只要欄名包含關鍵字就算找到，比對時不分大小寫，也忽略欄名裡的空白、底線與連字號，
     /// 所以 Date_of_Holiday、date of holiday 與 DateOfHoliday 都認得。
     /// </summary>
     private static string? FindColumn(

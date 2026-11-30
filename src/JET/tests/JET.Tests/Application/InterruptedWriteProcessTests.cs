@@ -30,7 +30,7 @@ public sealed class InterruptedWriteProcessTests
     private const int LargeGlRows = 30_000;
     private static readonly TimeSpan ChildLimit = TimeSpan.FromMinutes(3);
 
-    // 強制結束前後逐列比對的資料表：匯入與確認配對會寫到的表。訊息與操作紀錄不在交易裡，不列入。
+    // 強制結束前後逐列比對的資料表，也就是匯入與確認配對會寫到的表。訊息與操作紀錄不在交易裡，所以不列入。
     private static readonly string[] ComparedTables =
     [
         "import_batch", "import_batch_source", "pbc_gl", "gl", "field_info", "field_mapping", "field_mapping_previous",
@@ -217,7 +217,7 @@ public sealed class InterruptedWriteProcessTests
         foreach (var table in ComparedTables)
         {
             await using var command = connection.CreateCommand();
-            // 表名都是上面固定的清單，不來自外部輸入。
+            // 表名都來自上面固定的清單，沒有外部輸入，所以可以直接組進 SQL。
             command.CommandText = $"SELECT * FROM {table};";
             await using var reader = await command.ExecuteReaderAsync();
             var rows = new List<string>();

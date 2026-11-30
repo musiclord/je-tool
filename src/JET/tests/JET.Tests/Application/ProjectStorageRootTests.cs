@@ -5,7 +5,7 @@ using Xunit;
 
 namespace JET.Tests.Application;
 
-/// <summary>案件根目錄是使用者設定檔下的 JET 資料夾；LocalAppData 下的 JET\projects 與程式所在資料夾下的 projects 不列出、不寫入，裡面的檔案也不改動。</summary>
+/// <summary>案件根目錄是使用者設定檔下的 JET 資料夾。LocalAppData 下的 JET\projects 與程式所在資料夾下的 projects 都不會被列出或寫入，裡面的檔案也維持原樣。</summary>
 public sealed class ProjectStorageRootTests
 {
     [Fact]

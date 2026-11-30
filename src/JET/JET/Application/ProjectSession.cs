@@ -14,7 +14,7 @@ internal sealed record ActiveProject(string ProjectId, ProjectRepositories Repos
 
 /// <summary>
 /// 執行期 session：記住目前載入的 projectId，以及建案或載入時依資料庫種類選定的那一組 repository，
-/// 不保存資料內容。Infrastructure 不讀此狀態；handler 取得後以參數傳給 repository。
+/// 不保存資料內容。Infrastructure 不讀這份狀態，由 handler 取得後以參數傳給 repository。
 /// </summary>
 public sealed class ProjectSession : IProjectSessionPublisher
 {
@@ -44,7 +44,7 @@ public sealed class ProjectSession : IProjectSessionPublisher
         }
     }
 
-    /// <summary>原子發布目前案件與它的資料庫組；建案與載入成功時使用。</summary>
+    /// <summary>在同一個鎖裡一起換上目前案件與它的資料庫組，建案與載入成功時使用。</summary>
     internal void Enter(string projectId, ProjectRepositories repositories)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(projectId);

@@ -6,7 +6,7 @@ namespace JET.AuditCore;
 /// 把情境的條件組成 SQL 的 WHERE 片段。每種條件的 SQL 由 <see cref="GlRulePredicates"/> 產生，
 /// 參數依加入的順序記在 <see cref="FilterSqlParameterPlanBuilder"/>。
 /// 多個條件由左到右依序結合並加上括號，例如 ((c1 OP c2) OP c3)。
-/// 這個類別只負責 WHERE；SELECT、COUNT、LIMIT 這些外層由各 repository 自己寫。
+/// 這個類別只負責 WHERE 片段，SELECT、COUNT、LIMIT 這些外層由各 repository 自己寫。
 /// </summary>
 internal sealed partial class GlFilterWhereBuilder(
     ISqlDialect dialect,
@@ -38,8 +38,8 @@ internal sealed partial class GlFilterWhereBuilder(
 
         combined ??= "1 = 0";
 
-        // 傳票明細的「本列符合哪些條件」：每條規則各自的述詞，結果只有符合與不符合。
-        // 整張傳票條件是傳票層條件，其餘都是決定命中列的主要條件。
+        // 傳票明細的「本列符合哪些條件」用每條規則各自的述詞判斷，每條的結果只有符合或不符合。
+        // 整張傳票條件標成傳票層條件，其餘條件都是決定命中列的主要條件。
         var evidence = new List<FilterConditionEvidenceSql>();
         if (includeEvidence)
         {
@@ -79,8 +79,8 @@ internal sealed partial class GlFilterWhereBuilder(
     }
 
     /// <summary>
-    /// 第 N 組第 M 條的條件；編譯時的檢查沒過時把組號、條號記在例外上，供支援日誌使用。
-    /// 例外過濾器只記位置、不攔下例外。
+    /// 編譯第 N 組第 M 條條件。編譯時的檢查沒有通過時，把組號與條號記在例外上，讓支援日誌查得到是哪一條。
+    /// 例外過濾器只負責記下位置，例外仍照常往外拋。
     /// </summary>
     private string BuildLocatedRule(
         FilterSqlParameterPlanBuilder parameters,
@@ -119,7 +119,7 @@ internal sealed partial class GlFilterWhereBuilder(
                 return BuildChildren(parameters, rule.Conditions, context, schemaPrefix);
             case FilterConditionType.Voucher:
                 var body = BuildChildren(parameters, rule.Conditions, context, schemaPrefix);
-                // 傳票條件不接受借貸範圍，驗證時就當成無法讀取的內容，走到這裡只會是程式送錯資料。
+                // 傳票條件不接受借貸範圍，驗證時已經當成無法讀取的內容處理，所以走到這裡只會是程式送錯資料。
                 if (rule.Side is not null) throw new InvalidOperationException("傳票判斷範圍無效。");
                 var population = GlPopulationScopeSql.Predicate(context, "g");
                 string Set(string predicate) => $"SELECT g.voucher_number FROM {schemaPrefix}gl g WHERE g.voucher_number IS NOT NULL AND {population} AND ({predicate})";
@@ -132,16 +132,16 @@ internal sealed partial class GlFilterWhereBuilder(
                     "all" => $"(g.voucher_number IN ({Set("1 = 1")}) AND g.voucher_number NOT IN ({Set($"CASE WHEN {body} THEN 1 ELSE 0 END = 0")}))",
                     _ => throw new InvalidOperationException("整張傳票條件無效。")
                 };
-                // 空白號碼不屬於任何傳票；尤其 NOT IN 空集合不能把它反轉成命中。
+                // 傳票號碼空白的分錄不屬於任何傳票，要先排除，否則 NOT IN 的集合是空的時候會把它算成命中。
                 return $"(g.voucher_number IS NOT NULL AND {quantified})";
             case FilterConditionType.FieldValue:
-                // 欄位值條件不接受分錄方向，驗證時就當成無法讀取的內容，走到這裡只會是程式送錯資料。
+                // 欄位值條件不接受分錄方向，驗證時已經當成無法讀取的內容處理，所以走到這裡只會是程式送錯資料。
                 if (rule.DrCr is not null) throw new InvalidOperationException("欄位值條件不帶借貸方向。");
                 return predicates.FieldValue(parameters, rule, context, schemaPrefix);
             case FilterConditionType.AccountSide:
                 return predicates.AccountSide(parameters, rule, context, schemaPrefix);
             case FilterConditionType.Prescreen:
-                // 十二條預篩選規則的述詞只在 PrescreenRulePredicates 對應一次，第四步計數與這裡同一個方法。
+                // 十二條預篩選規則的述詞只在 PrescreenRulePredicates 對應一次，第四步的計數和這裡呼叫同一個方法。
                 return PrescreenRulePredicates.Build(predicates, rule.PrescreenKey!, parameters, context, schemaPrefix);
 
             case FilterConditionType.DrCrOnly:
@@ -151,7 +151,7 @@ internal sealed partial class GlFilterWhereBuilder(
                 return predicates.ManualAuto(parameters, rule.IsManual!.Value);
 
             case FilterConditionType.AccountPair:
-                // 雙側都是分類身分的多選集合，已由 Domain 去重、排序。
+                // 雙側都是分類身分的多選集合，已由 Domain 去除重複並排序。
                 return predicates.AccountPair(
                     parameters,
                     rule.PairMode!,
@@ -161,8 +161,8 @@ internal sealed partial class GlFilterWhereBuilder(
                     schemaPrefix, rule.CategorySelection);
 
             case FilterConditionType.SpecialAccountCategoryPair:
-                // 考量特殊科目類別配對：借方與貸方各帶一組分類，模式有 drAndCr、drNotCr、notDrCr 三種；
-                // 「另一側沒有」的判斷在 SpecialAccountCategoryPair 裡用 NOT EXISTS 寫。
+                // 考量特殊科目類別配對的借方與貸方各帶一組分類，模式有 drAndCr、drNotCr、notDrCr 三種。
+                // 「另一側沒有」由 SpecialAccountCategoryPair 在同一張傳票的判斷前面加 NOT 處理。
                 return predicates.SpecialAccountCategoryPair(
                     parameters,
                     rule.PairMode!,
@@ -175,23 +175,23 @@ internal sealed partial class GlFilterWhereBuilder(
                 return predicates.EntityFrequency(parameters, rule, context, schemaPrefix);
 
             case FilterConditionType.RevenueDebitNearQuarterEnd:
-                // 季末前借記收入：季底前的日期區間由 Domain 的 QuarterEndWindows 依查核期間與 windowDays 算出；
-                // SQL 裡的識別字都不來自使用者輸入。
+                // 季末前借記收入用到的季底前日期區間，由 Domain 的 QuarterEndWindows 依查核期間與 windowDays 算出。
+                // SQL 裡的識別字都不是來自使用者輸入。
                 return predicates.RevenueDebitNearQuarterEnd(
                     parameters,
                     QuarterEndWindows.Compute(context.PeriodStart, context.PeriodEnd, rule.WindowDays!.Value),
                     schemaPrefix);
 
             case FilterConditionType.RevenueWithoutNormalCounterpart:
-                // 收入無一般對方科目：收入貸方所在的傳票沒有應收款項或預收款的借方分錄；現金不算一般對方科目。
+                // 收入無一般對方科目找的是收入貸方，條件是同一張傳票沒有應收款項或預收款的借方分錄。現金不算一般對方科目。
                 return predicates.RevenueWithoutNormalCounterpart(parameters, context, schemaPrefix);
 
             case FilterConditionType.ManualRevenueEntry:
-                // 收入之人工分錄：科目屬於收入類，而且 is_manual = 1。
+                // 收入之人工分錄找的是科目屬於收入類，而且 is_manual = 1 的分錄。
                 return predicates.ManualRevenueEntry(parameters, schemaPrefix);
 
             case FilterConditionType.PreparerEqualsApprover:
-                // 編製與核准同一人：created_by = approved_by（皆非空）。
+                // 編製與核准同一人要求 created_by 與 approved_by 都不是空白，而且兩者相等。
                 return predicates.PreparerEqualsApprover();
 
             default:
@@ -215,9 +215,9 @@ internal sealed partial class GlFilterWhereBuilder(
 }
 
 /// <summary>
-/// 篩選、預篩選與高風險條件彙總共用的 GL 母體條件。母體範圍用 Domain 的 <see cref="GlPopulationScope"/> 表示；
+/// 篩選、預篩選與高風險條件彙總共用的條件，限定只看納入測試的分錄。篩選範圍由 Domain 的 <see cref="GlPopulationScope"/> 表示，
 /// 資料表別名只由 Infrastructure 以常數傳入。查核期間與過帳狀態在整理分錄時已經算成 <c>is_excluded</c>，
-/// 這裡與之後的查詢都不重算。
+/// 這裡與之後的查詢都不會重算。
 /// </summary>
 internal static class GlPopulationScopeSql
 {
@@ -287,11 +287,11 @@ internal static class GlPopulationScopeSql
 /// 空白的判定用 <see cref="ISqlDialect"/> 的去空白寫法，去掉的字元集合和 .NET 相同。
 /// approvalDateNotInPeriod 用 @periodStart 與 @periodEnd 兩個參數。
 /// 「核准日不在期間」以核准日 approval_date 判定，不看總帳日期，和舊版 JET 的「Approval date out of period」相同。
-/// 核准日空白的分錄照舊版也算不在期間；傳票核准日沒有配對時這一項不執行。
+/// 照舊版的做法，核准日空白的分錄也算不在期間。傳票核准日沒有配對時，這一項不執行。
 /// </summary>
 internal static class BlankRecordsCategoryPredicate
 {
-    /// <summary>四類述詞的固定順序；全部只看納入測試的分錄。</summary>
+    /// <summary>四類述詞的固定順序。每一類都只看納入測試的分錄。</summary>
     public static readonly IReadOnlyList<BlankRecordCategory> All =
     [
         BlankRecordCategory.BlankAccountNumber,

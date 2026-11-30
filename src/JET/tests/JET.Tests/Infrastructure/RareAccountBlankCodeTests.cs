@@ -6,8 +6,8 @@ using Xunit;
 namespace JET.Tests.Infrastructure;
 
 /// <summary>
-/// 「使用較少的科目」由統計條件的方法產生，科目編號去頭尾空白後分組，空白科目不算一個科目；
-/// 和「編製分錄較少的人員」空白人員不列入同一個規則。空字串的科目不能被當成一個只出現一次的科目而命中。
+/// 「使用較少的科目」由統計條件的方法產生：科目編號去頭尾空白後分組，空白科目不算一個科目，
+/// 和「編製分錄較少的人員」不列入空白人員是同一個規則。空字串的科目不能被當成一個只出現一次的科目而命中。
 /// 第四步照舊版不含編製分錄較少的人員與使用較少的科目，這裡核對第五步統計條件的寫法。
 /// </summary>
 public sealed class RareAccountBlankCodeTests
@@ -34,7 +34,7 @@ public sealed class RareAccountBlankCodeTests
         ('blank',17,'B-12','1','2025-01-01','B','x','u',100,100,0,'DEBIT',0);
         """;
 
-    // A 與「 A 」去空白後是同一個科目，兩列；B 有 12 列不算較少使用；空字串、只有空白與 NULL 的科目編號都不算科目。
+    // A 與「 A 」去空白後是同一個科目，共兩列。B 有 12 列，不算較少使用。空字串、只有空白與 NULL 的科目編號都不算科目。
     private static readonly string[] Expected = ["PADDED", "RARE"];
 
     [Theory]

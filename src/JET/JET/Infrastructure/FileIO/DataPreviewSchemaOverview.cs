@@ -6,9 +6,9 @@ namespace JET.Infrastructure;
 /// <summary>
 /// 產生「資料庫結構總覽」資料集的列：把 <see cref="JetSchemaCatalog"/> 裡對外顯示的資料表各轉成一列。
 ///
-/// 放在 Infrastructure 是因為它只是 <see cref="IDataPreviewRepository"/> 實作的一部分，不是 Domain 定義的介面。
-/// 每一列都來自 JetSchemaCatalog 的定義，只取 Audience 是 DataView 或 StructureOnly 的資料表，Hidden 的不列；
-/// 不查任何資料庫。
+/// 它只是 <see cref="IDataPreviewRepository"/> 實作的一部分，Domain 沒有定義對應的介面，所以放在 Infrastructure。
+/// 每一列都來自 JetSchemaCatalog 的定義，只取 Audience 是 DataView 或 StructureOnly 的資料表，不列 Hidden 的資料表，
+/// 也不查任何資料庫。
 /// </summary>
 internal static class DataPreviewSchemaOverview
 {

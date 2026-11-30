@@ -5,7 +5,7 @@ namespace JET.Tests.Architecture;
 
 /// <summary>
 /// 流程總覽集中度分析區塊的 wire key 正本。後端回應的實際欄位集合由
-/// <c>PrescreenConcentrationTests</c> 逐層對照本表；前端鏡射由本檔的守衛對照本表。
+/// <c>PrescreenConcentrationTests</c> 逐層對照本表，前端鏡射則由本檔的測試對照本表。
 /// 任何一邊改名或加欄位而沒有同步，就會有一條測試失敗。
 /// </summary>
 internal static class ConcentrationWireKeys
@@ -24,11 +24,11 @@ internal static class ConcentrationWireKeys
 }
 
 /// <summary>
-/// 集中度分析前端邊界的守衛。此區塊的所有審計數字（累積占比、「其他」彙總、前五占比、
-/// 分母）一律由後端算好，前端只鏡射與格式化；尚未執行預篩選與後端判定無法執行時，都用文字說明
+/// 檢查集中度分析的前端顯示邊界。這個區塊的所有統計數字（累積占比、「其他」彙總、前五占比、
+/// 分母）一律由後端算好，前端只鏡射與格式化。尚未執行預篩選或後端判定無法執行時，都用文字說明
 /// 取代圖表，不以 0 冒充統計。圖表 option 只交給本地 vendored ECharts 的 SVG renderer。
-/// 這裡用原始碼檢查 wire key 鏡射、前端不重算、中性用語與圖表設定來源；文字說明、檢視分頁的鍵盤操作與
-/// 只在統計就緒時顯示，由前端的行為測試核對。
+/// 這裡用原始碼檢查 wire key 鏡射、前端不重算、中性用語與圖表設定來源。文字說明、檢視分頁的鍵盤操作，
+/// 以及只在統計就緒時才顯示，由前端的行為測試核對。
 /// </summary>
 public sealed class OverviewConcentrationFrontendTests
 {

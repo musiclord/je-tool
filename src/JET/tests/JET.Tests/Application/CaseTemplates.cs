@@ -8,8 +8,7 @@ namespace JET.Tests.Application;
 
 /// <summary>
 /// 同一個測試程序裡，內容相同的合成案件只用正式 action 建一次範本，之後每個測試把範本的案件資料夾複製到自己的
-/// host 再開啟。每個測試仍有自己的案件複本，
-/// 可以任意寫入；平行執行與各測試的固定答案不變。
+/// host 再開啟。每個測試仍有自己的案件複本，可以任意寫入，平行執行與各測試的固定答案都不受影響。
 /// 要檢查建案過程本身（進度事件、稽核紀錄、日誌）的測試，改用各建案輔助方法的從頭建案選項。
 /// </summary>
 internal static class CaseTemplates
@@ -86,7 +85,7 @@ internal static class CaseTemplates
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {
-                // 清不掉只會留下合成案件，不影響測試結果。
+                // 刪不掉時只會留下合成案件，測試結果不受影響。
             }
         };
         return root;

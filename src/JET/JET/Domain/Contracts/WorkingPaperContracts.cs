@@ -1,8 +1,8 @@
 namespace JET.Domain;
 
 /// <summary>
-/// 正式工作底稿可匯出的工作表名稱與固定順序。Application 以此驗證 wire payload，
-/// Infrastructure writer 以同一份名稱建立工作表，避免跨層各自維護字串。
+/// 正式工作底稿可匯出的工作表名稱與固定順序。Application 用這份清單驗證前端送來的 payload，
+/// Infrastructure 的 writer 也用同一份名稱建立工作表，免得各層各自維護字串。
 /// </summary>
 public static class WorkingPaperSheetCatalog
 {
@@ -41,12 +41,12 @@ public static class WorkingPaperSheetCatalog
 }
 
 /// <summary>
-/// 匯出底稿(WorkingPaper)寫出所需的案件層脈絡。封面/各表表頭取自此(公司名、測試期間)、
-/// 金額顯示換算取 <see cref="MoneyScale"/>(scaled 整數 → 顯示值)、條件表(完整性差異調節)
-/// 需上期起日。正式底稿固定輸出完整方法學工作表；使用者只選擇要納入的已存情境。
-/// Validation 與 filter reference 必須由 handler 驗證為目前有效版本後傳入，writer 不隱含選「最新」。
-/// <see cref="SampleSeed"/> 是這份驗證結果抽樣實際使用的隨機種子，取自驗證結果，Step 2 的 A4 寫出這個值。
-/// 純資料載體,框架無關(Domain)。
+/// 寫出工作底稿（WorkingPaper）所需的案件層資料。封面與各表表頭的公司名稱與測試期間取自這裡，
+/// 金額顯示時用 <see cref="MoneyScale"/> 把 scaled 整數換算成顯示值。step1 的四張工作表在表頭寫出期末財報準備日（<see cref="PrepStartDate"/>）。
+/// 正式底稿固定輸出完整的方法學工作表，使用者只選擇要納入哪些已存情境。
+/// 驗證結果與篩選結果的參照必須先由 handler 確認是目前有效的版本再傳入，writer 不會自行挑選「最新」的一份。
+/// <see cref="SampleSeed"/> 是這份驗證結果抽樣時實際用的隨機種子，取自驗證結果，寫在 Step 2 的 A4。
+/// 這是只裝資料的 Domain 型別，和任何框架都無關。
 /// </summary>
 public sealed record WorkingPaperContext(
     string ProjectId,
@@ -60,16 +60,16 @@ public sealed record WorkingPaperContext(
     string? ScenarioRevision,
     IReadOnlyList<int> ScenarioPositions,
     GlPopulationScope PopulationScope = GlPopulationScope.AuditPeriod,
-    // 案件設定的每週休息日(週日=0…週六=6);null 表示沒有設定,底稿週末表照預設寫週六、週日。
+    // 案件設定的每週休息日，週日是 0，週六是 6。null 表示沒有設定，底稿的週末表照預設寫週六、週日。
     IReadOnlyList<int>? NonWorkingDays = null);
 
-/// <summary>匯出底稿單張工作表的寫出統計:工作表名與資料列數(表頭/固定文字列不計入 RowsWritten)。</summary>
+/// <summary>匯出底稿時單張工作表的寫出統計，包括工作表名稱與資料列數。表頭與固定文字列不算在 RowsWritten 裡。</summary>
 public sealed record SheetStat(string SheetName, long RowsWritten);
 
-/// <summary>匯出底稿的整體寫出統計:總位元組數 + 各工作表列數(回給前端做完成回饋)。</summary>
+/// <summary>匯出底稿的整體寫出統計，包括總位元組數與各工作表的列數，回傳給前端在匯出完成時顯示。</summary>
 public sealed record ExportStats(long BytesWritten, IReadOnlyList<SheetStat> SheetStats)
 {
-    /// <summary>依活頁簿的工作表順序，列出有儲存格文字超過 Excel 每格上限而截斷的工作表；沒有截斷時是空的。</summary>
+    /// <summary>依活頁簿的工作表順序，列出有儲存格文字超過 Excel 每格上限而截斷的工作表。沒有截斷時是空清單。</summary>
     public IReadOnlyList<TruncatedTextCells> TruncatedCellsBySheet { get; init; } = [];
 }
 
@@ -81,16 +81,16 @@ public sealed record WorkingPaperProgress(string SheetName, int SheetsCompleted,
 {
     /// <summary>
     /// 剛寫完的工作表有幾列標了符合條件。只有最後一欄是符合標記的明細表有值，
-    /// 例如條件篩選報告的「#Criteria Select n」；其他工作表與寫到一半的回報是 null。
+    /// 例如條件篩選報告的「#Criteria Select n」。其他工作表，以及寫到一半時的回報，都是 null。
     /// </summary>
     public long? MarkedRows { get; init; }
 }
 
 /// <summary>
-/// 全編製人員彙總的單列(預篩選報告 R5 與匯出底稿 step1-2 用):編製人員、人工旗標、傳票筆數、借/貸金額彙總(scaled 整數)。
-/// 與 prescreen 的 <see cref="PreparerSummaryRow"/> 區別:那個截 50 列且帶人工筆數(預篩選摘要用);
-/// 這個是不截斷的全名單,照舊版依編製人員加人工旗標分列,同一位人員最多三列:自動、人工與未判定。
-/// <see cref="IsManual"/> 是 true 人工、false 自動、null 未判定;沒有配對人工傳票欄位時全部是 null,也就是一人一列。
+/// 全編製人員彙總的一列，供預篩選報告 R5 與匯出底稿 step1-2 使用，內容是編製人員、人工旗標、傳票筆數，以及借方與貸方金額的彙總（scaled 整數）。
+/// 預篩選摘要用的 <see cref="PreparerSummaryRow"/> 只取 50 列，並帶人工筆數。
+/// 這個型別則是完整的名單，照舊版依編製人員加人工旗標分列，所以同一位人員最多有三列：自動、人工與未判定。
+/// <see cref="IsManual"/> 是 true 表示人工，false 表示自動，null 表示未判定。沒有配對人工傳票欄位時全部是 null，也就是一人一列。
 /// </summary>
 public sealed record PreparerSummaryExportRow(
     string CreatedBy,
@@ -100,8 +100,8 @@ public sealed record PreparerSummaryExportRow(
     bool? IsManual = null);
 
 /// <summary>
-/// 編製人員彙總的顯示名稱：建立人員空白的那一組，預篩選報告、工作底稿 Step 1-2 與畫面一律寫「（空白）」
-/// （畫面在 validate-step.js 與 overview-bi.js 用同一個詞）。
+/// 編製人員彙總的顯示名稱：建立人員空白的那一組，預篩選報告、工作底稿 Step 1-2 與畫面一律寫「（空白）」。
+/// 畫面在 validate-step.js 與 overview-bi.js 也用同一個詞。
 /// </summary>
 public static class PreparerSummaryDisplay
 {
@@ -122,14 +122,14 @@ public static class PreparerSummaryDisplay
 }
 
 /// <summary>
-/// 不截斷的全編製人員彙總查詢（匯出底稿 step1-2）：分組和預篩選的編製者彙總相同，但不限 50 列，
-/// 因為 step1-2 要列出每一位編製人員。不同的 created_by 有上限，是人員數加上自動拋轉傳票的類型，
-/// 實務上數十到數百，所以一次回完整清單，不分頁。
-/// 查詢 row 與介面相鄰放在 Domain；實作在 Infrastructure。
+/// 完整的全編製人員彙總查詢，供匯出底稿 step1-2 使用。分組方式和預篩選的編製者彙總相同，但不限 50 列，
+/// 因為 step1-2 要列出每一位編製人員。不同的 created_by 數量有限，大約是人員數加上自動拋轉傳票的類型，
+/// 一般在數十到數百之間，所以不分頁，一次回傳完整清單。
+/// 查詢結果的列型別和介面一起放在 Domain，實作放在 Infrastructure。
 /// </summary>
 public interface IPreparerSummaryExportRepository
 {
-    /// <summary>periodStart/periodEnd 界定編製人員彙總的本期母體（與 prescreen.run 編製者彙總同口徑）。</summary>
+    /// <summary>periodStart 與 periodEnd 界定編製人員彙總要納入的本期分錄，範圍和 prescreen.run 的編製者彙總相同。</summary>
     Task<IReadOnlyList<PreparerSummaryExportRow>> FetchAllAsync(
         string projectId,
         string periodStart,

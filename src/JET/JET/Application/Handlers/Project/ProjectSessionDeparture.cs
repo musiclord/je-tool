@@ -38,8 +38,8 @@ internal sealed class ProjectSessionDeparture(
 
     /// <summary>
     /// 進入已經開成的 <paramref name="enteringProjectId"/> 之前，先離開目前開著的另一個案件；重開同一個案件時不動。
-    /// 畫面回到案件清單之前都會先離開案件，這裡補的是畫面沒有離開成的情形，所以不理會取消要求；
-    /// 放不掉時只記進支援日誌，照常開新的案件，不擋使用者。
+    /// 畫面回到案件清單之前都會先離開案件，這裡補的是畫面沒有離開成的情形，所以不理會取消要求。
+    /// 放不掉時只記進支援日誌，新的案件照常開啟，使用者的操作不會被擋下。
     /// 離開成功時在離開的案件記一筆離開事件：這種離開沒有 project.releaseLock，支援日誌匯出靠它認出這個程式正常離開了案件。
     /// </summary>
     internal async Task LeaveOtherProjectAsync(string enteringProjectId)

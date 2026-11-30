@@ -147,8 +147,8 @@ public sealed class PlainNumberDateWorkflowTests
         finally { File.Delete(path); }
     }
 
-    // 用「-」分隔、年份在 1900 到 2100 年以外的日期，和用「/」分隔的一樣照寫出來的年份讀成日期，
-    // 日期提醒列為年份不尋常、照來源資料保留，標出年份；民國年用預設的開啟，114-6-11 讀成 2025-06-11，不列。
+    // 用「-」分隔、年份在 1900 到 2100 年以外的日期，和用「/」分隔的一樣，照寫出來的年份讀成日期。
+    // 日期提醒把它們列為年份不尋常、照來源資料保留，並標出年份。民國年選項預設開啟，所以 114-6-11 讀成 2025-06-11，不列入提醒。
     [Fact]
     public async Task HyphenDatesOutside1900Through2100_AreKeptLikeSlashDates()
     {
@@ -226,7 +226,7 @@ public sealed class PlainNumberDateWorkflowTests
         finally { File.Delete(path); }
     }
 
-    // 日期欄用全形數字寫，例如 ２０２５/０６/１１，不是常見的日期寫法：確認配對照常完成，
+    // 日期欄用全形數字寫，例如 ２０２５/０６/１１，這種寫法並不常見。確認配對照常完成，
     // 這些值列為無法辨識的日期，日期提醒照「不是日期」標出整個值。
     [Fact]
     public async Task FullWidthDigitDates_AreReportedWithoutFailingTheMapping()

@@ -1,6 +1,6 @@
 /*
   第一步：建立案件。
-  渲染 metadata 表單與已建立摘要。
+  畫出案件基本資料的表單，以及已建立案件的摘要。
 */
 (function (global) {
   'use strict';
@@ -15,8 +15,8 @@
   var createDraft = null;
   var CREATE_FIELDS = ['projectName', 'projectCode', 'clientName', 'periodStart', 'periodEnd', 'prepStartDate'];
 
-  // 兩張表單現在畫在畫面上的那一個元素。後端的回應回來時，錯誤標在這裡記的表單上，不標在送出當時的那一個：
-  // 等待回應的期間中央面板可能已經重畫，原本那一個不在畫面上了。
+  // 兩張表單目前畫在畫面上的元素。後端回應回來時，錯誤標在這裡記的表單上，
+  // 因為等待回應的期間，中央面板可能已經重畫，送出當時的那一張表單就不在畫面上了。
   var shownForms = { create: null, update: null };
 
   Ui.registerWorkflowReset(function () { metadataDraft = null; createDraft = null; });
@@ -44,7 +44,7 @@
     );
   }
 
-  // databaseProvider 顯示名。JET 只建立 SQLite 案件，建案表單不讓使用者選擇。
+  // databaseProvider 的顯示名稱。JET 只建立 SQLite 案件，所以建案表單沒有讓使用者選擇的欄位。
   function providerLabel() {
     return 'SQLite（本機檔案）';
   }
@@ -65,7 +65,7 @@
       '</strong>。建立案件時由系統取得，不能自行更改。</span></p>';
   }
 
-  // whoAmI 可能晚於使用者開始填表；只更新身分這一行，不重建未儲存的案件表單。
+  // whoAmI 的回應可能在使用者開始填表之後才回來，所以只更新身分這一行，不重建還沒儲存的案件表單。
   Ui.refreshCreateIdentity = function (container, state) {
     if (state.project) { return; }
     var notice = Ui.findLive(container, '[data-bind="create-operator"]');
@@ -75,7 +75,7 @@
   function clearCreateError(form, updating) {
     if (!form) { return; }
     var summary = form.querySelector('[data-bind="' + (updating ? 'project-update-error' : 'create-error') + '"]');
-    // 只收起不清空：錯誤訊息要帶著原文字收合；下次顯示時 showCreateError 會先寫入新訊息。
+    // 錯誤框只收起、不清空，讓它帶著原本的文字收合。下次顯示時，showCreateError 會先寫入新的訊息。
     if (summary) { summary.hidden = true; }
     var invalidFields = form.querySelectorAll('[aria-invalid="true"]');
     Array.prototype.forEach.call(invalidFields, function (field) {
@@ -85,7 +85,7 @@
   }
 
   // 把錯誤畫到表單上：原因寫進錯誤框，後端指明的欄位標成有誤。回傳該拿焦點的元素（那一欄，沒有指明欄位時是錯誤框）。
-  // 重畫之後照記下的錯誤再畫一次時只呼叫這一個，不移動焦點。
+  // 這個函式不移動焦點。重畫之後照記下的錯誤再畫一次時，只呼叫這個函式。
   function markCreateError(form, error, updating) {
     var summary = form ? form.querySelector('[data-bind="' + (updating ? 'project-update-error' : 'create-error') + '"]') : null;
     if (!summary) { return null; }
@@ -93,7 +93,7 @@
     summary.textContent = message;
     summary.hidden = false;
 
-    // 欄位只依結構化 field 標記，不從錯誤代碼或自由文字猜測。
+    // 要標哪一欄只看錯誤帶的 field，不從錯誤代碼或訊息文字去猜。
     var allowed = ['projectName', 'periodStart', 'periodEnd', 'prepStartDate', 'clientName', 'projectCode'];
     var target = error && allowed.indexOf(error.field) >= 0 && form.elements[error.field]
       ? form.elements[error.field] : summary;
@@ -117,7 +117,7 @@
   }
 
   // 使用年月日做比較，不把不含時區的案件日期換算成使用者電腦的時區。
-  // 一年後若沒有同一天（2 月 29 日），和後端 AddYears 一樣取該月最後一天。
+  // 一年後如果沒有同一天（2 月 29 日），和後端 AddYears 一樣取那個月的最後一天。
   function oneYearAfter(date) {
     var parts = date.split('-').map(Number);
     var year = parts[0] + 1;
@@ -135,9 +135,9 @@
     var validDate = /^\d{4}-\d{2}-\d{2}$/;
     var unusual = validDate.test(value) && ((validDate.test(start) && value < start) ||
       (validDate.test(end) && value > oneYearAfter(end)));
-    // 早於查核起始日，或晚於查核截止日超過一年時提醒；只顯示狀態，不在提示裡解釋判斷規則。
+    // 期末財報準備日早於查核起始日，或晚於查核截止日超過一年時顯示提醒。提示只說明目前的狀態，判斷規則不寫在提示裡。
     // 句子和後端 ProjectMetadataRules.PreparationDateWarning 一字不差，儲存後回傳的提醒才不會換一種說法。
-    // 顯示時先寫文字再展開；收起時保留原文字，讓提示帶著內容收合。
+    // 顯示時先寫文字再展開，收起時保留原本的文字，讓提示帶著內容收合。
     if (unusual) { warning.textContent = '期末財報準備日與查核期間不相符，請確認年份；不影響後續操作。'; }
     warning.hidden = !unusual;
   }
@@ -187,8 +187,8 @@
       '<button type="submit" class="btn">儲存案件資料</button></div></form>';
   }
 
-  // 按鈕和表單互換，按下的那一個跟著不見：打開表單時焦點交給第一個欄位，收起時交回「修改案件資料」；
-  // 不這樣做的話焦點會落到整個頁面。
+  // 按鈕和表單會互換，按下的那一個也跟著消失。所以打開表單時把焦點交給第一個欄位，收起時交回「修改案件資料」，
+  // 否則焦點會落到整個頁面。
   function focusMetadata(selector) {
     if (global.JetFocus && global.JetFocus.deferFirst) { global.JetFocus.deferFirst([selector]); }
   }
@@ -231,7 +231,7 @@
       var payload = { clientName: draft.values.clientName.trim(), projectCode: draft.values.projectCode.trim(),
         prepStartDate: draft.values.prepStartDate || null };
       Ui.run('儲存案件資料', function () {
-        // 真的開始儲存時才收起上一次的錯誤；另一項作業還在進行時它照樣留著。
+        // 真的開始儲存時才收起上一次的錯誤，如果另一項作業還在進行，錯誤照樣留著。
         draft.error = null;
         clearCreateError(shownForms.update, true);
         return global.JetApi.projectUpdate(payload).then(function (data) {
@@ -258,7 +258,7 @@
       Number.isInteger(summary.voucherNumberCount) && summary.voucherNumberCount >= 0 &&
       Number.isInteger(summary.entryCount) && summary.entryCount >= 0;
     var text;
-    // 尚未確認與未發現只是說明，用中性樣式；有發現時需要注意但不擋人，用注意色。紅色只留給錯誤。
+    // 尚未確認與未發現都只是說明，用中性樣式。有發現時需要注意，但不擋住操作，所以用注意色。紅色只留給錯誤。
     var variant = 'form-notice--info';
     if (!known) {
       text = '傳票號碼是否用於不同總帳日期尚未確認。請在第四步執行資料驗證後查看；仍可繼續目前作業。';
@@ -330,14 +330,14 @@
 
     var form = container.querySelector('[data-bind="create-form"]');
     shownForms.create = form;
-    // 重畫之後照記下的內容畫回去：準備日的提醒依已填的日期重算，錯誤照原樣標上，不移動焦點。
+    // 重畫之後照記下的內容畫回去：準備日的提醒依已填的日期重算，錯誤照原樣標上，焦點不移動。
     updatePreparationWarning(form, null);
     if (draft.error) { markCreateError(form, draft.error); }
 
     form.addEventListener('submit', function (event) {
       event.preventDefault();
 
-      // 這張表單的案件已經建立、只是沒有開啟，而且當時後端也放不掉這個案件，畫面才會還在這裡：再按一次只開啟它，不再建立一次。
+      // 畫面還停在這張表單，表示它的案件已經建立但沒有開啟，而且當時後端也沒能釋放這個案件。這時再按一次只會開啟它，不會重複建立。
       if (draft.createdProjectId) {
         Ui.openCreatedProject(draft.createdProjectId);
         return;
@@ -352,7 +352,7 @@
         periodEnd: draft.values.periodEnd,
         prepStartDate: draft.values.prepStartDate || null
       };
-      // 送出前就看得出的問題：換掉表單上原本的錯誤，不送出。
+      // 送出前就看得出的問題，直接用它換掉表單上原本的錯誤，這次不送到後端。
       function showProblem(problem) {
         draft.error = problem;
         clearCreateError(form);
@@ -362,7 +362,7 @@
         showProblem({ field: 'projectName', message: '案件名稱不可為空白，請輸入可辨識這個案件的名稱。' });
         return;
       }
-      // 年份先看：年份多於四位數的日期做字串比較會排錯順序，不能落到下面的起訖比較。
+      // 先檢查年份，因為年份多於四位數的日期用字串比較會排錯順序，不能交給下面的起訖比較。
       var yearProblemField = periodYearProblemField(payload);
       if (yearProblemField) {
         showProblem({ field: yearProblemField, message: periodYearMessages[yearProblemField] });
@@ -374,7 +374,7 @@
       }
 
       Ui.run('建立案件', function () {
-        // 真的開始建立時才收起上一次的錯誤；另一項作業還在進行時它照樣留著。
+        // 真的開始建立時才收起上一次的錯誤，如果另一項作業還在進行，錯誤照樣留著。
         draft.error = null;
         clearCreateError(shownForms.create);
         return global.JetApi.projectCreate(payload).then(function (data) {
@@ -383,7 +383,7 @@
           (data.warnings || []).forEach(function (warning) { Store.addMessage(warning, 'warn'); });
         });
       }, {
-        // 原因寫在表單上方的錯誤框，不另外在步驟上方顯示。
+        // 原因寫在表單裡、建立按鈕上方的錯誤框，步驟上方不另外顯示。
         inlineError: true,
         onError: function (_, error) {
           if (Ui.isCancelledOrInProgress(error)) { return; }
@@ -391,14 +391,14 @@
           showCreateError(shownForms.create, error);
         }
       }).then(function () {
-        // 建立與開啟是兩項作業：建立成功才開啟。開啟沒有成功時案件已經存在，由開啟那一邊帶回案件清單，不寫成建立失敗。
+        // 建立與開啟是兩項作業，建立成功後才開啟。開啟沒有成功時案件已經存在，所以不當成建立失敗，由 openCreatedProject 帶回案件清單。
         if (draft.createdProjectId) { return Ui.openCreatedProject(draft.createdProjectId); }
       });
     });
 
     form.addEventListener('input', function (event) {
       if (event.target && event.target.matches('input, select')) {
-        // 每次輸入都記下整張表單的值；重新輸入後上一次的錯誤不再適用。
+        // 每次輸入都記下整張表單的值。重新輸入後上一次的錯誤已不再適用，所以一併清掉。
         draft.values = readCreateValues(form);
         draft.error = null;
         clearCreateError(form);

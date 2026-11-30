@@ -5,9 +5,9 @@ using Microsoft.Extensions.Logging;
 namespace JET.Application;
 
 /// <summary>
-/// 一個來源裡用引號包住、內含換行的資料列筆數，以及前五個列號。文字檔裡這是合法寫法，所以不擋匯入；
+/// 統計一個來源裡用引號包住、內含換行的資料列有幾筆，並記下前五個列號。文字檔允許這種寫法，所以不擋匯入；
 /// 但引號放錯位置時，後面的列會被併進同一格。GL、TB 與科目配對檔的匯入共用這裡的統計與提醒句。
-/// 列號是來源列號，也就是用 Excel 打開時的列號；
+/// 列號是來源列號，也就是用 Excel 打開時看到的列號。
 /// 支援日誌不寫檔名。
 /// </summary>
 internal sealed class QuotedLineBreakTally

@@ -4,8 +4,8 @@ using Xunit;
 namespace JET.Tests.Architecture;
 
 /// <summary>
-/// 本機 target 投影只能走 IBulkRowWriter。若有人另加具體 INSERT INTO gl/tb，會繞過這條效能與 auto-id 契約，本守衛即擋下。
-/// 檢查 Sqlite 與 Local 兩個資料夾。
+/// 投影寫進本機 gl 與 tb 表時只能經過 IBulkRowWriter。另外直接寫 INSERT INTO gl 或 tb，會繞過它在效能與自動編號上的契約，
+/// 這項檢查會攔下來。檢查範圍是 Sqlite 與 Local 兩個資料夾。
 /// </summary>
 public sealed partial class LocalTargetWriteGuardTests
 {

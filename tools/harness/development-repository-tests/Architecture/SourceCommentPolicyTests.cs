@@ -17,7 +17,7 @@ public sealed class SourceCommentPolicyTests
     private static readonly string[] Extensions =
     [
         ".cs", ".js", ".cjs", ".css", ".html", ".csproj", ".json",
-        ".editorconfig", ".props", ".targets", ".pubxml",
+        ".editorconfig", ".props", ".targets", ".pubxml", ".sql",
     ];
 
     // 樣式用字串相接寫成，這個檔案自己才不會被掃到。
@@ -99,13 +99,31 @@ public sealed class SourceCommentPolicyTests
             RegexOptions.CultureInvariant)),
     ];
 
-    // 只看註解的樣式：註解的讀者是開發人員，指稱操作 JET 的人寫「使用者」，也不寫公司內部的名稱。
+    // 只看註解的樣式：註解的讀者是開發人員，指稱操作 JET 的人寫「使用者」，也不寫公司內部的名稱、組織背景或受管環境。
     // 畫面文字、後端送回畫面的訊息與測試資料寫在字串裡，照原樣保留，不算。
     private static readonly (string Name, Regex Pattern)[] FirmDetails =
     [
         ("審計人員的稱呼", new Regex("審計" + "員|審計" + "人員|查核" + "人員", RegexOptions.CultureInvariant)),
         ("公司內部的名稱", new Regex(
             "事務" + "所|(?<![A-Za-z])ID" + "EA(?![A-Za-z])|Excel-V" + "BA",
+            RegexOptions.CultureInvariant)),
+        ("公司內部與部署環境資訊", new Regex(
+            "部門" + "內|(?<![A-Za-z])I" + "T(?![A-Za-z])|管理" + "主機|企業的" + "登入|單一" + "小組|小組" + "名稱|審計" + "軌跡"
+            + "|(?<![A-Za-z])(?:KC" + "T|DP" + "P|G" + "D|En" + "tra)(?![A-Za-z])",
+            RegexOptions.CultureInvariant)),
+    ];
+
+    // 只看註解的樣式：註解用自然的台灣日常繁體中文撰寫，避免以符號串接名詞、帶入工作框架用語或非台灣技術用詞。
+    private static readonly (string Name, Regex Pattern)[] CommentStyleIssues =
+    [
+        ("符號串句或兩層括號", new Regex(
+            "\uFF0B|\u2192|\uFF0F|\uFF08[^\uFF08\uFF09]*\uFF08",
+            RegexOptions.CultureInvariant)),
+        ("工作用語", new Regex(
+            "守" + "衛|守" + "門|紅" + "燈|綠" + "燈|閉" + "環|首" + "紅|接線" + "錯誤",
+            RegexOptions.CultureInvariant)),
+        ("非台灣技術用詞", new Regex(
+            "渲" + "染|持久" + "化|刷" + "新|(?<!回)報" + "錯|佔位" + "符|實" + "例",
             RegexOptions.CultureInvariant)),
     ];
 
@@ -119,14 +137,15 @@ public sealed class SourceCommentPolicyTests
     }
 
     /// <summary>
-    /// 一個檔案裡每一行的註解部分，連同行的索引。除了單行就看得出來的註解記號，還認得兩種寫法：
-    /// .editorconfig 以井字號或分號開頭的整行；以及跨行的區塊註解與 XML 註解，
+    /// 一個檔案裡每一行的註解部分，連同行的索引。除了單行就看得出來的註解記號，還認得三種寫法：
+    /// .editorconfig 以井字號或分號開頭的整行、.sql 以雙減號開頭的整行，以及跨行的區塊註解與 XML 註解，
     /// 也就是一行以開頭記號起頭而沒有在同一行結束時，之後各行到結束記號為止都算註解。
     /// 開頭記號要在行首才往下延續，字串裡剛好出現同樣的符號時不會把後面的程式當成註解。
     /// </summary>
     private static IEnumerable<(int Index, string Comment)> CommentLines(string extension, IReadOnlyList<string> lines)
     {
         var hashComments = string.Equals(extension, ".editorconfig", StringComparison.OrdinalIgnoreCase);
+        var sqlComments = string.Equals(extension, ".sql", StringComparison.OrdinalIgnoreCase);
         string? blockEnd = null;
         for (var index = 0; index < lines.Count; index++)
         {
@@ -135,6 +154,17 @@ public sealed class SourceCommentPolicyTests
             {
                 var text = line.TrimStart();
                 if (text.StartsWith('#') || text.StartsWith(';'))
+                {
+                    yield return (index, text);
+                }
+
+                continue;
+            }
+
+            if (sqlComments)
+            {
+                var text = line.TrimStart();
+                if (text.StartsWith("--", StringComparison.Ordinal))
                 {
                     yield return (index, text);
                 }
@@ -476,6 +506,11 @@ public sealed class SourceCommentPolicyTests
         Assert.EndsWith("// 重畫", block[2].Comment, StringComparison.Ordinal);
         Assert.DoesNotContain("render", block[2].Comment, StringComparison.Ordinal);
 
+        // .sql：雙減號開頭的整行是註解，建表語句本身不是。
+        Assert.Equal(
+            new[] { (0, "-- 建表註解") },
+            CommentLines(".sql", ["-- 建表註解", "CREATE TABLE sample (id INTEGER PRIMARY KEY);"]).ToArray());
+
         // 開頭記號不在行首時不往下延續：字串裡的萬用字元樣式不會把下一行的程式當成註解。
         Assert.Equal(
             new[] { 0 },
@@ -561,6 +596,135 @@ public sealed class SourceCommentPolicyTests
             var comment = CommentPart(line);
             Assert.NotNull(comment);
             Assert.Equal("公司內部的名稱", Assert.Single(FirmDetails, record => record.Pattern.IsMatch(comment)).Name);
+        });
+
+        var internalOrg = new[]
+        {
+            "/// JET 在部門" + "內使用，由程式讀取帳號。",
+            "// 訊息不請 I" + "T 確認元件。",
+            "/// 以管理" + "主機的帳號識別操作人員。",
+            "// 不另外接企業的" + "登入認證。",
+            "// 因為系統不只給單一" + "小組用。",
+            "// 畫面不出現小組" + "名稱。",
+            "/// 訊息不是審計" + "軌跡。",
+            "// 部署於 G" + "D 環境。",
+            "// 依照 KC" + "T 的條件清單。",
+            "// 依 DP" + "P 討論結果。",
+            "// 尚未於 En" + "tra 環境實測。",
+        };
+        Assert.All(internalOrg, line =>
+        {
+            var comment = CommentPart(line);
+            Assert.NotNull(comment);
+            Assert.Equal("公司內部與部署環境資訊", Assert.Single(FirmDetails, record => record.Pattern.IsMatch(comment)).Name);
+        });
+
+        var allowed = new[]
+        {
+            "// 部門是文字型攸關資料元素欄位。",
+            "// Synthetic fixture keeps it unchanged.",
+            "/// 台灣中小企業的合成測試資料。",
+        };
+        Assert.All(allowed, line =>
+        {
+            var comment = CommentPart(line);
+            Assert.NotNull(comment);
+            Assert.False(FirmDetails.Any(record => record.Pattern.IsMatch(comment)), line);
+        });
+    }
+
+    [Fact]
+    public void Comments_UseNaturalDeveloperChineseWithoutSymbolChainingOrJargon()
+    {
+        var root = TestRepositoryPaths.SolutionRoot;
+        var findings = new List<string>();
+        var scanned = 0;
+        foreach (var file in Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories)
+                     .Where(path => Extensions.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase))
+                     .Where(path => !Path.GetRelativePath(root, path)
+                         .Split(Path.DirectorySeparatorChar)
+                         .Any(part => part is "bin" or "obj"))
+                     .Order(StringComparer.Ordinal))
+        {
+            scanned++;
+            foreach (var (index, comment) in CommentLines(Path.GetExtension(file), File.ReadAllLines(file)))
+            {
+                foreach (var (name, pattern) in CommentStyleIssues)
+                {
+                    if (pattern.IsMatch(comment))
+                    {
+                        findings.Add($"{Path.GetRelativePath(root, file).Replace('\\', '/')}:{index + 1}: {name}");
+                    }
+                }
+            }
+        }
+
+        Assert.True(scanned > 500, $"只掃到 {scanned} 個檔，方案資料夾的位置可能不對。");
+        Assert.True(findings.Count == 0,
+            $"註解應使用自然繁體中文，不應出現符號串句、工作用語或非台灣技術用詞，共 {findings.Count} 處要改：" + Environment.NewLine
+            + string.Join(Environment.NewLine, findings.Take(40)));
+    }
+
+    [Fact]
+    public void CommentStylePatternsRecogniseEachKindOfIssue()
+    {
+        var symbols = new[]
+        {
+            "// 左欄\uFF0B右欄。",
+            "// 讀取\u2192寫入。",
+            "// 借方\uFF0F貸方。",
+            "// 說明\uFF08外層\uFF08內層\uFF09\uFF09。",
+        };
+        Assert.All(symbols, line =>
+        {
+            var comment = CommentPart(line);
+            Assert.NotNull(comment);
+            Assert.Equal("符號串句或兩層括號", Assert.Single(CommentStyleIssues, record => record.Pattern.IsMatch(comment)).Name);
+        });
+
+        var jargon = new[]
+        {
+            "// 前端邊界守" + "衛。",
+            "// 在提交前守" + "門攔下。",
+            "// 先確認紅" + "燈再修改。",
+            "// 確認綠" + "燈通過。",
+            "// 形成測試閉" + "環。",
+            "// 避免發生接線" + "錯誤。",
+        };
+        Assert.All(jargon, line =>
+        {
+            var comment = CommentPart(line);
+            Assert.NotNull(comment);
+            Assert.Equal("工作用語", Assert.Single(CommentStyleIssues, record => record.Pattern.IsMatch(comment)).Name);
+        });
+
+        var nonTaiwan = new[]
+        {
+            "// 負責畫面渲" + "染。",
+            "// 將結果持久" + "化至資料庫。",
+            "// 更新後自動刷" + "新清單。",
+            "// 格式錯誤時會報" + "錯。",
+            "// 這裡放一個佔位" + "符。",
+            "// 共用同一個實" + "例。",
+        };
+        Assert.All(nonTaiwan, line =>
+        {
+            var comment = CommentPart(line);
+            Assert.NotNull(comment);
+            Assert.Equal("非台灣技術用詞", Assert.Single(CommentStyleIssues, record => record.Pattern.IsMatch(comment)).Name);
+        });
+
+        var natural = new[]
+        {
+            "// 確認失敗時回報錯誤，不繼續寫入。",
+            "// 繪製畫面並將結果寫入資料庫，結束後重新整理清單。",
+            "// 每個案件共用同一個執行個體。",
+        };
+        Assert.All(natural, line =>
+        {
+            var comment = CommentPart(line);
+            Assert.NotNull(comment);
+            Assert.False(CommentStyleIssues.Any(record => record.Pattern.IsMatch(comment)), line);
         });
     }
 }

@@ -78,8 +78,8 @@ public sealed class ProjectLoadHandler : IApplicationActionHandler
             SupportOperationStage.Enter("database_open");
             // 上一次建案在資料庫建好之前中斷時，使用者沒有拿到這個案件，這裡照建案的做法把資料庫建完：
             // 種子重新產生，建案者取目前的 Windows 身分，金額存放倍率與民國年選項用建案的預設值。
-            // 設定檔裡的這些值不採用，以免用記事本做出中斷的建案，就能指定種子或冒用建案者。
-            // 查核期間與期末財報準備日是建案時使用者填的，照設定檔；每週休息日和建案時一樣不設定。
+            // 設定檔裡的這些值不採用，以免有人直接編輯設定檔、做出一個中斷的建案，就能指定種子或冒用建案者。
+            // 查核期間與期末財報準備日是建案時使用者填的，所以照設定檔；每週休息日和建案時一樣不設定。
             var settingsCreatedHere = false;
             var openingDocument = document;
             await repositories.DatabaseInitializer.EnsureExistingAsync(
@@ -102,7 +102,7 @@ public sealed class ProjectLoadHandler : IApplicationActionHandler
 
             // 查核期間、隨機種子這些設定以案件資料庫為準。設定檔在 JET 以外被改過時，之後整個開案都用資料庫的值，
             // 記下上次開啟時間的那一次存檔也一併把設定檔改回；回應列出改回的項目，畫面提醒使用者。
-            // 剛補完建案時，資料庫的設定是這裡產生的，不算設定檔被改過，不提醒。
+            // 剛補完建案時，資料庫的設定是這裡剛產生的，不算設定檔被改過，所以不提醒。
             var recordedSettings = await repositories.ProjectSettings.ReadAsync(document.ProjectId, cancellationToken);
             IReadOnlyList<string> settingsRestored = settingsCreatedHere ? [] : recordedSettings.DifferingItems(document);
             document = recordedSettings.ApplyTo(document);
@@ -134,10 +134,10 @@ public sealed class ProjectLoadHandler : IApplicationActionHandler
                 document.ProjectId, ResultKind.Prescreen, repositories.Results, () => unreadablePrescreen = true, cancellationToken);
             var savedScenarios = await repositories.FilterScenarios.ListAsync(document.ProjectId, cancellationToken);
 
-            // 篩選規則更新後，先用目前規則逐一檢查已儲存情境。全部仍然有效才整批改用新規則：
-            // 定義與名稱不變，只更新版本與母體欄位並換新保存時間，舊命中在同一交易清除，
-            // 下面依新 revision 標記過期的步驟就會把依舊規則產生的報告與底稿標成過期。
-            // 改版寫在戳記上次開啟時間之前；之後載入失敗時改版仍保留，重做的結果相同。
+            // 篩選規則更新後，先用目前規則逐一檢查已儲存情境，全部仍然有效才整批改用新規則。
+            // 條件定義與名稱不變，只更新規則版本與篩選範圍欄位，並換新保存時間；舊的命中在同一個交易裡清除。
+            // 下面依新 revision 標記過期的步驟，就會把依舊規則產生的報告與底稿標成過期。
+            // 改版寫在記下上次開啟時間之前，之後載入失敗時改版仍然保留，再做一次的結果相同。
             SupportOperationStage.Enter("scenario_check");
             var scenarioUpgrade = await EvaluateScenarioUpgradeAsync(
                 document, repositories, savedScenarios, glMapping, accountMappingState, categorySnapshot, cancellationToken);
@@ -380,8 +380,8 @@ public sealed class ProjectLoadHandler : IApplicationActionHandler
     }
 
     /// <summary>
-    /// 用與補算相同的案件事實建立驗證環境，再交給純函式判斷能否改用目前規則。
-    /// 沒有已儲存情境時不讀其他資料。母體固定為查核期間，非查核期間的情境由判斷函式擋下。
+    /// 用和補算相同的案件狀況建立驗證環境，再交給純函式判斷能否改用目前規則。
+    /// 沒有已儲存情境時不讀其他資料。篩選範圍固定為查核期間，篩選範圍不是查核期間的情境由判斷函式擋下。
     /// </summary>
     private static async Task<FilterScenarioUpgradeResult> EvaluateScenarioUpgradeAsync(
         ProjectDocument document,
@@ -416,8 +416,8 @@ public sealed class ProjectLoadHandler : IApplicationActionHandler
     }
 
     /// <summary>
-    /// 日期提醒只是讓使用者回頭看的說明，存下的內容讀不出來時當成沒有，不擋開案；重新確認配對就會再存一份。
-    /// 支援日誌只記步驟代號與例外的型別、位置，不寫存下的內容。
+    /// 日期提醒只是讓使用者回頭看的說明，存下的內容讀不出來時當成沒有提醒，開案照常進行；重新確認配對時會再存一份。
+    /// 支援日誌只記步驟代號與例外的型別、位置，不記存下的內容。
     /// </summary>
     private async Task<IReadOnlyList<GlDateNotice>> ReadGlDateNoticesAsync(
         IMappingStateStore mappingStates,

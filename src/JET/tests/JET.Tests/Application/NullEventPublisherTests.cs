@@ -4,7 +4,7 @@ using Xunit;
 namespace JET.Tests.Application;
 
 /// <summary>
-/// NullEventPublisher 是無 WebView 環境的 no-op event port；事件只承載 UX 進度，狀態不以事件為準。
+/// NullEventPublisher 是沒有 WebView 時使用的事件 port，收到任何事件都不做事。事件只用來回報畫面上的進度，程式的狀態不靠事件判斷。
 /// </summary>
 public sealed class NullEventPublisherTests
 {

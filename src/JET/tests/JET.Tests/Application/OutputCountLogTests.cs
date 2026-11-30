@@ -141,7 +141,7 @@ public sealed class OutputCountLogTests(ITestOutputHelper testOutput)
             JsonSerializer.Serialize(new { validationResultId, revision }),
             correlationId: "criteria-export");
 
-        // 診斷日誌：每張工作表寫完時的那一筆進度帶工作表名稱、那張表的資料列數，明細表另帶標了「Y」的列數。
+        // 診斷日誌裡，每張工作表寫完時的那筆進度帶工作表名稱與那張表的資料列數，明細表另外帶標了「Y」的列數。
         var completed = host.DiagnosticLog!.Snapshot()
             .Where(e => e.CorrelationId == "criteria-export" && e.EventName == "export.progress" && e.Fields.ContainsKey("sheet_rows"))
             .Select(e => (
@@ -159,7 +159,7 @@ public sealed class OutputCountLogTests(ITestOutputHelper testOutput)
             .Select(line => JsonDocument.Parse(line).RootElement.Clone())
             .ToArray();
 
-        // 支援日誌：同樣的列數，不帶工作表名稱，靠完成第幾張表對照。
+        // 支援日誌記同樣的列數，但不帶工作表名稱，改用完成的是第幾張表來對照。
         var supportCompleted = lines
             .Where(line => Text(line, "eventName") == "export.progress" && Text(line, "correlationId") == "criteria-export")
             .Select(line => line.GetProperty("fields"))

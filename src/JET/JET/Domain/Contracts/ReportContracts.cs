@@ -2,7 +2,7 @@ namespace JET.Domain;
 
 /// <summary>
 /// 案件資料夾內由 JET 產生的報告種類，也是匯出進度事件的產物種類。<see cref="AccountMapping"/>
-/// 用在科目配對範本匯出的進度事件；這份範本是給使用者填寫的工作檔，不進報告清單。
+/// 只用在科目配對範本匯出的進度事件。這份範本是給使用者填寫的工作檔，所以不會列進報告清單。
 /// </summary>
 public enum ReportKind
 {
@@ -15,7 +15,7 @@ public enum ReportKind
 }
 
 /// <summary>
-/// 報告產物在持久化索引中的固定字串。索引不直接序列化 enum，避免成員順序改動後把既有值變成數字。
+/// 報告種類寫進索引時用的固定字串。索引不直接序列化 enum，避免成員順序改動後把既有的值變成數字。
 /// </summary>
 public static class ReportKindValues
 {
@@ -60,8 +60,8 @@ public static class ReportKindValues
 }
 
 /// <summary>
-/// 列出報告時，磁碟上的檔案和 JET 紀錄比對的結果。這只是給畫面看的資訊，不擋任何操作：
-/// 使用者在 JET 之外改了或刪了檔案，重新匯出就好。
+/// 列出報告時，磁碟上的檔案和 JET 紀錄比對的結果。這個結果只用來在畫面上提示，不會擋下任何操作。
+/// 使用者在 JET 之外改了或刪了檔案時，重新匯出就好。
 /// </summary>
 public enum ReportFileState
 {
@@ -87,8 +87,8 @@ public static class ReportFileStateValues
 
 /// <summary>
 /// 產物可追溯到的資料庫結果參照。這裡只保存不含帳表內容的識別值，不保存公司、科目、傳票或檔案路徑。
-/// 工作底稿的 FilterDataRevision 綁定本次所選情境重算時的來源版本；缺少時一律當過期，
-/// 不能由缺少版本推定資料仍相同。
+/// 工作底稿的 FilterDataRevision 記下這次所選情境重算時的來源版本。缺少這個版本時一律當成過期，
+/// 不能因為沒有版本就推定資料沒變。
 /// </summary>
 public sealed record ReportSourceRefs(
     string? ValidationResultId = null,
@@ -98,10 +98,10 @@ public sealed record ReportSourceRefs(
     string? FilterDataRevision = null);
 
 /// <summary>
-/// 案件內一份報告的索引紀錄。<see cref="RelativeFileName"/> 永遠只是案件資料夾直下的檔名；
-/// 絕對路徑由儲存服務依目前案件目錄解析，僅供本機畫面使用；需要實體檔案時使用 <see cref="IReportStore.ResolvePathAsync"/>。
-/// <see cref="Bytes"/> 與 <see cref="LastWriteUtc"/> 是 JET 寫完當下記下的值，只用來判斷
-/// <see cref="FileState"/>，不用來核對或拒絕。
+/// 案件內一份報告的索引紀錄。<see cref="RelativeFileName"/> 一律只是案件資料夾底下第一層的檔名。
+/// 絕對路徑由儲存服務依目前的案件目錄解析，只供本機畫面使用；需要實體檔案時改用 <see cref="IReportStore.ResolvePathAsync"/>。
+/// <see cref="Bytes"/> 與 <see cref="LastWriteUtc"/> 是 JET 寫完檔案當下記下的值，只用來判斷
+/// <see cref="FileState"/>，不拿來核對內容，也不會因此拒絕操作。
 /// </summary>
 public sealed record Report(
     string ReportId,
@@ -114,16 +114,16 @@ public sealed record Report(
     bool Stale,
     ReportFileState FileState = ReportFileState.AsPublished)
 {
-    // 只供本機畫面使用；搬移案件後由 store 重算，絕不寫入 manifest。
+    // 只供本機畫面使用。搬移案件後由 store 重新算出，不會寫進 manifest。
     [System.Text.Json.Serialization.JsonIgnore]
     public string? FullPath { get; init; }
 }
 
-/// <summary>把報告內容寫入 store 提供的暫存串流；writer 不得關閉該串流。</summary>
+/// <summary>把報告內容寫進 store 提供的暫存串流，writer 不能關閉這個串流。</summary>
 public delegate Task ReportContentWriter(Stream output, CancellationToken cancellationToken);
 
 /// <summary>
-/// 單份報告的寫入要求。呼叫端不提供檔名或路徑，正式檔名與報告識別碼均由 store 產生。
+/// 單份報告的寫入要求。呼叫端不提供檔名或路徑，正式檔名與報告識別碼都由 store 產生。
 /// </summary>
 public sealed record ReportWriteRequest(
     ReportKind Kind,

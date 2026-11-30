@@ -21,7 +21,7 @@ namespace JET.Infrastructure;
 /// <item>操作結束時的摘要：經過的步驟、SQL 筆數、讀取列數、要求取消到真正停下的時間，以及最花時間的語句。</item>
 /// </list>
 /// SQL 文字、參數值與執行計畫只寫進診斷日誌；支援日誌依它自己的允許清單只收時間、筆數與程式代號。
-/// 監看模組自己出錯時吞掉，不往外丟。
+/// 監看模組自己發生的例外都在內部攔下，不會往外丟給呼叫端。
 /// </summary>
 public sealed class OperationMonitor : IOperationMonitor, ISqlStatementObserver, IDisposable
 {
@@ -533,7 +533,7 @@ public sealed class OperationMonitor : IOperationMonitor, ISqlStatementObserver,
             }
             catch (Exception)
             {
-                // 執行計畫只是附加資訊，做不出來就不記。
+                // 執行計畫只是附加資訊，無法取得時就直接略過。
             }
         });
         _pendingPlans.TryAdd(task, 0);

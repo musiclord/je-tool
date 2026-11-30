@@ -1,7 +1,7 @@
 /*
   第六步：匯出底稿。
-  使用者只選擇要納入的已存篩選情境；工作表組成、資料內容與存放在案件資料夾的位置均由後端決定。
-  wire 不傳工作表名稱、存檔路徑或實體檔案位置。
+  使用者只選擇要納入的已儲存篩選情境，工作表組成、資料內容與在案件資料夾裡的存放位置都由後端決定。
+  前端送給後端的資料不帶工作表名稱、存檔路徑或實體檔案位置。
 */
 (function (global) {
   'use strict';
@@ -15,9 +15,9 @@
   var historyPage = 0;
   var historyNewestId = null;
   var HISTORY_PAGE_SIZE = Ui.REPORT_HISTORY_PAGE_SIZE;
-  // 只在第五步真的有尚未儲存的條件時出現，不另寫常駐說明。
+  // 只在第五步真的有尚未儲存的條件時才顯示，所以不另外寫常駐說明。
   var UNSAVED_DRAFT_NOTICE = '「進階條件篩選」還有尚未儲存的條件，儲存成情境後才會納入底稿。';
-  // 預篩選報告預設納入輸出家族；使用者可取消，取消後只影響這一份。
+  // 預篩選報告預設會一起產出。使用者可以取消勾選，取消只影響預篩選報告這一份。
   var includePrescreenReport = true;
 
   Ui.registerWorkflowReset(function () {
@@ -33,8 +33,8 @@
     return run && run.resultRef ? run.resultRef.resultId : null;
   }
 
-  /* 預篩選報告的匯出面決策。文案一律取自後端 renderer（Ui.prescreenPositioningCopy）；
-     這裡只決定「勾了沒」「有沒有現行 prescreen run」「完整性適不適格」三個既有狀態的組合。 */
+  /* 決定預篩選報告的匯出選項怎麼呈現。顯示文字一律由 Ui.prescreenPositioningCopy 提供，有預篩選結果時用後端回傳的版本。
+     這裡只組合三個既有的狀態：使用者有沒有勾選、目前有沒有有效的預篩選結果，以及完整性測試是否判定可以繼續。 */
   function prescreenExportPlan(state) {
     var eligibility = Ui.completenessEligibility(state.results.validate);
     var currentResultId = state.staleState && state.staleState.prescreen ? null : resultId(state.results.prescreen);
@@ -43,7 +43,7 @@
       isEligible: eligibility.isEligible,
       gateReason: eligibility.reason,
       currentResultId: currentResultId,
-      // 不適格時無法補跑，勾選也不生效：只產出工作底稿。
+      // 完整性測試不符合條件、又沒有目前的預篩選結果時，無法補跑預篩選，勾選也不會生效，只產出工作底稿。
       included: includePrescreenReport && (!!currentResultId || eligibility.isEligible),
       needsRun: includePrescreenReport && !currentResultId && eligibility.isEligible
     };
@@ -81,7 +81,7 @@
     return plan.included ? '產生工作底稿與預篩選報告' : '產生工作底稿';
   }
 
-  // 動機和第五步的已儲存情境用同一個列法（Ui.scenarioRationaleText）；沒有要列的動機時，改列條件本身。
+  // 動機的列法和第五步的已儲存情境相同（Ui.scenarioRationaleText）。沒有要列的動機時，改列條件本身。
   function scenarioOptionMetaHtml(scenario) {
     var rationale = Ui.scenarioRationaleText(scenario);
     if (rationale) { return Ui.esc(rationale); }
@@ -95,8 +95,8 @@
     return resultRef.revision || null;
   }
 
-  // 匯出按鈕可用的條件：有目前可用的資料驗證結果，而且已儲存的情境都能套用目前規則。沒有情境、或一個都沒勾選，
-  // 照樣能產生底稿。
+  // 匯出按鈕可以按的條件：有目前可用的資料驗證結果，完整性測試判定可以繼續，而且已儲存的情境都能套用目前的規則。
+  // 沒有情境，或一個情境都沒勾選時，照樣能產生底稿。
   function canExportWorkingPaper(state) {
     var hasScenarios = (state.filter.savedScenarios || []).length > 0;
     return !!resultId(state.results.validate) && (!hasScenarios || !!filterRevision(state)) &&
@@ -162,7 +162,7 @@
     );
   }
 
-  // 工作表與資料列數描述的是某一版已存情境的匯出；上游修改清掉情境、或情境換了版本後就不再顯示。
+  // 工作表與資料列數只對應某一版已儲存情境的匯出。前面步驟的修改清掉情境，或情境換了版本之後，就不再顯示。
   function sheetStatsHtml(state) {
     if (!lastSheetStats || lastSheetStats.sheets.length === 0 || lastSheetStats.revision !== filterRevision(state)) { return ''; }
     var rows = lastSheetStats.sheets.map(function (sheet) {
@@ -179,9 +179,9 @@
     );
   }
 
-  /* 完成摘要：目前版本的工作底稿已產生時（Ui.currentWorkingPaperReport），在這一步顯示完成狀態，
-     和左側進度、流程總覽用同一個判斷。流程只有六步，最後一步是匯出底稿；STEPS、閘門、進度持久化與 action
-     都沒有「完成」這一步。條件篩選報告是獨立輸出，不是前置。 */
+  /* 完成摘要：目前版本的工作底稿已經產生時（Ui.currentWorkingPaperReport），在這一步顯示完成狀態，
+     判斷方式和左側進度、流程總覽相同。流程只有六步，最後一步就是匯出底稿，STEPS、進入條件、進度儲存與 action
+     都沒有「完成」這一步。條件篩選報告是另外產出的報告，沒有它也會顯示完成。 */
   function completionSummaryHtml(criteriaReport, currentWorkingPaper) {
     if (!currentWorkingPaper) { return ''; }
     var tags = (criteriaReport ? ['條件篩選報告', '工作底稿'] : ['工作底稿']).map(function (kind) {
@@ -247,11 +247,11 @@
           '<div class="report-output__head">' +
             '<h3 class="report-output__title">工作底稿版本紀錄</h3>' +
           '</div>' +
-          // 翻頁是整頁換掉：新的一頁只淡入，不讓五十份文件卡一起收起又長出來；同一頁裡新產生的底稿才長出來。
+          // 翻頁會整頁換掉，所以新的一頁只淡入，避免五十張文件卡一起收起又長出來。只有同一頁裡新產生的底稿才用長出來的動畫。
           '<div data-motion="fade" data-motion-key="workingPapers-page-' + historyPage + '">' +
           Ui.reportListHtml(visibleWorkingPapers, '尚未產生工作底稿。', { history: true, reveal: true, motion: 'workingPapers' }) +
           '</div>' +
-          // 換頁沿用明細表的共用分頁外觀；一頁仍是 50 份文件，只有一頁時不顯示。
+          // 換頁沿用明細表共用的分頁外觀，一頁仍是 50 份文件，只有一頁時不顯示分頁。
           Ui.pageControlsHtml(historyPage + 1, workingPapers.length, { pageSize: HISTORY_PAGE_SIZE,
             previousAttribute: 'data-history-page="-1"', nextAttribute: 'data-history-page="1"' }) +
           sheetStatsHtml(state) +
@@ -291,7 +291,7 @@
     if (clearButton) {
       clearButton.addEventListener('click', function () {
         // 清除時被取消勾選的情境先輕微晃一下，讓使用者知道哪些被拿掉了。
-        // 只晃原本有勾的；東西不會離開畫面，所以直接用 shake，不經過 removing。
+        // 只晃原本有勾選的。選項不會離開畫面，所以直接用 shake，不經過 removing。
         if (global.JetMotion && typeof global.JetMotion.shake === 'function') {
           var cleared = [];
           inputs.forEach(function (input) {
@@ -313,14 +313,14 @@
     if (!toggle) { return; }
     toggle.addEventListener('change', function () {
       includePrescreenReport = toggle.checked;
-      // 明示補跑提示與按鈕字樣都跟著勾選狀態走，故整面重繪，不在此另算一份文案。
+      // 補跑預篩選的提示與按鈕文字都隨勾選狀態改變，所以直接重畫整個面板，不必在這裡另外算一份文字。
       Store.touch();
     });
   }
 
-  /* 匯出面依序呼叫三個 action：
-     沒有現行 prescreen run 時先 prescreen.run，再 export.prescreenReport，最後 export.workingPaperStream。
-     任一步失敗或取消就停止後續；已完成的 action 保留其產物，各 action 各自維持原子性。 */
+  /* 匯出時依序呼叫三個 action：
+     沒有目前有效的預篩選結果時先呼叫 prescreen.run，再呼叫 export.prescreenReport，最後呼叫 export.workingPaperStream。
+     任何一步失敗或取消，後面的步驟就不再執行。已完成的 action 保留它的產出，每個 action 各自維持原子性。 */
   function exportPrescreenReportForRun(sourceResultId, project, payload) {
     return global.JetApi.exportPrescreenReport({ resultId: sourceResultId }).then(function (data) {
       requireExportActive(project, payload, true);
@@ -333,13 +333,13 @@
   function runPrescreenForExport(project, payload) {
     return global.JetApi.prescreenRun({}).then(function (data) {
       requireExportActive(project, payload, true);
-      // 不另記「預篩選已完成，接著產生預篩選報告」。
+      // 這裡不另外記一則「預篩選已完成，接著產生預篩選報告」。
       Store.setResult('prescreen', data);
       return resultId(data);
     });
   }
 
-  // 完成句由 Ui.run 接上耗時後記一則；成功時只留一則。
+  // 完成訊息由 Ui.run 接上耗時後記一則，所以成功時只留下一則訊息。
   function exportWorkingPaper(payload, project) {
     return global.JetApi.exportWorkingPaperStream(payload).then(function (data) {
       requireExportActive(project, payload, true);
@@ -421,7 +421,7 @@
               return exportWorkingPaper(payload, project);
             });
         };
-        // 忙碌畫面與失敗訊息的作業名稱和按下的按鈕同字（exportButtonLabel）。
+        // 忙碌畫面與失敗訊息裡的作業名稱，和按下的按鈕文字相同（exportButtonLabel）。
         if (plan.needsRun) {
           Ui.run('先執行預篩選並產生底稿', task, { completionMessage: workingPaperCompletionMessage });
         } else {

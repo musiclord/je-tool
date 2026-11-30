@@ -15,8 +15,8 @@ public sealed class JetProjectFolderTests
         var exception = Assert.Throws<JetActionException>(() => folder.GetProjectDirectory(@"..\..\evil"));
 
         Assert.Equal(JetErrorCodes.ProjectNotFound, exception.Code);
-        // 案件識別碼由案件清單帶來，
-        // 格式錯誤只有程式送錯資料才會出現：顯示非預期錯誤那一句，送出的值不出現在訊息。
+        // 案件識別碼由案件清單帶來，格式錯誤只有在程式送錯資料時才會出現。
+        // 這時顯示非預期錯誤的那一句，訊息裡不出現送出的值。
         Assert.Equal(JetPayloadRejection.UnexpectedErrorMessage, exception.Message);
         Assert.Equal("project_id_invalid", JetPayloadRejection.CheckOf(exception));
         Assert.DoesNotContain(@"..\..\evil", exception.Message, StringComparison.Ordinal);

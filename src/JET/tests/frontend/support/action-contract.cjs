@@ -2,15 +2,15 @@
 // 前端測試的假後端用正式後端的資料形狀核對自己。
 //
 // tests/JET.Tests/Fixtures/action-shapes.json 由 C# 的 ActionShapeContractTests 產生：正式的 dispatcher 照使用者的操作順序走一遍
-// 合成案件，記下每個 action 收到的資料與回應的欄位和型別。這裡用它核對兩件事：
+// 合成案件，記下每個 action 收到與回應的資料有哪些欄位、各是什麼型別。這裡用它核對兩件事：
 //   checkResponse(action, data)：假回應的每個欄位都要在正式回應裡出現過，型別也要出現過。欄位可以少，不可以多。
-//   checkRequest(action, payload)：前端送出的每個欄位都要是正式後端收過的，型別相同；後端每次都收到的欄位不能少。
+//   checkRequest(action, payload)：前端送出的每個欄位都要是正式後端收過的，型別也要相同。後端每次都收到的欄位不能少。
 // 對不上就丟出錯誤，所以前端測試不能假造後端不會回的欄位，也不能送後端沒收過的欄位。
-// 刻意假造的失敗或極端狀態用 unchecked('原因', data) 包起來，就不核對；原因寫在呼叫的地方。
-// 核對的是形狀，不是值；計算結果仍由各自算獨立答案的測試判定。
+// 刻意假造的失敗或極端狀態用 unchecked('原因', data) 包起來就不核對，原因寫在呼叫的地方。
+// 這裡只核對資料的形狀，計算結果對不對，仍由各自獨立算出預期值的測試判定。
 //
 // 對不上的錯誤可能在前端的請求流程裡丟出，被畫面當成後端失敗處理掉，測試本身看不到。
-// 所以每次對不上也記在這個程序裡，由 node --test 在每個測試結束時判定那個測試失敗。
+// 所以每次對不上也會記在這個程序裡，每個測試結束時，由 node --test 判定那個測試失敗。
 const fs = require('node:fs');
 const path = require('node:path');
 
@@ -23,25 +23,25 @@ function reportMismatches(context) {
   if (!mismatches.length) return;
   const found = mismatches.splice(0);
   const message = '這個測試的假後端和正式後端對不上，共 ' + found.length + ' 處：\n' + found.join('\n');
-  // 測試先因為別的原因失敗時，node --test 不會顯示 afterEach 的錯誤；同時寫到 stderr 並標明測試名稱，原因一定看得到。
+  // 測試先因為別的原因失敗時，node --test 不會顯示 afterEach 的錯誤，所以也寫到 stderr 並標明測試名稱，讓原因一定看得到。
   process.stderr.write('「' + (context && context.name ? context.name : '測試檔收尾') + '」' + message + '\n');
   throw new Error(message);
 }
-// 只在主程式是測試檔時註冊：node --test 為每個測試檔另開程序並以測試檔為主程式，直接用 node 執行測試檔也一樣。
-// 測試自己再開的子程序（node -e）會繼承 NODE_TEST_CONTEXT，主程式卻不是測試檔；在那裡註冊會讓測試框架把資料寫進子程序的輸出。
+// 只在主程式是測試檔時註冊。node --test 為每個測試檔另開程序，主程式就是測試檔，直接用 node 執行測試檔也一樣。
+// 測試自己再開的子程序（node -e）會繼承 NODE_TEST_CONTEXT，主程式卻不是測試檔，在那裡註冊會讓測試框架把資料寫進子程序的輸出。
 if (require.main && /\.test\.cjs$/.test(require.main.filename)) {
   const { afterEach, after } = require('node:test');
   afterEach(reportMismatches);
   after(reportMismatches);
 }
 
-// jet-api.js 的 toMethodName：'query.filterVoucherPage' → 'queryFilterVoucherPage'。
+// 和 jet-api.js 的 toMethodName 相同，把 'query.filterVoucherPage' 轉成 'queryFilterVoucherPage'。
 function toMethodName(action) {
   const parts = action.split('.');
   return parts[0] + parts.slice(1).map(part => part.charAt(0).toUpperCase() + part.slice(1)).join('');
 }
 const actionsByMethod = new Map(Object.keys(contract.actions).map(action => [toMethodName(action), action]));
-// jet-api.js 裡不是 action 的成員，假後端照常提供，不核對。
+// 下面這些是 jet-api.js 裡不是 action 的成員，假後端照常提供，但不核對。
 const NOT_ACTIONS = new Set(['on', 'off', 'isReady', 'invoke', 'onRequestStarted', 'onRequestFinished', 'then']);
 
 function kindOf(value) {
@@ -93,7 +93,7 @@ function resolveAction(name) {
   return actionsByMethod.get(name) || null;
 }
 
-// 送到後端的資料先經過 JSON（WebView2 的 postMessage）；undefined 欄位不會送出。
+// 送到後端的資料會先轉成 JSON（WebView2 的 postMessage），所以 undefined 的欄位不會送出。
 function wireCopy(value) {
   return value === undefined ? {} : JSON.parse(JSON.stringify(value));
 }

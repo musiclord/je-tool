@@ -71,8 +71,8 @@ function remapAppFixture() {
   vm.runInContext('var Ui = window.JetUi;\n' + slice('    var exitBtn = ', '    var openProjectFolderBtn = '), f.context);
   const started = []; f.window.JetApi.onRequestStarted = fn => started.push(fn);
   vm.runInContext('var global = window, Store = window.JetStore, busyActiveAction = null;\n' +
-    slice('  var CANCELLABLE_ACTIONS = {', '  // 增量渲染狀態') +
-    slice("    if (global.JetApi && typeof global.JetApi.onRequestStarted === 'function') {", '    // 長作業進度只更新') +
+    slice('  var CANCELLABLE_ACTIONS = {', '  var lastNavKey = null;') +
+    slice("    if (global.JetApi && typeof global.JetApi.onRequestStarted === 'function') {", "    if (global.JetApi && typeof global.JetApi.on === 'function') {") +
     slice("    var cancelOperationBtn = document.querySelector('[data-action=\"cancel-operation\"]');", "    document.querySelectorAll('[data-action=\"messages-toggle\"]')"), f.context);
   return { ...f, app: f.window.exposedApp, started(action, requestId) { started.forEach(fn => fn({ action, requestId })); } };
 }

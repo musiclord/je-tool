@@ -50,7 +50,7 @@ public sealed class GlRowProjectorTests
                 mapping[GlMappingKeys.Amount] = "amount";
                 mapping[GlMappingKeys.DrCr] = "dc";
                 mapping[GlMappingKeys.DrCrDebitCode] = drCrDebitCode!;
-                // 本合成表明定 D/C 與 1/0。
+                // 這份合成資料的借貸別用 D/C，借貸標誌用 1/0。
                 mapping[GlMappingKeys.DrCrCreditCode] = mode == GlAmountMode.AmountWithFlag ? "0" : "C";
                 break;
             case GlAmountMode.DualAmount:
@@ -600,7 +600,7 @@ public sealed class GlRowProjectorTests
     }
 
     [Theory]
-    // 超過四位小數會四捨五入，不會失敗，案件也沒有小數位數設定；所以這句寫金額無效或超出可儲存的範圍。
+    // 超過四位小數時會四捨五入而不會失敗，案件也沒有小數位數設定，所以這句只寫金額無效或超出可儲存的範圍。
     [InlineData("amount", "12.abc", "不是有效的金額，或超出可儲存的範圍。請確認來源資料，或將此攸關資料元素欄位改為文字")]
     public void TypedRde_InvalidValue_ReturnsChineseReasonWithNextStep(string valueType, string raw, string expectedReason)
     {

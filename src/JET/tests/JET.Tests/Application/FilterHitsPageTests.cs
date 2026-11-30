@@ -6,18 +6,18 @@ using Xunit;
 namespace JET.Tests.Application;
 
 /// <summary>
-/// query.filterHitsPage 走訪測試。
-/// 每測試自建 host(filter.commit 改狀態,不可共用唯讀 fixture)。
+/// query.filterHitsPage 分頁讀取測試。
+/// 每個測試自建 host（filter.commit 會改變狀態，不可共用唯讀 fixture）。
 ///
-/// 設計技術:狀態轉換(commit → 走訪)+ metamorphic recount oracle。
-///   - oracle:走訪到底的行層筆數 == filter_hit WHERE scenario_id=1 == demo 對
-///     gl 的獨立 ANSI recount(nonAuthorizedPreparer:示範資料的「未授權者」分錄)。
-///     非以 C# 重實作規則,故為有效 oracle。
-///   - 保證非空母體:採 nonAuthorizedPreparer(demo 母體確有命中),避免空跑 0==0 假性通過。
+/// 測試方式結合狀態轉換（先提交情境再逐頁讀取）與獨立重算核對：
+///   - 完整逐頁讀完的分錄筆數，應等於 filter_hit 中 scenario_id 為 1 的列數，
+///     也等於對示範資料 gl 的獨立 SQL 重算結果（nonAuthorizedPreparer 對應「未授權者」分錄）。
+///     重算不是用 C# 重寫規則，所以可以當作獨立的預期答案。
+///   - 選用示範資料確實有命中的 nonAuthorizedPreparer 情境，避免命中數是 0 時測試也照樣通過。
 /// </summary>
 public sealed class FilterHitsPageTests
 {
-    // recount 數示範資料中建立人員為「未授權者」的分錄。
+    // 獨立重算：數示範資料中建立人員為「未授權者」的分錄。
     private const string NonAuthorizedRecount =
         "SELECT COUNT(*) FROM gl g " +
         "WHERE g.created_by = '未授權者';";
@@ -39,7 +39,7 @@ public sealed class FilterHitsPageTests
         var ctx = await DemoProjectPipeline.SetupAsync(host);
         await host.DispatchAsync("filter.commit", ScenarioPayload("非授權編製人員"));
 
-        // 小 pageSize 逼非首頁分支(命中數 > 7 → 跨多頁),走訪到底串接 doc|lineItem 驗無重複。
+        // 使用較小的 pageSize（命中數大於 7 會跨多頁）強制走到續頁邏輯，完整讀完後以傳票號碼與項次確認沒有重複。
         var keys = new List<string>();
         string? cursor = null;
         do
@@ -59,23 +59,23 @@ public sealed class FilterHitsPageTests
             "SELECT COUNT(*) FROM filter_hit WHERE scenario_id = 1;");
         var recount = await DemoProjectPipeline.QueryScalarAsync(host, ctx.ProjectId, NonAuthorizedRecount);
 
-        Assert.True(hits > 0); // 母體確有命中,避免空跑
+        Assert.True(hits > 0); // 確認示範資料真的有命中，避免 0 筆時測試也照樣通過
         Assert.Equal(recount, hits);
-        Assert.Equal(hits, keys.Count);                       // 走訪無漏無多
-        Assert.Equal(keys.Count, keys.Distinct().Count());    // 每列唯一(entry_id 游標序穩)
+        Assert.Equal(hits, keys.Count);                       // 逐頁讀取不漏也不多
+        Assert.Equal(keys.Count, keys.Distinct().Count());    // 每列唯一（由 entry_id 游標維持穩定順序）
     }
 
     [Fact]
     public async Task LazyMaterialize_WhenResultEmptyButScenarioExists_BackfillsThenReturns()
     {
-        // 惰性補算:情境定義存在於 filter_scenario,但 filter_hit 被清空(模擬重投影後尚未重跑),
-        // filterHitsPage 取頁前應重用 materializer 補算後回取——筆數仍等於 recount。
+        // 延遲補算：情境定義留在 filter_scenario，但 filter_hit 已清空（模擬重投影後尚未重跑），
+        // 呼叫 filterHitsPage 取頁前應重用 materializer 補算後再回傳，且筆數仍等於獨立重算結果。
         using var host = new HandlerTestHost();
         var ctx = await DemoProjectPipeline.SetupAsync(host);
         await host.DispatchAsync("filter.commit", ScenarioPayload("非授權編製人員"));
 
-        // 透過正式流程使結果失效；情境定義保留，不把手動刪表當作產品失效流程。
-        // 上游修改會清除下游，所以行事曆修改會連情境一起清掉；這裡用開案規則升版的情境整批取代。
+        // 結果要用產品本身的流程讓它失效，同時保留情境定義，所以這裡不直接手動刪表。
+        // 上游修改會清除下游，改行事曆會連情境一起清掉，所以這裡改用開案時規則升版的方式整批取代情境。
         await SavedScenarioReplay.ReplaceLikeRuleUpgradeAsync(host, ctx.ProjectId);
         Assert.Equal(0, await DemoProjectPipeline.QueryScalarAsync(host, ctx.ProjectId,
             "SELECT COUNT(*) FROM filter_hit;"));

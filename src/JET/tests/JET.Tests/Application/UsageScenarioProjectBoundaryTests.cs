@@ -25,8 +25,8 @@ public sealed class UsageScenarioProjectBoundaryTests
         var error = await Assert.ThrowsAsync<JetActionException>(() =>
             host.DispatchAsync("project.create", payload.ToJsonString()));
         Assert.Equal(JetErrorCodes.InvalidPayload, error.Code);
-        // 前端不露出系統用詞：建案畫面會先擋下空白日期，走到這裡是程式送錯資料，訊息用非預期錯誤那一句。
-        // 整句比對，並核對支援日誌記下的檢查代號。
+        // 畫面上的訊息不露出系統內部用詞。建案畫面會先擋下空白日期，走到這裡代表是程式送錯資料，所以訊息用非預期錯誤那一句。
+        // 這裡比對完整訊息，並核對支援日誌記下的檢查代號。
         Assert.Equal(JetPayloadRejection.UnexpectedErrorMessage, error.Message);
         Assert.Equal("payload_required_text_missing", JetPayloadRejection.CheckOf(error));
         Assert.False(Directory.Exists(Path.Combine(host.ProjectsRoot, "Synthetic missing period")));

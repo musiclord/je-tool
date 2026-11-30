@@ -15,7 +15,7 @@ public static class AccountMappingCategories
     public static readonly IReadOnlyList<string> All =
         [Revenue, Receivables, Cash, ReceiptInAdvance, Others];
 
-    /// <summary>未預期借貸組合的「對方分類」（借方側）：Revenue 貸方的對應科目類。</summary>
+    /// <summary>未預期借貸組合的「對方分類」，指貸方是 Revenue 時，借方那一側對應的科目分類。</summary>
     public static readonly IReadOnlyList<string> CounterpartCategories =
         [Receivables, Cash, ReceiptInAdvance];
 
@@ -73,8 +73,8 @@ public sealed record AccountMappingRow(
 }
 
 /// <summary>
-/// 科目配對的目前狀態（presence 查詢）：resume 顯示 + 未預期借貸組合的前置條件
-/// （HasRevenue 且 HasCounterpart 才可執行）。
+/// 科目配對的目前狀態。重開案件時用它顯示配對情形，也用它判斷未預期借貸組合的前置條件：
+/// HasRevenue 與 HasCounterpart 都成立時才能執行。
 /// </summary>
 public sealed record AccountMappingState(
     string BatchId,
@@ -86,12 +86,12 @@ public sealed record AccountMappingState(
     bool HasCounterpart,
     int BlankCategoryCount = 0);
 
-/// <summary>配對檔分類欄留白的科目（投影時已落到 Others）；供第四步列出讓使用者決定要不要補填。</summary>
+/// <summary>配對檔分類欄留白的科目，投影時已歸到 Others。第四步會列出這些科目，讓使用者決定要不要補填。</summary>
 public sealed record AccountMappingBlankAccount(string AccountNumber, string? AccountName);
 
 /// <summary>
-/// 匯入結果（import.accountMapping.fromFile response 形狀的來源）。
-/// <paramref name="Categories"/> 是匯入後案件的科目分類；匯入檔帶來新的分類名稱時，已經包含這次新增的自訂分類。
+/// 匯入結果，import.accountMapping.fromFile 的回應依這個型別組成。
+/// <paramref name="Categories"/> 是匯入後案件的科目分類。匯入檔帶來新的分類名稱時，這裡已經包含這次新增的自訂分類。
 /// </summary>
 public sealed record AccountMappingImportResult(
     string BatchId,
@@ -104,10 +104,10 @@ public sealed record AccountMappingImportResult(
 public interface IAccountMappingStore
 {
     /// <summary>
-    /// replace-only 匯入：staging 寫入、投影 target、批次紀錄與新增的自訂分類在**同一 transaction**；
-    /// 分類空白列保留在 staging 並投影為 builtin.others；分類欄裡案件還沒有的名稱新增為自訂分類。
-    /// 任一列無法讀取時整批 rollback（projection_failed，訊息列前 10 筆），分類也不新增。
-    /// 同一科目代號重複出現時後列覆蓋前列（last-wins 去重）。
+    /// 匯入會整份取代原有的科目配對。寫入 staging、投影到 target、寫批次紀錄與新增自訂分類都在同一個交易裡完成。
+    /// 分類空白的列保留在 staging，投影成 builtin.others；分類欄裡出現案件還沒有的名稱時，新增為自訂分類。
+    /// 任一列無法讀取時整批 rollback，回報 projection_failed 並在訊息裡列出前 10 筆，分類也不會新增。
+    /// 同一個科目代號重複出現時，後面的列覆蓋前面的列。
     /// </summary>
     Task<AccountMappingImportResult> ImportAsync(
         string projectId,

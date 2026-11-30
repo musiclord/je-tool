@@ -2,19 +2,19 @@ namespace JET.Domain;
 
 /// <summary>
 /// 案件的 metadata，存成案件位置底下的 {projectId}/project.json。
-/// ProjectCode 和 ClientName 為選填顯示資訊；沒有提供時保存空字串，ProjectId 仍是必要的案件名稱與識別。
-/// 日期一律以 "yyyy-MM-dd" 字串保存，避免序列化時區歧義。
+/// ProjectCode 和 ClientName 是選填的顯示資訊，沒有提供時存成空字串。ProjectId 仍是必填，它同時是案件名稱與識別碼。
+/// 日期一律存成 "yyyy-MM-dd" 字串，避免序列化時因時區產生歧義。
 /// SchemaVersion 是案件設定檔的格式版本。比 <see cref="CurrentSchemaVersion"/> 舊的案件讀取時明確拒絕，
-/// 請使用者刪除後重建；比它新的案件由較新版本的 JET 寫過，請使用者改用較新版本開啟。
-/// DatabaseProvider 標示會計資料所在的資料庫，只接受 "sqlite"；設定檔一定寫明，缺欄位是設定檔損壞。
-/// 標示為 "duckdb" 或 "sqlServer" 的案件，案件清單不列出、JET 也不動它們的資料夾。
-/// SampleSeed 為 INF 抽樣的 per-project 種子（建案時隨機生成一次、終身固定）；
-/// SampleSeedVersion 是 INF 抽樣演算法版本。兩者由建案寫入，缺任一欄位或版本不對都是設定檔損壞，
-/// 讀取 project.json 時明確拒絕，不改用固定種子或其他排序方式。
-/// CalendarImported 是日期檔成功 replace 的持久 marker；新案件一律明寫 false，讓合法零筆匯入與
-/// 從未匯入可區分。缺欄位時一律視為尚未匯入。
-/// 第 2 版設定檔可能帶有進位方式 roundingMode 欄位。金額的進位方式固定寫在 MoneyScaling，不是案件設定，
-/// 所以讀取時忽略這一欄，存檔時不寫出。
+/// 請使用者刪除後重建。比它新的案件是較新版本的 JET 寫過的，請使用者改用較新版本開啟。
+/// DatabaseProvider 標示會計資料存在哪種資料庫，只接受 "sqlite"。設定檔一定會寫明這一欄，缺少時視為設定檔損壞。
+/// 標示為 "duckdb" 或 "sqlServer" 的案件，案件清單不列出，JET 也不動它們的資料夾。
+/// SampleSeed 是每個案件自己的 INF 抽樣種子，建案時隨機產生一次，之後不再改變。
+/// SampleSeedVersion 是 INF 抽樣演算法的版本。兩者都在建案時寫入，缺任一欄位或版本不對都視為設定檔損壞，
+/// 讀取 project.json 時明確拒絕，不會改用固定種子或其他排序方式。
+/// CalendarImported 是存在設定檔裡的標記，表示日期檔曾經成功匯入並取代原有內容。新案件一律明確寫 false，
+/// 才分得出合法的零筆匯入和從未匯入。缺欄位時一律視為尚未匯入。
+/// 第 2 版設定檔可能帶有進位方式 roundingMode 欄位。金額的進位方式固定由 MoneyScaling 決定，各案件不能另外設定，
+/// 所以讀取時忽略這一欄，存檔時也不寫出。
 /// </summary>
 public sealed record ProjectDocument(
     string ProjectId,
@@ -38,13 +38,13 @@ public sealed record ProjectDocument(
 {
     public const int DefaultMoneyScale = 10_000;
     /// <summary>
-    /// 案件設定檔的格式版本。比它舊的設定檔拒絕讀取；
-    /// 之後改了設定檔的格式，仍要讀得出第 2 版的設定檔。
+    /// 案件設定檔的格式版本。比它舊的設定檔會拒絕讀取。
+    /// 之後如果改了設定檔的格式，仍要能讀第 2 版的設定檔。
     /// </summary>
     public const int CurrentSchemaVersion = 2;
     public const string DefaultDatabaseProvider = "sqlite";
 
-    /// <summary>INF 抽樣 seed 的排他上界（模數 2147483647）。種子取 [1, 2147483646]。</summary>
+    /// <summary>INF 抽樣種子的上界 2147483647，也就是模數。種子不含這個值，範圍是 1 到 2147483646。</summary>
     public const long SampleSeedExclusiveUpperBound = 2147483647;
 
     /// <summary>日期解析選項。RocDateEnabled 缺欄位時預設 true，民國年日期照樣能解析。</summary>
@@ -52,8 +52,8 @@ public sealed record ProjectDocument(
     public DateParseOptions DateParseOptions => new(RocDateEnabled);
 
     /// <summary>
-    /// 設定檔版本比目前版本舊：拒絕開啟，訊息寫明刪除後重建。
-    /// 比目前版本新，是較新版本的 JET 寫過的案件：拒絕開啟，訊息請使用者改用較新版本。
+    /// 設定檔版本比目前版本舊時拒絕開啟，訊息請使用者刪除後重建。
+    /// 比目前版本新，表示是較新版本的 JET 寫過的案件，同樣拒絕開啟，訊息請使用者改用較新版本。
     /// </summary>
     internal void RequireCurrentSchemaVersion(string projectName)
     {
@@ -70,7 +70,7 @@ public sealed record ProjectDocument(
 
     /// <summary>
     /// 建立新案件的設定內容，只做 Domain 這一層的事。時間、亂數種子、資料庫種類、名稱與路徑由呼叫端傳入，
-    /// 資料庫結構、鎖與 session 也由外層處理；這裡只套用期間、金額、日期與抽樣的預設值，不檢查期間的先後順序。
+    /// 資料庫結構、鎖與 session 也由外層處理。這裡只套用期間、金額、日期與抽樣相關的預設值，期間的先後順序不在這裡檢查。
     /// </summary>
     internal static ProjectDocument CreateNew(
         string projectId,
@@ -112,14 +112,14 @@ public sealed record ProjectStoreEntry(
     string? ReadErrorMessage = null);
 
 /// <summary>
-/// 管每個案件的設定檔 project.json，內容是 <see cref="ProjectDocument"/>：建立、列出、讀取、儲存與刪除。
-/// GL、TB 等會計資料存在案件資料庫，不經這個介面讀寫；只有刪除案件時連同案件資料夾一起刪掉。
+/// 管理每個案件的設定檔 project.json，內容是 <see cref="ProjectDocument"/>：建立、列出、讀取、儲存與刪除。
+/// GL、TB 等會計資料存在案件資料庫，不經過這個介面讀寫，只有刪除案件時會連同案件資料夾一起刪掉。
 /// </summary>
 public interface IProjectStore
 {
     /// <summary>
-    /// 原子發布新案件；若相同 projectId 已存在，拋出 <see cref="ProjectStoreCollisionException"/>。
-    /// 呼叫端再依建立請求是否由使用者命名，決定可否歸屬到 payload 欄位。
+    /// 以原子操作發布新案件。相同 projectId 已存在時，丟出 <see cref="ProjectStoreCollisionException"/>。
+    /// 呼叫端再依建立請求的名稱是不是使用者取的，決定錯誤能不能指到 payload 欄位。
     /// </summary>
     Task CreateAsync(ProjectDocument document, CancellationToken cancellationToken);
 
@@ -131,34 +131,34 @@ public interface IProjectStore
 
     Task SaveAsync(ProjectDocument document, CancellationToken cancellationToken);
 
-    /// <summary>永久刪除案件資料夾（project.json + jet.db）。硬刪不可復原；資料庫由 deleter 另行清除（見 project.delete）。</summary>
+    /// <summary>永久刪除案件資料夾，包含 project.json 與 jet.db，刪除後無法復原。資料庫由 deleter 另外清除，見 project.delete。</summary>
     Task DeleteAsync(string projectId, CancellationToken cancellationToken);
 
     /// <summary>
-    /// 設定檔讀不通時，只為了刪除案件判斷它是不是 SQLite 案件：原始設定檔有記錄就照記錄，沒有記錄時看資料夾裡有沒有資料庫檔。
-    /// 記錄的是其他資料庫或判斷不出來時回 null。
+    /// 設定檔讀不出來時，只為了刪除案件而判斷它是不是 SQLite 案件。原始設定檔有記錄就照記錄，沒有記錄時看資料夾裡有沒有資料庫檔。
+    /// 記錄的是其他資料庫，或判斷不出來時，回傳 null。
     /// </summary>
     Task<string?> FindLocalDatabaseProviderAsync(string projectId, CancellationToken cancellationToken)
         => Task.FromResult<string?>(null);
 
     /// <summary>
     /// 這個名稱的資料夾是不是 DuckDB 或 SQL Server 案件：設定檔記錄了 SQLite 以外的種類，
-    /// 或沒有記錄種類、資料夾裡只有 DuckDB 資料庫檔。這類案件不列在案件清單，JET 也不動它的資料夾；
-    /// 案件清單與建案撞到同名時都用這一個判斷。判斷不出來時回 false。
+    /// 或沒有記錄種類、資料夾裡只有 DuckDB 資料庫檔。這類案件不列在案件清單，JET 也不動它的資料夾。
+    /// 列出案件清單，以及建案時遇到同名資料夾，都用這一個判斷。判斷不出來時回傳 false。
     /// </summary>
     Task<bool> IsRetiredProviderCaseAsync(string projectId, CancellationToken cancellationToken)
         => Task.FromResult(false);
 
     /// <summary>
-    /// 建案完成、資料庫已建好之後呼叫，刪掉和設定檔一起發布的建案中標記。
-    /// 沒有這個標記的實作不用做事。
+    /// 建案完成、資料庫建好之後呼叫，刪掉和設定檔一起發布的建案中標記。
+    /// 沒有使用這種標記的實作不必做任何事。
     /// </summary>
     Task CompleteCreateAsync(string projectId, CancellationToken cancellationToken) => Task.CompletedTask;
 }
 
 /// <summary>
-/// <see cref="IProjectStore"/> 建立案件時，發現同一個 projectId 已經存在所丟的例外。
-/// 它不帶畫面欄位的歸屬，也不帶回應用的錯誤碼。
+/// <see cref="IProjectStore"/> 建立案件時，如果同一個 projectId 已經存在，就丟出這個例外。
+/// 它不指出是畫面上的哪個欄位，也不帶回應要用的錯誤碼。
 /// </summary>
 public sealed class ProjectStoreCollisionException(string projectId)
     : Exception($"Project '{projectId}' already exists.")

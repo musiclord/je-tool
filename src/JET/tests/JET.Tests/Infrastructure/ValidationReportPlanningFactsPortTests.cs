@@ -6,8 +6,8 @@ using Xunit;
 namespace JET.Tests.Infrastructure;
 
 /// <summary>
-/// Validation workbook 的 unbalanced count 必須是回接本期 GL 後的 raw row count，
-/// 且和 writer 實際使用的一次讀完查詢保持同一母體。
+/// Validation workbook 的 unbalanced count 必須是接回本期 GL 之後的 raw row count，
+/// 而且和 writer 實際使用的一次讀完查詢算的是同一批分錄。
 /// </summary>
 public sealed class ValidationReportPlanningFactsPortTests
 {

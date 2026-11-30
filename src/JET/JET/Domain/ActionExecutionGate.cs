@@ -2,7 +2,7 @@ namespace JET.Domain;
 
 /// <summary>
 /// 變更型作業共用的非阻塞序列化閘。dispatcher 與 concurrent query 的條件式寫入分支
-/// 共用同一實例；取不到時由呼叫端回 operation_in_progress，不等待也不排隊。
+/// 共用同一個執行個體。取不到閘時，呼叫端馬上回傳 operation_in_progress，這次請求不會等待，也不會排隊。
 /// </summary>
 public sealed class ActionExecutionGate
 {

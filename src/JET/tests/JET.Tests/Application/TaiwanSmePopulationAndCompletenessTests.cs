@@ -45,15 +45,15 @@ public sealed class TaiwanSmePopulationAndCompletenessTests
         // GL 只有期間內的 P2、P3、P6，共 6 列、3 張傳票。
         Assert.Equal(6, population.GetProperty("gl").GetProperty("rowCount").GetInt64());
         Assert.Equal(3, population.GetProperty("gl").GetProperty("voucherCount").GetInt64());
-        // GL(未納入測試) 是 P1、P4（期外）與 P5（日期空白）共 6 列，全部因期間排除（日期空白先於期間判斷，同屬期間原因）。
+        // GL(未納入測試) 是期外的 P1、P4 與日期空白的 P5，共 6 列，全部算期間原因。日期空白會比期間範圍先判斷，也歸在期間原因。
         Assert.Equal(6, population.GetProperty("excluded").GetProperty("rowCount").GetInt64());
         Assert.Equal(6, population.GetProperty("excluded").GetProperty("byPeriodCount").GetInt64());
         Assert.Equal(0, population.GetProperty("excluded").GetProperty("byPostingStatusCount").GetInt64());
-        // 總帳日期空白的只有 P5 兩列；P1、P4 是期外，不屬這一類。
+        // 總帳日期空白的只有 P5 兩列，P1、P4 有日期，只是落在期外。
         Assert.Equal(2, validation.GetProperty("sourceQuality").GetProperty("findingCount").GetInt64());
         // P4、P5 不平，但都不在 GL，所以不平傳票為 0 張。
         Assert.Equal(0, validation.GetProperty("voucherBalanceTest").GetProperty("unbalancedVoucherCount").GetInt64());
-        // 摘要空白：GL 內只有 P6 第 2 列；P1、P4 的空白摘要在期外，不計。
+        // GL 內摘要空白的只有 P6 第 2 列，P1、P4 的空白摘要在期外，所以不計入。
         Assert.Equal(1, validation.GetProperty("blankRecordsTest").GetProperty("blankDescriptionCount").GetInt64());
 
         var gl = await host.DispatchAsync("query.dataPreview", """{"dataset":"gl"}""");
@@ -68,7 +68,7 @@ public sealed class TaiwanSmePopulationAndCompletenessTests
             excluded.GetProperty("rows").EnumerateArray().Select(row => row[0].GetString()).Order(StringComparer.Ordinal));
 
         var prescreen = await host.DispatchAsync("prescreen.run");
-        // 預設 24 個摘要字詞含「調整」：P2、P3 共 4 列命中；P5 的「補登調整」不在 GL。
+        // 預設的 24 個摘要字詞包含「調整」，所以 P2、P3 共 4 列命中；P5 的「補登調整」不在 GL。
         Assert.Equal(4, prescreen.GetProperty("suspiciousKeywords").GetProperty("count").GetInt64());
         // 空白摘要只有 P6 第 2 列。
         Assert.Equal(1, prescreen.GetProperty("blankDescription").GetProperty("count").GetInt64());
@@ -94,7 +94,7 @@ public sealed class TaiwanSmePopulationAndCompletenessTests
         using var host = new HandlerTestHost();
         var gl = new InlineGlWorkbookBuilder()
             .WithColumns("傳票號碼", "傳票項次", "傳票日期", "科目代號", "科目名稱", "摘要", "金額", "借方旗標")
-            // J0：上年度收款，期外，不進 GL 彙總。
+            // J0：上年度收款，在期外，所以不計入 GL 彙總。
             .AddRow("J0", "1", "2024-12-28", "1102", "銀行存款-台灣銀行", "上年度銷貨收款", 7000, 1)
             .AddRow("J0", "2", "2024-12-28", "4111", "銷貨收入", "上年度銷貨收款", 7000, 0)
             // J1：賒銷含 5% 營業稅。
@@ -126,7 +126,7 @@ public sealed class TaiwanSmePopulationAndCompletenessTests
             // J9：期後提現，期外。
             .AddRow("J9", "1", "2026-01-05", "1101", "現金", "期後提現", 3000, 1)
             .AddRow("J9", "2", "2026-01-05", "1102", "銀行存款-台灣銀行", "期後提現", 3000, 0);
-        // 試算表：科目、名稱、期初借、期初貸、期末借、期末貸。變動 =（期末借 − 期末貸）−（期初借 − 期初貸）。
+        // 試算表的欄位依序是科目、名稱、期初借、期初貸、期末借、期末貸。變動 =（期末借 − 期末貸）−（期初借 − 期初貸）。
         object[][] tb =
         [
             ["1101", "現金", 20000, 0, 30000, 0],                 // +10,000
@@ -179,13 +179,13 @@ public sealed class TaiwanSmePopulationAndCompletenessTests
             .WithColumns("傳票號碼", "傳票項次", "傳票日期", "科目代號", "科目名稱", "摘要", "金額", "借方旗標")
             .AddRow("U1", "1", "2025-03-01", "1102", "銀行存款", "銷貨收款", 1000, 1)
             .AddRow("U1", "2", "2025-03-01", "4111", "銷貨收入", "銷貨收款", 1000, 0)
-            // U2：借 5,000、貸 4,500，不平 500。
+            // U2：借 5,000、貸 4,500，相差 500。
             .AddRow("U2", "1", "2025-03-02", "6112", "租金支出", "支付租金", 5000, 1)
             .AddRow("U2", "2", "2025-03-02", "1102", "銀行存款", "支付租金", 4500, 0)
             // U3：平衡，但貸方科目空白。
             .AddRow("U3", "1", "2025-03-03", "6112", "租金支出", "費用暫列", 2000, 1)
             .AddRow("U3", "2", "2025-03-03", null, null, "費用暫列", 2000, 0)
-            // U4：借方科目空白，且借 800、貸 700，不平 100。
+            // U4：借方科目空白，而且借 800、貸 700，相差 100。
             .AddRow("U4", "1", "2025-03-04", null, null, "零用金", 800, 1)
             .AddRow("U4", "2", "2025-03-04", "1101", "現金", "零用金", 700, 0)
             // 三列沒有傳票號碼，其中 X3 的科目也空白。
@@ -202,7 +202,7 @@ public sealed class TaiwanSmePopulationAndCompletenessTests
 
         var validation = await host.DispatchAsync("validate.run");
         var balance = validation.GetProperty("voucherBalanceTest");
-        // 不平傳票只算有號碼的 U2、U4；三筆空白號碼的分錄不合成一張傳票。
+        // 不平傳票只算有號碼的 U2、U4，三筆沒有號碼的分錄不會合成一張傳票。
         Assert.Equal(2, balance.GetProperty("unbalancedVoucherCount").GetInt64());
         Assert.Equal(new[] { ("U2", 5000m, 4500m, 500m), ("U4", 800m, 700m, 100m) },
             balance.GetProperty("unbalancedVouchers").EnumerateArray()
@@ -237,7 +237,7 @@ public sealed class TaiwanSmePopulationAndCompletenessTests
             """{"type":"voucher","quantifier":"none","conditions":[{"type":"fieldValue","field":"accountNumber","operator":"in","values":["4111"]}]}""");
         var blankAccountRule = OneRule("科目空白", """{"type":"fieldValue","field":"accountNumber","operator":"isBlank"}""");
         var hits = await CommitAndReadHitsAsync(host, noRevenue, blankAccountRule);
-        // 「整張傳票不存在收入科目」：U2、U3、U4 沒有 4111，列出各自兩列；空白號碼不屬於任何傳票，一律不成立。
+        // 「整張傳票沒有收入科目」：U2、U3、U4 沒有 4111，所以各列出兩列。沒有號碼的分錄不屬於任何傳票，這個條件一律不成立。
         Assert.Equal(Keys("U2:1,2;U3:1,2;U4:1,2"), hits[0]);
         // 科目空白是逐列條件，空白號碼的 X3 也會選到。
         Assert.Equal(Keys("U3:2;U4:1;-:X3"), hits[1]);

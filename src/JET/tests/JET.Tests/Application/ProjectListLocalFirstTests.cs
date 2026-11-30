@@ -83,8 +83,8 @@ public sealed class ProjectListLocalFirstTests
 
     /// <summary>
     /// 以前的 DuckDB 與 SQL Server 案件不列在清單上。使用者用同一個名稱建立 SQLite 案件時，
-    /// 訊息要說出名稱被以前的案件佔用與能怎麼做，不能只說「已存在」，也不能報那個看不到的案件的設定檔錯誤；
-    /// 資料夾照樣不動。
+    /// 訊息要說出名稱被以前的案件占用，以及可以怎麼處理，不能只說「已存在」，也不能回報那個看不到的案件的設定檔錯誤。
+    /// 原本的資料夾保持不動。
     /// </summary>
     [Fact]
     public async Task ProjectCreate_WithTheNameOfAHiddenRetiredCase_ExplainsTheOldFolderAndLeavesItUntouched()
@@ -118,8 +118,8 @@ public sealed class ProjectListLocalFirstTests
 
     /// <summary>
     /// 設定檔原文裡排在資料庫種類前面的欄名讀不出字來時（不成對代理字元的跳脫寫法），後面讀得出來的種類照樣算數，
-    /// 判斷不跟著欄位順序變：以前的 DuckDB 與 SQL Server 案件照樣不列出，也不會被當成 SQLite 案件刪掉；
-    /// 用同名建案時照樣說名稱被以前的案件使用；資料夾不動。JET 自己寫不出這種欄名，所以直接寫原文。
+    /// 判斷結果不會因為欄位順序而改變。以前的 DuckDB 與 SQL Server 案件照樣不列出，也不會被當成 SQLite 案件刪掉。
+    /// 用同名建案時照樣說名稱被以前的案件使用，資料夾也保持不動。JET 自己寫不出這種欄名，所以測試直接寫原文。
     /// </summary>
     [Theory]
     [InlineData("sqlServer", false)]

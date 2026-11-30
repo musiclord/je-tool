@@ -64,7 +64,7 @@ public sealed class InfDirectTemplatePackageTests(ReportExportFixture fixture)
             Assert.StartsWith("公司名稱 [", main.Cell("A1").GetString(), StringComparison.Ordinal);
             Assert.StartsWith("財務報表期間 [", main.Cell("A2").GetString(), StringComparison.Ordinal);
             Assert.Equal("證實測試 - 會計分錄及其他調整", main.Cell("A3").GetString());
-            // 這份合成資料沒有配對傳票核准人員。照舊版條件，L51 保留範本原本的文字；
+            // 這份合成資料沒有配對傳票核准人員，照舊版的條件，L51 保留範本原本的文字。
             // 有配對時的改寫由 ReportExportTests 檢查。
             Assert.Equal("其他有用在高風險條件的RDE欄位\n(若有，請自行新增修改)", main.Cell("L51").GetString());
             Assert.Equal(

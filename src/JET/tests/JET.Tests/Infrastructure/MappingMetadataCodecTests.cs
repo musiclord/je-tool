@@ -182,7 +182,7 @@ public sealed class MappingMetadataCodecTests
         Assert.Throws<MappingMetadataFormatException>(() => MappingMetadataCodec.Decode(version, "{}"));
     }
 
-    // 往下填補的欄位跟著配對寫進報告與案件；對外行為由 GlFillDownWorkflowTests 核對。
+    // 往下填補的欄位會跟著配對寫進報告與案件，對外的行為由 GlFillDownWorkflowTests 核對。
     [Fact]
     public void EncodeDecode_RoundTripsFillDownFields()
     {
@@ -254,7 +254,7 @@ public sealed class MappingMetadataCodecTests
     [Fact]
     public void FillDownCount_IsSavedInOptionsJsonAndWrittenIntoReports_AndOldJsonReadsZero()
     {
-        // 填了幾格跟著配對保存，報告的配對資訊也寫出來；JSON 沒有這一項時讀成 0。
+        // 填了幾格會跟著配對保存，報告的配對資訊也會寫出來。JSON 沒有這一項時讀成 0。
         var mapping = AllGlMappings();
         var options = FullGlOptions() with { FillDownCount = 6 };
         var json = GlMappingOptionsJsonCodec.Encode(options, mapping);
@@ -345,7 +345,7 @@ public sealed class OpenXmlMappingMetadataReaderTests
         }
     }
 
-    // 沒有標記時讀看得見的對照表；這份表沒有 GL 段，所以仍然拒絕。
+    // 沒有標記時改讀看得見的對照表。這份表沒有 GL 段，所以讀取仍然被拒絕。
     [Fact]
     public async Task ReadAsync_VisibleTableWithoutTheGlSection_ReportsMetadataMissing()
     {
@@ -372,7 +372,7 @@ public sealed class OpenXmlMappingMetadataReaderTests
     }
 
     [Theory]
-    [InlineData("3", "{\"gl\":{},\"tb\":{}}")] // 未知版本先擋，不嘗試猜 payload
+    [InlineData("3", "{\"gl\":{},\"tb\":{}}")] // 遇到未知版本先擋下，不去猜 payload 的格式
     [InlineData("2", "not-json")]
     [InlineData("1", "{\"gl\":{},\"tb\":{}}")]
     public async Task ReadAsync_InvalidVersionOrPayload_RejectsWholeDocument(string version, string payload)

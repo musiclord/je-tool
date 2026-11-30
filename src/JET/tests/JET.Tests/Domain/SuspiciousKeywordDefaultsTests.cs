@@ -19,7 +19,7 @@ public sealed class SuspiciousKeywordDefaultsTests
     [Fact]
     public void Defaults_CoverMethodologyMinimumSet()
     {
-        // 方法學最低標:調整、錯誤、迴轉、沖銷。
+        // 預設清單至少要包含這四個關鍵字：調整、錯誤、迴轉、沖銷。
         foreach (var keyword in new[] { "調整", "錯誤", "迴轉", "沖銷" })
         {
             Assert.Contains(keyword, SuspiciousKeywordDefaults.Defaults);

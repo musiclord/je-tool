@@ -7,9 +7,9 @@ using Xunit;
 namespace JET.Tests.Application;
 
 /// <summary>
-/// filter.commit 的整批 commit 邊界：caller token 必須原樣傳入原子 commit port；
-/// commit port 回報取消或錯誤時不得把案件步驟推進到第六步（CurrentStep 5），也不得改寫原始例外。
-/// 真實資料庫的 definitions + hits rollback 由 Infrastructure transaction tests 證明。
+/// filter.commit 整批提交的邊界。呼叫端的 token 必須原樣傳給負責原子提交的 commit port。
+/// commit port 回報取消或錯誤時，不能把案件步驟推進到第六步（CurrentStep 5），也不能改寫原本的例外。
+/// 實際資料庫裡 definitions 與 hits 一起 rollback 的行為，由 Infrastructure 的交易測試確認。
 /// </summary>
 public sealed class FilterCommitCancellationTests
 {
@@ -61,7 +61,7 @@ public sealed class FilterCommitCancellationTests
     }
 
     /// <summary>
-    /// handler 從作用中案件的資料庫組取 repository；替身放進資料庫組後再進入 session。
+    /// handler 從作用中案件的資料庫組取 repository，所以先把替身放進資料庫組，再進入 session。
     /// </summary>
     private static ProjectSession ActiveSession(string projectId, IFilterCommitRepository commitRepository)
     {
@@ -143,7 +143,7 @@ public sealed class FilterCommitCancellationTests
 
     private sealed class InjectedFilterCommitException(string message) : Exception(message);
 
-    // 這裡只走 filter.commit；正式組裝的 FilterFactsPort 不會呼叫 preview repository。
+    // 這裡只走 filter.commit，正式組裝的 FilterFactsPort 不會呼叫 preview repository。
     private sealed class UnusedFilterHitRepository : IFilterHitRepository
     {
         public Task<FilterPreviewResult> PreviewAsync(
@@ -213,7 +213,7 @@ public sealed class FilterCommitCancellationTests
             throw new NotSupportedException();
     }
 
-    /// <summary>只回內建五類的科目分類 store：本測試不涉及 custom 分類。</summary>
+    /// <summary>只回傳內建五類的科目分類 store，因為本測試不涉及 custom 分類。</summary>
     private sealed class BuiltInAccountCategoryStore : IAccountCategoryStore
     {
         public Task<AccountCategorySnapshot> ReadAsync(

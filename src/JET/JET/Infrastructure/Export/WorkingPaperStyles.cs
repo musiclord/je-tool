@@ -17,21 +17,21 @@ namespace JET.Infrastructure;
 /// </summary>
 internal static class WorkingPaperStyles
 {
-    // ---- cellXfs 索引(對應下方 BuildCellFormats 的順序)----
+    // ---- cellXfs 索引（對應下方 BuildCellFormats 的順序）----
 
-    /// <summary>預設:微軟正黑體、靠上對齊。資料表內文用。</summary>
+    /// <summary>預設樣式：微軟正黑體、靠上對齊，供資料表內文使用。</summary>
     public const uint Default = 0;
 
-    /// <summary>粗體、靠左靠上。封面 A1/A2、各表「說明：」標籤。</summary>
+    /// <summary>粗體、靠左靠上，供封面 A1 與 A2 及各表「說明：」標籤使用。</summary>
     public const uint Bold = 1;
 
-    /// <summary>粗體、自動換行、靠上。含換行的整段固定說明文字用，例如「JE WorkingPaper說明」的 B1。</summary>
+    /// <summary>粗體、自動換行、靠上，供含換行的整段固定說明文字使用，例如「JE WorkingPaper說明」的 B1。</summary>
     public const uint BoldWrap = 2;
 
-    /// <summary>一般、靠左靠上。封面固定說明段(A5/A6)。</summary>
+    /// <summary>一般字體、靠左靠上，供封面固定說明段（A5 與 A6）使用。</summary>
     public const uint Plain = 3;
 
-    /// <summary>黃底橫幅:12 級、黃色填滿、自動換行、靠左靠上。step5 A1。</summary>
+    /// <summary>黃底橫幅：12 級字、黃色填滿、自動換行、靠左靠上，用於 step5 的 A1。</summary>
     public const uint YellowBanner = 4;
 
     /// <summary>
@@ -57,7 +57,7 @@ internal static class WorkingPaperStyles
     private const uint FontBold = 1;
     private const uint FontBanner = 2;
 
-    // ---- fills 索引(0/1 為 Excel 保留;黃色自 2 起)----
+    // ---- fills 索引（0 與 1 為 Excel 保留，黃色從 2 開始）----
     private const uint FillYellow = 2;
 
     private const uint AmountNumberFormatId = 164;
@@ -92,12 +92,12 @@ internal static class WorkingPaperStyles
     /// <summary>底稿一般內文的字級；step4-1 用 <see cref="HighRiskVoucherDetailFontSize"/>。</summary>
     internal const double RegularFontSize = 11d;
     internal const double HighRiskVoucherDetailFontSize = 12d;
-    private const string YellowHex = "FFFFFF00"; // ARGB:不透明黃(#FFFF00)
+    private const string YellowHex = "FFFFFF00"; // ARGB：不透明黃（#FFFF00）
 
     /// <summary>組出整份 Stylesheet。styles.xml 很小，直接在記憶體裡建好整份，不需要逐段寫出。</summary>
     public static Stylesheet Build()
     {
-        // 子元素順序固定:numFmts、fonts、fills、borders、cellStyleXfs、cellXfs(見類別註解)
+        // 子元素順序固定為 numFmts、fonts、fills、borders、cellStyleXfs、cellXfs（見類別註解）
         return new Stylesheet(
             BuildNumberingFormats(),
             BuildFonts(),
@@ -178,7 +178,7 @@ internal static class WorkingPaperStyles
 
     private static Fonts BuildFonts()
     {
-        // 索引必須與 FontRegular/FontBold/FontBanner 一致
+        // 索引順序必須與 FontRegular、FontBold、FontBanner 一致
         var regular = new SpreadsheetFont(new FontSize { Val = RegularFontSize }, new FontName { Val = FontName });
         var bold = new SpreadsheetFont(new Bold(), new FontSize { Val = RegularFontSize }, new FontName { Val = FontName });
         var banner = new SpreadsheetFont(new FontSize { Val = BannerFontSize }, new FontName { Val = FontName });
@@ -190,7 +190,7 @@ internal static class WorkingPaperStyles
 
     private static Fills BuildFills()
     {
-        // 索引 0 = None、索引 1 = Gray125(Excel 保留,不可省);黃色為索引 2
+        // 索引 0 為 None、索引 1 為 Gray125（Excel 保留項目，不可省略），黃色為索引 2
         var none = new Fill(new PatternFill { PatternType = PatternValues.None });
         var gray = new Fill(new PatternFill { PatternType = PatternValues.Gray125 });
         var yellow = new Fill(new PatternFill(new ForegroundColor { Rgb = YellowHex })
@@ -202,7 +202,7 @@ internal static class WorkingPaperStyles
 
     private static Borders BuildBorders()
     {
-        // 單一空白邊框(索引 0):cellXfs 的 BorderId 都指 0,這份樣式表的樣式都沒有框線。
+        // 單一空白邊框（索引 0）：cellXfs 的 BorderId 都指向 0，這份樣式表的樣式都沒有框線。
         var border = new Border(
             new LeftBorder(), new RightBorder(), new TopBorder(), new BottomBorder(), new DiagonalBorder());
         return new Borders(border) { Count = 1 };
@@ -210,14 +210,14 @@ internal static class WorkingPaperStyles
 
     private static CellStyleFormats BuildCellStyleFormats()
     {
-        // 至少一筆主格式(索引 0),cellXfs 的 xfId 指它
+        // 至少保留一筆主格式（索引 0），讓 cellXfs 的 xfId 指向它
         var master = new CellFormat { NumberFormatId = 0, FontId = 0, FillId = 0, BorderId = 0 };
         return new CellStyleFormats(master) { Count = 1 };
     }
 
     private static CellFormats BuildCellFormats()
     {
-        // 順序對應頂部索引常數;ApplyFont/ApplyFill/ApplyAlignment 明示讓 Excel 套用對應記錄
+        // 順序對應上方的索引常數；設定 ApplyFont、ApplyFill 與 ApplyAlignment 明確讓 Excel 套用對應設定
         var defaultXf = TopAligned(FontRegular, fillId: 0, horizontalLeft: false, wrap: false);
         var boldXf = TopAligned(FontBold, fillId: 0, horizontalLeft: true, wrap: false);
         var boldWrapXf = TopAligned(FontBold, fillId: 0, horizontalLeft: false, wrap: true);
@@ -300,7 +300,7 @@ internal static class WorkingPaperStyles
         }
     }
 
-    /// <summary>共用 cellXf 工廠:靠上對齊,可選靠左、自動換行、指定填色。</summary>
+    /// <summary>共用的 cellXf 建立方法：一律靠上對齊，另外可以指定靠左、自動換行與填色。</summary>
     private static CellFormat TopAligned(
         uint fontId,
         uint fillId,
@@ -329,7 +329,7 @@ internal static class WorkingPaperStyles
             BorderId = 0,
             FormatId = 0,
             ApplyFont = true,
-            ApplyFill = fillId != 0, // index 0 = 無填色,不需套用
+            ApplyFill = fillId != 0, // 索引 0 代表無填色，不需要套用
             ApplyNumberFormat = numberFormatId != 0,
             ApplyAlignment = true,
             Alignment = alignment,

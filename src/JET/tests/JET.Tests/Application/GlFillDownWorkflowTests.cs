@@ -7,9 +7,9 @@ using Xunit;
 namespace JET.Tests.Application;
 
 /// <summary>
-/// 「往下填補空白」的固定答案。它在第三步確認配對時執行：
-/// 使用者勾選已配對的 GL 欄位，確認配對時把那些欄位來源欄的空白補成上一列的值，PBC-GL 保持原樣，
-/// 配對確認的回應寫出填了幾格；勾選跟著配對保存，重開案件帶回來；改選擇只要重新確認配對，走既有的失效規則。
+/// 「往下填補空白」的固定答案。這個功能在第三步確認配對時執行：
+/// 使用者勾選已配對的 GL 欄位後，確認配對時會把那些欄位來源欄的空白補成上一列的值，PBC-GL 保持原樣，
+/// 配對確認的回應寫出填了幾格。勾選跟著配對保存，重開案件時會帶回來。要改選擇只需重新確認配對，照既有的失效規則處理。
 /// 合成資料是傳票號碼與傳票日期只寫在每張傳票第一列的總帳，另配一個攸關資料元素欄，確認第二遍投影也照同一份填補。
 /// </summary>
 public sealed class GlFillDownWorkflowTests
@@ -24,7 +24,7 @@ public sealed class GlFillDownWorkflowTests
         databaseProvider = provider
     });
 
-    // 傳票號碼與傳票日期只寫在每張傳票的第一列；部門是攸關資料元素欄，第 2、5 列空白。
+    // 傳票號碼與傳票日期只寫在每張傳票的第一列。部門是攸關資料元素欄，第 2、5 列空白。
     private static InlineGlWorkbookBuilder Workbook() => new InlineGlWorkbookBuilder()
         .WithColumns("傳票號碼", "傳票日期", "科目代號", "科目名稱", "摘要", "金額", "借方旗標", "部門")
         .AddRow("JV-1", "2025-03-01", "1000", "合成現金", "合成摘要", 10, 1, "財務部")
@@ -85,7 +85,7 @@ public sealed class GlFillDownWorkflowTests
         Assert.Equal(5, committed.GetProperty("projectedRowCount").GetInt32());
         var rdeFieldId = committed.GetProperty("rdeFields")[0].GetProperty("fieldId").GetString()!;
 
-        // GL 是整理後的值：每張傳票的續列帶著第一列的傳票號碼與日期，項次照傳票自動編號；沒勾選的攸關資料元素欄照原樣空白。
+        // GL 是整理後的值：每張傳票的續列帶著第一列的傳票號碼與日期，項次照傳票自動編號。沒勾選的攸關資料元素欄照原樣空白。
         var gl = await host.DispatchAsync("query.dataPreview", """{ "dataset": "gl" }""");
         Assert.Equal(5, gl.GetProperty("totalCount").GetInt64());
         Assert.Equal(["JV-1", "JV-1", "JV-2", "JV-2", "JV-2"], Column(gl, "傳票號碼"));
@@ -153,7 +153,7 @@ public sealed class GlFillDownWorkflowTests
             Strings(loaded.GetProperty("mapping").GetProperty("gl").GetProperty("fillDownFields")));
     }
 
-    // 填了幾格跟著已確認的配對保存，重開案件時第三步摘要看得到；取消勾選重新確認後是 0（隨配對保存）。
+    // 填了幾格會跟著已確認的配對保存，重開案件時第三步摘要看得到。取消勾選並重新確認後是 0，這個數字同樣隨配對保存。
     [Theory]
     [InlineData("sqlite")]
     public async Task FillDown_CountIsSavedWithTheConfirmedMapping(string provider)
@@ -177,7 +177,7 @@ public sealed class GlFillDownWorkflowTests
         Assert.Equal(0, reloaded.GetProperty("mapping").GetProperty("gl").GetProperty("fillDownCount").GetInt64());
     }
 
-    // 往下填補之後，INF 報告主表與底稿 step2 可靠性測試的「分錄來源」讀整理後的值，和同一列的傳票號碼一致；
+    // 往下填補之後，INF 報告主表與底稿 step2 可靠性測試的「分錄來源」讀整理後的值，和同一列的傳票號碼一致。
     // 「借貸代號」在原始列空白時，依整理後的借貸方向寫已確認配對的借方或貸方代碼。
     // 「可靠性樣本_所有欄位」仍是 PBC-GL 原樣。
     [Theory]
@@ -276,7 +276,7 @@ public sealed class GlFillDownWorkflowTests
         AssertCleanedSampleRows(workingPaper.Worksheet("step2 可靠性測試"));
     }
 
-    // 多個來源追加時不跨來源延續：第二份來源第一列的傳票號碼空白，不會補成第一份來源最後一列的值；
+    // 多個來源追加時不跨來源延續：第二份來源第一列的傳票號碼空白，不會補成第一份來源最後一列的值。
     // 同一份來源裡的空白照樣補。配一個攸關資料元素欄，確認第二遍投影也走同一份填補。
     [Theory]
     [InlineData("sqlite")]
@@ -307,7 +307,7 @@ public sealed class GlFillDownWorkflowTests
 
         var committed = await host.DispatchAsync("mapping.commit.gl",
             JsonSerializer.Serialize(CommitPayload(builder, ["voucherNumber", "glDate"])));
-        // 第一份來源 6 格；第二份來源只有第二列的日期補上 1 格，第一列的傳票號碼維持空白。
+        // 第一份來源補了 6 格，第二份來源只有第二列的日期補上 1 格，第一列的傳票號碼維持空白。
         Assert.Equal(7, committed.GetProperty("fillDownCount").GetInt64());
 
         var gl = await host.DispatchAsync("query.dataPreview", """{ "dataset": "gl" }""");
@@ -321,7 +321,7 @@ public sealed class GlFillDownWorkflowTests
 
     // INF 主表與底稿 step2 可靠性測試共用的版面：樣本從第 53 列起，B 欄傳票號碼、E 欄借貸代號、J 欄分錄來源。
     // 總帳日期配到數值儲存格的來源欄，例如存 20250305，欄位型態照來源記成數值。勾了往下填補時，底稿 step4-1 符合高風險條件傳票明細的總帳日期讀整理後的值
-    // 2025-03-05，它不是數值；照存下來的文字寫成文字儲存格，匯出照常完成。
+    // 2025-03-05，這個值不是數值，所以照存下來的文字寫成文字儲存格，匯出照常完成。
     [Fact]
     public async Task FillDown_GlDateFromANumberColumn_ExportsHighRiskVoucherDetailWithTheFilledText()
     {
@@ -428,7 +428,7 @@ public sealed class GlFillDownWorkflowTests
         }
     }
 
-    // 只能勾選已配對的欄位；沒有來源欄的欄位、字面值的借貸代碼與不是陣列的資料，畫面照正常操作送不出來。
+    // 只能勾選已配對的欄位。沒有來源欄的欄位、字面值的借貸代碼與不是陣列的資料，畫面照正常操作都送不出來。
     [Theory]
     [InlineData("""["approvedBy"]""")]
     [InlineData("""["drCrDebitCode"]""")]

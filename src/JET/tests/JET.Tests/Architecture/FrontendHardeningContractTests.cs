@@ -4,8 +4,8 @@ using Xunit;
 namespace JET.Tests.Architecture;
 
 /// <summary>
-/// 前端靜態接線守衛。這些測試只鎖原語、消費點與先後順序；
-/// 真實慢回應與可見性不在這裡核對。
+/// 用原始碼檢查前端與視窗的防護做法有沒有接上。這些測試只核對用到的基本函式、呼叫位置與先後順序，
+/// 實際遇到慢回應時的表現與畫面上看不看得到，不在這裡核對。
 /// </summary>
 public sealed class FrontendHardeningContractTests
 {
@@ -30,7 +30,7 @@ public sealed class FrontendHardeningContractTests
         Assert.Contains("NotifyBusyNativeExitAsync", closing, StringComparison.Ordinal);
         Assert.Contains("state.activeRequestId", busyFallback, StringComparison.Ordinal);
         Assert.Contains("setBusyDetail(message)", busyFallback, StringComparison.Ordinal);
-        // 關閉視窗時用同一句，不寫「關閉視窗」。
+        // 關閉視窗時顯示和作業進行中相同的那一句，句子裡不另外寫「關閉視窗」。
         Assert.Contains("作業還在進行，請等它完成後再試一次。", busyFallback, StringComparison.Ordinal);
     }
 
@@ -38,7 +38,7 @@ public sealed class FrontendHardeningContractTests
     public void NativeShutdown_WhileAnOperationRuns_RegistersTheReasonWithWindowsWithoutADialog()
     {
         var form = File.ReadAllText(Path.Combine(SolutionRoot(), "JET", "Form1.cs"));
-        // 先用斷言確認方法存在，沒有時看到的是斷言失敗，不是擷取方法時丟出的例外。
+        // 先用斷言確認方法存在，方法不見時測試會停在這個斷言，不會等到擷取方法時才丟出例外。
         Assert.Contains("void WndProc(", form, StringComparison.Ordinal);
         var closing = ExtractCSharpMethod(form, "OnFormClosing");
         var windowMessages = ExtractCSharpMethod(form, "WndProc");

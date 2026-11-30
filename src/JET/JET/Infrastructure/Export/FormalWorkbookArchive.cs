@@ -151,7 +151,7 @@ internal sealed class FormalWorkbookArchive : IDisposable
 
     /// <summary>
     /// 把小活頁簿裡沒有直接寫進輸出檔的項目逐一複製過去，再寫完壓縮檔。小活頁簿要先關閉，內容才是最新的。
-    /// 直接寫進輸出檔的工作表，在小活頁簿裡只剩範本原本的內容或空的項目，不複製。
+    /// 直接寫進輸出檔的工作表，在小活頁簿裡只剩範本原本的內容或空的項目，所以不複製。
     /// 選了 <see cref="FormalWorkbookLayout.SameAsExcel"/> 時，XML 與關聯項目在這裡整理成 Excel 存檔時的寫法，
     /// 見 <see cref="ArrangeLikeExcel"/>；複製的工作表順便數參照共用字串表的格數，共用字串表等其他項目都寫完才寫，
     /// 見 <see cref="WriteSharedStrings"/>。
@@ -238,7 +238,7 @@ internal sealed class FormalWorkbookArchive : IDisposable
     /// 寫出共用字串表：根元素的屬性除了 count 與 uniqueCount 照範本，範本原有的項目照讀到的逐個節點寫出，
     /// 這次新寫的項目從暫存檔照位元組接在後面、extLst 之前。count 是所有工作表參照共用字串表的格數，
     /// uniqueCount 是範本的項目加上新寫的項目。新寫的編號從開始寫時範本的項目數接下去；寫出期間範本的項目數變了，
-    /// 已經寫出的編號就會指錯文字，這是程式錯誤，丟出例外，不寫出這份檔案。
+    /// 已經寫出的編號就會指錯文字。這是程式錯誤，所以丟出例外，不寫出這份檔案。
     /// </summary>
     private void WriteSharedStrings(ZipArchiveEntry entry, WorkbookSharedStrings sharedStrings, CancellationToken cancellationToken)
     {
@@ -525,7 +525,7 @@ internal sealed class FormalWorkbookArchive : IDisposable
 
     /// <summary>
     /// 放掉還開著的工作表項目並關閉壓縮檔，不丟出例外。已經寫完的壓縮檔在 <see cref="Complete"/> 就關閉了，這裡不再做事。
-    /// 沒有寫完就關閉時，壓縮檔仍會把目錄補寫到輸出；這份輸出少了活頁簿其餘的項目，呼叫端不會留用，寫不進去也不往外丟。
+    /// 沒有寫完就關閉時，壓縮檔仍會把目錄補寫到輸出。這份輸出少了活頁簿其餘的項目，呼叫端不會留用，所以目錄寫不進去時也不往外丟。
     /// </summary>
     public void Dispose()
     {

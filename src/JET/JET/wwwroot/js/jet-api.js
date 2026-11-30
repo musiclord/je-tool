@@ -35,7 +35,7 @@
         try {
           handler({ requestId: requestId, action: action });
         } catch (error) {
-          // request 追蹤只服務取消 UX；訂閱者失敗不得阻斷真正的 bridge request。
+          // 追蹤 request 只是為了支援畫面上的取消功能，所以訂閱者出錯時不能擋下真正的 bridge request。
           if (global.console) { global.console.error('JET request-start handler failed:', error); }
         }
       });
@@ -43,7 +43,7 @@
       global.chrome.webview.postMessage(request);
     });
 
-    // 只公開 requestId，不暴露 transport pending table；取消目標由 onRequestStarted 依可取消動作清單決定。
+    // 只對外公開 requestId，傳輸層的 pending 對照表不公開。要取消哪一個請求，由 onRequestStarted 的訂閱者依可取消的動作清單決定。
     promise.requestId = requestId;
     return promise;
   }
@@ -57,19 +57,19 @@
   }
 
   // request 有了結果（成功、失敗，或畫面卸載而放棄等待）時通知訂閱者。通知排在交出結果之前，
-  // 接著送出的下一個 request 開始時，訂閱者已經知道上一個結束了。
+  // 所以接著送出的下一個 request 開始時，訂閱者已經知道上一個結束了。
   function notifyRequestFinished(requestId) {
     requestFinishedHandlers.slice().forEach(function (handler) {
       try {
         handler({ requestId: requestId });
       } catch (error) {
-        // request 追蹤只服務取消 UX；訂閱者失敗不得讓 request 的結果交不出去。
+        // 追蹤 request 只是為了支援畫面上的取消功能，所以訂閱者出錯時，request 的結果仍要照常交出去。
         if (global.console) { global.console.error('JET request-finish handler failed:', error); }
       }
     });
   }
 
-  // host→web 事件訂閱表（主程式進度事件：信封 { event, requestId, data }；不屬於任何請求的事件沒有 requestId）
+  // 主程式送往網頁的事件訂閱表。主程式的進度事件格式是 { event, requestId, data }，不屬於任何請求的事件沒有 requestId。
   var eventHandlers = Object.create(null);
 
   function receive(event) {
@@ -87,7 +87,7 @@
     }
 
     if (message.event) {
-      // 送出這則進度的請求已經有了結果，或根本不是這個畫面送的：進度已經過時，交給畫面會蓋過下一項作業的進度。
+      // 如果送出這則進度的請求已經有了結果，或根本不是這個畫面送的，這則進度就已經過時，交給畫面反而會蓋過下一項作業的進度。
       if (message.requestId && !pending[message.requestId]) {
         return;
       }
@@ -97,7 +97,7 @@
           try {
             handler(message.data);
           } catch (error) {
-            // 單一訂閱者出錯不得打斷其他訂閱者；進度事件只用來提示畫面，作業結果以請求的回應為準。
+            // 單一訂閱者出錯時不能打斷其他訂閱者。進度事件只用來提示畫面，作業結果以請求的回應為準。
             if (global.console) { global.console.error('JET event handler failed:', error); }
           }
         });
@@ -118,25 +118,25 @@
       return;
     }
 
-    // 後端沒有附訊息時，比照非預期錯誤的固定說明，不顯示英文或技術原文。
+    // 後端沒有附訊息時，改用非預期錯誤的固定說明，避免畫面出現英文或技術原文。
     var detail = message.error && message.error.message
       ? message.error.message
       : '發生非預期的錯誤，此操作未完成。請再試一次。';
 
-    // 把 wire 錯誤碼掛到 Error 上，供 Ui.run 區分（如 operation_in_progress → 「請稍候」）。
+    // 把後端回傳的錯誤碼掛到 Error 物件上，讓 Ui.run 區分不同情境（例如 operation_in_progress 顯示「請稍候」）。
     var err = new Error(detail);
     err.code = message.error && message.error.code ? message.error.code : null;
     err.correlationId = typeof message.correlationId === 'string' ? message.correlationId : null;
     err.field = message.error && typeof message.error.field === 'string'
       ? message.error.field
       : null;
-    // invalid_scenario 這類可歸屬到條件列的錯誤帶 details（group、rule、message）；其他錯誤為 null。
+    // invalid_scenario 這類對得到條件列的錯誤會帶 details（group、rule、message），其他錯誤的 details 是 null。
     err.details = message.error && Array.isArray(message.error.details) ? message.error.details : null;
     callbacks.reject(err);
   }
 
-  // WebView 卸載後 host 不可能再回 response；逐筆刪除並 reject，避免 pending Promise 永久懸掛。
-  // bridge_unloaded 是純前端 transport 狀態，不是 wire error code。
+  // WebView 卸載後，主程式不可能再回應這些請求，所以逐筆刪除並 reject，避免 pending 的 Promise 永遠等不到結果。
+  // bridge_unloaded 只表示前端傳輸層的狀態，後端不會送出這個錯誤碼。
   function rejectAllPending() {
     Object.keys(pending).forEach(function (requestId) {
       var callbacks = pending[requestId];
@@ -155,8 +155,8 @@
     global.addEventListener('pagehide', rejectAllPending);
   }
 
-  // 正式契約 actions。
-  // 新增 action：先加進這份清單，才能在 UI 呼叫 JetApi.<method>。
+  // 正式契約中的 action。
+  // 新增 action 時要先加進這份清單，UI 才能呼叫 JetApi.<method>。
   var SUPPORTED_ACTIONS = [
     'system.ping',
     'operation.cancel',
@@ -232,8 +232,8 @@
     'dev.log.exportFile'
   ];
 
-  // action name → lowerCamelCase method：第一段保留小寫，後續段首字母大寫。
-  // 例：mapping.commit.gl → mappingCommitGl
+  // 將 action 名稱轉成小駝峰（lowerCamelCase）方法名稱：第一段維持小寫，後續各段首字母大寫，
+  // 例如 mapping.commit.gl 會轉成 mappingCommitGl。
   function toMethodName(action) {
     var parts = action.split('.');
     var name = parts[0];
@@ -243,7 +243,7 @@
     return name;
   }
 
-  // host→web 事件訂閱（主程式進度事件）。handler 收到 data 物件。
+  // 訂閱主程式送往網頁的進度事件，事件觸發時 handler 會收到 data 物件。
   function on(eventName, handler) {
     (eventHandlers[eventName] = eventHandlers[eventName] || []).push(handler);
   }
@@ -255,13 +255,13 @@
     if (index >= 0) { handlers.splice(index, 1); }
   }
 
-  // UI 可用這個 transport-neutral 通知追蹤真正送出的 request。它也能涵蓋
-  // JetApi promise 已經接過 .then()、requestId 屬性不再位於最外層 promise 的流程。
+  // UI 可以用這個和傳輸方式無關的通知，追蹤真正送出的 request。如果 JetApi 的 promise 已經接過 .then()，
+  // 最外層的 promise 就不再帶 requestId 屬性，這時仍然可以用這個通知追蹤。
   function onRequestStarted(handler) {
     requestStartedHandlers.push(handler);
   }
 
-  // request 有了結果時通知，handler 收到 { requestId }；和 onRequestStarted 成對，UI 用來知道取消鈕對準的 request 已經結束。
+  // request 有了結果時通知訂閱者，handler 收到 { requestId }。這個通知和 onRequestStarted 成對，UI 用它得知取消鈕對準的 request 已經結束。
   function onRequestFinished(handler) {
     requestFinishedHandlers.push(handler);
   }

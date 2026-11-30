@@ -3,8 +3,8 @@ using JET.Domain;
 namespace JET.AuditCore;
 
 /// <summary>
-/// 一個篩選情境的定義。<c>RawJson</c> 是原始 JSON，存進資料庫的就是這一份；<c>Spec</c> 是解析後的內容，
-/// 供檢查與組 SQL 使用。不會反過來用 <c>Spec</c> 重組原始 JSON。
+/// 一個篩選情境的定義。存進資料庫的是 <c>RawJson</c> 這份原始 JSON。<c>Spec</c> 是解析後的內容，
+/// 供檢查與組 SQL 使用，程式不會反過來用 <c>Spec</c> 重組原始 JSON。
 /// </summary>
 internal sealed record CanonicalFilterDocument(
     int Position,
@@ -12,8 +12,8 @@ internal sealed record CanonicalFilterDocument(
     FilterScenarioSpec Spec);
 
 /// <summary>
-/// Application 交來的輸入，用於 <c>filter.preview</c>、<c>filter.commit</c> 或一次處理一個情境的動作；
-/// 情境的數量有上限。
+/// Application 交來的輸入，用於 <c>filter.preview</c>、<c>filter.commit</c> 或一次處理一個情境的動作。
+/// 一次能帶的情境數量有上限。
 /// </summary>
 internal sealed record FilterRequest(
     string ActionName,
@@ -22,19 +22,19 @@ internal sealed record FilterRequest(
     FilterConditionContext RuleContext,
     FilterValidationContext ValidationContext);
 
-/// <summary>AuditCore 產生的篩選計畫；預覽和把篩選結果寫進資料庫都用這一份。</summary>
+/// <summary>AuditCore 產生的篩選計畫，預覽和把篩選結果寫進資料庫都用這一份。</summary>
 internal sealed record FilterPlan(
     FilterRequest Request,
     IReadOnlyList<FilterCommitItem> CommitItems)
 {
     /// <summary>
-    /// 預覽的「符合條件的分錄筆數」用整張命中傳票的分錄數。判斷與 Criteria Selection 摘要、
-    /// 工作底稿逐列標記相同（<see cref="JetAuditProgram.UsesLegacyWholeVoucherRows"/>），畫面才不會和報告不同。
+    /// 為 true 時，預覽的「符合條件的分錄筆數」用整張命中傳票的分錄數。哪些情境要這樣算，和 Criteria Selection 摘要、
+    /// 工作底稿逐列標記用同一個判斷（<see cref="JetAuditProgram.UsesLegacyWholeVoucherRows"/>），畫面上的數字才會和報告一致。
     /// </summary>
     internal bool PreviewCountsWholeVoucherRows { get; init; }
 
     /// <summary>
-    /// 只儲存或修改一個情境：換掉這個情境的定義與結果，其他情境的定義與存好的結果照原樣，不重算。
+    /// 為 true 時只儲存或修改一個情境，只換掉這個情境的定義與結果。其他情境的定義與已存的結果保留原樣，也不會重新計算。
     /// 由 <see cref="JetAuditProgram.PlanOneScenario"/> 設定。
     /// </summary>
     internal bool SavesOneScenario { get; init; }
@@ -45,7 +45,7 @@ internal sealed record FilterFacts(
     FilterPreviewResult? Preview,
     int MaterializedScenarioCount);
 
-/// <summary><c>JetAuditProgram.Finalize</c> 核對過的篩選結果；轉成 action 回應的格式由 Application 負責。</summary>
+/// <summary><c>JetAuditProgram.Finalize</c> 核對過的篩選結果，轉成 action 回應的格式由 Application 負責。</summary>
 internal sealed record FilterResult(
     FilterPlan Plan,
     FilterPreviewResult? Preview,
@@ -59,7 +59,7 @@ internal sealed record FilterResult(
 
 /// <summary>
 /// 執行篩選的介面，由 Infrastructure 實作。實作負責把參數綁到資料庫命令、用集合式 SQL 執行，
-/// 並把篩選結果寫進資料庫；情境是否有效不由它判斷。
+/// 並把篩選結果寫進資料庫。情境是否有效已在產生計畫時檢查過，實作不必再判斷。
 /// </summary>
 internal interface IFilterFactsPort
 {
@@ -75,9 +75,9 @@ public static partial class JetAuditProgram
     private const int MaxFilterScenarios = FilterScenarioLimits.MaxSavedScenarios;
 
     /// <summary>
-    /// 一次只存、刪或重新檢查一個情境的三個動作：整批發布，但每一份已由 Application 逐筆檢查過。
-    /// 這裡只做不套儲存規則的安全檢查（正在編輯的那一份已用儲存規則檢查；其他情境照資料庫原樣保留，
-    /// 不套儲存規則），而且一定要帶 definitions。
+    /// 一次只存、刪或重新檢查一個情境的三個動作。它們仍然整批發布，但每一份情境都已由 Application 逐筆檢查過，
+    /// 所以這裡只做不套儲存規則的安全檢查。正在編輯的那一份已經用儲存規則檢查過，其他情境照資料庫裡的原樣保留，
+    /// 也不套用儲存規則。這三個動作一定要帶 definitions。
     /// </summary>
     private static readonly HashSet<string> ReviewedBatchActions = new(StringComparer.Ordinal)
     {
@@ -92,7 +92,7 @@ public static partial class JetAuditProgram
 
     /// <summary>
     /// 規劃一份要預覽的情境，或一組數量有上限、要發布的情境。條件規則只由 Domain 的
-    /// <see cref="FilterScenarioValidator"/> 檢查；AuditCore 決定在流程的哪個時點檢查。
+    /// <see cref="FilterScenarioValidator"/> 檢查，AuditCore 只決定在流程的哪個時點檢查。
     /// </summary>
     internal static FilterPlan Plan(
         FilterRequest request,
@@ -131,7 +131,7 @@ public static partial class JetAuditProgram
                 forSave: request.ActionName == FilterCommitAction);
             if (errors.Count > 0)
             {
-                // 預覽的位置 1 是虛設的，不標情境；整批發布時標出錯誤屬於第幾個情境，前端才不會標錯條件列。
+                // 預覽只有一個情境，位置 1 是虛設的，所以錯誤不標情境。整批發布時要標出錯誤屬於第幾個情境，前端才不會標錯條件列。
                 throw isPreview
                     ? FilterScenarioErrorDetails.InvalidScenario(errors)
                     : FilterScenarioErrorDetails.InvalidScenario(
@@ -146,9 +146,9 @@ public static partial class JetAuditProgram
         if (!isPreview)
         {
             // filter.commit 的 handler 逐份解析情境時，每解析一份，就把到目前為止解析好的情境交給 Plan 檢查一次。這時還沒有 definitions，
-            // 所以只檢查，不建立發布項目。最後要執行的那一次一定會帶 definitions，空陣列也照帶，
+            // 所以這時只做檢查，還不建立發布項目。最後要執行的那一次一定會帶 definitions，即使是空陣列也會帶，
             // 這時才把每份 definition 和它的 Spec 配成一個發布項目。
-            // 一次處理一個情境的三個動作沒有逐份檢查這一段，一定要帶 definitions。
+            // 一次處理一個情境的三個動作沒有這段逐份檢查的過程，所以一定要帶 definitions。
             if (definitions is null)
             {
                 if (ReviewedBatchActions.Contains(request.ActionName))
@@ -199,8 +199,8 @@ public static partial class JetAuditProgram
     }
 
     /// <summary>
-    /// 一次只存或改一個情境、其他情境的結果仍可用時的計畫：只帶這一個情境的定義，檢查與整批發布相同，
-    /// 執行時只換掉它自己的定義與結果。
+    /// 一次只存或改一個情境，而且其他情境的結果仍可沿用時使用的計畫。計畫只帶這一個情境的定義，檢查方式與整批發布相同，
+    /// 執行時只換掉這個情境自己的定義與結果。
     /// </summary>
     internal static FilterPlan PlanOneScenario(
         FilterRequest request,
@@ -217,7 +217,7 @@ public static partial class JetAuditProgram
 
     /// <summary>
     /// 核對 Infrastructure 回傳的結果：預覽要有預覽數字，發布時寫進資料庫的情境數要和計畫相同。
-    /// 核對過再包成 <see cref="FilterResult"/>；不改預覽數字，也不改命中的分錄。
+    /// 核對過後原樣包成 <see cref="FilterResult"/>，預覽數字與命中的分錄都不會被修改。
     /// </summary>
     internal static FilterResult Finalize(
         FilterPlan plan,

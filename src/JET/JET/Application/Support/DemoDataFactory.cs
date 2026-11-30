@@ -17,7 +17,7 @@ public sealed record DemoGlRow(
     DateOnly ApprovalDate,
     bool IsManual);
 
-/// <summary>單筆 demo TB 科目餘額(期末 = 期初 + 借方 − 貸方)。</summary>
+/// <summary>單筆示範 TB 科目餘額（期末 = 期初 + 借方 − 貸方）。</summary>
 public sealed record DemoTbRow(
     string AccountNumber,
     string AccountName,
@@ -26,7 +26,7 @@ public sealed record DemoTbRow(
     decimal CreditTotal,
     decimal ClosingBalance);
 
-/// <summary>單筆 demo 科目配對（科目代號、科目名稱、標準化分類三欄）。</summary>
+/// <summary>單筆示範科目配對（包含科目代號、科目名稱與標準化分類三欄）。</summary>
 public sealed record DemoAccountMappingRow(
     string AccountNumber,
     string AccountName,
@@ -96,7 +96,7 @@ public static class DemoDataFactory
     // 如果沒有照查核期間排除，它們會多命中好幾項：借貸不平、摘要關鍵字、空白摘要、期外核准，完整性測試的 GL 與 TB 也會不合。
     // 兩張傳票各自借貸不平，金額剛好對調，所以全部分錄的借貸淨額仍是 0。兩張都用固定的值，不取用亂數，
     // 也不動輪流取日期、科目與人員的游標，其他各組與一般傳票產生的內容不受影響。
-    // 照查核期間排除後，四個母體都不含這兩張，所有規則的命中數和沒有這兩張時相同。
+    // 照查核期間排除後，納入測試的分錄都不含這兩張傳票，所有規則的命中數都和沒有這兩張時相同。
     public const int OutOfPeriodVouchers = 2;
 
     public const int SeedVoucherCount =
@@ -171,12 +171,12 @@ public static class DemoDataFactory
     // 各組專用的日期。這些日期分別是不補班的週六、落在平日的假日與查核期間之後的核准日，只會命中各自要測的規則。
     private static readonly DateOnly PrepPeriodApprovalDate = new(2026, 1, 15);   // 週四，不是假日，只命中 R1
     private static readonly DateOnly[] WeekendPostingDates =
-        [new(2025, 3, 8), new(2025, 3, 15), new(2025, 3, 22)];                    // 週六,非假日非補班
+        [new(2025, 3, 8), new(2025, 3, 15), new(2025, 3, 22)];                    // 週六，非假日也非補班日
     private static readonly DateOnly WeekendApprovalDate = new(2025, 6, 14);      // 週六
     private static readonly DateOnly[] HolidayPostingDates =
         [new(2025, 2, 28), new(2025, 4, 4), new(2025, 5, 1), new(2025, 10, 10)]; // 平日假日
-    private static readonly DateOnly HolidayApprovalDate = new(2025, 4, 4);       // 平日假日,< 期末
-    // 期外對照組：總帳日期 2026-01-05(週一、非 2025 假日、期後)、核准日 2026-01-20(期後)。
+    private static readonly DateOnly HolidayApprovalDate = new(2025, 4, 4);       // 平日假日，早於查核期末
+    // 期外對照組：總帳日期 2026-01-05（週一、非 2025 假日、期後）、核准日 2026-01-20（期後）。
     private static readonly DateOnly OutOfPeriodGlDate = new(2026, 1, 5);
     private static readonly DateOnly OutOfPeriodApprovalDate = new(2026, 1, 20);
     // 會計期間，和 DemoProjectData 的 PeriodStart、PeriodEnd 字串是同一段期間；彙總 TB 本期變動時用來挑出期間內的分錄。
@@ -327,7 +327,7 @@ public static class DemoDataFactory
 
         string SafeDesc() => SafeDescriptions[seq.Next(SafeDescriptions.Length)];
 
-        // R1 期末後核准:核准日 2026-01-15
+        // R1 期末後核准：核准日為 2026-01-15
         for (var i = 0; i < PrepPeriodApprovalVouchers; i++)
         {
             var post = NextWeekday();
@@ -335,7 +335,7 @@ public static class DemoDataFactory
                 NextPreparer(), NextCommonDebit(), NextCommonCredit(), NextAmount(), SafeDesc(), SafeDesc());
         }
 
-        // R2 摘要關鍵字:借方行摘要 = 調整分錄(僅借方行命中)
+        // R2 摘要關鍵字：借方那一筆的摘要是「調整分錄」，只有借方那一筆命中
         for (var i = 0; i < SuspiciousKeywordVouchers; i++)
         {
             var post = NextWeekday();
@@ -362,7 +362,7 @@ public static class DemoDataFactory
                 NextPreparer(), ReceivableAccount, RevenueAccount, NextAmount(), SafeDesc(), SafeDesc());
         }
 
-        // R4 連續零尾數:金額 2,000,000(兩行皆命中)
+        // R4 連續零尾數：金額為 2,000,000（借貸兩筆皆命中）
         for (var i = 0; i < TrailingZerosVouchers; i++)
         {
             var post = NextWeekday();
@@ -370,7 +370,7 @@ public static class DemoDataFactory
                 NextPreparer(), NextCommonDebit(), NextCommonCredit(), 2_000_000m, SafeDesc(), SafeDesc());
         }
 
-        // 週末過帳:過帳日週六;核准日改平日(避免同時命中週末核准)
+        // 週末過帳：過帳日為週六，核准日改為平日（避免同時命中週末核准）
         for (var i = 0; i < WeekendPostingVouchers; i++)
         {
             var post = WeekendPostingDates[i % WeekendPostingDates.Length];
@@ -378,7 +378,7 @@ public static class DemoDataFactory
                 NextPreparer(), NextCommonDebit(), NextCommonCredit(), NextAmount(), SafeDesc(), SafeDesc());
         }
 
-        // 週末核准:核准日週六;過帳平日
+        // 週末核准：核准日為週六，過帳日為平日
         for (var i = 0; i < WeekendApprovalVouchers; i++)
         {
             var post = NextWeekday();
@@ -386,7 +386,7 @@ public static class DemoDataFactory
                 NextPreparer(), NextCommonDebit(), NextCommonCredit(), NextAmount(), SafeDesc(), SafeDesc());
         }
 
-        // 假日過帳:過帳日為平日假日;核准平日
+        // 假日過帳：過帳日為平日假日，核准日為平日
         for (var i = 0; i < HolidayPostingVouchers; i++)
         {
             var post = HolidayPostingDates[i % HolidayPostingDates.Length];
@@ -394,7 +394,7 @@ public static class DemoDataFactory
                 NextPreparer(), NextCommonDebit(), NextCommonCredit(), NextAmount(), SafeDesc(), SafeDesc());
         }
 
-        // 假日核准:核准日為平日假日(< 期末);過帳平日
+        // 假日核准：核准日為平日假日（早於查核期末），過帳日為平日
         for (var i = 0; i < HolidayApprovalVouchers; i++)
         {
             var post = NextWeekday();
@@ -426,7 +426,7 @@ public static class DemoDataFactory
                 NonAuthorizedPreparer, NextCommonDebit(), NextCommonCredit(), NextAmount(), SafeDesc(), SafeDesc());
         }
 
-        // 較少使用的編製者:created_by = 稀有編製者(5×2 = 10 筆,落在第五步「編製分錄較少的人員」預設的 11 筆以下;在授權清單內)
+        // 較少使用的編製者：created_by 是「稀有編製者」，5 × 2 = 10 筆，落在第五步「編製分錄較少的人員」預設的 11 筆以下，而且在授權清單內
         for (var i = 0; i < RarePreparerVouchers; i++)
         {
             var post = NextWeekday();
@@ -434,7 +434,7 @@ public static class DemoDataFactory
                 RarePreparer, NextCommonDebit(), NextCommonCredit(), NextAmount(), SafeDesc(), SafeDesc());
         }
 
-        // 較少使用的科目:每個稀有科目作借方,各 2 張(貸方走共用科目);稀有借方行落在第五步「較少使用的科目」預設的 11 筆以下
+        // 較少使用的科目：每個稀有科目當借方各 2 張傳票，貸方用共用科目，所以每個稀有科目的借方筆數落在第五步「較少使用的科目」預設的 11 筆以下
         foreach (var rare in RareAccounts)
         {
             for (var i = 0; i < RareAccountVouchersEach; i++)
@@ -467,7 +467,7 @@ public static class DemoDataFactory
         return rows;
     }
 
-    /// <summary>加一張 2 行平衡傳票(借 +amount、貸 −amount;借貸同額)。</summary>
+    /// <summary>新增一張 2 筆分錄的平衡傳票（借方 +amount、貸方 −amount，借貸同額）。</summary>
     private static void AddVoucher(
         List<DemoGlRow> rows,
         ref int voucherSeq,

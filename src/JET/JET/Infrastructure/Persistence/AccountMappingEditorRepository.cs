@@ -34,7 +34,7 @@ public sealed class AccountMappingEditorRepository : IAccountMappingEditorReposi
         """;
 
     /// <summary>
-    /// 已儲存的科目配對有名稱時用這個名稱，沒有名稱（NULL、空字串或只有空白字元）時用科目母體的名稱。
+    /// 已儲存的科目配對有名稱時用這個名稱，沒有名稱（NULL、空字串或只有空白字元）時改用可配對科目查詢取得的名稱。
     /// 使用者上傳的檔案寫了名稱，就一直照那個名稱；檔案沒有名稱或科目還沒存過時，才看試算表與總帳。
     /// </summary>
     private static string SavedNameOrPopulationName(ISqlDialect dialect, string savedName, string populationName) =>

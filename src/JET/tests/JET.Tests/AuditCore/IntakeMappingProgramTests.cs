@@ -34,7 +34,7 @@ public sealed class IntakeMappingProgramTests
 
         Assert.Equal(JetErrorCodes.UnsupportedMode, error.Code);
         // 畫面只送 replace 或 append，
-        // 其他值只有程式送錯資料才會出現；訊息是非預期錯誤那一句。
+        // 其他值只有程式送錯資料才會出現，這時訊息是非預期錯誤那一句。
         Assert.Equal(JetPayloadRejection.UnexpectedErrorMessage, error.Message);
         Assert.Equal("import_mode_invalid", JetPayloadRejection.CheckOf(error));
     }
@@ -111,8 +111,8 @@ public sealed class IntakeMappingProgramTests
 
         Assert.Equal(JetErrorCodes.ProjectionFailed, error.Code);
         // 用語以「已儲存」為準，使用者會看到的訊息寫「儲存」。
-        // 同一欄同一種問題只寫一次，再依值列出列號，不是每列一整句；
-        // 每組另放進 details 並帶來源欄。
+        // 同一欄的同一種問題只寫一句，再依值列出列號，不會每列各寫一整句。
+        // 每組另外放進 details，並帶上來源欄。
         Assert.Equal(
                         "有 1 列的值無法讀取，本次配對未儲存。來源欄「amount」有 1 列不是有效金額：「bad」在 JE.csv 第 7 列。",
             error.Message);
@@ -242,7 +242,7 @@ public sealed class IntakeMappingProgramTests
             DateOptions = dateOptions ?? DateParseOptions.Default
         });
 
-    // 欄名不分大小寫，也不計較欄名裡的空白、底線與連字號；三個欄都要認得：名稱有讀到、IS_Holiday 不是 Y 的列有略過。
+    // 欄名不分大小寫，也不計較欄名裡的空白、底線與連字號。三個欄都要認得：名稱有讀到，IS_Holiday 不是 Y 的列也有略過。
     [Theory]
     [InlineData("Date_of_Holiday", "Holiday_Name", "IS_Holiday")]
     [InlineData("date_of_holiday", "holiday_name", "is_holiday")]
@@ -709,7 +709,7 @@ public sealed class IntakeMappingProgramTests
 
         Assert.Same(document, plan.Document);
         Assert.Equal(ProjectDocument.DefaultMoneyScale, plan.Document.MoneyScale);
-        // 持久化的 SampleSeed 就是實際使用的種子。
+        // 存進案件的 SampleSeed 就是實際使用的種子。
         Assert.Equal(31, plan.Document.SampleSeed);
         Assert.Equal(JetAuditProgram.CurrentInfSamplingAlgorithmVersion, plan.Document.SampleSeedVersion);
     }

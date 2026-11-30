@@ -32,8 +32,8 @@ public sealed class WorkbookSharedStringsTests
     }
 
     /// <summary>
-    /// 只記四個字以內的文字，記憶體上限只夠記一筆。第二筆短文字記不下，之後每次都另存一份；已經記住的照樣命中；
-    /// 超過字數的文字每次都另存一份。每一份的內容都照原樣。
+    /// 只記四個字以內的文字，記憶體上限只夠記一筆。第二筆短文字記不下，之後每次都另存一份，已經記住的文字照樣命中。
+    /// 超過字數的文字每次都另存一份，每一份的內容都照原樣。
     /// </summary>
     [Fact]
     public void TextsBeyondTheDeduplicationLimit_AreStillWrittenCorrectly()
@@ -53,8 +53,8 @@ public sealed class WorkbookSharedStringsTests
     }
 
     /// <summary>
-    /// 暫存檔直接寫位元組，沒有 XML 寫出程式幫忙擋字元：控制字元、CR 與 XML 的特殊符號都要寫成讀得回原文的 XML，
-    /// 文字加 xml:space="preserve"，檔案開頭沒有 BOM。
+    /// 暫存檔直接寫位元組，沒有 XML 寫出程式幫忙處理字元，所以控制字元、CR 與 XML 的特殊符號都要寫成讀得回原文的 XML。
+    /// 文字要加上 xml:space="preserve"，檔案開頭沒有 BOM。
     /// </summary>
     [Fact]
     public void ControlCharactersAndMarkup_AreWrittenAsValidXml()
@@ -76,7 +76,7 @@ public sealed class WorkbookSharedStringsTests
     }
 
     /// <summary>
-    /// 超過每格上限的文字寫進共用字串表時，截斷格數照樣記在寫進的那張工作表；長文字不去重複，每格各存一份截斷後的文字。
+    /// 超過每格上限的文字寫進共用字串表時，截斷格數照樣記在寫入的那張工作表。長文字不去除重複，每格各存一份截斷後的文字。
     /// </summary>
     [Fact]
     public void TruncatedTextInSharedStrings_IsCountedPerWorksheet()
@@ -125,7 +125,7 @@ public sealed class WorkbookSharedStringsTests
         Assert.Equal(SpaceProcessingModeValues.Preserve, text.Space?.Value);
     }
 
-    /// <summary>JET 讀回用的紀錄與工作底稿的文字，在寫進共用字串表的正式輸出裡也照樣寫成 inline string，不加進共用字串表。</summary>
+    /// <summary>JET 讀回用的紀錄與工作底稿的文字，即使在使用共用字串表的正式輸出裡，也照樣寫成 inline string，不會加進共用字串表。</summary>
     [Fact]
     public void InlineTextInAFormalWorkbook_StaysInlineAndAddsNoSharedString()
     {
@@ -186,7 +186,7 @@ public sealed class WorkbookSharedStringsTests
         return items;
     }
 
-    /// <summary>接在正式輸出壓縮檔上的合成活頁簿，有兩張工作表；壓縮檔選寫進共用字串表的寫法。</summary>
+    /// <summary>接在正式輸出壓縮檔上的合成活頁簿，有兩張工作表。壓縮檔選用寫進共用字串表的寫法。</summary>
     private sealed class FormalWorkbook : IDisposable
     {
         private readonly MemoryStream _package = new();

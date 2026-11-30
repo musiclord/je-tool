@@ -6,7 +6,7 @@ using Xunit;
 namespace JET.Tests.Architecture;
 
 /// <summary>
-/// 審計程序總表的漂移守衛：RuleCatalog slug 與 dispatcher action 必須各自仍指向既有單一事實來源。
+/// 檢查審計程序總表與程式定義是否一致：RuleCatalog 的 slug 與 dispatcher 的 action 都必須指向既有的單一事實來源。
 /// </summary>
 public sealed class AuditProgramParityTests
 {

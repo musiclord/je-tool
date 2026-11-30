@@ -22,8 +22,8 @@ public sealed class SupportRingBufferLoggerProvider :
     private IExternalScopeProvider _scopeProvider = new LoggerExternalScopeProvider();
 
     /// <param name="caseHistory">
-    /// 屬於案件的事件另外附加到該案件的紀錄檔，關閉案件或重新啟動後匯出仍讀得到；
-    /// provider 結束時一起結束，先寫完排隊中的事件。
+    /// 屬於案件的事件另外附加到該案件的紀錄檔，關閉案件或重新啟動後匯出時仍讀得到。
+    /// provider 結束時它也跟著結束，結束前先寫完排隊中的事件。
     /// </param>
     public SupportRingBufferLoggerProvider(int capacity, SupportCaseHistoryStore? caseHistory = null)
     {
@@ -81,9 +81,9 @@ internal sealed class SupportRingBufferLogger(string category, SupportRingBuffer
         SupportEventNames.ActionStart,
         SupportEventNames.ActionEnd,
         SupportEventNames.ActionError,
-        // 取消不是失敗，另記一筆，不佔失敗摘要的保留名額。
+        // 取消不算失敗，所以另記成一筆，不占失敗摘要的保留名額。
         SupportEventNames.ActionCancelled,
-        // 主要工作已完成或已失敗後，附帶步驟（更新案件步驟、刪資料夾、放案件鎖）也失敗。
+        // 主要工作已完成或已失敗之後，附帶步驟（更新案件步驟、刪資料夾、放開案件鎖）又失敗時記這一筆。
         SupportEventNames.ActionStepFailed,
         SupportEventNames.ActionPayloadRejected,
         "import.milestone",
@@ -101,7 +101,7 @@ internal sealed class SupportRingBufferLogger(string category, SupportRingBuffer
         "filter.compile_check_failed",
         // 每次建立或載入案件記一筆，帶 JET 版本與資料庫種類，不記電腦、帳號或路徑。
         SupportEventNames.CaseOpened,
-        // 開啟或建立另一個案件時，後端自己離開了前一個案件；只記在離開的案件，沒有其他欄位。
+        // 開啟或建立另一個案件時，後端自己離開了前一個案件。這一筆只記在離開的案件，沒有其他欄位。
         SupportEventNames.CaseLeft,
         // 操作監看模組：長時間操作的定時紀錄與摘要、跑太久或沒有正常結束的 SQL、匯出進度。
         // 只收時間、筆數與程式寫死的步驟代號；SQL 文字、參數與執行計畫只在診斷日誌。

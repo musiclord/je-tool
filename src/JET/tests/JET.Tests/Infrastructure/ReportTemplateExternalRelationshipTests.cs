@@ -6,8 +6,8 @@ using Xunit;
 namespace JET.Tests.Infrastructure;
 
 /// <summary>
-/// 固定範本不得保留會讓 Excel 嘗試更新外部活頁簿的 package 關係；
-/// WorkingPaper 既有的可點 hyperlink 不是 external workbook link，必須保留。
+/// 固定範本不能留下會讓 Excel 嘗試更新外部活頁簿的 package 關係。
+/// WorkingPaper 原有可點選的 hyperlink 不屬於 external workbook link，要保留下來。
 /// </summary>
 public sealed partial class ReportTemplateExternalRelationshipTests
 {

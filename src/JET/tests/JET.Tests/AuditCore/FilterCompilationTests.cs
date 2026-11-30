@@ -17,7 +17,7 @@ public sealed class FilterCompilationTests
     [Fact]
     public void BuildWhere_MixedKnownJoins_PreservesLeftFoldSqlAndParameters()
     {
-        // Golden oracle：第一個 rule/group join 忽略；其後逐邊左折疊，組內先 OR，組間再 OR、AND。
+        // 第一條條件與第一組的連接方式不採用，之後的連接由左到右逐一套用。這個例子的組內用 OR，組與組之間依序是 OR 與 AND。
         var builder = new GlFilterWhereBuilder(
             SqliteDialect.Instance,
             new GlRulePredicates(SqliteDialect.Instance, GlPopulationScopeSql.Predicate));
@@ -133,7 +133,7 @@ public sealed class FilterCompilationTests
     [InlineData(BlankRecordCategory.BlankDescription, "description")]
     public void BlankRecordCategoryPredicates_ProviderVariants_UseDialectTrim(BlankRecordCategory category, string column)
     {
-        // 等價分割：三種空白欄位各取一個代表；期外核准日另測。
+        // 三種空白欄位各取一個代表來測，「核准日不在期間」另外測試。
         foreach (ISqlDialect dialect in new ISqlDialect[] { SqliteDialect.Instance })
         {
             Assert.Equal(

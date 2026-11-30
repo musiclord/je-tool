@@ -6,8 +6,8 @@ using Xunit;
 namespace JET.Tests.Infrastructure;
 
 /// <summary>
-/// GL 與 GL(未納入測試) 分割 projection oracle。全部資料為程式內合成，驗證 raw 1,000 列
-/// 的互斥 900／40／60 分割、period-first、trim／case／multi-value／blank 及控制總數。
+/// GL 與 GL(未納入測試) 分割投影的測試。資料全部在程式內合成，驗證原始 1,000 列會互斥地分成 900、40、60 列。
+/// 也驗證先判斷期間、過帳狀態比對時去掉前後空白、不分大小寫、可以設多個狀態值與空白狀態，以及控制總數。
 /// </summary>
 public sealed class GlExcludedPopulationProjectionProviderTests
 {
@@ -177,7 +177,8 @@ public sealed class GlExcludedPopulationProjectionProviderTests
             Assert.Equal(900, await ScalarAsync(
                 connection,
                 $"SELECT COUNT(*) FROM {target} WHERE is_excluded = 0;"));
-            // 日期不符分成三種原因：40 筆日期不符是 20 筆總帳日期空白與 20 筆晚於查核期間。
+            // 日期不符分成總帳日期空白、早於查核期間與晚於查核期間三種原因。
+            // 這 40 筆是 20 筆總帳日期空白與 20 筆晚於查核期間，沒有早於查核期間的。
             Assert.Equal(20, await ScalarAsync(
                 connection,
                 $"SELECT COUNT(*) FROM {target} WHERE exclusion_reason = 'blank_gl_date';"));
@@ -307,7 +308,7 @@ public sealed class GlExcludedPopulationProjectionProviderTests
             Assert.Equal(900, await ScalarAsync(
                 connection,
                 $"SELECT COUNT(*) FROM {target} WHERE is_excluded = 0;"));
-            // 日期不符分成三種原因。
+            // 日期不符的三種原因合計 40 筆。
             Assert.Equal(40, await ScalarAsync(
                 connection,
                 $"SELECT COUNT(*) FROM {target} WHERE exclusion_reason IN ('blank_gl_date', 'before_period', 'after_period');"));

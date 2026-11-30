@@ -12,8 +12,8 @@ namespace JET.Tests.Infrastructure;
 
 /// <summary>
 /// 內嵌正式報表範本的失敗邊界。
-/// oracle：缺失或無效的 xlsx 一律回報 file_read_error，且 writer 在報告暫存
-/// 階段失敗時不得取代既有正式檔或 manifest。
+/// 範本 xlsx 缺少或無效時一律回報 file_read_error，writer 在報告暫存
+/// 階段失敗時也不能取代既有的正式檔或 manifest。
 /// </summary>
 public sealed class EmbeddedReportTemplateFailureTests
 {
@@ -371,7 +371,7 @@ public sealed class EmbeddedReportTemplateFailureTests
             catch (Exception exception) when (
                 exception is IOException or UnauthorizedAccessException)
             {
-                // 測試暫存資料由 OS best effort 清理；不掩蓋原始 assertion。
+                // 刪不掉的暫存資料交給作業系統之後清理，這裡不丟例外，以免蓋掉原本的斷言失敗。
             }
         }
     }

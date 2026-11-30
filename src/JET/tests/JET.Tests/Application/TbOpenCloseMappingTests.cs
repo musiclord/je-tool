@@ -8,10 +8,10 @@ using Xunit;
 namespace JET.Tests.Application;
 
 /// <summary>
-/// TB 金額模式 OpenClose 與 OpenCloseBySide 的窄流程測試：
+/// TB 金額模式 OpenClose 與 OpenCloseBySide 的小範圍流程測試：
 /// 匯入 TB，用這兩種模式執行 mapping.commit.tb，再讀回 tb.change_amount_scaled。
-/// oracle：規格（舊版 JET 的換算式）與手算的固定資料集。
-/// 斷言核對每個科目編號對應的變動 scaled 值。scale=10000（HandlerTestHost 預設）。
+/// 預期值依舊版 JET 的換算式，對固定的資料手算。
+/// 斷言核對每個科目編號的變動 scaled 值，scale 是 HandlerTestHost 預設的 10000。
 /// </summary>
 public sealed class TbOpenCloseMappingTests
 {
@@ -37,13 +37,13 @@ public sealed class TbOpenCloseMappingTests
                 ws.Cell(1, i + 1).Value = headers[i];
             }
 
-            // 1101：期末 1500 − 期初 1000 = +500 → scaled +5,000,000
+            // 1101：期末 1500 減期初 1000 等於 +500，換算 scaled 為 +5,000,000
             ws.Cell(2, 1).Value = "1101";
             ws.Cell(2, 2).Value = "現金";
             ws.Cell(2, 3).Value = 1000;
             ws.Cell(2, 4).Value = 1500;
 
-            // 1102：期末 300 − 期初 800 = −500 → scaled −5,000,000（負變動）
+            // 1102：期末 300 減期初 800 等於 −500，換算 scaled 為 −5,000,000（負變動）
             ws.Cell(3, 1).Value = "1102";
             ws.Cell(3, 2).Value = "銀行存款";
             ws.Cell(3, 3).Value = 800;
@@ -62,7 +62,7 @@ public sealed class TbOpenCloseMappingTests
                 ws.Cell(1, i + 1).Value = headers[i];
             }
 
-            // 1101（借方科目）：(1500−0) − (1000−0) = +500 → scaled +5,000,000
+            // 1101（借方科目）：(1500−0) − (1000−0) = +500，換算 scaled 為 +5,000,000
             ws.Cell(2, 1).Value = "1101";
             ws.Cell(2, 2).Value = "現金";
             ws.Cell(2, 3).Value = 1000; // 期初借
@@ -70,7 +70,7 @@ public sealed class TbOpenCloseMappingTests
             ws.Cell(2, 5).Value = 1500; // 期末借
             ws.Cell(2, 6).Value = 0;    // 期末貸
 
-            // 2101（貸方科目）：(0−300) − (0−800) = +500 → scaled +5,000,000（借貸交叉）
+            // 2101（貸方科目）：(0−300) − (0−800) = +500，換算 scaled 為 +5,000,000（借貸交叉）
             ws.Cell(3, 1).Value = "2101";
             ws.Cell(3, 2).Value = "應付帳款";
             ws.Cell(3, 3).Value = 0;    // 期初借
@@ -167,8 +167,8 @@ public sealed class TbOpenCloseMappingTests
     }
 
     /// <summary>
-    /// 寬表等價性（metamorphic oracle）：同一科目用 DirectChange（直接給 +500 變動）與 OpenClose
-    /// （期初 1000／期末 1500）算出相同 tb.change_amount_scaled。兩案各自是獨立的案件。
+    /// 確認寬表和直接給變動的結果相同：同一科目用 DirectChange（直接提供 +500 變動）與 OpenClose
+    /// （期初 1000、期末 1500），應算出相同的 tb.change_amount_scaled。兩者各自建立獨立的案件。
     /// </summary>
     [Fact]
     public async Task OpenClose_IsEquivalentToDirectChange_ForSameNetMovement()
@@ -211,7 +211,7 @@ public sealed class TbOpenCloseMappingTests
             var openCloseValue = await ChangeScaledAsync(openCloseHost, "1101");
 
             Assert.Equal(directValue, openCloseValue);
-            Assert.Equal(5_000_000L, openCloseValue); // 兩路皆 +500 × 10000
+            Assert.Equal(5_000_000L, openCloseValue); // 兩種寫法都是 +500 × 10000
         }
         finally
         {

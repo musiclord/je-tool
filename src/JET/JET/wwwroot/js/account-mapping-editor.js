@@ -10,8 +10,8 @@
   }
   function current(state) {
     if (!model || model.key !== key(state)) {
-      // 勾選與待儲存的分類都跨頁保留，一次儲存；
-      // saved 記住每個載入過的科目目前已儲存的分類，套用到其他頁的勾選時才判斷得出是否真的有改。
+      // 勾選與待儲存的分類在換頁後都會保留，最後再一起儲存。
+      // saved 記住每個載入過的科目目前已儲存的分類，套用到其他頁的勾選時，才判斷得出分類是否真的有改。
       model = { key: key(state), rows: null, changes: Object.create(null), saved: Object.create(null), cursor: null, previous: [],
         nextCursor: null, search: '', searchDraft: '', selected: Object.create(null), anchor: null, category: '',
         loading: false, error: '', notice: '', categoryRevision: categoryRevision(state), droppedCount: 0 };
@@ -20,8 +20,8 @@
     return model;
   }
   function categoryRevision(state) { return state.accountCategory ? state.accountCategory.revision : null; }
-  // 分類設定刪掉分類後，要套用該分類的待儲存改動已經存不進去，拿掉並記下取消了幾個科目；其他待儲存改動保留。
-  //分類清單的版本沒變時不檢查。
+  // 分類設定刪掉某個分類後，要套用這個分類的待儲存改動已經存不進去，所以把這些改動拿掉，並記下取消了幾個科目，
+  // 其他待儲存改動照樣保留。分類清單的版本沒變時不用檢查。
   function dropDeletedCategories(m, state) {
     var revision = categoryRevision(state);
     if (m.categoryRevision === revision) { return; }
@@ -34,12 +34,12 @@
     m.droppedCount += dropped.length;
   }
   function dirty(m) { return Object.keys(m.changes).length > 0; }
-  var PAGE_SIZE = Ui.TABLE_PAGE_SIZE; // 每頁科目數，與一次儲存上限分開。
+  var PAGE_SIZE = Ui.TABLE_PAGE_SIZE; // 每頁顯示的科目數，和每次儲存的筆數上限分開設定。
   var SAVE_BATCH = 500; // accountMapping.save 每次最多 500 筆，超過時分批送出。
   function load(m) {
     if (m.loading) { return Promise.resolve(); }
-    // 換頁或搜尋不清掉勾選與待儲存的分類；只重設以本頁列號計算的連選起點。
-    // 第一次讀取時畫面已經寫著正在載入，所以不要求整個中欄重建；重建會讓進入第四步時多頓七、八十毫秒。
+    // 換頁或搜尋時保留勾選與待儲存的分類，只重設以本頁列號計算的連選起點。
+    // 第一次讀取時畫面已經顯示正在載入，所以不必重建整個中欄，否則進入第四步時會多停頓七、八十毫秒。
     var showingLoading = !m.rows && !m.error;
     m.loading = true; m.error = ''; m.rows = null; m.nextCursor = null; m.anchor = null;
     if (!showingLoading) { Store.touch(); }
@@ -78,19 +78,19 @@
       Ui.searchBoxHtml('搜尋科目編號或名稱', { className: 'account-editor__search', attributes: { 'data-account-search': true },
         inputAttributes: { name: 'search', 'data-focus-key': 'account-search' }, maxLength: Ui.SEARCH_TEXT_MAX_LENGTH, value: m.searchDraft, disabled: m.loading }) +
       '<div class="account-editor__batch"><div class="account-editor__selection"><span role="status" data-account-selection-count>' + selectionText(m) + '</span>' +
-      // 「全部取消」只在有勾選時出現；標 data-collapsible-inline，出現與消失時左右收放，旁邊的字跟著平順移動
-      // （app.css）。
+      // 「全部取消」只在有勾選時出現。按鈕標上 data-collapsible-inline，出現與消失時會左右收放，
+      // 旁邊的文字也跟著平順移動，樣式寫在 app.css。
       '<button type="button" class="btn btn--ghost btn--tiny account-editor__clear" data-account-clear-selection data-collapsible-inline' +
         (Object.keys(m.selected).length ? '' : ' hidden') + '>全部取消</button></div>' +
-      // 第四步只選一個分類，用下拉選單；上下層以全形空白與「└」縮排。
+      // 第四步一次只選一個分類，所以用下拉選單，上下層分類以全形空白與「└」縮排。
       '<label><span class="visually-hidden">套用分類</span><select class="form__select" data-account-bulk-category data-focus-key="account-bulk-category">' +
         '<option value="">請選擇分類</option>' + categories.map(function (c) {
           return '<option value="' + Ui.esc(c.categoryId) + '"' + (m.category === c.categoryId ? ' selected' : '') + '>' +
             Ui.esc('　'.repeat(c.depth) + (c.depth ? '└ ' : '') + c.label) + '</option>';
         }).join('') + '</select></label>' +
-      // 要套用的分類還沒有時按選單旁的加號新增。不放進下拉選單：用方向鍵瀏覽選項時每換一項就送出 change，
-      // 選單裡放會開啟別處的項目，鍵盤使用者一移到它就被帶走。按鈕只有圖示，這一排在勾選科目後才放得下；
-      // 名稱寫在看不見的文字與滑鼠提示裡。
+      // 要套用的分類還不存在時，按選單旁的加號新增。這個入口不放進下拉選單，因為用方向鍵瀏覽選項時每換一項就會送出 change，
+      // 選單裡如果有會開啟別處的項目，鍵盤使用者一移到它就會被帶走。按鈕只放圖示，這一排在勾選科目後才放得下，
+      // 按鈕名稱寫在畫面上看不見的文字與滑鼠提示裡。
       '<button type="button" class="btn btn--ghost btn--add account-editor__add-category" data-account-add-category' +
         ' data-focus-key="account-add-category" title="新增分類"><span class="visually-hidden">新增分類</span></button>' +
       '<button type="button" class="btn btn--ghost" data-account-apply' +
@@ -139,7 +139,7 @@
       var size = Object.keys(selection).length;
       var onPage = boxes.filter(function (box) { return box.checked; }).length;
       if (count) { count.textContent = selectionText({ selected: selection, rows: rows }); }
-      // 「全部取消」展開時上方那一排會變高，把表格往下推；拖曳途中游標下的列會跟著跑掉，所以放開後才出現或收起。
+      // 「全部取消」展開時上方那一排會變高，把表格往下推，拖曳途中游標下的列就會跟著跑掉，所以等放開後才出現或收起。
       if (clear && !drag) { clear.hidden = !size; }
       if (selectPage) {
         selectPage.checked = !!boxes.length && onPage === boxes.length;
@@ -241,7 +241,7 @@
     }, true);
     return sync;
   }
-  // options.addCategory：按選單旁的「新增分類」時由第四步打開分類設定的新列。
+  // 使用者按選單旁的「新增分類」時呼叫 options.addCategory，由第四步打開分類設定的新列。
   function bind(container, options) {
     var card = container.querySelector('[data-bind="account-editor"]');
     if (!card) { return; }
@@ -269,7 +269,7 @@
     card.querySelector('[data-account-cancel]').addEventListener('click', function () { m.changes = Object.create(null); m.selected = Object.create(null); m.anchor = null; m.notice = ''; m.droppedCount = 0; Store.touch(); });
     card.querySelector('[data-account-clear-selection]').addEventListener('click', function () {
       // 清除前先讓勾選的列輕微快速地晃一下，讓使用者知道哪些勾選被拿掉。
-      // 勾選只在畫面上，所以就地取消勾選（和逐列勾選相同），不整段重繪；重繪會把正在晃的列換掉。
+      // 勾選狀態只存在畫面上，所以和逐列勾選一樣直接在原處取消勾選。如果整段重繪，正在晃動的列會被換掉。
       if (global.JetMotion && typeof global.JetMotion.shake === 'function') {
         global.JetMotion.shake(Array.from(card.querySelectorAll('tr.account-editor__row--selected')));
       }
@@ -283,21 +283,21 @@
       if (!m.loading && m.nextCursor) { m.previous.push(m.cursor); m.cursor = m.nextCursor; load(m); }
     });
     Ui.bindSearchBox(card.querySelector('[data-account-search]'), function (text) {
-      // 第一次讀取時搜尋框沒有重畫成停用，讀取中送出的搜尋先記下，讀完再照它重讀（load 的 finally）。
+      // 第一次讀取時搜尋框沒有重畫成停用狀態，所以讀取中送出的搜尋會先記下，讀完後再由 load 的 finally 照新的搜尋重讀。
       m.search = text; m.searchDraft = text; m.cursor = null; m.previous = []; load(m);
     }, function (text) { m.searchDraft = text; });
     var retry = card.querySelector('[data-account-retry]');
     if (retry) { retry.addEventListener('click', function () { load(m); }); }
     if (!m.rows && !m.loading && !m.error) { load(m); }
   }
-  // 依 500 筆分批儲存。每批成功就從待儲存移除並更新已儲存分類；中途失敗時，已存的批次保留，
-  // 其餘仍待儲存，錯誤交給 Ui.run 顯示，使用者可以再按一次儲存。
+  // 每 500 筆分成一批儲存。每批成功後就從待儲存中移除，並更新已儲存的分類。中途失敗時，已經存好的批次會保留，
+  // 其餘科目仍是待儲存，錯誤交給 Ui.run 顯示，使用者可以再按一次儲存。
   function saveChanges(m) {
     var codes = Object.keys(m.changes);
     var batches = [];
     for (var i = 0; i < codes.length; i += SAVE_BATCH) { batches.push(codes.slice(i, i + SAVE_BATCH)); }
     var last = null;
-    // 第一批在按下儲存的同一輪送出；之後依序一批接一批。
+    // 第一批在按下儲存的同一輪就送出，之後依序一批接一批送。
     function saveBatch(index) {
       if (index >= batches.length || model !== m || key(Store.getState()) !== m.key) { return Promise.resolve(); }
       var batch = batches[index];
@@ -309,10 +309,10 @@
         (m.rows || []).forEach(function (row) {
           if (Object.prototype.hasOwnProperty.call(m.saved, row.accountNumber)) { row.categoryId = m.saved[row.accountNumber]; }
         });
-        // 存檔後讀不回科目配對摘要時，回應不帶摘要欄位：保留畫面上原本的摘要與比對用的批次，
-        // 只套用失效結果並顯示提醒。
+        // 存檔後如果讀不回科目配對摘要，回應就不帶摘要欄位。這時保留畫面上原本的摘要與比對用的批次，
+        // 只套用失效的結果並顯示提醒。
         if (data.batchId) {
-          // setter 同步重繪前先對齊新批次，分類設定改名不丟棄尚未保存的選擇。
+          // setter 會同步重繪，所以先把 key 對齊新批次，這樣分類設定改名時也不會丟掉尚未儲存的選擇。
           m.key = key(Object.assign({}, Store.getState(), { importState:
             Object.assign({}, Store.getState().importState, { accountMapping: data }) }));
           Store.setAccountMappingState(data);
@@ -338,7 +338,7 @@
     return Object.keys(model.changes).length;
   }
 
-  // 儲存科目分類會清除預篩選結果與第五步的篩選情境，連還沒存的條件也會清掉，對話框要先寫明。
+  // 儲存科目分類會清除預篩選結果與第五步的篩選情境，連還沒存的條件也會清掉，所以對話框要先寫明。
   function workClearedBySave() {
     var state = Store.getState();
     return {
@@ -354,10 +354,10 @@
     return '';
   }
 
-  // 離開第四步、執行預篩選或離開案件前，如果還有沒儲存的分類就先問，用第五步篩選情境也在用的共用對話框
-  // （Ui.confirmUnsaved）。回傳 Promise<boolean>：true 表示可以繼續。
+  // 離開第四步、執行預篩選或離開案件前，如果還有沒儲存的分類就先詢問，用的是第五步篩選情境也在用的共用對話框
+  // （Ui.confirmUnsaved）。回傳 Promise<boolean>，true 表示可以繼續。
   // consequence 說明不儲存會怎樣，continueLabel 是「不儲存也繼續」那顆按鈕的文字。
-  // options.saveable 為 false 時不提供「儲存並繼續」：匯入 GL 或 TB、確認配對與匯入科目配對檔本身就會清除或取代
+  // options.saveable 為 false 時不提供「儲存並繼續」，因為匯入 GL 或 TB、確認配對與匯入科目配對檔本身就會清除或取代
   // 已儲存的分類，先存也留不住。
   function confirmPending(consequence, continueLabel, options) {
     var count = pendingCount();

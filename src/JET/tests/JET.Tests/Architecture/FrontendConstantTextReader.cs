@@ -4,7 +4,7 @@ using Xunit;
 
 namespace JET.Tests.Architecture;
 
-/// <summary>只讀取JS文字常數及具名整數的串接；不執行JS，也不拿Domain答案代替前端實際值。</summary>
+/// <summary>只讀取 JS 文字常數與具名整數的串接，不執行 JS，也不拿 Domain 答案代替前端實際值。</summary>
 internal static class FrontendConstantTextReader
 {
     private const string Token = @"(?:'(?:[^'\\]|\\['\\nrt])*'|PRESCREEN_DEFAULTS\.[A-Za-z]\w*)";
@@ -18,7 +18,7 @@ internal static class FrontendConstantTextReader
         foreach (Match item in Regex.Matches(array.Groups["body"].Value,
             @"\{\s*value:\s*'(?<key>[^']+)'\s*,\s*label:\s*(?<expression>" + Expression + @")\s*(?:,|\})"))
         {
-            // Add拒絕重複key，不能讓後列悄悄覆蓋前列後還通過雙向鏡像。
+            // 使用 Add 拒絕重複的 key，避免後列悄悄覆蓋前列後仍通過雙向鏡像檢查。
             result.Add(item.Groups["key"].Value, Evaluate(source, item.Groups["expression"].Value));
         }
         Assert.NotEmpty(result);

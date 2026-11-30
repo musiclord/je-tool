@@ -7,9 +7,9 @@ using Xunit;
 namespace JET.Tests.Application;
 
 /// <summary>
-/// 「正式底稿匯出」（export.workingPaperStream）的固定答案測試：每個分支至少一個方法，
-/// 合成資料固定、預期值寫死。只碰案件資料夾的改名與清單更新的案例，直接對報告檔儲存測。
-/// 已有測試的分支不重複：請求驗證在 WorkingPaperExportRequestValidationTests，取消清暫存檔在 WorkingPaperExportCancellationTests，
+/// 「正式底稿匯出」（export.workingPaperStream）的固定答案測試。每個分支至少有一個測試方法，
+/// 合成資料固定，預期值直接寫死。只涉及案件資料夾改名與清單更新的案例，直接對報告檔儲存測試。
+/// 已有測試的分支不再重複：請求驗證在 WorkingPaperExportRequestValidationTests，取消時清除暫存檔在 WorkingPaperExportCancellationTests，
 /// 驗證報告那一組的改名還原在 ReportBatchPublicationTests。
 /// </summary>
 public sealed class WorkingPaperExportBranchTests
@@ -53,7 +53,7 @@ public sealed class WorkingPaperExportBranchTests
 
     // ── 只重算這次選取的情境 ───────────────────────────────────────────────
 
-    /// <summary>命中先清空並標成失效：只選第一個情境時只有它重算，案件仍是失效；全選之後才回到目前版本。</summary>
+    /// <summary>命中先清空並標成失效。只選第一個情境時只有它重算，案件仍然是失效狀態，全選之後才會回到目前版本。</summary>
     [Theory]
     [InlineData("sqlite")]
     public async Task OnlySelectedScenarios_AreRecomputed_TheCaseStaysStaleUntilAllAreSelected(string provider)
@@ -106,7 +106,7 @@ public sealed class WorkingPaperExportBranchTests
         Assert.Single(await TbImportBranchTests.ReadAuditAsync(host, prepared.Id, provider));
     }
 
-    /// <summary>寫入途中出錯：暫存檔清掉，前一版底稿與清單都不動。</summary>
+    /// <summary>寫入途中出錯時，暫存檔會被清掉，前一版底稿與清單都維持原樣。</summary>
     [Fact]
     public async Task WriterFails_LeavesNoFile_AndKeepsThePriorVersion()
     {
@@ -132,7 +132,7 @@ public sealed class WorkingPaperExportBranchTests
 
     // ── 改名成新版本時不覆寫同名底稿 ─────────────────────────────────────
 
-    /// <summary>檔名決定之後、改名之前，資料夾裡出現同名檔：不覆寫，請使用者重新匯出拿新檔名。</summary>
+    /// <summary>檔名決定之後、改名之前，資料夾裡出現同名檔時不覆寫，而是請使用者重新匯出，取得新的檔名。</summary>
     [Fact]
     public async Task SameNameAppearsBeforePublication_IsRefusedWithTheFixedReason_AndTheForeignFileStays()
     {
@@ -192,7 +192,7 @@ public sealed class WorkingPaperExportBranchTests
         await AssertOnlyThePriorVersionAsync(store, directory, prior, manifestBytes);
     }
 
-    /// <summary>底稿已改名成功、清單卻更新失敗：新檔刪回去，清單維持原樣。</summary>
+    /// <summary>底稿已改名成功、清單卻更新失敗時，會刪掉新檔，清單維持原樣。</summary>
     [Fact]
     public async Task ManifestUpdateFails_TheNewVersionIsRemovedAgain()
     {
@@ -213,7 +213,7 @@ public sealed class WorkingPaperExportBranchTests
         await AssertOnlyThePriorVersionAsync(store, directory, prior, manifestBytes);
     }
 
-    /// <summary>連還原都失敗（新檔被別的程式開著刪不掉）：句子改說新檔仍保留，兩個原因都留在例外裡。</summary>
+    /// <summary>連還原都失敗時（新檔被其他程式開著而刪不掉），訊息改說新檔仍保留，兩個失敗原因都留在例外裡。</summary>
     [Fact]
     public async Task RestoreFails_TheNewVersionIsKept_AndTheMessageSaysSo()
     {
@@ -257,7 +257,7 @@ public sealed class WorkingPaperExportBranchTests
 
     // ── 發布後寫 report.publish 操作紀錄 ─────────────────────────────────
 
-    /// <summary>每個版本各留一筆；工作底稿每次都是新檔，汰換數永遠是 0。</summary>
+    /// <summary>每個版本各留一筆紀錄。工作底稿每次都是新檔，所以汰換數永遠是 0。</summary>
     [Theory]
     [InlineData("sqlite")]
     public async Task EachVersion_WritesOneReportPublishRecord_WithoutCountingAReplacement(string provider)
@@ -278,7 +278,7 @@ public sealed class WorkingPaperExportBranchTests
 
     // ── 改名前最後一次檢查取消 ─────────────────────────────────────────────
 
-    /// <summary>暫存檔已寫完、通知「即將發布」時取消：不改名、不更新清單、不寫操作紀錄；已重算的命中留著。</summary>
+    /// <summary>暫存檔已寫完、通知「即將發布」時才取消，這時不改名、不更新清單，也不寫操作紀錄，但已重算的命中會留著。</summary>
     [Theory]
     [InlineData("sqlite")]
     public async Task CancelledAtTheLastCheckBeforeRename_PublishesNothing_AndKeepsThePriorVersion(string provider)
@@ -308,7 +308,7 @@ public sealed class WorkingPaperExportBranchTests
         Assert.Equal(1, await HitsAsync(host, prepared.Id, provider, 2));
     }
 
-    /// <summary>取消在改名的瞬間才送到：最後一次檢查已經過了，這次發布照常完成。</summary>
+    /// <summary>取消在改名的瞬間才送到時，最後一次檢查已經過了，所以這次發布照常完成。</summary>
     [Fact]
     public async Task CancelRequestedDuringTheRename_IsTooLate_ThePublicationCompletes()
     {
@@ -331,9 +331,9 @@ public sealed class WorkingPaperExportBranchTests
         Assert.Empty(Directory.GetFiles(directory, "*.tmp"));
     }
 
-    // ── 佈置：完整 action ────────────────────────────────────────────────────────
+    // ── 測試準備：完整 action ────────────────────────────────────────────────────────
 
-    /// <summary>GL 兩筆、驗證與預篩選各跑一次，存兩個情境（借方、貸方各命中一筆）；同一種資料庫只建一次範本。</summary>
+    /// <summary>GL 兩筆，驗證與預篩選各跑一次，再存兩個情境，借方、貸方各命中一筆。同一種資料庫只建一次範本。</summary>
     private static async Task<ReportRevisionStateTests.Prepared> PrepareAsync(HandlerTestHost host, string provider)
     {
         var copied = await CaseTemplates.CopyIntoAsync(host, $"working-paper:{provider}", async templateHost =>
@@ -378,7 +378,7 @@ public sealed class WorkingPaperExportBranchTests
         WriteFailureRollbackTests.ScalarAsync(host, projectId, provider,
             "SELECT filter_stale FROM result_stale_state WHERE singleton = 1;");
 
-    // ── 佈置：直接對報告檔儲存 ──────────────────────────────────────────────────
+    // ── 測試準備：直接對報告檔儲存 ──────────────────────────────────────────────────
 
     private static (ProjectReportStore Store, string Directory) CreateStore(
         TempProjectRoot root, Action<string, string, bool>? moveFile = null, TimeProvider? time = null)

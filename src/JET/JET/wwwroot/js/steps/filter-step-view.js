@@ -1,7 +1,7 @@
 /*
-  第五步：進階條件篩選 —— 檢視狀態與資料世代。
-  純檢視狀態（頁籤、摺疊、選取中的條件）、重繪動態用的識別、母體範圍、欄位錯誤提示，
-  以及案件、已存清單、資料或結果版本改變時對齊檢視狀態。這些狀態只放畫面上，不寫進草稿，也不送出。
+  第五步：進階條件篩選的檢視狀態與資料世代。
+  管理純檢視狀態（頁籤、摺疊、選取中的條件）、重繪動態用的識別、篩選範圍與欄位錯誤提示，
+  並在案件、已存清單、資料或結果版本改變時重新對齊檢視狀態。這些狀態只放在畫面上，不寫進草稿，也不送往後端。
   第五步分成五個檔案，說明見 filter-step.js 開頭；各檔把自己的函式掛在 JetUi.FilterStep，其他檔案透過它呼叫。
 */
 (function (global) {
@@ -9,9 +9,9 @@
 
   var Store = global.JetStore;
   var Ui = global.JetUi;
-  // 第五步五個檔案共用的函式與檢視狀態；各檔在結尾把自己的函式掛上去。
+  // 第五步五個檔案共用的函式與檢視狀態，各檔在結尾把自己的函式掛上去。
   var FilterStep = Ui.FilterStep = Ui.FilterStep || {};
-  // 其他檔案定義的函式：呼叫時才去 FilterStep 取，所以和載入順序無關。
+  // 其他檔案定義的函式，呼叫時才到 FilterStep 取用，所以和載入順序無關。
   function forward(name) { return function () { return FilterStep[name].apply(null, arguments); }; }
   var ruleValueControl = forward('ruleValueControl');
   var ensureScenarioPreview = forward('ensureScenarioPreview');
@@ -28,9 +28,9 @@
     return views[key];
   }
 
-  // app.js 的 JetMotion 用的識別：同一個條件或條件組物件在每次重繪都用同一個 data-motion-key，
-  // 加入的長出來、移除與清除的收起來。只放在畫面上，不寫進草稿，也不送出。
-  // 還沒有條件組時畫的空白第 1 組，和之後真的建立的第 1 組是同一塊，所以建組時接手它的識別。
+  // 給 app.js 的 JetMotion 用的識別。同一個條件或條件組物件在每次重繪時都用同一個 data-motion-key，
+  // 讓加入的條件長出來、移除與清除的條件收起來。這些識別只放在畫面上，不寫進草稿，也不送出。
+  // 還沒有條件組時畫出的空白第 1 組，和之後真正建立的第 1 組是同一塊，所以建組時會接手它的識別。
   var motionKeys = new WeakMap();
 
   var motionSerial = 0;
@@ -51,9 +51,9 @@
     if (previous && next && motionKeys.has(previous)) { motionKeys.set(next, motionKeys.get(previous)); }
   }
 
-  // 頁籤底下的窗格原地切換，切換時不閃：新的窗格從舊窗格的高度平順變成自己的高度，舊的那一份疊在底下淡掉，
-  // 下面的內容跟著移動；裡面原本就打開的展開區不因為窗格重新出現而再長一次（app.js 的 JetMotion.swap）。
-  // chosen 挑出要顯示的窗格；fill 在它顯示之後、量高度之前補上還沒畫的內容。
+  // 頁籤底下的窗格在原地切換，切換時不會閃爍。新的窗格從舊窗格的高度平順變成自己的高度，舊的那一份疊在底下淡出，
+  // 下面的內容跟著移動。裡面原本就打開的展開區，不會因為窗格重新出現而再長一次（app.js 的 JetMotion.swap）。
+  // chosen 挑出要顯示的窗格，fill 在窗格顯示之後、量高度之前補上還沒畫的內容。
   function showOnly(panes, chosen, fill) {
     var list = Array.prototype.slice.call(panes).filter(Boolean);
     var to = list.filter(chosen)[0] || null;
@@ -65,8 +65,8 @@
     if (fill) { fill(); }
   }
 
-  // focusValue：起訖或門檻留空的條件，焦點直接移到要填的值。
-  // 加入的條件正由標籤帶過去時，中欄跟著標籤平順捲到這一列（app.js 的 JetMotion），這裡不瞬間捲過去，移焦點也不捲。
+  // focusValue 為真時，起訖或門檻留空的條件會把焦點直接移到要填的值。
+  // 加入的條件正由標籤帶過去時，中欄會跟著標籤平順捲到這一列（app.js 的 JetMotion），所以這裡不直接跳過去，移動焦點時也不捲動。
   function revealAddedRule(rule, focusValue) {
     FilterStep.selectedRule = rule;
     global.JetFocus.defer(function () {
@@ -104,19 +104,19 @@
       : null;
   }
 
-  /* ---- 欄位驗證提示（就近顯示在欄位旁，不依賴可收合的訊息欄） -------------
-     錯誤訊息放在欄位旁邊，同時用紅框和紅字提示，不只靠顏色，讓使用者不必另外找訊息欄。
-     這是純呈現輔助：標紅框、在欄位（form__row）下方插一行紅字；驗證以後端為準。
-     全前端只有第五步使用，所以放在本檔。 */
+  /* ---- 欄位驗證提示 -------------
+     錯誤訊息直接顯示在欄位旁，使用者不必到可收合的訊息欄另外找。提示同時用紅框和紅字，不只靠顏色區分。
+     這裡只負責呈現，在欄位加上紅框，並在欄位所在的 form__row 下方插入一行紅字，驗證結果以後端為準。
+     整個前端只有第五步用到，所以放在本檔。 */
 
-  // 在欄位上加紅框並在其所在 form__row 下方顯示一行訊息。message 省略時沿用既有文字。
+  // 在欄位上加紅框，並在欄位所在的 form__row 下方顯示一行訊息。省略 message 時沿用原本的文字。
   function setFieldError(input, message) {
     if (!input) { return; }
     input.classList.add('form__input--error');
     input.setAttribute('aria-invalid', 'true');
     var row = input.parentNode;
     if (!row) { return; }
-    // 正在收起的舊訊息不沿用；新的一行從欄位下方長出來，清掉時收回去（出現與消失都要有動態）。
+    // 正在收起的舊訊息不沿用。新的一行訊息從欄位下方長出來，清掉時收回去，出現與消失都有動態。
     var err = row.querySelector('.field-error:not([data-motion-folding])');
     if (!err) {
       err = document.createElement('span');
@@ -130,7 +130,7 @@
     if (message != null) { err.textContent = message; }
   }
 
-  // 清掉某欄位的錯誤狀態（紅框與訊息）。使用者修正欄位時即呼叫，避免「持續責備」。訊息收回欄位下方再拿掉。
+  // 清掉欄位的錯誤狀態，包括紅框與訊息。使用者一修正欄位就呼叫，避免錯誤提示一直掛著。訊息會先收回欄位下方再移除。
   function clearFieldError(input) {
     if (!input) { return; }
     input.classList.remove('form__input--error');
@@ -143,33 +143,32 @@
   }
 
   /* ============================================================================
-     檢視狀態（module 層；絕不進 draft、絕不進 wire）。
-     草稿的每次結構變更都走 setFilterDraft，再 bump 全部重繪；展開狀態若只存在 DOM，使用者每加一條
-     條件，挑選區就收回、已存情境詳情就收合並丟掉已載入的預覽，每改一次都要重新打開。因此把這些
-     純檢視狀態放到重繪之外。放 module 層而非 Store：比照匯入精靈「模組區域狀態」的慣例
-     （見 state.js touch() 的註解），Store 不需要知道單一步驟的展開細節；生命週期由本模組在每次
-     render 時自行對齊（syncViewState）。
-       examplePick      —— 正在選欄位的範例（範例需要文字型攸關資料元素欄位且有兩個以上可選時）。
-       openScenarios    —— 已存情境詳情展開狀態（index → true）。
-       scenarioPreviews —— 已存情境命中預覽的快取（index 對到第一頁傳票與符合的傳票數、分錄筆數）；
-                           只有可用的已儲存版本才快取。
-                           草稿編輯不影響已存情境的命中（已存定義只在 commit 時變），跨草稿編輯保留
-                           快取是安全的。
-       highRiskSummaryOpen / highRiskSummaryData —— 高風險條件彙總展開狀態與情境摘要（highRiskSummaryScenarios）快取。
-       cleanDraftKey    —— 換成目前這份草稿後，第一次畫好時的內容；之後內容不同才算有還沒存的修改。
-                           換草稿時清成 null，下一次 bind 在自動名稱與卡片身分收斂後補記。
-       ruleErrors       —— 後端回報、對得到條件列的錯誤：每一則記是哪一條條件、原因，以及那條條件送出時的樣子。
-       saveNotice       —— 儲存鈕上方提示框現在寫的那一則提示，沒有時是 null。
-                           這兩項跟著草稿走：換成另一份草稿就清掉。畫到畫面上與各自收起的時機見 filter-step.js。
-     重置時機（四個訊號、範圍遞減）：
-       1. 案件切換或同案重新載入（project 參照變）→ 全重置。
-       2. 已存清單被替換（savedScenarios 參照變＝commit 成功、移除情境、resume、resetWorkflow）
-          → 重置詳情與彙總——index 對位與命中都可能已變。
-       3. 已保存 resultRef 換版（revision／scope 變）→ 只作廢資料快取，保留展開狀態。
-       4. 底層資料世代變（GL／科目配對／分類／授權清單／行事曆的匯入狀態，加上後端回報命中失效的次數）
-          → 只作廢資料快取：已存定義沒變、展開狀態保留，但命中是舊資料算的，restore 會就地重抓。
-          哪些上游修改會作廢命中由後端回應的失效清單決定，TB 和 GL 相同，
-          前端收到後 filterResultGeneration 遞增，就落在這個訊號裡。
+     檢視狀態只存在模組內，不會寫入 draft，也不會送到後端。
+     草稿每次有結構變更都會經過 setFilterDraft，再由 bump 全部重繪。如果展開狀態只存在 DOM，使用者每加一條
+     條件，挑選區就會收回，已存情境詳情也會收合，並丟掉已載入的預覽，每改一次都要重新打開。所以把這些
+     純檢視狀態放在重繪之外。放在模組層而不放進 Store，是比照匯入精靈「模組區域狀態」的慣例
+     （見 state.js 的 touch() 註解），Store 不需要知道單一步驟的展開細節。生命週期由本模組在每次
+     render 時用 syncViewState 自行對齊。
+       examplePick：正在選擇欄位的範例（當範例需要文字型攸關資料元素欄位，且有兩個以上可選時使用）。
+       openScenarios：已存情境詳情的展開狀態對照表（以 index 對應 true）。
+       scenarioPreviews：已存情境命中預覽的快取（以 index 對應第一頁傳票與符合的傳票數、分錄筆數），
+                         只有在已儲存版本可用時才快取。草稿編輯不會影響已存情境的命中（已存定義只在 commit 時變更），
+                         因此跨草稿編輯保留快取是安全的。
+       highRiskSummaryOpen 與 highRiskSummaryData：高風險條件彙總的展開狀態，以及情境摘要（highRiskSummaryScenarios）快取。
+       cleanDraftKey：換成目前這份草稿後第一次畫好時的內容。之後內容不同才算有尚未儲存的修改。
+                      換草稿時清成 null，下一次 bind 在自動名稱與卡片身分收斂後補記。
+       ruleErrors：後端回報且對應得到條件列的錯誤，每一則記錄是哪一條條件、原因，以及那條條件送出時的內容。
+       saveNotice：儲存按鈕上方提示框目前顯示的提示，沒有時為 null。
+                   這兩項會跟著草稿走，換成另一份草稿就清掉。畫到畫面上與各自收起的時機見 filter-step.js。
+     重置時機（依影響範圍由大到小分為四種訊號）：
+       1. 案件切換或同案重新載入（project 參照改變）：全部重置。
+       2. 已存清單被替換（savedScenarios 參照改變，發生在 commit 成功、移除情境、開啟案件時還原或 resetWorkflow 時）：
+          重置詳情與彙總，因為 index 對應與命中結果都可能已經改變。
+       3. 已保存的 resultRef 換版（revision 或 scope 改變）：只作廢資料快取，保留展開狀態。
+       4. 底層資料世代變動（GL、科目配對、分類、授權清單與行事曆的匯入狀態，加上後端回報命中失效的次數）：
+          只作廢資料快取。已存定義沒有變，展開狀態也保留，但命中是用舊資料算的，所以由 restore 就地重新讀取。
+          哪些上游修改會讓命中失效由後端回應的失效清單決定，TB 與 GL 的處理方式相同，
+          前端收到後遞增 filterResultGeneration，就會觸發這個訊號。
      ============================================================================ */
   function freshViewState() {
     return {
@@ -193,8 +192,8 @@
 
   FilterStep.viewState = freshViewState();
 
-  // 第五步現在畫在上面的那一塊畫面，由 render 記下。中央面板每次重畫都換一塊新的；等後端回應之後才要改畫面的程式
-  // 一律從這裡取，不用送出當時的那一塊，那一塊可能已經不在畫面上。
+  // 第五步目前顯示在畫面上的那一塊，由 render 記下。中央面板每次重畫都會換一塊新的，所以等後端回應後才要改畫面的程式
+  // 一律從這裡取，因為送出當時的那一塊可能已經不在畫面上。
   FilterStep.shownContainer = null;
 
   var viewProjectKey = null;
@@ -229,11 +228,11 @@
     scenarioResponseGuards = {};
   }
 
-  // 底層資料世代追 GL／科目配對／分類／授權名單／行事曆的匯入狀態，加上後端回報命中失效的次數；
-  // 上游修改（含 TB）要不要作廢命中，由後端回應的失效清單決定，前端不自己判斷。草稿編輯完全不碰這些參照。
+  // 底層資料世代追蹤 GL、科目配對、分類、授權名單與行事曆的匯入狀態，再加上後端回報命中失效的次數。
+  // 上游修改（包括 TB）要不要作廢命中，由後端回應的失效清單決定，前端不自己判斷。草稿編輯完全不會動到這些參照。
   function dataGeneration(state) {
     var imp = state.importState;
-    // filterResultGeneration：後端回報篩選命中失效時遞增，例如修改準備日。
+    // filterResultGeneration 在後端回報篩選命中失效時遞增，例如修改準備日之後。
     return [imp.gl, imp.accountMapping, imp.authorizedPreparer, imp.calendar,
       state.mapping.gl.committed, state.accountCategory, state.filterResultGeneration];
   }
@@ -274,7 +273,7 @@
     if (state.filter.draft !== viewDraftRef) {
       viewDraftRef = state.filter.draft;
       FilterStep.viewState.cleanDraftKey = null;
-      // 條件列的錯誤與儲存鈕上方的提示說的是上一份草稿。
+      // 條件列的錯誤與儲存鈕上方的提示都屬於上一份草稿，所以一併清掉。
       FilterStep.viewState.ruleErrors = [];
       FilterStep.viewState.saveNotice = null;
     }
@@ -287,7 +286,7 @@
       FilterStep.viewState.highRiskSummaryOpen = false;
       FilterStep.viewState.highRiskSummaryData = null;
       FilterStep.viewState.pendingRemovalIndex = null;
-      // 「已儲存「A」」只在 A 仍是已存情境時顯示；上游修改清掉情境或 A 被刪除後就收起。
+      // 儲存情境 A 之後的「已儲存」提示，只在 A 仍是已存情境時顯示。上游修改清掉情境，或 A 被刪除後，這個提示就收起。
       if (FilterStep.viewState.lastSavedName && !state.filter.savedScenarios.some(function (scenario) { return scenario.name === FilterStep.viewState.lastSavedName; })) {
         FilterStep.viewState.lastSavedName = null;
       }
@@ -309,19 +308,19 @@
     }
   }
 
-  // 一組條件還缺什麼前置條件，沒有缺項時是空字串。判斷與句子都在 ui-core.js 的規則需求表，它逐項鏡像後端（驗證以後端為準）；
-  // 欄位條件的欄位與常用查法、範例、常用篩選條件的卡片、預篩選分頁與條件卡片都讀這一個函式。第五步不能用 GL 沒有配對的欄位。
+  // 回傳一組條件還缺哪些前置條件，沒有缺項時是空字串。判斷與句子都寫在 ui-core.js 的規則需求表，這份表逐項對應後端，驗證以後端為準。
+  // 欄位條件的欄位與常用查法、範例、常用篩選條件的卡片、預篩選分頁與條件卡片都讀這個函式。第五步不能使用 GL 沒有配對的欄位。
   function requirementNote(rules) {
     return Ui.ruleRequirementNote(Store.getState(), rules);
   }
 
-  // 一條條件本身還缺什麼，不含子條件；子條件在畫面上各有自己的卡片。
+  // 回傳一條條件本身還缺什麼，不含子條件，因為子條件在畫面上各有自己的卡片。
   function ownRequirementNote(rule) {
     return Ui.ruleRequirementNote(Store.getState(), [rule], true);
   }
 
   // 要拿掉的條件先輕微快速地晃一下再收起來（app.js 的 JetMotion.removing）。
-  // 移除鈕在條件列裡的由 app.js 的 REMOVAL_SOURCES 處理；按鈕不在要拿掉的條件裡時（例如再按一次常用篩選條件的卡片），在這裡說明是哪幾條。
+  // 移除鈕在條件列裡時，由 app.js 的 REMOVAL_SOURCES 處理。按鈕不在要拿掉的條件裡時（例如再按一次常用篩選條件的卡片），由這裡指出要拿掉哪幾條。
   function announceRemoval(rules) {
     if (!rules.length || !global.JetMotion || typeof global.JetMotion.removing !== 'function') { return; }
     global.JetMotion.removing({ keys: rules.map(function (rule) { return motionKey(rule, 'rule'); }) });
@@ -334,7 +333,7 @@
   }
 
   // 晚一點才讀回來的內容（例如打開已儲存情境後才載入的傳票），整塊從原本的高度平順變成新的高度，
-  // 不在讀回來的那一刻一下子撐開。element 要有 data-motion-key，app.js 的 JetMotion 才認得是同一塊。
+  // 避免讀回來的那一刻突然撐開。element 要有 data-motion-key，app.js 的 JetMotion 才認得是同一塊。
   function fillSmoothly(element, fill) {
     if (element && global.JetMotion && typeof global.JetMotion.morph === 'function' && element.hasAttribute('data-motion-key')) {
       global.JetMotion.morph(element, fill);
@@ -355,7 +354,7 @@
     var statusClass = needsResave
       ? 'population-scope__status population-scope__status--pending'
       : 'population-scope__status';
-    // 還沒有可用的已儲存版本時，寫已儲存的篩選情境尚未套用目前規則。
+    // 還沒有可用的已儲存版本時，狀態寫成已儲存的篩選情境尚未套用目前規則。
     var statusText = committed ? '在 GL 中篩選分錄。已儲存版本：查核期間內的分錄。' : '已儲存的篩選情境尚未套用目前規則。';
 
 
@@ -363,7 +362,7 @@
       '<section class="population-scope" aria-labelledby="population-scope-heading">' +
         '<div class="population-scope__head">' +
           '<div>' +
-            // GL 的定義放在標題的提示；常駐的只有狀態與下一步。
+            // GL 的定義放在標題的滑鼠提示裡，常駐文字只有狀態與下一步。
             '<h3 class="population-scope__title" id="population-scope-heading" title="' + Ui.esc(POPULATION_SCOPE_DEFINITION) + '">GL：查核期間內的分錄</h3>' +
           '</div>' +
         '</div>' +
@@ -386,8 +385,8 @@
       Ui.tabAttributes(FilterStep.viewState.workspacePane === key, 'filter-pane-' + key, 'filter-tab-' + key) + '>' + Ui.esc(label) + '</button>';
   }
 
-  // bump 全重繪後回填「已展開」惰性面板的內容（hidden 與按鈕文字已在 HTML 生成時還原；這裡補內容：
-  // 已存情境詳情與彙總用 viewState 快取回填、無快取才重抓——見 ensureScenarioPreview／ensureHighRiskSummaryContent）。
+  // bump 全部重繪後，回填已展開的延遲載入面板內容。hidden 狀態與按鈕文字已在產生 HTML 時還原，這裡只補上內容。
+  // 已存情境詳情與彙總優先用 viewState 快取回填，沒有快取才重新讀取，見 ensureScenarioPreview 與 ensureHighRiskSummaryContent。
   function restoreViewState(container) {
     var draftPreview = Store.getState().filter.preview;
     if (draftPreview && draftPreview.voucherPage) {
@@ -405,8 +404,8 @@
     if (FilterStep.viewState.highRiskSummaryOpen) { ensureHighRiskSummaryContent(container); }
   }
 
-  // 返回可見的情境標題按鈕，不聚焦已收起的操作選單；原列消失後改回同一位置的下一列、
-  // 末列則回前一列，清單歸零時回清單標題，不讓焦點落回 document body。
+  // 移除情境後，焦點回到看得見的情境標題按鈕，不停在已收起的操作選單上。原本那一列消失後，焦點移到同一位置的下一列，
+  // 移除的是最後一列時就回到前一列。清單清空時回到清單標題，避免焦點落回 document body。
   function restoreScenarioRemovalFocus(container, index) {
     function target() {
       var current = document.querySelector('.filter-workspace') || container;

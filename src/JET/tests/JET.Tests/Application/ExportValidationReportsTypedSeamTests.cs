@@ -69,7 +69,7 @@ public sealed class ExportValidationReportsTypedSeamTests
         var fieldInfos = new RecordingFieldInfoFactsPort(
             tb:
             [
-                // 欄位事實帶來歷與對應的 JET 欄位，手工建的事實照投影器的寫法填入；
+                // 欄位事實帶著來歷與對應的 JET 欄位，手工建的事實照投影器的寫法填入。
                 // 改名欄位的「配對前欄位名稱」寫來源欄名本身，不加任何符號。
                 new FieldInfo(2, "期末餘額", null, LegacyFieldKind.Number, null, 0),
                 new FieldInfo(1, "會計科目編號_TB", "客戶科目", LegacyFieldKind.Text, 20, null, FieldInfoOrigin.Renamed, JetFieldCatalog.TbAccountNumber)
@@ -228,8 +228,8 @@ public sealed class ExportValidationReportsTypedSeamTests
             BlankDescriptionCount: 7L,
             ApprovalDateNotInPeriodCount: 8L,
             SourceQualityFindingCount: 9L);
-        // 投影只留總帳日期空白的計數，不帶樣本列；摘要 JSON 的 sampleRows 留給前端用，
-        // 上面仍把樣本列寫進摘要，確認解析器會略過它。
+        // 投影只留下總帳日期空白的筆數，不帶樣本列。摘要 JSON 的 sampleRows 是給前端用的，
+        // 上面仍把樣本列寫進摘要，用來確認解析器會略過它。
         var actualProjection = Assert.IsType<ValidationReportProjection>(validationWriter.Projection);
         Assert.Equal(expectedProjection, actualProjection);
         Assert.Equal(summaryJson, validationWriter.Context?.SummaryJson);
@@ -394,7 +394,7 @@ public sealed class ExportValidationReportsTypedSeamTests
         }
     }
 
-    // 正式組裝一定帶入科目分類與欄位配對 store；這裡提供已確認的 GL 欄位配對，讓報表中繼資料可以建立。
+    // 正式組裝一定會帶入科目分類與欄位配對 store。這裡提供已確認的 GL 欄位配對，讓報表中繼資料可以建立。
     private sealed class FixedMetadataMappingStore : IMappingStateStore
     {
         public Task SaveAsync(
@@ -625,7 +625,7 @@ public sealed class ExportValidationReportsTypedSeamTests
             CancellationToken cancellationToken)
         {
             Assert.Equal(expectedProjectId, projectId);
-            // 發布後清單有自己的短期限；使用者的晚到取消不得傳入此刷新。
+            // 發布後重新讀取清單時有自己的短期限，使用者較晚才送出的取消不能傳進這次清單更新。
             Assert.True(cancellationToken.CanBeCanceled);
             Assert.False(cancellationToken.IsCancellationRequested);
             Assert.Equal(new[] { "content-written", "published" }, CatalogOrder);

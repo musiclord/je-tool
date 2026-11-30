@@ -9,9 +9,9 @@ namespace JET.Tests.Infrastructure;
 public sealed class DirectTemplateWorkbookEditorTests
 {
     /// <summary>
-    /// 帶 localSheetId 的定義名稱屬於一張工作表，值是那張工作表的位置，從 0 起算。
-    /// 移除第二張工作表後，屬於它的名稱一起拿掉；第三張往前移到第二個位置，它的名稱改成 1；
-    /// 第一張的名稱與不屬於任何工作表的名稱不變。
+    /// 帶 localSheetId 的定義名稱屬於某一張工作表，localSheetId 是那張工作表的位置，從 0 起算。
+    /// 移除第二張工作表時，屬於它的名稱會一起拿掉。第三張往前移到第二個位置，屬於它的名稱的 localSheetId 改成 1。
+    /// 第一張的名稱與不屬於任何工作表的名稱都不變。
     /// </summary>
     [Fact]
     public void RemoveWorksheet_DropsItsLocalNamesAndMovesLaterOwnersUp()

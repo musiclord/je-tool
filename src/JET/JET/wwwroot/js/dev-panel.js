@@ -1,12 +1,13 @@
 /*
-  開發者面板：資料庫唯讀檢視（dev-only，不屬於正式的操作流程；provider 標籤依後端動態顯示）。
+  開發者面板：以唯讀方式檢視資料庫內容。這個面板只在 Debug 組建出現，不屬於正式的操作流程。
+  資料庫種類的標籤依後端回傳的 provider 顯示。
 */
 (function (global) {
   'use strict';
 
   var Ui = global.JetUi;
 
-  // 區域狀態（dev-only，不進 Store）
+  // 這個面板的狀態只供開發使用，所以存在面板自己的變數裡，沒有放進 Store。
   var dev = { tables: [], selected: null, offset: 0, limit: Ui.TABLE_PAGE_SIZE, totalCount: 0 };
 
   function initDevPanel() {
@@ -46,7 +47,7 @@
           return '<option value="' + Ui.esc(t.name) + '">' + Ui.esc(t.name) + '（' + Ui.countText(t.rowCount) + '）</option>';
         }).join('');
 
-        // provider 標籤只用於 dev-info 行(面板標題維持 provider 中立,見 index.html)。
+        // provider 標籤只放在 dev-info 這一行，面板標題不寫資料庫種類（見 index.html）。
         var providerLabels = { sqlite: 'SQLite ' };
         var providerLabel = providerLabels[data.databaseProvider] || (data.databaseProvider + ' ');
         var sizeKb = Math.round((data.fileSizeBytes || 0) / 102.4) / 10;

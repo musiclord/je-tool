@@ -90,7 +90,7 @@ public static class TbRowProjector
 
         var accountNumber = GetMappedValue(row, spec, TbMappingKeys.AccountNumber);
         var accountName = GetMappedValue(row, spec, TbMappingKeys.AccountName);
-        // 共用的長度上限（TextStorageLimits）；超過就回列錯誤，不截斷。
+        // 科目編號與科目名稱超過共用的長度上限（TextStorageLimits）時，這一列回報錯誤，文字不會被截斷後存入。
         if (TextTooLong(row, spec, TbMappingKeys.AccountNumber, accountNumber, TextStorageLimits.KeyUtf16CodeUnits, out error)
             || TextTooLong(row, spec, TbMappingKeys.AccountName, accountName, TextStorageLimits.TextUtf16CodeUnits, out error))
         {

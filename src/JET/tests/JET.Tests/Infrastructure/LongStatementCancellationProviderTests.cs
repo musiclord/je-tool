@@ -12,14 +12,14 @@ using Xunit;
 namespace JET.Tests.Infrastructure;
 
 /// <summary>
-/// 執行中的長語句在取消後要很快停下，畫面上回「作業已取消」。
-/// 這裡用真正的長語句，200 毫秒後取消，
-/// 要求 10 秒內停下；交易內被中斷的寫入不得留下資料，同一條連線之後照常可用。
-/// 取消要以取消例外回報；丟出資料庫自己的例外（例如 SqliteException），經 bridge 會變成非預期錯誤。
+/// 執行中的長語句在取消後要很快停下，回到畫面的是「作業已取消」。
+/// 這裡用真正會跑很久的語句，200 毫秒後取消，要求在 10 秒內停下。
+/// 交易內被中斷的寫入不能留下資料，同一條連線之後也要照常可用。
+/// 取消要用取消例外回報。如果丟出的是資料庫自己的例外（例如 SqliteException），經過 bridge 後會變成非預期錯誤。
 /// </summary>
 public sealed class LongStatementCancellationProviderTests
 {
-    /// <summary>十億層遞迴，不取消要跑很久。</summary>
+    /// <summary>遞迴十億層的查詢，沒有取消的話要跑很久。</summary>
     private const string LocalLongCount =
         "SELECT COUNT(*) FROM (WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM c WHERE x < 1000000000) SELECT x FROM c) AS t";
 
@@ -166,7 +166,7 @@ public sealed class LongStatementCancellationProviderTests
         string longRead,
         Action<DbConnection, DbCommand> interruptDirectly)
     {
-        // 與 AppCompositionRoot 相同的引擎錯誤映射。
+        // 資料庫引擎錯誤的轉換方式和 AppCompositionRoot 相同。
         var dispatcher = new ActionDispatcher(
             [new LongStatementHandler(createConnection, longRead, interruptDirectly)],
             NullLogger<ActionDispatcher>.Instance,
@@ -236,7 +236,7 @@ public sealed class LongStatementCancellationProviderTests
         return Convert.ToInt64(await command.ExecuteScalarAsync(CancellationToken.None));
     }
 
-    /// <summary>用 action 的取消權杖跑一條長語句；產品取消失效時同樣由安全網在 30 秒後中斷。</summary>
+    /// <summary>用 action 的取消權杖執行一條長語句。產品的取消沒有生效時，同樣由安全網在 30 秒後中斷。</summary>
     private sealed class LongStatementHandler(
         Func<DbConnection> createConnection,
         string sql,

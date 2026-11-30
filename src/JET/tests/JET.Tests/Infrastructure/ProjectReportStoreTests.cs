@@ -9,9 +9,9 @@ using Xunit;
 namespace JET.Tests.Infrastructure;
 
 /// <summary>
-/// 報告檔儲存的最小單元測試。只涵蓋這個 store 自己的承諾：寫壞或取消不留暫存檔、
-/// 工作底稿每次新檔、其餘覆蓋同名檔、舊 manifest 仍能列出、檔案狀態如實回報、殘留的舊控制檔
-/// 直接清掉。不核對內容、不擋載入，那些是它刻意不做的事。
+/// 報告檔儲存的最小單元測試，只涵蓋這個 store 自己保證的行為：寫入失敗或取消時不留暫存檔，
+/// 工作底稿每次另存新檔，其餘報告覆蓋同名檔，舊的 manifest 仍能列出，檔案狀態如實回報，殘留的舊控制檔直接清掉。
+/// 這個 store 刻意不核對報告內容，載入時也不會被它擋下。
 /// </summary>
 public sealed class ProjectReportStoreTests
 {
@@ -161,7 +161,7 @@ public sealed class ProjectReportStoreTests
     {
         using var root = new TempProjectRoot();
         var (store, directory) = Create(root);
-        // 只有零位元組檔案與合成 metadata，不生成數千份工作簿。
+        // 這裡只用零位元組的檔案與合成的 metadata，不真的產生數千份工作簿。
         var entries = Enumerable.Range(0, 4_096).Select(index => new
         {
             reportId = index.ToString("x32"), kind = "workingPaper",
@@ -298,7 +298,7 @@ public sealed class ProjectReportStoreTests
             Assert.True(File.Exists(Path.Combine(directory, report.RelativeFileName)));
         }
 
-        // 同一秒內第二次匯出補流水號；時間走了以後又回到純時間戳。
+        // 同一秒內第二次匯出時補上流水號，時間過了以後又回到只有時間戳記的檔名。
         Assert.NotEqual(first.RelativeFileName, second.RelativeFileName);
         Assert.NotEqual(second.RelativeFileName, third.RelativeFileName);
         Assert.Equal(3, Directory.GetFiles(directory, "*_WorkingPaper_*.xlsx").Length);
@@ -334,9 +334,9 @@ public sealed class ProjectReportStoreTests
         Assert.Equal(2, listed.Bytes);
     }
 
-    // 清單裡記的檔名結尾和現在的不同時（較早匯出的報告）：
-    // 清單照紀錄的檔名列出，檔案沒被動過就不標成在 JET 之外改過，也照樣能標成過期。
-    // 再匯出一次寫的是現在的檔名，清單只留新的那一筆；較早的檔案留在案件資料夾，JET 不改名也不刪除。
+    // 較早匯出的報告，清單裡記的檔名結尾可能和現在的不同。這時清單照紀錄的檔名列出，
+    // 檔案沒被動過就不會標成在 JET 之外改過，也照樣能標成過期。
+    // 再匯出一次時寫的是現在的檔名，清單只留新的那一筆。較早的檔案留在案件資料夾，JET 不改名也不刪除。
     [Theory]
     [InlineData(ReportKind.InfReport, "INFReport", "INF_Report")]
     [InlineData(ReportKind.PrescreenReport, "PrescreeningReport", "Pre-screeningReport")]
@@ -454,7 +454,7 @@ public sealed class ProjectReportStoreTests
         Assert.Equal(3, listed.Count);
     }
 
-    // 報告清單不讀 sourceRefs、createdUtc 這兩個欄名；這裡一筆用 JET 寫出的欄名，另一筆只有這兩個欄名，核對後者不列出。
+    // 報告清單不讀 sourceRefs 與 createdUtc 這兩個欄名。這裡一筆用 JET 寫出的欄名，另一筆只有這兩個欄名，確認後者不會列出。
     [Fact]
     public async Task ListAsync_Manifest_IgnoresSha256AccountMappingAndOldFieldNameEntries()
     {
@@ -528,8 +528,8 @@ public sealed class ProjectReportStoreTests
         Assert.Equal(written.ReportId, Assert.Single(await store.ListAsync(ProjectId, CancellationToken.None)).ReportId);
     }
 
-    // 檔名不能當成案件資料夾裡的一個檔案的紀錄，和其他讀不懂的紀錄一樣不列出；報告清單不因此擋住讀取。
-    // JET 自己不會寫出這種檔名，只會出自 JET 以外對 reports.json 的改動。
+    // 紀錄裡的檔名根本不能當成案件資料夾裡的檔案時，這筆紀錄和其他讀不懂的紀錄一樣不列出，報告清單也不會因此擋住讀取。
+    // JET 自己不會寫出這種檔名，只有在 JET 以外改動 reports.json 時才會出現。
     [Theory]
     [InlineData("..")]
     [InlineData(".")]

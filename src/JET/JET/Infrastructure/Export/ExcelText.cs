@@ -11,7 +11,7 @@ namespace JET.Infrastructure;
 
 /// <summary>
 /// 儲存格文字寫進活頁簿前的編碼，以及 JET 讀回自己寫的文字時的還原，依 Excel 文字的 _xHHHH_ 跳脫格式：
-/// XML 不允許的字元寫成 _xHHHH_；CR 也這樣寫，因為讀取 XML 時 CR 會被換成 LF；原文裡會被讀成跳脫格式的底線寫成 _x005F_。
+/// XML 不允許的字元寫成 _xHHHH_。CR 也這樣寫，因為讀取 XML 時 CR 會被換成 LF。原文裡會被讀成跳脫格式的底線則寫成 _x005F_。
 /// Tab、LF 與成對的 surrogate 照原樣寫入。報告與範本的文字儲存格只透過這裡建立。
 /// 文字寫成 inline string 還是寫進共用字串表，也只在這裡決定：工作表屬於寫法和 Excel 存檔時相同的正式輸出時，
 /// <see cref="SetText"/> 與 <see cref="SetVerbatimText"/> 把文字寫進共用字串表，格子只放編號；其他活頁簿寫成 inline string。
@@ -174,7 +174,7 @@ internal static class ExcelText
 
     /// <summary>
     /// 寫出的字數不超過上限就照 <see cref="Encode"/> 的結果寫。超過時從頭累加每個字元寫出的字數，
-    /// 加到放不下為止，再接上註明。成對的 surrogate 當成一個字元，放不下就整對不寫，不會切開。
+    /// 加到放不下為止，再接上註明。成對的 surrogate 當成一個字元，放不下時整對都不寫，不會從中間切開。
     /// 截出的開頭單獨編碼時，結尾附近的底線可能不必再寫成 _x005F_，所以實際寫出的字數只會比累加的少。
     /// </summary>
     private static string EncodeWithinLimit(string value, WorksheetPart part)
@@ -300,7 +300,7 @@ internal static class ExcelText
 
     /// <summary>
     /// 工作表寫入失敗時記下 <c>worksheet_write</c> 階段、工作表名稱，以及第一個含 XML 不允許字元的儲存格與該字元的碼位。
-    /// 工作表名稱都是程式寫死的範本名稱，不是案件資料；只記位置與碼位，不記文字。
+    /// 工作表名稱都是程式寫死的範本名稱，裡面沒有案件資料。儲存格只記位置與碼位，不記儲存格的文字。
     /// 供 catch 的 when 條件使用，一律回傳 false，例外照原樣往外丟。
     /// </summary>
     public static bool MarkWriteFailure(Exception error, WorksheetPart? part, IEnumerable<Cell> cells) =>
@@ -334,7 +334,7 @@ internal static class ExcelText
         return SupportFailureDiagnostics.Mark(error, "worksheet_write", [.. fields]);
     }
 
-    /// <summary>這個 part 在 workbook.xml 登記的工作表名稱；找不到時不記。</summary>
+    /// <summary>這個 part 在 workbook.xml 登記的工作表名稱。找不到時回傳 null，失敗紀錄就不帶工作表名稱。</summary>
     private static string? SheetName(WorksheetPart? part)
     {
         if (part is null)

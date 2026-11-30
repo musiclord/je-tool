@@ -93,7 +93,7 @@ public abstract class ImportFromFileHandler : IApplicationActionHandler
         var facts = await Task.Run(
             async () =>
             {
-                // 先把每個來源的標頭都讀完，才把資料列交給 repository；讀標頭要讀的內容有上限，不會讀完整個檔。
+                // 先把每個來源的標頭都讀完，才把資料列交給 repository。讀標頭時讀取的內容有上限，不會把整個檔讀完。
                 // 這樣後面的來源標頭或選項有問題時，資料庫不會白白寫入前面來源的匯入暫存表。
                 var columnsBySource = new List<IReadOnlyList<string>>(sourceCount);
                 for (var index = 0; index < sourceCount; index++)
@@ -130,11 +130,11 @@ public abstract class ImportFromFileHandler : IApplicationActionHandler
                         item.Request.SheetName,
                         item.Request.EncodingName,
                         item.Request.Delimiter?.ToString(),
-                        // 欄名在第幾列：只有使用者指定第 2 列以後才記下來；第 1 列就是預設的讀法，不另外記。
+                        // 使用者把欄名列指定在第 2 列以後時才記下列號。欄名在第 1 列是預設的讀法，所以不另外記。
                         HeaderRow: item.Request.LeadingRowsToSkip > 0 ? item.Request.LeadingRowsToSkip + 1 : null);
 
                     // 讀檔途中推播 import.progress；沒有完成事件，是否完成看這個 action 的回應。
-                    // sourceNo 與 sourceCount 是這次 action 裡的第幾個來源與來源總數，不是這一批匯入累計的來源序號。
+                    // sourceNo 與 sourceCount 只算這次 action 送來的來源，分別是第幾個與總數，和整批匯入累計的來源序號無關。
                     var rows = WithSourceContext(
                         WithProgress(
                             _reader.ReadRowsAsync(item.Request, cancellationToken),

@@ -6,7 +6,7 @@ public sealed record GlMappingSpec(
 {
     public GlMappingOptions Options { get; init; } = GlMappingOptions.NormalizeLegacy(Mapping);
 
-    /// <summary>是否已把「傳票文件項次」(lineItem)對應到來源欄;未對應時投影層會自動逐傳票編號。</summary>
+    /// <summary>是否已把「傳票文件項次」（lineItem）對應到來源欄。沒有對應時，投影層會自動逐張傳票編號。</summary>
     public bool HasLineItem =>
         Mapping.TryGetValue(GlMappingKeys.LineItem, out var column) && !string.IsNullOrWhiteSpace(column);
 }
@@ -87,7 +87,7 @@ public interface IMappingStateStore
     Task<CommittedMapping?> FindAsync(string projectId, DatasetKind kind, CancellationToken cancellationToken);
 
     /// <summary>
-    /// 重新匯入（取代或附加）會讓已確認的配對失效；失效前最後一次確認的配對留在這裡，重開案件時當草稿帶回，
+    /// 重新匯入（取代或附加）會讓已確認的配對失效。失效前最後一次確認的配對留在這裡，重開案件時當草稿帶回，
     /// 使用者不必逐欄重選。它不是有效配對，任何計算都不能讀它。沒有保存這份資料的實作回 null，
     /// 畫面就從空白草稿開始。
     /// </summary>
@@ -95,9 +95,9 @@ public interface IMappingStateStore
         Task.FromResult<CommittedMapping?>(null);
 
     /// <summary>
-    /// 目前已確認的 GL 配對在確認時存下的日期提醒，和那次確認配對回應的日期提醒相同；重開案件時讓第三步照樣列出。
-    /// 這份提醒和已確認的配對一起寫下、一起在重新匯入 GL 時清掉。沒有存過時回空清單；
-    /// 存下的內容讀不出來時丟 <see cref="System.Text.Json.JsonException"/>。沒有保存這份資料的實作回空清單。
+    /// 目前已確認的 GL 配對在確認時存下的日期提醒，和那次確認配對回應的日期提醒相同，重開案件時讓第三步照樣列出。
+    /// 這份提醒和已確認的配對一起寫下，也在重新匯入 GL 時一起清掉。沒有存過時回空清單，
+    /// 存下的內容讀不出來時丟出 <see cref="System.Text.Json.JsonException"/>。沒有保存這份資料的實作回空清單。
     /// </summary>
     Task<IReadOnlyList<GlDateNotice>> FindGlDateNoticesAsync(string projectId, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<GlDateNotice>>([]);

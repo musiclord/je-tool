@@ -4,8 +4,8 @@ using Xunit;
 namespace JET.Tests.Application;
 
 /// <summary>
-/// 已落地命中不能掩護舊版 definition。四支直接讀 filter 結果的 query 都必須先驗證目前 revision，
-/// 再碰 filter_hit；否則非空舊資料會繞過「空頁才惰性補算」的既有守衛。
+/// 即使 filter_hit 裡已有命中資料，定義是舊版時查詢仍要判定為過期。四支直接讀取篩選結果的查詢都必須先確認目前的 revision，
+/// 再讀取 filter_hit。否則非空的舊資料會繞過「空頁才惰性補算」這道既有的檢查。
 /// </summary>
 public sealed class FilterDirectQueryStaleGuardTests
 {
@@ -30,7 +30,7 @@ public sealed class FilterDirectQueryStaleGuardTests
         }
         """;
 
-    // 狀態轉換：current commit（非空 hits）→ 只把 definition logicVersion 降版 → 任一直接 query 都 stale。
+    // 先提交目前版本、有命中的結果，再只把定義的 logicVersion 改成舊版，之後任一支直接查詢都應回報過期。
     [Theory]
     [InlineData("query.filterHitsPage", "{\"scenarioPosition\":1,\"pageSize\":50}")]
     [InlineData("query.highRiskSummaryScenarios", "{}")]

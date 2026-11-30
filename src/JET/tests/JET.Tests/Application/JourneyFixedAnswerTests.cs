@@ -12,9 +12,9 @@ namespace JET.Tests.Application;
 public sealed class JourneyFixedAnswerTests
 {
     /// <summary>
-    /// fixed seed INF sample member sequence：同一 demo 案件建兩份，各自 validate.run 落地 INF 樣本後，
-    /// 以小 pageSize 走訪 query.infSamplePage 到底，斷言完整 wire row 序列完全相同。>pageSize 擋住只走首頁就看似通過的情況。
-    /// 比對兩個各自建立的 SQLite 案件，確認固定種子在不同案件抽出同一份樣本。
+    /// 固定種子時 INF 樣本的成員與順序：同一份示範案件建兩份，各自執行 validate.run 寫入 INF 樣本後，
+    /// 用較小的 pageSize 逐頁讀完 query.infSamplePage，斷言兩邊回應的每一列依序完全相同。樣本數要大於 pageSize，
+    /// 避免只讀第一頁就看似通過。比對的是兩個各自建立的 SQLite 案件，確認固定種子在不同案件會抽出同一份樣本。
     /// </summary>
     [Fact]
     public async Task InfSampleMemberSequence_FixedSeed_IsTheSameInTwoSeparateCases()
@@ -60,8 +60,8 @@ public sealed class JourneyFixedAnswerTests
         });
 
     /// <summary>
-    /// 逐頁帶 nextCursor 走訪 query.infSamplePage 到底，回傳完整 wire row 序列；
-    /// 不另外計算預期樣本，只比對兩個案件在同一種子下抽出的成員與順序。
+    /// 逐頁帶 nextCursor 讀完 query.infSamplePage，依序回傳每一列回應的各欄內容。
+    /// 這裡不另外計算預期樣本，只比對兩個案件在同一種子下抽出的成員與順序。
     /// </summary>
     private static async Task<List<string>> WalkInfSamplePagesAsync(HandlerTestHost host, int pageSize)
     {
@@ -93,8 +93,8 @@ public sealed class JourneyFixedAnswerTests
     }
 
     /// <summary>
-    /// 自動編號：lineItem 未對應的 GL 批次（多傳票、每傳票多列、交錯送入）投影後，
-    /// (voucher_number, source_row_number, line_item) 序列符合逐傳票依 source_row_number 編號的手算答案。
+    /// 自動編號：沒有配對 lineItem 的 GL 批次（多張傳票、每張多列、交錯送入）投影後，
+    /// (voucher_number, source_row_number, line_item) 的序列符合每張傳票依 source_row_number 編號的手算答案。
     /// </summary>
     [Fact]
     public async Task GlAutoNumbering_LineItemUnmapped_RestartsAtOneForEachVoucher()

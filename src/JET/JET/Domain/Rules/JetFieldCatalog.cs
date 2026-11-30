@@ -1,8 +1,8 @@
 namespace JET.Domain;
 
 /// <summary>
-/// 一個來源配對位置。配對必填性描述的是某個 mapping mode 是否要求使用者提供位置，
-/// 與正規化後資料庫欄位能否為 NULL 是兩個不同維度。
+/// 一個來源配對位置。配對是否必填，指的是某個 mapping mode 是否要求使用者為這個位置指定來源欄，
+/// 和正規化後的資料庫欄位能不能是 NULL 無關。
 /// </summary>
 internal sealed record JetMappingSlot(
     string Key,
@@ -14,7 +14,7 @@ internal sealed record JetMappingSlot(
     bool IncludeInFieldInfo,
     bool IncludeInMappingUi);
 
-/// <summary>語意欄正規化後的值是哪一種型別。宣告成 internal，不去擴充已經公開的 <c>GlFieldKind</c>。</summary>
+/// <summary>語意欄正規化後的值是哪一種型別。另外宣告成 internal，避免擴充已經公開的 <c>GlFieldKind</c>。</summary>
 internal enum JetFieldValueKind
 {
     Text,
@@ -39,7 +39,7 @@ internal enum JetFieldDerivedSource
 }
 
 /// <summary>
-/// 正規化後的 GL／TB 語意欄。多個來源位置可以共同產生同一個語意欄；
+/// 正規化後的 GL 或 TB 語意欄。多個來源位置可以共同產生同一個語意欄，
 /// 例如 TB 的各種金額表示法最後都產生 <c>changeAmount</c>。
 /// </summary>
 internal sealed record JetFieldDefinition(
@@ -54,11 +54,11 @@ internal sealed record JetFieldDefinition(
 {
     /// <summary>
     /// 報告與底稿上這個欄位的輸出名稱，照舊版範本加 _JE、_TB。欄位資訊、底稿 step4-1 符合高風險條件傳票明細與
-    /// 資料可靠性抽樣清單都從這裡取名，不另寫字面字串；過帳狀態的輸出欄是照來源欄複製出來的「過帳碼_JE」。
+    /// 資料可靠性抽樣清單都從這裡取名，不在別處另寫字串。過帳狀態的輸出欄是照來源欄複製出來的「過帳碼_JE」。
     /// </summary>
     internal string? LegacyFieldName { get; init; }
 
-    /// <summary>沒有來源欄時，系統是否另外產生值；有的話這個欄位在條件與規則裡算已配對。</summary>
+    /// <summary>沒有來源欄時，系統是否另外產生值。會產生的話，這個欄位在條件與規則裡算已配對。</summary>
     internal JetFieldDerivedSource DerivedSource { get; init; }
 
     /// <summary>
@@ -68,15 +68,15 @@ internal sealed record JetFieldDefinition(
 }
 
 /// <summary>
-/// GL 與 TB 語意欄的目錄，Domain 裡以這一份為準。公開的配對鍵清單與可篩選欄位清單都只從這份目錄產生；
-/// 目錄不產生 DDL、wire 格式或前端程式碼。
+/// GL 與 TB 語意欄的目錄，Domain 裡以這一份為準。公開的配對鍵清單與可篩選欄位清單都只從這份目錄產生。
+/// DDL、wire 格式與前端程式碼不從這份目錄產生。
 /// </summary>
 internal static class JetFieldCatalog
 {
     internal const string GlVoucherNumber = "voucherNumber";
     internal const string GlLineItem = "lineItem";
     internal const string GlDate = "glDate";
-    // action 鍵 approvalDate 表示「傳票核准日」，不是 Document Date；儲存欄為 approval_date。
+    // action 鍵 approvalDate 指的是「傳票核准日」，儲存欄是 approval_date，不要和 Document Date 混淆。
     internal const string GlApprovalDate = "approvalDate";
     internal const string GlAccountNumber = "accountNumber";
     internal const string GlAccountName = "accountName";
@@ -132,7 +132,7 @@ internal static class JetFieldCatalog
         {
             DerivedSource = JetFieldDerivedSource.SameAsGlDate
         },
-        // 沒有傳票日期（voucherDate）欄位，順序值 4 空著；其餘欄位的順序值不重排。
+        // 目錄沒有傳票日期（voucherDate）欄位，順序值 4 空著，其餘欄位的順序值也不重排。
         Field(
             DatasetKind.Gl, GlAccountNumber, JetFieldValueKind.Text, 5, storageNullable: true, "account_number",
             "會計科目編號_JE", isGenericFilterField: true,
@@ -254,14 +254,14 @@ internal static class JetFieldCatalog
         GlFieldsByMappingKey[key];
 
     /// <summary>
-    /// 依配對鍵找出這個來源位置產生的 TB 語意欄。回傳欄位的 <c>SemanticSqlTarget</c> 講的是產生出來的語意欄；
+    /// 依配對鍵找出這個來源位置產生的 TB 語意欄。回傳欄位的 <c>SemanticSqlTarget</c> 講的是產生出來的語意欄，
     /// 例如各種金額來源位置都產生 <c>changeAmount</c>。
     /// </summary>
     internal static JetFieldDefinition FindTbSemanticFieldByMappingKey(string key) =>
         TbFieldsByMappingKey[key];
 
     /// <summary>
-    /// 來源欄配到這些位置時，裡面是金額。資料預覽的 PBC-GL、PBC-TB 與第三步的來源表，只把配到這些位置的來源欄靠右；
+    /// 來源欄配到這些位置時，裡面是金額。資料預覽的 PBC-GL、PBC-TB 與第三步的來源表，只把配到這些位置的來源欄靠右。
     /// 前端 ui-core.js 的 GL_FIELDS、TB_FIELDS 用 amount: true 標出同一批位置，兩邊要一致。GL 的金額欄位底下另有借貸別與借貸代碼，它們不是金額，所以逐一列出。
     /// </summary>
     internal static IReadOnlySet<string> AmountMappingKeys(DatasetKind dataset) => dataset switch
@@ -279,14 +279,14 @@ internal static class JetFieldCatalog
             TbFields.Single(static field => field.SemanticIdentity == TbChangeAmount).MappingSlots.Select(static slot => slot.Key),
             StringComparer.Ordinal);
 
-    /// <summary>依語意欄名稱找 GL 欄位；欄位資訊記下的 JetField 不是標準欄（例如攸關資料元素的 fieldId）時回 null。</summary>
+    /// <summary>依語意欄名稱找 GL 欄位。欄位資訊記下的 JetField 不是標準欄時回傳 null，例如攸關資料元素的 fieldId。</summary>
     internal static JetFieldDefinition? FindGlFieldBySemanticIdentity(string semanticIdentity) =>
         GlFieldsBySemanticIdentity.GetValueOrDefault(semanticIdentity);
 
     /// <summary>
     /// 判斷目前已確認的配對是否真的為指定的 GL 語意欄提供來源欄。
-    /// 依目錄裡這個語意欄對應的配對位置去查，配對值空白一律當成沒有來源；
-    /// 不因為 <c>gl</c> 有這個欄位、或投影後整欄是 NULL，就去猜它能不能用。
+    /// 依目錄裡這個語意欄對應的配對位置去查，配對值空白一律當成沒有來源。
+    /// <c>gl</c> 有這個欄位，或投影後整欄是 NULL，都不拿來推測它能不能用。
     /// </summary>
     internal static bool HasMappedGlSemanticField(
         IReadOnlyDictionary<string, string> mapping,
@@ -301,8 +301,8 @@ internal static class JetFieldCatalog
     }
 
     /// <summary>
-    /// 已確認的 GL 配對下，條件與規則能使用的語意欄位，依目錄順序：欄位有來源欄，或目錄標示的衍生來源成立。
-    /// 第四步、第五步與前端停用說明都讀這一份。沒有帶投影設定時，依配對本身推出傳票核准日的模式。
+    /// 依目錄順序，列出在已確認的 GL 配對下，條件與規則能使用的語意欄位。欄位要有來源欄，或目錄標示的衍生來源成立，才算能用。
+    /// 第四步、第五步與前端的停用說明都讀這一份。沒有帶投影設定時，從配對本身推出傳票核准日的模式。
     /// </summary>
     internal static IReadOnlyList<string> AvailableGlFields(
         IReadOnlyDictionary<string, string> mapping,
@@ -322,11 +322,12 @@ internal static class JetFieldCatalog
     }
 
     /// <summary>
-    /// 已確認的 GL 配對下，GL 中每一筆分錄都有值的可篩選欄位，依目錄順序。第五步不替這些欄位提供「空白」的比較方式，
-    /// 條件讀回也不寫空白怎麼處理；畫面、條件檢查與讀回都讀這一份，不各自判斷。
-    /// 有三種情形：儲存欄不允許空值，例如金額，來源空白時存成 0；欄位空白的列不納入 GL，例如總帳日期；
-    /// 沒有來源欄、值由系統產生，也就是自動編號的傳票文件項次，以及沿用總帳日期的傳票核准日。
-    /// 攸關資料元素欄位空白時不存值，不在這份清單裡。
+    /// 依目錄順序，列出在已確認的 GL 配對下，GL 中每一筆分錄都有值的可篩選欄位。第五步不替這些欄位提供「空白」的比較方式，
+    /// 條件的讀回也不寫空白怎麼處理。畫面、條件檢查與讀回都讀這一份清單，不各自判斷。
+    /// 欄位會列進來有三種情形。第一種是儲存欄不允許空值，例如金額，來源空白時存成 0。
+    /// 第二種是欄位空白的列不納入 GL，例如總帳日期。第三種是沒有來源欄、值由系統產生，
+    /// 也就是自動編號的傳票文件項次，以及沿用總帳日期的傳票核准日。
+    /// 攸關資料元素欄位空白時不存值，所以不在這份清單裡。
     /// </summary>
     internal static IReadOnlyList<string> NeverBlankGlFields(
         IReadOnlyDictionary<string, string> mapping,
@@ -347,7 +348,7 @@ internal static class JetFieldCatalog
             .ToArray();
     }
 
-    /// <summary>配對鍵在第三步的欄位名稱；不在清單裡時回傳配對鍵本身。</summary>
+    /// <summary>配對鍵在第三步的欄位名稱，不在清單裡時回傳配對鍵本身。</summary>
     internal static string MappingSlotLabel(IReadOnlyList<JetMappingSlot> slots, string key) =>
         slots.FirstOrDefault(slot => slot.Key == key)?.Label ?? key;
 

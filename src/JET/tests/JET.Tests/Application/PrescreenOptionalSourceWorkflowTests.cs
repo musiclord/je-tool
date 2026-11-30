@@ -17,15 +17,15 @@ public sealed class PrescreenOptionalSourceWorkflowTests
             .AddRow("JV-1", "2025-03-01", "1000", "合成科目", "合成來源", "10", 1, "E01")
             .AddRow("JV-1", "2025-03-01", "1000", "合成科目", "合成來源", "10", 0, "E01"),
             databaseProvider: provider, validateForDownstream: true);
-        // 第四步照舊版沒有編製分錄較少的人員與使用較少的科目：缺欄的條件用第五步「編製分錄較少的人員」同一個統計條件；
-        // 第四步看同樣需要傳票建立人員的「依分錄編製者彙總」。
+        // 照舊版，第四步沒有編製分錄較少的人員與使用較少的科目這兩項，所以缺欄的條件用的是第五步「編製分錄較少的人員」的統計條件。
+        // 第四步則檢查同樣需要傳票建立人員的「依分錄編製者彙總」。
         object OptionalScenario() => new { name = "合成缺欄", rationale = "來源修正前後同一條件", groups = new[] { new
         { conditions = new[] { new { type = "entityFrequency", field = "createdBy", countUnit = "entries", countOperator = "lessThanOrEqual", countFrom = 11 } } } } };
         {
             var error = await Assert.ThrowsAsync<JetActionException>(() => host.DispatchAsync("filter.preview",
                 JsonSerializer.Serialize(new { scenario = OptionalScenario() })));
             Assert.Equal(JetErrorCodes.InvalidScenario, error.Code);
-            // 原因只寫「「欄位」尚未選擇來源欄」。
+            // 錯誤原因只寫用「」括起來的欄位名稱，後面接「尚未選擇來源欄」。
             Assert.Contains("「傳票建立人員」尚未選擇來源欄", error.Message);
         }
         var prescreen = await host.DispatchAsync("prescreen.run");

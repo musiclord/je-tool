@@ -11,7 +11,7 @@ namespace JET.Application;
 /// cursor 的內容前端不解讀，照原樣帶回。pageSize 預設 200，最多也是 200。
 /// approvalDateNotInPeriod 用案件的 PeriodStart 與 PeriodEnd 判斷；handler 從 project.json 讀出來，傳給 repository。
 /// 這一頁照目前的總帳逐筆判斷，核准日空白也算不在期間。傳票核准日不可用時這一項不執行，
-/// 驗證結果不記筆數、只寫原因；畫面與報告只在驗證結果的筆數大於零時才要明細，所以不會在這時列出每一筆。
+/// 驗證結果只寫原因，不記筆數。畫面與報告只在驗證結果的筆數大於零時才要明細，所以這時不會列出每一筆。
 /// </summary>
 public sealed class QueryBlankRecordsPageHandler(
     IProjectStore projectStore,
@@ -44,7 +44,7 @@ public sealed class QueryBlankRecordsPageHandler(
                 accountNumber = r.AccountNumber,
                 glDate = r.GlDate,
                 approvalDate = r.ApprovalDate,
-                // 只有「核准日不在期間」裡讀不成日期的核准日有值，是來源的原文；空白與其他類別是 null。
+                // 只有「核准日不在期間」類別裡、核准日讀不成日期的分錄才有值，內容是來源的原文；核准日空白的分錄與其他類別都是 null。
                 approvalDateRawValue = r.ApprovalDateRawValue,
                 description = r.Description
             }).ToArray(),
@@ -53,7 +53,7 @@ public sealed class QueryBlankRecordsPageHandler(
         };
     }
 
-    /// <summary>白名單 switch:非法值丟 invalid_payload(不接受任意字串)。</summary>
+    /// <summary>用白名單 switch 對照類別，只接受列出的四個值，其他字串一律丟出 invalid_payload。</summary>
     private static BlankRecordCategory ParseCategory(string category) => category switch
     {
         "blankAccountNumber" => BlankRecordCategory.BlankAccountNumber,

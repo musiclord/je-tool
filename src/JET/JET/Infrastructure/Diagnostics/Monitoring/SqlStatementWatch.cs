@@ -122,7 +122,7 @@ public sealed class SqlStatementWatch
     }
 }
 
-/// <summary>命令類別呼叫監看模組的入口：沒有監看模組時什麼都不做，監看模組出錯時吞掉，不影響語句本身。</summary>
+/// <summary>命令類別呼叫監看模組的入口。沒有監看模組時什麼都不做；監看模組出錯時把例外吞掉，語句本身照常執行。</summary>
 internal static class SqlStatementObservation
 {
     public static SqlStatementWatch? Begin(ISqlStatementObserver? observer, DbCommand command)

@@ -9,7 +9,7 @@ using SpreadsheetFont = DocumentFormat.OpenXml.Spreadsheet.Font;
 namespace JET.Infrastructure;
 
 /// <summary>
-/// 隨 JET 發布的正式報表範本目錄。檔名是封閉集合，caller 不得傳入路徑。
+/// 隨 JET 發布的正式報表範本目錄。檔名只能是這裡列出的固定名稱，呼叫端不能傳入路徑。
 /// </summary>
 internal sealed class ReportTemplateCatalog
 {
@@ -205,7 +205,7 @@ internal static class ReportTemplatePackage
         {
             IReadOnlyList<SheetStat> sheetStats;
             IReadOnlyList<TruncatedTextCells> truncatedCells;
-            // 輸出從頭寫起，原本的內容整份清掉，不留在檔尾。
+            // 輸出從頭寫起，先把原本的內容整份清掉，舊內容才不會殘留在檔尾。
             output.Position = 0;
             output.SetLength(0);
             // 失敗或取消時不把活頁簿其餘的項目複製過去，output 寫到一半就丟掉；
@@ -458,7 +458,7 @@ internal sealed class WorkbookStylePatcher
     /// <summary>
     /// 產生一個新樣式：底色與框線照 <paramref name="templateStyleIndex"/>，也就是範本原本的樣式；
     /// 其餘都照 <paramref name="sourceStyleIndex"/>，也就是寫出程式用的樣式，包含資料格式、單行對齊與保護設定。
-    /// 兩邊的底色與框線本來就相同時，直接回傳寫出程式的樣式，不新增。
+    /// 兩邊的底色與框線本來就相同時，直接回傳寫出程式的樣式，不另外新增樣式。
     /// </summary>
     internal uint PreserveTemplateFillAndBorder(
         uint templateStyleIndex,

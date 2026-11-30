@@ -6,7 +6,7 @@ using Xunit;
 namespace JET.Tests.Domain;
 
 /// <summary>
-/// 人工與自動分錄的代碼判定：代碼比對不分大小寫，但不做語言上的展開；只指定一側代碼時，其餘的值與空白照設定歸類；
+/// 人工與自動分錄的代碼判定。代碼比對不分大小寫，但不做語言上的展開。只指定一側代碼時，其餘的值與空白照設定歸類，
 /// 判定不了時，錯誤訊息寫出原因與修正方式。
 /// </summary>
 public sealed class ManualAutoPolicyProjectionTests

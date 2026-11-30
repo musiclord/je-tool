@@ -7,12 +7,12 @@ namespace JET.Tests.Application;
 
 public sealed class RetiredFilterConditionTypeTests
 {
-    // 規則需求表讀可用欄位清單；不帶清單就不檢查欄位。
+    // 規則需求表會讀可用欄位清單，這裡沒有帶清單，所以不檢查欄位。
     private static readonly FilterValidationContext Context = new(true, true, true, HasAnyAccountCategory: true);
 
-    // 借貸方向、借貸範圍、「這一側都不屬於」與核心金額的「含正負號」當成無法讀取的內容，
-    // 停用的型別和其他認不得的類型一樣寫「此條件的類型已停用」。預覽與儲存都擋下，已存的原文不改，
-    // 原因不寫重建方式。
+    // 借貸方向、借貸範圍、「這一側都不屬於」與核心金額的「含正負號」都當成無法讀取的內容。
+    // 停用的型別和其他認不得的類型一樣，原因寫「此條件的類型已停用」。預覽與儲存時都會擋下，已存的原文維持不變，
+    // 原因裡也不寫怎麼重建。
     public static TheoryData<string> RetiredSettings => new()
     {
         """{"type":"fieldValue","field":"accountNumber","operator":"in","values":["A"],"drCr":"debit"}""",

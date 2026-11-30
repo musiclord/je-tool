@@ -1,19 +1,20 @@
 'use strict';
-// 第六步完成狀態、版本紀錄與三處進度的情境測試。
+// 第六步完成狀態、版本紀錄與三處進度顯示的情境測試。
 //
-// 使用者的操作：只有過期底稿時看第六步；匯出成功；上游重跑資料驗證；情境刪光後進第六步看紀錄；新增一般報告與新底稿；看條件儲存時間。
-// 夾具：support/frontend-fixtures.cjs 的 usageJourneyFixture（第六步重繪）與 remapAppFixture（左側目錄、步驟文件流與流程總覽）。
-// 刪光情境用 Store.setSavedScenarios([]) 直接設定，不經第五步移除操作。
+// 這裡測的使用者操作有：只有過期底稿時查看第六步、匯出成功、上游重跑資料驗證、刪光情境後進第六步查看紀錄、
+// 新增一般報告與新底稿，以及查看條件的儲存時間。
+// 夾具用 support/frontend-fixtures.cjs 的 usageJourneyFixture 測第六步重繪，用 remapAppFixture 測左側目錄、步驟文件流與流程總覽。
+// 測試直接用 Store.setSavedScenarios([]) 把情境清空，省去第五步的移除操作。
 //
-// 斷言的失敗值一律不是假 DOM 節點（節點只用 === 轉成布林），避免報表展開整棵假 DOM。
-// 預期值使用固定文字，依案例逐字核對或比對意思。
+// 斷言不直接拿假 DOM 節點當失敗值，而是先用 === 轉成布林值，免得失敗報告把整棵假 DOM 展開。
+// 預期值都寫成固定文字，有的案例逐字比對，有的只比對意思。
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const vm = require('node:vm');
 const { usageJourneyFixture, remapAppFixture: baseRemapAppFixture, settle, plain, savedBlankDescription, validationResultData, remapPaper, readWwwroot } = require('./support/frontend-fixtures.cjs');
 
-// remapAppFixture 加上這個檔需要的兩件事（只服務這個檔，寫在這裡，沒有收進支援模組）：
-// 流程總覽的分析區要 overview-bi.js；renderContent 排統計數字時會讀 getComputedStyle，vm 沒有版面，回傳不影響結果的固定值。
+// 這個檔案在 remapAppFixture 上多做兩件事，因為只有這裡用到，所以沒有收進共用的支援模組。
+// 它會載入流程總覽分析區需要的 overview-bi.js。renderContent 排統計數字時會讀 getComputedStyle，但 vm 沒有版面，所以讓它回傳不影響結果的固定值。
 function remapAppFixture() {
   const f = baseRemapAppFixture();
   f.window.getComputedStyle = () => ({ gridTemplateColumns: 'none', display: 'block', position: 'static' });
@@ -22,7 +23,7 @@ function remapAppFixture() {
 }
 
 // 時間顯示成當地的年月日時分，例如「2026/10/02 12:57」。
-// 執行環境的 ICU 在日期與時間之間放的是窄空白（U+2009），所以用 \s 比對；只比對格式，不比對固定時刻（時區會變）。
+// 執行環境的 ICU 在日期與時間之間放的是窄空白（U+2009），所以用 \s 比對。因為時區會變，這裡只比對格式，不比對固定的時刻。
 const LOCAL_TIME = /\d{4}\/\d{2}\/\d{2}\s\d{2}:\d{2}/;
 
 function paper(id, { stale = false, validationResultId = 'v1', scenarioRevision = 'r1', generatedUtc = '2026-01-01T00:00:00Z' } = {}) {
@@ -88,7 +89,7 @@ test('the left progress, the overview count and the step-six completion agree in
       const label = entry.name + ' at step ' + (currentStepIndex + 1);
       f.app.renderStepNav(f.state, f.store.STEPS);
       assert.match(f.$('.toc-progress').textContent, new RegExp('進度 ' + entry.expectedDone + '/6'), label + ': left progress');
-      // 目錄的勾選：完成的步驟打勾，只有目前所在那一步改標成目前位置。
+      // 目錄裡完成的步驟會打勾，只有目前所在的那一步改標成目前位置。
       const tocDone = f.$('[data-bind="step-nav"]').querySelectorAll('.toc-item').map((item, index) => item.className.includes('toc-item--done') ? index : -1).filter(index => index >= 0);
       assert.deepEqual(tocDone, [0, 1, 2, 3, 4, 5].slice(0, entry.expectedDone).filter(index => index !== currentStepIndex), label + ': table of contents marks');
       const overview = overviewOf(f);
@@ -110,7 +111,7 @@ test('exporting a workingPaper completes the case inside step six, and a re-run 
 
   f.change('[data-bind="include-prescreen-report"]', false);
   f.click('[data-action="export-working-paper"]'); await settle();
-  // 沒有條件篩選報告也能匯出；匯出的是全部已儲存情境。
+  // 沒有條件篩選報告也能匯出，匯出的是全部已儲存的情境。
   assert.deepEqual(plain(f.request('exportWorkingPaperStream').payload), { validationResultId: 'v1', scenarioRevision: 'r1', scenarioPositions: [1, 2, 3] });
   const fresh = remapPaper('fresh');
   f.request('exportWorkingPaperStream').resolve({ publishedReport: fresh, reports: [remapPaper('older', true), fresh],
@@ -120,7 +121,7 @@ test('exporting a workingPaper completes the case inside step six, and a re-run 
   const completion = f.$('.completion');
   assert.ok(completion, 'completion appears after a successful export');
   assert.equal(completion.getAttribute('role'), 'status');
-  // 「案件流程已完成」是第六步的完成標題，逐字比對。
+  // 「案件流程已完成」是第六步的完成標題，所以逐字比對。
   assert.equal(completion.querySelector('.completion__title').textContent, '案件流程已完成');
   assert.equal(f.state.currentStepIndex, 5, 'completion is a state of step six, not a seventh step');
   assert.equal(f.requests.some(r => r.action === 'projectSaveProgress'), false, 'completion does not save a new position');
@@ -163,7 +164,7 @@ test('export stays off without a current validation result or when validation sa
   assert.equal(exportOff(), true, 'ineligible validation');
   f.store.setResult('validate', null);
   assert.equal(exportOff(), true, 'no validation result');
-  // 驗證摘要還在但沒有結果識別碼（例如結果已被後端撤回）：沒有可綁定的驗證結果，也不能匯出。
+  // 即使驗證摘要仍在，只要缺少結果識別碼（例如結果已被後端撤回），就沒有可綁定的驗證結果，也無法匯出。
   f.store.setResult('validate', { completenessTest: { eligibility: { isEligible: true } } });
   assert.equal(exportOff(), true, 'no validation result id');
 });
@@ -193,7 +194,7 @@ test('with every scenario deleted the auditor can still open step six to read th
   assert.equal(step.querySelector('[data-action="export-working-paper"]').disabled, false);
   assert.deepEqual(step.querySelector('.report-output').querySelectorAll('[data-report-id]').map(node => node.getAttribute('data-report-id')), ['current']);
 
-  // 沒有版本紀錄時第六步也不鎖，文件流與左側目錄都能進入。
+  // 沒有版本紀錄時第六步也不會鎖住，從步驟文件流與左側目錄都能進入。
   f.store.setReports([]); f.store.setStepIndex(3);
   assert.equal(f.window.JetUi.stepGate(f.state, 5).ok, true);
   f.app.renderContent(f.state, f.store.STEPS[3]);
@@ -254,7 +255,7 @@ test('a workingPaper tied to a result saved under a retired scope does not compl
 
 test('step six lists each saved scenario that still needs editing and keeps export off until they are fixed', () => {
   const f = usageJourneyFixture('export', { redraw: true });
-  // 開案檢查後還有情境要修改：後端不給可用版本（resultRef 是 null），並逐筆列出待修改的情境。這裡只看結構與名稱。
+  // 開案檢查發現還有情境要修改時，後端不給可用版本（resultRef 是 null），並逐筆列出待修改的情境。這裡只核對清單結構與名稱。
   f.store.setFilterResultRef(null);
   f.store.setFilterScenarioCheck({ status: 'needsEdit', recalculatedCount: 1,
     problems: [{ position: 1, name: '第一個', messages: ['合成原因一'] }, { position: 3, name: '第三個', messages: ['合成原因三'] }] });

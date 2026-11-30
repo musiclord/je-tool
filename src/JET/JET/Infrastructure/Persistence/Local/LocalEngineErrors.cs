@@ -22,7 +22,7 @@ public static class LocalEngineErrors
     private const int SqliteCannotOpen = 14;
     private const int SqliteNotADatabase = 26;
 
-    /// <summary>SQLITE_IOERR_NOMEM：讀寫時配置不到記憶體，算記憶體不足，不算讀寫錯誤。</summary>
+    /// <summary>SQLITE_IOERR_NOMEM 是讀寫時配置不到記憶體。它雖然屬於 IOERR，這裡仍當成記憶體不足處理。</summary>
     private const int SqliteIoErrorNoMemory = SqliteIoError | (12 << 8);
 
     /// <summary>從這個例外一路往 InnerException 找 SQLite 的例外並轉換；找不到或認不得時回 null。</summary>
@@ -63,7 +63,7 @@ public static class LocalEngineErrors
             SqliteCorrupt or SqliteNotADatabase => DatabaseCorrupt(),
             // 唯讀包括資料庫檔設成唯讀、放在唯讀的位置，以及共用記憶體檔無法寫入（各種 SQLITE_READONLY 延伸碼）。
             SqliteReadOnly => DatabaseReadOnly(),
-            // 沒有權限、開不了檔或讀寫失敗：常見原因是權限、拔掉的磁碟或網路位置，以及防毒軟體暫時占用檔案。
+            // 沒有權限、無法開檔或讀寫失敗：常見原因是權限不足、磁碟被拔除或網路位置斷線，以及其他程式暫時占用檔案。
             SqlitePermission or SqliteCannotOpen or SqliteIoError => DatabaseUnavailable(),
             SqliteNoMemory => DatabaseOutOfMemory(),
             _ => null
@@ -87,7 +87,7 @@ public static class LocalEngineErrors
         "案件資料庫已損壞，無法繼續使用。請從備份還原案件資料夾，或重新建立案件並匯入資料。",
         innerException: innerException);
 
-    // 僅包住讀到的欄位轉型與內容解析，不包開連線、讀列或寫入，避免把環境錯誤誤報為內容損壞。
+    // 只包住讀到資料後的欄位轉型與內容解析，不包住開啟連線、讀列或寫入，避免把環境錯誤誤判為內容損壞。
     internal static T ReadStoredValue<T>(Func<T> read)
     {
         try

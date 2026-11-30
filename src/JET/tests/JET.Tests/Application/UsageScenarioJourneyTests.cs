@@ -113,8 +113,8 @@ public sealed class UsageScenarioJourneyTests
 
     [Theory]
     [InlineData("sqlite")]
-    // 沒有已儲存情境也能匯出底稿。情境清掉後，畫面上舊的篩選版本與情境位置
-    // 已不是目前的清單，匯出回 stale_result 與清單已變更的說明；重新儲存後可以匯出。
+    // 沒有已儲存情境也能匯出底稿。情境清掉後，畫面上舊的篩選版本與情境位置已經不是目前的清單，
+    // 這時帶著它們匯出會回 stale_result 與清單已變更的說明，重新儲存情境後就可以匯出。
     public async Task TrialBalanceReplacement_ClearsScenariosAndRejectsTheOldSelectionUntilResaved(string provider)
     {
         using var host = new HandlerTestHost();
@@ -165,8 +165,8 @@ public sealed class UsageScenarioJourneyTests
 
     [Theory]
     [InlineData("sqlite")]
-    // 沒有已儲存情境也能匯出底稿。帶著舊篩選版本與情境位置的請求
-    // 回 stale_result、不寫檔；畫面在沒有情境時送 null 的篩選版本與空清單，則寫出一份底稿。
+    // 沒有已儲存情境也能匯出底稿。請求如果帶著舊的篩選版本與情境位置，會回 stale_result 而且不寫檔。
+    // 畫面在沒有情境時送 null 的篩選版本與空清單，這時會寫出一份底稿。
     public async Task NoSavedScenario_RejectsTheOldSelectionAndWritesWorkingPaperWithoutScenarios(string provider)
     {
         using var host = new HandlerTestHost();

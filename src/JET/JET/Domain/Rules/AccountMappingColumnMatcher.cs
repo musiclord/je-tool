@@ -1,6 +1,6 @@
 namespace JET.Domain;
 
-/// <summary>科目配對匯入時辨識欄位；先認領確切標頭，再用關鍵字，最後補未認領欄位。</summary>
+/// <summary>匯入科目配對時辨識三個欄位：先認領欄名完全相符的欄，再用關鍵字找，仍沒認領到的欄位最後依位置補上。</summary>
 internal static class AccountMappingColumnMatcher
 {
     /// <summary>科目配對範本上分類欄的欄名。</summary>
@@ -29,7 +29,7 @@ internal static class AccountMappingColumnMatcher
         var chosen = new int?[3];
         var methods = new AccountMappingColumnResolver.MatchMethod[3];
         var used = new HashSet<int>();
-        // 三種確切欄名都先認領，避免分類的 Account Name 被名稱的寬鬆關鍵字占用。
+        // 三種欄名完全相符的欄都先認領。分類欄的欄名含有 Account Name，先認領才不會被科目名稱的寬鬆關鍵字搶走。
         for (var role = 0; role < 3; role++)
             Find(role, ExactNames[role], exact: true);
         foreach (var role in new[] { 2, 0, 1 })

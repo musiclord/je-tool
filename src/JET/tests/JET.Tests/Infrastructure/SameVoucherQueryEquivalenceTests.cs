@@ -10,8 +10,8 @@ namespace JET.Tests.Infrastructure;
 /// 判斷「同一張傳票裡有沒有某種分錄」的查詢，產品程式先依傳票號碼取一次集合，再接回每一筆分錄。
 /// 測試裡另寫一份讓每一筆分錄各自回頭掃同一張傳票的查詢當對照：
 /// 兩種寫法在同一份合成資料上選到的分錄、順序、筆數與情境標記都要相同，而且都要等於手算的答案。
-/// 合成資料有一張三十多筆分錄的大傳票，裡面同時有符合與不符合的分錄，也有排除在母體外的分錄；
-/// 另有借貸不平的傳票、傳票號碼是 NULL 與空字串的分錄、整張排除在母體外的傳票，以及沒有科目配對的分錄。
+/// 合成資料有一張三十多筆分錄的大傳票，裡面同時有符合與不符合的分錄，也有未納入測試的分錄。
+/// 另外還有借貸不平的傳票、傳票號碼是 NULL 與空字串的分錄、整張未納入測試的傳票，以及沒有科目配對的分錄。
 /// 金額以元寫，寫進資料庫時乘以 100。
 /// </summary>
 public sealed class SameVoucherQueryEquivalenceTests : IDisposable
@@ -41,7 +41,7 @@ public sealed class SameVoucherQueryEquivalenceTests : IDisposable
 
     private static readonly IReadOnlyList<Entry> Entries =
     [
-        // 大傳票：收入貸方、現金貸方、沒有科目配對的借方、其他科目借方，以及一筆排除在母體外的應收借方。
+        // 大傳票：收入貸方、現金貸方、沒有科目配對的借方、其他科目借方，以及一筆未納入測試的應收借方。
         new(1, "BIG", "01", Revenue, -600, CreatedBy: "P3"),
         new(2, "BIG", "02", Cash, -400, Date: "2025-06-29", CreatedBy: "P2"),
         new(3, "BIG", "03", Revenue, -300, CreatedBy: "P3"),
@@ -67,7 +67,7 @@ public sealed class SameVoucherQueryEquivalenceTests : IDisposable
         new(20, "RCV", "01", Others, 400),
         new(21, "EXC", "01", Revenue, -100, Excluded: true),
         new(22, "EXC", "02", Others, 100, Excluded: true),
-        // 唯一的借方排除在母體外。
+        // 唯一的借方未納入測試。
         new(23, "OUT", "01", Revenue, -250),
         new(24, "OUT", "02", Others, 250, Excluded: true),
         .. BigTail.Select(static id => new Entry(id, "BIG", (id - 18).ToString("00"), Revenue, -10, CreatedBy: "P6")),
@@ -80,7 +80,7 @@ public sealed class SameVoucherQueryEquivalenceTests : IDisposable
     private static readonly IReadOnlyList<(int ScenarioId, long[] EntryIds)> SavedHits =
     [
         (1, [1, 3, 7, .. BigTail]),
-        // 一筆傳票號碼是 NULL，一筆排除在母體外。
+        // 一筆傳票號碼是 NULL，一筆未納入測試。
         (2, [19, 24]),
         (3, [5, 13, 57]),
     ];
@@ -163,7 +163,7 @@ public sealed class SameVoucherQueryEquivalenceTests : IDisposable
             Assert.Equal(voucherPositions, positions[voucher]);
         }
 
-        // 位置 2 的命中一筆傳票號碼是 NULL、一筆排除在母體外，沒有任何命中傳票。
+        // 位置 2 的兩筆命中，一筆傳票號碼是 NULL，一筆未納入測試，所以沒有任何命中傳票。
         var (onlySecond, _) = await HighRiskSummaryVoucherPageReader.ReadAsync(
             connection, SqliteDialect.Instance, Population, new PageRequest(null, 200, IncludeTotalCount: true), [2],
             CancellationToken.None);
@@ -339,7 +339,7 @@ public sealed class SameVoucherQueryEquivalenceTests : IDisposable
 
     /// <summary>
     /// 逐筆掃傳票的規則條件：每一筆分錄 g 各自用 EXISTS 或 NOT EXISTS 回頭掃同一張傳票，判斷的內容和產品程式相同。
-    /// 分類一律比對審計角色，和沒有指定選取方式的條件相同。
+    /// 分類一律比對分類用途（semantic_role），和沒有指定選取方式的條件相同。
     /// </summary>
     private static (string Sql, IReadOnlyList<(string Name, object Value)> Parameters) PerEntryScanPredicate(string rule)
     {

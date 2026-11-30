@@ -16,8 +16,8 @@ public sealed class CaseHandoverPreparedByTests
         string id;
         using (var creator = new HandlerTestHost(principalName: "creator.a", projectsRootPath: root.Path))
         {
-            // 案件的建立者要是 creator.a，所以在這個 host 上從頭建案，不複製共用案件；
-            // 用複製時建立者會是共用案件的 host。
+            // 案件的建立者要是 creator.a，所以在這個 host 上從頭建案，不複製共用案件。
+            // 複製共用案件時，建立者會是建立共用案件那個 host 的帳號。
             var prepared = await ReportRevisionStateTests.PrepareAsync(creator, provider, fromScratch: true);
             id = prepared.Id;
             await creator.DispatchAsync("project.releaseLock");
@@ -47,7 +47,7 @@ public sealed class CaseHandoverPreparedByTests
         Assert.Equal("creator.a", reopened.GetProperty("project").GetProperty("operatorId").GetString());
     }
 
-    // 建案者記的是建案當時的使用者全名；換另一個帳號匯出時，三份報告仍寫建案者的使用者全名。
+    // 建案者記的是建案當時的使用者全名，所以換另一個帳號匯出時，三份報告仍寫建案者的使用者全名。
     [Fact]
     public async Task AnotherAccountExports_ReportsKeepTheCreatorsUserFullName()
     {

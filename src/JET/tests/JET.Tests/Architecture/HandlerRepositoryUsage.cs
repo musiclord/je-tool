@@ -16,7 +16,7 @@ namespace JET.Tests.Architecture;
 /// </remarks>
 internal static partial class HandlerRepositoryUsage
 {
-    /// <summary>回傳 <paramref name="className"/> 類別本體用到的資料庫組屬性名稱（已排序、去重）。</summary>
+    /// <summary>回傳 <paramref name="className"/> 類別本體用到的資料庫組屬性名稱（已排序並移除重複）。</summary>
     public static string[] PropertiesUsedBy(string className, params string[] productPathSegments) =>
         PropertiesUsedIn(ReadProduct(productPathSegments), className);
 

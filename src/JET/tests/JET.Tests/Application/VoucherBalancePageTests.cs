@@ -23,8 +23,8 @@ public sealed class VoucherBalancePageTests(DemoProjectFixture fixture)
             cursor = nc.ValueKind == JsonValueKind.Null ? null : nc.GetString();
         } while (cursor is not null);
 
-        // 借貸不平 = 本期母體(gl_date ∈ 會計期間)GROUP BY voucher_number HAVING SUM(amount_scaled)<>0 的組數。
-        // recount 與分頁同口徑(限本期)——期外對照組的不平傳票不入母體,故不計。
+        // 借貸不平的張數，等於 GL 中 gl_date 落在會計期間內的分錄依 voucher_number 分組後，SUM(amount_scaled) 不為 0 的組數。
+        // recount 與分頁查詢的計算範圍相同，都只算本期，期外對照組的不平傳票不在範圍內，所以不計入。
         var total = await DemoProjectPipeline.QueryScalarAsync(fixture.Host, fixture.ProjectId,
             "SELECT COUNT(*) FROM (" +
             " SELECT voucher_number FROM gl " +

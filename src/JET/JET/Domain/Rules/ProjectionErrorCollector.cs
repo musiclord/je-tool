@@ -1,6 +1,6 @@
 namespace JET.Domain;
 
-/// <summary>投影完整掃描的錯誤計數；只保留有界值與列號樣本，不保存全部失敗列。</summary>
+/// <summary>投影完整掃描時收集錯誤。除了總數之外，只保留數量有上限的值與列號樣本，不會把每一筆失敗列都存下來。</summary>
 internal sealed class ProjectionErrorCollector
 {
     internal const int MaxErrorSamples = 50;

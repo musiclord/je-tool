@@ -8,8 +8,8 @@ using JET.Tests.Infrastructure;
 namespace JET.Tests.Application;
 
 /// <summary>
-/// Handler 測試用 host：以真 ActionDispatcher + temp projects root 組裝完整管線。
-/// PublishedEvents 記錄 handler 經 IJetEventPublisher 發出的事件（host→web 推播）。
+/// Handler 測試用 host：以正式 ActionDispatcher 搭配暫存案件根目錄組裝完整流程。
+/// PublishedEvents 記錄 handler 經 IJetEventPublisher 推播到前端網頁的事件。
 /// </summary>
 internal sealed class HandlerTestHost : IDisposable
 {
@@ -34,7 +34,7 @@ internal sealed class HandlerTestHost : IDisposable
         _projectsRoot = projectsRootPath ?? _root.Path;
         _diagnostic = enableDevTools ? new RingBufferLoggerProvider(capacity: 10_000) : null;
         DiagnosticLogDirectory = withDiagnosticLogFile ? Path.Combine(_root.Path, "logs") : null;
-        // 每個 host 預設唯一 principal，跨測試的身分互不相同；需要兩個 host 用同一個身分的測試顯式傳同一 principalName。
+        // 每個 host 預設有唯一的 principal，各測試的身分互不相同；需要兩個 host 用同一個身分的測試，要明確傳入同一個 principalName。
         Principal = principalName ?? $"test-principal-{Guid.NewGuid():N}";
         MonitorOptions = operationMonitorOptions ?? QuietMonitorOptions;
         _runtime =AppCompositionRoot.CreateRuntime(
@@ -45,9 +45,9 @@ internal sealed class HandlerTestHost : IDisposable
             _diagnostic,
             DiagnosticLogDirectory,
             principalName: Principal,
-            // 支援日誌所在的使用者資料目錄釘到本 host 的 temp 根之下，測試絕不碰真 %LOCALAPPDATA%\JET（比照 DiagnosticLogDirectory 作法）。
+            // 支援日誌所在的使用者資料目錄固定放在本 host 的暫存根目錄下，比照 DiagnosticLogDirectory 的做法，測試不會碰到真正的 %LOCALAPPDATA%\JET。
             userProfileDirectory: Path.Combine(_root.Path, "user-profile"),
-            // 測試只用合成的使用者全名；沒有傳時建案者用帳號短名，不查這台電腦的 Windows 帳號。
+            // 測試只用合成的使用者全名。沒有傳入時，建案者用帳號短名，不會去查這台電腦的 Windows 帳號。
             userFullName: userFullName,
             operationMonitorOptions: MonitorOptions,
             additionalSqlStatementObserver: sqlStatementObserver);
@@ -74,13 +74,13 @@ internal sealed class HandlerTestHost : IDisposable
 
     public ActionDispatcher Dispatcher { get; }
 
-    /// <summary>本 host 注入 composition 的當前身分；預設每 host 唯一。</summary>
+    /// <summary>本 host 注入 composition 的目前身分，預設每個 host 都不同。</summary>
     public string Principal { get; }
 
-    /// <summary>診斷日誌檔案 sink 的目錄(withDiagnosticLogFile=true 時於 temp root 下;否則 null)。</summary>
+    /// <summary>診斷日誌檔案 sink 的目錄（withDiagnosticLogFile 為 true 時位於暫存根目錄下，否則為 null）。</summary>
     public string? DiagnosticLogDirectory { get; }
 
-    /// <summary>診斷日誌（dev-only;enableDevTools=false 時為 null）。供測試讀取 ring buffer。</summary>
+    /// <summary>診斷日誌（僅開發工具啟用時提供，enableDevTools 為 false 時為 null），供測試讀取 ring buffer。</summary>
     public IDiagnosticLogStore? DiagnosticLog => _diagnostic;
 
     public string ProjectsRoot => _projectsRoot;
@@ -90,7 +90,7 @@ internal sealed class HandlerTestHost : IDisposable
 
     public IReadOnlyList<(string EventName, object Payload)> PublishedEvents => _events.Published;
 
-    /// <summary>手寫 recording stub：host boundary 不用 mock framework。</summary>
+    /// <summary>手寫的 recording stub；host 邊界不使用 mock framework。</summary>
     private sealed class RecordingEventPublisher : IJetEventPublisher
     {
         public List<(string EventName, object Payload)> Published { get; } = [];
@@ -114,7 +114,7 @@ internal sealed class HandlerTestHost : IDisposable
             cancellationToken,
             correlationId);
 
-        // 把匿名物件 response 轉成 JsonElement，斷言時走 wire shape
+        // 把匿名物件回應轉成 JsonElement，斷言時核對的是實際傳給前端的 JSON 形狀
         var json = JsonSerializer.Serialize(data, new JsonSerializerOptions(JsonSerializerDefaults.Web));
         return JsonDocument.Parse(json).RootElement.Clone();
     }
@@ -151,13 +151,13 @@ internal sealed class HandlerTestHost : IDisposable
 
         public Task RevealInExplorerAsync(string path, CancellationToken cancellationToken)
         {
-            // 測試環境不開檔案總管;host.openFolder 的委派驗證走 recording stub。
+            // 測試環境不開啟檔案總管；host.openFolder 的委派驗證改由 recording stub 處理。
             return Task.CompletedTask;
         }
 
         public void RequestExit()
         {
-            // 測試環境沒有視窗可關閉；host.exitApp 的呼叫驗證走 recording stub。
+            // 測試環境沒有視窗可關閉；host.exitApp 的呼叫驗證改由 recording stub 處理。
         }
     }
 }

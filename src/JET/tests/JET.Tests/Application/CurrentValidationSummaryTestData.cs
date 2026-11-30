@@ -6,8 +6,8 @@ using JET.Domain;
 namespace JET.Tests.Application;
 
 /// <summary>
-/// 只供 Application tests 使用的 current validation-v6 合法摘要。
-/// 需要測 malformed carrier 時，先建立這份完整 shape，再只變異該案例的目標欄位。
+/// 只給 Application 測試使用、符合目前 validation-v6 格式的合法摘要。
+/// 需要測格式錯誤的摘要時，先建立這份完整的形狀，再只改動該案例要測的欄位。
 /// 資料缺漏輔助檢視有「核准日不在期間」的原因欄，預設是能檢查的 0 筆、原因 null。
 /// </summary>
 internal static class CurrentValidationSummaryTestData
@@ -93,7 +93,7 @@ internal static class CurrentValidationSummaryTestData
                         rowCountMatch = storedRowCountMatch,
                         amountMatch = storedAmountMatch
                     },
-                    // 目前驗證一定寫入 warning（可為 null）；不接受缺這一欄的舊格式。
+                    // 目前的驗證一定會寫入 warning，值可以是 null。缺少這一欄的舊格式會被拒絕。
                     eligibility = new
                     {
                         isEligible = storedEligibility,
@@ -124,7 +124,7 @@ internal static class CurrentValidationSummaryTestData
                     sampleRows
                 },
                 // 完整摘要必須有實測計數。
-                // 此合成fixture固定沒有同號多日期，補0/0。
+                // 這份合成 fixture 固定沒有同一傳票號碼出現在不同總帳日期的情形，所以兩個計數都補 0。
                 voucherNumberAcrossGlDates = new { voucherNumberCount = 0L, entryCount = 0L },
                 resultRef = new
                 {

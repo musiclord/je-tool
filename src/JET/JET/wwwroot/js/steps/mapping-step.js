@@ -1,14 +1,14 @@
 /*
   第三步：欄位配對。
-  來源欄位 → JET 邏輯欄位的對應；使用者逐項手動選取，提交標準化在後端執行。
+  這一步由使用者逐項手動選取每個 JET 邏輯欄位對應的來源欄位，提交時的標準化在後端執行。
 
-  每個資料集（GL/TB）的狀態模型：
-    未匯入        → 警示（請先匯入資料）
-    草稿          → 編輯表格 + 預覽/確認配對
-    已提交        → 收合摘要卡（模式、標準化列數、提交時間、key→欄名清單）；
-                    只有「資料預覽」「重新配對」兩個動作，編輯表格不渲染
-    草稿偏離      → 編輯表格 + 「配對已修改」提示 + 重新確認配對/取消變更
-    來源變更失效  → 草稿 + 「來源資料已變更，原配對已失效」橫幅
+  每個資料集（GL 或 TB）的畫面狀態如下：
+    未匯入：顯示警示，提示使用者先匯入資料。
+    草稿：顯示編輯表格，以及預覽與確認配對按鈕。
+    已提交：顯示收合摘要卡（包含模式、標準化列數、提交時間與欄位對應清單），
+            畫面上只有「資料預覽」與「重新配對」兩個動作，沒有編輯表格。
+    草稿偏離：顯示編輯表格、「配對已修改」提示，以及重新確認配對與取消變更按鈕。
+    來源變更失效：顯示草稿與「來源資料已變更，原配對已失效」橫幅。
 */
 (function (global) {
   'use strict';
@@ -16,10 +16,10 @@
   var Store = global.JetStore;
   var Ui = global.JetUi;
 
-  // 「重新配對」的本地旗標：已提交且草稿未偏離時仍顯示編輯畫面。
+  // 記錄使用者是否按了「重新配對」。按了之後，即使已提交且草稿沒有偏離，也照樣顯示編輯畫面。
   var editing = { gl: false, tb: false };
 
-  // PBC-GL 與 PBC-TB 的預覽快取（每資料集一份，依 batchId 失效）。
+  // PBC-GL 與 PBC-TB 的預覽快取，每個資料集一份，batchId 改變時就不再沿用。
   // 形狀：null | { batchId, loading:true } | { batchId, error:true } | { batchId, columns, rows, totalCount }
   var sourceCache = { gl: null, tb: null };
   var sourceResponseGuards = {
@@ -27,9 +27,9 @@
     tb: Ui.createLatestResponseGuard()
   };
 
-  // 來源欄值分布快取（mapping.valueProfile）：限目前案件的 GL 匯入，以來源欄為鍵。
+  // 來源欄值分布的快取（mapping.valueProfile），只存目前案件這次 GL 匯入的結果，以來源欄為鍵。
   // 形狀：{ loading:true } | { error:true } | { blankCount, distinctCount, values, truncated }
-  // 這是後端 set-based 聚合的有界結果；前端不掃描來源列、不自行統計。
+  // 內容是後端用集合式查詢彙總、筆數有上限的結果，前端不逐列掃描來源，也不自己統計。
   var valueProfileCache = Object.create(null);
   var valueProfileProject = null;
   var valueProfileImport = null;
@@ -38,7 +38,7 @@
   var codeComparisonScope = null;
   var pendingCreationDate = null;
   // 「由底稿匯入欄位」托盤上次帶入的檔名與欄數，以及上次失敗的原因。
-  // 記下當時的案件與 GL 匯入，換案件或 GL 重新匯入後不再顯示；要重新選擇的欄位不記在這裡，每次從配對草稿的 droppedFields 列出。
+  // 同時記下當時的案件與 GL 匯入，換案件或 GL 重新匯入後就不再顯示。要重新選擇的欄位不記在這裡，每次都從配對草稿的 droppedFields 列出。
   var reportImport = null;
   var reportImportFailure = null;
 
@@ -62,8 +62,8 @@
     return Store.getState().mapping.gl.options;
   }
 
-  // 尚未按「加入」的文字不是已生效代碼，但也不能因背景摘要重繪而消失。
-  // 僅保留在目前案件、匯入和來源欄；更換來源只清掉該欄的輸入，不動其他政策。
+  // 使用者打了字但還沒按「加入」的代碼還不算生效，不過背景取回值摘要後重繪畫面時，這些文字也不能消失。
+  // 它們只在同一個案件、同一次匯入與同一個來源欄內保留。換了來源欄只清掉那一欄的輸入，其他政策的輸入照舊。
   function codeInputDrafts() {
     var state = Store.getState();
     var draft = state.mapping.gl.draft;
@@ -87,7 +87,7 @@
   function valueProfiles(kind) {
     var state = Store.getState();
     var importInfo = state.importState[kind];
-    // 值摘要只供 GL 使用。換案件或重新匯入時整份丟棄，舊回應不能復活舊快取。
+    // 值摘要只供 GL 使用。換案件或重新匯入時整份丟棄，之後才回來的舊回應也不會寫回快取。
     if (valueProfileProject !== state.project || valueProfileImport !== importInfo) {
       valueProfileCache = Object.create(null);
       valueProfileProject = state.project;
@@ -96,14 +96,14 @@
     return valueProfileCache;
   }
 
-  // 這個來源欄確認配對時會不會被往下填補。填補是對來源欄做的，看有沒有勾選的欄位配到它。
+  // 判斷這個來源欄在確認配對時會不會被往下填補。填補是針對來源欄做的，所以看有沒有勾選的欄位配到它。
   function columnFilledDown(column) {
     var draft = Store.getState().mapping.gl.draft;
     return fillDownByColumn(draft, glOptions().fillDownFields || []).some(function (key) { return draft[key] === column; });
   }
 
-  // 已讀到的列數和目前的往下填補勾選不一致：值不會變、只有列數會變，所以清單照舊列出並標成重新計數中，
-  // 列數與空白提醒等新的回覆。fillDown 是最近一次請求的勾選，countedFillDown 是畫面上列數所依據的勾選。
+  // 已讀到的列數和目前的往下填補勾選不一致時，值本身不會變，只有列數會變，所以清單照舊列出並標成重新計數中，
+  // 列數與空白提醒等新的回覆再更新。fillDown 是最近一次請求的勾選，countedFillDown 是畫面上列數所依據的勾選。
   function profileRecounting(profile, column) {
     return !!profile && !profile.loading && !profile.error && !profile.metadataOnly &&
       (!!profile.recounting || profile.fillDown !== columnFilledDown(column));
@@ -142,7 +142,7 @@
     return values.filter(function (value, index) { return values.indexOf(value) === index; });
   }
 
-  // 只接受後端回傳的等價組或不透明 key；JS 不自行 trim、大小寫展開或作 Unicode 判定。
+  // 兩個代碼是否相同，只依後端回傳的等價組或不透明 key 判斷，JS 端不自己 trim、轉換大小寫或做 Unicode 判定。
   function sameCode(left, right, column) {
     if (left === right) { return true; }
     var profile = valueProfiles('gl')[column];
@@ -167,7 +167,7 @@
         if (!byKey.has(key)) { byKey.set(key, []); }
         byKey.get(key).push(value);
       });
-      // 同 key 的值即使分屬不同請求也能接成一組；null 是已知的空白 key，不是缺少 metadata。
+      // key 相同的值即使來自不同次請求，也會接成同一組。key 是 null 表示後端已判定這個值的比對 key 為空白，仍算有比對資訊，所以同樣照 key 分組。
       byKey.forEach(function (values) { additions.push(values); });
     }
     additions.forEach(function (group) {
@@ -202,7 +202,7 @@
     if (!column) { return; }
     var cache = valueProfiles('gl'), profile = cache[column];
     if (allowWithoutSource && (!profile || profile.error)) {
-      // 手動加入代碼只需要文字等價性，不必先讀取帳務來源。此快取不代表已取得來源值概況。
+      // 手動加入代碼只需要知道文字是否等價，不必先讀取來源資料，所以這裡建立的快取只有比對資訊，並不代表已經取得來源值概況。
       profile = { metadataOnly: true, sourceReadError: !!(profile && profile.error), values: [],
         comparisonGroups: profile && profile.comparisonGroups || [], comparisonKeys: profile && profile.comparisonKeys };
       cache[column] = profile;
@@ -216,8 +216,8 @@
     var request = { scope: scope };
     profile.comparing = request;
     profile.comparisonError = null;
-    // 畫面最多 50 個來源值，其餘政策分批補比較。每次送去比對的個數不超過後端上限（VALUE_PROFILE_MAX_VALUES），
-    // 不重查母體，也不把傳輸上限變成可保存代碼數的限制。
+    // 畫面最多列出 50 個來源值，政策裡其餘的代碼分批補做比對，每次送出的個數不超過後端上限（VALUE_PROFILE_MAX_VALUES）。
+    // 這種比對不會重新讀取來源資料，每次傳送的上限也不會變成能保存的代碼數上限。
     var anchors = (profile.values || []).map(function (item) { return item.value; });
     var values = anchors.concat(missing.slice(0, Math.max(1, Ui.VALUE_PROFILE_MAX_VALUES - anchors.length)));
     global.JetApi.mappingValueProfile({ dataset: 'gl', sourceColumn: column,
@@ -262,10 +262,10 @@
     return policyCodes(column).filter(function (value) { return (profile.checkedSourceValues || []).indexOf(value) < 0; });
   }
 
-  // 存在性只能由全來源查詢回答；不能把前 50 個顯示值當成完整集合。
-  // comparisonOnly 仍只比較文字中繼資料，這裡另以明確的 opt-in 請求查詢來源。
+  // 代碼有沒有出現在來源裡，必須查詢完整來源才能回答，不能把畫面上前 50 個值當成完整集合。
+  // comparisonOnly 的請求只比較文字中繼資料，所以這裡另外送出明確要求查詢來源（checkSourceValues）的請求。
   function ensureSourceCodePresence(column, retry) {
-    // 即使暫時取消人工欄也要記住範圍已改變，切回同欄時不能沿用舊請求的等待狀態。
+    // 即使暫時取消人工欄的配對，也要記住比對範圍已經改變，切回同一欄時才不會沿用舊請求的等待狀態。
     var scope = comparisonScope();
     var cache = valueProfiles('gl'), profile = cache[column];
     if (!profile || profile.metadataOnly || profile.loading || profile.error ||
@@ -304,10 +304,10 @@
     return !!profile && (profile.missingSourceValues || []).indexOf(value) >= 0;
   }
 
-  // 惰性取得來源欄值分布。只發 mapping.valueProfile，載入完成後 touch() 重繪；
-  // 值、次數、空白數與是否截斷全部由後端決定，前端不補算 distinct。
-  // 來源欄會被往下填補時請求帶 fillDown，列數是填補後的；已讀到的清單在勾選改變時就地重新計數。
-  // quiet 給畫面綁定時用：畫面已經依 profileRecounting 畫成重新計數中，這裡只送請求、不在重繪途中再要求重繪。
+  // 需要時才取得來源欄的值分布：只送 mapping.valueProfile，載入完成後呼叫 touch() 重繪。
+  // 值、次數、空白數與是否截斷都由後端決定，前端不自己補算 distinct。
+  // 來源欄會被往下填補時，請求帶 fillDown，列數是填補後的結果。勾選改變時，已讀到的清單就地重新計數。
+  // quiet 供畫面綁定時使用：畫面已經依 profileRecounting 畫成重新計數中，這裡只送請求，不在重繪途中再要求重繪。
   function ensureValueProfile(kind, column, quiet) {
     if (!column) { return; }
     var cache = valueProfiles(kind);
@@ -322,7 +322,7 @@
       ? Object.assign({}, previous, { fillDown: fillDown, recounting: true, comparing: null, sourceChecking: null })
       : { loading: true, fillDown: fillDown, comparisonGroups: previous && previous.comparisonGroups || [],
         comparisonKeys: previous && previous.comparisonKeys ? new Map(previous.comparisonKeys) : undefined };
-    // 不同欄位可同時完成；同一欄的重試才取代前一次請求。
+    // 不同欄位的請求可以同時完成，只有同一欄的重試會取代前一次請求。
     function accept() {
       var latest = Store.getState();
       return !!project && latest.project === project && latest.importState[kind] === importInfo
@@ -355,7 +355,7 @@
       if (comparisonScope() === comparison) { mergeComparisonGroups(cache[column], data.comparisonGroups, data.comparisonKeys); }
       if (checkSourceValues && comparisonScope() === comparison) {
         var loaded = cache[column];
-        // 回應沒有 missingComparisonValues 時只標為尚未核對，不使已取得的值概況失敗。
+        // 回應沒有 missingComparisonValues 時，只把代碼標成尚未核對，已取得的值概況照常保留。
         if (Array.isArray(data.missingComparisonValues)) {
           acceptSourceValueCheck(loaded, comparisonValues, data);
         } else { loaded.sourceCheckError = { key: JSON.stringify(uncheckedSourceCodes(loaded, column)), scope: comparison }; }
@@ -368,7 +368,7 @@
     });
   }
 
-  // 兩種編輯介面使用同一欄位集合；字面值與三態日期只改呈現，不另刪欄位。
+  // 兩種編輯介面使用同一組欄位。字面值欄與三態日期只是呈現方式不同，欄位不會因此被拿掉。
   function fieldsForMode(fields, mode) {
     return fields.filter(function (f) {
       if (f.req === 'always' || f.req === 'optional') { return true; }
@@ -390,22 +390,22 @@
     })[0] || '';
   }
 
-  // 當前模式適用的字面值欄（GL side/flag 的借、貸方代碼；TB 沒有）。
+  // 當前模式適用的字面值欄。只有 GL 的 side 與 flag 模式有借方與貸方代碼，TB 沒有字面值欄。
   function literalFieldFor(fields, mode) {
     return fields.filter(function (f) {
       return f.literal && Array.isArray(f.req) && f.req.indexOf(mode) >= 0;
     });
   }
 
-  // 當前模式下尚未指派的必填欄位（含字面值必填欄）。
+  // 列出當前模式下尚未指派的必填欄位，字面值欄不算在內。
   function missingRequired(fields, mode, mappingState) {
     return fields.filter(function (f) {
       return !f.literal && Ui.isRequired(f, mode) && !mappingState.draft[f.key];
     });
   }
 
-  // 切模式：清掉不適用新模式的金額類欄位指派（否則標頭下拉顯示不到的殘留會留在 draft），再設模式。
-  // 兩件事一次寫入、只重繪一次，選取與提示的動態才會在按下後的下一格就開始。
+  // 切換模式：先清掉不適用新模式的金額類欄位指派，再設定模式。不清掉的話，標頭下拉選單看不到的舊指派會殘留在 draft。
+  // 兩件事一次寫入、只重繪一次，選取與提示的動態才會在按下後的下一個影格就開始。
   function changeMode(kind, fields, mode) {
     var draft = Store.getState().mapping[kind].draft;
     var pruned = {};
@@ -418,7 +418,7 @@
     Store.changeMappingMode(kind, pruned, mode);
   }
 
-  // 對照表與右側預覽使用相同的有界分頁；換頁不改配對草稿。
+  // 對照表與右側預覽用同樣的方式分頁讀取，每頁筆數有上限。換頁不會改動配對草稿。
   function ensureSourcePreview(kind, importInfo, page) {
     if (!importInfo) { return; }
     var c = sourceCache[kind];
@@ -463,11 +463,11 @@
     }) : '') + status;
   }
 
-  // 配對介面切換（簡易清單／對照表格）。渲染在 GL 與 TB「各自的」編輯區頂部，
-  // 讓使用者在任一資料集就地切換、不必捲回頁面最上方。兩處共用同一份 session 級
-  // mappingUiMode（bump 後全步重繪，兩處 is-active 一致），只是入口就近可達。
-  // 已提交的摘要卡是唯讀、無可切換的編輯介面，故該狀態不渲染此切換。
-  // 兩種介面只換畫面的呈現，不改配對草稿，所以用共用的頁籤寫法（Ui.tabAttributes），不是選項按鈕。
+  // 切換配對介面（簡易清單或對照表格）的按鈕，在 GL 與 TB 的編輯區頂部各畫一組，
+  // 使用者在哪個資料集都能就地切換，不必捲回頁面最上方。兩組共用同一份 session 層級的 mappingUiMode，
+  // 切換後 bump 整步重繪，兩組的 is-active 會一致，只是入口放在就近的位置。
+  // 已提交的摘要卡是唯讀的，沒有可切換的編輯介面，所以這時不畫切換按鈕。
+  // 兩種介面只改變畫面呈現、不影響配對草稿，所以做成共用的頁籤（Ui.tabAttributes），不做成選項按鈕。
   function uiModeToggleHtml(kind) {
     var uiMode = Store.getState().mappingUiMode;
     function btn(value, label) {
@@ -524,11 +524,10 @@
   }
 
   // 「由底稿匯入欄位」：從 JET 匯出的工作底稿或其他有配對紀錄的 JET 報告帶入當時的欄位配對，填成草稿，使用者按確認配對才儲存。
-  // 舊版的工作底稿由後端讀欄位對照表推得草稿，
-  // 回應形狀相同，畫面不必知道配對是從哪裡讀到的。這個功能可用在其他案件，包括刪除後重建的案件。
-  // GL 匯入後才有來源欄可以比對。
-  // 按鈕與結果放在配對區上方的托盤：上面一排按鈕與一句說明，失敗原因是托盤裡的琥珀色提示，
-  // 下面一張白紙寫帶入的檔名與欄數，逐項列出要重新選擇的欄位；GL 與 TB 卡片頂端不再重複列出。
+  // 舊版的工作底稿由後端讀取欄位對照表推得草稿，回應的形狀相同，所以畫面不必知道配對是從哪裡讀到的。
+  // 這個功能也能用在其他案件，包括刪除後重建的案件。GL 匯入後才有來源欄可以比對，所以沒有 GL 匯入時不顯示。
+  // 按鈕與結果放在配對區上方的托盤：上面是一排按鈕與一句說明，失敗原因用托盤裡的琥珀色提示呈現，
+  // 下面一張白紙寫帶入的檔名與欄數，並逐項列出要重新選擇的欄位。GL 與 TB 卡片頂端不再重複列出這些欄位。
   function restoreFromReportHtml(state) {
     if (!state.importState.gl) { return ''; }
     var projectId = state.project ? state.project.projectId : null;
@@ -544,7 +543,7 @@
     if (reportImport) {
       lines += '<p class="mapping-import__summary">' + Ui.esc('已由「' + reportImport.fileName + '」帶入 GL ' + Ui.countText(reportImport.glCount) + ' 欄' +
         (reportImport.tbCount === null ? '' : '、TB ' + Ui.countText(reportImport.tbCount) + ' 欄') + '。') + '</p>';
-      // 沒有帶入 TB 時寫原因。匯入當時沒有 TB、之後才匯入的，原因已經不成立，不寫。
+      // 沒有帶入 TB 時寫出原因。如果帶入當時沒有 TB、之後才匯入，原本的原因已經不成立，就不寫。
       var reason = reportImport.tbCount !== null ? ''
         : reportImport.tbImported ? '這份檔案沒有可帶入的 TB 欄位配對，只帶入 GL。'
           : !state.importState.tb ? '目前沒有匯入 TB，匯入 TB 後可以再按一次「由底稿匯入欄位」。' : '';
@@ -565,9 +564,9 @@
       '</div>';
   }
 
-  // 要重新選擇的欄位：由底稿帶入時後端列在 unmatchedFields、已記在配對草稿 droppedFields 的項目（fromReport）。
-  // 每次從目前的草稿列出，不另存一份；確認配對或重新匯入後，草稿的清單換掉，這裡跟著不列。
-  // 沒有原本來源欄可寫時（例如舊版底稿沒記借方代碼）只寫欄位名稱。
+  // 要重新選擇的欄位，是由底稿帶入時後端列在 unmatchedFields、並已記進配對草稿 droppedFields 的項目（fromReport）。
+  // 每次都從目前的草稿列出，不另存一份。確認配對或重新匯入後草稿的清單會換掉，這裡也就跟著不再列出。
+  // 沒有原本的來源欄可寫時（例如舊版底稿沒記借方代碼），只寫欄位名稱。
   function reportImportReselectItems(state) {
     var items = [];
     ['gl', 'tb'].forEach(function (kind) {
@@ -579,14 +578,14 @@
     return items;
   }
 
-  // 托盤寫的欄數：GL 是配對的欄位加攸關資料元素，借方代碼與貸方代碼是輸入的代碼，不算一欄；TB 是配對的欄位。
+  // 托盤寫的欄數：GL 算配對的欄位加上攸關資料元素，借方代碼與貸方代碼是輸入的代碼，所以不算在內。TB 只算配對的欄位。
   function importedFieldCount(mapping, excludedKeys) {
     return Object.keys(mapping || {}).filter(function (key) {
       return excludedKeys.indexOf(key) < 0 && !!mapping[key];
     }).length;
   }
 
-  // 後端列在 unmatchedFields 的欄位轉成托盤「請重新選擇」用的格式：配對位置的鍵照用，其餘是攸關資料元素。
+  // 把後端列在 unmatchedFields 的欄位轉成托盤「請重新選擇」用的格式。鍵是配對位置的照原樣使用，其餘的都當成攸關資料元素。
   function droppedFromReport(unmatched, kind) {
     var fields = kind === 'gl' ? Ui.GL_FIELDS : Ui.TB_FIELDS;
     return (unmatched || []).filter(function (item) { return item.dataset === kind; }).map(function (item) {
@@ -597,8 +596,8 @@
     });
   }
 
-  // 檔案裡找不到的來源欄列在托盤請使用者重選；沒有匯入 TB 時只帶入 GL，原因寫在托盤。
-  // 取消選檔時什麼都不送、不記。
+  // 檔案裡找不到的來源欄列在托盤上，請使用者重新選擇。沒有匯入 TB 時只帶入 GL，原因也寫在托盤上。
+  // 使用者取消選檔時，什麼都不送出，也不記錄。
   function bindRestoreFromReport(container) {
     var btn = container.querySelector('[data-action="restore-mapping-from-report"]');
     if (!btn) { return; }
@@ -639,12 +638,12 @@
           if (!data) { return ''; }
           return data.tb ? '已由底稿匯入 GL 與 TB 的欄位配對草稿。' : '已由底稿匯入 GL 的欄位配對草稿。';
         },
-        // 讀不到檔案或沒有可帶入的配對時，原因寫在托盤裡的琥珀色提示，不用步驟上方的提示框。
-        // 另一項作業還在進行與取消不是這個檔案的問題，照共用的處理只記在訊息面板。
+        // 讀不到檔案或沒有可帶入的配對時，原因只寫在托盤裡的琥珀色提示，步驟上方的提示框不顯示。
+        // 另一項作業還在進行或使用者取消，都不是這個檔案的問題，所以照共用的處理方式只記在訊息面板。
         inlineError: true,
         onError: function (_, error) {
           if (Ui.isCancelledOrInProgress(error)) { return; }
-          // 失敗原因前面寫這次選的檔名，和下方上一次帶入的結果分得開；原因本身已寫檔名時不重複。
+          // 失敗原因前面加上這次選的檔名，才能和下方上一次帶入的結果分開。原因本身已經寫了檔名時就不重複加。
           var message = Ui.errorText(error);
           reportImportFailure = {
             projectId: projectId,
@@ -657,9 +656,9 @@
     });
   }
 
-  // 簡易清單與對照表格共用同一份提交資格鏡像；驗證以後端 mapping.commit 為準。
-  // GL 另檢查標準化政策草稿（核准日互斥、過帳狀態政策、人工／自動代碼、攸關資料元素欄位）；
-  // 這些只是就近引導，值的正規化、去重與跨欄判定仍全在系統端。
+  // 簡易清單與對照表格共用同一份提交資格檢查，最後的驗證以後端 mapping.commit 為準。
+  // GL 另外檢查標準化政策草稿（核准日互斥、過帳狀態政策、人工與自動代碼、攸關資料元素欄位）。
+  // 這些檢查只是讓使用者在畫面上先補齊設定，值的正規化、去重與跨欄判定仍然全部在系統端處理。
   function mappingCommitEligibility(fields, mode, mappingState, kind) {
     var required = fields.filter(function (field) { return !field.literal && Ui.isRequired(field, mode); });
     var missing = missingRequired(fields, mode, mappingState);
@@ -672,9 +671,10 @@
     };
   }
 
-  // GL 標準化政策的前端引導檢查。每條都對應後端 mapping.commit.gl 的既有規則，
-  // 不新增語意：核准日三態互斥、過帳狀態政策至少一個接受值或含空白；人工／自動
-  // 可逐值指定或明確選單側補集，兩組代碼不得重複。已勾選的攸關資料元素欄位需要顯示名稱。
+  // GL 標準化政策在前端先做的檢查，每一條都對應後端 mapping.commit.gl 既有的規則，不另外增加條件。
+  // 檢查的項目有：借方與貸方代碼至少填一個且兩者不同、核准日的三種設定互斥、過帳狀態政策至少有一個接受值或接受空白、
+  // 人工與自動代碼各至少有一個值（或明確選擇只指定一側），以及已勾選的攸關資料元素欄位要有顯示名稱。
+  // 人工與自動代碼重複不在這裡檢查，只在確認前提醒，最後由後端判定。
   function glOptionProblems(mappingState) {
     var options = glOptions();
     var draft = mappingState.draft;
@@ -743,8 +743,8 @@
   }
 
   // 傳票核准日只在這一個下拉設定：選來源欄就代表由來源欄提供，
-  // 另有「沒有核准日」與「與總帳日期相同」兩個選項。值加前綴，因為來源欄名可能是任意字串；
-  // 送出的仍是 approvalDateMode 與 approvalDate 的組合。
+  // 另有「沒有核准日」與「與總帳日期相同」兩個選項。選項的值加上前綴，因為來源欄名可能是任意字串。
+  // 送出時仍是 approvalDateMode 與 approvalDate 的組合。
   function approvalChoiceHtml(options, draft, importInfo) {
     var mode = options.approvalDateMode;
     var selected = mode === 'mapped' && draft.approvalDate
@@ -773,8 +773,8 @@
       '</div>';
   }
 
-  // 「讀取來源值」按下後按鈕不見，焦點依序交給：讀取中的提示、讀取失敗的重試鈕、讀出的值清單第一個控制項、值清單本身
-  //（app.js 的 data-focus-successor），不這樣做的話按下後焦點會掉到頁面本身。提示與清單本身用 tabindex="-1" 才能拿焦點，不進 Tab 順序。
+  // 按下「讀取來源值」後按鈕會消失，焦點依序交給讀取中的提示、讀取失敗的重試鈕、讀出的值清單第一個控制項，最後是值清單本身
+  // （app.js 的 data-focus-successor）。不這樣做的話，按下後焦點會掉到頁面本身。提示與清單用 tabindex="-1" 才能取得焦點，也不會排進 Tab 順序。
   var POSTING_VALUES_FOCUS = '[data-values-loading=posting]; [data-load-failure] [data-action=load-posting-profile]; .value-option-list [data-posting-value]; .value-option-list';
   var MANUAL_VALUES_FOCUS = '[data-values-loading=manual]; [data-load-failure] [data-action=load-manual-profile]; .value-assign-list [data-manual-assign]; .value-assign-list';
 
@@ -860,8 +860,8 @@
       '</fieldset>';
   }
 
-  // 加入與移除的動態用的代碼識別：值沒變的沿用原本的識別；改了值的那一格沿用同一位置原本的識別。
-  // 所以清掉中間一格時收起來的就是那一格，其他格不會換值；就地改字也不會被當成移除再加入。
+  // 加入與移除代碼時，動態效果用這裡的識別追蹤每一格：值沒變的沿用原本的識別，改了值的那一格沿用同一位置原本的識別。
+  // 所以清掉中間一格時，收起來的就是那一格，其他格不會換值。就地改字也不會被當成移除再加入。
   var codeMotion = { manual: [], automatic: [] };
   var codeMotionSerial = 0;
 
@@ -908,8 +908,8 @@
         '</fieldset>';
     }
 
-    // 先呈現「如何區分人工與自動」與空白處理，再列代碼及按需核對的來源值；
-    // 只顯示目前選擇需要的代碼。預設值不寫入政策，不影響空白與分類結果。
+    // 先顯示「如何區分人工與自動」與空白處理方式，再列出代碼和需要時才核對的來源值，代碼只列目前選擇需要的那幾組。
+    // 這裡用來顯示的預設值不會寫進政策，所以不影響空白處理與分類結果。
     var mode = policy.unlistedValueKind || 'reject';
     var blank = policy.blankValueKind || 'reject';
     var modeHint = {
@@ -968,7 +968,7 @@
         return '<li class="value-assign">' +
           '<span class="value-assign__value">' + Ui.esc(item.value) + '</span>' +
           '<span class="value-assign__count">' + Ui.countText(item.count) + ' 列</span>' +
-          // 每個來源值各有一組選項；以來源值命名這一組，報讀器才不會只聽到重複的「人工」。
+          // 每個來源值各有一組選項，這一組用來源值命名，螢幕報讀軟體才不會只唸出重複的「人工」。
           '<span class="value-assign__modes" role="' + (mode === 'reject' ? 'radiogroup' : 'group') +
             '" aria-label="來源值「' + Ui.esc(item.value) + '」">' + (assigned === 'conflict' ? '<span class="map-options__note">人工與自動重複</span>' : '') + (mode === 'reject'
             ? radio('manual', '人工') + radio('automatic', '自動') + radio('none', '不歸類')
@@ -994,8 +994,8 @@
         '</div>';
     }
 
-    // 代碼整塊與人工、自動兩組各有識別：「改從來源值選取／改用輸入代碼」換整塊、改「如何區分人工與自動」多出或少掉一組時，
-    // 整塊長出來或收起來，不會一下跳過去。
+    // 代碼整塊與人工、自動兩組各有識別。按「改從來源值選取」或「改用輸入代碼」會換掉整塊，改「如何區分人工與自動」會多出或少掉一組，
+    // 這時整塊或那一組會平順地長出來或收起來。
     var codes =
       '<div class="map-options__codes" data-motion-key="manual-codes">' +
         (mode === 'manual' ? '' : '<div class="map-options__code-group" data-motion-key="code-group-manual">' +
@@ -1032,8 +1032,8 @@
       '</fieldset>';
   }
 
-  // 只列出「沒有被核心欄位配對佔用」的來源欄（規則在 Store.availableGlRdeColumns）；勾選後才需要顯示名稱與型別。
-  // 型別解析、空白判定與失敗時的整批 rollback 都在系統端，畫面不猜型別。
+  // 攸關資料元素只列出「沒有被核心欄位配對占用」的來源欄（規則在 Store.availableGlRdeColumns），勾選後才需要填顯示名稱與型別。
+  // 型別解析、空白判定與失敗時的整批 rollback 都在系統端處理，畫面不自己猜型別。
   function toggleAllRdeFields(selectAll) {
     var state = Store.getState();
     var current = state.mapping.gl.options.rdeFields || [];
@@ -1053,7 +1053,7 @@
   function selectCreationDateRde(column) {
     var promptShown = !!currentCreationDateRequest();
     pendingCreationDate = null;
-    // 選回空白，或選到已經是傳票建立日的來源欄：欄位設定不變，沒有別的東西會重畫，所以畫面上還留著確認提示時在這裡收起。
+    // 選回空白，或選到已經是傳票建立日的來源欄時，欄位設定不變，也就沒有其他變化會觸發重繪，所以畫面上還留著確認提示時要在這裡收起。
     function closePrompt() { if (promptShown) { Store.touch(); } }
     if (Store.availableGlRdeColumns().indexOf(column) < 0) { closePrompt(); return; }
     var fields = glOptions().rdeFields || [];
@@ -1093,7 +1093,7 @@
   }
 
   // 往下填補是對來源欄做的：配到同一個來源欄的欄位一起勾、一起取消。
-  // 回傳照欄位目錄順序排好的清單，和後端正規化的結果相同，草稿與已確認版本才比得出「沒有改」。
+  // 回傳依欄位目錄順序排好的清單，和後端正規化的結果一致，草稿與已確認的版本才比得出「沒有改」。
   function fillDownByColumn(draft, keys) {
     var columns = Object.create(null);
     keys.forEach(function (key) { if (draft[key]) { columns[draft[key]] = true; } });
@@ -1102,8 +1102,8 @@
     }).map(function (field) { return field.key; });
   }
 
-  // 往下填補空白放在第三步確認配對時：列出草稿裡有來源欄的欄位，
-  // 借方、貸方代碼是字面值不列；勾選的欄位在確認配對時由後端把空白補成同一來源內上一列的值，PBC-GL 保持原樣。
+  // 往下填補空白在第三步確認配對時執行。這一區列出草稿裡有來源欄的欄位，借方與貸方代碼是字面值，所以不列。
+  // 確認配對時，後端把勾選欄位的空白補成同一來源內上一列的值，PBC-GL 保持原樣。
   // 還沒指派任何來源欄時不顯示這一區。
   function fillDownFieldsHtml(options, draft) {
     var chosen = fillDownByColumn(draft, options.fillDownFields || []);
@@ -1192,7 +1192,7 @@
 
   /* ---- 狀態判定 -------------------------------------------------------------- */
 
-  // 草稿（非空值）與已提交快照逐鍵相等，且模式一致。
+  // 草稿（只看非空值）與已提交快照逐鍵相等、模式也一致時，才算沒有偏離。
   function comparableOptions(options, mapping) {
     if (!options || !Array.isArray(options.fillDownFields)) { return options; }
     return Object.assign({}, options, { fillDownFields: fillDownByColumn(mapping || {}, options.fillDownFields) });
@@ -1223,7 +1223,7 @@
   }
 
   // 金額方式的單選群組。選取的方式要相減或依正負號判斷時，下方說明金額怎麼算，
-  // 報讀器也從群組讀到這句說明；直接取用一欄的方式沒有說明。
+  // 螢幕報讀軟體也會從群組讀到這句說明。直接取用一欄的方式沒有說明。
   function modeGroupHtml(kind, modes, mode) {
     var radios = modes.map(function (m) {
       return '<label class="mode-option">' +
@@ -1238,7 +1238,7 @@
       (hit && hit.note ? '<p class="mode-group__note" id="' + noteId + '">' + Ui.esc(hit.note) + '</p>' : '');
   }
 
-  /* ---- 渲染 ------------------------------------------------------------------ */
+  /* ---- 畫面繪製 --------------------------------------------------------------- */
 
   function mappingSection(kind, title, fields, modes, importInfo, mappingState, mode) {
     if (!importInfo) {
@@ -1253,7 +1253,7 @@
     var committed = mappingState.committed;
     var matches = draftMatchesCommitted(mappingState, mode);
 
-    // 已提交且草稿未偏離、未按「重新配對」→ 收合摘要卡。
+    // 已提交、草稿未偏離且未按下「重新配對」時，顯示收合摘要卡。
     if (committed && matches && !editing[kind]) {
       return summarySection(kind, title, fields, modes, importInfo, mappingState, mode);
     }
@@ -1270,7 +1270,7 @@
     if (committed.projectedRowCount != null) {
       facts.push('共 ' + Ui.countText(committed.projectedRowCount) + ' 筆');
     }
-    // 確認配對時往下填補了幾格，跟著配對保存，重開案件也列得出來；沒有填補時不列。
+    // 確認配對時往下填補的格數會跟著配對保存，所以重開案件也列得出來。沒有填補時不列。
     if (committed.fillDownCount) {
       facts.push('往下填補 ' + Ui.countText(committed.fillDownCount) + ' 格空白');
     }
@@ -1299,8 +1299,8 @@
     );
   }
 
-  // 確認配對後的日期提醒：來源的日期有讀不成日期的值、年份不尋常的日期，或早於 1900-03-01、底稿寫成文字的日期。配對照常完成，
-  // 這一塊只說明是哪個欄位的哪些值、問題在值的哪一段，以及 JET 怎麼處理。
+  // 確認配對後的日期提醒，列出來源日期中讀不成日期的值、年份不尋常的日期，以及早於 1900-03-01、在底稿會寫成文字的日期。
+  // 配對照常完成，這一塊只說明是哪個欄位的哪些值、問題出在值的哪一段，以及 JET 怎麼處理。
   var DATE_PROBLEM_TEXT = {
     number: '只有數字，看不出年月日',
     noSuchDate: '日曆上沒有這一天',
@@ -1311,7 +1311,7 @@
     notDate: '不是日期'
   };
   var DATE_UNUSUAL_YEAR_TEXT = '年份不在 1900 到 2100 年之間';
-  // 早於 1900-03-01 的日期在底稿寫成文字，不寫成日期儲存格；年份早於 1900 的已列在年份不尋常，不在這一種。
+  // 早於 1900-03-01 的日期在底稿會寫成文字儲存格。年份早於 1900 的日期已經列在「年份不尋常」，所以不算在這一種。
   var DATE_TEXT_IN_WORKING_PAPER_TEXT = '早於 1900-03-01';
   var DATE_KIND_TEXT = { unrecognized: '無法辨識', unusualYear: '年份不尋常', textInWorkingPaper: '底稿寫成文字' };
   var DATE_HANDLING_TEXT = {
@@ -1324,8 +1324,8 @@
     return (notices || []).reduce(function (sum, notice) { return sum + (notice.count || 0); }, 0);
   }
 
-  // 確認配對後訊息面板的那一則摘要。有無法辨識的日期時照舊版的說法，逐欄寫出對應的來源欄位與筆數；
-  // 年份不尋常與底稿寫成文字的日期只寫合計筆數。沒有無法辨識的日期時只寫合計筆數。
+  // 確認配對後訊息面板的那一則摘要。有無法辨識的日期時照舊版的說法，逐欄寫出對應的來源欄位與筆數，
+  // 年份不尋常與底稿寫成文字的日期只寫合計筆數。沒有無法辨識的日期時，全部只寫合計筆數。
   function dateNoticeMessage(label, notices) {
     var unrecognized = notices.filter(function (notice) { return notice.kind === 'unrecognized'; });
     if (!unrecognized.length) {
@@ -1340,7 +1340,7 @@
     return label + ' 配對提醒：' + parts.join('；') + '。明細在欄位配對的「日期提醒」。';
   }
 
-  // 值照原文顯示，只把後端指的那一段包進 mark；位置不合理時標整個值。
+  // 值照原文顯示，只把後端指出的那一段包進 mark，位置不合理時就標整個值。
   function dateSpecimenHtml(value) {
     var text = String(value.value == null ? '' : value.value);
     var start = Math.max(0, Math.min(text.length, value.markStart || 0));
@@ -1350,7 +1350,7 @@
       '<mark>' + Ui.esc(text.slice(start, end)) + '</mark>' + Ui.esc(text.slice(end)) + '</span>';
   }
 
-  // 列號只列一部分；這個值出現的筆數比列出的列多時，句尾加「等」。多個來源檔時每個列號前面寫檔名。
+  // 列號只列出一部分，這個值出現的筆數比列出的列多時，句尾加「等」。有多個來源檔時，每個列號前面寫檔名。
   function dateRowsText(value) {
     var rows = Array.isArray(value.rows) ? value.rows : [];
     if (!rows.length) { return ''; }
@@ -1399,7 +1399,7 @@
       }).join('') + '</ul></div>';
   }
 
-  // 已提交 GL 配對的標準化政策摘要（唯讀）：只複述後端回傳的 canonical options，不重新推導。
+  // 已提交 GL 配對的標準化政策摘要，唯讀。內容直接照後端回傳的 canonical options 列出，畫面不自己重新推導。
   function committedOptionsHtml(kind, committed) {
     if (kind !== 'gl' || !committed || !committed.options) { return ''; }
     var options = committed.options;
@@ -1441,8 +1441,8 @@
       facts.map(function (fact) { return '<li>' + Ui.esc(fact) + '</li>'; }).join('') + '</ul>';
   }
 
-  // 唯讀二維對照表:來源欄當表頭、其下標示對應到的 JET 欄位,再附樣本資料列(沿用 sourceCache)。
-  // 已確認配到金額位置的來源欄靠右，數值照原樣；表頭照樣靠左，和右側資料預覽的 PBC 兩頁同一個判斷。
+  // 唯讀二維對照表：以來源欄作為表頭、下方標示對應到的 JET 欄位，並附上樣本資料列（沿用 sourceCache）。
+  // 已確認配到金額位置的來源欄靠右，數值照原樣顯示，表頭仍然靠左。判斷方式和右側資料預覽的 PBC 兩頁相同。
   // 還沒確認的草稿表（twoDimMappingTable）全部靠左。
   function committedTableHtml(kind, fields, importInfo, committed) {
     var columns = (importInfo && importInfo.columns) || [];
@@ -1489,7 +1489,7 @@
       '<tbody>' + bodyHtml + '</tbody></table></div>' + note;
   }
 
-  // 反查:某來源欄被哪個(非字面值)JET 欄位對應到(比對 committed.mapping)。
+  // 反查某來源欄對應到哪一個非字面值的 JET 欄位（比對 committed.mapping）。
   function fieldForCommitted(fields, mappingObj, column) {
     var literalKeys = {};
     fields.forEach(function (f) { if (f.literal) { literalKeys[f.key] = true; } });
@@ -1499,7 +1499,7 @@
     return hitKey ? fields.filter(function (f) { return f.key === hitKey; })[0] : null;
   }
 
-  // 借方與貸方代碼不是來源欄，於表下補述各自的值。
+  // 借方與貸方代碼不是來源欄，所以在表格下方另外寫出各自的值。
   function literalNoteHtml(fields, committed) {
     var notes = fields.filter(function (f) {
       return f.literal && committed.mapping && committed.mapping[f.key];
@@ -1568,9 +1568,9 @@
           (glOptions().approvalDateMode === 'sameAsGlDate' ? ' checked' : '') + '>核准日與總帳日期相同</label>' : '');
   }
 
-  // 表格上方一行寫還差幾個必填欄位，全部選好時寫「必填欄位皆已配對」。
-  // 簡易清單的必填欄位在自己那一列標「必填」；對照表格沒有一列一個 JET 欄位，這一行後面接每個必填欄位的
-  // 名稱標籤，還沒選是琥珀色，選好是灰色加勾，標籤不能點。這一行與每個標籤都有識別：
+  // 表格上方一行寫還差幾個必填欄位。全部選好時寫「必填欄位皆已配對」，但下方設定還有問題時寫「欄位已指派，請確認下方設定」。
+  // 簡易清單的必填欄位在自己那一列標「必填」。對照表格沒有一列一個 JET 欄位，所以這一行後面接上每個必填欄位的
+  // 名稱標籤：還沒選的是琥珀色，選好的是灰色加勾，標籤不能點。這一行與每個標籤都有識別：
   // 換金額欄位格式時多出來的欄位長出來、不再需要的收起來，標題原地交叉淡化（app.js 的 JetMotion）。
   function requiredSummaryHtml(eligibility, mappingState, kind, withTags) {
     var title = eligibility.missing.length > 0
@@ -1588,14 +1588,14 @@
       '<p class="map-required__title">' + title + '</p>' + tags + '</div>';
   }
 
-  // 標準化政策未補齊時的就近提示；驗證以後端為準。
+  // 標準化政策還沒補齊時的就近提示，最後的驗證以後端為準。
   function optionProblemsHtml(eligibility, kind) {
     if (!eligibility.problems || !eligibility.problems.length) { return ''; }
     return '<p class="form-notice" data-bind="mapping-option-problems" data-motion-key="mapping-option-problems-' + kind + '">尚需補齊：' +
       eligibility.problems.map(Ui.esc).join('、') + '</p>';
   }
 
-  // 已知問題先就地提醒；不把提醒提升成新的前端禁止條件，最後仍由確認配對的後端判定。
+  // 已知的問題先在畫面上提醒。這些提醒不會變成前端新的禁止條件，最後仍由確認配對時的後端判定。
   function mappingPreflightHtml(kind) {
     if (kind !== 'gl') { return ''; }
     var column = Store.getState().mapping.gl.draft.isManual;
@@ -1607,13 +1607,13 @@
     });
     if (conflicts.length) { warnings.push('人工與自動代碼重複：「' + conflicts.join('、') + '」。請保留在正確的一側後再確認。'); }
     var profile = valueProfiles('gl')[column];
-    // 只指定一側的代碼時，沒列出的值都歸到另一側。代碼還沒和來源核對，就在確認前說清楚後果；不擋確認，
-    // 確認後後端若發現代碼一筆都沒有，會再提醒一次。
+    // 只指定一側的代碼時，沒列出的值都歸到另一側。代碼還沒和來源核對時，先在確認前說清楚後果，但不阻擋確認。
+    // 確認後如果後端發現這些代碼一筆都沒有，會再提醒一次。
     var listsManual = policy.unlistedValueKind === 'automatic';
     var listed = listsManual ? policy.manualValues : (policy.unlistedValueKind === 'manual' ? policy.automaticValues : []);
     if (listed.length && (!profile || profile.metadataOnly || profile.error)) {
-      // 黃色提示不過度解釋，所以不寫「可先按「讀取來源值」確認」，
-      // 按鈕就在旁邊。讀取失敗時仍要說可以按「重新載入」。
+      // 黃色提示不過度解釋。「讀取來源值」按鈕就在旁邊，所以不另外提醒先按它確認。
+      // 讀取失敗時仍要寫出可以按「重新載入」。
       warnings.push((listsManual ? '人工' : '自動') + '分錄代碼「' + listed.join('、') + '」尚未與來源核對；來源沒有' +
         (listed.length > 1 ? '這些' : '此') + '代碼時，有值的列都會視為' + (listsManual ? '自動' : '人工') +
         '分錄。' + (profile && profile.error ? '讀取來源值失敗，可按「重新載入」。' : ''));
@@ -1631,13 +1631,13 @@
         if (unclassified.length) { warnings.push('「' + unclassified.join('、') + '」未歸類為人工或自動，請歸類，或改成只指定一側的代碼。'); }
       }
     }
-    // 這些是不擋確認的提醒，用「需要注意」的琥珀色；檢查真的沒通過時另有紅色的配對未完成。
+    // 這些提醒不會阻擋確認，所以用代表「需要注意」的琥珀色。檢查真的沒通過時，另有紅色的「配對未完成」提示。
     return warnings.length ? '<div class="form-notice form-notice--warning" data-bind="mapping-preflight-gl" data-motion-key="mapping-preflight-gl" role="status"><strong>確認前請留意：</strong><ul>' +
       warnings.map(function (warning) { return '<li>' + Ui.esc(warning) + '</li>'; }).join('') + '</ul></div>' : '';
   }
 
-  // 提交錯誤綁定當次案件與匯入來源；換案件或重新匯入後作廢。只在 render 開頭呼叫一次，
-  // 畫面函式本身只讀不寫。
+  // 提交錯誤只屬於當次的案件與匯入來源，換案件或重新匯入後就作廢。這個清理只在 render 開頭做一次，
+  // 產生畫面的函式本身才能只讀取狀態、不寫入。
   function discardStaleMappingCommitErrors(state) {
     ['gl', 'tb'].forEach(function (kind) {
       var error = mappingCommitErrors[kind];
@@ -1659,7 +1659,7 @@
       return '<div class="form-notice mapping-section__error" data-bind="mapping-commit-error-' + kind +
         '" data-motion-key="mapping-error-' + kind + '" role="alert">' + head + Ui.esc(error.message) + '</div>';
     }
-    // 後端的 message 是開頭一句加上各組文字；拿掉各組文字就是開頭那句（例如「13 列無法轉換…」）。
+    // 後端的 message 是開頭一句加上各組文字，所以拿掉各組文字就是開頭那句（例如「13 列無法轉換…」）。
     var lead = groups.reduce(function (text, detail) {
       return text.replace(detail.message, '');
     }, error.message || '').trim();
@@ -1677,8 +1677,8 @@
       }).join('') + '</ul></div>';
   }
 
-  // 無法轉換的來源欄在畫面上要到哪裡改：人工/自動分錄看「如何區分人工與自動」，攸關資料元素看型別，
-  // 其他核心欄位看該欄位的來源欄選單。找不到對應位置時不放按鈕。
+  // 無法轉換的來源欄在畫面上要到哪裡修改：「人工/自動分錄」的來源欄看「如何區分人工與自動」，其中來源空白造成的問題看「來源空白時」。
+  // 攸關資料元素看型別，其他核心欄位看該欄位的來源欄選單。找不到對應位置時不放按鈕。
   function mappingErrorTarget(kind, mappingState, sourceColumn, reasonCode) {
     if (!sourceColumn) { return null; }
     var draft = mappingState.draft || {};
@@ -1701,15 +1701,15 @@
     var error = mappingCommitErrors[kind];
     if (!error) { return; }
     var notice = Ui.findLive(section, '[data-bind="mapping-commit-error-' + kind + '"]');
-    // 畫面上這份提示是用哪段 HTML 換上的：這裡換上的節點記在節點上；整步重繪產生的節點沒有記號，
-    // 用改動前的狀態算一次，就是重繪當時放上去的內容。
+    // 找出畫面上這份提示當初是用哪段 HTML 放上去的。由這裡換上的節點，HTML 記在節點本身；整步重繪產生的節點沒有這個記號，
+    // 就用改動前的狀態重算一次，得到的就是重繪當時放上去的內容。
     var shown = notice ? notice.__jetCommitErrorHtml : undefined;
     if (notice && typeof shown !== 'string') { shown = mappingCommitErrorHtml(kind); }
     error.modified = true;
     if (!notice) { return; }
     var html = mappingCommitErrorHtml(kind);
-    // 內容沒變就不換。select、勾選框改值時會先後發 input 與 change，打字也是一字一次；
-    // 每次都換掉節點會切斷正在長高的動態，提示又一下跳到完整高度。
+    // 內容沒變就不換。select 與勾選框改值時會先後觸發 input 與 change，打字也是每個字觸發一次。
+    // 如果每次都換掉節點，會切斷正在長高的動態，提示會突然跳到完整高度。
     if (html === shown) {
       notice.__jetCommitErrorHtml = html;
       return;
@@ -1720,7 +1720,7 @@
       if (fresh) { fresh.__jetCommitErrorHtml = html; }
     }
     // 內容變了（第一次修改多出「設定已修改」一行，或「前往設定」按鈕跟著草稿改變）時走 JetMotion，
-    // 提示框從原本的高度長到新的高度，下面的內容跟著移動，不會一下跳開。
+    // 讓提示框從原本的高度長到新的高度，下面的內容也跟著平順移動。
     // section 本身有 data-motion-key（mapping-<kind>-edit），提示是 mapping-error-<kind>。
     if (global.JetMotion && typeof global.JetMotion.morph === 'function') {
       global.JetMotion.morph(section, update);
@@ -1729,8 +1729,8 @@
     }
   }
 
-  // 編輯畫面頂端的狀態提示。重建整步與輸入時的就地更新共用這一份，兩條路徑的文字不會分歧。
-  // 同次開啟保留目前草稿；重開案件才帶回上次確認的配對。缺少的來源欄逐一列出，讓使用者補選。
+  // 編輯畫面頂端的狀態提示。整步重建與輸入時的就地更新共用這一份，所以兩邊的文字會一致。
+  // 同一次開啟案件時保留目前草稿，重開案件才帶回上次確認的配對。缺少的來源欄逐一列出，讓使用者補選。
   // 由底稿匯入欄位時找不到的來源欄也記在 droppedFields（fromReport），但只列在配對區上方的托盤，這裡不重複列出。
   function mappingBannerHtml(kind, mappingState, committed, matches) {
     var dropped = (mappingState.droppedFields || []).filter(function (item) { return !item.fromReport; });
@@ -1744,7 +1744,7 @@
       ? '來源資料已變更，請檢查配對後按「確認配對」。' + droppedText
       : (committed && !matches ? '配對已修改，請按「重新確認配對」儲存。'
         : (droppedText ? '來源資料已變更。' + droppedText : ''));
-    // 提示會因為修改配對而出現或消失，標上識別，出現時從原處長出來、消失時收回去，下面的內容跟著平順移動。
+    // 提示會因為修改配對而出現或消失，所以標上識別：出現時從原處長出來，消失時收回去，下面的內容跟著平順移動。
     if (text) {
       return '<p class="mapping-section__warn" data-bind="mapping-banner-' + kind + '" data-motion-key="mapping-banner-' + kind + '">' +
         Ui.esc(text) + '</p>';
@@ -1790,7 +1790,7 @@
         (committed ? '重新確認配對' : '確認配對') + '</button>';
 
     // 對照表那一塊（map-layout）標上識別：換金額欄位格式或換表格樣式時，表格原地交叉淡化、高度平順改變，
-    // 下面的設定跟著移動，不會一下跳過去（app.js 的 JetMotion）。
+    // 下面的設定也跟著平順移動（app.js 的 JetMotion）。
     return '<section class="mapping-section" data-bind="mapping-' + kind + '" data-motion-key="mapping-' + kind + '-edit">' +
         '<div class="mapping-section__toolbar"><h3 class="mapping-section__title">' + title + '</h3>' +
           uiModeToggleHtml(kind) + '</div>' +
@@ -1836,7 +1836,7 @@
           ? '<optgroup label="系統產生"><option value="">自動編號</option></optgroup>' +
             '<optgroup label="來源欄位">' + sourceOptions + '</optgroup>'
           : '<option value="">—</option>' + sourceOptions;
-        // 名稱取自欄位目錄的標籤，報讀器才知道這是哪個 JET 欄位的來源欄。
+        // 名稱取自欄位目錄的標籤，螢幕報讀軟體才知道這是哪個 JET 欄位的來源欄。
         control = '<select class="mapping-table__select" data-mapping-key="' + field.key +
           '" aria-label="' + Ui.esc(field.label) + '的來源欄"' +
           ' data-focus-key="mapping-' + kind + '-' + field.key + '">' +
@@ -1844,7 +1844,7 @@
       }
 
       // 必填欄位在自己那一列標「必填」，還沒選時標籤是琥珀色。借方代碼與貸方代碼只要填一個，
-      // 兩列標示共同要求，不把其中一側單獨設成必填。
+      // 所以兩列都標同一個共同要求，兩側都不單獨標成必填。
       return '<tr class="mapping-table__row' + (required ? ' is-required' : '') + (required && !current ? ' is-missing' : '') + '">' +
           '<td class="mapping-table__label">' + field.label +
             (field.literal ? ' <em class="mapping-table__req-tag">借貸代碼至少填一個</em>' : required ? ' <em class="mapping-table__req-tag">必填</em>' : '') + '</td>' +
@@ -1863,7 +1863,7 @@
         (committed ? '重新確認配對' : '確認配對') + '</button>';
 
     // 對照表那一塊（map-layout）標上識別：換金額欄位格式或換表格樣式時，表格原地交叉淡化、高度平順改變，
-    // 下面的設定跟著移動，不會一下跳過去（app.js 的 JetMotion）。
+    // 下面的設定也跟著平順移動（app.js 的 JetMotion）。
     return '<section class="mapping-section" data-bind="mapping-' + kind + '" data-motion-key="mapping-' + kind + '-edit">' +
         '<div class="mapping-section__toolbar"><h3 class="mapping-section__title">' + title + '</h3>' +
           uiModeToggleHtml(kind) + '</div>' +
@@ -1884,8 +1884,8 @@
       '</section>';
   }
 
-  // mapping.commit.gl 另帶的欄位：只有配對過帳狀態時才帶 policy（後端規定
-  // 未配對時不得提供）；rdeFields 只送使用者勾選的欄位，新欄省略 fieldId。
+  // mapping.commit.gl 另外帶的欄位。只有配對了過帳狀態時才帶 postingStatusPolicy，因為後端規定未配對時不得提供。
+  // rdeFields 只送使用者勾選的欄位，新勾選的欄位不帶 fieldId。
   function glCommitPayload(mapping, mode) {
     var options = glOptions();
     var payload = {
@@ -1906,7 +1906,7 @@
         return wire;
       })
     };
-    // 往下填補的欄位只送有來源欄的非字面值欄位，配到同一個來源欄的一起送；沒勾選就不帶這個鍵。
+    // 往下填補的欄位只送有來源欄的非字面值欄位，配到同一個來源欄的一起送。沒有勾選任何欄位時就不帶這個鍵。
     var fillDown = fillDownByColumn(mapping, options.fillDownFields || []);
     if (fillDown.length) { payload.fillDownFields = fillDown; }
     if (mapping.postingStatus) {
@@ -1919,7 +1919,7 @@
     return payload;
   }
 
-  // commit response 的 canonical options 鏡像（含後端產生的 stable field ID）。
+  // 照 commit response 的 canonical options 複製一份，包含後端產生的 stable field ID。
   function canonicalGlOptions(data) {
     return {
       approvalDateMode: data.approvalDateMode,
@@ -1941,7 +1941,7 @@
 
   /* ---- GL 標準化政策的事件 ----------------------------------------------------- */
 
-  // 原始草稿文字保留；已知等價關係只採後端結果，未知值等完成配對時再由後端整理成固定格式。
+  // 草稿保留使用者輸入的原始文字。哪些值等價只採用後端已回傳的結果，還不知道的值等確認配對時再由後端整理成固定格式。
   function toggleCodeValue(values, value, include, column) {
     var raw = String(value == null ? '' : value);
     if (!raw.length) { return values.slice(); }
@@ -1969,7 +1969,7 @@
     ensureCodeComparisons(postingSource);
     ensureDcCodeComparisons();
     ensureSourceCodePresence(manualSource);
-    // 改了往下填補的勾選或欄位配對後，已讀到的來源值依新的勾選就地重新計數；畫面已畫成重新計數中，這裡只送請求。
+    // 改了往下填補的勾選或欄位配對後，已讀到的來源值依新的勾選就地重新計數。畫面已畫成重新計數中，這裡只送請求。
     [manualSource, postingSource].forEach(function (column) {
       if (column && profileRecounting(valueProfiles('gl')[column], column)) { ensureValueProfile('gl', column, true); }
     });
@@ -2000,7 +2000,7 @@
           // 選了來源欄：草稿寫入 approvalDate，syncApprovalSource 同步改成「由來源欄提供」。
           Store.setMappingDraft('gl', 'approvalDate', value.slice('column:'.length));
         } else {
-          // 模式與來源欄在同一次 store 更新內改變，避免重繪到互相矛盾的中間狀態；非 mapped 時 store 會清掉 approvalDate。
+          // 模式與來源欄在同一次 store 更新內改變，避免重繪到互相矛盾的中間狀態。模式不是 mapped 時，store 會清掉 approvalDate。
           Store.patchGlMappingOptions({ approvalDateMode: value.slice('mode:'.length) });
         }
       });
@@ -2224,8 +2224,8 @@
               : field;
           })
         });
-        // 名稱是否空白會改變「確認配對」可用性與待補提示；就地更新，失焦時不重建整步。
-        // 若在 blur 後延遲重建，滑鼠直接點確認鈕時按鈕會在按下與放開之間被換掉。
+        // 名稱是否空白會影響「確認配對」能不能按，以及待補提示的內容，所以就地更新，失焦時也不重建整步。
+        // 如果在 blur 後延遲重建，滑鼠直接點確認鈕時，按鈕會在按下與放開之間被換掉。
         refreshMappingDerived(section, 'gl', Ui.GL_FIELDS);
       });
     });
@@ -2244,7 +2244,7 @@
     });
   }
 
-  // 使用者正在文字輸入框修改已確認的配對時，維持編輯畫面；之後的背景重建不收回成摘要卡，
+  // 使用者正在文字輸入框修改已確認的配對時，維持編輯畫面。之後的背景重建不會收回成摘要卡，
   // 也就不會把正在輸入的欄位換掉。完成確認或取消變更時才收回成摘要卡。
   function keepEditing(kind) {
     if (Store.getState().mapping[kind].committed) { editing[kind] = true; }
@@ -2301,7 +2301,7 @@
     var section = container.querySelector('[data-bind="mapping-' + kind + '"]');
     if (!section) { return; }
 
-    // 設定修改後保留各組錯誤與導航，只標明需要重新確認；不把上一份錯誤冒充目前設定的結果。
+    // 設定修改後，各組錯誤與「前往設定」按鈕都保留，只另外標明需要重新確認，避免使用者把上一次的錯誤當成目前設定的結果。
     section.addEventListener('change', function () {
       markMappingCommitErrorModified(kind, section);
     }, true);
@@ -2320,7 +2320,7 @@
     }
 
     // 配對失敗訊息的「前往設定」會跟著草稿就地換新，所以用委派綁在 section 上：data-focus-mapping-field 對到欄位的來源欄選單，
-    // data-focus-mapping-option 對到「如何區分人工與自動」或攸關資料元素型別（以 data-focus-key 找）。
+    // data-focus-mapping-option 對到「如何區分人工與自動」、「來源空白時」或攸關資料元素型別（以 data-focus-key 找）。
     section.addEventListener('click', function (event) {
       var button = event.target && event.target.closest
         ? (event.target.closest('[data-focus-mapping-field]') || event.target.closest('[data-focus-mapping-option]'))
@@ -2334,7 +2334,7 @@
       global.setTimeout(function () {
         var state = Store.getState();
         if (state.project !== project || state.currentStepIndex !== stepIndex || state.view !== 'workflow') { return; }
-        // 切換編輯畫面會替換整個步驟 body；必須從目前頁面取新節點，不對已卸下的容器定位。
+        // 切換編輯畫面會替換整個步驟 body，所以要從目前頁面重新取節點，不能對已經卸下的舊容器定位。
         var content = Ui.$('content');
         var current = content && content.querySelector('.stepflow-item--current [data-bind="mapping-' + kind + '"]');
         if (!current) { return; }
@@ -2347,8 +2347,8 @@
       }, 0);
     });
 
-    // 摘要卡動作：重新配對（展開編輯）、資料預覽。
-    // 摘要卡和編輯畫面互換，按下的那一個跟著不見：展開時焦點交給編輯畫面的第一個控制項。
+    // 摘要卡上的動作有重新配對（展開編輯）與資料預覽。
+    // 摘要卡和編輯畫面會互換，按下的按鈕也跟著消失，所以展開時把焦點交給編輯畫面的第一個控制項。
     var remapBtn = section.querySelector('[data-action="remap-' + kind + '"]');
     if (remapBtn) {
       remapBtn.addEventListener('click', function () {
@@ -2372,8 +2372,8 @@
       });
     });
 
-    // 標頭下拉：指派來源欄 → JET 欄位（維持一對一；字面值欄不視為欄位指派）。
-    // bump 全步重繪後的捲動與焦點由 renderContent 依 data-preserve-scroll 與焦點識別屬性統一還原。
+    // 標頭下拉選單：把來源欄指派給 JET 欄位，維持一對一，字面值欄不算欄位指派。
+    // bump 整步重繪後的捲動與焦點，由 renderContent 依 data-preserve-scroll 與焦點識別屬性統一還原。
     var literalKeys = fields.filter(function (f) { return f.literal; }).map(function (f) { return f.key; });
     section.querySelectorAll('[data-map-col]').forEach(function (sel) {
       sel.addEventListener('change', function () {
@@ -2381,25 +2381,25 @@
       });
     });
 
-    // 模式切換：清不適用欄位指派後設模式。
+    // 切換模式時，先清掉不適用的欄位指派，再設定模式。
     section.querySelectorAll('input[name="mode-' + kind + '"]').forEach(function (radio) {
       radio.addEventListener('change', function () {
         changeMode(kind, fields, radio.value);
       });
     });
 
-    // classic 的欄位下拉：寫入 draft。setMappingDraft 依通知慣例 bump 全步重繪，必填標示、
-    // 「確認配對」可用性、偏離橫幅與 GL 政策區同步更新；焦點與捲動由 renderContent 框架層還原。
+    // 簡易清單（classic）的欄位下拉選單把選擇寫入 draft。setMappingDraft 照通知慣例 bump 整步重繪，必填標示、
+    // 「確認配對」能不能按、偏離橫幅與 GL 政策區都會一起更新，焦點與捲動則由 renderContent 統一還原。
     section.querySelectorAll('select[data-mapping-key]').forEach(function (control) {
-      // 傳票核准日的下拉值帶前綴，由 bindGlOptions 另外處理，不能直接寫進草稿。
+      // 傳票核准日的下拉選單值帶有前綴，不能直接寫進草稿，所以由 bindGlOptions 另外處理。
       if (control.hasAttribute('data-approval-choice')) { return; }
       control.addEventListener('change', function () {
         Store.setMappingDraft(kind, control.getAttribute('data-mapping-key'), control.value.trim());
       });
     });
 
-    // 字面值輸入（grid/classic 共用的借方代碼）：每次輸入就寫入草稿，並就地更新受影響的提示與按鈕，
-    // 失焦時不重建整步。滑鼠按下「確認配對」會先讓輸入框失焦；若此時重建，按鈕會在按下與放開之間
+    // 借方與貸方代碼的字面值輸入框，對照表格與簡易清單共用：每次輸入就寫入草稿，並就地更新受影響的提示與按鈕，
+    // 失焦時不重建整步。滑鼠按下「確認配對」會先讓輸入框失焦，如果這時重建，按鈕會在按下與放開之間
     // 被換掉，瀏覽器不產生 click，第一次點擊就沒有送出。
     section.querySelectorAll('input[data-mapping-key]').forEach(function (control) {
       control.addEventListener('input', function () {
@@ -2408,7 +2408,7 @@
         refreshMappingDerived(section, kind, fields);
       });
       control.addEventListener('change', function () {
-        // 只把畫面上的值整理成草稿實際保存的樣子；不換節點，焦點與按鈕都不受影響。
+        // 只把畫面上的值整理成草稿實際保存的樣子，不換掉節點，所以焦點與按鈕都不受影響。
         var trimmed = control.value.trim();
         if (control.value !== trimmed) { control.value = trimmed; }
       });
@@ -2428,8 +2428,8 @@
       });
     }
 
-    // 草稿態（或已提交摘要卡）有二維表 → 惰性載入 PBC-GL 或 PBC-TB。
-    // 捲動位置由 renderContent 依 data-preserve-scroll 統一還原，此處不持有本地暫存。
+    // 草稿狀態或已提交摘要卡畫出二維表時，才載入 PBC-GL 或 PBC-TB 的預覽。
+    // 捲動位置由 renderContent 依 data-preserve-scroll 統一還原，這裡不另外暫存。
     var gridWrap = section.querySelector('.map-grid-wrap');
     if (gridWrap) {
       ensureSourcePreview(kind, Store.getState().importState[kind]);
@@ -2456,7 +2456,7 @@
 
     if (commitBtn) {
       commitBtn.addEventListener('click', function () {
-        // 確認配對會清除第四步已儲存和未儲存的科目分類；還有沒儲存的分類時先問，沒有時直接確認。
+        // 確認配對會清除第四步已儲存和未儲存的科目分類。還有沒儲存的分類時先詢問使用者，沒有時直接確認。
         if (!Ui.pendingAccountCategoryCount()) { commitMapping(); return; }
         Ui.confirmPendingAccountCategories('確認配對後，第四步已儲存和未儲存的科目分類都會清除。', '繼續確認', { saveable: false })
           .then(function (proceed) { if (proceed) { commitMapping(); } });
@@ -2481,7 +2481,7 @@
       }
 
       Ui.run('確認 ' + label + ' 欄位配對', function () {
-        // 真的開始確認時才拿掉上一次確認留下的問題；另一項作業還在進行時它照樣留著。
+        // 真的開始確認時才拿掉上一次確認留下的問題，所以另一項作業還在進行時，上一次的問題照樣留著。
         mappingCommitErrors[kind] = null;
         var promise = kind === 'gl'
           ? global.JetApi.mappingCommitGl(glCommitPayload(mapping, mode))
@@ -2493,8 +2493,8 @@
           editing[kind] = false;
           if (kind === 'gl') { pendingCodeInputs = null; }
           if (kind === 'gl') {
-            // 後端回傳全部 canonical options 與 stable ID：草稿一律以 response 取代，
-            // 讓下一次 recommit 沿用同一組欄位身分，不由畫面自行 mint。
+            // 後端回傳完整的 canonical options 與 stable ID，草稿一律換成 response 的內容，
+            // 下一次 recommit 才會沿用同一組欄位 ID，畫面不自己產生新的 ID。
             Store.replaceGlMappingOptions(canonicalGlOptions(data));
           }
           var committed = {
@@ -2521,7 +2521,7 @@
             Store.refreshAuthorizedPreparerState(data.authorizedPreparerState);
           }
           Store.applyMutationEffects(data);
-          // 後端非阻斷提醒（如必填欄整欄空白、疑似配錯欄）：逐則以警示色呈現，使用者立即看得到。
+          // 後端回傳不阻擋配對的提醒（例如必填欄整欄空白、疑似配錯欄），每一則都以警示色記進訊息面板，使用者馬上看得到。
           (data.warnings || []).forEach(function (w) {
             Store.addMessage(label + ' 配對提醒：' + w, 'warn');
           });
@@ -2536,7 +2536,7 @@
           throw error;
         });
       }, {
-        // 完成句由 Ui.run 接上耗時（共用的秒與分秒寫法）後記一則。
+        // Ui.run 會在完成句後面接上耗時（共用的秒與分秒寫法），再記成一則訊息。
         completionMessage: function (data) {
           if (!data) { return ''; }
           // GL 有往下填補空白時，完成句一起寫出填了幾格。
@@ -2544,10 +2544,10 @@
             ? '，往下填補 ' + Ui.countText(data.fillDownCount) + ' 格空白' : '';
           return label + ' 已確認配對，共 ' + Ui.countText(data.projectedRowCount) + ' 筆' + filled + '。';
         },
-        // 原因寫在配對區的錯誤框，不另外在步驟上方顯示。
+        // 失敗原因只寫在配對區的錯誤框，步驟上方不另外顯示。
         inlineError: true,
         onError: function (_, error) {
-          // 取消與另一項作業還在進行不是這次確認的問題：不寫「配對未完成」，上一次確認留下的問題照原樣放回來。
+          // 使用者取消或另一項作業還在進行，都不是這次確認本身的問題，所以不顯示「配對未完成」，上一次確認留下的問題照原樣放回來。
           if (Ui.isCancelledOrInProgress(error)) {
             mappingCommitErrors[kind] = earlierCommitError;
             Store.touch();

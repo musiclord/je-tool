@@ -12,7 +12,7 @@ namespace JET.Tests.Application;
 /// <summary>
 /// 「TB 取代匯入」（import.tb.fromFile）的固定答案測試：每個分支至少一個方法，
 /// 合成資料固定、預期值寫死。
-/// 已有測試的分支不重複：讀列途中解碼失敗的回復在 TbMutationParityTests，進度節奏的迭代器直測在 ImportProgressEventTests。
+/// 已經有測試的分支這裡不再重複：讀列途中解碼失敗後的回復由 TbMutationParityTests 測，進度節奏由 ImportProgressEventTests 直接測迭代器。
 /// </summary>
 public sealed class TbImportBranchTests
 {
@@ -54,8 +54,8 @@ public sealed class TbImportBranchTests
             error = await Assert.ThrowsAsync<JetActionException>(() => ImportAsync(host, new { filePath = path }));
         }
 
-        // 讀取器已經把檔名寫進句子，匯入處理就不加「來源 1/1」的前綴。
-        // 程式回的是檔案被鎖住的專屬句子，不是一般讀取失敗的句子。
+        // 讀取器已經把檔名寫進訊息，所以匯入處理不再加「來源 1/1」的前綴。
+        // 檔案被鎖住時，程式不用一般讀取失敗的訊息，而是回傳說明檔案正被其他程式開啟的專用訊息。
         Assert.Equal(JetErrorCodes.FileReadError, error.Code);
         Assert.Equal("檔案「tb-locked.csv」正被其他程式開啟（例如 Excel）。請關閉該檔案後重試。", error.Message);
         await AssertUnchangedAsync(host, projectId, provider, before);
@@ -83,15 +83,15 @@ public sealed class TbImportBranchTests
             }));
         }
 
-        // 讀取器已經把檔名寫進句子，匯入處理不加「來源 2/2」的前綴。
-        // 程式回的是檔案被鎖住的專屬句子，不是一般讀取失敗的句子。
+        // 讀取器已經把檔名寫進訊息，所以匯入處理不再加「來源 2/2」的前綴。
+        // 檔案被鎖住時，程式不用一般讀取失敗的訊息，而是回傳說明檔案正被其他程式開啟的專用訊息。
         Assert.Equal(JetErrorCodes.FileReadError, error.Code);
         Assert.Equal("檔案「tb-locked.csv」正被其他程式開啟（例如 Excel）。請關閉該檔案後重試。", error.Message);
         await AssertUnchangedAsync(host, projectId, provider, before);
         Assert.Empty(host.PublishedEvents);
     }
 
-    /// <summary>選項錯誤是程式送錯 payload：畫面只看到通用句，前面加上是哪個來源。</summary>
+    /// <summary>選項錯誤代表程式送錯 payload，畫面只會看到通用的訊息，前面加上是哪個來源。</summary>
     [Theory]
     [InlineData("sqlite")]
     public async Task OptionError_OnTheSecondSource_IsRejected_AndWritesNothing(string provider)
@@ -150,7 +150,7 @@ public sealed class TbImportBranchTests
         Assert.Empty(response.GetProperty("reports").EnumerateArray());
         Assert.Equal(JsonValueKind.Null, response.GetProperty("reportWarning").ValueKind);
 
-        // 批次、來源、資料列與欄位定義都換成新批次；舊批次一筆不留。
+        // 批次、來源、資料列與欄位定義都換成新批次，舊批次的資料全部刪除。
         Assert.Equal([$"tb|{newBatch}|2"], await ReadStringsAsync(host, projectId, provider,
             "SELECT dataset_kind || '|' || batch_id || '|' || CAST(row_count AS VARCHAR) FROM import_batch WHERE dataset_kind = 'tb';"));
         Assert.Equal([$"{newBatch}|1|tb-replacement.xlsx|2"], await ReadStringsAsync(host, projectId, provider,
@@ -162,7 +162,7 @@ public sealed class TbImportBranchTests
         Assert.Equal([$"{newBatch}|source|科目代號", $"{newBatch}|source|科目名稱", $"{newBatch}|source|變動金額"],
             definitionsAfter.Where(row => row.StartsWith(newBatch, StringComparison.Ordinal)));
 
-        // TB 投影、TB 欄位配對與科目配對清掉；TB 配對退到上一版，GL 配對還在。
+        // TB 投影、TB 欄位配對與科目配對都清掉，TB 配對移到上一版的紀錄，GL 配對保留。
         Assert.Equal(0, await ScalarAsync(host, projectId, provider, "SELECT COUNT(*) FROM tb;"));
         Assert.Equal(["gl"], await ReadStringsAsync(host, projectId, provider, "SELECT dataset_kind FROM field_mapping ORDER BY dataset_kind;"));
         Assert.Equal(["tb"], await ReadStringsAsync(host, projectId, provider, "SELECT dataset_kind FROM field_mapping_previous ORDER BY dataset_kind;"));
@@ -170,14 +170,14 @@ public sealed class TbImportBranchTests
         Assert.Equal(0, await ScalarAsync(host, projectId, provider, "SELECT COUNT(*) FROM pbc_account_mapping;"));
         Assert.Equal(0, await ScalarAsync(host, projectId, provider, "SELECT COUNT(*) FROM import_batch WHERE dataset_kind = 'account_mapping';"));
 
-        // 全部結果與已存情境清空；驗證與預篩選標成要重跑，篩選回到從未執行；資料版本加一。
+        // 所有結果與已存的情境都清空。驗證與預篩選標成要重跑，篩選回到從未執行的狀態，資料版本加一。
         foreach (var table in new[] { "validation_result", "prescreen_result", "inf_sample", "filter_hit", "filter_scenario" })
             Assert.Equal(0, await ScalarAsync(host, projectId, provider, $"SELECT COUNT(*) FROM {table};"));
         Assert.Equal(["1|1|0"], await ReadStringsAsync(host, projectId, provider,
             "SELECT CAST(validation_stale AS VARCHAR) || '|' || CAST(prescreen_stale AS VARCHAR) || '|' || CAST(filter_stale AS VARCHAR) FROM result_stale_state WHERE singleton = 1;"));
         Assert.Equal(revisionBefore + 1, await FilterDataRevisionAsync(host, projectId, provider));
 
-        // 提交後寫一筆重新匯入的操作紀錄；GL 資料、控制總數與分類定義原封不動。
+        // 提交後寫一筆重新匯入的操作紀錄，GL 資料、控制總數與分類定義都維持原樣。
         Assert.Equal([$"{ProjectOperations.DataReimport}|{ProjectOperationTargetTypes.Dataset}|tb|2|1"], await ReadAuditAsync(host, projectId, provider));
         await AssertUnchangedAsync(host, projectId, provider, kept, KeptTables);
     }
@@ -229,7 +229,7 @@ public sealed class TbImportBranchTests
         Assert.Equal(2, loaded.GetProperty("importState").GetProperty("tb").GetProperty("rowCount").GetInt32());
     }
 
-    /// <summary>串流到第 20,000 列時使用者取消：讀下一列就停，交易回復，回報成取消而不是失敗。</summary>
+    /// <summary>使用者在串流到第 20,000 列時取消，讀下一列時就停下，交易回復，回報成取消而不是失敗。</summary>
     [Theory]
     [InlineData("sqlite")]
     public async Task CancelledWhileRowsStream_RollsBack_AndReportsCancellation(string provider)
@@ -327,7 +327,7 @@ public sealed class TbImportBranchTests
         var logCount = host.DiagnosticLog!.Snapshot().Count;
 
         JsonElement response;
-        // 只擋住換檔，不擋讀取：資料已提交，步驟推進換不了檔，照常回報成功。
+        // 這裡開著案件檔，讓它無法被替換，但仍然可以讀取。資料已經提交，所以步驟推進時就算換不了檔，也照常回報成功。
         using (new FileStream(projectPath, FileMode.Open, FileAccess.Read, FileShare.Read))
         {
             response = await ImportAsync(host, new { filePath = second });
@@ -364,7 +364,7 @@ public sealed class TbImportBranchTests
         Assert.Empty(response.GetProperty("warnings").EnumerateArray());
         AssertAllInvalidated(response);
 
-        // 第一個來源沿用來源列號 2、3，追加的來源從 4 續編；批次與來源的列數跟著更新。
+        // 第一個來源沿用來源列號 2、3，追加的來源從 4 續編，批次與來源的列數也跟著更新。
         Assert.Equal([$"{oldBatch}|2|1|2", $"{oldBatch}|3|1|3", $"{oldBatch}|4|2|2", $"{oldBatch}|5|2|3", $"{oldBatch}|6|2|4"],
             await ReadStagingAsync(host, projectId, provider));
         Assert.Equal(5, await ScalarAsync(host, projectId, provider, $"SELECT row_count FROM import_batch WHERE batch_id = '{oldBatch}';"));
@@ -373,7 +373,7 @@ public sealed class TbImportBranchTests
         Assert.Equal([$"{oldBatch}|source|科目代號", $"{oldBatch}|source|科目名稱", $"{oldBatch}|source|變動金額"],
             (await ReadFieldInfosAsync(host, projectId, provider)).Where(row => row.StartsWith(oldBatch, StringComparison.Ordinal)));
 
-        // 追加和取代一樣讓下游失效：投影、配對與結果清掉，但不是重新匯入，不寫操作紀錄。
+        // 追加和取代一樣會讓下游失效，投影、配對與結果都會清掉。但追加不算重新匯入，所以不寫操作紀錄。
         Assert.Equal(0, await ScalarAsync(host, projectId, provider, "SELECT COUNT(*) FROM tb;"));
         Assert.Equal(["gl"], await ReadStringsAsync(host, projectId, provider, "SELECT dataset_kind FROM field_mapping ORDER BY dataset_kind;"));
         Assert.Equal(["tb"], await ReadStringsAsync(host, projectId, provider, "SELECT dataset_kind FROM field_mapping_previous ORDER BY dataset_kind;"));
@@ -396,7 +396,7 @@ public sealed class TbImportBranchTests
         var error = await Assert.ThrowsAsync<JetActionException>(() => ImportAsync(host, new { filePath = path, mode = "append" }));
 
         Assert.Equal(JetErrorCodes.ColumnMismatch, error.Code);
-        // 追加與一次匯入多個檔案共用同一句。
+        // 追加與一次匯入多個檔案共用同一句訊息。
         Assert.Equal("檔案「tb-mismatch.csv」的欄位與其他來源不一致（來源多出：金額；來源缺少：科目名稱、變動金額）。本次未匯入，先前匯入的資料不受影響。請先在 Excel 把欄位對齊後再匯入。", error.Message);
         await AssertUnchangedAsync(host, projectId, provider, before);
     }
@@ -441,7 +441,7 @@ public sealed class TbImportBranchTests
     // ── 一次匯入多個來源 ─────────────────────────────────────────────────
 
     /// <summary>
-    /// 一次選兩個欄位相同的 TB 檔，以一個 action 取代：兩個來源的列依序疊成同一個批次，第三步只配對一次；
+    /// 一次選兩個欄位相同的 TB 檔，以一個 action 取代：兩個來源的列依序疊成同一個批次，第三步只配對一次。
     /// 兩個檔案都有的科目，每一列都保留，GL 與 TB 逐科目比對把變動金額加總後再比。
     /// GL 由 PrepareAsync 佈置：1000 借 10、4000 貸 10。北區加南區：1000 是 4 + 6 = 10，和 GL 相同；
     /// 4000 是 −7 + −2 = −9，GL 是 −10，差異（TB − GL）+1。只取其中一列不加總時，1000 也會出現差異。
@@ -512,7 +512,7 @@ public sealed class TbImportBranchTests
 
     // ── 逐列寫入每 20,000 列回報一次進度 ─────────────────────────────────
 
-    /// <summary>第二個來源 40,000 列：恰好兩次進度，第一個小來源不回報，結尾不補發；事件帶的是本次 action 內的來源位置。</summary>
+    /// <summary>第二個來源有 40,000 列，剛好回報兩次進度。第一個小來源不回報，結尾也不補發一次。事件帶的是這次 action 內的來源位置。</summary>
     [Theory]
     [InlineData("sqlite")]
     public async Task LargeSource_ReportsProgressEvery20000Rows_WithTheTbWireShape(string provider)
@@ -538,8 +538,8 @@ public sealed class TbImportBranchTests
     // ── 佈置 ───────────────────────────────────────────────────────────────────
 
     /// <summary>
-    /// GL 兩筆、對齊的 TB 兩列、兩種配對都確認、科目配對兩個科目、驗證與預篩選各跑一次、存一個篩選情境：
-    /// TB 取代匯入會清掉與該保留的東西都在。同一種資料庫只建一次範本，每個測試複製一份。
+    /// GL 兩筆、對齊的 TB 兩列、兩種配對都確認、科目配對兩個科目、驗證與預篩選各跑一次、存一個篩選情境，
+    /// 讓 TB 取代匯入要清掉和要保留的東西都存在。同一種資料庫只建一次範本，每個測試複製一份。
     /// </summary>
     private static async Task<string> PrepareAsync(HandlerTestHost host, string provider)
     {

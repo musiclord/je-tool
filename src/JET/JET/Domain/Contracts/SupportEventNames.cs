@@ -1,6 +1,6 @@
 namespace JET.Domain;
 
-/// <summary>支援日誌裡會拿來判斷的事件名。寫入端與讀取端都用這裡的常數，不各自寫字串。</summary>
+/// <summary>支援日誌裡用來判斷狀況的事件名稱。寫入端與讀取端都引用這裡的常數，兩邊的字串才會一致。</summary>
 public static class SupportEventNames
 {
     public const string ActionStart = "action.start";
@@ -12,7 +12,7 @@ public static class SupportEventNames
     public const string HistoryStarted = "support.history_started";
     public const string HistoryGap = "support.history_gap";
     public const string CaseOpened = "support.case_opened";
-    // 開啟或建立另一個案件時，後端自己離開了前一個案件；記在離開的那個案件。
+    // 開啟或建立另一個案件時，後端會自動離開前一個案件，這筆事件記在被離開的那個案件。
     public const string CaseLeft = "support.case_left";
 
     // 操作監看模組寫的事件：長時間操作、跑太久或沒有正常結束的 SQL，以及匯出進度。
@@ -25,6 +25,6 @@ public static class SupportEventNames
     public const string SqlPlan = "sql.plan";
     public const string ExportProgress = "export.progress";
 
-    // 處理紀錄模組寫不進案件資料夾的處理紀錄時記一筆；只有操作代號、哪一份紀錄、錯誤類型與還沒寫進去的筆數。
+    // 處理紀錄模組無法把處理紀錄寫進案件資料夾時記一筆，內容只有操作代號、哪一份紀錄、錯誤類型與還沒寫進去的筆數。
     public const string ProcessingLogWriteFailed = "processing_log.write_failed";
 }

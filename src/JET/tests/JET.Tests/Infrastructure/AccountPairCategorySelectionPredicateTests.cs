@@ -4,18 +4,18 @@ using Xunit;
 namespace JET.Tests.Infrastructure;
 
 /// <summary>
-/// 借貸組合雙側多選在 SQLite 上的實際執行矩陣。
-/// Fixture 以手算 oracle 鎖定傳票歸屬與逐列命中身分，涵蓋：多選、零元借方列、
-/// 自訂分類（同 role 者一併參與、自訂 role 者自成一組）、否定模式，以及排列／重複不變性。
+/// 借貸組合雙側多選在 SQLite 上的執行測試矩陣。
+/// 這裡用手算的預期結果核對命中的傳票與每一筆命中列，涵蓋多選、零元借方列、
+/// 自訂分類（分類用途和內建分類相同時一併參與，分類用途是自訂的就自成一組）、否定模式，以及選取順序與重複選取不影響結果。
 ///
 /// 傳票（皆在查核期間、is_excluded = 0）：
-///   M1 借 Receivables 10000 ／貸 Revenue 10000
-///   M2 借 Cash 20000        ／貸 Revenue 20000
-///   M3 借 零用金（custom，role = cash，與內建 Cash 同 role）30000 ／貸 Revenue 30000
-///   M4 借 Others 40000      ／貸 Revenue 40000
-///   M5 借 Receivables 0（零元，仍屬借方側）／貸 Revenue 50000
-///   M6 借 Receivables 60000 ／貸 Cash 60000（整張傳票沒有 Revenue 貸方）
-///   M7 借 履約保證金（custom，role = deposits，自訂 role）70000 ／貸 Revenue 70000
+///   M1：借 Receivables 10000，貸 Revenue 10000
+///   M2：借 Cash 20000，貸 Revenue 20000
+///   M3：借 零用金（自訂分類，role = cash，分類用途和內建 Cash 相同）30000，貸 Revenue 30000
+///   M4：借 Others 40000，貸 Revenue 40000
+///   M5：借 Receivables 0（零元，仍屬借方側），貸 Revenue 50000
+///   M6：借 Receivables 60000，貸 Cash 60000（整張傳票沒有 Revenue 貸方）
+///   M7：借 履約保證金（自訂分類，role = deposits，分類用途是自訂的）70000，貸 Revenue 70000
 /// </summary>
 public sealed class AccountPairCategorySelectionPredicateTests
 {
@@ -118,7 +118,7 @@ public sealed class AccountPairCategorySelectionPredicateTests
             [AccountCategoryBuiltIns.RevenueId, AccountCategoryBuiltIns.RevenueId]));
 
         Assert.Equal(canonical, shuffledWithDuplicates);
-        // 多選不得產生 category 笛卡兒積：同一 GL 列最多輸出一次。
+        // 多選不能產生 category 的笛卡兒積，同一筆 GL 列最多輸出一次。
         Assert.Equal(canonical.Distinct(StringComparer.Ordinal).ToArray(), canonical);
     }
 
@@ -191,9 +191,9 @@ public sealed class AccountPairCategorySelectionPredicateTests
 
     private static (FilterConditionSpec Rule, string[] ExpectedRows) Scenario(string scenario) => scenario switch
     {
-        // 借方多選 {Receivables, Cash} × 貸方 {Revenue}：判定看 semantic role，
-        // 因此與內建 Cash 同 role 的零用金（M3）一併參與；M5 的零元借方列仍屬借方側。
-        // M7 的履約保證金是自訂 role，未被選到 → 不命中。
+        // 借方多選 {Receivables, Cash}，貸方選 {Revenue}。判定看的是分類用途（semantic_role），
+        // 所以分類用途和內建 Cash 相同的零用金（M3）也會一起參與，M5 的零元借方列也算在借方。
+        // M7 的履約保證金用的是自訂的分類用途，沒有被選到，所以不命中。
         "exactBuiltInPair" => (
             Rule(
                 FilterConditionType.AccountPair,
@@ -202,7 +202,7 @@ public sealed class AccountPairCategorySelectionPredicateTests
                 [AccountCategoryBuiltIns.RevenueId]),
             ["M1|1", "M1|2", "M2|1", "M2|2", "M3|1", "M3|2", "M5|1", "M5|2"]),
 
-        // 只選自訂的零用金：它與內建 Cash 同 role，所以兩者的分錄一起參與判定。
+        // 只選自訂的零用金。它和內建 Cash 的分類用途相同，所以兩者的分錄一起參與判定。
         "exactWithSameRoleCustomCategory" => (
             Rule(
                 FilterConditionType.AccountPair,
@@ -211,7 +211,7 @@ public sealed class AccountPairCategorySelectionPredicateTests
                 [AccountCategoryBuiltIns.RevenueId]),
             ["M2|1", "M2|2", "M3|1", "M3|2"]),
 
-        // 自訂 role 的分類自成一組語意：只命中它自己，內建分類不受影響。
+        // 分類用途是自訂的分類自成一組，只命中它自己的分錄，內建分類不受影響。
         "exactWithCustomRoleCategory" => (
             Rule(
                 FilterConditionType.AccountPair,
@@ -220,7 +220,7 @@ public sealed class AccountPairCategorySelectionPredicateTests
                 [AccountCategoryBuiltIns.RevenueId]),
             ["M7|1", "M7|2"]),
 
-        // 借方錨定：輸出錨定借方列與同傳票全部貸方列（貸方不看分類）。
+        // 借方錨定會輸出符合分類的借方列，以及同一張傳票的全部貸方列，貸方不看分類。
         "debitAnchorMultiSelect" => (
             Rule(
                 FilterConditionType.AccountPair,
@@ -229,7 +229,7 @@ public sealed class AccountPairCategorySelectionPredicateTests
                 []),
             ["M1|1", "M1|2", "M2|1", "M2|2", "M3|1", "M3|2", "M5|1", "M5|2", "M6|1", "M6|2"]),
 
-        // 貸方錨定：輸出錨定貸方列與同傳票全部借方列（含零元借方）。
+        // 貸方錨定會輸出符合分類的貸方列，以及同一張傳票的全部借方列，零元借方也包含在內。
         "creditAnchorSingle" => (
             Rule(
                 FilterConditionType.AccountPair,

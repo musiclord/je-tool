@@ -71,8 +71,8 @@ namespace JET
         }
 
         /// <summary>
-        /// 視窗外觀屬於 host chrome，designer 檔不可手改，
-        /// 故在此覆寫預設的 800×450：前端三欄佈局至少需要約 1000px 寬。
+        /// 視窗外觀屬於 host chrome。designer 檔不手動修改，所以在這裡改掉預設的 800×450，
+        /// 因為前端的三欄版面至少需要約 1000px 寬。
         /// </summary>
         private void ConfigureWindowChrome()
         {
@@ -90,7 +90,7 @@ namespace JET
 
         /// <summary>
         /// host.selectFile 的原生能力：開啟 OpenFileDialog。
-        /// 純 host capability，不含業務邏輯。
+        /// 這裡只提供 host 的原生能力，不含業務邏輯。
         /// </summary>
         public Task<string?> PickOpenFileAsync(
             string title,
@@ -127,7 +127,7 @@ namespace JET
         }
 
         /// <summary>
-        /// host.selectFiles 的原生能力：多選檔案對話框（匯入精靈用）。取消 = 空清單。
+        /// host.selectFiles 的原生能力：開啟可以多選的檔案對話框，給匯入精靈用。使用者取消時回傳空清單。
         /// </summary>
         public Task<IReadOnlyList<string>> PickOpenFilesAsync(
             string title,
@@ -179,7 +179,7 @@ namespace JET
 
         /// <summary>
         /// host.openFolder 的原生能力：資料夾直接開啟，檔案則開啟所在目錄並選取。
-        /// 純 host I/O，不阻斷 action 回應。
+        /// 啟動檔案總管後立刻返回，action 的回應不必等檔案總管的視窗開好。
         /// </summary>
         public Task RevealInExplorerAsync(string path, CancellationToken cancellationToken)
         {

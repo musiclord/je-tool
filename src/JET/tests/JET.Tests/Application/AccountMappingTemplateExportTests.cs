@@ -12,14 +12,14 @@ using Xunit;
 namespace JET.Tests.Application;
 
 /// <summary>
-/// 科目配對範本產生（export.accountMappingTemplate）的測試：
-/// (a) 母體＝GL∪TB：repo 讀回 GL-only、TB-only 與共有科目都列出並依科目編號升冪；只在 GL 的科目不帶 GL 的名稱，B 欄寫「Not in TB」；
-/// (b) 下拉存在：writer 讀回 C4 的 DataValidation 是 list 型的五個類別、inCellDropdown，A、B 欄已填，C 欄留空；
-/// (c) round-trip：產生範本、填 C 欄，再經 import.accountMapping.fromFile 匯入，account_mapping 寫入正確；
-/// (d) handler 端到端：GL 與 TB 已 commit 時寫出範本檔，rowCount 等於獨立 recount 的 diff 基數。
+/// 科目配對範本產生（export.accountMappingTemplate）的測試，涵蓋四件事：
+/// - 範本列出的科目是 GL 與 TB 的聯集：repo 讀回的清單要包含只在 GL、只在 TB 與兩邊都有的科目，並依科目編號升冪排列。只在 GL 的科目不帶 GL 的名稱，B 欄寫「Not in TB」。
+/// - 下拉選單：writer 寫出的檔案讀回後，C4 的 DataValidation 是 list 型、開啟 inCellDropdown，清單裡有五個內建分類。A、B 欄已填，C 欄留空。
+/// - 往返：產生範本、填好 C 欄後，再經 import.accountMapping.fromFile 匯入，account_mapping 要寫入正確的分類。
+/// - handler 端到端：GL 與 TB 已確認配對時寫出範本檔，rowCount 要等於獨立重算的 diff 列數。
 ///
-/// oracle 一律是獨立的參數化 SQL recount（DemoProjectPipeline.QueryScalarAsync）或 ClosedXML 讀回。
-/// 母體以 InlineWorkbookProject（自含小母體）或 DemoProjectPipeline（deterministic demo）建。
+/// 預期結果一律用獨立的參數化 SQL 重算（DemoProjectPipeline.QueryScalarAsync），或用 ClosedXML 讀回檔案核對。
+/// 測試資料用 InlineWorkbookProject 建的自含小型資料，或 DemoProjectPipeline 的固定示範資料。
 /// </summary>
 public sealed class AccountMappingTemplateExportTests
 {
@@ -33,7 +33,7 @@ public sealed class AccountMappingTemplateExportTests
     private static IAccountMappingExportRepository SqliteRepo(HandlerTestHost host) =>
         new LocalAccountMappingExportRepository(new SqliteProjectDatabase(new JetProjectFolder(host.ProjectsRoot)));
 
-    /// <summary>GL-only「5101」、TB-only「2101」、共有「1101」的小母體：GL 建 1101/5101、TB 建 1101/2101。</summary>
+    /// <summary>包含只在 GL 的「5101」、只在 TB 的「2101」與共有「1101」的小型測試資料：GL 有 1101 與 5101，TB 有 1101 與 2101。</summary>
     private static Task<string> SetupGlUnionTbProjectAsync(
         HandlerTestHost host,
         string databaseProvider = "sqlite") =>
@@ -50,7 +50,7 @@ public sealed class AccountMappingTemplateExportTests
                 .AddRow("1101", "現金", 300)      // 共有
                 .AddRow("2101", "應付帳款", 500)); // TB-only
 
-    // ================= (a) 母體＝GL∪TB =================
+    // ================= 範本列出的科目是 GL 與 TB 的聯集 =================
 
     [Fact]
     public async Task FetchTemplateRowsAsync_ReturnsGlUnionTb_AscendingByCode_WithTbNamesOnly()
@@ -61,7 +61,7 @@ public sealed class AccountMappingTemplateExportTests
         var rows = await SqliteRepo(host).FetchTemplateRowsAsync(
             projectId, "2025-01-01", "2025-12-31", CancellationToken.None);
 
-        // 三科目全列（GL-only 5101、TB-only 2101、共有 1101），依 account_number 升冪。
+        // 三個科目都列出（只在 GL 的 5101、只在 TB 的 2101、兩邊都有的 1101），依 account_number 升冪排列。
         Assert.Equal(new[] { "1101", "2101", "5101" }, rows.Select(r => r.AccountNumber).ToArray());
 
         // 只在 GL 的 5101 不帶 GL 的名稱「薪資費用」，B 欄寫「Not in TB」。
@@ -72,7 +72,7 @@ public sealed class AccountMappingTemplateExportTests
         // 共有 1101 取 TB 的名稱「現金」，不取 GL 的「現金_GL」。
         Assert.Equal("現金", rows.Single(r => r.AccountNumber == "1101").AccountName);
 
-        // 獨立 recount：diff 基數 == 3（GL∪TB distinct account_number）。
+        // 獨立重算：diff 的列數是 3，等於 GL 與 TB 合起來不重複的 account_number 個數。
         var diffCount = await DemoProjectPipeline.QueryScalarAsync(
             host, projectId, ValidationProcedures.CompletenessDiffCte(SqliteDialect.Instance) + "\nSELECT COUNT(*) FROM diff;",
             ("@periodStart", "2025-01-01"), ("@periodEnd", "2025-12-31"));
@@ -80,7 +80,7 @@ public sealed class AccountMappingTemplateExportTests
         Assert.Equal(diffCount, rows.Count);
     }
 
-    // ================= (b) writer：下拉存在 + A/B 已填 + C 留空 + 三標頭 =================
+    // ================= writer：下拉選單、A 與 B 欄已填、C 欄留空與三個標頭 =================
 
     [Fact]
     public async Task Writer_WritesThreeHeaders_FillsAB_LeavesCEmpty_WithFiveCategoryDropdown()
@@ -89,7 +89,7 @@ public sealed class AccountMappingTemplateExportTests
         {
             new("1101", "現金"),
             new("5101", "薪資費用"),
-            new("9999", null), // 沒有科目名稱 → B 欄寫「Not in TB」
+            new("9999", null), // 沒有科目名稱時，B 欄寫「Not in TB」
         };
 
         using var stream = new MemoryStream();
@@ -104,12 +104,12 @@ public sealed class AccountMappingTemplateExportTests
             "請在 C 欄選擇標準科目分類；要新增分類，請在 List 工作表的清單最後加上名稱，原有的名稱不要更改；A、B 欄由系統產生，不應修改。",
             ws.Cell("A2").GetString());
 
-        // 三標頭沿用內嵌 legacy 範本；逐一仍可被 AccountMappingColumnResolver keyword-match。
+        // 三個標頭沿用內嵌的舊版範本，每一個都仍能被 AccountMappingColumnResolver 用關鍵字對到。
         Assert.Equal(CodeHeader, ws.Cell("A3").GetString());
         Assert.Equal(NameHeader, ws.Cell("B3").GetString());
         Assert.Equal(CategoryHeader, ws.Cell("C3").GetString());
 
-        // A/B 已填、C 留空（供使用者填）。
+        // A、B 欄已填，C 欄留空給使用者填寫。
         Assert.Equal("1101", ws.Cell("A4").GetString());
         Assert.Equal("現金", ws.Cell("B4").GetString());
         Assert.True(ws.Cell("C4").IsEmpty());
@@ -117,8 +117,8 @@ public sealed class AccountMappingTemplateExportTests
         Assert.Equal("Not in TB", ws.Cell("B6").GetString());
         Assert.True(ws.Cell("C6").IsEmpty());
 
-        // C4 的 DataValidation：list 型、inCellDropdown；List!A1 保留範本靜態標題，
-        // 來源是 A 欄第 2 列以下整欄：五個內建分類在 A2:A6，使用者加在清單最後的名稱也選得到。
+        // C4 的 DataValidation 是 list 型並開啟 inCellDropdown。List!A1 保留範本原有的標題，
+        // 清單來源是 A 欄第 2 列以下整欄，五個內建分類在 A2:A6，使用者加在清單最後的名稱也選得到。
         var dv = ws.DataValidations.GetAllInRange(ws.Cell("C4").AsRange().RangeAddress).Single();
         Assert.Equal(XLAllowedValues.List, dv.AllowedValues);
         Assert.True(dv.InCellDropdown);
@@ -131,7 +131,7 @@ public sealed class AccountMappingTemplateExportTests
         Assert.True(list.Cell("A7").IsEmpty());
         Assert.True(list.Cell("A8").IsEmpty());
 
-        // 下拉覆蓋最後一列 C6（整個 C4:C{n} 範圍，非只有第一列）。
+        // 下拉選單套用到整個 C4:C{n}，所以最後一列 C6 也有，資料列以下的 C7 沒有。
         Assert.Single(ws.DataValidations.GetAllInRange(ws.Cell("C6").AsRange().RangeAddress));
         Assert.Empty(ws.DataValidations.GetAllInRange(ws.Cell("C7").AsRange().RangeAddress));
         using (var package = SpreadsheetDocument.Open(new MemoryStream(stream.ToArray()), false))
@@ -272,7 +272,7 @@ public sealed class AccountMappingTemplateExportTests
         }
     }
 
-    // 使用者照舊版範本的做法，在 List 工作表的清單最後加上分類名稱，再回 C 欄選用；匯入後那個名稱成為案件的自訂分類。
+    // 使用者照舊版範本的做法，在 List 工作表的清單最後加上分類名稱，再回 C 欄選用。匯入後那個名稱會成為案件的自訂分類。
     [Fact]
     public async Task Template_CategoryAddedOnListSheet_IsCoveredByDropdownAndCreatedOnImport()
     {
@@ -461,7 +461,7 @@ public sealed class AccountMappingTemplateExportTests
         Assert.True(rows.FirstRowRead, "合法最大列數不應在讀資料列之前被擋下；讀到資料列時才由測試 token 取消。");
     }
 
-    // ================= (c) round-trip：產範本→填 C→匯入→account_mapping 落地 =================
+    // ================= 往返測試：產生範本、填寫 C 欄、匯入並寫入 account_mapping =================
 
     [Fact]
     public async Task RoundTrip_FilledTemplate_ImportsBackIntoAccountMapping()
@@ -469,7 +469,7 @@ public sealed class AccountMappingTemplateExportTests
         using var host = new HandlerTestHost();
         var projectId = await SetupGlUnionTbProjectAsync(host);
 
-        // 產範本到確定性落點。
+        // 範本要產生在目前案件的資料夾裡。
         string? templatePath = null;
         var filledPath = NewTempXlsxPath();
         try
@@ -486,7 +486,7 @@ public sealed class AccountMappingTemplateExportTests
                 Path.GetDirectoryName(templatePath),
                 StringComparer.OrdinalIgnoreCase);
 
-            // 使用者填 C 欄（1101→Cash、2101→Receivables、5101→Revenue），原檔另存後上傳。
+            // 使用者填寫 C 欄（1101 填 Cash、2101 填 Receivables、5101 填 Revenue），另存檔案後再匯入。
             var fill = new Dictionary<string, string>
             {
                 ["1101"] = AccountMappingCategories.Cash,
@@ -505,12 +505,12 @@ public sealed class AccountMappingTemplateExportTests
                 wb.SaveAs(filledPath);
             }
 
-            // 原檔上傳（三欄標頭可被 resolver 讀回即證 round-trip）。
+            // 直接匯入填好的檔案。三欄標頭能被 resolver 讀回，就表示範本可以原樣匯回。
             var import = await host.DispatchAsync("import.accountMapping.fromFile",
                 JsonSerializer.Serialize(new { filePath = filledPath, fileName = "filled.xlsx" }));
             Assert.Equal(3, import.GetProperty("rowCount").GetInt32());
 
-            // account_mapping 落地正確：逐科目 code=category（獨立讀回，核對每個科目落在檔案寫的分類）。
+            // 獨立讀回資料庫的 account_mapping，確認每個科目寫入的分類都和檔案裡填的一致。
             var landed = await DemoProjectPipeline.QueryStringListAsync(
                 host, projectId,
                 "SELECT account_number || '=' || standardized_category FROM account_mapping ORDER BY account_number;");
@@ -568,8 +568,8 @@ public sealed class AccountMappingTemplateExportTests
     }
 
     /// <summary>
-    /// 範本與差異清單、科目清單用同一份可配對科目母體：總帳的空白科目編號由第四步資料缺漏輔助檢視的「空白科目編號」列出，
-    /// 不能變成範本的一列；否則使用者填完再匯入，會因「科目編號空白」整份被拒收。
+    /// 範本與差異清單、科目清單用的是同一份可配對的科目。總帳裡空白的科目編號由第四步資料缺漏輔助檢視的「空白科目編號」列出，
+    /// 不能變成範本的一列，否則使用者填完再匯入時，整份會因為「科目編號空白」被拒收。
     /// </summary>
     [Theory]
     [InlineData("sqlite")]
@@ -594,7 +594,7 @@ public sealed class AccountMappingTemplateExportTests
                 .AddRow("JV-001", "2025-03-05", "5101", "薪資費用", "貸方", "500.00", 0),
             databaseProvider: databaseProvider,
             configureTb: tb => tb.AddRow("1101", "現金", 300));
-        // 範本只看 TB 的名稱：GL 有、TB 沒有的科目，查詢不帶 GL 的名稱「薪資費用」，另外標出不在 TB。
+        // 範本只用 TB 的名稱。GL 有、TB 沒有的科目，查詢結果不帶 GL 的名稱「薪資費用」，另外標出它不在 TB。
         var expected = new (string Code, string Name)[] { ("1101", "現金"), ("5101", "") };
 
         // 範本裡 GL 有、TB 沒有的科目照舊版寫「Not in TB」。
@@ -644,7 +644,7 @@ public sealed class AccountMappingTemplateExportTests
         }
     }
 
-    // ================= (d) handler 端到端：寫檔 + rowCount == 獨立 recount diff =================
+    // ================= handler 端到端：寫檔並確認 rowCount 等於獨立重算的 diff 列數 =================
 
     [Fact]
     public async Task ExportAccountMappingTemplate_Demo_WritesFile_RowCountMatchesDiff()
@@ -666,14 +666,14 @@ public sealed class AccountMappingTemplateExportTests
         Assert.False(data.TryGetProperty("outputPath", out _));
         Assert.True(File.Exists(outputPath), "handler 應把報告寫到目前案件資料夾");
 
-            // rowCount == 獨立 recount 的 GL∪TB diff 基數（demo 母體本期）。
+            // rowCount 要等於獨立重算的本期 diff 列數，也就是 GL 與 TB 合起來的科目數。
             var diffCount = await DemoProjectPipeline.QueryScalarAsync(
                 host, ctx.ProjectId, ValidationProcedures.CompletenessDiffCte(SqliteDialect.Instance) + "\nSELECT COUNT(*) FROM diff;",
                 ("@periodStart", "2025-01-01"), ("@periodEnd", "2025-12-31"));
             Assert.True(diffCount > 0, "demo 應有科目母體");
             Assert.Equal(diffCount, data.GetProperty("rowCount").GetInt64());
 
-            // 檔案讀回：資料列數（扣標頭）== diffCount、C 欄全空。
+            // 讀回檔案後，扣掉標頭的資料列數要等於 diffCount，C 欄也要全部空白。
         using var wb = new XLWorkbook(outputPath);
         var ws = wb.Worksheet("AccountMapping");
         var dataRows = ws.LastRowUsed()!.RowNumber() - 3;
@@ -701,7 +701,7 @@ public sealed class AccountMappingTemplateExportTests
         var ex = await Assert.ThrowsAsync<JetActionException>(() =>
             host.DispatchAsync("export.accountMappingTemplate", JsonSerializer.Serialize(new { resultId = new string('a', 32) })));
         Assert.Equal(JetErrorCodes.StaleResult, ex.Code);
-        // 缺已確認的 GL 配對時明確拒絕，訊息不提驗證。
+        // 還沒有確認 GL 配對時要明確拒絕，訊息裡也不會提到驗證。
         Assert.Contains("正式報表需要目前已確認配對的 GL 欄位", ex.Message);
         Assert.DoesNotContain("驗證", ex.Message);
     }

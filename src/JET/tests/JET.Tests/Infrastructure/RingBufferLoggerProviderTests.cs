@@ -5,8 +5,8 @@ using Xunit;
 namespace JET.Tests.Infrastructure;
 
 /// <summary>
-/// 診斷日誌 ring buffer provider 的基本測試（直接對 provider,不經 LoggerFactory）。
-/// oracle:規格手算的小型固定資料集。涵蓋滿載覆寫最舊不爆 memory、scope 捕捉、exception。
+/// 診斷日誌 ring buffer provider 的基本測試（直接針對 provider，不經過 LoggerFactory）。
+/// 預期值照規格從小型固定資料集手算，涵蓋滿載時覆寫最舊的一筆而不讓記憶體一直增加、scope 捕捉與例外記錄。
 /// </summary>
 public sealed class RingBufferLoggerProviderTests
 {
@@ -23,8 +23,8 @@ public sealed class RingBufferLoggerProviderTests
 
         var snapshot = provider.Snapshot();
         Assert.Equal(3, snapshot.Count);              // 不超過容量
-        Assert.Equal("msg 3", snapshot[0].Message);   // 最舊保留 = 第 3 筆（1、2 被覆寫）
-        Assert.Equal("msg 5", snapshot[^1].Message);  // 最新在末（舊→新）
+        Assert.Equal("msg 3", snapshot[0].Message);   // 最舊保留第 3 筆（第 1、2 筆已被覆寫）
+        Assert.Equal("msg 5", snapshot[^1].Message);  // 最新在最後（由舊到新排列）
     }
 
     [Fact]

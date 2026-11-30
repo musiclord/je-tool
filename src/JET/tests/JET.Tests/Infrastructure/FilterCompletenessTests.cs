@@ -7,8 +7,8 @@ using Xunit;
 namespace JET.Tests.Infrastructure;
 
 /// <summary>
-/// 借貸科目分類與通用值條件的固定答案（兩值語意）：分類留白視為 Others、未在配對檔的科目不屬於任何分類、
-/// 欄位空白的分錄預設不列入。預期值逐張手算，不由被測程式反算。
+/// 借貸科目分類與通用值條件的固定答案，結果只有命中與不命中兩種。分類留白視為 Others，不在配對檔裡的科目不屬於任何分類，
+/// 欄位空白的分錄預設不列入。預期值都是逐張手算，沒有用被測程式來推算。
 /// </summary>
 public sealed class FilterCompletenessTests
 {
@@ -148,10 +148,10 @@ public sealed class FilterCompletenessTests
             ("notIn", "\"values\":[\"-10\",\"10\"]", [1,3,5,6]),
             ("endsWithDigits", "\"value\":\"10\"", [1,2,4,5]),
             ("notEndsWithDigits", "\"value\":\"10\"", [3,6]),
-            // 整數部分的特定數字：整數部分 10 包含 1 但不以 1 結尾，20 包含 2；R3 的整數部分 0 兩者都不含。
+            // 整數部分的特定數字。整數部分 10 包含 1 但不以 1 結尾，20 包含 2，R3 的整數部分 0 兩個數字都不含。
             ("containsDigits", "\"value\":\"1,2\"", [1,2,4,5,6]),
             ("notContainsDigits", "\"value\":\"1,2\"", [3]),
-            // 尾數連續多個 0：整數部分 10 與 20 有一個 0；R3 的整數部分是 0，不算。
+            // 尾數連續多個 0。整數部分 10 與 20 結尾有一個 0，R3 的整數部分本身就是 0，所以不算在內。
             ("endsWithZeros", "\"value\":\"1\"", [1,2,4,5,6]),
             ("notEndsWithZeros", "\"value\":\"1\"", [3]),
             ("isBlank", "", [7]), ("isNotBlank", "", [1,2,3,4,5,6])
@@ -166,10 +166,10 @@ public sealed class FilterCompletenessTests
             ("in", "\"values\":[\"10\",\"10.00\"]", [2,4]), ("notIn", "\"values\":[\"10\"]", [1,3,5,6]),
             ("endsWithDigits", "\"value\":\"10\"", [1,2,4,5]),
             ("notEndsWithDigits", "\"value\":\"10\"", [3,6]),
-            // 整數部分的特定數字：整數部分 10 包含 1 但不以 1 結尾，20 包含 2；R3 的整數部分 0 兩者都不含。
+            // 整數部分的特定數字。整數部分 10 包含 1 但不以 1 結尾，20 包含 2，R3 的整數部分 0 兩個數字都不含。
             ("containsDigits", "\"value\":\"1,2\"", [1,2,4,5,6]),
             ("notContainsDigits", "\"value\":\"1,2\"", [3]),
-            // 尾數連續多個 0：整數部分 10 與 20 有一個 0；R3 的整數部分是 0，不算。
+            // 尾數連續多個 0。整數部分 10 與 20 結尾有一個 0，R3 的整數部分本身就是 0，所以不算在內。
             ("endsWithZeros", "\"value\":\"1\"", [1,2,4,5,6]),
             ("notEndsWithZeros", "\"value\":\"1\"", [3]),
             ("isBlank", "", [7]), ("isNotBlank", "", [1,2,3,4,5,6])
@@ -265,9 +265,9 @@ public sealed class FilterCompletenessTests
             Assert.Equal(rows.Length, result.Count);
             Assert.Equal(rows.Select(row => row.Split('|')[0]).Distinct().Count(), result.VoucherCount);
         }
-        // 借 Cash 且同傳票有貸方不屬於 Cash：未配對科目 999 也算不屬於 Cash，E 沒有貸方所以不命中。
+        // 借 Cash，而且同一張傳票有不屬於 Cash 的貸方。未配對科目 999 也算不屬於 Cash，E 沒有貸方，所以不命中。
         await Check(Scenario(CashDebit + "," + Witness(OtherCredit)), ["A|1", "B|1", "C|1", "D|1"]);
-        // 借 Cash 且整張傳票的貸方都不屬於 Cash：B、D 各有一列 Cash 貸方。
+        // 借 Cash，而且整張傳票的貸方都不屬於 Cash。B 與 D 各有一列 Cash 貸方，所以不命中。
         await Check(Scenario(CashDebit + "," + NoCashCredit), ["A|1", "C|1", "E|1"]);
         // 傳票層條件單獨使用時輸出整張傳票的分錄。
         await Check(Scenario(NoCashCredit), ["A|1", "A|2", "C|1", "C|2", "E|1"]);
@@ -279,7 +279,7 @@ public sealed class FilterCompletenessTests
             """{"type":"voucher","quantifier":"any","conditions":[{"type":"drCrOnly","drCr":"debit"},{"type":"accountSide","categoryMode":"isNot","categoryIds":["builtin.cash"]}]},{"type":"voucher","quantifier":"any","conditions":[{"type":"drCrOnly","drCr":"credit"},{"type":"accountSide","categoryMode":"is","categoryIds":["builtin.cash"]}]}""";
         await Check(Scenario(four), ["B|1"]);
         await Check(Scenario(OtherCredit + "," + Witness(CashDebit)), ["A|2", "B|2", "C|2", "D|3"]);
-        // 排除日期用一般條件的「不在清單中」放在另一組（列層級 AND），傳票層判斷不受影響。
+        // 排除日期的一般條件「不在清單中」放在另一組，以列層級的 AND 合併，傳票層的判斷不受影響。
         const string notMarch = """{"type":"fieldValue","field":"glDate","operator":"notIn","values":["2025-03-01"]}""";
         await Check(Scenario(CashDebit + "," + NoCashCredit, secondGroupRules: notMarch), ["A|1", "C|1", "E|1"]);
         const string notFebruary = """{"type":"fieldValue","field":"glDate","operator":"notIn","values":["2025-02-01"]}""";
@@ -346,17 +346,17 @@ public sealed class FilterCompletenessTests
         await Check("""{"type":"fieldValue","field":"amount","amountBasis":"signed","operator":"in","values":["-50","0"]}""", ["B|4", "D|2", "D|3", "E|1"]);
         await Check("""{"type":"fieldValue","field":"amount","amountBasis":"absolute","operator":"notBetween","from":"1","to":"100"}""", ["E|1"]);
         await Check("""{"type":"fieldValue","field":"accountNumber","operator":"equals","value":"1"}""", []);
-        // 每月幾日：核准日 29 日只有 A|1；排除 1 日時核准日空白的 A|2 預設不列入。
+        // 每月幾日。核准日是 29 日的只有 A|1，排除 1 日時，核准日空白的 A|2 預設不列入。
         await Check("""{"type":"fieldValue","field":"approvalDate","operator":"dayOfMonthIn","values":["29"]}""", ["A|1"]);
         await Check("""{"type":"fieldValue","field":"approvalDate","operator":"dayOfMonthNotIn","values":["1","01"]}""", ["A|1"]);
         await Check("""{"type":"fieldValue","field":"approvalDate","operator":"dayOfMonthNotIn","values":["1"],"includeBlank":true}""", ["A|1", "A|2"]);
         await Check("""{"type":"fieldValue","field":"glDate","operator":"dayOfMonthIn","values":["28","31"]}""", []);
-        // 包含任一文字接受多個關鍵字；不包含任何文字是它的否定，摘要空白的 A|2 預設不列入。
+        // 包含任一文字可以接受多個關鍵字。不包含任何文字是它的反面，摘要空白的 A|2 預設不列入。
         await Check("""{"type":"fieldValue","field":"description","operator":"contains","values":["START","nothing"]}""", ["A|1"]);
         await Check("""{"type":"fieldValue","field":"description","operator":"notContains","values":["start","LITERAL"]}""", []);
         await Check("""{"type":"fieldValue","field":"description","operator":"notContains","value":"literal"}""", ["A|1"]);
-        // 開頭符合與結尾符合也收多個值，符合任一個就算，萬用字元照字面比對；
-        // 排除時每一個都不能符合，所以開頭各是 start 與 lit 的分錄全部排除，空白的 A|2 只在勾選空白時列入。
+        // 開頭符合與結尾符合也接受多個值，符合任一個就算，萬用字元照字面比對。
+        // 排除時每一個都不能符合，所以開頭是 start 或 lit 的分錄全部排除，空白的 A|2 只在勾選空白時列入。
         await Check("""{"type":"fieldValue","field":"description","operator":"startsWith","values":["nothing","start 100%_["]}""", ["A|1"]);
         await Check("""{"type":"fieldValue","field":"description","operator":"endsWith","values":["xyz","_[ end"]}""", ["A|1"]);
         await Check("""{"type":"fieldValue","field":"description","operator":"notStartsWith","values":["start","LIT"]}""", []);
@@ -384,7 +384,7 @@ public sealed class FilterCompletenessTests
         var scenario = Scenario(CashDebit);
         var first = await repository.ReadAsync(id, scenario, Context, null, new PageRequest(null, 1), countWholeVoucherRows: false, CancellationToken.None);
         Assert.Equal(new FilterVoucherSummary("A", "2025-01-01", 1, 2, 10000), Assert.Single(first.Vouchers));
-        // 傳票摘要頁走共用 keyset 分頁，下一頁鍵是 opaque 游標，內容是末列的傳票號碼。
+        // 傳票摘要頁用共用的 keyset 分頁，下一頁鍵是 opaque 游標，解開後是這一頁最後一列的傳票號碼。
         Assert.True(PageCursor.TryDecode(first.NextKey, out var firstKey));
         Assert.Equal("A", firstKey);
         var second = await repository.ReadAsync(id, scenario, Context, null, new PageRequest(first.NextKey, 1), countWholeVoucherRows: false, CancellationToken.None);
@@ -401,8 +401,8 @@ public sealed class FilterCompletenessTests
         Assert.Null(nextDetail.NextKey);
         var noMatch = await repository.ReadAsync(id, Scenario(OtherCredit), Context, "E", new PageRequest(null, 10), countWholeVoucherRows: false, CancellationToken.None);
         Assert.Empty(noMatch.Details);
-        // 排序與搜尋：借方 Cash 命中 A(2 列)、B(4 列)、C(2 列)、D(3 列)、E(1 列)。依期間內全部分錄降冪、每頁一張走到底，
-        // 固定答案 B、D、C、A、E（A 與 C 同值時穩定鍵也降冪）；搜尋 a 不分大小寫只留 A。
+        // 排序與搜尋。借方 Cash 命中 A（2 列）、B（4 列）、C（2 列）、D（3 列）、E（1 列）。依期間內全部分錄數降冪排序，每頁一張一路翻到底，
+        // 固定答案是 B、D、C、A、E，A 與 C 同值時穩定鍵也降冪。搜尋 a 時不分大小寫，只留下 A。
         var order = new List<string>();
         string? sortCursor = null;
         do
@@ -415,7 +415,7 @@ public sealed class FilterCompletenessTests
         Assert.Equal(["B", "D", "C", "A", "E"], order);
         var searched = await repository.ReadAsync(id, scenario, Context, null, new PageRequest(null, 10, null, "a"), countWholeVoucherRows: false, CancellationToken.None);
         Assert.Equal("A", Assert.Single(searched.Vouchers).VoucherNumber);
-        // 傳票總額（借方總額）升冪：E 0、A 10000、C 10000、D 10000、B 15000；同值時穩定鍵升冪。
+        // 依傳票總額（借方總額）升冪：E 0、A 10000、C 10000、D 10000、B 15000，同值時穩定鍵也升冪。
         var byTotal = await repository.ReadAsync(id, scenario, Context, null,
             new PageRequest(null, 10, new PageSort("voucherTotal", PageSortDirection.Ascending)), countWholeVoucherRows: false, CancellationToken.None);
         Assert.Equal(["E", "A", "C", "D", "B"], byTotal.Vouchers.Select(row => row.VoucherNumber).ToArray());
@@ -484,7 +484,7 @@ public sealed class FilterCompletenessTests
         Assert.NotEmpty(FilterScenarioValidator.Validate(Scenario(rule), new(false, true, false, HasAnyAccountCategory: true) { MoneyScale = 100 }));
 
     // 核心金額照舊版的數字條件一律只比較絕對值，
-    // 所以 amountBasis 只接受 absolute，沒有帶或帶 signed 都當成內容損毀；畫面送出時一律帶上 absolute。
+    // 所以 amountBasis 只接受 absolute，沒有帶或帶 signed 都當成內容損毀。畫面送出時一律會帶上 absolute。
     [Theory]
     [InlineData("""{"type":"fieldValue","field":"amount","operator":"greaterThan","value":"10"}""", "field_value_amount_basis_missing")]
     [InlineData("""{"type":"fieldValue","field":"amount","operator":"greaterThan","value":"10","amountBasis":"signed"}""", "field_value_core_amount_signed")]

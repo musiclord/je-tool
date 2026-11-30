@@ -14,7 +14,7 @@ using static JET.Tests.Infrastructure.WorkingPaperWriterTestSupport;
 
 namespace JET.Tests.Infrastructure;
 
-/// <summary>底稿寫出器：進度事件、取消、分段寫出與工作表限制。</summary>
+/// <summary>底稿寫出器的進度事件、取消、分段寫出與工作表限制測試。</summary>
 public sealed class WorkingPaperWriterProgressAndCancellationTests
 {
     [Theory]
@@ -386,7 +386,7 @@ public sealed class WorkingPaperWriterProgressAndCancellationTests
             {
                 var sheet = workbook.Worksheet(stat.SheetName);
                 Assert.Equal("傳票號碼", sheet.Cell("B11").GetString());
-                // 第一頁照範本 A12 的整句，續頁由程式寫同一句；這裡整句比對。
+                // 第一頁照範本 A12 的整句，續頁由程式寫同一句，這裡比對整句。
                 Assert.Equal(
                     "因為設定高風險範圍條件，從母體#2挑選之分錄傳票(執行重大性或其他固定金額不應作為挑選的門檻)"
                     + "；空白傳票號碼的命中分錄逐筆列出，不計傳票張數，金額為該筆借方金額。",
@@ -520,7 +520,7 @@ public sealed class WorkingPaperWriterProgressAndCancellationTests
         }
 
         // 這個案件沒有配對人工傳票欄位，step1-2 的 C 欄留白，但照舊版和 B12:E 一起鎖定。
-        // 這裡確認 C12 鎖定；F 到 H 欄仍可填。
+        // 這裡確認 C12 已鎖定，F 到 H 欄仍然可以填。
         AssertEditableCells(workbookPart, PreparerSummarySheet, ["F12", "G12", "H12"]);
         var preparerSummary = workbookPart.RequiredWorkbook().Sheets!.Elements<Sheet>()
             .Single(item => item.Name?.Value == PreparerSummarySheet);

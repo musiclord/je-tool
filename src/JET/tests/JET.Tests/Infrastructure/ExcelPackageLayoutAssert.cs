@@ -15,10 +15,10 @@ namespace JET.Tests.Infrastructure;
 /// <item>XML 與關聯項目不帶 BOM。</item>
 /// <item>SpreadsheetML 的主要命名空間用預設命名空間，元素不帶前綴。</item>
 /// <item>每一張工作表的 dimension 等於實際寫出的格子範圍。</item>
-/// <item>文字寫進共用字串表，編號都在表裡，count 與 uniqueCount 正確，表的開頭仍是範本原有的項目；JET 讀回用的紀錄照樣是 inline string。</item>
+/// <item>文字寫進共用字串表，引用的編號都在表裡，count 與 uniqueCount 正確，而且表的開頭還是範本原有的項目。JET 讀回用的紀錄則仍然寫成 inline string。</item>
 /// <item>文字裡沒有寫成字元參照的 CR。</item>
 /// </list>
-/// 每一項不符的地方回傳一筆說明，只寫項目名稱、工作表與格子位置，不寫格子的文字。
+/// 每一處不符回傳一筆說明，內容只有項目名稱、工作表與格子位置，格子裡的文字不會帶出來。
 /// </summary>
 internal static class ExcelPackageLayoutAssert
 {
@@ -115,7 +115,7 @@ internal static class ExcelPackageLayoutAssert
         return problems;
     }
 
-    /// <summary>JET 讀回用的紀錄以外，寫成 inline string 的文字格數；用來確認比較的兩份輸出寫法真的不同。</summary>
+    /// <summary>計算 JET 讀回用的紀錄以外、寫成 inline string 的文字格數，用來確認拿來比較的兩份輸出寫法真的不同。</summary>
     internal static int InlineTextCellCount(byte[] package)
     {
         var entries = Entries(package);
@@ -325,7 +325,7 @@ internal static class ExcelPackageLayoutAssert
         XmlResolver = null
     };
 
-    /// <summary>共用字串項目的文字：一般文字與富文字每一段的 t 接起來，不含注音標示。</summary>
+    /// <summary>取出共用字串項目的文字，把一般文字與富文字每一段的 t 接起來，注音標示 rPh 裡的文字不算在內。</summary>
     private static string ItemText(XElement item) =>
         string.Concat(item
             .Descendants(Spreadsheet + "t")

@@ -6,8 +6,8 @@ namespace JET.Application;
 
 /// <summary>
 /// 分頁查詢共用的請求解析：<c>cursor</c>、<c>pageSize</c>、<c>sort</c>（{ key, direction }）與 <c>search</c>。
-/// 排序鍵對照該查詢的 <see cref="PageSortCatalog"/> 白名單，不在白名單就報 invalid_payload 並列出允許的鍵；
-/// 搜尋文字只做長度上限，比對哪一欄由查詢決定。
+/// 排序鍵要在該查詢的 <see cref="PageSortCatalog"/> 白名單裡，否則回 invalid_payload。
+/// 查詢不提供搜尋時，帶了 search 會被拒絕；有提供時只檢查搜尋文字的長度上限，要比對哪些欄由各查詢決定。
 /// </summary>
 internal static class PageRequestReader
 {
@@ -28,7 +28,7 @@ internal static class PageRequestReader
     }
 
     /// <summary>
-    /// 一頁要讀幾筆：沒有帶、0 或負數時用 <paramref name="defaultSize"/>，超過畫面一頁的上限時以上限查詢。
+    /// 決定一頁要讀幾筆。沒有帶、0 或負數時用 <paramref name="defaultSize"/>，超過畫面一頁的上限時改用上限。
     /// 預覽與開發工具的資料表用 <c>limit</c> 欄位，所以欄名與預設筆數由呼叫端指定。
     /// </summary>
     public static int ReadPageSize(JsonElement payload, string name = "pageSize", int defaultSize = PageRequest.DefaultPageSize)

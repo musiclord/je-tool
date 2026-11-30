@@ -13,8 +13,8 @@ using Xunit;
 namespace JET.Tests.Application;
 
 /// <summary>
-/// Validation 固定範本的 production writer 測試。門檻 count 與 fake page 實際列數刻意
-/// 解耦，避免測試真的配置一萬列，並讓錯誤的「先查明細再決定 summary-only」實作必然失敗。
+/// 測試 Validation 固定範本的正式 writer。門檻 count 與 fake page 的實際列數刻意
+/// 分開設定，所以測試不必真的配置一萬列。如果實作錯誤地「先查明細再決定 summary-only」，測試一定會失敗。
 /// </summary>
 public sealed class ValidationDirectTemplatePackageTests
 {
@@ -218,8 +218,8 @@ public sealed class ValidationDirectTemplatePackageTests
                     null)
             ]
         };
-        // 投影不帶總帳日期空白樣本列，報告的總帳日期空白工作表只從倉儲分頁讀；
-        // 摘要 JSON 只存 50 筆樣本給前端，所以這則測試確認報告讀到倉儲的全部 51 筆。
+        // 投影不帶總帳日期空白的樣本列，所以報告的總帳日期空白工作表只從 repository 分頁讀取。
+        // 因為摘要 JSON 只存 50 筆樣本給前端，這則測試要確認報告讀到 repository 的全部 51 筆。
         var projection = Projection(sourceQualityFindingCount: fullFindings.Length);
         var plan = Plan(projection, unbalancedDetailRowCount: 0);
 
@@ -822,7 +822,7 @@ public sealed class ValidationDirectTemplatePackageTests
     /// <summary>
     /// 每一張工作表的 dimension 都等於實際寫出的格子範圍：摘要頁、欄位資訊、step1-3 差異表與它的續頁、明細的續頁、
     /// V_Report 5 與隱藏的中繼資料都一樣。續頁的列數上限是 17 時，差異表從第 17 列起寫，一頁只放得下一個科目，
-    /// 最後一筆剛好在列數上限，下面沒有鎖定的空白列；上限是 20 時一頁四個科目，22 個科目的最後一頁只有兩個，下面多一列鎖定的空白格。
+    /// 最後一筆剛好在列數上限，下面沒有鎖定的空白列。上限是 20 時一頁四個科目，22 個科目的最後一頁只有兩個，下面多一列鎖定的空白格。
     /// 明細表一頁放「上限減 1」列，22 列在兩種設定下都有續頁。V_Report 5 寫到 Excel 的列數上限才換頁，所以兩種設定都只有一張。
     /// </summary>
     [Theory]
@@ -888,8 +888,8 @@ public sealed class ValidationDirectTemplatePackageTests
 
     /// <summary>
     /// 資料驗證報告的文字都寫進共用字串表：摘要頁、欄位資訊、step1-3 差異表與續頁、明細的續頁都一樣。
-    /// 只有 JET 讀回用的兩種紀錄照樣寫成 inline string：JET_Metadata，以及欄位資訊頁 F1:H1 的配對紀錄；
-    /// 欄位資訊看得見的對照表照樣讀得回配對前的欄名。
+    /// 只有 JET 讀回用的兩種紀錄照樣寫成 inline string，也就是 JET_Metadata 與欄位資訊頁 F1:H1 的配對紀錄。
+    /// 欄位資訊頁上看得見的對照表，照樣讀得回配對前的欄名。
     /// </summary>
     [Fact]
     public async Task TextCells_ReferToTheSharedStringTable()
@@ -1000,7 +1000,7 @@ public sealed class ValidationDirectTemplatePackageTests
             fieldInfo,
             new LegacyReportWriterOptions(17U));
 
-        // 前提：兩份的寫法真的不同，比對才有意義。
+        // 先確認兩份的寫法真的不同，比對才有意義。
         Assert.NotEqual(0, JET.Tests.Infrastructure.ExcelPackageLayoutAssert.InlineTextCellCount(asWritten));
         Assert.Equal(0, JET.Tests.Infrastructure.ExcelPackageLayoutAssert.InlineTextCellCount(sameAsExcel));
         // 同一組檢查認得出照原樣寫出的那一份，和 Excel 相同的那一份全部通過。
@@ -1014,8 +1014,8 @@ public sealed class ValidationDirectTemplatePackageTests
     {
         var repositories = new ValidationRepositoryFakes();
         var longDescription = new string('欄', 300);
-        // 「配對後欄位名稱」依每一欄的來歷填，不看欄名結尾：手工建的事實標出哪幾欄是配對後改名，
-        // 沒有標的 GL_DATE_je 等欄即使欄名像 JET 欄名也留白。改名欄位的「配對前欄位名稱」寫來源欄名本身，不加任何符號。
+        // 「配對後欄位名稱」依每一欄的來歷填寫，不看欄名結尾。手工建立的 FieldInfo 標出哪幾欄是配對後改名的，
+        // 沒有標記的 GL_DATE_je 等欄，即使欄名像 JET 欄名也留白。改名欄位的「配對前欄位名稱」直接寫來源欄名，不加任何符號。
         var fieldInfo = JetAuditProgram.ProjectFieldInfo(
         [
             new FieldInfo(1, "TB_TEXT_TB", longDescription, LegacyFieldKind.Text, 300, null, FieldInfoOrigin.Renamed, JetFieldCatalog.TbAccountNumber),
@@ -1935,7 +1935,7 @@ public sealed class ValidationDirectTemplatePackageTests
                 CompletenessRows ?? [],
                 null));
 
-        // 正式輸出一次讀完科目清單；和上面的分頁一樣交出同一組科目。
+        // 正式輸出一次讀完科目清單，交出的科目和上面的分頁相同。
         IAsyncEnumerable<CompletenessDiffAccount> ICompletenessAccountStreamRepository.StreamAsync(
             string projectId,
             CancellationToken cancellationToken) =>
@@ -1957,7 +1957,7 @@ public sealed class ValidationDirectTemplatePackageTests
             }
         }
 
-        // V_Report 6 一次讀完不平傳票的分錄；這一次讀取計入 UnbalancedDetailReads，也受禁止讀取明細的設定限制。
+        // V_Report 6 一次讀完不平傳票的分錄。這一次讀取計入 UnbalancedDetailReads，也受禁止讀取明細的設定限制。
         async IAsyncEnumerable<long> IUnbalancedVoucherEntryStreamRepository.StreamEntryIdsAsync(
             string projectId,
             [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken)
@@ -1988,7 +1988,7 @@ public sealed class ValidationDirectTemplatePackageTests
                 null));
         }
 
-        // 報告一次讀完一類空值紀錄的分錄；這一次讀取和上面的分頁一樣計入 BlankPageCalls，交出同一組分錄，也一樣受禁止讀取明細的設定限制。
+        // 報告一次讀完資料缺漏輔助檢視其中一類的分錄。這一次讀取和上面的分頁一樣計入 BlankPageCalls，交出同一組分錄，也一樣受禁止讀取明細的設定限制。
         async IAsyncEnumerable<long> IBlankRecordEntryStreamRepository.StreamEntryIdsAsync(
             string projectId,
             BlankRecordCategory category,
@@ -2034,7 +2034,7 @@ public sealed class ValidationDirectTemplatePackageTests
             CancellationToken cancellationToken) =>
             throw new NotSupportedException();
 
-        // 報告一次讀完來源資料品質的明細；這一次讀取和分頁一樣計入 SourceQualityPageCalls，交出同一組明細。
+        // 報告一次讀完來源資料品質的明細。這一次讀取和分頁一樣計入 SourceQualityPageCalls，交出同一組明細。
         async IAsyncEnumerable<SourceQualityFindingRow> ISourceQualityFindingStreamRepository.StreamAsync(
             string projectId,
             [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken)

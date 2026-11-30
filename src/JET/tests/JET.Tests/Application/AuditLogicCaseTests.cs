@@ -10,7 +10,7 @@ namespace JET.Tests.Application;
 
 /// <summary>
 /// 六項核心查核邏輯的案例。每個案例用哪一份合成資料、執行的操作與預期結果都寫在
-/// Fixtures/audit-logic-cases.json，這裡照定義建立案件、匯入資料、確認欄位配對並執行該項操作，
+/// Fixtures/audit-logic-cases.json，這裡照定義建立案件、匯入資料、確認欄位配對並執行那項操作，
 /// 再核對實際結果和定義的預期結果完全相同。預期結果是照規則人工推得的，這裡不計算任何預期值。
 /// 用同一份資料的案例共用一個案件：案件只建立一次，每個案例各自執行自己的操作。
 /// </summary>
@@ -126,7 +126,7 @@ public sealed class AuditLogicCaseTests : IClassFixture<AuditLogicCaseTests.Case
         AssertKeys(caseId, "測試資料", dataset, DatasetKeys, required: true);
         AssertKeys(caseId, "setup", dataset["setup"]!.AsObject(), SetupKeys, required: true);
         AssertKeys(caseId, "action", testCase["action"]!.AsObject(), shape.Action, required: true);
-        // 預篩選只有由資料算出 0 的個數的規則才寫 zerosThreshold 與 derivation；篩選只有畫面的分錄筆數和直接符合的筆數不同時才寫
+        // 預篩選只有由資料算出 0 的個數的規則才寫 zerosThreshold 與 derivation。篩選只有畫面的分錄筆數和直接符合的筆數不同時才寫
         // summaryRowCount。其餘種類的 expected 每個鍵都要有。
         AssertKeys(caseId, "expected", testCase["expected"]!.AsObject(), shape.Expected, required: kind is not ("prescreen" or "filter"));
         var caseRows = testCase["rows"]!.AsArray();
@@ -352,7 +352,7 @@ public sealed class AuditLogicCaseTests : IClassFixture<AuditLogicCaseTests.Case
 
     /// <summary>
     /// 完整性測試：差異科目和定義完全相同。定義另外列出每個科目的 TB 與 GL 金額給人核對：
-    /// GL 金額要等於定義裡納入測試的分錄的合計；沒有列為差異的科目，程式已確認 GL 合計等於 TB 的年度變動金額，
+    /// GL 金額要等於定義裡納入測試的分錄的合計。沒有列為差異的科目，程式已確認 GL 合計等於 TB 的年度變動金額，
     /// 所以定義寫的 TB 金額也要等於 GL 金額。這樣表上的每個數字都經過核對。
     /// </summary>
     private static void AssertCompleteness(
@@ -481,7 +481,7 @@ public sealed class AuditLogicCaseTests : IClassFixture<AuditLogicCaseTests.Case
             .ToArray();
     }
 
-    /// <summary>預篩選：這條規則的命中筆數與明細列出的分錄和定義完全相同；由資料算出的 0 的個數也要相同。</summary>
+    /// <summary>預篩選：這條規則的命中筆數與明細列出的分錄和定義完全相同，由資料算出的 0 的個數也要相同。</summary>
     private static async Task AssertPrescreenAsync(HandlerTestHost host, string caseId, JsonObject testCase, IReadOnlyList<CaseRow> rows)
     {
         var ruleKey = testCase["action"]!["ruleKey"]!.GetValue<string>();
@@ -507,7 +507,7 @@ public sealed class AuditLogicCaseTests : IClassFixture<AuditLogicCaseTests.Case
 
     /// <summary>
     /// 預篩選的兩份彙總：每一組的分錄筆數、借方合計與貸方合計，以及組數，和定義完全相同。
-    /// 貸方合計只比大小；空白的人員在定義裡寫成「（空白）」。
+    /// 貸方合計只比大小。空白的人員在定義裡寫成「（空白）」。
     /// </summary>
     private static async Task AssertPrescreenSummaryAsync(HandlerTestHost host, string caseId, JsonObject testCase)
     {
@@ -552,7 +552,7 @@ public sealed class AuditLogicCaseTests : IClassFixture<AuditLogicCaseTests.Case
 
     /// <summary>
     /// 進階條件篩選：只有這一條條件的情境，畫面的分錄筆數與儲存後讀回的命中分錄和定義完全相同。
-    /// 畫面的分錄筆數通常就是直接符合的筆數；規則另外把命中傳票的其他分錄算進筆數時，定義用 summaryRowCount 寫出那個筆數。
+    /// 畫面的分錄筆數通常就是直接符合的筆數。規則另外把命中傳票的其他分錄算進筆數時，定義用 summaryRowCount 寫出那個筆數。
     /// </summary>
     private static async Task AssertFilterAsync(CaseProject project, string caseId, JsonObject testCase, IReadOnlyList<CaseRow> rows)
     {
@@ -596,7 +596,7 @@ public sealed class AuditLogicCaseTests : IClassFixture<AuditLogicCaseTests.Case
     }
 
     /// <summary>
-    /// 篩選上限：照定義的個數組出一條清單條件或一批情境後儲存，核對是否存得進去；存不進去時，回給使用者的原因要包含定義寫的那句話。
+    /// 篩選上限：照定義的個數組出一條清單條件或一批情境後儲存，核對是否存得進去。存不進去時，回給使用者的原因要包含定義寫的那句話。
     /// 清單的值是「值001」起依序編號，每個情境只有一條「借貸別：借方」。
     /// </summary>
     private static async Task AssertLimitAsync(HandlerTestHost host, string caseId, JsonObject testCase)
@@ -655,7 +655,7 @@ public sealed class AuditLogicCaseTests : IClassFixture<AuditLogicCaseTests.Case
     internal sealed record CaseProject(HandlerTestHost Host, JsonElement Validation, IReadOnlyDictionary<string, string> RdeFieldIds);
 
     /// <summary>
-    /// 每一份測試資料只建立一次案件，給用到它的案例共用；全部案例跑完後一起關閉。
+    /// 每一份測試資料只建立一次案件，給用到它的案例共用，全部案例跑完後再一起關閉。
     /// 建立失敗時記下那一次的錯誤，用到這份資料的每個案例都以同一個錯誤失敗。
     /// </summary>
     public sealed class CaseProjects : IDisposable
@@ -698,7 +698,7 @@ public sealed class AuditLogicCaseTests : IClassFixture<AuditLogicCaseTests.Case
             var expected = testCase["rows"]!.AsArray();
             string? Text(JsonArray values, string field) =>
                 fields.IndexOf(field) is var index and >= 0 && values[index] is { } value && value.ToString().Trim() is { Length: > 0 } text ? text : null;
-            // 金額照產品的精度保留到小數第 4 位，第 5 位四捨五入；括號或千分位這類文字金額不在這裡換算，當成 0。
+            // 金額照產品的精度保留到小數第 4 位，第 5 位四捨五入。帶千分位逗號的金額照樣讀得出來，括號這類讀不成數字的文字金額則不在這裡換算，一律當成 0。
             decimal Amount(JsonArray values, string field) =>
                 fields.IndexOf(field) is var index and >= 0 && values[index] is { } value
                 && decimal.TryParse(value.ToString(), NumberStyles.Number, CultureInfo.InvariantCulture, out var amount)

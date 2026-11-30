@@ -213,7 +213,7 @@ internal static class SmePipeline
             StringComparer.Ordinal);
     }
 
-    /// <summary>資料驗證摘要：GL 範圍、排除原因、借貸合計、不平傳票、空值與核准日、完整性。</summary>
+    /// <summary>比對資料驗證摘要：GL 筆數與張數、排除原因、借貸合計、不平傳票、空白欄位與核准日不在期間，以及完整性。</summary>
     private static void CompareValidation(JsonElement validation, SmeCase smeCase, SmeOracle oracle, SmeCaseLog log)
     {
         var population = oracle.Population;

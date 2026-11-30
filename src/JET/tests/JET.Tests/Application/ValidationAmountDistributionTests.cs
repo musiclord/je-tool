@@ -10,8 +10,8 @@ namespace JET.Tests.Application;
 
 /// <summary>
 /// validate.run 的查核期間金額級距與 ECDF wire 契約。
-/// Oracle 使用 scaled integer 邊界的自含小母體；零元不進 ECDF 分母，
-/// 且 provider 不得以浮點數或 Application 列集合重算。
+/// 預期值來自一份自含的小型 GL，金額落在 scaled integer 的級距邊界上。零元不計入 ECDF 分母，
+/// provider 也不能用浮點數或 Application 層的列集合重算。
 /// </summary>
 public sealed class ValidationAmountDistributionTests
 {
@@ -82,7 +82,7 @@ public sealed class ValidationAmountDistributionTests
                         "傳票號碼", "傳票日期", "科目代號", "科目名稱",
                         "摘要", "金額", "借方旗標")
                     .AddRow("ZERO", "2025-06-30", "1101", "現金", "期內零元", "0.0000", 1)
-                    // 期外非零列仍會保留，但不得掩蓋納入測試的分錄全是零元。
+                    // 期外的非零列仍會保留，但不能讓它掩蓋納入測試的分錄全是零元這件事。
                     .AddRow("OUTSIDE", "2024-12-31", "4101", "收入", "界外非零", "1.0000", 0),
                 databaseProvider: databaseProvider,
                 periodStart: "2025-01-01",

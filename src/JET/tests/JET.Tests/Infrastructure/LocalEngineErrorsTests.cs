@@ -8,9 +8,9 @@ using Xunit;
 namespace JET.Tests.Infrastructure;
 
 /// <summary>
-/// 本地引擎錯誤映射的單元測試。oracle 是已登錄的 wire code，
-/// SQLite 以公開 primary error code 建構真實例外。
-/// LocalEngineErrors 以反射尋找，找不到時測試會明確指出缺少這個型別。
+/// 本地引擎錯誤對應的單元測試。預期值是已登錄的 wire code，
+/// 測試用 SQLite 公開的 primary error code 建出真正的 SqliteException。
+/// LocalEngineErrors 用反射尋找，找不到時測試會明確指出缺少這個型別。
 /// </summary>
 public sealed class LocalEngineErrorsTests
 {
@@ -20,7 +20,7 @@ public sealed class LocalEngineErrorsTests
         ("DatabaseLocked", "database_locked"),
         ("DatabaseStorageFull", "database_storage_full"),
         ("DatabaseCorrupt", "database_corrupt"),
-        // 下面三個錯誤碼一起核對常數與正式程式不寫裸字串。
+        // 下面三個錯誤碼也一起核對：要有具名常數，正式程式也不能直接寫字串。
         ("DatabaseReadOnly", "database_read_only"),
         ("DatabaseUnavailable", "database_unavailable"),
         ("DatabaseOutOfMemory", "database_out_of_memory"),
@@ -29,7 +29,7 @@ public sealed class LocalEngineErrorsTests
         ("UnsupportedProvider", "unsupported_provider")
     ];
 
-    // 等價分割：SQLite 四個可處置的 primary result code 各取一個代表值。
+    // SQLite 有四個可以處理的 primary result code，這裡各取一個代表值。
     [Theory]
     [InlineData(5, "database_busy")]
     [InlineData(6, "database_locked")]
@@ -43,7 +43,7 @@ public sealed class LocalEngineErrorsTests
         Assert.Equal(expectedCode, translated.Code);
     }
 
-    // 唯讀、沒有權限、開不了檔、讀寫失敗與記憶體不足各有自己的錯誤碼，不落到通用的非預期錯誤。
+    // 唯讀、沒有權限、開不了檔、讀寫失敗與記憶體不足各自對應到自己的錯誤碼，不會歸到通用的非預期錯誤。
     [Theory]
     [InlineData(8, "database_read_only")]
     [InlineData(8 | (1 << 8), "database_read_only")] // SQLITE_READONLY_RECOVERY

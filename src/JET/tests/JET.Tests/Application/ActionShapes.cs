@@ -147,7 +147,7 @@ internal sealed class ShapeNode
 
     /// <summary>
     /// 在 remaining 指到的那一層加上一個流程走不到的型別（ActionShapeJourney.UnreachedKinds）。remaining 的格式同 MapPaths：
-    /// .欄位、[] 表示陣列元素。那一層沒有出現過、或已經記到這個型別，都表示宣告過時，直接丟錯。
+    /// .欄位、[] 表示陣列元素。那一層沒有出現過，或已經記到這個型別，都表示宣告過時，直接丟出例外。
     /// </summary>
     public void Declare(string remaining, string kind, string fullPath)
     {

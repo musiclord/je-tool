@@ -1,18 +1,18 @@
 'use strict';
 // 案件清單的情境測試。
 //
-// 使用者的操作：開啟 JET 看到本機案件清單；按「重新整理案件清單」，成功與失敗；刪除一個案件，失敗、成功、
-// 資料夾沒刪乾淨；開一個會失敗的案件後輸出支援日誌；清單還在讀取時想開案或新增案件；按「退出」但視窗關不掉，回到案件清單；
-// 開著 JET 切到其他程式再回來。
+// 這裡測的使用者操作：開啟 JET 看到本機案件清單、按「重新整理案件清單」時成功與失敗、刪除一個案件時失敗、成功與
+// 資料夾沒刪乾淨、開一個會失敗的案件後輸出支援日誌、清單還在讀取時想開案或新增案件、按「退出」但視窗關不掉而回到案件清單，
+// 以及開著 JET 切到其他程式再回來。
 //
-// 夾具：支援模組的 fullAppFixture，經 bootFullApp（本檔叫 boot）開啟 JET 停在案件清單：
-// 整個 index.html 的 body 標記與全部前端腳本，正式的 jet-api.js 經假的 chrome.webview 收發，app.js 照瀏覽器執行正式的 init()。
-// remapAppFixture 把 app.js 切成幾段載入、不跑 init()，案件清單第一次讀取與 jet-api.js 的請求都看不到，所以這裡用整個畫面。
+// 夾具是支援模組的 fullAppFixture，經 bootFullApp 開啟 JET 並停在案件清單，本檔把 bootFullApp 叫做 boot。
+// 它載入整個 index.html 的 body 標記與全部前端腳本，正式的 jet-api.js 經假的 chrome.webview 收發，app.js 也像在瀏覽器裡一樣執行正式的 init()。
+// remapAppFixture 把 app.js 切成幾段載入，也不跑 init()，看不到案件清單第一次讀取與 jet-api.js 的請求，所以這裡用整個畫面。
 //
 // 按鈕用 data-action 找，預期值使用固定文字，action payload 用 deepEqual 精確比對。
-// 「重新整理案件清單」按鈕及「讀取案件清單」、「開啟案件」、「刪除案件」作業名稱逐字核對，
+// 「重新整理案件清單」按鈕，以及「讀取案件清單」「開啟案件」「刪除案件」這三個作業名稱逐字核對，
 // 其他按鈕與作業名稱只比對意思。
-// 每個測試都有 30 秒上限：有請求永遠等不到回應時，測試直接失敗，不會一直等下去。
+// 每個測試都有 30 秒上限，有請求永遠等不到回應時，測試會直接失敗，不會一直等下去。
 const nodeTest = require('node:test');
 const test = (name, fn) => nodeTest(name, { timeout: 30000 }, fn);
 const assert = require('node:assert/strict');
@@ -23,7 +23,7 @@ const LOCAL_A = { projectId: '合成甲案', clientName: '合成客戶甲', data
 const LOCAL_B = { projectId: '合成乙案', clientName: '合成客戶乙', databaseProvider: 'sqlite' };
 
 const rowNames = (f, list) => f.dom.content.querySelectorAll('[data-motion-list="' + list + '"] .project-row__title').map(node => node.textContent);
-// 清單上方的錯誤框：標題（只比對意思）與內文分開讀。
+// 把清單上方錯誤框的標題與內文分開讀出來，標題只比對意思。
 const errorBox = f => {
   const box = f.$('.picker-feedback');
   if (box === null) return null;
@@ -33,7 +33,7 @@ const errorBox = f => {
 
 test('JET starts from the local list only, and refreshing asks only for the local list again', async () => {
   const f = await boot([LOCAL_A, LOCAL_B]);
-  // 啟動時只讀本機清單；畫面沒有線上清單，也沒有「同步線上案件」按鈕。
+  // 啟動時只讀本機清單。畫面沒有線上清單，也沒有「同步線上案件」按鈕。
   assert.deepEqual(f.posted.map(r => r.action), ['system.ping', 'system.whoAmI', 'project.listLocal']);
   assert.deepEqual(plain(f.request('project.listLocal').payload), {});
   assert.deepEqual(rowNames(f, 'local'), ['合成甲案', '合成乙案']);
@@ -76,9 +76,9 @@ test('a failed refresh keeps the local rows, puts the reason above the list as a
   assert.ok(panel.findIndex(node => node.className === 'picker-feedback') < panel.findIndex(node => node.className === 'picker-section'),
     'the error box comes before the case lists');
   assert.ok(f.$('.picker-feedback button') === null, 'no buttons inside the error box');
-  // 案件清單不是步驟畫面，不加步驟提示框。
+  // 案件清單不是步驟畫面，所以不加步驟提示框。
   assert.equal(f.state().operationFailure, null);
-  // 再按一次重新整理：舊的錯誤框立刻清掉，不等回應。
+  // 再按一次重新整理時，舊的錯誤框在開始讀取的當下就會清掉，不必等到後端回應。
   f.click('[data-action="picker-refresh-local"]');
   assert.equal(errorBox(f), null, 'the old error is cleared as soon as the refresh starts');
   f.reply('project.listLocal', { projects: [LOCAL_A] }); await flush();
@@ -118,7 +118,7 @@ test('deleting a case reloads the local list once only after it succeeds, the ro
 });
 
 // 訊息分三級。刪除案件後資料夾沒刪乾淨時，案件清單上方是琥珀色的提醒。
-// 這則提醒要等清單重新讀回後才寫上，所以 refresh 先讀回清單，再補上提醒；只在刪除成功後執行。
+// 這則提醒要等清單重新讀回後才寫上，所以 refresh 先讀回清單再補上提醒，而且只在刪除成功後執行。
 test('when the case folder is not fully removed the list reloads and an amber note above it repeats the backend sentence', async () => {
   const f = await boot([LOCAL_A, LOCAL_B]);
   f.click('[data-action="picker-delete"][data-project-id="合成甲案"]');
@@ -126,7 +126,7 @@ test('when the case folder is not fully removed the list reloads and an amber no
   f.click('[data-action="modal-confirm"]');
   f.reply('project.delete', { message: '合成：資料夾還有檔案' }); await flush();
   f.reply('project.listLocal', { projects: [LOCAL_B] }); await flush();
-  // 刪除本身成功：一般說明一則、需要注意一則；清單上方是琥珀色的提醒，不是錯誤框。
+  // 刪除本身是成功的，所以訊息面板記一則一般說明、一則需要注意。清單上方顯示琥珀色的提醒，沒有錯誤框。
   assert.deepEqual(f.messages().slice(0, 2), [{ text: '合成：資料夾還有檔案', level: 'warn' }, { text: '已刪除案件「合成甲案」。', level: 'info' }]);
   assert.equal(errorBox(f), null);
   const note = f.$('.form-notice--warning');
@@ -188,7 +188,7 @@ test('a case that fails to open keeps the auditor on the list with the reason, a
   assert.equal(box.body, '開啟案件失敗：合成：案件資料讀不出來（耗時 1.2 秒）。');
   assert.deepEqual(plain(f.state().pickerFeedbackContext),
     { projectId: '合成甲案', errorCode: 'file_read_error', correlationId: 'load-correlation', devExportedPath: null });
-  // 支援日誌在案件清單卡片下方的頁尾：不帶案件，輸出後寫在按鈕下方，錯誤框照舊。
+  // 支援日誌的按鈕在案件清單卡片下方的頁尾，請求不帶案件。輸出後結果寫在按鈕下方，錯誤框維持原樣。
   f.click('[data-action="picker-support-export"]');
   const exported = f.request('support.log.export');
   assert.deepEqual(plain(exported.payload), {});
@@ -237,17 +237,17 @@ test('when the window cannot close after leaving the case, the auditor is back o
   f.fail('host.exitApp', { code: 'synthetic', message: '合成：視窗關不掉' }); await flush();
   assert.equal(f.state().view, 'picker');
   assert.equal(f.state().project, null);
-  // 只比對意思：說明案件已安全離開，並寫出原因。
+  // 提示說明案件已安全離開，並寫出原因，這裡只比對意思。
   const box = errorBox(f);
   assert.match(box.body, /已安全離開/);
   assert.match(box.body, /合成：視窗關不掉/);
-  // 回到清單時照樣讀一次本機清單。
+  // 回到清單時會重新讀取一次本機清單。
   f.reply(f.sent('project.listLocal').at(-1), { projects: [LOCAL_A] }); await flush();
   assert.deepEqual(rowNames(f, 'local'), ['合成甲案']);
 });
 
-// 使用者開著 JET 切到 Excel 等其他程式：視窗不在前景時玻璃改成不透明（app.css 的 html.window-inactive），回到 JET 時恢復。
-// Apple 人機介面指引 Windows：不在作用中的視窗不使用 vibrancy。
+// 使用者開著 JET 切到 Excel 等其他程式時，視窗不在前景，玻璃改成不透明（app.css 的 html.window-inactive），回到 JET 時恢復。
+// 依照 Apple 人機介面指引的「Windows」一節，不在作用中的視窗不使用 vibrancy。
 test('switching to another program flattens the glass, coming back restores it, and nothing is sent', async () => {
   const f = await boot([LOCAL_A]);
   const root = f.dom.document.documentElement;
@@ -263,8 +263,8 @@ test('switching to another program flattens the glass, coming back restores it, 
 });
 
 // 流程總覽與刪除案件對話框同時開著時，一次 Escape 只關最上層，
-// Tab 只在最上層循環，關閉後焦點回原處。
-// 目前操作上碰不到這個情形（總覽開著時蓋住刪除鈕），測試直接按下被蓋住的刪除鈕。
+// Tab 只在最上層循環，關閉後焦點回到原處。
+// 目前實際操作碰不到這個情形，因為總覽開著時會蓋住刪除鈕，所以測試直接按下被蓋住的刪除鈕。
 test('with the overview open, the delete dialog opened on top takes Escape and Tab alone and hands focus back when it closes', async () => {
   const f = await boot([LOCAL_A, LOCAL_B]);
   const opener = f.$('[data-action="overview-open"]'); opener.focus(); opener.dispatch('click');
@@ -276,7 +276,7 @@ test('with the overview open, the delete dialog opened on top takes Escape and T
   const modal = f.$('[data-bind="delete-modal"]'); assert.equal(modal.hidden, false, 'the delete dialog opens on top');
   const cancel = modal.querySelector('button[data-action="modal-cancel"]'), confirm = modal.querySelector('[data-action="modal-confirm"]');
   assert.ok(f.dom.document.activeElement === cancel, 'focus moves into the delete dialog');
-  // Tab 只在最上層循環：從最後一顆按鈕回到第一顆，不會被下面的總覽拉走。
+  // Tab 只在最上層循環，從最後一顆按鈕回到第一顆，焦點不會被下面的總覽拉走。
   confirm.focus();
   const tab = f.dom.document.dispatch('keydown', { key: 'Tab', shiftKey: false });
   assert.equal(tab.defaultPrevented, true, 'Tab is handled by the dialog on top');
@@ -286,7 +286,7 @@ test('with the overview open, the delete dialog opened on top takes Escape and T
   assert.equal(modal.hidden, true, 'Escape closes the delete dialog');
   assert.equal(f.state().overviewOpen, true, 'the overview below stays open');
   assert.ok(f.dom.document.activeElement === deleteButton, 'focus returns to the delete button that opened the dialog');
-  // 現在最上層是總覽：Tab 把跑到外面的焦點拉回總覽，Escape 關掉它，焦點回到「總覽」按鈕。
+  // 現在最上層是總覽。Tab 把跑到外面的焦點拉回總覽，Escape 關掉它，焦點回到「總覽」按鈕。
   const pull = f.dom.document.dispatch('keydown', { key: 'Tab' });
   assert.equal(pull.defaultPrevented, true); assert.ok(f.dom.document.activeElement === overviewClose, 'Tab pulls focus back into the overview');
   f.dom.document.dispatch('keydown', { key: 'Escape' });
@@ -294,7 +294,7 @@ test('with the overview open, the delete dialog opened on top takes Escape and T
   assert.ok(f.dom.document.activeElement === opener, 'focus returns to the overview button');
 });
 
-// 反過來：刪除對話框先開，總覽開在上面。Escape 只關總覽，刪除對話框回到最上層後 Tab 拉回它、Escape 關掉它。
+// 反過來先開刪除對話框，總覽開在上面。Escape 只關總覽，刪除對話框回到最上層後，Tab 把焦點拉回它，Escape 再關掉它。
 test('with the delete dialog open, the overview opened on top takes Escape alone and the dialog takes the keyboard back afterwards', async () => {
   const f = await boot([LOCAL_A, LOCAL_B]);
   const deleteButton = f.$('[data-action="picker-delete"][data-project-id="合成甲案"]'); deleteButton.focus(); deleteButton.dispatch('click');

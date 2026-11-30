@@ -7,7 +7,7 @@ namespace JET.Tests.Infrastructure;
 
 /// <summary>
 /// 儲存層 JSON 必須保留非 ASCII 原文（不得跳脫為 \uXXXX），
-/// 供 dev 檢視工具與 SQL JSON 函式（SQLite json_extract）直接讀取。
+/// 讓開發用的檢視工具與 SQL 的 JSON 函式（例如 SQLite 的 json_extract）可以直接讀取。
 /// </summary>
 public sealed class JsonStorageReadabilityTests
 {
@@ -50,7 +50,7 @@ public sealed class JsonStorageReadabilityTests
         var json = new string('[', depth) + "0" + new string(']', depth);
         using var ordinary = JsonDocument.Parse(json);
 
-        // 超深內容由 JsonReaderException 拒絕；它仍是呼叫端已接住的 JsonException。
+        // 層數過深的內容會丟出 JsonReaderException 而被拒絕。它也是一種 JsonException，呼叫端本來就會接住。
         Assert.ThrowsAny<JsonException>(() => JetJsonStorage.Parse(json));
     }
 
@@ -191,9 +191,9 @@ public sealed class JsonStorageReadabilityTests
     }
 
     /// <summary>
-    /// 讀回已存 JSON 的共用解析（JetJsonStorage.Parse）：任何一處的字串或欄名是不成對代理字元的跳脫寫法時，
-    /// 整份當成損壞的 JSON。System.Text.Json 自己的解析會放行，要到讀字串、讀欄名或寫出時才丟例外。
-    /// 各列依序是：字串值、深層的值、陣列裡物件的欄名、根層欄名、後面接一般文字、連續兩個高位，
+    /// 讀回已存的 JSON 時用共用的解析 JetJsonStorage.Parse。只要任何一處的字串或欄名用跳脫寫法寫了不成對的代理字元，
+    /// 整份就當成損壞的 JSON。System.Text.Json 自己的解析會放行這種內容，要到讀字串、讀欄名或寫出時才丟例外。
+    /// 下面各列依序是字串值、深層的值、陣列裡物件的欄名、根層欄名、後面接一般文字、連續兩個高位代理字元，
     /// 以及跳脫的反斜線後面再接一個不成對的寫法。
     /// </summary>
     [Theory]
@@ -208,7 +208,7 @@ public sealed class JsonStorageReadabilityTests
     {
         using (JsonDocument.Parse(json))
         {
-            // System.Text.Json 自己的解析會放行這份內容；這個前提不成立時，共用解析也就不需要了。
+            // 先確認 System.Text.Json 自己的解析會放行這份內容。這個前提不成立的話，就不需要共用解析了。
         }
 
         Assert.Throws<JsonException>(() => JetJsonStorage.Parse(json));

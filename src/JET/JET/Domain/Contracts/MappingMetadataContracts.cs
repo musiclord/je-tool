@@ -13,8 +13,8 @@ internal static class ManualAutoPolicyErrors
 }
 
 /// <summary>
-/// JET 報告內嵌欄位配對 metadata 的固定位置與版本。有這組 marker/version/payload 時，帶入配對一律以它為準；
-/// 檔案沒有 JET 記下的隱藏配對時（例如舊版的底稿），改讀同一張工作表看得見的配對前後欄位對照表推得草稿。
+/// JET 報告內嵌欄位配對 metadata 的固定位置與版本。檔案有這組 marker、version 與 payload 時，帶入配對一律以它為準。
+/// 檔案沒有 JET 記下的隱藏配對時，例如舊版的底稿，改讀同一張工作表上看得見的配對前後欄位對照表，推得一份草稿。
 /// </summary>
 public static class MappingMetadataFormat
 {
@@ -53,7 +53,8 @@ public static class RdeFieldValueTypeNames
 }
 
 /// <summary>
-/// RDE 的儲存邊界：投影前以 .NET UTF-16 code units 套用上限，不截斷。
+/// 攸關資料元素的值與顯示名稱的長度上限，以 .NET 的 UTF-16 code unit 數計算，超過上限的內容不會被截斷。
+/// 文字值超過上限時記成投影錯誤，顯示名稱超過上限時，驗證配對設定就會拒絕。
 /// </summary>
 public static class GlRdeStorageLimits
 {
@@ -69,7 +70,7 @@ public sealed record GlManualAutoPolicy(
     IReadOnlyList<string> ManualValues,
     IReadOnlyList<string> AutomaticValues)
 {
-    // 沒有指定時逐值判定；補集與空白必須由使用者分別指定。
+    // 沒有指定時逐值判定。補集與空白要由使用者分別指定。
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public string? UnlistedValueKind { get; init; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
@@ -96,8 +97,8 @@ public sealed record GlRdeFieldMetadata(
     string ValueType);
 
 /// <summary>
-/// GL mapping v2 的投影設定。posting、approval、manual/automatic、RDE 與往下填補的欄位
-/// 都由這一份 options 驗證、投影並保存，避免 provider 或 metadata reader 各自解讀。
+/// GL mapping v2 的投影設定。過帳狀態、核准日、人工與自動分錄、RDE 與往下填補的欄位，
+/// 都由這一份 options 驗證、投影並保存，免得 provider 或 metadata reader 各自解讀。
 /// </summary>
 public sealed record GlMappingOptions(
     string ApprovalDateMode,
@@ -107,13 +108,13 @@ public sealed record GlMappingOptions(
 {
     /// <summary>
     /// 確認配對時要「往下填補空白」的 GL 欄位（mapping key），照欄位目錄的順序、不重複，只能是有來源欄的非字面值欄位。
-    /// 投影時把這些欄位來源欄的空白補成同一來源內上一列的值，PBC-GL 不動；配對沒有這份設定時是空清單。
+    /// 投影時，把這些欄位所用來源欄的空白補成同一來源裡上一列的值，PBC-GL 本身不會被修改。配對沒有這份設定時是空清單。
     /// </summary>
     public IReadOnlyList<string> FillDownFields { get; init; } = [];
 
     /// <summary>
-    /// 確認配對時往下填補了幾格。由投影算出，跟著配對保存，重開案件時第三步摘要與報告的配對資訊寫得出來。
-    /// 請求不帶這個數字；配對沒有這個數字時是 0。
+    /// 確認配對時往下填補了幾格。這個數字由投影算出並跟著配對保存，重開案件後，第三步摘要與報告的配對資訊才寫得出來。
+    /// 請求不帶這個數字，配對沒有這個數字時是 0。
     /// </summary>
     public long FillDownCount { get; init; }
 
@@ -133,7 +134,7 @@ public sealed record GlMappingOptions(
     }
 }
 
-/// <summary>GL mapping v2 options 的 provider-neutral 正規化與完整驗證。</summary>
+/// <summary>GL mapping v2 options 的正規化與完整驗證，不依賴任何 provider。</summary>
 public static class GlMappingOptionsRules
 {
     public static GlMappingOptions NormalizeAndValidate(
@@ -257,10 +258,10 @@ public static class GlMappingOptionsRules
     }
 
     /// <summary>
-    /// 往下填補的欄位只能是有來源欄的 GL 非字面值欄位，不重複；回傳照欄位目錄順序排好的清單。
-    /// 借方、貸方代碼是字面值不是來源欄，傳票文件項次自動編號與「與總帳日期相同」的核准日沒有來源欄，都不能填。
-    /// 填補是對來源欄做的，配到同一個來源欄的其他欄位實際上也被填補，所以一起列入
-    /// （依來源欄成組），回應、保存與摘要才寫得出全部被填的欄位。
+    /// 往下填補的欄位只能是有來源欄的 GL 非字面值欄位，而且不能重複。回傳的清單照欄位目錄的順序排好。
+    /// 借方與貸方代碼是字面值而非來源欄，傳票文件項次自動編號與「與總帳日期相同」的核准日則沒有來源欄，所以這些都不能填補。
+    /// 填補是針對來源欄做的，配到同一個來源欄的其他欄位實際上也會被填補，所以依來源欄成組一起列入，
+    /// 回應、保存與摘要才寫得出所有被填補的欄位。
     /// </summary>
     public static IReadOnlyList<string> NormalizeFillDownFields(
         IReadOnlyDictionary<string, string> mapping,
@@ -340,7 +341,7 @@ public sealed record GlMappingDraftMetadata(
     GlManualAutoPolicy ManualAutoPolicy,
     IReadOnlyList<GlRdeFieldMetadata> RdeFields)
 {
-    /// <summary>往下填補的欄位；報告裡沒有這一項時是空清單。</summary>
+    /// <summary>往下填補的欄位，報告裡沒有這一項時是空清單。</summary>
     public IReadOnlyList<string> FillDownFields { get; init; } = [];
 
     public GlMappingOptions ToOptions() => new(
@@ -360,8 +361,8 @@ public sealed record TbMappingDraftMetadata(
 /// <summary>
 /// 帶入第三步的欄位配對草稿，有兩種來源：檔案隱藏紀錄記下的確認配對，以及由「自動化工具-檔案欄位資訊」
 /// 看得見的對照表推得的草稿（FieldInfoSheetMapping）。
-/// 隱藏紀錄裡，報表共用中繼資料（JET_Metadata）在匯出時 TB 還沒確認配對的話沒有 TB，Tb 是 null；
-/// 「自動化工具-檔案欄位資訊」F1:H1 的紀錄一定同時有 GL 與 TB。
+/// 隱藏紀錄如果是報表共用中繼資料（JET_Metadata），而且匯出時 TB 還沒確認配對，紀錄裡就沒有 TB，Tb 是 null。
+/// 「自動化工具-檔案欄位資訊」F1:H1 的紀錄則一定同時有 GL 與 TB。
 /// 推得的草稿在沒有匯入 TB，或 TB 段沒有任何配對、也沒有要重選的項目時，Tb 是 null。
 /// </summary>
 public sealed record MappingDraftMetadata(
@@ -371,7 +372,7 @@ public sealed record MappingDraftMetadata(
 
 /// <summary>
 /// 「自動化工具-檔案欄位資訊」看得見的一列：A 欄「配對前欄位名稱」、B 欄「欄位型態」、E 欄「配對後欄位名稱」，
-/// 照儲存格原文，不去空白也不去【】。
+/// 值照儲存格原文保留，空白與【】都不去掉。
 /// </summary>
 public sealed record FieldInfoSheetRow(
     string BeforeName,
@@ -379,16 +380,16 @@ public sealed record FieldInfoSheetRow(
     string? AfterName);
 
 /// <summary>
-/// 「自動化工具-檔案欄位資訊」看得見的 TB 與 GL 配對前後欄位對照表，各段只有資料列，不含標題與表頭。
-/// 舊版與新版 JET 寫的都是這張表；配對怎麼推得見 FieldInfoSheetMapping。
+/// 「自動化工具-檔案欄位資訊」看得見的 TB 與 GL 配對前後欄位對照表，各段只有資料列，標題與表頭已經去掉。
+/// 舊版與新版 JET 寫的都是這張表，怎麼從這張表推得配對，見 FieldInfoSheetMapping。
 /// </summary>
 public sealed record FieldInfoSheet(
     IReadOnlyList<FieldInfoSheetRow> Tb,
     IReadOnlyList<FieldInfoSheetRow> Gl);
 
 /// <summary>
-/// 從檔案讀到、要帶入第三步的配對來源，兩者恰有一個：Recorded 是 JET 記下的隱藏配對紀錄
-/// （JET_Metadata 或 F1:H1）；檔案沒有隱藏紀錄時，FieldInfoSheet 是看得見的對照表，由 handler 推得草稿。
+/// 從檔案讀到、要帶入第三步的配對來源，Recorded 與 FieldInfoSheet 恰好只有一個有值。Recorded 是 JET 記下的隱藏配對紀錄，
+/// 也就是 JET_Metadata 或 F1:H1。檔案沒有隱藏紀錄時改用 FieldInfoSheet，也就是看得見的對照表，由 handler 從它推得草稿。
 /// </summary>
 public sealed record MappingDraftSource(
     MappingDraftMetadata? Recorded,

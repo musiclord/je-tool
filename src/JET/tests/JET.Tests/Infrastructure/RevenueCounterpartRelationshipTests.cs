@@ -6,24 +6,24 @@ using Xunit;
 namespace JET.Tests.Infrastructure;
 
 /// <summary>
-/// R3（unexpected_account_pair，否定面）與「收入無一般對方科目」（revenue_without_normal_counterpart）的
-/// 重疊關係不變式。兩者都挑「貸 Revenue 且同傳票無正常對方借方」，
-/// 差別只在對方集合：R3 含 Cash、C 不含。故 R3 條件較嚴 → 命中集 ⊆ C。
+/// 驗證「未預期借貸組合」（unexpected_account_pair，否定面）與「收入無一般對方科目」（revenue_without_normal_counterpart）之間的
+/// 重疊關係。兩者都挑「貸記 Revenue，而且同一張傳票沒有正常對方借方」的傳票，差別在對方科目的範圍：
+/// 未預期借貸組合把 Cash 算成正常對方，收入無一般對方科目不算。所以未預期借貸組合的條件比較嚴，命中的傳票應該都包含在後者裡。
 ///
-/// 兩者的對方認定另有一項差異：R3 的正常對方借方採
-/// `amount_scaled > 0`（0 元不算已收到對價），C 採 `>= 0`。因此包含關係只在
-/// 「沒有零元正常對方借方」時成立，ZERO 傳票是唯一且刻意保留的分歧點。
+/// 兩者認定對方的金額另有一項差異。未預期借貸組合的正常對方借方要求
+/// `amount_scaled > 0`（0 元不算已收到對價），收入無一般對方科目則用 `>= 0`。因此包含關係只在
+/// 沒有零元正常對方借方時成立，ZERO 傳票是唯一而且刻意保留的例外。
 ///
-/// R3 照舊版，另要求同傳票至少有一筆金額大於 0 的分錄。這只會讓 R3 變小，
-/// 包含關係不受影響。
+/// 未預期借貸組合照舊版 R3 的寫法，另外要求同一張傳票至少有一筆金額大於 0 的分錄。這只會讓它命中的傳票變少，
+/// 不影響上面的包含關係。
 ///
-/// fixture 五型傳票：
-///   CS   賒銷：借 1131 Receivables ／貸 4101 Revenue  → R3 與 C 皆不命中（有 Receivables 對方）
-///   CASH 現銷：借 1101 Cash        ／貸 4101 Revenue  → C 命中、R3 不命中（Cash 只在 R3 對方集合內）
-///   NONE 無對方：借 5101 Others     ／貸 4101 Revenue  → R3 與 C 皆命中（無任何正常對方）
-///   ZERO 零元對方：借 1131 Receivables 0 元、借 5101 Others 正金額／貸 4101 Revenue
-///        → R3 命中（0 元不算對方，且有正金額分錄）、C 不命中
-///   ZNP  只有零元對方：借 1131 Receivables 0 元／貸 4101 Revenue → 沒有正金額分錄，R3 與 C 皆不命中
+/// 測試資料有五種傳票：
+///   CS（賒銷）：借 1131 Receivables，貸 4101 Revenue。有 Receivables 對方，兩條規則都不命中。
+///   CASH（現銷）：借 1101 Cash，貸 4101 Revenue。只有未預期借貸組合把 Cash 算成對方，所以收入無一般對方科目命中，未預期借貸組合不命中。
+///   NONE（無對方）：借 5101 Others，貸 4101 Revenue。沒有任何正常對方，兩條規則都命中。
+///   ZERO（零元對方）：借 1131 Receivables 0 元、借 5101 Others 正金額，貸 4101 Revenue。
+///        未預期借貸組合不把 0 元算成對方，而且傳票有正金額分錄，所以它命中，收入無一般對方科目則不命中。
+///   ZNP（只有零元對方）：借 1131 Receivables 0 元，貸 4101 Revenue。整張傳票沒有正金額分錄，兩條規則都不命中。
 /// </summary>
 public sealed class RevenueCounterpartRelationshipTests : IDisposable
 {
@@ -129,11 +129,11 @@ public sealed class RevenueCounterpartRelationshipTests : IDisposable
         var unexpectedPair = await HitDocumentsAsync(FilterConditionType.Prescreen, PrescreenRuleKeys.UnexpectedAccountPair);
         var revenueWithoutCounterpart = await HitDocumentsAsync(FilterConditionType.RevenueWithoutNormalCounterpart, null);
 
-        // 零元邊界只屬於 unexpected_account_pair：0 元應收借方不足以消解「收入貸記缺正常對方」，
-        // 但「收入無一般對方科目」的借方判定是 `>= 0`，因此同一張傳票不命中它。
+        // 零元邊界只影響 unexpected_account_pair。0 元的應收借方不算正常對方，所以這張傳票仍算「收入貸記缺正常對方」。
+        // 但「收入無一般對方科目」的借方判定是 `>= 0`，所以同一張傳票不命中它。
         Assert.Contains("ZERO", unexpectedPair);
         Assert.DoesNotContain("ZERO", revenueWithoutCounterpart);
-        // 同樣只有 0 元應收借方、但整張傳票沒有金額大於 0 的分錄時，照舊版未預期借貸組合不命中。
+        // 同樣只有 0 元應收借方，但整張傳票沒有金額大於 0 的分錄時，照舊版的寫法，未預期借貸組合不命中。
         Assert.DoesNotContain("ZNP", unexpectedPair);
         Assert.DoesNotContain("ZNP", revenueWithoutCounterpart);
     }

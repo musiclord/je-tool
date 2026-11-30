@@ -1,12 +1,12 @@
 /*
-  流程總覽的母體事實區塊（BI）渲染器（JetOverviewBi namespace）。
-  本檔畫出預篩選規則全期命中分布、分錄金額級距與累積分布，
+  流程總覽「分錄分析」區塊的圖表繪製程式（BI），命名空間是 JetOverviewBi。
+  本檔繪製預篩選規則全期命中分布、分錄金額級距與累積分布，
   以及集中度分析（傳票建立人員分錄分布、較少使用之科目）。
 
-  硬性邊界：本檔只鏡射後端 validate.run 的 amountDistribution，以及 prescreen.run
-  的 rulePeriod／concentration 區塊並格式化。ECDF、符合比例、累積占比、「其他」彙總
-  與前五佔比全部由後端算好；此處不得再做任何數字的加總、排序或百分比換算。
-  ECharts 5.5.0 只負責以本地 SVG renderer 呈現 option，不接外網、不持有業務狀態。
+  本檔只把後端 validate.run 回傳的 amountDistribution，以及 prescreen.run 回傳的 rulePeriod 與
+  concentration 資料格式化後呈現。ECDF、符合比例、累積占比、「其他」彙總與前五占比都已由後端算好，
+  前端不得再做任何數字的加總、排序或百分比換算。
+  ECharts 5.5.0 隨程式附在本機，只負責用 SVG renderer 繪製圖表，不連外網，也不保存業務狀態。
 */
 (function (global) {
   'use strict';
@@ -14,7 +14,7 @@
   var Ui = global.JetUi;
   // 數字與英文用 Instrument Sans，中文用 Noto Sans TC，和 app.css 的 --font-sans 相同。
   var CHART_FONT = '"Instrument Sans", "Noto Sans TC", "Microsoft JhengHei", sans-serif';
-  // 圖表色和 app.css 的 --chart-* 與重點色同色系；改色票時兩邊一起改。
+  // 圖表顏色和 app.css 的 --chart-* 與重點色同一色系，改色票時兩邊要一起改。
   var BAR_FILL = '#5b8db8';
   var BAR_HOVER = '#1f6c9f';
   var BAR_MANUAL_FILL = '#a9c7e1';
@@ -25,14 +25,14 @@
   var LABEL_FILL = '#5e5b52';
   var VALUE_FILL = '#3f3d36';
   var PLACEHOLDER_FILL = '#716e64';
-  // 圖表的提示框浮在圖表上，和選單用同一種玻璃，因為整個 JE Tool 用 Liquid Glass 的質感；
-  // 值引用 app.css 的變數，關閉透明效果或高對比時跟著改成不透明。
+  // 圖表的提示框浮在圖表上，和選單用同一種玻璃樣式，因為整個 JE Tool 都採用 Liquid Glass 的質感。
+  // 樣式值引用 app.css 的變數，所以關閉透明效果或開啟高對比時，提示框也會跟著改成不透明。
   var TOOLTIP_GLASS = 'background-color: var(--glass-fill) !important; border-color: transparent !important; ' +
     '-webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); border-radius: var(--radius-group) !important; ' +
     'box-shadow: var(--glass-rim), 0 0 0 0.5px var(--glass-line), var(--shadow-overlay) !important;';
 
-  // validate.run 金額級距各個鍵在畫面上的標示。順序、數量與鍵名和後端相同，由測試的
-  // AmountDistributionWireKeys 核對；軸只顯示上界，完整區間放在提示框。
+  // validate.run 金額級距的各個鍵在畫面上的標示。順序、數量與鍵名都和後端相同，由測試的
+  // AmountDistributionWireKeys 核對。座標軸只顯示上界，完整區間放在提示框裡。
   var AMOUNT_BIN_META = [
     { key: 'zero', tick: '零元', range: '零元' },
     { key: 'lt1k', tick: '1k', range: '<1k' },
@@ -56,7 +56,7 @@
     ? new global.ResizeObserver(function () { resizeCharts(); })
     : null;
 
-  // 座標軸上的筆數縮寫成 k、M、B，標籤才不會太長；完整筆數仍寫在 ECharts 的提示框。
+  // 座標軸上的筆數縮寫成 k、M、B，標籤才不會太長，完整筆數仍寫在 ECharts 的提示框裡。
   function fmtAxisCount(n) {
     var value = Number(n);
     if (isNaN(value)) { return '—'; }
@@ -78,13 +78,13 @@
     return scaled.toFixed(1).replace(/\.0$/, '') + suffix;
   }
 
-  // 後端已給定一位小數的占比；分母為 0 時後端回 null，這裡顯示「—」而不是 0%。
+  // 後端給的占比已經是一位小數。分母為 0 時後端回傳 null，這裡顯示「—」而不是 0%。
   function fmtPct(pct) {
     return (pct == null) ? '—' : Number(pct).toFixed(1) + '%';
   }
 
-  // 母體很大時，預篩選規則的符合比例可能遠低於 0.1%；小數位數隨數值大小調整，避免非零率被顯示成 0.0%。
-  // 真正 0 固定顯示 0.0%，極小非零值在小數表示不足時才退回科學記號。
+  // GL 分錄筆數很多時，預篩選規則的符合比例可能遠低於 0.1%，所以小數位數會隨數值大小調整，避免非零的比例顯示成 0.0%。
+  // 真正是 0 時固定顯示 0.0%，極小的非零值在小數位數不夠表示時才改用科學記號。
   function fmtRulePct(pct) {
     if (pct == null) { return '—'; }
     var value = Number(pct);
@@ -122,11 +122,11 @@
     return { key: key, tick: key, range: key };
   }
 
-  // 和第五步同一個標籤函式，尾數規則知道個數時寫「金額尾數連續 N 個 0」。
+  // 和第五步用同一個標籤函式，尾數規則知道個數時寫「金額尾數連續 N 個 0」。
   function prescreenLabel(key) { return Ui.prescreenConditionLabel(key); }
 
   function rulePeriodChartOption(rulePeriod) {
-    // 不適用規則不進圖表；真正適用且零命中者仍以 0 值保留。
+    // 不適用的規則不放進圖表，適用但沒有命中的規則仍以 0 保留。
     var rules = rulePeriod.rules.filter(function (rule) { return rule.naReason == null; });
     var labels = rules.map(function (rule) { return prescreenLabel(rule.key); });
     var data = rules.map(function (rule) {
@@ -614,8 +614,8 @@
   }
 
   /**
-   * 預篩選規則全期命中分布，直接鏡射後端的 rulePeriod，不在前端自行補算分母、去重傳票或符合比例。
-   * 預篩選結果一定帶 rulePeriod，這裡沒有缺少它時的降級。
+   * 預篩選規則全期命中分布直接呈現後端的 rulePeriod，分母、傳票去重與符合比例都不在前端補算。
+   * 預篩選結果一定帶有 rulePeriod，所以這裡不另外處理缺少它的情形。
    */
   function rulePeriodHtml(prescreen) {
     if (!prescreen) {
@@ -660,8 +660,8 @@
   }
 
   /**
-   * validate.run 金額級距，直接鏡射後端的 amountDistribution，不得從 stats 或其他畫面數字在前端補算。
-   * 開案讀回的驗證結果已由後端檢查過級距，這裡沒有缺少級距時的降級。
+   * validate.run 的金額級距直接呈現後端的 amountDistribution，前端不得從 stats 或其他畫面數字補算。
+   * 開啟案件時讀回的驗證結果，級距已由後端檢查過，所以這裡不另外處理缺少級距的情形。
    */
   function amountDistributionHtml(validation) {
     return amountDistributionSectionHtml(
@@ -707,9 +707,8 @@
   }
 
   /**
-   * 集中度分析區塊。prescreen＝state.results.prescreen（可為 null）。
-   * 兩種降級一律以文字說明取代圖表，不以 0 冒充統計：
-   *   1) 尚未執行預篩選；2) 後端判定不適用。
+   * 集中度分析區塊。prescreen 是 state.results.prescreen，可能是 null。
+   * 尚未執行預篩選或後端判定不適用時，一律用文字說明取代圖表，避免把 0 當成統計結果顯示。
    */
   function concentrationHtml(prescreen, activeTab) {
     if (!prescreen) {

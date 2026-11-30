@@ -8,8 +8,8 @@ namespace JET.Tests.Application;
 
 /// <summary>
 /// import.accountMapping.fromFile 黑箱測試：
-/// 匯入即投影、replace-only、分類欄的新名稱新增成自訂分類、解鎖未預期借貸組合。
-/// oracle：demo 科目配對派生規格 + 獨立參數化 SQL recount。
+/// 匯入時直接投影、只支援整份取代、分類欄裡的新名稱會新增成自訂分類，並解鎖未預期借貸組合。
+/// 預期值來自示範科目配對推得的規格，以及獨立的參數化 SQL 重算。
 /// </summary>
 public sealed class ImportAccountMappingFromFileHandlerTests
 {
@@ -142,7 +142,7 @@ public sealed class ImportAccountMappingFromFileHandlerTests
             fileName = file.GetProperty("fileName").GetString()
         }));
 
-        // demo 派生規格：全 150 科目列入（Cash 2、Receivables 2、Receipt in advance 1、4 開頭 Revenue 3、其餘 Others）。
+        // 示範資料推得的規格：150 個科目全部列入（Cash 2、Receivables 2、Receipt in advance 1、4 開頭 Revenue 3、其餘 Others）。
         Assert.Equal(DemoDataFactory.TbAccountCount, data.GetProperty("rowCount").GetInt32());
         Assert.False(string.IsNullOrWhiteSpace(data.GetProperty("batchId").GetString()));
         Assert.Equal("AccountMapping-demo-2025.xlsx", data.GetProperty("fileName").GetString());
@@ -251,7 +251,7 @@ public sealed class ImportAccountMappingFromFileHandlerTests
     public async Task ImportAccountMapping_InvalidCategory_ThrowsProjectionFailedAndRollsBack()
     {
         using var host = new HandlerTestHost();
-        // 關閉預設科目配對匯入:本測驗證「失敗匯入整批 rollback、不留殘骸」,需從空 target 起算。
+        // 關閉預設科目配對匯入：這則測試驗證失敗匯入會整批回滾、不留下殘留資料，需要從空白目標表開始。
         var context = await DemoProjectPipeline.SetupAsync(host, importAccountMapping: false);
 
         // 三個欄名都認不出來，分類欄是照欄位順序認的；這時案件沒有的分類名稱不會變成新分類。
@@ -269,7 +269,7 @@ public sealed class ImportAccountMappingFromFileHandlerTests
             + "要新增分類，請先把這一欄的欄名改成「Standardized Account Name*」。",
             ex.Message);
 
-        // 整批 rollback：target 與批次皆不留殘骸，分類也沒有多出來。
+        // 整批回滾：目標表與匯入批次都不留下任何殘留資料，分類也沒有多出來。
         Assert.Equal(AccountCategoryBuiltIns.All.Count, await DemoProjectPipeline.QueryScalarAsync(
             host, context.ProjectId, "SELECT COUNT(*) FROM account_category;"));
         Assert.Equal(0, await DemoProjectPipeline.QueryScalarAsync(
@@ -436,7 +436,7 @@ public sealed class ImportAccountMappingFromFileHandlerTests
         using var host = new HandlerTestHost();
         var context = await DemoProjectPipeline.SetupAsync(host);
 
-        // 同一科目代號兩列：投影層 last-wins 去重（避免同科目雙分類的判定歧義）。
+        // 同一科目代號出現兩列時，投影層以最後一筆為準合併重複項目，避免同科目有多重分類造成歧義。
         var path = WriteCsv("科目代號,科目名稱,標準化分類\n1101,現金,Cash\n1101,現金,Revenue\n");
         await host.DispatchAsync("import.accountMapping.fromFile", JsonSerializer.Serialize(new { filePath = path }));
 
@@ -455,10 +455,10 @@ public sealed class ImportAccountMappingFromFileHandlerTests
 
         var data = await host.DispatchAsync("prescreen.run");
 
-        // 獨立 recount（寫法獨立於述詞：貸方 Revenue 列 JOIN 取得，
-        // 「同傳票有正常對方借方」以 voucher_number NOT IN 反查表達，等價於述詞的 NOT EXISTS）。
-        // 未預期借貸組合照舊版 R3 在第四步列整張命中傳票，並要求傳票裡有金額大於 0 的分錄，
-        // recount 改數命中傳票的全部分錄；
+        // 獨立重算的寫法刻意和程式的查詢條件不同：貸方 Revenue 列用 JOIN 取得，
+        // 「同傳票有正常對方借方」用 voucher_number NOT IN 反查，和程式條件裡的 NOT EXISTS 等價。
+        // 未預期借貸組合照舊版 R3 在第四步列出整張命中傳票，並要求傳票裡有金額大於 0 的分錄，
+        // 所以重算數的是命中傳票的全部分錄。
         var recount = await DemoProjectPipeline.QueryScalarAsync(
             host, context.ProjectId,
             """
@@ -526,7 +526,7 @@ public sealed class ImportAccountMappingFromFileHandlerTests
             }
         }));
 
-        // 未預期借貸組合照舊版 R3 在第四步列整張命中傳票，第四步的筆數和第五步畫面的分錄筆數（summaryRowCount）比。
+        // 未預期借貸組合照舊版 R3 在第四步列出整張命中傳票，所以第四步的筆數要和第五步畫面的分錄筆數（summaryRowCount）相同。
         Assert.Equal(
             prescreen.GetProperty("unexpectedAccountPair").GetProperty("count").GetInt64(),
             preview.GetProperty("scenario").GetProperty("summaryRowCount").GetInt64());
@@ -575,7 +575,7 @@ public sealed class ImportAccountMappingFromFileHandlerTests
         Assert.Equal(
             new[] { "accountNumber", "accountName", "standardizedCategory" },
             data.GetProperty("columns").EnumerateArray().Select(c => c.GetString()).ToArray());
-        // 明細每頁最多 200 筆，這份固定合成母體的 150 筆應在同一頁。
+        // 明細每頁最多 200 筆，這份固定合成資料的 150 筆應在同一頁。
         Assert.Equal(150, data.GetProperty("rows").GetArrayLength());
     }
 }

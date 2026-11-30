@@ -1,8 +1,8 @@
 /*
   第四步：資料驗證與測試，四項資料驗證與預篩選在同一步。
-  規則名稱對齊後端 RuleCatalog，畫面不顯示 V、R 開頭的舊代號；
-  標題與說明只負責呈現，規則以後端 SQL 為準。
-  規則無法執行時只顯示後端寫的一句原因，句子已寫出缺什麼、到哪裡補，畫面不另接補救文字。
+  規則名稱與後端 RuleCatalog 一致，畫面不顯示 V、R 開頭的舊代號。
+  標題與說明只負責呈現，規則內容以後端 SQL 為準。
+  規則無法執行時只顯示後端寫的那一句原因。這句話已經寫出缺什麼、到哪裡補，所以畫面不另外接補救文字。
 */
 (function (global) {
   'use strict';
@@ -15,15 +15,15 @@
   }
   var differencePrecisionNote = '差額顯示為「不足 0.01」時，完整數字請見驗證報告。';
 
-  // 完整性測試在背後先核對存下的分錄筆數與借貸合計，和確認配對時算出的是否一致；畫面只在不一致時提示。
-  // 後端 storedTotals 缺漏時所有值為 null，不算不符。
+  // 完整性測試會在背後核對存下的分錄筆數與借貸合計，是否和確認配對時算出的一致，畫面只在不一致時提示。
+  // 後端沒有 storedTotals，或比對結果是 null 時，都不算不一致。
   function controlTotalsMismatch(validation) {
     var storedTotals = validation.completenessTest.storedTotals;
     return !!storedTotals && (storedTotals.rowCountMatch === false || storedTotals.amountMatch === false);
   }
 
-  // 命中型規則（row-tag）：命中是「值得留意」而非「錯誤」。
-  // 預篩選結果一定帶每條規則的結果。
+  // 命中型規則（row-tag）的命中只代表「值得留意」，所以狀態用 hit 色調顯示，和錯誤分開。
+  // 預篩選結果一定帶有每條規則的結果。
   function hitCountStatus(rule, tip) {
     if (rule.naReason) { return naStatus(rule); }
     if (rule.count == null) { return null; }
@@ -33,12 +33,12 @@
       : { tone: 'ok', text: '未發現', tip: tip };
   }
 
-  // 過帳／核准成對計數（週末／假日規則）。naReason 只在整張卡無法執行時才有；只有核准側沒有檢查時
+  // 過帳與核准成對計數（週末與假日規則）。naReason 只在整張卡無法執行時才有。只有核准側沒有檢查時
   // approvalCount 為 null，提示用後端的 approvalNaReason，說明只檢查了總帳日期。
   function pairCountStatus(rule) {
     if (rule.naReason) { return naStatus(rule); }
     if (rule.postingCount == null && rule.approvalCount == null) { return null; }
-    // 狀態寫欄位名稱，不寫「過帳」「核准」；核准側沒有檢查時只寫「—」。
+    // 狀態用欄位名稱稱呼兩側，不用「過帳」「核准」這兩個詞。核准側沒有檢查時只寫「—」。
     var approval = rule.approvalCount == null ? '傳票核准日 —' : '傳票核准日 ' + Ui.countText(rule.approvalCount) + ' 筆';
     var any = Number(rule.postingCount) > 0 || Number(rule.approvalCount) > 0;
     return {
@@ -48,7 +48,7 @@
     };
   }
 
-  // 週末與假日卡的明細用同一個方法：整張卡無法執行時只顯示後端的原因；只有核准側沒有檢查時，
+  // 週末與假日卡的明細用同一個方法：整張卡無法執行時只顯示後端的原因。只有核准側沒有檢查時，
   // 照常列出總帳日期那一側的分錄，前面放後端那句「只檢查了總帳日期」的說明。
   function activityDetail(activity, postingKey, approvalKey) {
     if (activity.naReason) { return { kind: 'reason', text: activity.naReason }; }
@@ -62,15 +62,15 @@
     return sections.length === 1 ? sections[0] : { kind: 'sections', sections: sections };
   }
 
-  // 預篩選命中首頁快取：以 resultId + '|' + prescreenKey 為鍵；完整明細仍由使用者以 keyset 逐頁載入。
-  // 每次新的 run（新 resultId）自然不命中快取，重新抓取。
+  // 預篩選命中的第一頁快取，以 resultId + '|' + prescreenKey 為鍵；完整明細仍由使用者以 keyset 逐頁載入。
+  // 每次新的 run 都有新的 resultId，所以不會用到舊的快取，而是重新抓取。
   var prescreenPreviewCache = {};
   var detailPreviewProject = null;
   var detailPreviewGeneration = null;
   var detailPreviewRuns = {};
   var detailViews = { project: null, generation: null, runs: {} };
 
-  // 只保存目前案件、資料世代與結果的畫面狀態；列資料僅來自使用者實際載入的有界分頁。
+  // 只保存目前案件、資料世代與執行結果的畫面狀態。列資料只來自使用者實際載入的分頁，每頁筆數有上限。
   function detailView(runKind) {
     var state = Store.getState();
     if (detailViews.project !== state.project || detailViews.generation !== state.dataGeneration) {
@@ -85,7 +85,7 @@
   }
 
   // 明細的範圍字串由畫出清單的地方給：'v' 是資料驗證卡片；預篩選卡片有三張清單，'pa' 是兩項彙總，'ps' 是篩選結果，
-  // 'pn' 是資料缺漏輔助檢視。資料缺漏輔助檢視雖然畫在預篩選卡片，資料來自驗證；預篩選卡片其餘的清單來自預篩選。
+  // 'pn' 是資料缺漏輔助檢視。資料缺漏輔助檢視雖然畫在預篩選卡片，資料卻來自驗證，預篩選卡片其餘的清單則來自預篩選。
   // 展開狀態跟著資料來源的那一份結果：重跑哪一種，只收起那一種的明細。
   function detailRunKind(scope) { return scope === 'v' || scope === 'pn' ? 'validate' : 'prescreen'; }
 
@@ -100,8 +100,8 @@
     return (panel ? panel.getAttribute('data-bind') : 'detail') + ':' + suffix;
   }
 
-  // 查詢頁是唯讀，使用區塊自己的載入狀態；不爭用全畫面的 mutation busy。
-  // 同一請求可接回重繪後的新區塊；案件、資料或執行結果改變後，晚到回應作廢。
+  // 明細查詢是唯讀的，所以用區塊自己的載入狀態，不占用全畫面的 mutation busy。
+  // 重繪後的新區塊可以接回同一個請求。案件、資料或執行結果改變後，晚到的回應就作廢。
   function loadDetailPreview(body, key, runKind, run, fetchPage, display) {
     var state = Store.getState();
     if (detailPreviewProject !== state.project || detailPreviewGeneration !== state.dataGeneration) {
@@ -167,8 +167,8 @@
     });
   }
 
-  // 明細晚到的內容（讀到的分錄或失敗提示）走 JetMotion：明細從「正在讀取分錄…」的高度沿彈簧長到表格的高度，
-  // 不在展開後才一下跳開。body 自己有 data-motion-key（detailBodyKey）。
+  // 明細晚到的內容（讀到的分錄或失敗提示）走 JetMotion，讓明細從「正在讀取分錄…」的高度沿彈簧平順長到表格的高度。
+  // body 自己有 data-motion-key（detailBodyKey）。
   // 展開當下同步放進去的內容不走這裡：那時外層的展開區正在由 app.css 長出來，量一次會讓它停在舊的高度。
   function morphDetailBody(body, fill) {
     if (global.JetMotion && typeof global.JetMotion.morph === 'function' && body.hasAttribute &&
@@ -183,31 +183,32 @@
     return Ui.esc('detail-preview-' + (scrollKey || 'detail') + '-' + part);
   }
 
-  // 科目分類編輯草稿（純畫面狀態）。null = 尚未編輯，直接顯示後端 snapshot；
-  // 一旦使用者改動就在本地保留，直到保存成功、取消或後端 revision 換版。
+  // 科目分類的編輯草稿，只是畫面狀態。值為 null 代表尚未編輯，直接顯示後端 snapshot。
+  // 使用者一改動就在本地保留草稿，直到儲存成功、取消，或後端 revision 換版為止。
   var categoryDraft = null;
   var categoryDraftRevision = null;
   var categoryOpen = false;
   var categoryAdvanced = false;
   var accountExcelOpen = false;
   // 「用 Excel 配對」選了有多個工作表的 Excel 檔時，先在托盤裡選工作表再匯入：
-  // { projectId, filePath, fileName, sheets, sheetName }；取消、匯入或換案件後清掉。
+  // { projectId, filePath, fileName, sheets, sheetName }。取消、匯入或換案件後清掉。
   var accountSheetPick = null;
   // 匯入的檔案正被 Excel 等程式開著時，後端另外列出的提醒（openElsewhereWarnings）：{ projectId, batchId, warnings }。
-  // 放在托盤的匯入結果上方，使用者不必打開訊息面板就看得到；下一次匯入成功或換案件後換掉。
+  // 放在托盤的匯入結果上方，使用者不必打開訊息面板就看得到。下一次匯入成功或換案件後換掉。
   // 提醒跟著那一次匯入的批次走：科目配對被上游修改清掉，或換成別批之後就不畫。
   var accountMappingOpenElsewhere = null;
-  // 工作底稿的科目配對工作表，和 WorkingPaperSheetCatalog.AccountMapping 同名；檔案裡有它時預先選它。
+  // 工作底稿的科目配對工作表，和 WorkingPaperSheetCatalog.AccountMapping 同名，檔案裡有它時預先選它。
   var WORKING_PAPER_ACCOUNT_MAPPING_SHEET = '自動化工具-科目配對資訊';
   // JET 科目配對範本的主工作表（AccountMappingTemplateWriter）與報告共用的隱藏中繼資料工作表（ReportWorkbookMetadataFormat.WorksheetName）。
   var ACCOUNT_MAPPING_TEMPLATE_SHEET = 'AccountMapping';
   var REPORT_METADATA_SHEET = 'JET_Metadata';
-  // 新增分類的本地識別（尚未取得後端 stable ID 前只用於 DOM 對位；絕不送進 payload）。
+  // 新增分類的流水號，用來產生 draft-N 形式的暫時 ID。這個 ID 在取得後端 stable ID 之前用來對應 DOM 元素，
+  // 儲存時也讓新分類之間互相參照，後端在同一次儲存中換成正式 ID。
   var categoryDraftSeq = 0;
   var categoryRemoval = null;
   // 從「在 JET 配對」的「新增分類」按鈕進分類設定時記下來：存好後回到科目配對，並把新分類選進「套用分類」。
   var categoryReturnToMapping = false;
-  // 預篩選「篩選結果」有沒有展開；重繪時照原樣畫出來，不每次都收起。
+  // 記錄預篩選的「篩選結果」是否展開，重繪時照原本的展開狀態畫出來。
   var prescreenSignalsOpen = false;
 
   Ui.registerWorkflowReset(function () {
@@ -238,8 +239,8 @@
     function (row) { return row.drCr === 'DEBIT' ? '借' : '貸'; }
   ];
 
-  // 預篩選命中表：每頁最多 200 筆，排序與搜尋由後端對完整查詢範圍處理；
-  // 首擊或換排序時先清掉首屏列，再從資料庫端的第一頁接續。
+  // 預篩選命中表每頁最多 200 筆，排序與搜尋由後端對完整查詢範圍處理。
+  // 第一次點排序或改變排序時，先清掉一開始顯示的資料列，再從資料庫端的第一頁接續。
   function bindPrescreenTable(block, key, data) {
     var tbody = block.querySelector('.preview-table tbody');
     if (!tbody) { return; }
@@ -265,8 +266,8 @@
     );
   }
 
-  // 詳情渲染輔助：把 detail 物件轉成 HTML 字串（放進 hidden 容器）。
-  // prescreenPreview 類型回傳佔位 HTML；展開時觸發惰性抓取（見 bind()）。
+  // 把 detail 物件轉成 HTML 字串，放進 hidden 的明細容器。
+  // prescreenPreview 類型先回傳預留位置的 HTML，展開時才去抓取資料（見 bind()）。
   function detailHtml(detail, scrollKey) {
     if (!detail) { return ''; }
     if (detail.kind === 'sections') { return detail.sections.map(function (section, index) { return detailHtml(section, (scrollKey || 'detail') + '-' + index); }).join(''); }
@@ -274,10 +275,10 @@
       return '<p class="rule-detail__reason">' + Ui.esc(detail.text) + '</p>';
     }
     if (detail.kind === 'table') {
-      // detail.pageQuery 是這張表分頁查詢的識別（DETAIL_PAGE_SPECS 的鍵）；有分頁查詢的表才提供排序與搜尋。
+      // detail.pageQuery 是這張表分頁查詢的識別（DETAIL_PAGE_SPECS 的鍵），有分頁查詢的表才提供排序與搜尋。
       var pageQuery = detail.pageQuery || null;
       var sortable = !!detail.sortAction && !!pageQuery;
-      // 金額與筆數的資料格靠右，表頭統一靠左；detail.numeric 列出是數字的欄。
+      // 金額與筆數的資料格靠右，表頭統一靠左。detail.numeric 列出哪些欄是數字。
       var numeric = detail.numeric || [];
       var amountClass = function (index) { return numeric.indexOf(index) >= 0 ? 'preview-table__amount' : ''; };
       var thead = '<tr>' + (sortable
@@ -295,7 +296,7 @@
         }).join('') + '</tr>';
       }).join('');
       var prefix = detail.prefix ? '<p class="rule-detail__prefix">' + Ui.esc(detail.prefix) + '</p>' : '';
-      // tbody 以 data-page-query 對應分頁查詢；展開後由共用分頁讀第一頁，取代摘要樣本。
+      // tbody 以 data-page-query 對應分頁查詢，展開後由共用分頁讀第一頁，取代摘要樣本。
       var targetAttr = pageQuery ? ' data-page-query="' + Ui.esc(pageQuery) + '"' : '';
       return prefix + searchHtml +
         '<div class="preview-table__wrap" data-preserve-scroll="detail-' + Ui.esc(scrollKey || pageQuery || 'table') + '">' +
@@ -311,7 +312,7 @@
       '</div>';
     }
     if (detail.kind === 'prescreenPreview') {
-      // 每個 preview 項目產生一個帶佔位符的子區塊；data-prescreen-key 供 bind() 識別。
+      // 每個 preview 項目產生一個帶預留位置的子區塊，並加上 data-prescreen-key 供 bind() 識別。
       return detail.previews.map(function (pv) {
         return '<div class="rule-detail__preview-block" data-prescreen-key="' + Ui.esc(pv.key) + '">' +
           '<span class="rule-detail__preview-label">' + Ui.esc(pv.label) + '</span>' +
@@ -323,12 +324,12 @@
   }
 
   // 分頁金額一律走 Ui.money，和摘要樣本保持相同格式。
-  // 目前 num() 的呼叫點全為金額（tbAmount/glAmount/debit/credit）；若日後拿它顯示計數，請改用 Ui.countText。
+  // 目前呼叫 num() 的地方都是金額（tbAmount、glAmount、debit、credit）。之後如果要顯示計數，請改用 Ui.countText。
   function num(v) { return Ui.money(v); }
 
   // 明細查詢規格：id 對應 fetchPage 與 columns，供共用分頁取得每一頁。
-  // fetchPage 只發對應 query.*Page action、回 { rows, nextCursor }；columns 為每欄的 row→cell 取值函式。
-  // 這裡只負責呼叫 action：不算差異、不判斷命中、不組 SQL；金額換算與借貸文字由後端的資料列決定，前端只負責格式化。
+  // fetchPage 只發送對應的 query.*Page action 並回傳 { rows, nextCursor }。columns 是每欄的取值函式，把資料列轉成儲存格內容。
+  // 這裡只負責呼叫 action，差異計算、命中判斷與 SQL 都在後端。金額換算與借貸文字由後端的資料列決定，前端只負責格式化。
   var DETAIL_PAGE_SPECS = {
     completeness: {
       fetchPage: function (cursor, sort, search) {
@@ -361,15 +362,15 @@
   // 「核准日不在期間」的明細多一欄傳票核准日，接在總帳日期後面，使用者才看得出核准日落在哪一天；其他類別不顯示這一欄。
   function showsApprovalDate(category) { return category === 'approvalDateNotInPeriod'; }
 
-  // 讀不成日期的傳票核准日在 GL 也是空的；後端另帶來源那一格的原文，這一格寫「無法辨識：」加原文，和空白分開。
+  // 讀不成日期的傳票核准日在 GL 裡也是空的，所以後端另外帶來源那一格的原文，這一格寫「無法辨識：」加上原文，和真的空白分開。
   // 分頁表格寫入儲存格前會跳脫文字，原文不會被當成標記。
   function approvalDateCell(r) {
     if (r.approvalDate) { return r.approvalDate; }
     return r.approvalDateRawValue ? '無法辨識：' + r.approvalDateRawValue : '';
   }
 
-  // 空值子項對應後端 category 與固定的「異常類別」顯示字；id 形如 null-<category>，動態註冊進 DETAIL_PAGE_SPECS
-  // （columns 與既有空值 table 欄序對齊）。空白摘要只在預篩選訊號那一處呈現，這裡不註冊它的明細頁。
+  // 每個空值子項對應一個後端 category 與固定的「異常類別」顯示文字。id 寫成 null-<category>，動態註冊進 DETAIL_PAGE_SPECS，
+  // columns 的欄序和既有的空值表格一致。空白摘要只在預篩選訊號那一處呈現，這裡不註冊它的明細頁。
   function blankPageSpec(category, categoryLabel) {
     var columns = [
       function (r) { return r.voucherNumber || ''; },
@@ -388,14 +389,14 @@
     };
   }
 
-  // 後端 blankRecordsPage 白名單的 category → 「異常類別」顯示字(對齊 issuesCn map)。
-  // 空白總帳日期由總帳日期空白承載，不屬於資料缺漏輔助檢視。
+  // 後端 blankRecordsPage 白名單的 category 對應到「異常類別」顯示文字（與 issuesCn 對照表一致）。
+  // 空白的總帳日期另外歸在「總帳日期空白」這一項，所以資料缺漏輔助檢視沒有這一類。
   DETAIL_PAGE_SPECS['null-approvalDateNotInPeriod'] = blankPageSpec('approvalDateNotInPeriod', '核准日不在期間');
   DETAIL_PAGE_SPECS['null-blankVoucherNumber'] = blankPageSpec('blankVoucherNumber', '空白傳票號碼');
   DETAIL_PAGE_SPECS['null-blankAccountNumber'] = blankPageSpec('blankAccountNumber', '空白科目編號');
 
-  // 總帳日期空白全量明細（query.sourceQualityPage）：不套查核期間述詞，因此仍看得到
-  // 被期間界定排除的空白總帳日期；欄序與下方 detail 的固定欄一致。
+  // 總帳日期空白的完整明細（query.sourceQualityPage）不套用查核期間條件，所以仍看得到
+  // 被期間界定排除的空白總帳日期。欄序和下方 detail 的固定欄一致。
   DETAIL_PAGE_SPECS.sourceQuality = {
     fetchPage: function (cursor, sort, search) {
       return global.JetApi.querySourceQualityPage({ cursor: cursor, pageSize: 200, sort: sort || null, search: search || null });
@@ -410,12 +411,12 @@
     ]
   };
 
-  // 總帳日期空白 finding 類別 → 顯示字。目前後端只回一種類別，未登錄值原樣顯示。
+  // 把總帳日期空白的 finding 類別轉成顯示文字。目前後端只回傳一種類別，其他沒有登錄的值照原樣顯示。
   function sourceQualityCategoryLabel(category) {
     return category === 'blankGlDate' ? '總帳日期空白' : (category || '');
   }
 
-  // INF 抽樣明細由後端欄位 metadata 驅動（固定欄 + 已提交的攸關資料元素欄位）。
+  // INF 抽樣明細的欄位由後端的欄位中繼資料決定，包含固定欄與已提交的攸關資料元素欄位。
   var DYNAMIC_PAGE_SPECS = {
     inf: {
       label: '抽樣樣本明細',
@@ -425,12 +426,12 @@
     }
   };
 
-  // 動態欄結果表的首頁快取（以 resultId + pageKey 為鍵；新 run 自然不命中）。
+  // 動態欄結果表的第一頁快取，以 resultId + pageKey 為鍵，新的 run 不會用到舊的快取。
   var dynamicPageCache = {};
 
-  // issues 陣列（英文鍵）→ 中文顯示，以「、」接合。
+  // 將 issues 陣列的英文鍵轉成中文顯示，並以「、」連接。
   function issuesCn(issues) {
-    // 空白總帳日期不屬於資料缺漏輔助檢視（由總帳日期空白承載），故不在這份封閉類別內。
+    // 空白的總帳日期歸在「總帳日期空白」這一項，不屬於資料缺漏輔助檢視，所以不在這份固定的類別清單裡。
     var map = {
       accountNumber: '空白科目編號', voucherNumber: '空白傳票號碼', description: '空白摘要',
       approvalDate: '核准日不在期間'
@@ -438,11 +439,12 @@
     return (issues || []).map(function (k) { return map[k] || k; }).join('、');
   }
 
-  // 資料缺漏輔助檢視在後端是單一規則（blank_records_test）；UI 依異常類別拆成四個子項呈現。
-  // 每個子項讀對應子計數作徽章，詳情用 blankRows 的 issues 標籤過濾出該類列
-  // 摘要樣本只供尚未展開的初始結構；展開後直接讀取該類別第一頁，不以樣本判斷是否有明細。
-  // categories 只放一個 blankRecordsPage 的 category 白名單值，對應 DETAIL_PAGE_SPECS 的 null-<category>。
-  // naReasonOf：後端判定這一類無法檢查時回傳它寫的原因（例如傳票核准日不可用），畫面只顯示這一句，不寫「通過」。
+  // 資料缺漏輔助檢視在後端是單一規則（blank_records_test），依異常類別分成四個子計數。
+  // 這裡用 blankSubItem 把其中三類畫成子項，空白摘要只在預篩選訊號呈現。
+  // 每個子項讀取對應的子計數作為徽章，明細則用 blankRows 的 issues 標籤過濾出該類的列。
+  // 摘要樣本只用在尚未展開時的初始結構。展開後直接讀取該類別的第一頁，不用樣本判斷有沒有明細。
+  // categories 只放一個 blankRecordsPage 白名單裡的 category 值，對應 DETAIL_PAGE_SPECS 的 null-<category>。
+  // naReasonOf：後端判定這一類無法檢查時，回傳後端寫的原因（例如傳票核准日不可用），畫面只顯示這一句，不顯示「通過」。
   function blankSubItem(title, desc, issueKeys, countOf, categories, naReasonOf) {
     function naReason(v) { return naReasonOf ? naReasonOf(v.blankRecordsTest) : null; }
     return {
@@ -485,7 +487,7 @@
   var VALIDATION_ITEMS = [
     {
       title: '完整性測試',
-      // 說明寫使用者看得到的逐科目比對；JET 自己的寫入核對在背後做，不寫在說明裡。最後一句寫要確認什麼，不寫「可能」。
+      // 說明只寫使用者看得到的逐科目比對，JET 在背後做的寫入核對不寫進說明。最後一句寫出要確認什麼，避免用「可能」這種說法。
       desc: '比對各科目的 GL 本期借貸淨額與 TB 年度變動金額。金額不符時，要確認 GL 分錄是否完整。',
       status: function (v) {
         if (!v) { return null; }
@@ -535,7 +537,7 @@
     },
     {
       title: '借貸不平測試',
-      // 判讀句寫要確認什麼，不寫「可能」。
+      // 判讀句寫出要確認什麼，避免用「可能」這種說法。
       desc: '依傳票號碼彙總借方與貸方金額，列出不相等的傳票。借貸不平時，要確認傳票號碼與金額欄位是否正確。',
       status: function (v) {
         if (!v) { return null; }
@@ -578,7 +580,7 @@
         return { tone: 'info', text: '已抽出 ' + Ui.countText(v.infSamplingTest.sampleSize) + ' 筆' };
       },
       detail: function (v) {
-        // INF 抽樣明細的欄位由系統端決定（固定欄 + 已提交的攸關資料元素欄位），
+        // INF 抽樣明細的欄位由系統端決定（包含固定欄與已提交的攸關資料元素欄位），
         // 因此展開時才連同欄位定義一起取回，畫面不預先假設欄序或欄名。
         if (!v || v.infSamplingTest.naReason) { return null; }
         if (Number(v.infSamplingTest.sampleSize) <= 0) { return null; }
@@ -586,13 +588,13 @@
       }
     },
     // 傳票核准日不可用時後端不檢查，筆數是 null 並寫原因。
-    // 核准日空白的分錄照舊版也算不在期間。
+    // 核准日空白的分錄照舊版的做法，也算不在期間。
     blankSubItem('核准日不在期間', '傳票核准日落在查核期間之外或空白的分錄。', ['approvalDate'],
       function (brt) { return Number(brt.approvalDateNotInPeriodCount); }, ['approvalDateNotInPeriod'],
       function (brt) { return brt.approvalDateNotInPeriodNaReason || null; }),
     {
-      // 總帳日期空白是 validate.run 的獨立區塊，不是第五條資料驗證規則：它看的是 PBC-GL，
-      // 不套查核期間，因此筆數不與資料缺漏輔助檢視的四類相加。
+      // 總帳日期空白是 validate.run 裡獨立的一個區塊，並不算第五條資料驗證規則。它看的是 PBC-GL，
+      // 不套用查核期間，所以筆數不和資料缺漏輔助檢視的四類相加。
       title: '總帳日期空白',
       desc: '總帳日期空白的分錄，無法判斷是否在查核期間內，因此未納入本次測試。',
       status: function (v) {
@@ -627,9 +629,9 @@
     }
   ];
 
-  // 「空白傳票號碼」「空白科目編號」兩個子項畫在「預篩選」卡的資料缺漏輔助檢視。兩者是後端 blank_records_test 規則的子計數，
-  // 由 validate.run 產生，因此它們的 runData 一律讀 state.results.validate，不讀 prescreen。
-  // 空白摘要只在預篩選訊號呈現，驗證報告由後端寫出；
+  // 「空白傳票號碼」與「空白科目編號」兩個子項畫在「預篩選」卡的資料缺漏輔助檢視。兩者是後端 blank_records_test 規則的子計數，
+  // 由 validate.run 產生，所以它們的 runData 一律讀 state.results.validate，不讀 prescreen。
+  // 空白摘要只在預篩選訊號呈現，驗證報告則由後端寫出。
   // 「核准日不在期間」放在資料驗證卡，因為它屬於期間界定的資料品質檢查，不算預篩選的命中。
   var BLANK_PRESCREEN_ITEMS = [
     blankSubItem('空白傳票號碼', '傳票號碼空白的分錄。與空白科目編號分開列示；傳票號碼與科目編號都空白的分錄，兩份明細都會列出。', ['voucherNumber'],
@@ -728,7 +730,7 @@
     {
       title: '較少使用之科目',
       desc: '按科目編號統計分錄筆數並由低到高排列，作為了解查核期間分錄分布與少用科目的彙總參考。',
-      // 照舊版只列依筆數排序的彙總，不另外數 11 筆以下的科目；狀態寫查核期間的科目數，和「依分錄編製者彙總」寫人數一致。
+      // 照舊版的做法，只列出依筆數排序的彙總，不另外計算 11 筆以下的科目。狀態寫查核期間的科目數，和「依分錄編製者彙總」寫人數的方式一致。
       status: function (p) {
         if (!p) { return null; }
         return { tone: 'info', text: Ui.countText(p.rareAccounts.distinctAccountCount) + ' 個科目' };
@@ -789,8 +791,8 @@
     }
   ];
 
-  // RuleCatalog 的兩條 Aggregate 規則是步驟四的主要呈現；其餘 RowTag 規則畫成可展開的
-  // 逐筆輔助訊號。這裡只決定呈現順序，不另外計算，也不改變命中集合。
+  // RuleCatalog 的兩條 Aggregate 規則是第四步主要呈現的內容，其餘 RowTag 規則畫成可展開的逐筆輔助訊號。
+  // 這裡只決定呈現順序，不另外計算，也不改變命中集合。
   var PRESCREEN_AGGREGATE_ITEMS = PRESCREEN_ITEMS.slice(4, 6);
   var PRESCREEN_SIGNAL_ITEMS = PRESCREEN_ITEMS.slice(0, 4).concat(PRESCREEN_ITEMS.slice(6));
 
@@ -818,7 +820,7 @@
           '<div class="rule-card__head"><h3 class="rule-card__title" id="account-preparation-title">科目配對</h3>' +
             '<button type="button" class="btn btn--ghost" data-action="toggle-category" data-focus-key="account-settings" aria-expanded="' + categoryOpen + '">' +
               (categoryOpen ? '返回科目配對' : '分類設定') + '</button></div>' +
-          // 配對方式的頁籤與內容包成一塊：和分類設定互換時整塊原地交叉淡化；換頁籤時只有內容交叉淡化，
+          // 配對方式的頁籤與內容包成一塊：和分類設定互換時整塊原地交叉淡化。換頁籤時只有內容交叉淡化，
           // 高度平順改變，下面的預篩選跟著移動，切換時不閃（app.js 的 JetMotion）。
           (categoryOpen ? categoryCardHtml(state) :
             '<div class="account-methods-block" data-motion-key="account-methods">' +
@@ -859,8 +861,8 @@
     );
   }
 
-  // 規則狀態徽章：未執行 → 灰；通過或未發現 → 綠；有命中 → 黃；
-  // 需要處理 → 紅；彙總參考 → 藍；無法執行 → 虛線（tooltip 給原因）。
+  // 規則狀態徽章對應：未執行為灰、通過或未發現為綠、有命中為黃、
+  // 需要處理為紅、彙總參考為藍、無法執行為虛線（原因顯示在滑鼠提示）。
   function ruleBadge(status) {
     if (!status) {
       return '<span class="rule-status rule-status--idle">未執行</span>';
@@ -871,14 +873,14 @@
 
   // 每條規則一列：標題與狀態，有明細時整列可點開。規則在做什麼不常駐在標題下方：滑鼠停在標題上時出現，
   // 點開後寫在明細最上方一次。
-  // detailsBelow：並排的兩項彙總把明細接在整張清單下方、佔滿整寬，展開一邊時另一邊不會被撐高。
+  // detailsBelow：並排的兩項彙總把明細接在整張清單下方、占滿整寬，展開一邊時另一邊不會被撐高。
   function ruleListHtml(items, runData, scope, options) {
     var view = detailView(detailRunKind(scope));
     var detailsBelow = !!(options && options.detailsBelow);
     var detailsAfterList = [];
     var rows = items.map(function (item, idx) {
-      // status 為 null 表示這一列還沒有結果可顯示（尚未執行，或規則沒有回傳件數），這時不算 detail，
-      // 避免 detail 去取缺漏的子物件而丟例外拖垮整步；詳情只在規則確有結果時才存在。
+      // status 為 null 代表這一列還沒有結果可顯示（尚未執行，或規則沒有回傳件數），這時不呼叫 detail，
+      // 免得 detail 去讀缺少的子物件而丟出例外，讓整步畫不出來。只有規則確實有結果時才有明細。
       var status = item.status(runData);
       var detail = (status && item.detail) ? item.detail(runData) : null;
       var expanded = !!view.expanded[scope + '-' + idx];
@@ -887,8 +889,8 @@
           '<span class="rule-item__title"' + (item.desc ? ' title="' + Ui.esc(item.desc) + '"' : '') + '>' + Ui.esc(item.title) + '</span>' +
         '</span>' +
         '<span class="rule-item__aside">' + ruleBadge(status) + '</span>';
-      // 有明細的項目整列都能點開，箭頭在字前面，不另外放「檢視」（就地展開的檢視和打開資料預覽的要分得出來）；
-      // 沒有明細的項目在箭頭的位置留同樣寬的空位，標題上下對齊。
+      // 有明細的項目整列都能點開，箭頭放在字前面，不另外放「檢視」，讓就地展開和打開資料預覽兩種操作分得出來。
+      // 沒有明細的項目在箭頭的位置留同樣寬的空位，標題才會上下對齊。
       var headHtml = detail
         ? '<button type="button" class="rule-item__head row-toggle" data-action="toggle-detail" data-scope="' + Ui.esc(scope) +
             '" data-idx="' + idx + '"' + Ui.disclosureAttributes(expanded, 'rule-detail-' + scope + '-' + idx) + '>' + head + '</button>'
@@ -949,8 +951,8 @@
       Ui.esc(output.message) + '</p>';
   }
 
-  // 「在 JET 配對」分頁只在科目配對範本正在建立或建立失敗時顯示一行狀態；已建立或已保留時不顯示，
-  // 不打擾直接在 JET 配對的使用者。完整狀態與「建立科目配對範本」仍只在「用 Excel 配對」分頁。
+  // 「在 JET 配對」分頁只在科目配對範本正在建立或建立失敗時顯示一行狀態。已建立或已保留時不顯示，
+  // 以免打擾直接在 JET 配對的使用者。完整狀態與「建立科目配對範本」仍只在「用 Excel 配對」分頁。
   // data-validation-output="template" 保留給 Excel 分頁，這裡另用 data-account-template-status。
   function accountTemplateJetStatusHtml() {
     var output = Store.getState().validationOutput.template;
@@ -960,14 +962,14 @@
         Ui.esc(output.message) + '</p>';
     }
     if (output.status !== 'failed') { return ''; }
-    // 沒有原因時請使用者再試一次，不說明後端沒有給原因。
+    // 後端沒有給原因時，只請使用者再試一次，不特別說明缺少原因。
     return '<p class="form-notice" data-account-template-status="failed" role="status">科目配對範本尚未準備好' +
       (output.reason ? '：' + Ui.esc(output.reason) : '，請再試一次。') + ' ' +
       '<button type="button" class="btn btn--ghost btn--tiny" data-action="retry-account-template-in-excel">' +
         '到「用 Excel 配對」重試</button></p>';
   }
 
-  // 抽樣筆數的預設值與上限照開案時後端送來的 infSampling；還沒收到時輸入框與「執行驗證」都不能按。
+  // 抽樣筆數的預設值與上限照開案時後端送來的 infSampling。還沒收到時，輸入框與「執行驗證」都不能按。
   var sampleDraftProject = null, sampleDraftResult = null, sampleDraftSampling = null, sampleDraftValue = '';
   function validationCardHtml(v, ready, state) {
     var resultId = v && v.resultRef && v.resultRef.resultId;
@@ -1005,14 +1007,14 @@
   // 科目配對匯入區塊：排在「資料驗證」（含完整性測試）之後、「預篩選」之前。
   // 預篩選的「未預期出現之特定借貸組合」依賴科目配對，因此先提供匯入入口。
   //
-  // 匯入和重新匯入鈕只看 GL 欄位配對是否已確認(mappingReady)，不需要先執行資料驗證。
-  // 完整性有差異仍可篩選；只有缺少、過期或損壞的驗證結果才要求重新驗證，不要求差異歸零。
+  // 匯入和重新匯入鈕只看 GL 欄位配對是否已確認（mappingReady），不必先執行資料驗證。
+  // 完整性測試有差異時仍然可以篩選。只有驗證結果缺少、過期或損壞時才要求重新驗證，差異不必先歸零。
   // 只要已匯入（含重開案件），就一律顯示已儲存的科目數與「資料預覽」。
   // 前端只做操作引導，未預期借貸組合是否能執行仍由後端預篩選判定。
-  // 分類留白的科目在投影時已視為 Others（照舊版），篩選不受影響；這裡只讓使用者看到哪些科目沒填，
-  // 想改分類就到範本 C 欄填好再重新匯入。清單走 query.accountMappingBlankPage 的有界分頁。
+  // 分類留白的科目在投影時已照舊版的做法視為 Others，所以篩選不受影響。這裡只讓使用者看到哪些科目沒填，
+  // 想改分類時到範本 C 欄填好再重新匯入。清單用 query.accountMappingBlankPage 分頁讀取，每頁筆數有上限。
   // 整列點開的清單和下面兩份差異清單一樣記在 mappingDifferenceView：整段重繪後照原樣打開，
-  // 已讀的列從同一份分頁狀態接回，不會一重繪就收起來。
+  // 已讀的列也從同一份分頁狀態接回。
   // 單位和下面兩份清單一樣寫「個科目」：分類留白數的是配對檔裡沒填分類的科目。
   function blankCategoryRowHtml(info) {
     if (!info || !(info.blankCategoryCount > 0)) { return ''; }
@@ -1030,8 +1032,8 @@
       '</li>';
   }
 
-  // 清單晚到的第一頁走 JetMotion：清單從「正在讀取資料…」的高度沿彈簧長到列出來的高度，不在展開後才一下跳開。
-  //清單本身有 data-motion-key。整段重繪時接回已讀的列不走這裡，
+  // 清單晚到的第一頁走 JetMotion，讓清單從「正在讀取資料…」的高度沿彈簧平順長到列出來的高度。
+  // 清單本身有 data-motion-key。整段重繪時接回已讀的列不走這裡，
   // 那時重繪本身就在比對（容器帶 data-motion-rendering）。
   // 清單還在展開的高度轉場中（剛點開清單，本機第一頁常在轉場結束前就回來，或重新打開時同步接回已讀的列）
   // 直接放進去：[data-collapsible] 的轉場會自己長到新的高度。這時再走 JetMotion，量到的是轉場到一半的高度，
@@ -1063,7 +1065,7 @@
     return accountDifferenceView;
   }
 
-  // 重開案件時兩份清單先寫「尚未核對」，不自動重掃 GL；點開清單才取得本次的科目數。
+  // 重開案件時兩份清單先寫「尚未核對」，不會自動重新掃描 GL，點開清單時才取得這次的科目數。
   function mappingDifferenceCountText(count) {
     return count == null ? '尚未核對' : Ui.countText(count) + ' 個科目';
   }
@@ -1076,7 +1078,7 @@
   function mappingDifferenceRowsHtml(info) {
     if (!info) { return ''; }
     var view = mappingDifferenceView(info);
-    // 避免說明過多，兩份清單只留名稱與筆數，不附說明句。
+    // 兩份清單只留名稱與筆數，免得說明太多。
     return ['mappingOnly', 'unmapped'].map(function (kind) {
       var count = view.counts[kind];
       return '<li>' +
@@ -1120,7 +1122,7 @@
                 return '<li>' + Ui.esc(row.accountNumber || '（空白科目編號）') + (row.accountName ? '　' + Ui.esc(row.accountName) : '') + '</li>';
               }).join(''));
             }
-            // 第一次放入列時走 JetMotion；後續換頁直接替換資料。
+            // 第一次放入列時走 JetMotion，之後讀到的頁直接接在後面。
             if (listed === 0) { morphCheckList(list, fill); } else { fill(); }
             listed += items.length;
           },
@@ -1138,7 +1140,7 @@
 
   // 「用 Excel 配對」是一個托盤：上面一排操作照做事的順序排，下面一張白紙列出匯入的結果。
   // 主要的藍色按鈕只在還沒匯入時給「匯入科目配對範本」；會清空分類的「重建科目配對範本」收進「更多」。
-  // 科目配對需要已整理的科目，不依賴驗證結果；GL 還沒確認配對時沒有科目可列，托盤只寫要先做的事。
+  // 科目配對需要已整理好的科目，但不依賴驗證結果。GL 還沒確認配對時沒有科目可列，所以托盤只寫要先做的事。
   function accountMappingCardHtml(info, mappingReady, projectId) {
     if (!mappingReady) {
       return '<section class="excel-mapping" data-bind="account-mapping-card" tabindex="-1">' +
@@ -1148,7 +1150,7 @@
     if (accountSheetPick && accountSheetPick.projectId !== projectId) { accountSheetPick = null; }
     if (accountMappingOpenElsewhere && accountMappingOpenElsewhere.projectId !== projectId) { accountMappingOpenElsewhere = null; }
     var pick = accountSheetPick;
-    // 開著的檔案的提醒，一個檔案一則；只在目前的匯入結果還是那一批時才畫。動態識別用提醒文字本身，
+    // 檔案還開著的提醒一個檔案一則，只在目前的匯入結果還是那一批時才畫。動態識別用提醒文字本身，
     // 換成別的檔案時舊的收起、新的長出。
     var openElsewhereCurrent = accountMappingOpenElsewhere && info && info.batchId === accountMappingOpenElsewhere.batchId;
     var openElsewhereNotices = (openElsewhereCurrent ? accountMappingOpenElsewhere.warnings : []).map(function (text) {
@@ -1211,7 +1213,7 @@
 
   /* ---- 科目分類編輯器 --------------------------------------------- */
 
-  // 目前顯示用的分類清單：優先使用本地草稿，否則鏡射後端 snapshot。
+  // 目前顯示用的分類清單：有本地草稿時用草稿，沒有時照後端 snapshot 列出。
   // 後端 revision 換版時丟棄草稿，避免把舊版覆寫回較新的分類設定。
   function categoryRows(state) {
     var snapshot = state.accountCategory;
@@ -1300,8 +1302,8 @@
     releaseCategoryDraftIfSameAs(Ui.accountCategories(state));
   }
 
-  // 科目配對匯入的回應帶著匯入後案件的分類清單。檔案裡有案件還沒有的分類名稱時，後端已在同一次匯入新增成自訂分類；
-  // 這裡換上新的清單，回傳這次新增的分類名稱。分類設定裡還沒儲存的草稿接上新分類、換到新版本，不整份丟掉。
+  // 科目配對匯入的回應帶著匯入後案件的分類清單。檔案裡有案件還沒有的分類名稱時，後端已在同一次匯入新增成自訂分類。
+  // 這裡換上新的清單，回傳這次新增的分類名稱。分類設定裡還沒儲存的草稿會接上新分類並換到新版本，草稿本身照樣保留。
   function adoptImportedCategories(snapshot) {
     var state = Store.getState();
     var revision = state.accountCategory ? state.accountCategory.revision : null;
@@ -1314,7 +1316,7 @@
         var row = { rowId: category.categoryId, categoryId: category.categoryId, label: category.label,
           semanticRole: category.semanticRole, parentCategoryId: category.parentCategoryId || null, isBuiltIn: category.isBuiltIn };
         // 草稿裡還沒儲存的新列和匯入新增的分類同名（比法和名稱不可重複的檢查相同）時，兩者是同一個分類：
-        // 那一列換成已經存好的分類，不另外多一列同名的；指向那一列的上層分類一起換。
+        // 那一列換成已經存好的分類，不另外多出一列同名的分類。以那一列為上層的分類，上層也一起換成存好的分類。
         var key = category.label.trim().toUpperCase();
         var index = categoryDraft.findIndex(function (draft) {
           return !!draft.isNew && String(draft.label || '').trim().toUpperCase() === key;
@@ -1333,7 +1335,7 @@
     return added.map(function (category) { return category.label; });
   }
 
-  // 前端引導檢查：分類名稱必填且不重複（不分大小寫）。長度與身分規則仍由系統端判定。
+  // 前端先做的檢查：分類名稱必填、不可重複（不分大小寫），也不能超過長度上限。最後的長度與身分規則仍由系統端判定。
   function categoryProblems(rows) {
     var problems = [];
     if (rows.some(function (row) { return !row.label || !row.label.trim(); })) {
@@ -1362,8 +1364,8 @@
     var dirty = !!categoryDraft;
 
     var tree = Ui.categoryTree({ accountCategory: { categories: rows } });
-    // 上下層的連接線：每一層一格。上層後面還有同一層的分類時畫直線；自己這一層畫 ├，是最後一個時畫 └。
-    // 只算畫面要畫的線，不改分類資料。
+    // 上下層的連接線：每一層一格。上層後面還有同一層的分類時畫直線，自己這一層畫 ├，是最後一個時畫 └。
+    // 這裡只計算畫面要畫的線，分類資料不會被修改。
     function treeGuidesHtml(index) {
       var depth = tree[index].depth;
       if (!depth) { return ''; }
@@ -1379,7 +1381,7 @@
         '<i class="' + (continues(depth) ? 'is-branch' : 'is-last') + '"></i></span>';
     }
     // 科目分類的上下層級與分類用途由 Ui.FEATURES.categoryHierarchy 控制：關著時不畫「進階設定」、分類用途與上層分類，
-    // 分類設定只填名稱，和舊版 JET 的科目配對一樣；新增的分類沒有上層，用途是 others。開關是 true 時畫出這些欄位。
+    // 分類設定只填名稱，和舊版 JET 的科目配對一樣。新增的分類沒有上層，用途是 others。開關是 true 時畫出這些欄位。
     // 開關關著時，已有上下層的分類也畫出縮排與連接線，移除有下層的分類也先確認。
     var advancedAvailable = !!Ui.FEATURES.categoryHierarchy;
     var advanced = advancedAvailable && categoryAdvanced;
@@ -1412,7 +1414,7 @@
         (row.isBuiltIn ? '<span class="category-row__badge" title="JET 內建的分類，可以改名，不能移除">內建</span>' : '') +
         '<div class="category-row__actions">' +
         (row.isBuiltIn ? '' : '<button type="button" class="btn btn--ghost btn--tiny" data-category-remove="' + Ui.esc(row.rowId) + '"' +
-          // 報讀時念出是哪一個分類；還沒命名的新列只念「移除分類」。
+          // 螢幕報讀軟體會唸出是哪一個分類，還沒命名的新列只唸「移除分類」。
           (String(row.label || '').trim() ? ' aria-label="' + Ui.esc('移除分類 ' + String(row.label).trim()) + '"' : '') + '>移除分類</button>') + '</div>' +
         '</li>';
     }).join('');
@@ -1422,7 +1424,7 @@
         '<div class="rule-card__head"><h4 class="rule-card__title">分類設定</h4>' +
         (advancedAvailable ? '<button type="button" class="btn btn--ghost btn--tiny jet-disclosure" data-action="toggle-category-advanced" data-focus-key="category-advanced"' +
           Ui.disclosureAttributes(categoryAdvanced, 'category-guide') + '>進階設定</button>' : '') + '</div>' +
-        // 開關關著時說明只留分類名稱這一句，給名稱欄的讀屏說明用，畫面上不打開。
+        // 開關關著時，說明只留分類名稱這一句。它在畫面上不展開，只供螢幕報讀軟體當作名稱欄的說明。
         '<dl class="category-guide" id="category-guide" data-motion-key="category-guide"' + (advanced ? '' : ' hidden') + '>' +
           '<div><dt>分類名稱</dt><dd id="category-name-help">用於配對檔與篩選條件，可依案件命名。</dd></div>' +
           (advancedAvailable ?
@@ -1451,7 +1453,7 @@
     if (!removed) { return ''; }
     var children = rows.filter(function (row) { return row.parentCategoryId === removed.categoryId; });
     var parent = rows.find(function (row) { return row.categoryId === removed.parentCategoryId; });
-    // 確認後果而不是錯誤，用「需要注意」的琥珀色。
+    // 這段是請使用者確認移除後果的提示，並非錯誤，所以用代表「需要注意」的琥珀色。
     return '<div class="form-notice form-notice--warning" data-motion-key="category-removal" role="alert">移除「' + Ui.esc(removed.label) + '」後，它下面的「' +
       children.map(function (row) { return Ui.esc(row.label || '尚未命名的分類'); }).join('、') + '」會改放到' +
       (parent ? '「' + Ui.esc(parent.label) + '」底下' : '最上層') + '。' +
@@ -1481,10 +1483,10 @@
         rows.forEach(function (row) {
           if (row.rowId === rowId) { row.label = input.value; }
         });
-        // 草稿只存在此編輯器；就地更新衍生提示，不換掉正在組字或移動游標的 input。
-        // 保存、取消、新增與移除仍走完整重繪，保存前也會重新檢查同一份草稿。
-        // 提示與「取消變更」原地收放（data-collapsible、data-collapsible-inline）；收起時保留原來的字，
-        // 才看得到它收回去，不會先變成空白再消失。
+        // 草稿只存在這個編輯器裡。打字時就地更新衍生的提示，正在組字或移動游標的 input 不會被換掉。
+        // 儲存、取消、新增與移除仍走完整重繪，儲存前也會重新檢查同一份草稿。
+        // 提示與「取消變更」原地收放（data-collapsible、data-collapsible-inline）。收起時保留原來的字，
+        // 使用者才看得到它收回去，而不是先變成空白再消失。
         var problems = categoryProblems(rows);
         var notice = card.querySelector('[data-bind="category-problems"]');
         if (problems.length) { notice.textContent = '尚需補齊：' + problems.join('、'); }
@@ -1533,7 +1535,7 @@
     if (confirmRemove) {
       confirmRemove.addEventListener('click', function () {
         // 確認移除後，那一列先輕微快速地晃一下再收起來，讓使用者知道哪一個分類被拿掉。
-        // 確認提示本身只收起來、不晃；直接按「移除分類」（沒有下層）的路徑由 app.js 統一處理。
+        // 確認提示本身只收起來，晃動只用在被移除的那一列。直接按「移除分類」（沒有下層）的情況由 app.js 統一處理。
         if (categoryRemoval && global.JetMotion && typeof global.JetMotion.removing === 'function') {
           global.JetMotion.removing({ keys: ['category-' + categoryRemoval] });
         }
@@ -1564,7 +1566,7 @@
         var rows = categoryRows(state);
         if (categoryProblems(rows).length) { return; }
         Ui.run('儲存分類設定', function () {
-          // 新分類以 draft-N 互相參照；後端同一次保存時配置正式 ID，不把暫時 ID 留在資料庫。
+          // 新分類之間以 draft-N 互相參照，後端在同一次儲存時配置正式 ID，暫時 ID 不會留在資料庫。
           var categories = rows.map(function (row, index) {
             var item = {
               label: String(row.label || '').trim(),
@@ -1582,7 +1584,7 @@
             categoryDraft = null;
             categoryRemoval = null;
             categoryDraftRevision = data.revision;
-            // 從「在 JET 配對」的「新增分類」按鈕進來的：存好就回到科目配對；這次剛好新增一個分類時，直接選進「套用分類」。
+            // 從「在 JET 配對」的「新增分類」按鈕進來時，存好就回到科目配對。這次剛好新增一個分類時，直接選進「套用分類」。
             var returning = categoryReturnToMapping;
             if (returning) {
               var known = Object.create(null);
@@ -1592,10 +1594,10 @@
               categoryOpen = false;
               if (created.length === 1) { Ui.accountMappingEditor.selectCategory(created[0].categoryId); }
             }
-            // 儲存後新分類換成正式 ID，畫面上還是同一列；直接換，不當成移除再加入。
+            // 儲存後新分類換成正式 ID，但畫面上還是同一列，所以直接替換，不做成移除再加入的動態。
             var apply = function () { Store.setCategoryAfterSave(data); Store.applyMutationEffects(data); };
             if (global.JetMotion && !returning) { global.JetMotion.still(apply); } else { apply(); }
-            // 回到科目配對後，「儲存分類設定」已經不在畫面上；焦點交給接下來要按的地方：
+            // 回到科目配對後，「儲存分類設定」已經不在畫面上，所以焦點交給接下來要按的地方：
             // 有勾選科目時是「套用至已選科目」，不能按時是「套用分類」選單。
             if (returning && global.JetFocus && global.JetFocus.deferFirst) {
               global.JetFocus.deferFirst(['[data-account-apply]', '[data-account-bulk-category]']);
@@ -1603,7 +1605,7 @@
             return data;
           });
         }, { completionMessage: function (data) {
-          // 完成句由 Ui.run 接上耗時後記一則；成功時只留一則。
+          // Ui.run 會在完成句後面接上耗時再記成一則訊息，成功時只留這一則。
           return data ? '科目分類已更新，共 ' + Ui.countText(data.categories.length) + ' 類；預篩選要重新執行。' : '';
         } });
       });
@@ -1621,7 +1623,7 @@
     });
   }
 
-  // 單獨產生驗證報告時，這句是整個操作的完成句；和執行驗證一起產生時，是驗證完成前的一則紀錄。
+  // 單獨產生驗證報告時，這句是整個操作的完成句。和執行驗證一起產生時，它是驗證完成前的一則紀錄。
   function validationReportsMessage(data) {
     return data ? '已在案件資料夾產生驗證階段的 ' + (data.publishedReports || []).length + ' 份報告。' : '';
   }
@@ -1651,14 +1653,14 @@
         (kind === 'template' || run && run.resultRef && run.resultRef.resultId === resultId);
     }
     return action().then(function (data) {
-      // 已完成的 action 結果照實顯示；取消只影響下一個尚未開始的 action。
+      // 已經完成的 action 照實顯示結果，取消只會影響下一個還沒開始的 action。
       if (!active()) { return null; }
       Store.setValidationOutput(kind, { resultId: resultId, status: 'ready', message: onSuccess(data) });
       return data;
     }).catch(function (error) {
       if (!active()) { return null; }
       if (Ui.isCancelledOrInProgress(error)) {
-        // 取消與另一項作業還在進行不是產生失敗：這一區的狀態回到開始前的樣子，不寫「尚未產生」。
+        // 使用者取消或另一項作業還在進行，都不算產生失敗，所以這一區的狀態回到開始前的樣子，不顯示「尚未產生」。
         Store.setValidationOutput(kind, earlier);
       } else {
         Store.setValidationOutput(kind, { resultId: resultId, status: 'failed',
@@ -1695,8 +1697,8 @@
       return current.project === project && current.dataGeneration === generation && current.results.validate === runData;
     }
     function preserveFailure(error) {
-      // 走到這裡時資料驗證已完成並保存；產生報告時被取消，訊息也要說已完成的部分仍保留。
-      // 遇到另一項作業還在進行時同樣原樣交出去，不算成有檔案尚未產生，也不接著送下一個檔案。
+      // 走到這裡時資料驗證已經完成並儲存，所以如果產生報告時被取消，訊息也要說明已完成的部分仍然保留。
+      // 遇到另一項作業還在進行時，同樣把錯誤原樣交出去，不算成有檔案尚未產生，也不接著送出下一個檔案。
       if (Ui.isCancelledOrInProgress(error)) {
         error.completedResultsPreserved = true;
         throw error;
@@ -1737,8 +1739,8 @@
   }
 
   // 科目配對區塊的綁定使用共用的 action、store 與資料預覽契約。
-  // 已匯入即可預覽；匯入鈕只在 GL 欄位配對已確認時才會渲染出來，
-  // 此處用存在性檢查綁定，所以 bind 不必重複判斷條件。
+  // 已匯入就可以預覽。匯入鈕只在 GL 欄位配對已確認時才會畫出來，
+  // 這裡先檢查按鈕是否存在再綁定，所以 bind 不必重複判斷條件。
   function bindAccountMappingCard(container) {
     bindMappingDifferenceLists(container);
     // 「更多」是共用選單，開關與鍵盤由 Ui.bindMenus 處理，這裡只處理按下「重建科目配對範本」。
@@ -1756,7 +1758,7 @@
     var blankList = container.querySelector('[data-bind="blank-category-list"]');
     if (blankBtn && blankList) {
       var blankView = mappingDifferenceView(Store.getState().importState.accountMapping);
-      // 第一次打開才讀第一頁；之後收起再打開或整段重繪，都從 blankView.pages.blank 接回已讀的列，不重讀。
+      // 第一次打開時才讀第一頁。之後收起再打開，或整段重繪時，都從 blankView.pages.blank 接回已讀的列，不再重新讀取。
       var mountBlank = function () {
         blankList.dataset.loaded = '1';
         // 說明句留在清單上方，列與分頁放進下面的容器。
@@ -1807,11 +1809,11 @@
       });
     }
 
-    // 後端以目前科目產生工作檔；不以驗證結果限制使用者建立或重建科目配對範本。
+    // 後端依目前的科目產生工作檔，使用者建立或重建科目配對範本時，不受驗證結果限制。
     var templateBtn = container.querySelector('[data-action="download-account-mapping-template"]');
     if (templateBtn) {
       templateBtn.addEventListener('click', function () {
-        // 操作名稱照按鈕；失敗原因寫在區塊內的狀態，不另外在步驟上方顯示。
+        // 操作名稱和按鈕一樣。失敗原因寫在區塊內的狀態，步驟上方不另外顯示。
         Ui.run('重建科目配對範本', function () {
           return exportAccountMappingTemplate(Store.getState().results.validate, false);
         }, { logCompletion: true, inlineError: templateFailureShown });
@@ -1831,7 +1833,7 @@
     if (!btn) { return; }
 
     btn.addEventListener('click', function () {
-      // 匯入科目配對檔會取代第四步的科目分類；還有沒儲存的分類時，選檔前先問，沒有時照舊直接選檔。
+      // 匯入科目配對檔會取代第四步的科目分類。還有沒儲存的分類時，選檔前先詢問使用者，沒有時照舊直接選檔。
       if (!Ui.pendingAccountCategoryCount()) { importAccountMappingFile(); return; }
       Ui.confirmPendingAccountCategories('匯入科目配對範本後，檔案內容會取代第四步的科目分類，這些改動不會保留。', '繼續匯入', { saveable: false })
         .then(function (proceed) { if (proceed) { importAccountMappingFile(); } });
@@ -1868,9 +1870,9 @@
 
     // 這次匯入新增的分類名稱，寫進完成句。
     var importedNewCategories = [];
-    // 完成句由 Ui.run 接上耗時後記一則，成功時只留一則；沒有選檔或改成先選工作表時不記。
+    // Ui.run 會在完成句後面接上耗時再記成一則訊息，成功時只留這一則。沒有選檔，或改成先選工作表時不記。
     function accountMappingCompletion(data) {
-      // 沿用前一個案件的說明寫在托盤的提示句。
+      // 「也可匯入前一個案件的配對檔」這句說明寫在托盤的提示句，完成句不重複。
       if (!data) { return ''; }
       var added = importedNewCategories;
       return '科目配對匯入完成，共 ' + Ui.countText(data.rowCount) + ' 個科目' +
@@ -1878,11 +1880,11 @@
           (added.length > 5 ? '等' : '') + '）' : '') + '。';
     }
 
-    // 選了 Excel 檔時先看有幾個有欄名的工作表：只有一個就直接匯入它；有多個時在托盤列出來請使用者選，
+    // 選了 Excel 檔時先看有幾個有欄名的工作表：只有一個就直接匯入它，有多個時在托盤列出來請使用者選，
     // 有工作底稿的「自動化工具-科目配對資訊」時預先選它。
-    // JET 匯出的報告都有一張隱藏的中繼資料工作表，使用者在 Excel 看不到，不列進選單。
-    // JET 自己的科目配對範本另有一張分類清單，直接匯入範本那一張，不多問一次；
-    // 按「建立科目配對範本」再匯入回來這條主要路徑才不會多一步。
+    // JET 匯出的報告都有一張隱藏的中繼資料工作表，使用者在 Excel 看不到，所以不列進選單。
+    // JET 自己的科目配對範本另有一張分類清單，這時直接匯入範本那一張，不再多問一次，
+    // 按「建立科目配對範本」再匯入回來的主要路徑才不會多一步。
     function importAccountMappingFile() {
       var projectId = Store.getState().project && Store.getState().project.projectId;
       Ui.run('匯入科目配對範本', function () {
@@ -1899,7 +1901,7 @@
             var visible = (inspected.worksheets || []).filter(function (sheet) { return sheet.name !== REPORT_METADATA_SHEET; });
             var names = visible.map(function (sheet) { return sheet.name; });
             var sheets = visible.filter(function (sheet) { return sheet.columns.length > 0; }).map(function (sheet) { return sheet.name; });
-            // 範本是依工作表名稱認的，不看第一列有沒有字：範本的欄名不在第一列。
+            // 範本依工作表名稱辨認，不看第一列有沒有字，因為範本的欄名不在第一列。
             var template = names.indexOf(ACCOUNT_MAPPING_TEMPLATE_SHEET) >= 0 && names.indexOf(WORKING_PAPER_ACCOUNT_MAPPING_SHEET) < 0;
             if (template || sheets.length <= 1) {
               return importAccountMappingSource({ filePath: file.filePath, fileName: file.fileName, sheetName: template ? ACCOUNT_MAPPING_TEMPLATE_SHEET : sheets[0] });
@@ -1917,8 +1919,8 @@
 
     function importAccountMappingSource(source) {
       return global.JetApi.importAccountMappingFromFile(source).then(function (data) {
-        // 檔案正被 Excel 開著時照樣匯入最後一次存檔的內容；提醒先記下，下面寫入狀態的那次重繪就畫在結果上方。
-        // 訊息面板也另記一則。
+        // 檔案正被 Excel 開著時，照樣匯入最後一次存檔的內容。提醒先記下來，下面寫入狀態的那次重繪就會畫在結果上方。
+        // 後端的 warnings 也含有同一則提醒，下面會把它記進訊息面板。
         var opened = Array.isArray(data.openElsewhereWarnings) ? data.openElsewhereWarnings : [];
         var current = Store.getState().project;
         accountMappingOpenElsewhere = opened.length && current
@@ -1964,7 +1966,7 @@
   }
 
   // p 是 prescreen.run 的結果，畫 PRESCREEN_ITEMS；v 是 validate.run 的結果，畫這張卡裡的兩個空值子項。
-  // 兩個空值子項雖然列在這張卡，資料來自 validate.run，所以另用 scope 'pn' 渲染並傳入 v，不和 'p' 混用。
+  // 兩個空值子項雖然列在這張卡，資料卻來自 validate.run，所以另外用 scope 'pn' 畫出來並傳入 v，和 'p' 分開。
   function prescreenCardHtml(p, v, ready, state, eligibility) {
     var canRun = ready && eligibility.isEligible;
     var positioning = Ui.prescreenPositioningCopy(p);
@@ -2001,7 +2003,7 @@
     );
   }
 
-  // 以後端欄位定義渲染結果表，所有頁面沿用同一份欄位定義。
+  // 依後端欄位定義產生結果表，所有頁面沿用同一份欄位定義。
   // 欄序、欄名與每格的取值鍵都來自 response，畫面不重建這份 schema。
   function renderDynamicPage(body, data, spec) {
     var columns = (data && data.columns) || [];
@@ -2017,7 +2019,7 @@
     var tbody = body.querySelector('[data-dynamic-body]');
     Ui.appendRowsToTbody(tbody, (data && data.rows) || [], cells);
 
-    // 首擊或換排序、搜尋時先清掉這裡的首屏列，再自資料庫端的第一頁接續，避免兩套順序混排。
+    // 第一次點排序，或改變排序、搜尋時，先清掉一開始顯示的資料列，再從資料庫端的第一頁接續，避免兩種順序混在一起。
     Ui.bindPagedTable(body, {
       initialPage: data,
       sourceKind: 'validate',
@@ -2082,7 +2084,7 @@
       });
     }
 
-    // 每一種明細各有自己的查詢、排序、搜尋與游標，不混用兩類空值資料。
+    // 每一種明細各有自己的查詢、排序、搜尋與游標，兩類空值資料不會混在一起。
     container.querySelectorAll('[data-page-query]').forEach(function (tbody) {
       var id = tbody.getAttribute('data-page-query');
       var spec = DETAIL_PAGE_SPECS[id];
@@ -2103,19 +2105,19 @@
     });
 
     // 展開與收起規則明細。
-    // 對 prescreenPreview 類型：首次展開時觸發惰性抓取；之後只切 hidden。
-    // 一般明細表首次展開也會透過 _loadPage 讀取第一頁；reason 只顯示文字。
+    // prescreenPreview 類型在第一次展開時才抓取資料，之後只切換 hidden。
+    // 一般明細表第一次展開時也會透過 _loadPage 讀取第一頁，reason 類型則只顯示文字。
     container.querySelectorAll('[data-action="toggle-detail"]').forEach(function (btn) {
       var scope = btn.getAttribute('data-scope');
       var idx = btn.getAttribute('data-idx');
       var panel = container.querySelector('[data-bind="rule-detail-' + scope + '-' + idx + '"]');
       if (!panel) { return; }
       function showExpandedDetail() {
-        // 只在展開時、且面板含 prescreenPreview 子區塊時觸發惰性抓取。
+        // 只在面板展開時才抓取資料，面板裡的 prescreenPreview 與 dynamicPage 子區塊各自載入。
         if (panel.hidden) { return; }
         if (panel._loadPage) { panel._loadPage(); }
 
-        // 從當前 store 狀態取 resultId，作為快取鍵的一部分。
+        // 從目前的 store 狀態取得 resultId，作為快取鍵的一部分。
         var state = Store.getState();
         var presRun = state.results.prescreen;
         var resultId = presRun && presRun.resultRef ? presRun.resultRef.resultId : null;
@@ -2180,9 +2182,9 @@
           return exportValidationOutputs(data);
         });
       }, { completionMessage: function (data) {
-        // 驗證結果的完成句由 Ui.run 接上整個操作的耗時後記一則，成功時只留一則；
+        // Ui.run 會在驗證結果的完成句後面接上整個操作的耗時，再記成一則訊息，成功時只留這一則。
         // 報告與範本是這個操作的一部分，各自記自己的紀錄。
-        // 各項筆數已寫在下方各項結果，完成句只留一句。
+        // 各項筆數已寫在下方的結果，完成句只寫一句。
         return data ? '資料驗證完成' : '';
       } });
     });
@@ -2205,8 +2207,8 @@
           return data;
         });
       }, { completionMessage: function (data) {
-        // 完成句由 Ui.run 接上耗時後記一則；成功時只留一則。
-        // 各項筆數已寫在下方各項結果，完成句只留一句。
+        // Ui.run 會在完成句後面接上耗時再記成一則訊息，成功時只留這一則。
+        // 各項筆數已寫在下方的結果，完成句只寫一句。
         return data ? '預篩選已更新' : '';
       } });
     }

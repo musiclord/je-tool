@@ -16,7 +16,7 @@ public sealed class MappingSourceValueCheckWorkTests(ITestOutputHelper testOutpu
     [Fact]
     public async Task CheckingManyValues_ScansTheSourceOnce()
     {
-        // 核對的那一句 SQL 用 requested 這個 CTE；統計值概況的那一句沒有。
+        // 核對用的那一句 SQL 有 requested 這個 CTE，統計值概況的那一句沒有。
         var meter = new SqliteStatementWorkMeter(static sql =>
             sql.Contains("requested AS (", StringComparison.Ordinal) ? "check" : null);
         using var host = new HandlerTestHost(sqlStatementObserver: meter);
@@ -54,8 +54,8 @@ public sealed class MappingSourceValueCheckWorkTests(ITestOutputHelper testOutpu
     }
 
     /// <summary>
-    /// 按一次「讀取來源值」同時要值概況與核對時，整份來源只讀一次：常見值、空白數與缺少的值由同一句 SQL 算出，
-    /// 不分成兩句各掃一次。往下填補開與關都一樣。
+    /// 按一次「讀取來源值」同時要值概況與核對時，整份來源只讀一次。常見值、空白數與缺少的值由同一句 SQL 算出，
+    /// 不分成兩句各掃一次。往下填補開啟或關閉時都一樣。
     /// </summary>
     [Theory]
     [InlineData(false)]

@@ -30,7 +30,7 @@
   /* 字體：英文與數字用 Instrument Sans，中文用 Noto Sans TC，兩者都打包在程式裡。 */
   --font-sans: "Instrument Sans", "Noto Sans TC", "Microsoft JhengHei UI", "Microsoft JhengHei", system-ui, sans-serif;
 
-  /* 字級只用這六階；元件不寫裸字級。相鄰的標題層級至少差 1.25 倍。 */
+  /* 字級只用這六階，元件裡不直接寫字級數值。相鄰的標題層級至少差 1.25 倍。 */
   --text-xs: 12px;   /* 說明、表格輔助文字、標籤 */
   --text-sm: 13px;   /* 密集表格、次要控制項 */
   --text-md: 14px;   /* 內文、控制項 */
@@ -54,7 +54,7 @@
      和工作面裡的內凹區同色的話，和畫布只差一點點、主要靠細線分開。
      托盤上的一般文字、說明文字與藍字仍至少 4.5:1。 */
   --color-tray: #e9e6de;
-  --color-surface-lit: #f7f5f0;      /* 滑鼠移上去的紙面卡片：只比工作面暗一點，不像停用 */
+  --color-surface-lit: #f7f5f0;      /* 滑鼠移上去的紙面卡片：只比工作面暗一點，才不會看起來像停用 */
 
   /* 邊線 */
   --color-border: #e5e2d8;
@@ -101,7 +101,7 @@
   --chart-bar-manual: #a9c7e1;
   --chart-line: #183348;
 
-  /* 材質與光：整個 JE Tool 用 Liquid Glass 的質感，通透、有自然的光澤，不用漸層填色。
+  /* 材質與光：整個 JE Tool 用 Liquid Glass 的質感，通透、有自然的光澤，但不用漸層填色。
      畫面分兩層：
      - 內容層是不透明的實物：畫布、工作面、表格與托盤是紙，按鈕是實體按鍵，輸入框與底槽往下凹。
      - 功能層是玻璃，浮在內容上方：標題列、表格固定的表頭、選單、對話框，以及滑動中的選取。
@@ -131,7 +131,7 @@
     0 1px 1px rgba(19, 75, 112, 0.24), 0 3px 8px -3px rgba(31, 108, 159, 0.5);   /* 藍色按鍵：上緣一道光、底部有厚度，影子帶一點藍 */
   --recess: inset 0 1px 2px rgba(var(--shade), 0.09);      /* 往下凹：輸入框、分段切換的底槽、進度條與托盤 */
   --nav-current: color-mix(in srgb, var(--color-accent-subtle) 72%, #ffffff);   /* 流程欄目前步驟的那一片 */
-  /* 左側短藍條：用同一個顏色的 linear-gradient 畫成一條實心的短條，疊在那一片的左緣，不是漸層。 */
+  /* 左側短藍條：linear-gradient 的頭尾用同一個顏色，畫出來是一條沒有漸層的實心短條，疊在那一片的左緣。 */
   --nav-current-mark: linear-gradient(var(--color-accent), var(--color-accent)) no-repeat 0 50% / 3px 16px;
   --press-light: rgba(255, 255, 255, 0.22);        /* 藍色主要按鈕按下時，從按下的位置亮起來 */
 
@@ -164,7 +164,7 @@
   --toolbar-rule: var(--color-border-strong);   /* 案件摘要項目之間的分隔線 */
   --toolbar-hover: rgba(var(--shade), 0.07);
   --toolbar-pressed: rgba(var(--shade), 0.12);
-  --toolbar-group-bg: rgba(255, 255, 255, 0.5);   /* 操作組是貼在玻璃上的一層淡白，不是第二片玻璃 */
+  --toolbar-group-bg: rgba(255, 255, 255, 0.5);   /* 操作組是貼在玻璃上的一層淡白，玻璃上不再疊第二片玻璃 */
   --toolbar-group-line: var(--glass-line);
   --toolbar-focus: var(--color-accent);
   --toolbar-signal: var(--color-accent);   /* 「總覽」圖示裡標出目前焦點的那一點 */
@@ -217,7 +217,7 @@
   --motion-close: 324ms;    /* 收起來：duration 0.22 秒 */
   --motion-pop: 368ms;      /* 箭頭轉過去、卡片拿起時的影子：duration 0.25 秒 */
   --motion-fade: 150ms;     /* 淡入：出現的字、窗格、選單與對話框 */
-  --motion-fade-out: 120ms; /* 淡出：比淡入再快一點，要拿掉的東西不拖 */
+  --motion-fade-out: 120ms; /* 淡出：比淡入再快一點，要拿掉的東西很快就消失 */
   --ease-press: cubic-bezier(0.2, 0.9, 0.3, 1);   /* 按下時鼓起：很快到位，不回彈 */
   /* 玻璃的彈簧：bounce 0.15。放開時按鍵帶一點點回彈回到原本的大小（macOS 27 的按下回彈，Apple 說一點點就夠）。 */
   --ease-glass: linear(0, 0.0017 0.67%, 0.0066 1.33%, 0.0245 2.67%, 0.0516 4%, 0.0953 5.67%, 0.1359 7%, 0.1916 8.67%,
@@ -277,10 +277,9 @@ button, input, select, textarea {
    整個 JE Tool 用 Liquid Glass 的質感，所以標題列是一片玻璃：流程欄、中欄與資料預覽都從視窗頂端開始，
    上緣藏在標題列下面。靜止時透出底下各欄的明暗，內容捲上來時從它下面經過，只剩柔和的色塊；內容在下面時影子加深。
    玻璃是 .app-shell__glass 這一整片，兩列時也不會在案件摘要那裡斷開；標誌、案件摘要與操作組是貼在上面的字。
-   它是 index.html 裡一個 aria-hidden 的空元素，不畫在 .app-shell::before。WebView2 維護無障礙樹時，掛著虛擬元素的元素
-   只要樣式一改，就會把底下整棵子樹重送一遍；.app-shell 包著整個畫面，捲動時 data-under-chrome 一切換，
-   欄位配對畫面每次會卡 100 毫秒以上。
-   大型版面容器不掛虛擬元素。 */
+   它是 index.html 裡一個 aria-hidden 的空元素，沒有畫在 .app-shell::before，因為 WebView2 維護無障礙樹時，掛著虛擬元素的元素
+   只要樣式一改，就會把底下整棵子樹重送一遍。.app-shell 包著整個畫面，捲動時 data-under-chrome 一切換，
+   欄位配對畫面每次會卡 100 毫秒以上，所以大型版面容器都不掛虛擬元素。 */
 .app-shell__glass {
   position: absolute;
   z-index: 30;
@@ -367,7 +366,7 @@ button, input, select, textarea {
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.34), inset 0 -1px 0 rgba(8, 40, 64, 0.22), 0 1px 2px rgba(19, 75, 112, 0.3);
 }
 
-/* 目前帳號：名稱下面一行小字，和名稱同一條左緣。連線狀態直接寫在文字裡，不另加色點。 */
+/* 目前帳號：名稱下面一行小字，和名稱同一條左緣。連線狀態直接寫在文字裡，沒有另外加色點。 */
 .app-header__brand > .badge {
   display: block;
   padding: 0;
@@ -579,11 +578,11 @@ button, input, select, textarea {
   font-family: var(--font-sans);
 }
 
-/* ---- 主體版面：左目錄＋中文件流＋右欄常駐資料預覽 ----------------------
+/* ---- 主體版面：左欄是目錄，中欄是步驟文件流，右欄是常駐的資料預覽 ----------------------
    左欄是貼齊視窗左緣、比畫布低一階的紙面導覽，中欄在暖紙畫布上，工作內容放在最亮的紙面工作面；
    右欄資料預覽以細線相隔，表格底色比工作面低一階，讓目前步驟的工作面最醒目。
    三欄與案件清單都從視窗頂端開始，上緣藏在玻璃標題列下面：內距先讓出標題列的高度，
-   scroll-padding-top 讓鍵盤移動焦點與 scrollIntoView 把東西捲到標題列下緣之下，不會停在玻璃後面。 */
+   scroll-padding-top 讓鍵盤移動焦點與 scrollIntoView 捲動時，東西停在標題列下緣之下，不會被玻璃蓋住。 */
 .app-main {
   flex: 1;
   display: flex;
@@ -603,8 +602,8 @@ button, input, select, textarea {
   overflow: hidden;
 }
 
-/* 左欄：目錄（TOC）＋進度＋底部可收合訊息。桌面上限 220px；
-   高倍率時可隨 viewport 收窄，避免與中央文件流及右欄互相推擠。 */
+/* 左欄：目錄（TOC）、進度與底部可收合的訊息區。桌面上寬度最多 220px，
+   高倍率時可隨 viewport 收窄，避免和中央文件流及右欄互相推擠。 */
 .toc-col {
   width: var(--toc-width);
   min-width: 0;
@@ -629,7 +628,7 @@ button, input, select, textarea {
 }
 
 /* ---- 左欄目錄清單與進度 ----------------------------------------------- */
-/* app.js 於 [data-bind="step-nav"] 內注入 .toc-list ＋ .toc-progress。 */
+/* app.js 在 [data-bind="step-nav"] 裡放入 .toc-list 與 .toc-progress。 */
 .step-nav {
   margin-top: 8px;
 }
@@ -785,7 +784,7 @@ button, input, select, textarea {
   position: relative;
 }
 
-/* ---- 步驟文件流：左側流程軸線＋四種狀態列 -------------------------------
+/* ---- 步驟文件流：左側的流程軸線與四種狀態的步驟列 -------------------------------
    軸線是一條直線串起圓形節點：完成是綠色勾、目前是藍色圓環、可開始是藍色空心圓、未開始是灰色空心圓。
    所有步驟名稱、標題與工作面都從軸線右側同一條左緣開始。 */
 .stepflow-item {
@@ -818,7 +817,7 @@ button, input, select, textarea {
 .stepflow-item--current:not(.stepflow-item--collapsed):first-child > .stepflow-item__rail { top: calc(var(--space-6) + 18px); }
 .stepflow-item--current:not(.stepflow-item--collapsed):last-child > .stepflow-item__rail { height: calc(var(--space-6) + 18px); }
 
-/* 收合／可開始／完成列可點；游標提示。 */
+/* 收合、可開始與完成的步驟列可以點，滑鼠移上去時游標變成手指，提示使用者可以點。 */
 .stepflow-item--done,
 .stepflow-item--available,
 .stepflow-item--collapsed {
@@ -879,7 +878,7 @@ button, input, select, textarea {
   border-right: 1.5px solid currentColor;
   border-bottom: 1.5px solid currentColor;
   transform: rotate(-45deg);
-  /* 原地打開與收起時箭頭跟著轉過去，不是一下子翻過來。 */
+  /* 原地打開與收起時，箭頭會平順地轉過去，不會一下子翻過來。 */
   transition: transform var(--motion-pop) var(--ease-spring);
 }
 
@@ -1012,7 +1011,7 @@ button, input, select, textarea {
   overflow-wrap: anywhere;
 }
 
-/* 進行中（展開）：直欄容器，標題列＋body。 */
+/* 進行中（展開）的步驟是直向排列的容器，上面是標題列，下面是 body。 */
 .stepflow-item--current {
   display: block;
   padding: var(--space-6) 0 var(--space-8) var(--rail-width);
@@ -1075,7 +1074,7 @@ button, input, select, textarea {
   margin: var(--space-4) 0 0;
 }
 
-/* 展開步驟的 body：各步驟渲染器的輸出放在這裡。 */
+/* 展開步驟的 body：Ui.renderStep 畫出的各步驟內容放在這裡。 */
 .stepflow-item__body {
   margin-top: var(--space-5);
   min-width: 0;
@@ -1088,8 +1087,8 @@ button, input, select, textarea {
 .stepflow-item:has(> .stepflow-item__body[data-motion-leaving]) { row-gap: 0; }
 .stepflow-item > .stepflow-item__body[data-motion-leaving] { margin-top: calc(var(--space-5) + var(--space-3)); }
 
-/* 步驟名已在文件流標題列呈現，隱藏渲染器內重複的 panel 標題，
-   避免同名雙標題；其餘 panel 內容（說明、卡片與頁尾）照常顯示。 */
+/* 步驟名稱已經寫在文件流的標題列上，所以隱藏步驟內容裡重複的 panel 標題，
+   免得同一個名稱出現兩次。panel 的其他內容（說明、卡片與頁尾）照常顯示。 */
 .stepflow-item__body .panel__title {
   display: none;
 }
@@ -1156,7 +1155,7 @@ button, input, select, textarea {
   box-shadow: var(--shadow-surface);
 }
 
-/* 放在卡片裡時改成卡片內的一個分區，不再疊一層卡片。 */
+/* 放在卡片裡時改成卡片中的一個分區，免得又疊一層卡片。 */
 .rule-card .scenario-export-selection,
 .rule-card .prescreen-export {
   margin: var(--space-5) 0 0;
@@ -1168,7 +1167,7 @@ button, input, select, textarea {
   box-shadow: none;
 }
 
-/* 說明換成兩行時，按鈕和標題對齊第一行，不放在兩行中間。 */
+/* 說明換成兩行時，按鈕和標題對齊第一行，不會落在兩行的中間。 */
 .report-output__head,
 .scenario-export-selection__head {
   display: flex;
@@ -1215,7 +1214,7 @@ button, input, select, textarea {
   margin-bottom: var(--space-3);
 }
 
-/* 匯出面的補跑提示是資訊，不是錯誤：用中性底，不共用 .form-notice 的紅色。 */
+/* 匯出面的補跑提示只是告知資訊，所以用中性底色，沒有共用 .form-notice 的紅色。 */
 .prescreen-export__notice,
 .validation-output-status {
   margin: var(--space-3) 0 0;
@@ -1422,8 +1421,8 @@ button, input, select, textarea {
   cursor: not-allowed;
 }
 
-/* ---- 狀態 / 訊息區（左欄底部可收合）----------------------------------- */
-/* 位在左欄底部：margin-top:auto 推到底，頂部 hairline 相隔。訊息區的文字和上方「流程」、步驟名稱對齊同一條左緣。
+/* ---- 狀態與訊息區（在左欄底部，可以收合）----------------------------------- */
+/* 位在左欄底部：用 margin-top:auto 推到底，頂部用一條細線和上方隔開。訊息區的文字和上方「流程」、步驟名稱對齊同一條左緣。
    訊息區做成從欄底拉開的抽屜，展開之後再收合時不會整塊錯位：
    「訊息」那一列是唯一的開關，固定在欄底，展開與收合都按同一個位置；訊息清單與「複製紀錄」「輸出支援日誌」從它上方長出來，
    收合時收回它後面。內容貼著開關排，長出來時內容不動、上緣往上打開。開關右邊的細箭頭收合時朝上、展開時朝下，
@@ -1444,7 +1443,7 @@ button, input, select, textarea {
 }
 
 /* 流程步驟真的從訊息區後面捲過去時（app.js 的 bindMessagesEdge 在左欄加 data-under-messages），訊息區和上面的標題列一樣
-   變成玻璃：後面的步驟模糊成一層，上緣一道亮邊與淡影子分出前後，步驟名稱不會像被切掉。後面沒有東西時維持欄底原本的顏色，不做假的玻璃。 */
+   變成玻璃：後面的步驟模糊成一層，上緣一道亮邊與淡影子分出前後，步驟名稱不會像被切掉。後面沒有東西經過時，維持欄底原本的顏色，不刻意做成玻璃。 */
 .toc-col[data-under-messages] .messages {
   background: var(--glass-bar-under);
   -webkit-backdrop-filter: var(--glass-bar-under-blur);
@@ -1512,7 +1511,7 @@ button, input, select, textarea {
 }
 
 /* 未讀裡最嚴重的一級（訊息分三級）：錯誤紅底、需要注意琥珀底，數字前加和提示框同樣的「!」；
-   只有一般訊息時維持灰底、沒有符號。等級另由 app.js 寫進 aria-label，不只靠顏色。 */
+   只有一般訊息時維持灰底、沒有符號。等級另外由 app.js 寫進 aria-label，所以不是只靠顏色區分。 */
 .messages__badge--error {
   background: var(--color-danger);
 }
@@ -1727,7 +1726,7 @@ button, input, select, textarea {
   color: var(--color-heading);
 }
 
-/* Picker 期間 app-body（含共用訊息面板）會隱藏；操作失敗改在原操作位置就地顯示。 */
+/* 顯示案件清單（picker）時，app-body 和裡面共用的訊息面板都會隱藏，所以操作失敗的訊息改在原本操作的位置顯示。 */
 /* 刪除案件成功但資料夾沒刪乾淨時，案件清單上方的琥珀色提醒；位置和錯誤提示一樣。 */
 .picker-feedback--warning {
   margin: -8px 0 24px;
@@ -1782,7 +1781,7 @@ button, input, select, textarea {
   overflow-wrap: anywhere;
 }
 
-/* 案件清單分區：一條小標題列與自有空狀態。 */
+/* 案件清單分區：每一區有一條小標題列與自己的空狀態。 */
 .picker-section {
   margin-bottom: var(--space-6);
 }
@@ -1836,7 +1835,7 @@ button, input, select, textarea {
   border-radius: 0;
 }
 
-/* 案件列：整列可點開啟；尾端低調刪除 icon。 */
+/* 案件列：點整列就開啟案件，列尾有一個不顯眼的刪除圖示。 */
 .project-row {
   display: flex;
   align-items: center;
@@ -1925,7 +1924,7 @@ button, input, select, textarea {
   white-space: nowrap;
 }
 
-/* 刪除 icon：視覺次要，hover 轉淡紅；點擊不觸發整列開啟（JS stopPropagation）。 */
+/* 刪除圖示：視覺上是次要的，滑鼠移上去時轉成淡紅。點它不會連帶開啟整列的案件，JS 用 stopPropagation 擋下。 */
 .project-row__delete {
   display: inline-flex;
   align-items: center;
@@ -2057,7 +2056,7 @@ button, input, select, textarea {
   color: var(--color-muted);
 }
 
-/* 標籤在上、控制項在下時留 8px，不讓文字貼住輸入框。 */
+/* 標籤在上、控制項在下時留 8px，文字才不會貼住輸入框。 */
 .form__row {
   display: flex;
   flex-direction: column;
@@ -2156,8 +2155,8 @@ select.map-grid__select,
 }
 
 /* ---- 全域欄位驗證提示 ---------------------------------------------------
-   就近顯示在欄位旁、用多重線索（紅框＋紅字＋警示徽章），不依賴可收合的訊息欄。
-   .form__input--error 標欄位、.field-error 在欄位下方、.form-notice 在動作按鈕旁。
+   錯誤直接顯示在欄位旁，同時用紅框、紅字與警示徽章標出來，使用者不必打開可收合的訊息欄也看得到。
+   .form__input--error 標在欄位上，.field-error 放在欄位下方，.form-notice 放在動作按鈕旁。
    目前由進階篩選與建立案件步驟共用。 */
 .form__input--error {
   border-color: var(--color-danger);
@@ -2184,7 +2183,7 @@ select.map-grid__select,
   font-size: var(--text-xs);
 }
 
-/* 提示框只用底色區分種類，不同時加外框；圖示表示類型。 */
+/* 提示框只用底色區分種類，沒有另外加外框，類型由圖示表示。 */
 .form-notice {
   margin: 0 0 var(--space-3);
   padding: var(--space-2) var(--space-3);
@@ -2227,7 +2226,7 @@ select.map-grid__select,
   flex: 0 0 auto;
 }
 
-/* 小而清楚的警示徽章（純 CSS 字符，非 emoji；和畫面上的 ✓、+ 字符一致）。 */
+/* 小而清楚的警示徽章：用 CSS 寫出來的字元，不用 emoji，和畫面上的 ✓、+ 字元一致。 */
 .field-error::before,
 .form-notice::before {
   content: "!";
@@ -2348,13 +2347,13 @@ dl.kv-list .kv-list__row:last-child {
   color: var(--color-success);
 }
 
-/* 授權清單的摘要包成一塊（import-step.js），移除清單時整塊先晃一下再收起；段落的外距留在塊裡，收放時不會在頭尾跳一下。 */
+/* 授權編製人員清單的摘要包成一塊（import-step.js），移除清單時整塊先晃一下再收起；段落的外距留在塊裡，收放時不會在頭尾跳一下。 */
 .authorized-preparer__summary {
   display: flow-root;
 }
 
-/* 重新匯入或加入新檔完成:卡片短暫成功態,數秒後淡出。出現時由 app.js 的 JetMotion 長出來一次；
-   不用進場動畫，因為每次重繪都會重播。 */
+/* 重新匯入或加入新檔完成時，卡片短暫顯示成功的提示，幾秒後淡出。提示出現時由 app.js 的 JetMotion 長出來一次；
+   這裡不用進場動畫，因為每次重繪畫面時動畫都會重播。 */
 .import-card__just {
   margin: 0 0 8px;
   font-size: var(--text-sm);
@@ -2373,7 +2372,7 @@ dl.kv-list .kv-list__row:last-child {
   gap: var(--space-2);
 }
 
-/* 非工作日（週末判定）：一週七天勾選 */
+/* 每週休息日：一週七天，每天一個勾選格 */
 .calendar-nonworking {
   margin-top: var(--space-4);
 }
@@ -2437,11 +2436,11 @@ dl.kv-list .kv-list__row:last-child {
   color: var(--color-muted);
 }
 
-/* ---- 匯入任務清單（步驟展開時的四列：GL／TB／授權清單／日期維度）------------
-   逐列＝狀態符號＋名稱(＋必要/選用標)＋單一關鍵數字＋單一動作鈕；點動作鈕就地
-   展開該列匯入卡的完整畫面（.import-task__panel）。列與列以細線分隔，名稱欄固定 210px，動作鈕是每列相同的低調按鈕
-   （樣式見下方「中間工作區的按鈕只有兩種」那一段），展開中的那一列保留淡藍底。
-   清單和上方說明對齊同一條左緣，不另外縮排。 */
+/* ---- 匯入任務清單：步驟展開時的四列，依序是 GL、TB、授權編製人員清單，以及國定假日與補班日 ------------
+   每列依序是狀態符號、名稱（附「必要」或「選用」標籤）、一個關鍵數字與一顆動作鈕；按下動作鈕會在原地
+   展開那一列匯入卡的完整畫面（.import-task__panel）。列與列以細線分隔，名稱欄固定 210px，動作鈕是每列相同的低調按鈕，
+   樣式見下方「中間工作區的按鈕只有兩種」那一段；展開中那一列的動作鈕會往下凹。
+   清單和上方說明對齊同一條左緣，沒有另外縮排。 */
 .import-tasklist {
   margin: 0;
   padding: 0 var(--space-4);
@@ -2543,13 +2542,13 @@ dl.kv-list .kv-list__row:last-child {
 }
 
 /* 就地展開面板：放進該列匯入卡的完整畫面。卡片的外框、內距、底色、圓角與陰影在這裡一律拿掉，
-   看起來是該列往下展開的內容，不像另一張卡片。陰影沒有一起拿掉的話，
+   看起來才像是那一列往下展開的內容，而不是另一張卡片。陰影沒有一起拿掉的話，
    展開後內容下緣會多出一條淡線與圓角邊。 */
 .import-task__panel {
   padding: 0 0 var(--space-4) 26px;
 }
 
-/* 匯入精靈放在清單卡片裡時用內凹底，不再疊一層外框。 */
+/* 匯入精靈放在清單卡片裡時改用內凹底並拿掉外框，免得框裡又有一層框。 */
 .import-tasklist .wizard-pane {
   border: 0;
   background: var(--color-surface-sunken);
@@ -2564,7 +2563,7 @@ dl.kv-list .kv-list__row:last-child {
   box-shadow: none;
 }
 
-/* 名稱已在任務列呈現，隱藏卡片內重複標題（比照 stepflow 對 panel__title 的處理）。 */
+/* 名稱已經寫在任務列上，所以隱藏卡片裡重複的標題，做法和 stepflow 隱藏 panel__title 相同。 */
 .import-task__panel .import-card__title {
   display: none;
 }
@@ -2691,7 +2690,7 @@ dl.kv-list .kv-list__row:last-child {
   margin: 0 0 var(--space-4);
 }
 
-/* 二維表兩欄版面：依中央內容容器實際寬度換列，不以整個 viewport 猜測可用空間。 */
+/* 二維表兩欄版面：依中央內容容器的實際寬度決定何時換列，不拿整個 viewport 的寬度去猜可用空間。 */
 .map-layout {
   display: flex;
   flex-wrap: wrap;
@@ -2732,7 +2731,7 @@ dl.kv-list .kv-list__row:last-child {
 
 /* 「由底稿匯入欄位」：配對區上方往下凹的托盤，和第四步「用 Excel 配對」同一種做法。
    上面一排是按鈕與一句說明，帶入的結果寫在托盤裡的一張白紙；托盤和下面的 GL 工作面之間留間距。
-   窄視窗時說明換到按鈕下一行，長檔名在紙裡斷行，不把版面撐寬。 */
+   窄視窗時說明換到按鈕下一行，長檔名在紙裡斷行，版面才不會被撐寬。 */
 .mapping-import {
   min-width: 0;
   margin: 0 0 var(--space-4);
@@ -2810,7 +2809,7 @@ dl.kv-list .kv-list__row:last-child {
 }
 
 /* 確認配對後的日期提醒：不擋操作，用「需要注意」的琥珀色底。每個值放在白色的小格裡照原文顯示，
-   有問題的那一段用較深的底色、粗字與底線標出來，不只靠顏色。 */
+   有問題的那一段除了較深的底色，還加上粗字與底線標出來。 */
 .date-notice {
   margin: var(--space-3) 0 0;
   padding: var(--space-3);
@@ -2942,7 +2941,7 @@ dl.kv-list .kv-list__row:last-child {
   cursor: pointer;
 }
 
-/* 配對清單只呈現 JET 欄位與來源欄，不顯示程式代碼。 */
+/* 配對清單只顯示 JET 欄位與來源欄，程式代碼不會出現在畫面上。 */
 .mapping-table {
   width: 100%;
   min-width: 360px;
@@ -3023,7 +3022,7 @@ dl.kv-list .kv-list__row:last-child {
 .map-required.is-complete .map-required__title { color: var(--color-success); }
 .map-required__list { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: var(--space-2) 0 0; padding: 0; list-style: none; }
 
-/* 對照表格(內嵌標頭下拉) */
+/* 對照表格：下拉選單直接放在表頭裡 */
 /* 表格外框不加圓角（表格本身與表格列都是直角）。 */
 .map-grid-wrap {
   overflow-x: auto;
@@ -3070,7 +3069,7 @@ dl.kv-list .kv-list__row:last-child {
   font-weight: 400;
 }
 
-/* 借方代碼字面值輸入 */
+/* 借貸代碼的輸入框：直接填寫代表借方或貸方的代碼，例如借方的 D 或 1、貸方的 C 或 2 */
 .map-literal { display: flex; align-items: center; gap: var(--space-2); margin: var(--space-2) 0; flex-wrap: wrap; }
 .map-literal__label { font-size: var(--text-sm); color: var(--color-text); }
 .map-literal__input { max-width: 160px; }
@@ -3242,7 +3241,7 @@ dl.kv-list .kv-list__row:last-child {
   font-size: var(--text-lg);
 }
 
-/* 分錄筆數的口徑和一般情形不同時才出現的一句。 */
+/* 分錄筆數改成包含整張傳票的分錄時，接在統計列下方的一句說明。 */
 .filter-count-note {
   margin: calc(-1 * var(--space-1)) 0 var(--space-3);
   font-size: var(--text-xs);
@@ -3250,7 +3249,7 @@ dl.kv-list .kv-list__row:last-child {
 }
 
 /* 資料庫條件式：統計數字上方的一顆檢視標籤，預設收合。展開後是下凹的淺灰底槽，保留換行與縮排，
-   太長時在槽內捲動，文字可以選取；「複製」在文字下方。字型和整個介面相同，不另用等寬字。 */
+   太長時在槽內捲動，文字可以選取；「複製」在文字下方。字型和整個介面相同，沒有另外改用等寬字。 */
 .condition-sql {
   margin: var(--space-3) 0;
 }
@@ -3324,7 +3323,7 @@ dl.kv-list .kv-list__row:last-child {
   margin: 0 0 var(--space-3);
 }
 
-/* 科目配對匯入門檻提示：驗證尚未執行時，以中性提示取代匯入鈕。 */
+/* 卡片裡一句中性的狀態提示。GL 還沒確認配對時說明還不能設定科目分類，分類設定改了還沒儲存時提醒使用者，預篩選不能執行時寫出原因。 */
 .rule-card__gate {
   margin: 0;
 }
@@ -3350,7 +3349,7 @@ dl.kv-list .kv-list__row:last-child {
    設定數值並保存。選取與調整之間留較大的間距，看得出是兩個階段。
    外框用 1px 細線，只有選取狀態使用重點色。 */
 
-/* 選取區塊外殼：常用篩選條件、欄位條件與預篩選共用同一基底，差異只用修飾類表達。
+/* 選取區塊外殼：常用篩選條件、欄位條件與預篩選共用同一組基本樣式，差異只寫在修飾 class 裡。
    不用較強外框或頂條，讓裡面的清單成為視覺主體，區塊本身保持平面。 */
 .condition-picker {
   margin-bottom: 14px;
@@ -3368,8 +3367,8 @@ dl.kv-list .kv-list__row:last-child {
   margin-top: 22px;
 }
 
-/* Revision-level 測試母體：選擇的是下一次 preview／commit；狀態列另顯示已保存版本，
-   避免使用者把草稿選擇誤認為彙總與報告已經換版。 */
+/* 篩選範圍：標題寫出第五步篩選的是哪些分錄。已儲存的篩選情境還沒套用目前規則時，下方才出現狀態列，
+   列出有問題的情境與重新儲存的按鈕，讓使用者知道這些情境都重新儲存或移除之後，才會顯示彙總，也才能產生報告。 */
 .population-scope {
   margin: 0 0 var(--space-4);
   padding: var(--space-4) 0 0;
@@ -3442,18 +3441,18 @@ dl.kv-list .kv-list__row:last-child {
   border-radius: var(--radius-control);
 }
 
-/* 條件清單的第一列不畫頂線，不留孤線。 */
+/* 條件清單的第一列不畫頂線，免得上方留下一條孤立的線。 */
 .scenario-flat__list > :first-child {
   border-top: none;
 }
 
-/* 多組時的組殼（modifier）：加邊框，與單組的純 well 區分（單組無邊、最乾淨）。 */
+/* 條件組（.scenario-set）：在 .scenario-flat 的淡色底外加一圈邊框。不論只有一組或有多組，每一組都套用這個樣式。 */
 .scenario-set {
   position: relative;
   border: 1px solid var(--color-border);
 }
 
-/* 非作用中組：可點切換、hover 邊框轉強，提示使用者「可點選此組」。 */
+/* 不在作用中的組：點一下就切換過去，滑鼠移上去時邊框變深，提示使用者可以點選這一組。 */
 .scenario-set:not(.scenario-set--active) {
   cursor: pointer;
 }
@@ -3462,7 +3461,7 @@ dl.kv-list .kv-list__row:last-child {
   border-color: var(--color-border-strong);
 }
 
-/* 作用中（active）條件組：藍色外框標示「新條件會加到這組」，不填底色。 */
+/* 作用中（active）的條件組用藍色外框標示新條件會加到這一組，沒有另外填底色。 */
 .scenario-set--active {
   border-color: var(--color-accent);
 }
@@ -3497,7 +3496,7 @@ dl.kv-list .kv-list__row:last-child {
   border-top-color: var(--color-accent);
 }
 
-/* 整句回顯（read-back）：淡灰底一條，白話告訴使用者這個情境到底會抓什麼（防 and/or 誤選）。 */
+/* 整句讀回（read-back）：一條淡灰底，用白話告訴使用者這個情境會篩出什麼，避免 AND、OR 選錯。 */
 .scenario-readback {
   margin: 10px 0 0;
   padding: 8px 12px;
@@ -3513,7 +3512,7 @@ dl.kv-list .kv-list__row:last-child {
   font-weight: 600;
 }
 
-/* read-back 內的運算子：與控制項同一套色彩語意（OR＝情境層墨色粗體、AND＝組內中性灰）。 */
+/* read-back 裡的運算子和控制項用同一套顏色：組與組之間的「且」「或」用墨色粗體，組內的用中性灰。 */
 .expr-op {
   font-family: var(--font-sans);
   font-size: var(--text-xs);
@@ -3538,7 +3537,7 @@ dl.kv-list .kv-list__row:last-child {
   border-radius: var(--radius-control);
 }
 
-/* 一條條件＝一句話：對象、比較方式、值，右邊一顆「×」。每列同一種形狀。 */
+/* 一條條件是一句話：對象、比較方式與值，右邊一顆「×」。每列都是同一種形狀。 */
 .rule-row {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
@@ -3585,7 +3584,7 @@ dl.kv-list .kv-list__row:last-child {
   color: var(--color-muted);
 }
 
-/* 後端指出這一條規則有問題：整列淺紅底加紅色細框，原因就寫在列下方，不用回頭對整段訊息。 */
+/* 後端指出這一條規則有問題時，整列改成淺紅底加紅色細框，原因直接寫在列下方，使用者不必回頭對照整段訊息。 */
 .rule-row--invalid {
   background: var(--color-danger-subtle);
   padding-left: 8px;
@@ -3605,8 +3604,8 @@ dl.kv-list .kv-list__row:last-child {
   min-width: min(140px, 100%);
 }
 
-/* 帶範例 helper 的欄位：input 佔位同一條文字輸入；hint 排在 input 下方，
-   排法見下方 .rule-field__hint。 */
+/* 帶範例說明的欄位：輸入框占滿這一格的寬度，範例說明（hint）排在輸入框下方，
+   排法見下方的 .rule-field__hint。 */
 .rule-field {
   position: relative;
   flex: 1 1 180px;
@@ -3638,7 +3637,7 @@ dl.kv-list .kv-list__row:last-child {
   overflow-wrap: anywhere;
 }
 
-/* 說明跟隨控制項正常換行，不預留絕對定位空間。 */
+/* 說明跟著控制項正常換行，沒有用絕對定位另外預留空間。 */
 
 .rule-row__sep {
   font-size: var(--text-xs);
@@ -3646,8 +3645,8 @@ dl.kv-list .kv-list__row:last-child {
   white-space: nowrap;
 }
 
-/* 控制項的前導欄位標籤：比 rule-row__sep 明顯（實字色＋淺底小標籤），
-   讓使用者一眼看出這格在篩什麼（如「金額（絕對值）」）。 */
+/* 控制項前面的欄位標籤：用實字色與淺底做成小標籤，比 rule-row__sep 明顯，
+   讓使用者一眼看出這一格在篩什麼，例如「金額（絕對值）」。 */
 .rule-row__field-label {
   display: inline-flex;
   align-items: center;
@@ -3686,7 +3685,7 @@ dl.kv-list .kv-list__row:last-child {
   overflow-x: auto;
   max-height: 320px;
   overflow-y: auto;
-  /* 永不超出容器：寬表一律在框內水平捲動，而非撐破所在的卡片或欄。 */
+  /* 寬表一律在自己的框內水平捲動，不會撐破所在的卡片或欄。 */
   max-width: 100%;
   background: var(--color-surface);
   border: 1px solid var(--color-border);
@@ -3811,7 +3810,7 @@ th[aria-sort="descending"] .th-sort:hover .th-sort__mark::after {
 }
 
 /* 數字資料靠右；表頭統一置左。數字欄只取內容需要的寬度，
-   靠左的標題和靠右的數字留在同一個窄欄，多出的寬度給文字欄，不讓兩者分在寬欄的兩端。 */
+   靠左的標題和靠右的數字留在同一個窄欄，多出的寬度給文字欄，兩者才不會分散在寬欄的兩端。 */
 .preview-table__amount,
 .preview-table td.preview-table__amount {
   font-family: var(--font-sans);
@@ -3852,7 +3851,7 @@ th[aria-sort="descending"] .th-sort:hover .th-sort__mark::after {
 .table-pager__arrow--next { transform: rotate(45deg); }
 .data-preview__note > .table-pager { margin-inline: var(--space-4); }
 
-/* 已儲存情境：工作面裡以細線分隔的一列一個情境，不用一個情境一個框。整列標題就是開關，箭頭在名稱前面，
+/* 已儲存情境：在工作面裡一列一個情境，用細線分隔，沒有替每個情境各包一個框。整列標題就是開關，箭頭在名稱前面，
    再點一次標題就收起；「操作」選單留在右側。展開的內容放進和第四步明細同一種下凹的淺灰底槽，標題留在槽外，
    和下一個情境分得出來。 */
 .saved-scenario {
@@ -3911,7 +3910,7 @@ th[aria-sort="descending"] .th-sort:hover .th-sort__mark::after {
   border-radius: var(--radius-control);
 }
 
-/* 使用者自己寫的動機：條件上方一句一般內文。自動產生的動機只是把條件再念一次，不顯示。 */
+/* 使用者自己寫的動機：條件上方一句一般內文。自動產生的動機只是把條件再念一次，所以不顯示。 */
 .saved-scenario__rationale {
   margin: 0 0 var(--space-2);
   font-size: var(--text-sm);
@@ -4087,7 +4086,7 @@ th[aria-sort="descending"] .th-sort:hover .th-sort__mark::after {
 }
 
 /* 第四步的預篩選卡片：兩條 Aggregate 規則是主要的判讀區；RowTag 與資料缺漏
-   放進次要的展開區。外觀平面，用細線與共用的狀態色，不加裝飾性陰影。 */
+   放進次要的展開區。外觀是平面的，用細線與共用的狀態色，沒有加裝飾性的陰影。 */
 .rule-card--prescreen {
   background: var(--color-surface);
 }
@@ -4143,7 +4142,7 @@ th[aria-sort="descending"] .th-sort:hover .th-sort__mark::after {
 }
 
 /* 兩格較窄，右格的狀態也比較長：狀態一律放在標題下方，兩格排法一致。兩格同高，中間的分隔線貫穿整列；
-   內容一律從格子頂端排起，不因另一格較高而往下移。 */
+   內容一律從格子頂端排起，另一格比較高時也不會往下移。 */
 .prescreen-primary .rule-item__head > .rule-item__aside {
   grid-column: 2;
   justify-content: flex-start;
@@ -4221,12 +4220,12 @@ th[aria-sort="descending"] .th-sort:hover .th-sort__mark::after {
 }
 
 /* ---- 規則詳情手風琴（validate-step 展開面板）------------------------------- */
-/* 無重框、細分隔線。 */
+/* 不疊外框，只用細分隔線。 */
 .rule-item {
   flex-wrap: wrap;
 }
 
-/* 每條規則一列：箭頭、標題與狀態。有明細的整列是一個按鈕（.row-toggle），點整列就地展開，不另外放「檢視」；
+/* 每條規則一列：箭頭、標題與狀態。有明細的整列是一個按鈕（.row-toggle），點整列就在原地展開，所以不另外放「檢視」；
    沒有明細的列在箭頭那一格留空，每一列的標題上下對齊。就地展開的檢視和打開資料預覽的要分得出來。
    狀態一律貼齊右緣，和卡片右上的主要按鈕同一條線，「未執行」和「執行驗證」才對得齊。 */
 .rule-item > .rule-item__head {
@@ -4257,7 +4256,7 @@ th[aria-sort="descending"] .th-sort:hover .th-sort__mark::after {
   max-width: 100%;
 }
 
-/* 狀態文字很長、這一格又很窄時（例如資料預覽展開後的預篩選彙總），標籤裡的字換行，不撐出卡片右緣；空間夠時仍是一行。 */
+/* 狀態文字很長、這一格又很窄時（例如資料預覽展開後的預篩選彙總），標籤裡的字會換行，不會撐出卡片右緣；空間夠時仍是一行。 */
 .rule-item__aside > .rule-status {
   max-width: 100%;
   white-space: normal;
@@ -4286,7 +4285,7 @@ th[aria-sort="descending"] .th-sort:hover .th-sort__mark::after {
   border-radius: var(--radius-control);
 }
 
-/* 已儲存情境詳情內的命中預覽（前 10 筆 grid）與條件 pills 隔開。 */
+/* 已儲存情境詳情裡的命中預覽（前 10 筆的表格），和條件標籤（pills）隔開。 */
 .saved-scenario__preview {
   margin-top: var(--space-3);
 }
@@ -4303,7 +4302,7 @@ th[aria-sort="descending"] .th-sort:hover .th-sort__mark::after {
   color: var(--color-muted);
 }
 
-/* 預篩選命中預覽：「依總帳日期」與「依傳票核准日」各一塊，惰性載入後填入摘要與預覽表。 */
+/* 預篩選命中預覽：「依總帳日期」與「依傳票核准日」各一塊，需要時才載入，再填入摘要與預覽表。 */
 .rule-detail__preview-block {
   margin-top: var(--space-3);
 }
@@ -4325,13 +4324,13 @@ th[aria-sort="descending"] .th-sort:hover .th-sort__mark::after {
   color: var(--color-muted);
 }
 
-/* 目錄鎖定步驟：停用灰字、不可點（步驟狀態一律由 ui-core 閘門推導，畫面不自行放行）。
-   不疊半透明，文字對比維持 3:1 以上。 */
+/* 目錄裡鎖定的步驟用停用的灰字，不能點。步驟能不能進入一律由 ui-core 的 stepGate 推算，畫面本身不會另外開放。
+   這裡不疊半透明，文字對比維持 3:1 以上。 */
 .toc-item:disabled {
   opacity: 1;
 }
 
-/* ---- 禁用按鈕 ---------------------------------------------------------------
+/* ---- 停用的按鈕 ---------------------------------------------------------------
    主要與次要按鈕停用時都是中性灰底灰字（對比至少 3:1）。 */
 .btn:disabled,
 .btn:disabled:hover {
@@ -4355,9 +4354,9 @@ body.is-busy {
   cursor: progress;
 }
 
-/* 作業進行中的整介面阻斷遮罩（縱深防禦；能不能執行以後端為準）。可見層延遲約 200ms 才顯示（app.js）。
-   z-index 高於流程總覽 modal(60) 與刪除 modal(50)，覆蓋全部介面；pointer-events 吞掉漏網點擊
-   （<main> 已由 app.js 設 inert 為主防線，此為雙保險）。 */
+/* 作業進行中蓋住整個介面的遮罩。它只是多一層保護，能不能執行仍以後端的判斷為準。看得見的那一層由 app.js 延遲約 200ms 才顯示。
+   z-index 高於流程總覽對話框（60）與刪除確認對話框（50），會蓋住全部介面，pointer-events 接住其他漏掉的點擊。
+   app.js 已經把 <main> 設成 inert 擋下操作，這一層是額外的保險。 */
 .busy-overlay {
   position: fixed;
   inset: 0;
@@ -4369,8 +4368,8 @@ body.is-busy {
   pointer-events: auto;
 }
 
-/* 暖紙半透明壓底：用畫布色（--color-canvas）調成 72% 不透明（非純黑、無漸層）。
-   壓底畫在 ::before：遮罩本身淡入時如果整層半透明，裡面的玻璃盒只模糊得到遮罩，淡入結束才突然變成模糊後的畫面。 */
+/* 半透明的暖紙底：用畫布色（--color-canvas）調成 72% 不透明，不用純黑，也沒有漸層。
+   這層底畫在 ::before 上，因為遮罩本身淡入時如果整層半透明，裡面的玻璃盒只模糊得到遮罩，淡入結束才突然變成模糊後的畫面。 */
 .busy-overlay::before {
   content: "";
   position: absolute;
@@ -4403,7 +4402,7 @@ body.is-busy {
   gap: 3px;
 }
 
-/* 扁平細環 spinner：重點色，@keyframes 旋轉（載入示意，最小化）。 */
+/* 扁平的細環 spinner：用重點色，以 @keyframes 旋轉表示正在載入，樣式盡量簡單。 */
 .busy-overlay__spinner {
   width: 16px;
   height: 16px;
@@ -4610,7 +4609,7 @@ body.is-busy {
   gap: var(--space-2);
 }
 
-/* 欄名在第幾列：只放得下三位數的小格，和同列的編碼、分隔符一樣是細節。 */
+/* 欄名在第幾列：只放得下三位數的小格，和同列的編碼、分隔符一樣屬於細節設定。 */
 .pending-row__header-row .form__input--tiny {
   width: 4.5ch;
   padding-inline: var(--space-1);
@@ -4618,7 +4617,7 @@ body.is-busy {
   font-size: var(--text-xs);
 }
 
-/* 待匯入列：主資訊 / 細節 / 預覽鈕同列 */
+/* 待匯入列：主要資訊、細節設定與預覽鈕排在同一列 */
 .pending-row__head {
   display: flex;
   align-items: center;
@@ -4650,10 +4649,10 @@ body.is-busy {
   color: var(--color-muted);
 }
 
-/* 逐來源預覽小表。
-   .pending-preview 是 .pending-row（flex、wrap）的 flex item：必須 flex-basis:100% 讓它獨佔整列、
-   min-width:0 允許收縮到內容（寬表）以下，否則 flex item 預設 min-width:auto 會撐成整張表的寬度，
-   使 overflow-x 無從啟動、把 .content 欄推爆成整頁水平捲動。縮排用 padding（border-box 計入 100% 內）。 */
+/* 每個來源各自的預覽小表。
+   .pending-preview 是 .pending-row（flex、wrap）的 flex item，必須設 flex-basis:100% 讓它獨占整列，
+   並設 min-width:0 讓它可以縮得比裡面的寬表還窄。否則 flex item 預設的 min-width:auto 會把它撐成整張表的寬度，
+   overflow-x 就不會生效，.content 欄也被撐開，整頁出現水平捲動。縮排用 padding，在 border-box 下會算在 100% 寬度之內。 */
 .pending-preview {
   flex-basis: 100%;
   min-width: 0;
@@ -4674,7 +4673,7 @@ body.is-busy {
   border-radius: 0;
 }
 
-/* 匯入進度（import.progress 事件）：細條 + 文字標籤，僅 transform/寬度級的安靜回饋 */
+/* 匯入進度（import.progress 事件）：一條細進度條加上文字標籤，動態只有進度條寬度的變化，所以不會太搶眼 */
 
 .wizard-progress {
   margin: 0 0 12px;
@@ -4706,19 +4705,19 @@ body.is-busy {
   opacity: 0.35;
 }
 
-/* ---- 資料預覽（右欄常駐面板：標題＋頁籤＋橫向捲動表格＋底部註記）------------
-   是 app-body 的常駐右欄，預設寬 436px。
-   .data-preview 為右欄容器；.data-preview__body 為表格捲動區（保留 data-bind）。
-   注意：.data-preview__table 基底樣式（見本區塊末）也給 import-step 內嵌的表格使用，
-   右欄專用外觀用 .data-preview__body .data-preview__table 提高權重覆寫，基底樣式留給兩邊共用。 */
+/* ---- 資料預覽：右欄常駐的面板，由上到下是標題、頁籤、可橫向捲動的表格與底部註記 ------------
+   它是 app-body 常駐的右欄，預設寬 436px。
+   .data-preview 是右欄容器，.data-preview__body 是表格的捲動區（保留 data-bind）。
+   .data-preview__table 的基本樣式（見這一區最後）也給 import-step 內嵌的表格使用，
+   所以右欄專用的外觀寫在 .data-preview__body .data-preview__table，用較高的權重覆寫，基本樣式留給兩邊共用。 */
 
 .data-preview {
   font-family: var(--font-sans);
   font-size: var(--text-xs);
   line-height: 1.6;
-  /* 寬度可由左邊界把手拖曳調整；--data-preview-width 由 data-preview.js inline 設定，
-     未拖曳時回退預設 436px。max-width 與 data-preview.js 的 300px 下限／
-     為左欄與中央文件流保留 420px 的上限算法一致；收合態另由 34px 覆寫。 */
+  /* 寬度可以拖曳左邊界的把手調整；--data-preview-width 由 data-preview.js 直接寫在元素上，沒拖曳過時用預設的 436px。
+     max-width 的算法和 data-preview.js 一致：上限是扣掉留給左欄與中央文件流的 420px 之後的寬度，但不低於拖曳的下限 300px。
+     收合時另外改成 34px。 */
   width: var(--data-preview-width, 436px);
   flex: none;
   min-width: 0;
@@ -4732,7 +4731,7 @@ body.is-busy {
   overflow: hidden;
 }
 
-/* 左邊界拖曳把手：貼在左緣的窄命中區，hover／拖曳時露出一道重點色細線。 */
+/* 左邊界的拖曳把手：貼在左緣的一條窄感應區，滑鼠移上去或拖曳時露出一道重點色細線。 */
 .data-preview__resize {
   position: absolute;
   left: 0;
@@ -4760,14 +4759,14 @@ body.is-resizing-preview .data-preview__resize::after {
   background: var(--color-accent);
 }
 
-/* 拖曳期間：全域鎖選取、統一 col-resize 游標，避免拖出把手時選到文字。 */
+/* 拖曳期間整頁不能選取文字，游標一律是 col-resize，免得拖出把手時選到文字。 */
 body.is-resizing-preview {
   cursor: col-resize;
   user-select: none;
   -webkit-user-select: none;
 }
 
-/* 標題列：eyebrow ＋ 收合鈕（純文字鈕、極簡單色）。 */
+/* 標題列：左邊是 eyebrow 小標，右邊是收合鈕，收合鈕是單色的純文字按鈕。 */
 .data-preview__head {
   display: flex;
   flex: none;
@@ -4802,7 +4801,7 @@ body.is-resizing-preview {
   color: var(--color-ink);
 }
 
-/* 收合後的窄豎條（可再展開）；極簡單色。預設隱藏，收合態才顯示。 */
+/* 收合後的窄豎條，按下可以再展開，樣式是單色的。平時隱藏，收合時才顯示。 */
 .data-preview__rail {
   display: none;
   flex: 1;
@@ -4896,7 +4895,7 @@ body.is-resizing-preview {
 
 /* 檢視：只打開或展開內容、不改資料的操作，用淡底小標籤，和白底細框的按鍵分得開，也不像一般文字只多一條底線。
    兩種檢視用圖示區分：在畫面裡就地展開的，箭頭在字前面；打開右側資料預覽的一律寫「資料預覽」，
-   字後面接面板圖示。清單與表格的列整列可點時用 .row-toggle，不另外放按鈕。 */
+   字後面接面板圖示。清單與表格的列可以整列點開時用 .row-toggle，就不另外放按鈕。 */
 .jet-view {
   display: inline-flex;
   align-items: center;
@@ -4950,7 +4949,7 @@ body.is-resizing-preview {
   height: 16px;
   margin-right: -2px;
   background: var(--color-muted);
-  /* 面板圖示：外框是視窗，右邊那一格是面板。本機的 Fluent 圖示沒有這一個，JET 自己畫，和其他圖示一樣打包成檔案。 */
+  /* 面板圖示：外框是視窗，右邊那一格是面板。程式內附的 Fluent 圖示沒有這一個，JET 自己畫，和其他圖示一樣打包成檔案。 */
   -webkit-mask: url("../assets/icons/jet/panel_right_20_regular.svg") center / contain no-repeat;
   mask: url("../assets/icons/jet/panel_right_20_regular.svg") center / contain no-repeat;
 }
@@ -5060,7 +5059,7 @@ body.is-resizing-preview {
   white-space: nowrap;
 }
 
-/* 表格捲動區（data-preview-body）：撐滿剩餘高度，橫向＋縱向捲動。 */
+/* 表格捲動區（data-preview-body）：撐滿剩下的高度，可以橫向與縱向捲動。 */
 .data-preview__body {
   flex: 1;
   min-width: 0;
@@ -5099,8 +5098,9 @@ body.is-resizing-preview {
   color: var(--color-danger);
 }
 
-/* 底部註記列：頂部更淡 hairline；左＝真實列數／欄數，右＝橫向捲動提示。
-   （選）stats 一列：GL（gl）概況統計，供進階篩選前把關數值／日期區間。 */
+/* 底部註記列：頂部是一條更淡的細線，左邊寫實際的列數與欄數，右邊是橫向捲動的提示。
+   有 stats 時，列數那一行上面再多一列統計。GL（gl）顯示金額絕對值與總帳日期的範圍和傳票張數，讓使用者在進階篩選前先看過數值與日期的範圍。
+   GL(未納入測試) 則顯示各種未納入原因的筆數。 */
 .data-preview__note {
   flex: none;
   border-top: 1px solid var(--color-border-row); /* 比一般細線更淡的分隔 */
@@ -5150,10 +5150,10 @@ body.is-resizing-preview {
   overflow-wrap: anywhere;
 }
 
-/* 收合態：整欄縮成窄豎條，只留 rail 可再展開。
-   收合與展開都有動態，整欄不會一下子變寬變窄、中欄跟著跳：
-   寬度沿彈簧變；收合時裡面的內容先很快淡掉、寬度晚一點才開始收，收好之後窄豎條才淡入；
-   展開時窄豎條先淡掉，內容等寬度打開大半才淡入，不會在很窄的時候擠成一團。拖曳調整寬度時不走轉場。 */
+/* 收合時整欄縮成窄豎條，只留 rail 讓使用者再展開。
+   收合與展開都有動態，整欄不會一下子變寬變窄，中欄也不會跟著跳。寬度沿彈簧變化：
+   收合時，裡面的內容先很快淡掉，寬度晚一點才開始收，收好之後窄豎條才淡入。
+   展開時，窄豎條先淡掉，內容等寬度打開大半才淡入，不會在很窄的時候擠成一團。拖曳調整寬度時不用轉場。 */
 .data-preview {
   transition:
     width var(--motion-open) var(--ease-spring),
@@ -5246,9 +5246,9 @@ body.is-resizing-preview .data-preview {
   color: var(--color-muted);
 }
 
-/* 右欄常駐預覽表格：在基底 .data-preview__table 上加權覆寫成資料預覽的表格規格
-   （統一中文字體與 12px 表格、sticky 表頭、數字欄右對齊、空值淡灰）。
-   僅作用於 .data-preview__body 內；import-step 內嵌表格（.pending-preview__grid）不受影響。 */
+/* 右欄常駐的預覽表格：在基本的 .data-preview__table 上用較高的權重，覆寫成資料預覽的表格樣式，
+   包括統一的中文字體、12px 的表格字、sticky 表頭、靠右的數字欄，以及淡灰的空值。
+   這些規則只作用在 .data-preview__body 裡面，import-step 內嵌的表格（.pending-preview__grid）不受影響。 */
 .data-preview__body .data-preview__table {
   width: auto;
   min-width: 100%;
@@ -5271,7 +5271,7 @@ body.is-resizing-preview .data-preview {
 
 .data-preview__body .data-preview__table td {
   padding: 6px var(--space-3);
-  border-bottom: 1px solid var(--color-border-row); /* 表身列間 */
+  border-bottom: 1px solid var(--color-border-row); /* 表身各列之間的分隔線 */
   white-space: nowrap;
   color: var(--color-text);
 }
@@ -5284,7 +5284,7 @@ body.is-resizing-preview .data-preview {
   color: var(--color-disabled); /* 空值「—」 */
 }
 
-/* ---- 流程總覽（modal overlay）：補充視窗，純檢視、不改變流程狀態（導航除外）。浮動層：12px 圓角、細框與浮動陰影。 */
+/* ---- 流程總覽（modal overlay）：補充用的視窗，只供檢視，除了導覽到其他步驟之外不會改變流程狀態。它是浮動層，有 12px 圓角、細框與浮動陰影。 */
 
 /* 標題列「總覽」：和其他頂列按鈕同樣是 32px 的次要按鈕，前面加 6 點點陣圖示（第 5 點重點色）。 */
 .overview-btn {
@@ -5316,7 +5316,7 @@ body.is-resizing-preview .data-preview {
 .overview-modal {
   position: fixed;
   inset: 0;
-  z-index: 60; /* 高於刪除確認 modal(50) */
+  z-index: 60; /* 比刪除確認對話框的 50 高 */
   display: flex;
   overflow: auto;
   padding: clamp(12px, 3vw, 34px);
@@ -5405,7 +5405,7 @@ body.is-resizing-preview .data-preview {
   background: var(--color-surface-sunken);
 }
 
-/* 進度列：上下 12px；底部 1px hairline。 */
+/* 進度列：上下各留 12px，底部一條 1px 細線。 */
 .overview__progress {
   display: flex;
   align-items: center;
@@ -5456,8 +5456,8 @@ body.is-resizing-preview .data-preview {
   font-variant-numeric: tabular-nums;
 }
 
-/* 六階段狀態登錄：三欄兩列相連的一組格子，按鈕只切換下方執行紀錄，不是流程導航。
-   格子共用細線（-1px 外距讓相鄰邊線重疊）；狀態靠文字與顏色，選取的格子用藍框。 */
+/* 六個階段的狀態格：三欄兩列相連的一組格子。按鈕只切換下方顯示哪一個階段的執行紀錄，不會跳到那個步驟。
+   格子共用細線，用 -1px 外距讓相鄰的邊線重疊；狀態靠文字與顏色表示，選取的格子用藍框。 */
 .overview__pipeline {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -5537,7 +5537,7 @@ body.is-resizing-preview .data-preview {
 .overview-stage--locked .overview-stage__status,
 .overview-stage--locked .overview-stage__name { color: var(--color-placeholder); }
 
-/* 選取階段的共用執行紀錄：接在階段格子下方的淺灰區，不再另外包框。完成狀態與目前主畫面位置不混在一起。 */
+/* 所選階段的執行紀錄：六個階段共用這一塊，接在階段格子下方的淺灰區，沒有另外包框。這裡只呈現所選階段的完成狀態，和主畫面目前停在哪一步無關。 */
 .overview-step-detail {
   min-width: 0;
   margin: 0 clamp(16px, 2.4vw, 24px) var(--space-5);
@@ -5609,7 +5609,7 @@ body.is-resizing-preview .data-preview {
   color: var(--color-faint);
 }
 
-/* 「尚待完成」是灰區裡的一列，不另外包框；黃色只用在標籤與前面的圓點。 */
+/* 「尚待完成」是灰區裡的一列，沒有另外包框，黃色只用在標籤與前面的圓點。 */
 .overview-step-detail__attention {
   display: grid;
   grid-template-columns: 100px minmax(0, 1fr);
@@ -5686,8 +5686,8 @@ body.is-resizing-preview .data-preview {
   font-size: var(--text-sm);
 }
 
-/* ---- 流程總覽：執行識別基準行、母體概況、唯讀聲明 -------------------------
-   基準行與母體 KPI 都直接取自 state；此區不做任何前端聚合或判定。 */
+/* ---- 流程總覽：標題下的案件與查核期間、GL 概況，以及底部的提醒 -------------------------
+   標題下那一行與 GL 的統計數字都直接取自 state，這一區不在前端彙總或判斷任何結果。 */
 .overview__baseline {
   display: block;
   margin-top: 7px;
@@ -5759,7 +5759,7 @@ body.is-resizing-preview .data-preview {
   overflow-wrap: anywhere;
 }
 
-/* 空狀態：說明「稍後這裡會出現什麼」並以骨架預示版位，不塞提示文字、不顯示 0。 */
+/* 空狀態：用一個圖示、標題與一句說明，告訴使用者完成哪些步驟後這裡會出現什麼，也不會用 0 代替還沒算出來的數字。 */
 .overview__population--empty {
   display: flex;
   flex-direction: column;
@@ -5797,7 +5797,7 @@ body.is-resizing-preview .data-preview {
   color: var(--color-muted);
 }
 
-/* 分析只宣告一次共同範圍；各折疊列只辨識自己的分析主題。 */
+/* 各組分析的共同範圍只在標題列寫一次，每個可折疊的列只寫自己的分析名稱。 */
 .overview__analyses {
   min-width: 0;
   border-bottom: 1px solid var(--color-border-strong);
@@ -5827,9 +5827,9 @@ body.is-resizing-preview .data-preview {
   color: var(--color-faint);
 }
 
-/* ---- 流程總覽：母體事實區塊（BI）------------------------------------------
-   圖表由本地 vendored ECharts 5.5.0 以 SVG renderer 產生；字體同樣只讀本地
-   Noto 資產。維持平面、單色與 1px hairline；顏色只承載語意。 */
+/* ---- 流程總覽：「分錄分析」裡的圖表（BI）------------------------------------------
+   圖表由程式內附的 ECharts 5.5.0 以 SVG 繪製，字體同樣只讀程式內附的
+   Noto 字型。外觀維持平面、單色與 1px 細線，顏色只用來表達意義。 */
 .overview__bi {
   min-width: 0;
   max-width: 100%;
@@ -6054,7 +6054,7 @@ body.is-resizing-preview .data-preview {
   }
 }
 
-/* 空狀態／降級／不適用：以文字說明取代圖表，不顯示任何數值格。 */
+/* 預篩選還沒執行，或規則無法執行時，用一段文字說明取代圖表，這時畫面上沒有任何數值格。 */
 .overview-bi__message {
   display: flex;
   flex-direction: column;
@@ -6079,12 +6079,12 @@ body.is-resizing-preview .data-preview {
   color: var(--color-muted);
 }
 
-/* 高倍率（等效窄 viewport）下改為單欄資訊流；這裡的規則只調整容器，
+/* 高倍率時 viewport 等於變窄，所以改成單欄排列。這裡的規則只調整容器，
    不改圖表內容與資料。 */
 @media (max-width: 720px) {
-  /* 高倍率把 layout viewport 壓到 720px 以下時，右欄改由 viewport 上限控制。
-     此時沒有可供 300px 拖曳下限使用的餘裕，故暫時隱藏 resize handle；
-     收合 rail 仍可用，表格仍只在自己的 body 捲動。 */
+  /* 高倍率把 layout viewport 壓到 720px 以下時，右欄的寬度上限改成 viewport 寬度的 38%。
+     這時已經沒有空間容納拖曳的 300px 下限，所以暫時隱藏 resize handle；
+     收合用的 rail 仍可以用，表格也仍然只在自己的 body 裡捲動。 */
   .data-preview {
     max-width: 38vw;
   }
@@ -6180,7 +6180,7 @@ body.is-resizing-preview .data-preview {
   }
 }
 
-/* 「不適用」自成一態（缺必要欄位而無法執行），與結果為 0 不得共用視覺。 */
+/* 「不適用」是獨立的一種狀態，表示缺少必要欄位而無法執行，外觀不能和結果為 0 的情形一樣。 */
 .overview-bi__message--na {
   background: var(--color-surface);
   border-style: dashed;
@@ -6191,8 +6191,8 @@ body.is-resizing-preview .data-preview {
   color: var(--color-faint);
 }
 
-/* ---- 匯出完成摘要（步驟內的完成狀態，非獨立步驟）-------------------------
-   第六步完成區：提示框只用底色、不加框；
+/* ---- 匯出完成摘要：顯示在第六步裡面的完成狀態 -------------------------
+   第六步完成區的提示框只用底色，沒有加框；
    勾號和流程軸線的「完成」同一種綠色實心圓，綠色只用在這個符號上；做出的檔案和報告區一樣用灰色文件圖示列出。 */
 .completion {
   display: flex;
@@ -6272,16 +6272,16 @@ body.is-resizing-preview .data-preview {
 }
 
 /* ---------------------------------------------------------------------------
-   標準化政策編輯器（欄位配對步驟的 GL 專屬區塊）、科目分類編輯器、
-   母體分區摘要與分類多選。都用 hairline 細線與暖紙色，不加陰影或裝飾。
-   寬度一律可收縮：內部清單自行換行，長中文與長來源欄名不推寬中央文件流。
+   標準化政策編輯器（欄位配對步驟裡 GL 專屬的區塊）、科目分類編輯器與分類多選。
+   這些元件都用細線與暖紙色，沒有加陰影或裝飾。
+   寬度一律可以收縮：裡面的清單自己換行，長的中文與來源欄名不會把中央文件流撐寬。
    --------------------------------------------------------------------------- */
 
-/* 只給輔助技術讀的標籤。兩個座標都必須明示：省略 top/left 時，元素會落在
-   「靜態位置」，而它的 containing block 是 .app-shell（唯一 positioned 祖先），
-   中間 .app-main／.app-body 的 overflow:hidden 又不會裁切這種 absolutely
-   positioned 後代——結果是這顆 1px 元素可能落在視窗之外並撐大整份文件的捲動
-   範圍，讓標題列被捲出視窗。clip 只影響繪製，clip-path 才真正移出 hit-test。 */
+/* 只給輔助技術讀的標籤。top 與 left 兩個座標都必須寫明：省略時元素會落在
+   「靜態位置」，而它的 containing block 是 .app-shell（唯一有定位的祖先），
+   中間的 .app-main 與 .app-body 雖然設了 overflow:hidden，卻不會裁切這種 absolutely
+   positioned 的後代。結果這個 1px 的元素可能落在視窗之外，撐大整份文件的捲動
+   範圍，讓標題列被捲出視窗。clip 只影響繪製，clip-path 才真正讓它脫離 hit-test。 */
 .visually-hidden {
   position: absolute;
   left: 0;
@@ -6667,7 +6667,7 @@ body.is-resizing-preview .data-preview {
   display: flex; flex-wrap: wrap; align-items: end; gap: var(--space-3);
 }
 .category-tree { flex: 1 1 100%; min-width: 0; }
-/* 箭頭或空位與分類名稱排在同一行；名稱太長時在自己的標籤裡換行，不整個掉到箭頭下面。 */
+/* 箭頭或空位與分類名稱排在同一行；名稱太長時在自己的標籤裡換行，不會整個掉到箭頭下面。 */
 .category-tree__row { display: flex; flex-wrap: nowrap; align-items: center; gap: var(--space-2); padding-block: var(--space-1); }
 .category-tree__row > :not(.category-tree__toggle) { min-width: 0; }
 .category-tree__row[hidden] { display: none; }
@@ -6723,7 +6723,7 @@ button.category-tree__toggle:focus-visible { outline: 2px solid var(--color-acce
   .stats-bar--validation { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 
-/* 借貸組合的分類多選：每一側一個 fieldset，選項換行不撐寬條件列。 */
+/* 借貸組合的分類多選：每一側一個 fieldset，選項會換行，不會撐寬條件列。 */
 .category-select {
   display: flex;
   flex-wrap: wrap;
@@ -6782,7 +6782,7 @@ button.category-tree__toggle:focus-visible { outline: 2px solid var(--color-acce
 }
 
 /* 欄位條件列：主句一行「[欄位] [基準] [比較方式] 值」，輔助列（日期、期末最後 N 天、空白、格式提示）
-   放在主句下方一行小字。窄幅時主句成員逐個換行，不撐出橫向捲軸。 */
+   放在主句下方一行小字。窄的時候主句的各個部分逐一換行，不會撐出橫向捲軸。 */
 .rule-row__controls > .value-editor { flex: 1 1 100%; min-width: 0; }
 .value-editor { display: flex; flex-direction: column; gap: var(--space-2); width: 100%; min-width: 0; }
 .value-editor__main, .value-editor__aux { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-width: 0; }
@@ -6800,7 +6800,7 @@ button.category-tree__toggle:focus-visible { outline: 2px solid var(--color-acce
 .value-editor :focus-visible, .filter-voucher-host button:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
 .value-editor .value-editor__date-error { flex-basis: 100%; }
 /* 傳票表：同一張表，傳票是粗體的分組列，點整列就在下面展開這張傳票的分錄，分錄共用同一組欄位。
-   展開中的傳票列用淡淡的紙面底色標出，淡藍只留給符合條件的分錄；最後一列用較深的線和下一張傳票分開，不另外包一層。 */
+   展開中的傳票列用淡淡的紙面底色標出，淡藍只留給符合條件的分錄；最後一列用較深的線和下一張傳票分開，沒有另外包一層框。 */
 .voucher-table th.voucher-table__toggle,
 .voucher-table td.voucher-table__toggle { width: 22px; padding-right: 0; }
 .voucher-table tr.voucher-table__group { cursor: pointer; }
@@ -6841,10 +6841,10 @@ button.category-tree__toggle:focus-visible { outline: 2px solid var(--color-acce
 .filter-workspace .rule-card, .filter-workspace .condition-picker { background: var(--color-surface); border: 1px solid var(--filter-border); box-shadow: none; }
 .filter-workspace .rule-card { padding: var(--surface-pad); margin: 0 0 var(--surface-gap); }
 .filter-workspace .rule-card__title { margin: 0; }
-/* 工作面標題下方緊接說明框或空白狀態時留 12px，不讓標題貼著框線。 */
+/* 工作面標題下方緊接說明框或空白狀態時留 12px，標題才不會貼著框線。 */
 .filter-workspace .rule-card > .rule-card__title + :is(.form-notice, .empty-state, .population-scope__notice) { margin-top: var(--space-3); }
 .filter-workspace .rule-card__sub { margin-top: var(--space-2); }
-/* 底線頁籤：第四步「在 JET 配對／用 Excel 配對」與第五步「篩選與檢視／已儲存情境」同一種畫法。 */
+/* 底線頁籤：第四步的「在 JET 配對」「用 Excel 配對」和第五步的「篩選與檢視」「已儲存情境」都是同一種畫法。 */
 /* 底線頁籤不留左右內距，文字與底線都從同一條左緣開始；頁籤之間用 24px 分開。 */
 .filter-work-tabs { display: flex; gap: var(--space-6); margin: var(--space-2) 0 var(--space-5); border-bottom: 1px solid var(--filter-border); }
 .filter-work-tabs button { margin-bottom: -1px; padding: var(--space-2) 0; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--color-muted); cursor: pointer; font: inherit; font-weight: 500; line-height: 20px; }
@@ -6873,7 +6873,7 @@ button.category-tree__toggle:focus-visible { outline: 2px solid var(--color-acce
 .filter-builder-heading--composition > div:first-child { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px 12px; }
 .filter-builder-heading--composition .filter-entry-title { font-size: var(--text-lg); font-weight: 600; margin: 0; }
 .filter-workspace .filter-builder-heading--composition .btn { font-weight: 600; white-space: nowrap; }
-/* 條件組合與預覽結果各自一個工作面，中間 24px。欄寬可以縮到 0，寬表在自己的框內水平捲動，不把工作面撐出中欄。 */
+/* 條件組合與預覽結果各自一個工作面，中間 24px。欄寬可以縮到 0，寬表在自己的框內水平捲動，工作面才不會被撐出中欄。 */
 .filter-workspace .filter-current { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; border: 0; background: transparent; }
 .filter-workspace .filter-current > .rule-card { min-width: 0; border: 1px solid var(--filter-border); margin: 0; border-radius: var(--radius-surface); background: var(--color-surface); }
 .filter-save-feedback { color: var(--color-text); font-size: var(--text-sm); margin: 12px 0 0; }
@@ -6983,9 +6983,9 @@ button.category-tree__toggle:focus-visible { outline: 2px solid var(--color-acce
 .filter-workspace .value-editor__range input { width: 100%; box-sizing: border-box; }
 .filter-workspace .value-editor__list { box-sizing: border-box; line-height: 20px; min-height: var(--control-height); max-height: 160px; margin: 0; resize: vertical; }
 /* 值清單固定五行高、獨占一列，放在下拉選單下方；貼上或自動拆成多行時高度不變，內容在框內捲動。
-   要看更多行時由使用者自己往下拉。輸入後突然撐高很突兀。 */
+   要看更多行時由使用者自己往下拉，因為輸入之後框突然撐高會很突兀。 */
 .filter-workspace .value-editor__values { flex: 1 1 100%; height: calc(5 * 20px + 14px); max-height: 320px; overflow-y: auto; }
-/* 清單下方的分隔方式、人員提示與已輸入數量各占一行，彼此只用版面的 8px 間距，不再疊加段落外距。 */
+/* 清單下方的分隔方式、人員提示與已輸入數量各占一行，彼此只靠版面的 8px 間距分開，沒有再疊加段落外距。 */
 .filter-workspace .value-editor__main > :is(.rule-field__hint, .help-text) { flex-basis: 100%; margin: 0; }
 .filter-workspace .scenario-pills { display: block; }
 .filter-workspace .scenario-pills .scenario-readback { margin: 0; color: var(--color-text); }
@@ -6993,7 +6993,7 @@ button.category-tree__toggle:focus-visible { outline: 2px solid var(--color-acce
   .filter-workspace .value-editor__range { grid-template-columns: minmax(0, 1fr); }
   .filter-workspace .value-editor__range .rule-row__sep { text-align: center; }
 }
-/* 資料預覽展開時，以工作區剩餘寬度切版，不把條件編輯器擠成窄條。 */
+/* 資料預覽展開時，依工作區剩下的寬度排版，條件編輯器才不會被擠成窄條。 */
 @container filter-workspace (max-width: 660px) {
   .filter-workbench { grid-template-columns: minmax(0, 1fr); gap: 18px; }
   .filter-workspace .filter-entry { position: static; max-height: none; }
@@ -7001,7 +7001,7 @@ button.category-tree__toggle:focus-visible { outline: 2px solid var(--color-acce
   .filter-workspace .filter-primary-actions { position: relative; }
 }
 
-/* 規則的計算說明不是錯誤。 */
+/* 規則的計算說明是一般的說明文字，這裡只設定版面，沒有用錯誤提示的樣式。 */
 .rule-explanation {
   flex: 1 1 100%;
   margin: 4px 0;
@@ -7052,7 +7052,7 @@ button.category-tree__toggle:focus-visible { outline: 2px solid var(--color-acce
 .filter-readback { padding: 8px 0; }
 .preview-table, .data-preview, .overview { font-variant-numeric: tabular-nums; }
 /* Account workflow: choose a method first; category settings are a separate subview. */
-/* 和第五步的「篩選與檢視／已儲存情境」同一種底線頁籤。 */
+/* 和第五步「篩選與檢視」「已儲存情境」同一種底線頁籤。 */
 .account-methods { display: flex; gap: var(--space-6); border-bottom: 1px solid var(--color-border); margin: var(--space-4) 0 var(--space-5); }
 .account-methods button { margin-bottom: -1px; border: 0; border-bottom: 2px solid transparent; padding: var(--space-2) 0; background: transparent; color: var(--color-muted); font: inherit; font-weight: 500; line-height: 20px; cursor: pointer; }
 .account-methods button:hover { color: var(--color-ink); }
@@ -7093,7 +7093,7 @@ button.category-tree__toggle:focus-visible { outline: 2px solid var(--color-acce
    選單和整列一樣寬，蓋住底下的列。第一項是這個欄位的一般條件，下面隔一條細線是常用查法。
    選單裡的每一項都會加入一條條件，所以和「加入」一樣在名稱前加灰色加號，滑鼠移上時加號轉深；加號和欄位名稱左緣對齊。
    「加入」都一樣寬，有沒有箭頭，左右兩緣都上下對齊。
-   箭頭不放在名稱前面：名稱前的箭頭在 JET 其他地方代表原地展開，不和浮起的選單混用。 */
+   箭頭不放在名稱前面，因為名稱前的箭頭在 JET 其他地方代表原地展開，不能和浮起的選單混用。 */
 .filter-field-groups { padding: 0 0 var(--space-1); background: var(--color-surface); border-radius: var(--radius-card); box-shadow: 0 0 0 1px var(--color-border), var(--shadow-surface); }
 .filter-field-group + .filter-field-group { border-top: 1px solid var(--color-border-row); }
 .filter-field-group__title { margin: 0; padding: var(--space-3) var(--space-3) 2px; font-family: var(--font-sans); font-size: var(--text-xs); font-weight: 600; line-height: 16px; color: var(--color-muted); }
@@ -7125,7 +7125,7 @@ button.category-tree__toggle:focus-visible { outline: 2px solid var(--color-acce
 .filter-field__shortcuts > .jet-menu__item:not(:disabled):hover::before,
 .filter-field__shortcuts > .jet-menu__item:focus-visible::before,
 .filter-field__shortcuts > .jet-menu__item:disabled::before { background: currentColor; }
-/* 第一項是一般條件，下面隔一條細線和常用查法分開。線畫在第一項上，不另放分隔元素。 */
+/* 第一項是一般條件，下面隔一條細線和常用查法分開。線畫在第一項上，沒有另外放分隔元素。 */
 .filter-field__shortcuts > .jet-menu__item:first-child { position: relative; margin-bottom: 9px; }
 .filter-field__shortcuts > .jet-menu__item:first-child::after { content: ""; position: absolute; left: var(--space-2); right: var(--space-2); bottom: -5px; border-top: 1px solid var(--color-border-row); }
 /* 選單裡停用的一項，原因寫在下一行，和項目的字左緣對齊。 */
@@ -7139,7 +7139,7 @@ button.category-tree__toggle:focus-visible { outline: 2px solid var(--color-acce
 .filter-template-tray .filter-example-list__items { grid-template-columns: repeat(auto-fill, minmax(min(100%, 190px), 1fr)); gap: var(--space-2); }
 .filter-group-actions { display: flex; align-items: center; gap: var(--space-2); margin-left: auto; }
 
-/* 第三步：欄位格式與呈現方式分開排列，不為空訊息保留高度。 */
+/* 第三步：欄位格式與呈現方式分開排列，沒有訊息時不另外保留高度。 */
 .mapping-section__toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: var(--space-3) var(--space-6); margin-bottom: var(--space-4); }
 .mapping-section__toolbar .mapping-section__title, .mapping-section__toolbar .seg-toggle { margin: 0; }
 /* 金額格式的外觀見共用的「分段切換」；這裡只放位置。 */
@@ -7147,7 +7147,7 @@ button.category-tree__toggle:focus-visible { outline: 2px solid var(--color-acce
 /* 金額方式的計算說明緊接在選項下方，對照表與說明之間保留原本和選項的距離。 */
 .mapping-section > .mode-group:has(+ .mode-group__note) { margin-bottom: var(--space-2); }
 .mode-group__note { margin: 0 0 var(--space-4); }
-/* TB 的四個金額方式名稱較長，工作面不足 780px 時排成兩列等寬，不讓最後一個單獨落到第二列。 */
+/* TB 的四個金額方式名稱較長，工作面不足 780px 時排成兩列等寬，免得最後一個單獨落到第二列。 */
 @container (max-width: 779px) {
   .mapping-section > .mode-group:has(> .mode-option:nth-child(4)) { display: inline-grid; grid-template-columns: repeat(2, 1fr); }
 }
@@ -7196,7 +7196,7 @@ button.category-tree__toggle:focus-visible { outline: 2px solid var(--color-acce
   border: 0;
   border-radius: var(--radius-card);
   background: var(--color-surface-sunken);
-  /* 沒選取時藍框是透明的同一圈：換選取的組時藍框淡入淡出，不一下子跳到別組。 */
+  /* 沒選取時藍框是透明的同一圈：換選取的組時藍框淡入淡出，不會一下子跳到別組。 */
   box-shadow: 0 0 0 2px transparent, var(--recess);
   transition: box-shadow var(--motion-fade) var(--ease-soft), background-color var(--motion-fade) var(--ease-soft);
 }
@@ -7314,8 +7314,8 @@ button.category-tree__toggle:focus-visible { outline: 2px solid var(--color-acce
 }
 
 /* 案件基本資料一行排完，項目之間用細線分隔；目前步驟由左側流程表示。
-   視窗窄到要換行時，每一行開頭的項目不能帶著分隔線與左內距，否則換下來的「查核期間」會比上一行的「案件名稱」縮進一截
-。每個項目都畫左分隔線，整列往左移出一段「分隔線加內距」，再把移出去的那段裁掉：
+   視窗窄到要換行時，每一行開頭的項目不能帶著分隔線與左內距，否則換下來的「查核期間」會比上一行的「案件名稱」縮進一截。
+   所以每個項目都畫左分隔線，整列往左移出一段「分隔線加內距」，再把移出去的那段裁掉：
    不論在哪個項目換行，每一行的第一個標籤都落在同一條左緣上。 */
 .case-summary__details {
   display: flex;
@@ -7327,7 +7327,7 @@ button.category-tree__toggle:focus-visible { outline: 2px solid var(--color-acce
   clip-path: inset(-4px -4px -4px calc(var(--space-5) + 1px));
 }
 .case-summary__details > .case-summary__item { padding: 0 var(--space-5); border-left: 1px solid var(--toolbar-rule); }
-/* 樣式掛在 class 上，不掛在給程式找元素用的 data-bind：收起中的舊卡片（JetMotion 放回去的）會拿掉 data-bind，樣式不能跟著變。 */
+/* 樣式掛在 class 上，不掛在給程式找元素用的 data-bind，因為收起中的舊卡片（JetMotion 放回去的）會拿掉 data-bind，樣式掛在那裡就會跟著變掉。 */
 .import-card--calendar > .calendar-nonworking__hint { margin: var(--space-2) 0 var(--space-3); line-height: 1.6; }
 .import-card--calendar > .import-card__actions { gap: var(--space-2); }
 .map-options__entry-tools { display: flex; justify-content: flex-end; margin: var(--space-2) 0; }
@@ -7366,7 +7366,7 @@ button.category-tree__toggle:focus-visible { outline: 2px solid var(--color-acce
   border-color: var(--color-border-rule);
   border-bottom-color: var(--color-border-control-strong);
 }
-/* 展開中的按鈕往下凹：灰底、深字、上緣一道內陰影，一眼看出內容是從這裡打開的，不用淡藍底。 */
+/* 展開中的按鈕往下凹：灰底、深字、上緣一道內陰影，一眼就看得出內容是從這裡打開的，所以不必再用淡藍底標示。 */
 .btn--tiny[aria-expanded="true"],
 .import-task__action[aria-expanded="true"] {
   color: var(--color-ink);
@@ -7420,7 +7420,7 @@ button.category-tree__toggle:focus-visible { outline: 2px solid var(--color-acce
 
 
 /* ==== 材質、光與動態 ====================================================================================
-   畫面採 Liquid Glass 的質感：通透、有自然的光澤，也帶一點擬物的做法；不用漸層填色、漸層框帶與立體高光。
+   畫面採 Liquid Glass 的質感：通透、有自然的光澤，也帶一點擬物的做法，但不用漸層填色、漸層框帶與立體高光。
    每個光影、材質或動態，都要回答「這是哪一層、能不能按、目前選中什麼、剛才的動作有沒有生效」其中一個問題，
    答不出來就不做。
    - 材質分兩層：內容層是不透明的實物，畫布、流程欄、工作面與表格是紙，按鈕是按鍵，輸入框與底槽往下凹；
@@ -7475,7 +7475,7 @@ button.category-tree__toggle:focus-visible { outline: 2px solid var(--color-acce
    整個 JE Tool 用 Liquid Glass 的質感，所以滑動照 Apple 控制項的做法：
    選取平時是實心的一片，屬於內容層；換選取時浮起來變成玻璃（組的 ::after），在字的上面、字透得過來，
    朝目的地拉長，前緣先到、後緣跟上，到位後落回原本的一片。底線頁籤只有底線滑過去，也是前緣先到。
-   流程欄是導覽，不是控制項：換步驟時放大縮小過於醒目，所以那一片照原樣、同樣大小平移，不浮起成玻璃。
+   流程欄是導覽用的，和控制項不同：換步驟時如果放大縮小會太醒目，所以那一片照原樣、以同樣大小平移，不會浮起變成玻璃。
    路徑由 app.js 的 bindGlide 算好交給瀏覽器播放，這裡只畫外觀，沒有轉場。 */
 .step-nav,
 .seg-toggle,
@@ -7598,10 +7598,10 @@ button.category-tree__toggle:focus-visible { outline: 2px solid var(--color-acce
 
 /* ---- 按鍵與按下的回應 ---------------------------------------------------------------------------
    按鍵帶一點擬物的做法，按鈕是內容層的實體按鍵：
-   - 實心的藍色與紅色按鈕上緣接到一道光、底部有厚度，影子帶一點同色；白色的次要按鈕上緣一道光，底下貼著淺影；
+   - 實心的藍色與紅色按鈕上緣接到一道光、底部有厚度，影子帶一點同色。白色的次要按鈕上緣一道光，底下貼著淺影，
      會新增東西的按鈕也是白色按鍵。光只在 1px 的邊上，不做上半部的亮面，也不用漸層填色。停用的按鈕是平的。
    - 按下時立刻再深一階並稍微鼓起，放開後彈回原本的大小（macOS 27 替玻璃控制項加的回饋，Apple 提醒一點點就夠）。
-     只放大不縮小，按在邊緣的點擊也仍然落在按鈕上。每列重複的緊湊按鈕（.btn--tiny）按下時只換底色，不鼓起。
+     只放大不縮小，按在邊緣的點擊也仍然落在按鈕上。每列重複的緊湊按鈕（.btn--tiny）按下時只換底色，不會鼓起。
    - 藍色主要按鈕被按下時，光從按下的位置亮起來，放開後淡掉（Liquid Glass 的回饋：材質從裡面亮起來）。
      亮光的位置由 app.js 在按下時寫入 --press-x、--press-y；鍵盤按下時從中央亮起。 */
 .btn:not(.btn--ghost):not(.btn--tiny):not(.btn--danger):not(:disabled) {
@@ -7786,7 +7786,7 @@ button.category-tree__toggle:focus-visible { outline: 2px solid var(--color-acce
 /* 關閉時也不是一瞬間消失：整個對話框連同背後變暗的部分一起淡出。
    加上 hidden 的對話框在淡出期間仍顯示，播完才收起；這段時間不接收滑鼠。直接從畫面移除的對話框由 JetMotion.dismiss 淡出。
    流程總覽整片本身要淡入淡出，所以用轉場而不是浮現動畫：動畫會一直把透明度定在最後一格，關閉時就淡不出去。
-   長作業的「處理中」遮罩也一樣，作業結束時淡出，不是一下子不見。 */
+   長作業的「處理中」遮罩也一樣，作業結束時會淡出，不會一下子不見。 */
 .modal,
 .overview-modal,
 .busy-overlay {
@@ -7863,7 +7863,7 @@ button.category-tree__toggle:focus-visible { outline: 2px solid var(--color-acce
   margin-bottom: var(--space-3);
 }
 
-/* 報告區緊接在預篩選的「篩選結果」後面時，邊界只留報告區的上緣線，不疊成兩條。 */
+/* 報告區緊接在預篩選的「篩選結果」後面時，邊界只留報告區的上緣線，才不會疊成兩條。 */
 .rule-card .prescreen-signals:has(+ .report-output) {
   border-bottom: 0;
 }
@@ -7928,7 +7928,7 @@ button.category-tree__toggle:focus-visible { outline: 2px solid var(--color-acce
 /* ---- 分類的上下層 -------------------------------------------------------------------------------
    每一層往內縮 24px。下層分類用 1px 的深灰線接到上層，和白底的對比至少 3:1：同一個上層底下的分類共用一條直線，
    最後一個下層的線停在它的中間（└）；validate-step.js 依分類樹算出每一格要畫直線、├ 還是 └。
-   名稱輸入框的右緣一律對齊，右邊固定一欄放「移除分類」或「內建」，不因為有沒有按鈕而長短不一。 */
+   名稱輸入框的右緣一律對齊，右邊固定一欄放「移除分類」或「內建」，輸入框不會因為有沒有按鈕而長短不一。 */
 .account-classification {
   --category-indent: 24px;
   --category-line: var(--color-border-control-strong);
@@ -8136,7 +8136,7 @@ button.category-tree__toggle:focus-visible { outline: 2px solid var(--color-acce
   font-size: var(--text-xs);
 }
 
-/* 已加入：鍵往下凹，字前面一個石板藍的勾；和展開中的按鈕同一種下凹，不用淡藍底。 */
+/* 已加入：鍵往下凹，字前面一個石板藍的勾。這和展開中的按鈕是同一種下凹，同樣不用淡藍底。 */
 .filter-workspace .filter-entry .btn.condition-key.condition-key--added {
   display: inline-flex;
   align-items: center;
@@ -8192,7 +8192,7 @@ button.category-tree__toggle:focus-visible { outline: 2px solid var(--color-acce
 
 /* 區間條件（日期區間、金額區間與攸關資料元素的區間）：起訖兩格與中間的「～」永遠排在一起。
    夠寬時欄位名稱或日期種類和起訖排在同一行，兩格平分剩下的寬度；條件列窄於 420px 時，欄位名稱自己一行，
-   起訖兩格與「～」排在下一行，不讓「～」掛在行尾。「位」「筆」這類單位不是區間，不受影響。 */
+   起訖兩格與「～」排在下一行，「～」才不會掛在行尾。「位」「筆」這類單位不是區間，不受這條規則影響。 */
 .filter-workspace .rule-row {
   container: rule-row / inline-size;
 }
@@ -8230,7 +8230,7 @@ button.category-tree__toggle:focus-visible { outline: 2px solid var(--color-acce
   }
 }
 
-/* 篩選條件的整句讀回是一句說明，不是另一個條件組：不加底色，只用較淡的「篩選條件」標出。 */
+/* 篩選條件的整句讀回只是一句說明，不能看起來像另一個條件組，所以不加底色，只用較淡的「篩選條件」標出。 */
 .filter-workspace .filter-readback {
   margin-top: var(--space-4);
   padding: 0;
@@ -8294,8 +8294,8 @@ button.category-tree__toggle:focus-visible { outline: 2px solid var(--color-acce
    打開時從標題長出來、字晚一點淡入，收起時字先淡掉、再收回標題，兩個方向都有動畫：
    只有打開有動畫、收起是一瞬間時，切換時畫面會閃動；收起也有動畫，下面的內容才跟著平順移動。
    頁籤底下原地切換的窗格標 data-motion-pane，只淡入、不改高度，舊的直接收起。窗格重新出現時帶 data-motion-revealing
-   （見 app.js 的 JetMotion.setShown），裡面原本就打開的展開區保持原樣，不因為窗格出現而再長一次。
-   整段重繪時中欄帶 data-motion-rendering（見 app.js 的 renderContent 與 JetMotion），重建出來的區塊直接是原本的樣子，不重播。
+   （見 app.js 的 JetMotion.setShown），裡面原本就打開的展開區保持原樣，不會因為窗格出現而再長一次。
+   整段重繪時中欄帶 data-motion-rendering（見 app.js 的 renderContent 與 JetMotion），重建出來的區塊直接是原本的樣子，不會重播動畫。
    收起與剛出現時的大小用 !important：元件自己的內距、外距規則寫得再具體，也不會讓收起的第一格跳一下。
    在直向 flex 裡的展開區預設不會縮得比內容小，所以 min-height 設 0，高度才真的跟著變。
    減少動態時由「Motion」一節的全域規則直接打開與收起。 */

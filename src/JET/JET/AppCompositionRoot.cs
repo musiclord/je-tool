@@ -14,14 +14,14 @@ namespace JET;
 /// </summary>
 public static partial class AppCompositionRoot
 {
-    /// <summary>診斷日誌 ring buffer 容量（dev-only;滿則覆寫最舊）。</summary>
+    /// <summary>開發用診斷日誌 ring buffer 容量，寫滿時會覆寫最舊的紀錄。</summary>
     private const int DiagnosticLogCapacity = 10_000;
     private const int SupportLogCapacity = 2_000;
 
     public static JetApplicationRuntime CreateRuntime(IHostShell hostShell, IJetEventPublisher? eventPublisher = null)
     {
-        // 開發者工具（dev.db.*）只存在於 Debug 組建：Release 不註冊 action、
-        // 前端依 system.ping.devToolsEnabled 隱藏開發面板。
+        // 開發者工具（dev.db.*）只存在於 Debug 組建：Release 組建不註冊相關 action，
+        // 前端則依 system.ping.devToolsEnabled 隱藏開發面板。
 #if DEBUG
         const bool enableDevTools = true;
 #else
@@ -59,11 +59,11 @@ public static partial class AppCompositionRoot
         // 案件鎖是跨程序的檔案鎖。鎖的 handle 由 runtime 擁有，關閉視窗或測試的 host dispose 時一定釋放。
         var localFileLockService = new LocalFileLockService(folder);
 
-        // 操作人員使用執行主機的 Windows 帳號，不接受前端 operatorId 覆寫。
-        // 保留網域或機器名稱，避免不同主機的同名本機帳號被合併；不另外接企業的登入認證。
-        // 建案者記的使用者全名在背景開始查，不拖慢視窗出現。
-        // 測試以 principalName 覆寫成隔離身分時不查這台電腦的帳號，使用者全名只用 userFullName 傳入的合成值，
-        // 開發者的真實姓名才不會寫進測試案件與報告。
+        // 使用者身分取自目前執行程序的 Windows 帳號，不採用前端傳入的 operatorId。
+        // 帳號保留網域或電腦名稱，避免不同電腦上的同名本機帳號互相混淆。
+        // 建案者所需的使用者全名在背景開始查詢，以免拖慢視窗啟動速度。
+        // 測試透過 principalName 注入隔離身分時不會查詢本機帳號，使用者全名只採用 userFullName 傳入的測試值，
+        // 避免把開發者的真實姓名寫進測試案件或報告。
         CurrentPrincipal currentPrincipal;
         if (principalName is null)
         {
@@ -108,11 +108,11 @@ public static partial class AppCompositionRoot
                 }
             }
         });
-        // 操作監看模組從旁記錄長時間的操作、跑太久或沒有正常結束的 SQL 與匯出進度，不改變操作的流程與結果。
+        // 操作監看模組只從旁記錄長時間的操作、跑太久或沒有正常結束的 SQL 與匯出進度，操作的流程與結果不受它影響。
         // 它只接在 dispatcher、SQLite 命令、事件發布與進入步驟的紀錄這四個地方。
         var operationMonitor = new OperationMonitor(loggerFactory.CreateLogger<OperationMonitor>(), operationMonitorOptions);
-        // 處理紀錄模組：操作成功後，把處理 GL 與 TB 的經過寫進案件資料夾給使用者追蹤，不改變操作的流程與結果。
-        // 它只接在 dispatcher 與事件發布兩個地方；讀情境的條件與筆數時，執行和畫面相同的唯讀查詢。
+        // 處理紀錄模組在操作成功後，把處理 GL 與 TB 的經過寫進案件資料夾給使用者追蹤，同樣不改變操作的流程與結果。
+        // 它只接在 dispatcher 與事件發布兩個地方。讀情境的條件與筆數時，它執行和畫面相同的唯讀查詢。
         IReadOnlyDictionary<string, IApplicationActionHandler>? queryHandlers = null;
         var processingLog = new ProcessingLogRecorder(
             folder,
@@ -133,7 +133,8 @@ public static partial class AppCompositionRoot
             logger: loggerFactory.CreateLogger<ProjectReportStore>());
         var session = new ProjectSession();
         // 開啟中的案件讀設定時，以案件資料庫記的設定為準。案件清單、建案、開案、刪除案件與刪除前預覽的 handler，
-        // 以及只顯示資料庫種類的開發者資料庫總覽，直接拿設定檔的 store：開案自己比對兩邊並提醒，其他的不靠這些設定作業。
+        // 以及只顯示資料庫種類的開發者資料庫總覽，直接使用設定檔的 store。開案會自己比對兩邊的設定並提醒使用者，
+        // 其他幾個 handler 的作業不依賴這些設定。
         IProjectStore protectedProjectStore = new ProtectedSettingsProjectStore(
             projectStore, new LocalProjectSettingStore(sqliteDatabase));
         // LoggerFactory.Create 不會釋放以執行個體加入的 provider；支援日誌最後才釋放，先寫完排隊中的案件紀錄，
@@ -153,8 +154,8 @@ public static partial class AppCompositionRoot
             var actionExecutionGate = new ActionExecutionGate();
 
             // SQLite 的整組 repository 只組一次。建案與載入依案件的資料庫種類從 catalog 選組，連同案件編號存進 session；
-            // 其他動作在一開始取 session 的快照，只用快照裡那一組。刪除非作用中案件時依該案件自己的 project.json
-            // 從 catalog 選組，不碰 session。catalog 只認得 SQLite，其他種類回 unsupported_provider。
+            // 其他動作在一開始取 session 的快照，只用快照裡那一組。刪除沒有開啟的案件時，依那個案件自己的 project.json
+            // 從 catalog 選組，不會動到 session。catalog 只認得 SQLite，其他種類回 unsupported_provider。
             var repositoryCatalog = CreateProjectRepositoryCatalog(
                 new ProjectRepositoryAssembly(
                     protectedProjectStore,
@@ -165,7 +166,7 @@ public static partial class AppCompositionRoot
                     session,
                     actionExecutionGate),
                 sqliteDatabase);
-            // 科目配對範本(空白範本供使用者填分類)寫出器：範本列由資料庫組的 AccountMappingExport 讀出。
+            // 寫出空白的科目配對範本，讓使用者填分類。範本的資料列由資料庫組的 AccountMappingExport 讀出。
             var accountMappingTemplateWriter = new AccountMappingTemplateWriter();
 
             var fileReader = new CompositeTabularFileReader(new OpenXmlSaxTableReader(), new CsvTableReader(),
@@ -188,7 +189,7 @@ public static partial class AppCompositionRoot
                 // 正式契約 handlers
                 new SystemPingHandler(enableDevTools),
             new OperationCancelHandler(cancellationRegistry),
-            // 使用者身分徽章：回報完整的 Windows 帳號（網域\帳號）與短名，不連線，也不會失敗。
+            // 使用者身分徽章：直接讀取本機的完整 Windows 帳號（網域\帳號）與短名，不需要網路連線，也不會失敗。
             new SystemWhoAmIHandler(currentPrincipal),
             new ProjectListLocalHandler(projectStore),
             new ProjectCreateHandler(
@@ -264,7 +265,7 @@ public static partial class AppCompositionRoot
             new ExportValidationReportsHandler(protectedProjectStore, session, events),
             new ExportPrescreenReportHandler(protectedProjectStore, session, events),
             new ExportCriteriaSelectionReportHandler(protectedProjectStore, session, events),
-            // 帳戶對應範本是給使用者填寫的工作檔，直接寫進案件資料夾，不經報告 store。
+            // 科目配對範本是給使用者填寫的工作檔，直接寫進案件資料夾，不經過報告 store。
             new ExportAccountMappingTemplateHandler(
                 accountMappingTemplateWriter, protectedProjectStore, folder, new LocalExportOutputFiles(), session, events),
             new LogAppendHandler(session),
@@ -272,7 +273,7 @@ public static partial class AppCompositionRoot
             new SupportLogExportHandler(
                 supportDiagnostic,
                 folder,
-                // 省略 projectId 時的輸出位置：%LOCALAPPDATA%\JET\logs\；測試釘 temp 目錄，不碰真的 %LOCALAPPDATA%。
+                // 省略 projectId 時輸出到 %LOCALAPPDATA%\JET\logs\。測試會改用暫存目錄，以免寫進實際的 %LOCALAPPDATA%。
                 Path.Combine(userProfileDirectory ?? GetUserProfileDirectory(), "logs"),
                 supportCaseHistory),
             new HostSelectFileHandler(hostShell, hostDialogProjectContext),
@@ -281,13 +282,13 @@ public static partial class AppCompositionRoot
             new HostExitAppHandler(hostShell)
             ];
 
-            // 開發者工具 action 只在 Debug 組建註冊；Release 呼叫 dev.db.* 得到 unknown action
+            // 開發者工具 action 只在 Debug 組建註冊；Release 組建呼叫 dev.db.* 會回傳 unknown action。
             if (enableDevTools)
             {
                 handlers.Add(new DevDbOverviewHandler(projectStore, session));
                 handlers.Add(new DevDbTableDataHandler(session));
-                // dev.log.exportFile：單鍵把完整診斷日誌篩成目前案件後，直接寫入該案件目錄。
-                // sink 不可讀時退回同一程序的 ring buffer；不另選路徑，也不退到 %LOCALAPPDATA%。
+                // dev.log.exportFile：按一次就把完整診斷日誌篩出目前案件的部分，直接寫進這個案件的資料夾。
+                // 檔案 sink 無法讀取時會改用同一程序的 ring buffer，不會另選其他輸出路徑，也不會退回到 %LOCALAPPDATA%。
                 handlers.Add(new DevLogExportFileHandler(
                     diagnostic!,
                     diagnosticFile?.FilePath,
@@ -341,22 +342,22 @@ public static partial class AppCompositionRoot
 
     private static string GetDiagnosticLogDirectory()
     {
-        // 診斷日誌檔(dev-only):每次啟動寫一檔到 %LOCALAPPDATA%\JET\logs\,供診斷時讀取執行時日誌。
+        // 開發用診斷日誌檔：每次啟動會在 %LOCALAPPDATA%\JET\logs\ 建立一個檔案，供診斷時讀取執行期間的日誌。
         return Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "JET", "logs");
     }
 
     private static string GetUserProfileDirectory()
     {
-        // 使用者層級的 JET 目錄 %LOCALAPPDATA%\JET\；省略 projectId 的支援日誌寫到它底下的 logs。
+        // 使用者層級的 JET 目錄 %LOCALAPPDATA%\JET\；省略 projectId 的支援日誌會寫到其下的 logs。
         return Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "JET");
     }
 
     private static string QualifiedWindowsName()
     {
-        // 完整的 Windows 帳號（網域\帳號）：避免不同機器的同名本機帳號被誤併，案件鎖記錄的持有人也用這個寫法。
-        // 受限環境取不到 token 時改用 UserDomainName\UserName，仍然是網域\帳號的完整寫法，不只寫帳號。
+        // 取得完整的 Windows 帳號（網域\帳號），避免不同電腦上的同名本機帳號互相混淆，案件鎖的持有人也採用相同格式。
+        // 無法取得程序權杖時改用 UserDomainName\UserName，維持網域\帳號的完整格式，不會只記錄帳號名稱。
         try
         {
             return System.Security.Principal.WindowsIdentity.GetCurrent().Name;
@@ -393,8 +394,8 @@ public static partial class AppCompositionRoot
     }
 
     /// <summary>
-    /// 先把事件照原樣交給原本的發布者，再讓監看模組與處理紀錄模組讀匯出進度；它們出錯時吞掉，
-    /// 前端收到的事件與發布的結果都不變。
+    /// 先把事件照原樣交給原本的發布者，再讓監看模組與處理紀錄模組讀取匯出進度。
+    /// 兩者在記錄過程中發生錯誤時會直接忽略，不會影響前端收到的事件與原本的發布結果。
     /// </summary>
     private sealed class MonitoredEventPublisher(
         IJetEventPublisher inner, IOperationMonitor monitor, IProcessingLog processingLog) : IJetEventPublisher
@@ -408,7 +409,7 @@ public static partial class AppCompositionRoot
             }
             catch (Exception)
             {
-                // 監看只做記錄，不影響事件發布。
+                // 監看只做記錄，出錯時直接略過，事件已經照常發布。
             }
 
             try
@@ -417,7 +418,7 @@ public static partial class AppCompositionRoot
             }
             catch (Exception)
             {
-                // 處理紀錄只做記錄，不影響事件發布。
+                // 處理紀錄只做記錄，出錯時直接略過，事件已經照常發布。
             }
         }
     }

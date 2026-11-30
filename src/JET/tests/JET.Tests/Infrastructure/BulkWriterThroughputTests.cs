@@ -6,13 +6,13 @@ using Xunit;
 namespace JET.Tests.Infrastructure;
 
 /// <summary>
-/// 批量列寫入吞吐量量測：N 萬列合成 GL 走匯入 staging 再落地投影的正式路徑，
-/// 在 SQLite 計時，用 <see cref="ITestOutputHelper"/> 記錄。執行時間不穩定，所以不檢查耗時；
-/// 唯一的硬斷言是投影列數等於母體列數。
+/// 批次列寫入的吞吐量量測：N 萬列合成 GL 先寫進匯入 staging，再照正式流程投影到 gl 資料表，
+/// 在 SQLite 上計時，結果用 <see cref="ITestOutputHelper"/> 記錄。執行時間不穩定，所以不檢查耗時，
+/// 唯一的硬性檢查是投影列數等於寫入的合成列數。
 /// </summary>
 public sealed class BulkWriterThroughputTests(ITestOutputHelper output)
 {
-    // lineItem 已對應（避免投影的逐傳票編號 UPDATE 路徑）——聚焦於寫入路徑本身的吞吐。
+    // lineItem 已經對應，投影時不走逐傳票編號的 UPDATE，量到的是寫入本身的吞吐量。
     private static GlMappingSpec Spec() => new(
         new Dictionary<string, string>
         {
@@ -31,7 +31,7 @@ public sealed class BulkWriterThroughputTests(ITestOutputHelper output)
     {
         for (var i = 0; i < count; i++)
         {
-            // 借貸交替：母體借/貸總額皆非零（避開退化母體守門），每列自成資料。
+            // 借貸交替，讓 GL 的借方與貸方總額都不是 0，才不會被借貸總額全為 0 的檢查攔下。每一列都是各自獨立的一筆。
             var debit = i % 2 == 0 ? "100" : "0";
             var credit = i % 2 == 0 ? "0" : "100";
             yield return new StagingRow(i + 2, new Dictionary<string, string>
@@ -82,7 +82,7 @@ public sealed class BulkWriterThroughputTests(ITestOutputHelper output)
             CancellationToken.None);
         projectionWatch.Stop();
 
-        // 正確性守恆（唯一硬斷言）：全母體投影、無漏列。
+        // 唯一的硬性檢查是每一列都投影進 GL，沒有漏列。
         Assert.Equal(rowCount, result.ProjectedRowCount);
 
         output.WriteLine(

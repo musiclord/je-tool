@@ -3,8 +3,8 @@ using System.Reflection;
 namespace JET.Domain;
 
 /// <summary>
-/// 支援日誌寫出的 JET 版本：匯出檔開頭、案件開啟事件與案件紀錄裡每個程序的標頭共用這一組。
-/// 維護者依版本、模組代號與組建設定取得相應版本的程式，對回例外裡的方法位置。
+/// 支援日誌寫出的 JET 版本資訊。匯出檔開頭、案件開啟事件，以及案件紀錄裡每個程序的標頭都用這一組。
+/// 維護者依版本、模組代號與組建設定找到對應版本的程式，再對回例外裡的方法位置。
 /// </summary>
 public static class SupportBuildInfo
 {

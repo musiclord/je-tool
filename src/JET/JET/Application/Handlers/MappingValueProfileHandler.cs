@@ -4,14 +4,14 @@ using JET.Domain;
 namespace JET.Application;
 
 /// <summary>
-/// mapping.valueProfile：查目前 GL 匯入批次裡一個來源欄有哪些值、各出現幾次。只讀不寫，回傳的值個數有上限。
-/// 來源欄在不在，由這裡拿欄名和 batch.Columns 逐字比對；計數留在資料庫的 SQL 裡做。
+/// mapping.valueProfile：查目前 GL 匯入批次裡一個來源欄有哪些值、各出現幾次。這個 action 不會寫入任何資料，回傳的值個數有上限。
+/// 來源欄存不存在，由這裡拿欄名和 batch.Columns 逐字比對；計數則交給資料庫的 SQL。
 /// </summary>
 public sealed class MappingValueProfileHandler(
     ProjectSession session) : IApplicationActionHandler
 {
     private const int DefaultLimit = 50;
-    // 一次最多比對幾個來源值；前端 ui-core.js 的 VALUE_PROFILE_MAX_VALUES 是鏡像，由架構測試比對。
+    // 一次最多比對幾個來源值。前端 ui-core.js 的 VALUE_PROFILE_MAX_VALUES 是同一個數字，由架構測試核對兩邊一致。
     internal const int MaxLimit = 100;
 
     public string Action => "mapping.valueProfile";
@@ -48,7 +48,7 @@ public sealed class MappingValueProfileHandler(
         }
         if (checkSourceValues && (comparisonOnly || !hasComparisonValues))
             throw JetPayloadRejection.Create(JetErrorCodes.InvalidPayload, "check_source_values_shape");
-        // 來源欄勾了往下填補時，值概況照填補後的值計數；只比對文字時不讀來源，帶它沒有意義。
+        // 來源欄勾了往下填補時，值概況照填補後的值計數。只比對文字（comparisonOnly）時不讀來源，帶 fillDown 沒有意義，所以兩者同時指定會被拒絕。
         var fillDown = false;
         if (payload.TryGetProperty("fillDown", out var fillDownElement))
         {
@@ -62,7 +62,7 @@ public sealed class MappingValueProfileHandler(
         {
             if (!hasComparisonValues)
                 throw JetPayloadRejection.Create(JetErrorCodes.InvalidPayload, "comparison_values_missing");
-            // 只整理前端送來的值：哪些值算同一個代碼，以及每個值的比對鍵。不查匯入批次，不讀資料，也不儲存或驗證配對設定。
+            // 只整理前端送來的值，判斷哪些值算同一個代碼，並算出每個值的比對鍵。這裡不查匯入批次、不讀資料，也不儲存或驗證配對設定。
             return new
             {
                 sourceColumn,

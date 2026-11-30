@@ -7,9 +7,9 @@ using Xunit;
 namespace JET.Tests.Infrastructure;
 
 /// <summary>
-/// 匯入規模煙霧測試（明確標註 smoke/scale，FIRST-Fast 豁免）。
-/// 斷言只鎖正確性（列數、欄位、首尾列身分）；耗時以 ITestOutputHelper 記錄，
-/// 不做時間斷言（執行時間不穩定）。量測值只寫進測試輸出，用來推估 140 萬列的匯入耗時。
+/// 匯入規模的 smoke test。名稱標明 smoke 與 scale，所以不要求像一般單元測試一樣很快跑完。
+/// 斷言只檢查正確性，包括列數、欄位與第一列和最後一列的內容。執行時間不穩定，所以不做時間斷言，
+/// 耗時只用 ITestOutputHelper 寫進測試輸出，用來推估 140 萬列的匯入耗時。
 /// </summary>
 public sealed class ImportScaleSmokeTests(ITestOutputHelper output)
 {
@@ -36,8 +36,8 @@ public sealed class ImportScaleSmokeTests(ITestOutputHelper output)
     [Fact]
     public async Task Replace100KRowXlsx_StreamsThroughSaxReaderIntoStaging()
     {
-        // 10 萬列混合型別（共用字串、數值、日期樣式、整數序號）；
-        // 外插：140 萬列 ≈ 14 × 本測試的匯入耗時
+        // 10 萬列混合型別的資料，包含共用字串、數值、日期樣式與整數序號。
+        // 140 萬列的匯入耗時大約是這個測試的 14 倍。
         var buildWatch = Stopwatch.StartNew();
         var path = BuildLargeFixture(RowCount);
         buildWatch.Stop();
@@ -74,7 +74,7 @@ public sealed class ImportScaleSmokeTests(ITestOutputHelper output)
             Assert.Equal(RowCount, result.Batch.RowCount);
             Assert.Equal(["傳票號碼", "金額", "過帳日期", "序號"], result.Batch.Columns);
 
-            // 首尾列身分 spot-check：值與來源列號都不能歪
+            // 抽查第一列與最後一列，值與來源列號都要對得上
             await using var connection = database.CreateConnection(projectId);
             await connection.OpenAsync();
             await using var command = connection.CreateCommand();
@@ -106,7 +106,7 @@ public sealed class ImportScaleSmokeTests(ITestOutputHelper output)
 
     private static string BuildLargeFixture(int rowCount)
     {
-        // 手刻 sheetData：RawXlsxBuilder 直寫 XML 比 ClosedXML DOM 快兩個數量級
+        // sheetData 直接用字串組出來，再交給 RawXlsxBuilder 照原樣寫成 XML，比用 ClosedXML 的 DOM 快兩個數量級
         var sheetData = new StringBuilder(rowCount * 96);
         sheetData.Append(
             """

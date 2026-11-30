@@ -9,10 +9,10 @@ using Xunit;
 namespace JET.Tests.Application;
 
 /// <summary>
-/// 產生報告時，報告檔寫好後才寫操作紀錄。寫不進去時回報成功並提醒：
-/// 回應的 warnings 附「檔案已產生，但這次產生的檔案沒有寫入操作紀錄。」，失敗記進支援日誌。
-/// 本機案件拿掉操作紀錄表，走正式的四種產生報告。寫入操作紀錄時往外丟錯誤的情形，
-/// 這裡用丟出錯誤的替身代替。
+/// 產生報告時，報告檔寫好後才寫操作紀錄。操作紀錄寫不進去時仍回報成功，
+/// 並在回應的 warnings 附上「檔案已產生，但這次產生的檔案沒有寫入操作紀錄。」提醒，失敗則記進支援日誌。
+/// 本機案件的測試會拿掉操作紀錄表，再走正式的四種產生報告動作。寫入操作紀錄時往外丟出錯誤的情形，
+/// 這裡用會丟出錯誤的替身模擬。
 /// </summary>
 public sealed class ReportExportOperationLogWarningTests
 {
@@ -69,7 +69,7 @@ public sealed class ReportExportOperationLogWarningTests
         Assert.Equal(nameof(InvalidOperationException), entry.Fields["error_type"]);
         Assert.DoesNotContain("Synthetic audit failure", JsonSerializer.Serialize(log.Snapshot()));
 
-        // 不經產生報告動作的寫入也一樣：報告檔照常發布，操作紀錄的失敗只記支援日誌。
+        // 不經過產生報告動作、直接寫入報告時也一樣，報告檔照常發布，操作紀錄寫不進去的失敗只記在支援日誌。
         var direct = await store.WriteAsync(projectId, request, CancellationToken.None);
         Assert.True(File.Exists(direct.FullPath));
     }

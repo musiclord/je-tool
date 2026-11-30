@@ -14,8 +14,8 @@ using static JET.Tests.Infrastructure.WorkingPaperWriterTestSupport;
 
 namespace JET.Tests.Infrastructure;
 
-/// <summary>底稿寫出器：已登記的 43 項外觀逐格比對與空狀態條件。其中欄位資訊頁 A1 的版本列五項，
-/// JET 不寫，登記成沒有對應，不比對外觀。</summary>
+/// <summary>底稿寫出器的外觀測試，逐格比對已登記的 43 項外觀與空狀態條件。其中欄位資訊頁 A1 的版本列有五項，
+/// JET 不寫這一列，所以登記成沒有對應，也不比對外觀。</summary>
 public sealed class WorkingPaperWriterAppearanceTests
 {
     [Fact]
@@ -267,7 +267,7 @@ public sealed class WorkingPaperWriterAppearanceTests
             WorkingPaperAppearanceIds.Skip(39).Take(4));
 
         // 沒有國定假日與補班日時，該段標題的那一列寫舊版的提示句，照舊版不加粗，
-        // 所以空白案件的這兩列不比對標題外觀，只確認提示句；欄寬不自動調整仍要比對。
+        // 所以空白案件的這兩列不比對標題外觀，只確認提示句。欄寬不自動調整這一點仍要比對。
         AssertReferenceBaseline(
             emptyDocument,
             entries,
@@ -286,7 +286,7 @@ public sealed class WorkingPaperWriterAppearanceTests
             normalTargets,
             WorkingPaperAppearanceIds.Skip(39).Take(4));
 
-        // 另一段有資料、這一段沒有資料時，這一段不套標題外觀，要和空白案件相同；
+        // 另一段有資料、這一段沒有資料時，這一段不套標題外觀，要和空白案件相同。
         // 兩段不共用同一欄時，才一併比對欄寬自動調整。
         AssertReferenceConditionMatchesBaseline(
             makeupDocument,
@@ -393,7 +393,7 @@ public sealed class WorkingPaperWriterAppearanceTests
         }
     }
 
-    // step4-1 第一頁疊在範本上寫，工作表預設列高沿用範本；接續工作表另外建立，預設列高照 12 點字級算。
+    // step4-1 第一頁疊在範本上寫，工作表的預設列高沿用範本。接續的工作表另外建立，預設列高照 12 點字級計算。
     [Fact]
     public async Task HighRiskVoucherDetailDefaultRowHeight_FirstPageKeepsTheTemplate_ContinuationFollowsTheFontSize()
     {

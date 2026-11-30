@@ -44,7 +44,7 @@ internal sealed record FilterResultQuerySnapshot(
             }
             catch (JsonException exception)
             {
-                // 游標不是這裡包的格式時（例如其他查詢的游標或被改動過的字串），一律回 stale_result，請畫面從第一頁重新載入，不猜它的來源。
+                // 游標不是這裡包出來的格式時，例如其他查詢的游標或被改動過的字串，一律回 stale_result，請畫面從第一頁重新載入，也不去猜它從哪裡來。
                 throw Stale(exception);
             }
         }

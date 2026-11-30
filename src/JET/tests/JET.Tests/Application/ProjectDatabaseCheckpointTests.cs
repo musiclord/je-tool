@@ -16,14 +16,14 @@ namespace JET.Tests.Application;
 /// 離開案件、開案失敗與結束 JET 時關閉這個案件的連線（見 IProjectDatabaseCheckpoint）。
 /// </summary>
 /// <remarks>
-/// SQLite 的情境另外開一條不進連線池的連線守在旁邊：別的測試清空全部連線池時，最後一條連線關閉也會併回並刪掉記錄檔，
-/// 有這條連線在，記錄檔清空只可能來自作業結束後的併回。這條連線沒有開交易，不擋併回。
+/// SQLite 的測試會另外開一條不進連線池的連線，測試期間一直開著。其他測試清空全部連線池時，最後一條連線關閉也會併回並刪掉記錄檔。
+/// 有這條連線開著，記錄檔被清空就只可能是作業結束後的併回造成的。這條連線沒有開交易，所以不會擋住併回。
 /// </remarks>
 public sealed class ProjectDatabaseCheckpointTests
 {
     private const int GlRows = 5_000;
 
-    // 比第一次送出匯入進度的兩萬列多，取消時交易一定還在寫。
+    // 列數比第一次送出匯入進度時的兩萬列多，所以取消時交易一定還在寫入。
     private const int CancelledGlRows = 30_000;
 
     [Theory]
@@ -135,7 +135,8 @@ public sealed class ProjectDatabaseCheckpointTests
         }
         finally
         {
-            // 斷言不成立時前一個案件的連線還留在連線池，暫存資料夾刪不掉，會蓋掉斷言本身；先清掉這裡的連線池。
+            // 斷言不成立時，前一個案件的連線還留在連線池，暫存資料夾會刪不掉，刪除失敗的錯誤會蓋掉斷言本身的失敗。
+            // 所以先清掉這裡的連線池。
             SqliteTestPool.ClearAllUnder(projects);
         }
     }
@@ -168,7 +169,8 @@ public sealed class ProjectDatabaseCheckpointTests
         }
         finally
         {
-            // 斷言不成立時前一個案件的連線還留在連線池，暫存資料夾刪不掉，會蓋掉斷言本身；先清掉這裡的連線池。
+            // 斷言不成立時，前一個案件的連線還留在連線池，暫存資料夾會刪不掉，刪除失敗的錯誤會蓋掉斷言本身的失敗。
+            // 所以先清掉這裡的連線池。
             SqliteTestPool.ClearAllUnder(projects);
         }
     }
@@ -238,7 +240,7 @@ public sealed class ProjectDatabaseCheckpointTests
         var name = $"checkpoint-exit-{provider}";
         var gl = WriteGl(workspace.Path, "gl.csv", GlRows);
 
-        // 畫面已經無法使用時，主機不經過離開案件就直接關窗；runtime 釋放時要關閉目前案件的資料庫。
+        // 畫面已經無法使用時，主機會不經過離開案件就直接關閉視窗，所以 runtime 釋放時要關閉目前案件的資料庫。
         using (var host = new HandlerTestHost(projectsRootPath: projects))
         {
             await host.DispatchAsync("project.create", CreatePayload(name, provider));
@@ -261,14 +263,14 @@ public sealed class ProjectDatabaseCheckpointTests
         using var guard = OpenGuard(databasePath, provider);
         await host.DispatchAsync("filter.commit", ScenarioPayload());
 
-        // 用開案規則升版時的整批取代把結果標成過期，這次寫入不經過 dispatcher，記錄檔裡留著沒併回的資料。
+        // 用開案時規則升版的整批取代，把結果標成過期。這次寫入不經過 dispatcher，所以記錄檔裡會留著沒併回的資料。
         await SavedScenarioReplay.ReplaceLikeRuleUpgradeAsync(host, context.ProjectId, provider);
         if (provider == ProjectDocument.DefaultDatabaseProvider)
         {
             Assert.True(LogLength(databasePath, provider) > 0, "前置條件：記錄檔裡應有還沒併回的資料");
         }
 
-        // 查詢先補算過期的命中結果再回傳；補算是查詢裡的寫入，結束時同樣要併回。
+        // 查詢會先補算過期的命中結果再回傳。補算是在查詢裡寫入資料，所以查詢結束時同樣要併回。
         var scenarios = await host.DispatchAsync(
             "query.highRiskSummaryScenarios", JsonSerializer.Serialize(new { scenarioPosition = (int?)null, pageSize = 20, search = (string?)null }));
         Assert.True(Assert.Single(scenarios.GetProperty("scenarios").EnumerateArray()).GetProperty("rowHitCount").GetInt64() > 0);
@@ -288,7 +290,7 @@ public sealed class ProjectDatabaseCheckpointTests
         Assert.False(Directory.Exists(Path.Combine(workspace.Path, "missing-case")), "收尾不應替不存在的案件建資料夾或資料庫");
     }
 
-    /// <summary>開始等待後，第一次收到指定的進度事件時要求取消；交易這時還在寫。</summary>
+    /// <summary>開始等待後，第一次收到指定的進度事件時就要求取消，這時交易還在寫入。</summary>
     private sealed class CancelAtFirstEvent(string eventName, CancellationTokenSource cancellation) : IJetEventPublisher
     {
         public volatile bool Armed;
@@ -361,7 +363,7 @@ public sealed class ProjectDatabaseCheckpointTests
     private static string DatabasePath(string projects, string name, string provider) =>
         Database(projects, provider).GetDatabasePath(name);
 
-    /// <summary>SQLite 的記錄檔是 jet.db-wal；檔案不在時算 0。</summary>
+    /// <summary>SQLite 的記錄檔是 jet.db-wal，檔案不存在時大小算 0。</summary>
     private static long LogLength(string databasePath, string provider)
     {
         var path = databasePath + "-wal";
@@ -377,7 +379,7 @@ public sealed class ProjectDatabaseCheckpointTests
         }
     }
 
-    /// <summary>SQLite 需要守著的連線，見類別說明。</summary>
+    /// <summary>SQLite 測試期間維持開啟的連線，用途見類別說明。</summary>
     private static SqliteConnection? OpenGuard(string databasePath, string provider)
     {
         var connection = new SqliteConnection(new SqliteConnectionStringBuilder
@@ -391,7 +393,7 @@ public sealed class ProjectDatabaseCheckpointTests
     }
 
     /// <summary>
-    /// 只複製資料庫檔，不帶記錄檔，再數副本裡的列數：JET 還開著案件時複製資料夾，拿到的副本要和 JET 看到的相同。
+    /// 只複製資料庫檔、不帶記錄檔，再計算副本裡的列數。JET 還開著案件時複製資料夾，拿到的副本要和 JET 看到的內容相同。
     /// </summary>
     private static async Task<long> CountInCopyAsync(
         string databasePath, string workspace, string copyName, string name, string provider, string table)
@@ -405,7 +407,7 @@ public sealed class ProjectDatabaseCheckpointTests
             await source.CopyToAsync(target);
         }
 
-        // 表名都是上面固定的幾個，不來自外部輸入。
+        // 表名只會是上面呼叫時寫死的幾個值，沒有外部輸入，所以可以直接組進 SQL。
         return await ScalarDirectAsync(copyPath, provider, $"SELECT COUNT(*) FROM {table};");
     }
 
@@ -425,7 +427,7 @@ public sealed class ProjectDatabaseCheckpointTests
         }
     }
 
-    /// <summary>不經 JET 的連線池直接讀一個值，讀完就關閉，不留下開著的檔案。</summary>
+    /// <summary>不經過 JET 的連線池直接讀一個值，讀完就關閉連線，避免留下開著的檔案。</summary>
     private static async Task<long> ScalarDirectAsync(string databasePath, string provider, string sql)
     {
         await using var connection = DirectConnection(databasePath, provider);

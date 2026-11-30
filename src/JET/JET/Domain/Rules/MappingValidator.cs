@@ -14,7 +14,7 @@ public static class MappingValidator
         IReadOnlyCollection<string> availableColumns)
     {
         var required = JetFieldCatalog.RequiredGlMappingKeys(spec.AmountMode);
-        // 借貸代碼至少填一側；只填一側時，另一側是其餘所有來源值。
+        // 借貸代碼至少要填一側。只填一側時，其餘所有來源值都算另一側。
         if (spec.AmountMode is GlAmountMode.AmountWithSide or GlAmountMode.AmountWithFlag
             && ((spec.Mapping.TryGetValue(GlMappingKeys.DrCrDebitCode, out var debit) && !string.IsNullOrWhiteSpace(debit))
                 || (spec.Mapping.TryGetValue(GlMappingKeys.DrCrCreditCode, out var credit) && !string.IsNullOrWhiteSpace(credit))))
@@ -74,7 +74,7 @@ public static class MappingValidator
                 continue;
             }
 
-            // drCrDebitCode 的值是借方代碼字面值（如 "D"、"1"），不是欄位名稱。
+            // drCrDebitCode 這類 key 存的是代碼本身，例如借方代碼 "D" 或 "1"，因此不必核對來源欄位是否存在。
             if (isLiteralMappingKey(key))
             {
                 continue;

@@ -10,18 +10,18 @@ using Xunit;
 namespace JET.Tests.Application;
 
 /// <summary>
-/// 結果失效測試：規則執行結果(validation_result、prescreen_result 與抽樣)是衍生資料,
-/// 一旦其實際上游被改寫，project.load 的 validationResult 或 prescreenResult 必須回 null（要求重跑），
-/// GL 與 TB 同層級修改，影響兩種 run，
-/// 科目配對／行事曆／授權清單只影響 prescreen。
+/// 結果失效測試。規則執行結果（validation_result、prescreen_result 與抽樣）是由上游資料算出來的，
+/// 上游資料一旦被改寫，project.load 回傳的 validationResult 或 prescreenResult 就必須是 null，表示需要重跑。
+/// 改寫 GL 或 TB 會同時影響兩種結果，
+/// 改寫科目配對、行事曆或授權編製人員清單只影響 prescreen。
 ///
-/// 設計技術：狀態轉換 —— 每條合法的「上游改寫」轉換各一測試,涵蓋三個失效機制:
-///   (a) 匯入 replace 清理交易（GL/TB/科目配對 re-import）
-///   (b) 重投影交易（mapping re-commit）
-///   (c) 行事曆 replace 交易（假日/補班匯入）
-/// oracle：依賴到該上游的 latest run 應為 JSON null；無依賴者必須保留。篩選命中失效時，
-/// 已存篩選情境也一起清掉（上游修改清除下游）。
-/// 每個測試自建 host（會變更狀態,不可共用 DemoProjectFixture）。
+/// 每一種合法的上游改寫各有一個測試，涵蓋三種失效機制：
+///   (a) 匯入時 replace 的清理交易（重新匯入 GL、TB 或科目配對）
+///   (b) 重投影交易（重新提交欄位配對）
+///   (c) 行事曆 replace 交易（匯入假日或補班日）
+/// 依賴這份上游資料的最近一次結果應回傳 JSON null，沒有依賴的結果必須保留。篩選命中失效時，
+/// 已儲存的篩選情境也會一起清除，因為上游修改會清除下游。
+/// 每個測試都自己建立 host，因為測試會改變案件狀態，不能共用 DemoProjectFixture。
 /// </summary>
 public static class ResultInvalidationTestSupport
 {
@@ -103,7 +103,7 @@ public static class ResultInvalidationTestSupport
         return loaded.GetProperty(LoadedResultProperty(resultKind)).ValueKind;
     }
 
-    /// <summary>讀取抽樣表的 (voucher_number, line_item) 身分清單(依抽樣排序鍵還原)。</summary>
+    /// <summary>讀取抽樣表抽中的 (voucher_number, line_item) 清單，依 voucher_number 與 line_item 排序。</summary>
     internal static async Task<List<(string Doc, string Line)>> ReadSampleKeysAsync(
         HandlerTestHost host, string projectId)
     {
@@ -112,7 +112,7 @@ public static class ResultInvalidationTestSupport
         await connection.OpenAsync();
 
         await using var command = connection.CreateCommand();
-        // 依身分排序(非插入序):比對的是「抽中哪些列」的集合,不綁抽樣 tie-break 的插入順序。
+        // 這裡比對的是抽中哪些列，所以依 voucher_number 與 line_item 排序，不依插入順序，抽樣同分時的插入順序就不會影響比對。
         command.CommandText =
             "SELECT voucher_number, line_item FROM inf_sample ORDER BY voucher_number, line_item;";
 
@@ -293,8 +293,8 @@ public static class ResultInvalidationTestSupport
         AssertResultState(before.PrescreenResultJson, after.PrescreenResultJson, clearsPrescreen);
         Assert.Equal(clearsFilterHits ? 0 : before.FilterHitCount, after.FilterHitCount);
 
-        // 上游修改會清除下游：命中失效時，已存情境定義與版本也一起清掉；
-        // 若政策保留命中，定義與版本也必須逐字保留。
+        // 上游修改會清除下游。命中失效時，已存情境的定義與版本也一起清掉。
+        // 如果這次修改保留命中，定義與版本也必須逐字保留。
         if (clearsFilterHits)
         {
             Assert.Empty(after.ScenarioDefinitions);
@@ -308,7 +308,7 @@ public static class ResultInvalidationTestSupport
             Assert.Equal(before.FilterResultRevision, after.FilterResultRevision);
         }
 
-        // gl_control_total 不屬共用 reset；只有 GL projection 會在自己的交易內 upsert。
+        // gl_control_total 不在共用的重設範圍內，只有 GL 投影會在自己的交易裡 upsert 它。
         Assert.Equal(expectedGlControlTotal, after.GlControlTotal);
     }
 

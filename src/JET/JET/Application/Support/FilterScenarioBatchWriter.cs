@@ -5,7 +5,7 @@ using Microsoft.Extensions.Logging;
 
 namespace JET.Application;
 
-/// <summary>一次只存、刪或重新檢查一個情境時用到的資料庫介面；由 handler 從作用中案件逐一取出後傳入。</summary>
+/// <summary>存、刪或重新檢查情境時用到的資料庫介面，由 handler 從作用中案件逐一取出後傳入。</summary>
 internal sealed record FilterScenarioStores(
     IFilterScenarioStore Scenarios,
     IFilterFactsPort Facts,
@@ -18,7 +18,7 @@ internal sealed record FilterScenarioStores(
     ICalendarStore Calendar);
 
 /// <summary>
-/// 第五步一次只存、刪或重新檢查一個情境。
+/// 第五步一次只存或刪一個情境，重新檢查則一次檢查全部已存情境。
 /// 後端是已存情境的唯一來源：畫面只送正在處理的那一個，其他情境由這裡從資料庫讀出、照原樣寫回，
 /// 不經畫面重組，也不用儲存規則重新檢查。寫回的內容由 <see cref="FilterScenarioRuleUpgrade.PlanWrite"/> 決定：
 /// 平常儲存只算這一個情境的結果、移除只刪這一個的結果，其他情境存好的結果不重算；有不合格的情境時只寫定義、
@@ -179,7 +179,7 @@ internal static class FilterScenarioBatchWriter
             RuleLogicVersions.StampSavedFilterDefinition(raw.RootElement),
             nowUtc)
         {
-            // 修改沿用原本的情境編號；新增取目前最大的編號加一，不和還在的情境重複。
+            // 修改沿用原本的情境編號；新增時取目前最大的編號加一，所以不會和還在的情境重複。
             ScenarioId = target <= saved.Count
                 ? saved[target - 1].ScenarioId
                 : saved.Count == 0 ? 1 : saved.Max(other => other.ScenarioId) + 1

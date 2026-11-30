@@ -6,8 +6,8 @@ using Xunit;
 namespace JET.Tests.Infrastructure;
 
 /// <summary>
-/// <c>operation_log</c> 的 append-only 由資料庫層強制：
-/// SQLite 以 BEFORE UPDATE／BEFORE DELETE trigger 的 <c>RAISE(ABORT, …)</c> 只擋改與刪，INSERT 照常。
+/// <c>operation_log</c> 的 append-only 由資料庫層強制執行：
+/// SQLite 以 BEFORE UPDATE 與 BEFORE DELETE 觸發器的 <c>RAISE(ABORT, …)</c> 禁止修改與刪除，但 INSERT 照常運作。
 /// </summary>
 public sealed class ProjectOperationAppendOnlyTests
 {

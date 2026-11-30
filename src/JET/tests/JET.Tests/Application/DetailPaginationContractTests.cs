@@ -26,7 +26,7 @@ public sealed class DetailPaginationContractTests
             {
                 var preview = await host.DispatchAsync("query.dataPreview", JsonSerializer.Serialize(new { dataset, offset, limit = 9999 }));
                 var rows = preview.GetProperty("rows").EnumerateArray().ToArray();
-                // 總筆數與統計只在第一頁（offset 0）計算，換頁沿用第一頁的值，不再重掃完整資料。
+                // 總筆數與統計只在第一頁（offset 0）計算，換頁時沿用第一頁的值，不會重新掃描全部資料。
                 if (offset == 0)
                 {
                     Assert.Equal(count, preview.GetProperty("totalCount").GetInt64());
@@ -230,7 +230,7 @@ public sealed class DetailPaginationContractTests
             var page = await host.DispatchAsync(action, JsonSerializer.Serialize(request));
             var rows = page.GetProperty("rows").EnumerateArray().ToArray();
             Assert.InRange(rows.Length, 0, 200);
-            // 第一頁回完整查詢範圍的總筆數；帶游標的續頁不再計數，回 null。
+            // 第一頁回傳整個查詢範圍的總筆數，帶游標的後續頁面不再計數，總筆數回 null。
             if (cursor is null) Assert.Equal(expectedCount, page.GetProperty("totalCount").GetInt64());
             else Assert.Equal(JsonValueKind.Null, page.GetProperty("totalCount").ValueKind);
             result.AddRange(rows);

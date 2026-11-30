@@ -384,7 +384,7 @@ internal static class ProjectLogFileWriter
         CancellationToken cancellationToken)
     {
         var fullDirectory = Path.GetFullPath(directory);
-        // 寫不進資料夾時的句子，不寫例外型別。
+        // 無法寫入資料夾時顯示的錯誤訊息，不包含底層例外型別。
         var writeFailure = $"{log.Name}無法寫入 JET 的日誌資料夾。請確認磁碟空間與資料夾權限後再試一次。";
         try
         {
@@ -413,8 +413,8 @@ internal static class ProjectLogFileWriter
         var fileName = $"{prefix}-{DateTimeOffset.UtcNow:yyyyMMdd-HHmmssfff}-{token[..8]}.txt";
         var destinationPath = Path.Combine(projectDirectory, fileName);
         var temporaryPath = Path.Combine(projectDirectory, $".{prefix}-{token}.tmp");
-        // 失敗分兩種。讀來源的失敗照原樣丟出，例如逐行讀取的診斷日誌檔到這裡才開啟，開不了或讀不了；
-        // 呼叫端依例外的型別決定要不要改用其他來源。只有寫輸出檔的失敗才包成 support_log_export_failed。
+        // 失敗分成兩種處理：讀取來源時發生錯誤（例如逐行讀取的診斷日誌檔無法開啟或讀取失敗）會照原樣往外丟，
+        // 讓呼叫端依例外型別決定是否改用其他來源；只有寫入輸出檔失敗時才會包裝成 support_log_export_failed。
         var sourceFaulted = false;
         try
         {

@@ -10,7 +10,7 @@ using static JET.Tests.Application.ResultInvalidationTestSupport;
 
 namespace JET.Tests.Application;
 
-/// <summary>結果失效：GL 重投影、篩選命中與配對匯入失敗回退。</summary>
+/// <summary>結果失效測試：GL 重投影、篩選命中，以及配對匯入失敗時的回復。</summary>
 public sealed class ResultInvalidationProjectionAndFilterTests
 {
     [Theory]
@@ -67,10 +67,10 @@ public sealed class ResultInvalidationProjectionAndFilterTests
     }
 
     /// <summary>
-    /// 原子性:結果清除與上游改寫同一交易,失敗即一併回退,不出現
-    /// 「資料已換/已清、舊結果還在」或「舊結果已清、資料未換」的半態。
-    /// oracle:科目配對 re-import 投影失敗(非法分類)→ projection_failed,
-    /// 既有 target(100 列)與既有 prescreen 結果皆完整保留。
+    /// 清除結果與改寫上游資料必須在同一筆交易內完成，失敗時一起回復，
+    /// 所以不會出現「資料已更新或清除，舊結果卻還在」或「舊結果已清除，資料卻沒換」的中間狀態。
+    /// 這裡讓科目配對重新匯入時因為非法分類而投影失敗，應回傳 projection_failed，
+    /// 原有的 account_mapping（100 列）與 prescreen 結果都要完整保留。
     /// </summary>
     [Fact]
     public async Task FailedAccountMappingReimport_RollsBackResultClearAndKeepsOldData()
@@ -78,7 +78,7 @@ public sealed class ResultInvalidationProjectionAndFilterTests
         using var host = new HandlerTestHost();
         var context = await DemoProjectPipeline.SetupAsync(host, importAccountMapping: false);
 
-        // 先成功匯入科目配對(target=100)並跑預篩選(結果已保存)。
+        // 先成功匯入科目配對，讓 account_mapping 有 100 列，再執行預篩選並確認結果已儲存。
         var goodFile = await DemoProjectPipeline.DispatchDemoFixtureAsync(
             "demo.exportAccountMappingFile");
         await host.DispatchAsync("import.accountMapping.fromFile", JsonSerializer.Serialize(new
@@ -89,7 +89,7 @@ public sealed class ResultInvalidationProjectionAndFilterTests
         await host.DispatchAsync("prescreen.run");
         Assert.NotEqual(JsonValueKind.Null, LatestResultKind(await LoadAsync(host, context.ProjectId), "prescreen"));
 
-        // 失敗的 re-import:含非法分類,投影層整批 rollback。
+        // 失敗的重新匯入：檔案含非法分類，投影層應整批回復。
         var badPath = Path.Combine(
             Path.GetTempPath(), "jet-invalidation-tests", Guid.NewGuid().ToString("N") + ".csv");
         Directory.CreateDirectory(Path.GetDirectoryName(badPath)!);
@@ -100,18 +100,18 @@ public sealed class ResultInvalidationProjectionAndFilterTests
             "import.accountMapping.fromFile", JsonSerializer.Serialize(new { filePath = badPath })));
         Assert.Equal("projection_failed", ex.Code);
 
-        // 舊 target 完整保留(replace 清理與結果清除都隨交易回退)。
+        // 原有的 account_mapping 要完整保留，因為 replace 的清理與結果清除都隨交易回復。
         Assert.Equal(DemoDataFactory.TbAccountCount, await DemoProjectPipeline.QueryScalarAsync(
             host, context.ProjectId, "SELECT COUNT(*) FROM account_mapping;"));
-        // 舊結果一併保留:結果清除不在資料改寫成功之前「先行落地」。
+        // 舊結果也要保留，表示資料改寫成功之前，結果不會先被清除。
         Assert.NotEqual(JsonValueKind.Null, LatestResultKind(await LoadAsync(host, context.ProjectId), "prescreen"));
     }
 
     /// <summary>
-    /// entry_id 紀律:重投影使 AUTOINCREMENT 的 entry_id 重新編號,但
-    /// INF 抽樣以批次穩定的 source_row_number 排序,故同一 staging 重投影 + 重跑必得相同樣本。
-    /// 同時驗證結果失效的不變量:重投影後、重跑前,抽樣表為空(舊樣本隨結果失效清除)。
-    /// oracle:可重現性性質(metamorphic)—— 抽中的 (voucher_number, line_item) 集合不變。
+    /// 重投影會讓 AUTOINCREMENT 的 entry_id 重新編號，但
+    /// INF 抽樣依批次內固定不變的 source_row_number 排序，所以同一份 pbc_gl 重投影並重跑後，一定會抽出相同的樣本。
+    /// 這裡也驗證結果失效的規則：重投影後、重跑前，抽樣表必須是空的，因為舊樣本會隨結果失效清除。
+    /// 抽中的 (voucher_number, line_item) 集合要維持不變。
     /// </summary>
     [Fact]
     public async Task RecommitGlMapping_SampleReproducesAcrossReprojection()
@@ -121,9 +121,9 @@ public sealed class ResultInvalidationProjectionAndFilterTests
 
         await host.DispatchAsync("validate.run");
         var before = await ReadSampleKeysAsync(host, context.ProjectId);
-        Assert.Equal(59, before.Count); // 前置:正式 INF 表格固定 59 筆，樣本確已落地
+        Assert.Equal(59, before.Count); // 前置檢查：正式 INF 表格固定為 59 筆，確認樣本已寫入
 
-        // 重投影(entry_id 全部重新編號)；舊抽樣隨結果失效清除。
+        // 重投影會讓 entry_id 全部重新編號，舊抽樣應隨結果失效清除。
         await host.DispatchAsync("mapping.commit.gl", JsonSerializer.Serialize(new
         {
             mapping = JsonSerializer.Deserialize<Dictionary<string, string>>(
@@ -136,7 +136,7 @@ public sealed class ResultInvalidationProjectionAndFilterTests
         await host.DispatchAsync("validate.run");
         var after = await ReadSampleKeysAsync(host, context.ProjectId);
 
-        // source_row_number 排序穩定 → 重投影 + 重跑得到完全相同的抽樣身分。
+        // source_row_number 的順序固定，所以重投影並重跑後會抽出完全相同的分錄。
         Assert.Equal(before, after);
     }
 }

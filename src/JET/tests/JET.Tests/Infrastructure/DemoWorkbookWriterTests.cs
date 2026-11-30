@@ -36,7 +36,7 @@ public sealed class DemoWorkbookWriterTests
         var first = await writer.WriteGlAsync(data, CancellationToken.None);
         var second = await writer.WriteGlAsync(data, CancellationToken.None);
 
-        Assert.Equal(first.FilePath, second.FilePath); // 同一行程只寫一次,重用同檔
+        Assert.Equal(first.FilePath, second.FilePath); // 同一行程只寫一次，重用同一個檔案
         Assert.True(File.Exists(first.FilePath));
     }
 

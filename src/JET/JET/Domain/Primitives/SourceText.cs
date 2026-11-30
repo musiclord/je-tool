@@ -11,8 +11,8 @@ public static class SourceText
     public static string Trim(string value) => value.Trim();
 
     /// <summary>
-    /// 文字的比較鍵：去掉頭尾空白後用 ToUpperInvariant 轉成大寫。資料庫端對欄位取 UPPER(TRIM(...))，
-    /// 條件值與搜尋文字用這個方法，兩邊才會算出相同的鍵。只用來比對，不拿來顯示或存回資料。
+    /// 文字的比較鍵，去掉頭尾空白後用 ToUpperInvariant 轉成大寫。資料庫端對欄位取 UPPER(TRIM(...))，
+    /// 條件值與搜尋文字也用這個方法，兩邊才會算出相同的鍵。這個鍵只用來比對，不拿來顯示，也不存回資料。
     /// </summary>
     public static string ComparisonKey(string value) => Trim(value).ToUpperInvariant();
 }

@@ -9,7 +9,7 @@ public sealed class ImportParsingErrorWorkflowTests
     public static IEnumerable<object[]> Cases()
     {
         foreach (var provider in new[] { "sqlite" })
-        // 日期型別的攸關資料元素讀不成日期時不是錯誤，那一格當成沒有日期，所以不在這裡。
+        // 日期型別的攸關資料元素讀不成日期時，那一格只會當成沒有日期，不算錯誤，所以這裡沒有列出這一種。
         foreach (var kind in new[] { "amount", "glDate", "rdeAmount" }) yield return [provider, kind];
     }
 

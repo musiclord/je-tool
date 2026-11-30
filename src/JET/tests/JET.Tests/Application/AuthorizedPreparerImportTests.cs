@@ -45,7 +45,7 @@ public sealed class AuthorizedPreparerImportTests
         {
             var imported = await ImportAsync(host, path);
             Assert.Equal(3, imported.GetProperty("rowCount").GetInt32());
-            // GL 中 E01 出現兩列，e02 出現一列；名單只有兩位人員命中，而不是三列。
+            // GL 中 E01 出現兩列、e02 出現一列。命中數按名單上的人員計算，所以這三列 GL 只算成兩位人員。
             Assert.Equal(2, imported.GetProperty("matchedPreparerCount").GetInt64());
             var reloaded = await LoadAuthorizedStateAsync(host, projectId);
             Assert.Equal(2, reloaded.GetProperty("matchedPreparerCount").GetInt64());
@@ -292,7 +292,7 @@ public sealed class AuthorizedPreparerImportTests
             sheet.Cell(row, 1).Value = identifier;
             sheet.Cell(row, 2).Value = "Synthetic row";
         }
-        // 第 7 列完全空白，不計入讀到的資料列；第 5 列只有選取欄空白，必須計入略過空白。
+        // 第 7 列完全空白，不計入讀到的資料列。第 5 列只有選取欄空白，必須算進略過的空白列。
     });
 
     private static string WriteSingleIdentifier(string identifier) => TestWorkbookBuilder.WriteWorkbook(sheet =>

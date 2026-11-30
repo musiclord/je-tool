@@ -16,8 +16,8 @@ internal sealed record AccountComparisonPlan(ProcedureVerdict Verdict)
 internal sealed record AccountComparisonFacts(long DifferenceAccountCount);
 
 /// <summary>
-/// GL 與 TB 逐科目比對的規劃與結果判定，不綁特定資料庫。存入筆數與合計核對的數字由 Infrastructure 讀出，
-/// 由 AuditCore 算是否相符，再由 handler 轉成回應的格式；這組數字不影響逐科目比對回報的 status。
+/// GL 與 TB 逐科目比對的規劃與結果判定，這段邏輯不綁定特定資料庫。存入筆數與合計核對的數字由 Infrastructure 讀出，
+/// 由 AuditCore 判斷是否相符，再由 handler 轉成回應的格式。這組數字不會影響逐科目比對回報的 status。
 /// </summary>
 internal static class AccountComparisonProcedure
 {
@@ -33,7 +33,7 @@ internal static class AccountComparisonProcedure
 
     internal static ProcedureDefinition Definition { get; } = BuildDefinition();
 
-    /// <summary>逐科目比對無法執行時，驗證報告上的短註記；能執行時是 null。</summary>
+    /// <summary>逐科目比對無法執行時，驗證報告上的短註記。能執行時是 null。</summary>
     internal static string? ReportNote(string? naReason) => naReason is null
         ? null
         : string.Equals(naReason, MissingTbImportReason, StringComparison.Ordinal)
@@ -41,8 +41,8 @@ internal static class AccountComparisonProcedure
             : MissingTbMappingNote;
 
     /// <summary>
-    /// 逐科目比對能不能執行；<paramref name="naReason"/> 是無法執行的原因句，能執行時是 null。
-    /// 無法執行時不讀差異科目：這時只有 GL 的科目都會被算成差異，不能拿來判定有沒有完整性差異。
+    /// 判斷逐科目比對能不能執行。<paramref name="naReason"/> 是無法執行的原因句，能執行時是 null。
+    /// 無法執行時不讀差異科目，因為這時只出現在 GL 的科目都會被算成差異，無法用來判定有沒有完整性差異。
     /// </summary>
     internal static bool IsApplicable(string? naReason) => naReason is null;
 

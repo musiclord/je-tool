@@ -8,7 +8,7 @@ namespace JET.Tests.Application;
 
 /// <summary>
 /// 核對 facts、摘要發布與提交後的導覽里程碑（post-commit navigation milestone）。
-/// 正式的 port 把 facts 相關的樣本與摘要一起提交；這些 handler 替身保留例外的先後順序，
+/// 正式的 port 把 facts 相關的樣本與摘要一起提交。這裡的 handler 替身保留例外發生的先後順序，
 /// 真正的資料庫回復由 WriteFailureRollbackTests 核對。
 /// </summary>
 public sealed class ValidateRunFailureBoundaryTests
@@ -74,7 +74,7 @@ public sealed class ValidateRunFailureBoundaryTests
     {
         var boundary = Boundary(milestoneFailure: new BoundaryFailure("milestone"));
 
-        // 已commit後的導航戳記失敗只能記日誌，不能改報資料作業失敗。
+        // 資料已經 commit 之後，導覽戳記寫入失敗只能記進日誌，不能把資料作業改報成失敗。
         var response = Assert.IsType<JsonElement>(await boundary.Handler.HandleAsync(default, CancellationToken.None));
         Assert.Equal(1, boundary.FactsPort.Calls);
         Assert.Equal(1, boundary.RunStore.SaveCalls);
@@ -122,7 +122,7 @@ public sealed class ValidateRunFailureBoundaryTests
             // 目前版本建案一定寫入 INF 抽樣種子與版本；缺這兩個欄位的設定檔會被拒絕。
             SampleSeedVersion: JetAuditProgram.CurrentInfSamplingAlgorithmVersion);
         var resultStore = new RecordingRunStore(summaryFailure);
-        // summary保存由正式facts port在callback之後執行。
+        // 摘要儲存由正式 facts port 在回呼之後執行。
         var factsPort = new RecordingFactsPort(factsFailure, resultStore);
         var projectStore = new RecordingProjectStore(document, milestoneFailure);
         // handler 從作用中案件的資料庫組取 repository，替身放進資料庫組後再進入 session。
@@ -200,7 +200,7 @@ public sealed class ValidateRunFailureBoundaryTests
                 UnbalancedVouchers: [],
                 BlankRecordRows: [],
                 ControlTotals: null,
-                // 空母體替身必須明示已測得0/0，讓summary及milestone失敗邊界被測到。
+                // GL 是空的，替身仍要明確給出已測得的 0/0，摘要與導覽里程碑的失敗邊界才測得到。
                 AmountBinCounts: [], VoucherNumberAcrossGlDates: new VoucherNumberAcrossGlDatesCounts(0, 0), SourceQualitySampleRows: []);
             var record = finalize(facts);
             await (resultStore ?? throw new InvalidOperationException("Missing summary store.")).SaveAsync(

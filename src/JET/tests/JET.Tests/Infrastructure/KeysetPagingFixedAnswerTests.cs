@@ -58,7 +58,7 @@ public sealed class KeysetPagingFixedAnswerTests
             await seed.ExecuteNonQueryAsync();
         }
 
-        // 升冪：alice(V2|1、V3|2 依 entry_id)、bob(V1|1、V2|2)、空值最後（V1|2、V3|1）。
+        // 升冪：alice（V2|1、V3|2 依 entry_id）、bob（V1|1、V2|2），空值排最後（V1|2、V3|1）。
         Assert.Equal(
             ["V2|1|alice", "V3|2|alice", "V1|1|bob", "V2|2|bob", "V1|2|∅", "V3|1|∅"],
             await WalkAsync(db, id, new PageSort("approvedBy", PageSortDirection.Ascending), null));

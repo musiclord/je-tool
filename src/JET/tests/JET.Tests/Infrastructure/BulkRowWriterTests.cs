@@ -5,14 +5,14 @@ using Xunit;
 namespace JET.Tests.Infrastructure;
 
 /// <summary>
-/// <see cref="IBulkRowWriter"/> 的行為。
-/// oracle：手工固定值 + 直接讀回（值＋身分）。覆蓋：全欄提供的 staging 寫入、auto-id 欄（entry_id）
-/// 由引擎補齊且 MAX+1 起編、NULL 欄映射、型別強制轉換（int↔long）、同交易內可見、commit 後持久化、
-/// 值個數不符 fail loud。
+/// 驗證 <see cref="IBulkRowWriter"/> 的基本行為。
+/// 測試寫入手寫的固定值後直接讀回，核對每一列的值，也核對讀回的是哪一列。涵蓋提供全部欄位的 staging 寫入、
+/// 由資料庫自動編號並從目前最大值加 1 起編的 entry_id、NULL 欄位、混用 int 與 long 時寫入的值、同一個交易內讀得到剛寫入的列、
+/// 提交後資料留在資料庫，以及值的個數不符時直接拋出例外。
 /// </summary>
 public abstract class BulkRowWriterTests : IDisposable
 {
-    // gl 的 17 個可寫欄（不含 entry_id auto-id；與 LocalGlRepository.TargetColumns 對齊）。
+    // gl 可寫入的 17 個欄位，不含自動編號的 entry_id，和 LocalGlRepository.TargetColumns 一致。
     private static readonly string[] TargetGlColumns =
     [
         "batch_id", "source_row_number",
@@ -49,21 +49,22 @@ public abstract class BulkRowWriterTests : IDisposable
 
         await using (var writer = _db.CreateBulkRowWriter(connection, transaction, "pbc_gl", StagingColumns))
         {
-            // 混入 int（row_number 是 BIGINT）與 long（source_row_number 是 INTEGER）——寫入器依欄型別強制轉換。
+            // row_number 與 source_row_number 在 SQLite 都是 INTEGER 欄，這裡刻意混用 int 與 long，兩種型別寫進去的值都要正確。
             await writer.AppendAsync(["b1", 1, 1, 10L, "{\"a\":\"1\"}"], CancellationToken.None);
             await writer.AppendAsync(["b1", 2L, 1, 20, "{\"a\":\"2\"}"], CancellationToken.None);
             await writer.CompleteAsync(CancellationToken.None);
         }
 
-        // 同交易內可見。
+        // 同一個交易內就讀得到剛寫入的列。
         Assert.Equal(2L, await ScalarAsync(connection, transaction, "SELECT COUNT(*) FROM pbc_gl;"));
-        // row_number(BIGINT) 收 int 1,2 → 3；source_row_number(INTEGER) 收 long 10,int 20 → 30（型別強制轉換落值正確）。
+        // row_number 收到 int 1 與 long 2，合計是 3。source_row_number 收到 long 10 與 int 20，合計是 30。
+        // 兩個合計都對，代表混用型別時存進去的值沒有錯。
         Assert.Equal(3L, await ScalarAsync(connection, transaction, "SELECT SUM(row_number) FROM pbc_gl;"));
         Assert.Equal(30L, await ScalarAsync(connection, transaction, "SELECT SUM(source_row_number) FROM pbc_gl;"));
 
         await transaction.CommitAsync(CancellationToken.None);
 
-        // commit 後持久化。
+        // 提交之後，不在交易內的查詢也讀得到這兩列。
         Assert.Equal(2L, await ScalarAsync(connection, transaction: null, "SELECT COUNT(*) FROM pbc_gl;"));
     }
 
@@ -76,7 +77,7 @@ public abstract class BulkRowWriterTests : IDisposable
 
         await using (var writer = _db.CreateBulkRowWriter(connection, transaction, "gl", TargetGlColumns))
         {
-            // line_item / approval_date / source_module / approved_by 為 null → 寫入器轉 NULL。
+            // line_item、approval_date、source_module 與 approved_by 傳入 null 時，寫入器應轉成資料庫 NULL。
             await writer.AppendAsync(
                 ["b1", 1L, "D01", null, "2025-01-01", null, "1101", "Cash", "desc", null, "u", null, 0, 100L, 100L, 0L, "DEBIT"],
                 CancellationToken.None);
@@ -93,7 +94,7 @@ public abstract class BulkRowWriterTests : IDisposable
             "FROM gl ORDER BY entry_id;";
         await using var reader = await read.ExecuteReaderAsync(CancellationToken.None);
 
-        // 第一列：entry_id 由引擎自 MAX(0)+1 = 1 起編、line_item NULL、is_manual 0、amount 100。
+        // 第一列的 entry_id 由資料庫自動從 1 起編，line_item 是 NULL，is_manual 是 0，amount 是 100。
         Assert.True(await reader.ReadAsync(CancellationToken.None));
         Assert.Equal(1L, reader.GetInt64(0));
         Assert.Equal("D01", reader.GetString(1));
@@ -102,7 +103,7 @@ public abstract class BulkRowWriterTests : IDisposable
         Assert.Equal(100L, reader.GetInt64(4));
         Assert.Equal("DEBIT", reader.GetString(5));
 
-        // 第二列：entry_id 2、line_item "L2"、is_manual 1、負金額 -50 保留、dr_cr CREDIT。
+        // 第二列的 entry_id 是 2，line_item 是 "L2"，is_manual 是 1，負金額 -50 原樣保留，dr_cr 是 CREDIT。
         Assert.True(await reader.ReadAsync(CancellationToken.None));
         Assert.Equal(2L, reader.GetInt64(0));
         Assert.Equal("L2", reader.GetString(2));
@@ -127,7 +128,7 @@ public abstract class BulkRowWriterTests : IDisposable
             await first.CompleteAsync(CancellationToken.None);
         }
 
-        // 第二個寫入器建構時查 MAX(entry_id)+1，看得到第一個寫入器已 flush 的列（同交易可見）→ 續編 3。
+        // entry_id 由 SQLite 的 AUTOINCREMENT 編號。第二個寫入器在同一個交易裡接著寫入，編號接在第一個寫入器用過的最大值後面，所以是 3。
         await using (var second = _db.CreateBulkRowWriter(connection, transaction, "gl", TargetGlColumns))
         {
             await second.AppendAsync(TargetRow("D03", 3L), CancellationToken.None);
@@ -150,8 +151,8 @@ public abstract class BulkRowWriterTests : IDisposable
         {
             await writer.AppendAsync(values, CancellationToken.None);
 
-            // AppendAsync 已完成後重用同一個陣列。兩列都必須保留各自呼叫當下的值；
-            // 這是大量投影避免每列配置 object[] 的安全前提。
+            // AppendAsync 完成後重用同一個陣列，兩列仍要各自保留呼叫當下的值。
+            // 大量投影時不為每一列配置新的 object[]，靠的就是這個保證。
             values[1] = 2L;
             values[2] = "D02";
             values[3] = "L2";
@@ -188,7 +189,7 @@ public abstract class BulkRowWriterTests : IDisposable
 
         await using var writer = _db.CreateBulkRowWriter(connection, transaction, "pbc_gl", StagingColumns);
 
-        // 4 個值 vs 5 欄 → fail loud。
+        // 傳入 4 個值，但目標有 5 個欄位，寫入器要直接拋出例外。
         await Assert.ThrowsAsync<ArgumentException>(
             () => writer.AppendAsync(["b1", 1L, 1, 10L], CancellationToken.None));
     }

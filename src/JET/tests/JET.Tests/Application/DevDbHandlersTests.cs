@@ -7,10 +7,10 @@ using Xunit;
 namespace JET.Tests.Application;
 
 /// <summary>
-/// dev.db.* 的獨立唯讀語意：
-/// 檢視必須直接讀磁碟上已持久化的資料、零副作用——不建 schema、不寫入、
-/// DB 檔不存在時回 file_not_found 而不是建檔。
-/// oracle：檔案存在性與檔案位元組（檢視前後必須完全相同）。
+/// dev.db.* 只讀不寫。
+/// 檢視時直接讀取磁碟上已儲存的資料，不建立 schema，也不寫入任何東西。
+/// 資料庫檔不存在時回報 file_not_found，不會自動建立檔案。
+/// 測試核對檔案是否存在，以及檢視前後的檔案位元組是否完全相同。
 /// </summary>
 public sealed class DevDbHandlersTests
 {
@@ -53,7 +53,7 @@ public sealed class DevDbHandlersTests
         SqliteTestPool.Clear(host.ProjectsRoot, projectId);
         var after = SHA256.HashData(File.ReadAllBytes(databasePath));
 
-        Assert.Equal(before, after); // 檢視零副作用：檔案位元組不變
+        Assert.Equal(before, after); // 檢視不能改動檔案，前後的位元組要相同
     }
 
     [Fact]

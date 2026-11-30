@@ -1,15 +1,18 @@
 'use strict';
 // 連線層與共用基本函式的情境測試。
 //
-// 使用者不會直接操作這一層，但每個步驟都會經過它：畫面重新載入時還在等的動作要明確失敗，不能一直轉圈；
-// 後端的錯誤要帶著錯誤碼、追蹤編號、欄位與條件列位置回到畫面；案件資料插進畫面時不能跳出 HTML 屬性；
-// 晚到的舊回應不能蓋過新的結果；還原欄位配對草稿時兩份草稿一次換掉，已確認的配對不動。
+// 使用者不會直接操作這一層，但每個步驟都會經過它。這裡核對下面幾件事：
+//   - 畫面重新載入時，還在等回應的動作要明確失敗，不能一直轉圈。
+//   - 後端的錯誤要帶著錯誤碼、追蹤編號、欄位與條件列位置回到畫面。
+//   - 案件資料插進畫面時，不能跳出 HTML 屬性。
+//   - 晚到的舊回應不能蓋過新的結果。
+//   - 還原欄位配對草稿時，兩份草稿一次換掉，已確認的配對保持不變。
 //
-// 這個檔在 vm 載入正式的 jet-api.js、ui-core.js、state.js 與第五步畫面，斷言送出的請求、Promise 的結果、
-// Store 狀態與畫出來的節點，不比對原始碼字串。
+// 這個檔在 vm 裡載入正式的 jet-api.js、ui-core.js、state.js 與第五步畫面，斷言檢查的是送出的請求、Promise 的結果、
+// Store 狀態與畫出來的節點，沒有一條是比對原始碼字串。
 //
-// 刻意不逐字比對的句子：jet-api.js 在後端沒附訊息、畫面重新載入、連線還沒就緒時的固定說明。
-// 這些句子只比對意思：是中文、不含英文代碼。
+// 後端沒有附訊息、畫面重新載入或連線還沒就緒時，jet-api.js 會給固定的說明句。這些句子刻意不逐字比對，
+// 只確認它們是中文、不含英文代碼。
 // 全部資料都是程式生成的合成資料。
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -20,8 +23,8 @@ const { readWwwroot, plain, settle, usageJourneyFixture, savedBlankDescription }
 const RETIRED_ENGLISH = ['JET bridge request failed.', 'JET host bridge is not available.', 'JET host bridge was unloaded'];
 const HAN = /[一-鿿]/;
 
-// 在 vm 載入正式 jet-api.js。假的 chrome.webview 記下送出的訊息並收下 message 處理函式；
-// window.addEventListener 記下 pagehide 等監聽。ready: false 時沒有 chrome.webview。
+// bridgeFixture 在 vm 載入正式的 jet-api.js。假的 chrome.webview 會記下送出的訊息，並收下 message 處理函式，
+// window.addEventListener 則記下 pagehide 等監聽。ready: false 時沒有 chrome.webview。
 function bridgeFixture({ ready = true } = {}) {
   const sent = [], windowListeners = {}, messageHandlers = [];
   let counter = 0;
@@ -60,7 +63,7 @@ test('transport: a reload while project.load is pending rejects it with bridge_u
   const load = f.track(f.api.projectLoad({ projectId: 'synthetic-case' }));
   // 第二個請求是本機清單。
   const list = f.track(f.api.projectListLocal({}));
-  // 送出形狀精確：requestId、action 與 payload，沒有別的鍵。
+  // 送出的訊息只有 requestId、action 與 payload 三個鍵，形狀要完全一致。
   assert.deepEqual(plain(f.sent), [
     { requestId: 'req-1', action: 'project.load', payload: { projectId: 'synthetic-case' } },
     { requestId: 'req-2', action: 'project.listLocal', payload: {} }
@@ -77,14 +80,14 @@ test('transport: a reload while project.load is pending rejects it with bridge_u
     for (const english of RETIRED_ENGLISH) assert.ok(!box.value.message.includes(english));
   }
 
-  // 同一個 requestId 晚到的回應被忽略：不改變已經失敗的結果，也不丟例外。
+  // 同一個 requestId 晚到的回應會被忽略，已經失敗的結果不會改變，也不會丟出例外。
   f.reply({ requestId: 'req-1', ok: true, data: { project: { projectId: 'synthetic-case' } } });
   f.reply({ requestId: 'req-2', ok: false, error: { code: 'late', message: '晚到' } });
   await settle();
   assert.equal(load.state, 'rejected'); assert.equal(load.value.code, 'bridge_unloaded');
   assert.equal(list.value.code, 'bridge_unloaded');
 
-  // 重新載入後新送的請求照常運作。
+  // 重新載入後新送出的請求照常運作。
   const next = f.track(f.api.projectListLocal());
   assert.equal(f.sent.at(-1).action, 'project.listLocal');
   f.reply({ requestId: next.requestId, ok: true, data: { projects: [] } }); await settle();
@@ -104,7 +107,7 @@ test('transport: a reload with nothing pending is harmless and replies are match
   f.reply({ requestId: b.requestId, ok: true, data: { which: 'b' } }, true); await settle();
   assert.equal(b.state, 'fulfilled'); assert.deepEqual(plain(b.value), { which: 'b' });
   assert.equal(a.state, 'pending', 'a reply for b does not settle a');
-  // 回應只處理一次：同一個 requestId 再回一次不會改變結果。
+  // 每個 requestId 的回應只處理一次，同一個 requestId 再回一次也不會改變結果。
   f.reply({ requestId: a.requestId, ok: true, data: { which: 'a' } });
   f.reply({ requestId: a.requestId, ok: false, error: { code: 'again', message: '重複' } }); await settle();
   assert.equal(a.state, 'fulfilled'); assert.deepEqual(plain(a.value), { which: 'a' });
@@ -121,7 +124,7 @@ test('transport: a progress event reaches its subscribers only while the request
 
   f.reply({ requestId: gl.requestId, ok: true, data: {} }); await settle();
   assert.equal(gl.state, 'fulfilled');
-  // 回應已經到了才送達的進度屬於已經結束的請求，不能蓋過下一項作業的進度；不認得的請求也一樣。
+  // 回應到了之後才送達的進度屬於已經結束的請求，不能蓋過下一項作業的進度。不認得的請求送來的進度也一樣不採用。
   f.reply({ event: 'import.progress', requestId: gl.requestId, data: { rowsRead: 40000 } });
   f.reply({ event: 'import.progress', requestId: 'unknown', data: { rowsRead: 60000 } });
   assert.deepEqual(seen, [20000], 'late progress of a finished request and progress of an unknown request are dropped');
@@ -176,7 +179,7 @@ test('transport: without a backend message the Error explains in Chinese and nev
     if (error) message.error = error;
     f.reply(message); await settle();
     assert.equal(box.state, 'rejected');
-    // 只比對意思，不逐字鎖住：句子是中文，不含錯誤碼，也不含 RETIRED_ENGLISH 列出的英文句子。
+    // 這句說明不逐字比對，只確認它是中文，不含錯誤碼，也不含 RETIRED_ENGLISH 列出的英文句子。
     assert.match(box.value.message, HAN);
     assert.ok(!box.value.message.includes('synthetic_internal_code'), 'the wire code is not shown as the message');
     for (const english of RETIRED_ENGLISH) assert.ok(!box.value.message.includes(english));
@@ -216,7 +219,7 @@ test('primitives: Ui.esc escapes both quote kinds and the HTML specials, and nul
 });
 
 test('primitives: a saved scenario name with quotes stays inside its HTML attribute on the real step five screen', () => {
-  // 假 DOM 用瀏覽器的序列化（文字不把引號轉成 &quot;），屬性值照 HTML 解析；Ui.esc 漏掉雙引號時屬性會被截斷。
+  // 假 DOM 用瀏覽器的序列化方式，文字裡的引號不會轉成 &quot;，屬性值照 HTML 解析。所以 Ui.esc 漏掉雙引號時，屬性會被截斷。
   const name = '合成"情境\'<甲>&乙';
   const f = usageJourneyFixture('filter', { serialization: 'browser' });
   f.store.setSavedScenarios([savedBlankDescription(name)]);
@@ -251,14 +254,14 @@ test('primitives: a latest-response guard accepts only the newest issue and noth
   assert.equal(scoped(), true);
   projectId = 'case-b';
   assert.equal(scoped(), false, 'stillCurrent can veto a response even when it is the newest issue');
-  // 每次呼叫都重新判斷，不快取。
+  // 每次呼叫 scoped() 都會重新執行 stillCurrent，不會沿用先前的結果，所以案件改回 case-a 後又會通過。
   projectId = 'case-a';
   assert.equal(scoped(), true);
 });
 
 test('primitives: restoreMappingDrafts swaps both drafts in one change and keeps the committed snapshots', () => {
-  // Store.restoreMappingDrafts 的呼叫端是第三步的「由底稿匯入欄位」；
-  // 畫面的操作由 frontend-journey-mapping.test.cjs 核對，這裡守住 Store 一次換掉兩份草稿、不動已確認配對的行為。
+  // 第三步的「由底稿匯入欄位」會呼叫 Store.restoreMappingDrafts。畫面上的操作由 frontend-journey-mapping.test.cjs 核對，
+  // 這裡只確認 Store 一次換掉兩份草稿，而且不動已確認的配對。
   const { store } = coreFixture();
   const state = store.getState();
   const glCommitted = { mapping: { voucherNumber: 'SynDoc' }, amountMode: 'dual', options: { rdeFields: [] } };
@@ -292,14 +295,13 @@ test('primitives: restoreMappingDrafts swaps both drafts in one change and keeps
   assert.equal(state.mapping.tb.committed, tbCommitted, 'the committed TB snapshot object is kept');
   assert.deepEqual(plain({ gl: state.mapping.gl.committed, tb: state.mapping.tb.committed }), committedBefore,
     'a restored draft does not pose as the effective mapping');
-  // 草稿是複本：之後改 bundle 不會改到畫面的草稿。
+  // 還原的草稿是複本，之後改 bundle 不會改到畫面上的草稿。
   bundle.gl.mapping.voucherNumber = 'Mutated'; bundle.tb.mapping.account = 'Mutated'; rde.push({ fieldId: 'rde.extra' });
   assert.equal(state.mapping.gl.draft.voucherNumber, 'NewDoc');
   assert.equal(state.mapping.tb.draft.account, 'NewAcct');
   assert.equal(state.mapping.gl.options.rdeFields.length, 1);
 
-  // 報告裡沒有 v2 選項時，用固定的預設值，不沿用目前草稿的設定。
-  // 預設值包含空的往下填補欄位清單。
+  // 報告裡沒有 v2 選項時改用固定的預設值，往下填補欄位清單也是空的，目前草稿裡的設定不會沿用過來。
   store.restoreMappingDrafts({ gl: { mapping: {}, amountMode: 'dual' }, tb: { mapping: {}, changeMode: 'debitCredit' } });
   assert.deepEqual(plain(state.mapping.gl.options), {
     approvalDateMode: 'unmapped', postingStatusPolicy: null,

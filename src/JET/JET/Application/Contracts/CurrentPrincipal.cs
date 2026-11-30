@@ -1,16 +1,15 @@
 namespace JET.Application;
 
 /// <summary>
-/// 當前使用者身分：完整的 Windows 帳號（<c>網域\帳號</c>；未加網域的機器為 <c>機器名\帳號</c>），
-/// 由 composition root 以 <see cref="System.Security.Principal.WindowsIdentity"/> 取得並注入，
-/// 不採用前端傳入的 operatorId。JET 在部門內使用，以 IT 管理主機的 Windows 帳號識別操作人員。
-/// 案件鎖的持有人照 <see cref="Name"/> 原樣記錄；案件鎖的介面只收字串，Domain 不必認得這個型別。
+/// 目前的使用者身分，也就是執行程序的完整 Windows 帳號（<c>網域\帳號</c>，沒有加入網域的電腦是 <c>電腦名\帳號</c>）。
+/// 由 composition root 透過 <see cref="System.Security.Principal.WindowsIdentity"/> 取得並注入，不採用前端傳入的 operatorId。
+/// 案件鎖的持有人照 <see cref="Name"/> 原樣記錄。案件鎖的介面只收字串，所以 Domain 不必認得這個型別。
 /// </summary>
 public sealed record CurrentPrincipal(string Name)
 {
     /// <summary>
     /// 顯示用的帳號短名：<see cref="Name"/> 最後一個 <c>'\'</c> 之後的片段（無反斜線則等於 <see cref="Name"/>）。
-    /// 右上角身分徽章用此值。
+    /// 右上角的身分徽章顯示這個值。
     /// </summary>
     public string ShortName => Name[(Name.LastIndexOf('\\') + 1)..];
 
@@ -27,10 +26,10 @@ public sealed record CurrentPrincipal(string Name)
     public TimeSpan UserFullNameWait { get; init; } = TimeSpan.FromSeconds(3);
 
     /// <summary>
-    /// 建案者記錄的名稱：使用者全名去掉前後空白後可用就用它，否則用帳號短名。
-    /// 查詢失敗、等超過 <see cref="UserFullNameWait"/>、全名空白、含控制字元或超過長度上限，都用帳號短名，
-    /// 不提示也不擋建案；Windows 帳號沒有全名時舊版 JET 也是用帳號。
-    /// 舊版會把前後的空白、控制字元與過長的全名照原樣寫出；這裡刻意不照做，讓報告上的名稱好讀。
+    /// 建案者記錄的名稱：使用者全名去掉前後空白後可以用就用它，否則用帳號短名。
+    /// 查詢失敗、等超過 <see cref="UserFullNameWait"/>、全名空白、含控制字元或超過長度上限時，都改用帳號短名，
+    /// 建案照常進行，也不跳出提示。Windows 帳號沒有全名時，舊版 JET 也是用帳號。
+    /// 舊版會把前後的空白、控制字元與過長的全名照原樣寫出，這裡刻意不照做，讓報告上的名稱好讀。
     /// </summary>
     public async Task<string> ResolveCreatorNameAsync(CancellationToken cancellationToken)
     {

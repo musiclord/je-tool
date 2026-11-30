@@ -7,8 +7,8 @@ using Xunit;
 namespace JET.Tests.Application;
 
 /// <summary>
-/// ProjectSession 與 releaseLock 的狀態轉換測試。以呼叫開始時捕捉的 projectId 作為 compare-and-clear
-/// oracle，避免延遲 release 清掉其間已切換的新案件。
+/// ProjectSession 與 releaseLock 的狀態轉換測試。releaseLock 用呼叫開始時記下的 projectId 做 compare-and-clear，
+/// 測試確認延遲完成的 release 不會清掉這段期間已經切換過去的新案件。
 /// </summary>
 public sealed class ProjectSessionStateTests
 {

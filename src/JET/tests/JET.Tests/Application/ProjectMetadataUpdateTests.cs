@@ -78,8 +78,8 @@ public sealed class ProjectMetadataUpdateTests
         var before = await LoadAsync(host, projectId);
         Assert.Equal(4, await PreviewCountAsync(host));
         var updated = await UpdateAsync(host, new { prepStartDate = "2025-11-01" });
-        // 上游修改會清除下游：改財報準備日會清掉已存情境，篩選回到從未執行，
-        // 不標成待重跑也不保留情境。
+        // 上游修改會清除下游：改財報準備日會清掉已存情境，篩選回到從未執行的狀態，
+        // 所以篩選不會標成待重跑。
         AssertStale(updated.GetProperty("staleState"), false, true, false);
         Assert.True(updated.GetProperty("invalidatedResults").GetProperty("filterScenarios").GetBoolean());
         var loaded = await LoadAsync(host, projectId);
@@ -117,8 +117,8 @@ public sealed class ProjectMetadataUpdateTests
         Assert.DoesNotContain("prepStartDate", reason, StringComparison.Ordinal);
     }
 
-    // 財報準備日的存檔：案件設定檔存不進去時，資料庫的清除一起回復，
-    // 情境、預篩選結果與舊日期都留著，使用者排除檔案問題後重送即可。
+    // 儲存財報準備日時，如果案件設定檔存不進去，資料庫裡的清除也會一起回復，
+    // 情境、預篩選結果與舊日期都留著，使用者排除檔案問題後再送一次即可。
     [Theory]
     [InlineData("sqlite")]
     public async Task ChangedPreparationDate_WhenSettingsCannotBeSaved_KeepsScenariosResultsAndOldDate(string provider)

@@ -3,9 +3,9 @@ using System.Text;
 namespace JET.Domain;
 
 /// <summary>
-/// keyset 分頁 opaque 游標:編碼「上一頁最後一列的排序鍵」。
-/// 採 Base64(UTF-8) 以避免鍵內字元(科目代號含 *、傳票號含符號)污染 wire 字串;
-/// 純函式、provider 中立。
+/// keyset 分頁用的游標，記錄上一頁最後一列的排序鍵，呼叫端只要原樣傳回，不必解讀內容。
+/// 鍵值先轉成 UTF-8 再做 Base64，避免科目代號裡的 *、傳票號碼裡的符號等字元弄亂回應裡的字串。
+/// 這裡只有純函式，和使用哪種資料庫無關。
 ///
 /// 沒有排序時游標只裝穩定鍵（傳票號碼、科目編號或 entry_id）。有排序時用複合游標：排序鍵名、方向、
 /// 排序值是否空、排序值、穩定鍵，用不可見的分隔字元接起來再 Base64；解碼時核對鍵名與方向，
@@ -20,8 +20,8 @@ public static class PageCursor
         Convert.ToBase64String(Encoding.UTF8.GetBytes(key));
 
     /// <summary>
-    /// null 或空字串回 false，表示首頁、沒有游標條件；格式不符也回 false，
-    /// handler 再用 <see cref="IsMalformed"/> 判斷並報參數錯，不當成首頁。
+    /// cursor 是 null 或空字串時回傳 false，表示這是首頁，沒有游標條件。格式不符時也回傳 false，
+    /// handler 再用 <see cref="IsMalformed"/> 分辨出這種情況並回報參數錯誤，所以壞游標不會被當成首頁。
     /// </summary>
     public static bool TryDecode(string? cursor, out string key)
     {
@@ -43,9 +43,8 @@ public static class PageCursor
     }
 
     /// <summary>
-    /// 壞游標判定:有傳 cursor(非 null、非空)但無法解碼。
-    /// 首頁(null/空)不算壞。handler 據此 fail loud(invalid_payload),不靜默重置為首頁
-    /// (游標格式不符一律讓 handler 報參數錯)。
+    /// 判斷游標是否損壞：有傳入 cursor、內容不是空的卻無法解碼時回傳 true。首頁的 cursor 是 null 或空字串，不算損壞。
+    /// handler 依這個結果明確回報 invalid_payload 參數錯誤，不會默默改回首頁。
     /// </summary>
     public static bool IsMalformed(string? cursor) =>
         !string.IsNullOrEmpty(cursor) && !TryDecode(cursor, out _);
@@ -109,10 +108,10 @@ public enum PageSortDirection
 public sealed record PageSort(string Key, PageSortDirection Direction);
 
 /// <summary>
-/// 分頁請求：opaque 游標與頁大小。讀 <see cref="ClampedPageSize"/> 時，0 或負數當成 DefaultPageSize，
+/// 分頁請求，包含游標與頁大小。讀 <see cref="ClampedPageSize"/> 時，0 或負數當成 DefaultPageSize，
 /// 超過 MaxPageSize 的當成 MaxPageSize。畫面送來的頁大小在 Application 讀取請求時已先限制在 1 到 200，
 /// 所以畫面的查詢一頁最多 200 筆；MaxPageSize 是這個型別本身的上限。
-/// <paramref name="Sort"/> 省略時用該查詢的穩定鍵升冪；<paramref name="Search"/> 是「依傳票號碼查看」或
+/// <paramref name="Sort"/> 省略時依這個查詢的穩定鍵升冪排序。<paramref name="Search"/> 是「依傳票號碼查看」或
 /// 「依科目編號查看」的文字，由各查詢決定比對哪一欄，省略或空白表示不過濾。
 /// </summary>
 public sealed record PageRequest(string? Cursor, int PageSize, PageSort? Sort = null, string? Search = null, bool IncludeTotalCount = false)
@@ -126,7 +125,7 @@ public sealed record PageRequest(string? Cursor, int PageSize, PageSort? Sort = 
 }
 
 /// <summary>
-/// 一頁結果 + 下一頁游標(null 表已到底)。<paramref name="TotalCount"/> 只在請求要求時計算（第一頁），
-/// 其他頁為 null，由畫面沿用第一頁的總數，換頁不再重掃完整查詢範圍。
+/// 一頁的結果與下一頁的游標，游標是 null 表示已經到最後一頁。<paramref name="TotalCount"/> 只在請求要求時計算，
+/// 也就是第一頁；其他頁是 null，由畫面沿用第一頁的總數，換頁時不必重新掃描整個查詢範圍。
 /// </summary>
 public sealed record PageResult<T>(IReadOnlyList<T> Rows, string? NextCursor, long? TotalCount = null);

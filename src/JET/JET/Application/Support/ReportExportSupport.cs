@@ -25,8 +25,8 @@ internal static class ReportExportSupport
         IReportStore store, string projectId, TimeSpan? refreshTimeout = null,
         Func<CancellationToken, Task>? refreshSources = null, string? unavailableMessage = null)
     {
-        // 正式檔與索引已保存。清單刷新失敗或遇到其他程序持鎖，不得把已完成的匯出改報失敗。
-        // 此期限只約束可省略的清單刷新，與使用者的作業取消無關，不套用到正式檔案發布。
+        // 正式檔與索引已經保存，之後更新報告清單失敗或遇到其他程序持鎖時，已完成的匯出不能因此回報成失敗。
+        // 這個期限只限制可以省略的清單更新，和使用者取消作業無關，也不套用到正式檔案的發布。
         using var timeout = new CancellationTokenSource(
             refreshTimeout ?? TimeSpan.FromSeconds(3), CatalogRefreshClock.Value ?? TimeProvider.System);
         var refreshToken = timeout.Token;
@@ -41,8 +41,8 @@ internal static class ReportExportSupport
                     refreshToken.ThrowIfCancellationRequested();
                     return await store.ListAsync(projectId, refreshToken);
                 }, CancellationToken.None);
-            // WaitAsync 超時會解除等待；不配合取消的 store 日後失敗時，仍需觀察該 task 的例外。
-            // 這不改變下方 await：期限內的程式錯誤仍照常拋出。
+            // WaitAsync 超時後只是不再等待。不配合取消的 store 之後才失敗時，仍要觀察這個 task 的例外。
+            // 這不影響下面的 await，期限內發生的程式錯誤照常拋出。
             _ = pending.ContinueWith(static completed => { _ = completed.Exception; },
                 CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
                 TaskScheduler.Default);

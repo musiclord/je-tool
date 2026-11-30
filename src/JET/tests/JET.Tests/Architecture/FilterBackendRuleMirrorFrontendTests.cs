@@ -162,7 +162,7 @@ public sealed class FilterBackendRuleMirrorFrontendTests
     }
 
     // 尾數比對每組的位數與尾數連續 0 的位數，上限都是後端同一個常數，
-    // 前端兩處都引用 Ui.TAIL_DIGITS_MAX，不寫數字。
+    // 前端兩處都引用 Ui.TAIL_DIGITS_MAX，不直接寫數字。
     [Fact]
     public void TailDigitsMax_MatchesBackendTrailingZeroLimit()
     {
@@ -198,7 +198,7 @@ public sealed class FilterBackendRuleMirrorFrontendTests
     {
         var values = ReadFrontend("js", "filter-values.js");
 
-        // fieldValue 的 in／notIn 與文字包含比對，後端都以 MaxTypedInValuesPerRule 驗證，
+        // fieldValue 的 in、notIn 與文字包含比對，後端都以 MaxTypedInValuesPerRule 驗證，
         // 所以本檔的值清單上限必須引用 Ui.TYPED_SET_MAX_VALUES，不能寫死數字。
         Assert.DoesNotMatch(
             new Regex(@"\b" + FilterScenarioLimits.MaxTypedInValuesPerRule + @"\b", RegexOptions.CultureInvariant),
@@ -215,7 +215,7 @@ public sealed class FilterBackendRuleMirrorFrontendTests
         var problem = ExtractFunctionBody(values, "problem(rule, state)");
         Assert.Contains("var value = wire(rule, state), mode = carrier(rule.operator, selected.type);", problem, StringComparison.Ordinal);
         Assert.Contains("var inputs = mode === 'set' ? value.values", problem, StringComparison.Ordinal);
-        // 尾數與一般清單共用超限指引，計數仍用 wire 的值；
+        // 尾數與一般清單共用超限的提示，計數仍用 wire 送出的值。
         Assert.Contains("count > Ui.TYPED_SET_MAX_VALUES", problem, StringComparison.Ordinal);
         Assert.DoesNotContain("toUpperCase", problem, StringComparison.Ordinal);
         Assert.Contains("'請填 1 到 ' + Ui.TYPED_SET_MAX_VALUES + ' 個值'", values, StringComparison.Ordinal);
@@ -230,7 +230,7 @@ public sealed class FilterBackendRuleMirrorFrontendTests
         Assert.Equal(FilterScenarioLimits.MaxSavedScenarios, ReadIntVar(core, "FILTER_MAX_SAVED_SCENARIOS"));
         Assert.Contains("FILTER_MAX_SAVED_SCENARIOS: FILTER_MAX_SAVED_SCENARIOS", core, StringComparison.Ordinal);
         Assert.Contains("scenarios.length > Ui.FILTER_MAX_SAVED_SCENARIOS", filter, StringComparison.Ordinal);
-        // 情境名稱上限：前端輸入框鏡像後端的 400 字上限。
+        // 前端輸入框的情境名稱上限和後端相同，都是 400 字。
         Assert.Equal(FilterScenarioLimits.MaxNameLength, ReadIntVar(core, "FILTER_MAX_SCENARIO_NAME_LENGTH"));
         Assert.Contains("FILTER_MAX_SCENARIO_NAME_LENGTH: FILTER_MAX_SCENARIO_NAME_LENGTH", core, StringComparison.Ordinal);
         Assert.Contains("data-bind=\"scenario-name\" maxlength=\"' + Ui.FILTER_MAX_SCENARIO_NAME_LENGTH + '\"", filter, StringComparison.Ordinal);
@@ -241,7 +241,7 @@ public sealed class FilterBackendRuleMirrorFrontendTests
             StringComparison.Ordinal);
         Assert.DoesNotMatch(new Regex(@"scenarios\.length\s*>\s*\d", RegexOptions.CultureInvariant), filter);
 
-        // 後端 filter.commit 的 handler 與 AuditCore 規劃都引用同一個常數，不各自寫數字。
+        // 後端 filter.commit 的 handler 與 AuditCore 的規劃都引用同一個常數，沒有各自寫數字。
         var handler = ReadSource("Application", "Handlers", "FilterHandlers.cs");
         var program = ReadSource("AuditCore", "JetAuditProgram.Filter.cs");
         Assert.Contains("MaxScenarios = FilterScenarioLimits.MaxSavedScenarios;", handler, StringComparison.Ordinal);

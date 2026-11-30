@@ -7,8 +7,8 @@ namespace JET.Tests.Infrastructure;
 
 /// <summary>
 /// Domain 欄位目錄登錄的 GL 與 TB 欄位，要和 SQLite 實際建出的資料表欄位一致。
-/// 這個測試只檢查 <see cref="JetFieldCatalog"/> 已登錄的欄位；批次識別、自動編號，
-/// 以及 debit、credit、dr_cr 等衍生欄不在欄位目錄裡，不在檢查範圍。
+/// 這個測試只檢查 <see cref="JetFieldCatalog"/> 已登錄的欄位。批次識別、自動編號，
+/// 以及 debit、credit、dr_cr 等衍生欄不在欄位目錄裡，所以不檢查。
 /// </summary>
 public sealed class FieldCatalogStorageMirrorTests
 {

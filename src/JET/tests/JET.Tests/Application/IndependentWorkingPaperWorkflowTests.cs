@@ -36,8 +36,8 @@ public sealed class IndependentWorkingPaperWorkflowTests
         await host.DispatchAsync("filter.commit", scenarios);
         await host.DispatchAsync("calendar.setNonWorkingDays", """{"days":[6]}""");
         var loaded = await host.DispatchAsync("project.load", JsonSerializer.Serialize(new { projectId = setup.ProjectId }));
-        // 上游修改會清除下游：行事曆修改清掉已存情境，篩選回到從未執行；
-        // 重新儲存後即可直接匯出底稿。
+        // 上游修改會清除下游，所以行事曆修改會清掉已存情境，篩選回到從未執行的狀態，
+        // 重新儲存後就可以直接匯出底稿。
         Assert.False(loaded.GetProperty("staleState").GetProperty("filter").GetBoolean());
         Assert.Empty(loaded.GetProperty("filterScenarios").EnumerateArray());
         Assert.False(loaded.GetProperty("staleState").GetProperty("validation").GetBoolean());
@@ -57,7 +57,7 @@ public sealed class IndependentWorkingPaperWorkflowTests
         using var book = new XLWorkbook(Path.Combine(folder, report.GetProperty("fileName").GetString()!));
         Assert.True(book.Worksheet(WorkingPaperSheetCatalog.HighRiskVoucherDetail).RowsUsed().Count() > 1);
         var after = await host.DispatchAsync("project.load", JsonSerializer.Serialize(new { projectId = setup.ProjectId }));
-        // 報告清單也沒有這兩種報告；這一項不看檔名。
+        // 報告清單裡也沒有這兩種報告，這一項按報告種類核對，不看檔名。
         Assert.DoesNotContain(
             after.GetProperty("reports").EnumerateArray(),
             listed => listed.GetProperty("kind").GetString() is "prescreenReport" or "criteriaSelectionReport");

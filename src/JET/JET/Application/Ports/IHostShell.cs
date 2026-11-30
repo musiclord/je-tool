@@ -19,12 +19,12 @@ public interface IHostShell
         IReadOnlyList<string> extensions,
         CancellationToken cancellationToken);
 
-    /// <summary>請求關閉應用程式視窗（host.exitApp）。實作須排入 UI 訊息佇列，不可同步阻斷 action 回應。</summary>
+    /// <summary>請求關閉應用程式視窗（host.exitApp）。實作要把關閉排進 UI 訊息佇列，不能同步卡住 action 的回應。</summary>
     void RequestExit();
 
     /// <summary>
-    /// 在檔案總管揭示檔案或開啟資料夾（host.openFolder）。
-    /// 這裡只負責開啟。路徑由後端依目前 session 或案件的報告清單決定，前端不得傳入路徑。
+    /// 在檔案總管顯示檔案位置或開啟資料夾（host.openFolder）。
+    /// 這裡只負責開啟。路徑由後端依目前 session 或案件的報告清單決定，前端不能傳入路徑。
     /// </summary>
     Task RevealInExplorerAsync(string path, CancellationToken cancellationToken);
 }

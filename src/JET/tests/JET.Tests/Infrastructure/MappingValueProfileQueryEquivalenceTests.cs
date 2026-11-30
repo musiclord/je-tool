@@ -10,10 +10,10 @@ namespace JET.Tests.Infrastructure;
 /// <summary>
 /// 第三步「讀取來源值」的值概況與來源值核對，產品程式用一句 SQL 掃一次來源算出。
 /// 測試另外寫兩句分開執行的 SQL 當對照，兩句各掃一次來源。同一份合成資料、同一組參數，
-/// 兩種寫法的空白數、不同值數、常見值與次數、截斷旗標，以及缺少的值與它們的順序都要相同；往下填補空白開與關都比。
+/// 兩種寫法的空白數、不同值數、常見值與次數、截斷旗標，以及缺少的值與它們的順序都要相同。往下填補空白開啟與關閉的情形都要比。
 /// 合成資料用 JET 的匯入程式寫進案件資料庫，分成三份來源，有特殊欄名、重複值、空字串、只有空白、
 /// 只差大小寫或空白的值、.NET 認得的各種空白、整欄空白、只有第一份來源有的欄，以及每一列都沒有的欄。
-/// 另外直接用 SQL 寫進一個內容不同的批次，確認只讀指定的批次；也查一個沒有列的批次。
+/// 另外直接用 SQL 寫進一個內容不同的批次，確認只讀指定的批次，也查一個沒有列的批次。
 /// </summary>
 public sealed class MappingValueProfileQueryEquivalenceTests
 {
@@ -33,7 +33,7 @@ public sealed class MappingValueProfileQueryEquivalenceTests
 
     private static readonly string[] BlankOnly = ["", " ", "\t", "\u2028", "\u3000", "\r\n"];
 
-    /// <summary>欄名與這一欄的值怎麼產生；產生 null 時這一列沒有這一欄。</summary>
+    /// <summary>欄名，以及這一欄的值怎麼產生。產生 null 時，這一列就沒有這一欄。</summary>
     private sealed record SyntheticColumn(string Name, Func<Random, int, string?> Value);
 
     // 欄名含單雙引號、反斜線、點、中括號、錢號、tab、換行與表情符號，確認欄名只當成參數比對。
@@ -140,8 +140,8 @@ public sealed class MappingValueProfileQueryEquivalenceTests
         return rows;
     }
 
-    // 要核對的值：來源裡有的值、只差大小寫或前後空白的寫法、重複的值、空字串、只有空白，以及來源沒有的值，
-    // 打亂順序讓缺少的值不照字母排列；另有不帶任何值與剛好 100 個值的情形。
+    // 要核對的值包括來源裡有的值、只差大小寫或前後空白的寫法、重複的值、空字串、只有空白，以及來源沒有的值。
+    // 順序會打亂，讓缺少的值不照字母排列。另外也測不帶任何值與剛好 100 個值的情形。
     private static IReadOnlyList<IReadOnlyList<string>> ComparisonLists(Random random, IReadOnlyList<string> written)
     {
         var lists = new List<IReadOnlyList<string>> { Array.Empty<string>() };
@@ -189,7 +189,7 @@ public sealed class MappingValueProfileQueryEquivalenceTests
         Assert.True(await command.ExecuteNonQueryAsync() > 0);
     }
 
-    // 對照用的值概況：每一列都展開全部欄位挑出這一欄，每一列都算一次比對鍵；勾往下填補時用兩個視窗函式逐列填補。
+    // 對照用的值概況，每一列都展開全部欄位再挑出這一欄，每一列各算一次比對鍵。勾選往下填補時，用兩個視窗函式逐列填補。
     private static string OracleProfileSql(bool fillDown) =>
         $"""
         WITH extracted AS (
@@ -239,7 +239,7 @@ public sealed class MappingValueProfileQueryEquivalenceTests
         ),
         """;
 
-    // 對照用的核對：另掃一次來源，用沒有去空白的原始值算比對鍵。
+    // 對照用的核對另外再掃一次來源，用沒有去空白的原始值算比對鍵。
     private const string OracleCheckSql = """
         WITH available AS MATERIALIZED (
             SELECT DISTINCT jet_mapping_ordinal_key(CAST(j.value AS TEXT)) AS comparison_key

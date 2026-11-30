@@ -33,26 +33,26 @@ public sealed class TaiwanSmeDescriptionAmountPreparerTests
             Voucher("K08", "一般銷貨");
             Voucher("K09", null);
             Voucher("K10", "ADJ 年終獎金差額");
-            Voucher("K11", "　"); // 只有全形空白，匯入去頭尾空白後視為空白
+            Voucher("K11", "　"); // 只有全形空白，匯入時去掉前後空白，所以算成空白
         }, databaseProvider: provider, validateForDownstream: true);
 
         var validation = await host.DispatchAsync("validate.run");
         // 摘要空白：K09 與只含全形空白的 K11，共 4 列。
         Assert.Equal(4, validation.GetProperty("blankRecordsTest").GetProperty("blankDescriptionCount").GetInt64());
         var prescreen = await host.DispatchAsync("prescreen.run");
-        // 預設 24 個字詞含 ADJ、調整、迴轉、沖銷、重分類，不含更正、補登、暫估：K01、K02、K03、K04、K10，共 10 列。
+        // 預設的 24 個字詞包含 ADJ、調整、迴轉、沖銷、重分類，但沒有更正、補登、暫估，所以命中 K01、K02、K03、K04、K10，共 10 列。
         Assert.Equal(10, prescreen.GetProperty("suspiciousKeywords").GetProperty("count").GetInt64());
         Assert.Equal(4, prescreen.GetProperty("blankDescription").GetProperty("count").GetInt64());
 
         var hits = await CommitAndReadHitsAsync(host,
-            // 特定摘要：全形逗號與頓號分隔。
+            // 特定摘要：畫面上用全形逗號或頓號分隔的字詞由前端拆開，這裡直接傳拆好的清單。
             OneRule("特定摘要 更正補登暫估", """{"type":"fieldValue","field":"description","operator":"contains","values":["更正","補登","暫估"]}"""),
             OneRule("台灣常見調整字詞", """{"type":"fieldValue","field":"description","operator":"contains","values":["調整","迴轉","沖銷","重分類","更正","補登","暫估"]}"""),
             OneRule("空白摘要", """{"type":"prescreen","prescreenKey":"blankDescription"}"""),
             OneRule("不含調整與迴轉", """{"type":"fieldValue","field":"description","operator":"notContains","values":["調整","迴轉"]}"""),
             OneRule("不含調整與迴轉含空白", """{"type":"fieldValue","field":"description","operator":"notContains","values":["調整","迴轉"],"includeBlank":true}"""),
             OneRule("小寫英文字詞", """{"type":"fieldValue","field":"description","operator":"contains","values":["adj"]}"""));
-        // 更正 → K05；補登 → K06；暫估 → K02、K07。
+        // 「更正」命中 K05、「補登」命中 K06、「暫估」命中 K02 與 K07。
         Assert.Equal(Keys("K02:1,2;K05:1,2;K06:1,2;K07:1,2"), hits[0]);
         // 七個字詞涵蓋 K01 到 K07。
         Assert.Equal(Keys("K01:1,2;K02:1,2;K03:1,2;K04:1,2;K05:1,2;K06:1,2;K07:1,2"), hits[1]);
@@ -90,7 +90,7 @@ public sealed class TaiwanSmeDescriptionAmountPreparerTests
 
         await host.DispatchAsync("validate.run");
         var prescreen = await host.DispatchAsync("prescreen.run");
-        // 整數部分尾數連續 6 個 0：R1、R3、R5、R7（1,000,000.40 只看整數）；R4 只有 5 個 0。共 8 列。
+        // 整數部分尾數連續 6 個 0 的是 R1、R3、R5、R7，共 8 列。R7 的 1,000,000.40 只看整數部分，R4 只有 5 個 0。
         Assert.Equal(8, prescreen.GetProperty("trailingZeros").GetProperty("count").GetInt64());
 
         var hits = await CommitAndReadHitsAsync(host,
@@ -102,21 +102,21 @@ public sealed class TaiwanSmeDescriptionAmountPreparerTests
             OneRule("貸方一百萬以上含正負號", """{"type":"group","conditions":[{"type":"drCrOnly","drCr":"credit"},{"type":"fieldValue","field":"amount","operator":"greaterThanOrEqual","value":"1000000","amountBasis":"absolute"}]}"""),
             OneRule("貸方五百萬以上", """{"type":"group","conditions":[{"type":"drCrOnly","drCr":"credit"},{"type":"fieldValue","field":"amount","operator":"greaterThanOrEqual","value":"5000000","amountBasis":"absolute"}]}"""),
             OneRule("尾數 500 或 999", """{"type":"fieldValue","field":"amount","operator":"endsWithDigits","value":"500、999","amountBasis":"absolute"}"""));
-        // 000000 需整數至少 6 位且末 6 位為 0：R1、R3、R5、R7；999999：R2。
+        // 000000 要求整數部分至少 6 位且末 6 位都是 0，命中 R1、R3、R5、R7；999999 命中 R2。
         Assert.Equal(Keys("R1:1,2;R2:1,2;R3:1,2;R5:1,2;R7:1,2"), hits[0]);
         // 整數部分是 1,000 的倍數且不為 0：R1、R3、R4（300,000）、R5、R7；R2、R6 不是。
         Assert.Equal(Keys("R1:1,2;R3:1,2;R4:1,2;R5:1,2;R7:1,2"), hits[1]);
-        // 絕對值 >= 1,000,000 包含邊界 R1：R1、R3、R5、R7。
+        // 絕對值大於或等於 1,000,000，包含邊界上的 R1，所以是 R1、R3、R5、R7。
         Assert.Equal(Keys("R1:1,2;R3:1,2;R5:1,2;R7:1,2"), hits[2]);
-        // 絕對值 > 1,000,000 不含 R1，但含 1,000,000.40 的 R7。
+        // 絕對值大於 1,000,000 時不含 R1，但包含 1,000,000.40 的 R7。
         Assert.Equal(Keys("R3:1,2;R5:1,2;R7:1,2"), hits[3]);
-        // 999,999 到 1,000,000 兩端都含：R1、R2；R7 超過上限。
+        // 999,999 到 1,000,000 兩端都包含，所以是 R1、R2，R7 超過上限。
         Assert.Equal(Keys("R1:1,2;R2:1,2"), hits[4]);
-        // 含正負號 <= -1,000,000 只會是貸方列：R1、R3、R5、R7 的第 2 列。
+        // 帶正負號看時，小於或等於 -1,000,000 的只會是貸方列，也就是 R1、R3、R5、R7 的第 2 列。
         Assert.Equal(Keys("R1:2;R3:2;R5:2;R7:2"), hits[5]);
-        // 限貸方且絕對值 >= 5,000,000：R3、R5 的第 2 列。
+        // 限貸方且絕對值大於或等於 5,000,000：R3、R5 的第 2 列。
         Assert.Equal(Keys("R3:2;R5:2"), hits[6]);
-        // 頓號分隔兩組尾數：500 → R6；999 → R2（999,999）。
+        // 頓號分隔兩組尾數：500 命中 R6，999 命中 R2（999,999）。
         Assert.Equal(Keys("R2:1,2;R6:1,2"), hits[7]);
     }
 
@@ -145,14 +145,14 @@ public sealed class TaiwanSmeDescriptionAmountPreparerTests
 
         // 授權名單：陳會計、 CFO01 （含空白）、林經理、gm01（小寫），另有一列重複與一列空白。
         var imported = await ImportAuthorizedPreparersAsync(host, "陳會計", " CFO01 ", "林經理", "gm01", "陳會計", null);
-        // 去空白、不分大小寫去重後有效 4 人；原始 6 列，空白 1 列，重複 1 列。
+        // 原本 6 列，其中空白 1 列、重複 1 列。去掉前後空白、不分大小寫排除重複後，有效的是 4 人。
         Assert.Equal(4, imported.GetProperty("rowCount").GetInt32());
         Assert.Equal(1, imported.GetProperty("blankRowCount").GetInt32());
         Assert.Equal(1, imported.GetProperty("duplicateRowCount").GetInt32());
 
         await host.DispatchAsync("validate.run");
         var prescreen = await host.DispatchAsync("prescreen.run");
-        // 非授權編製人員：只有 temp99 的 E7 兩列；cfo01 對 CFO01、GM01 對 gm01 都算已授權，空白人員不列入。
+        // 非授權編製人員只有 temp99 的 E7 兩列。cfo01 對 CFO01、GM01 對 gm01 都算已授權，空白人員不列入。
         Assert.Equal(2, prescreen.GetProperty("nonAuthorizedPreparer").GetProperty("count").GetInt64());
         // 編製者共 6 組：陳會計、林經理、cfo01、GM01、temp99，加上空白人員一組。
         Assert.Equal(6, prescreen.GetProperty("preparerSummary").GetProperty("totalPreparerCount").GetInt64());
@@ -162,9 +162,9 @@ public sealed class TaiwanSmeDescriptionAmountPreparerTests
             OneRule("編製與核准同一人", """{"type":"preparerEqualsApprover"}"""),
             OneRule("特定人員 財務長與總經理", """{"type":"fieldValue","field":"createdBy","operator":"in","values":["CFO01","gm01"]}"""));
         Assert.Equal(Keys("E7:1,2"), hits[0]);
-        // E2 同為林經理；E3 的 cfo01 與 CFO01 視為同一人；E5、E6 有空白，不命中。
+        // E2 的編製與核准都是林經理，E3 的 cfo01 與 CFO01 視為同一人。E5、E6 有空白，所以不命中。
         Assert.Equal(Keys("E2:1,2;E3:1,2"), hits[1]);
-        // 指定人員比對不分大小寫：CFO01 → E3，gm01 → E4。
+        // 指定人員比對不分大小寫：CFO01 命中 E3，gm01 命中 E4。
         Assert.Equal(Keys("E3:1,2;E4:1,2"), hits[2]);
     }
 
@@ -192,8 +192,8 @@ public sealed class TaiwanSmeDescriptionAmountPreparerTests
 
         await host.DispatchAsync("validate.run");
         var prescreen = await host.DispatchAsync("prescreen.run");
-        // 第四步照舊版沒有編製分錄較少的人員與使用較少的科目，回應沒有 rareAccount、rarePreparer 與 rareAccountCount；
-        // 11 筆以下的邊界由下面第五步欄位條件的常用查法（統計條件，預設 11 筆以下）核對同一組命中列。
+        // 第四步照舊版沒有編製分錄較少的人員與使用較少的科目，所以回應沒有 rareAccount、rarePreparer 與 rareAccountCount。
+        // 11 筆以下的邊界改由下面第五步欄位條件的常用查法核對同一組命中列，這兩項是統計條件，預設 11 筆以下。
         Assert.False(prescreen.TryGetProperty("rareAccount", out _));
         Assert.False(prescreen.TryGetProperty("rarePreparer", out _));
         // 科目筆數：6120 有 11 列、1102 有 11 + 1 = 12 列、1101 有 1 列，共 3 個科目。
@@ -201,7 +201,7 @@ public sealed class TaiwanSmeDescriptionAmountPreparerTests
         // 編製者彙總：李大華、Amy（含 amy），以及空白人員一組。
         Assert.Equal(3, prescreen.GetProperty("preparerSummary").GetProperty("totalPreparerCount").GetInt64());
 
-        // 兩種舊式筆數條件是停用寫法（預覽回「已停用」），這裡用等價的「科目與人員統計」。
+        // 兩種舊的筆數條件寫法已停用，預覽會回「已停用」，所以這裡改用等價的「科目與人員統計」。
         var tenEntries = OneRule("編製者 10 筆以下", """{"type":"entityFrequency","field":"createdBy","countUnit":"entries","countOperator":"lessThanOrEqual","countFrom":10}""");
         // Amy 有 11 列，李大華 12 列，門檻 10 時沒有人命中。
         Assert.Equal((0L, 0L), await PreviewAsync(host, tenEntries));
@@ -214,8 +214,8 @@ public sealed class TaiwanSmeDescriptionAmountPreparerTests
             OneRule("科目出現在 12 張以上傳票", """{"type":"entityFrequency","field":"accountNumber","countUnit":"vouchers","countOperator":"greaterThanOrEqual","countFrom":12}"""));
         // 11 筆以下的科目是 6120 與 1101：6120 的 11 列（L01 到 L11 第 1 列）與 1101 的 1 列（L12 第 2 列）。
         Assert.Equal(Keys("L01:1;L02:1;L03:1;L04:1;L05:1;L06:1;L07:1;L08:1;L09:1;L10:1;L11:1;L12:2"), hits[0]);
-        // 人員筆數：李大華 12 列；Amy 10 列加 L12 的 amy 1 列 = 11 列；空白 1 列不列入。只有 Amy 的 11 列命中：
-        // L07 到 L11 兩列，加 L12 第 1 列。
+        // 人員筆數是李大華 12 列，Amy 10 列加上 L12 的 amy 1 列共 11 列，空白的 1 列不列入。所以只有 Amy 的 11 列命中，
+        // 也就是 L07 到 L11 各兩列，加上 L12 第 1 列。
         Assert.Equal(Keys("L07:1,2;L08:1,2;L09:1,2;L10:1,2;L11:1,2;L12:1"), hits[1]);
         // 門檻 10 時只剩 1101。
         Assert.Equal(Keys("L12:2"), hits[2]);

@@ -45,7 +45,7 @@ public sealed class UnbalancedVoucherDateRowsTests
             rows.Add(row);
         }
 
-        // MoneyScale 為 10000：300.00 → 3,000,000。
+        // MoneyScale 為 10000，因此 300.00 換算為 3,000,000。
         Assert.Equal(
             new[]
             {

@@ -6,11 +6,10 @@ using Xunit;
 namespace JET.Tests.Infrastructure;
 
 /// <summary>
-/// GL 投影診斷日誌（SQL；per-row 不逐筆記；transaction 共享 id；projection.milestone）。
-/// oracle：規格——ProjectStagingToTargetAsync 只逐筆記一次性的 clear DELETE + staging SELECT
-/// + lineItem 未對應時的逐傳票編號 UPDATE；逐列 INSERT 不產生
-/// sql.executed → 事件數為常數 3（與母體列數無關）；投影結束記一筆 projection.milestone。
-/// 斷言鎖 SQL 內容、共享 id、phase、列數。
+/// GL 投影的診斷日誌測試。ProjectStagingToTargetAsync 只把一次性的 SQL 記成 sql.executed 事件，包括 clear DELETE、
+/// staging SELECT，以及 lineItem 未對應時才執行的 UPDATE，這句 UPDATE 會替每張傳票的分錄依序編號。逐列 INSERT 不產生事件，
+/// 所以事件數固定是 3，和 GL 列數無關。同一個交易裡的事件共用 transaction_id，投影結束時另外記一筆 projection.milestone。
+/// 斷言檢查 SQL 內容、共用的 id、phase 與處理列數。
 /// </summary>
 public sealed class GlProjectionLoggingTests
 {
@@ -72,22 +71,22 @@ public sealed class GlProjectionLoggingTests
         var entries = diagnostic.Snapshot();
         var sql = entries.Where(e => e.EventName == "sql.executed").ToList();
 
-        // 一次性 SQL：clear DELETE + staging SELECT + lineItem 未對應時的逐傳票編號 UPDATE；
-        // 逐列 INSERT / bulk 不記事件（不隨母體列數成長，故 DualSpec 下事件數為常數 3）。
+        // 一次性的 SQL 有 clear DELETE、staging SELECT，以及 lineItem 未對應時才執行、替每張傳票的分錄依序編號的 UPDATE。
+        // 逐列 INSERT 與批次寫入不記事件，事件數不隨 GL 列數增加，所以在 DualSpec 下固定是 3。
         Assert.Equal(3, sql.Count);
         Assert.All(sql, e => Assert.Equal(expectedProvider, e.Fields["provider"]?.ToString()));
         Assert.Contains(sql, e => e.Fields["sql"]!.ToString()!.Contains($"DELETE FROM {schemaPrefix}gl"));
         Assert.Contains(sql, e => e.Fields["sql"]!.ToString()!.Contains($"{schemaPrefix}pbc_gl"));
         Assert.Contains(sql, e => e.Fields["sql"]!.ToString()!.Contains("line_item"));
 
-        // transaction：begin + commit + 其間 SQL 共享同一 transaction_id
+        // 交易的 begin、commit 與其間的 SQL 共用同一個 transaction_id
         var begin = entries.Single(e => e.EventName == "tx.begin");
         var commit = entries.Single(e => e.EventName == "tx.commit");
         Assert.NotNull(begin.TransactionId);
         Assert.Equal(begin.TransactionId, commit.TransactionId);
         Assert.Contains(sql, e => e.TransactionId == begin.TransactionId);
 
-        // 投影 milestone：phase 與處理列數
+        // 投影的 milestone 記下 phase 與處理列數
         var milestone = entries.Single(e => e.EventName == "projection.milestone");
         Assert.Equal("gl-projection", milestone.Fields["phase"]?.ToString());
         Assert.Equal(expectedRows, Convert.ToInt32(milestone.Fields["rows_processed"]));
@@ -105,7 +104,7 @@ public sealed class GlProjectionLoggingTests
         // 只有建案會建立案件資料庫，讀寫前的檢查不順便建表，所以照建案的做法先建表。
         await db.EnsureCreatedAsync(projectId, CancellationToken.None);
 
-        // 以未接 logger 的 import repo 播種 staging（不污染診斷緩衝）
+        // 用沒有接 logger 的 import repository 寫入 staging 測試資料，這些寫入才不會記進診斷緩衝區
         var batch = (await new LocalImportRepository(db).ReplaceBatchAsync(
             projectId, DatasetKind.Gl, [new ImportSourceInput(Source(), Columns, ToAsync(ThreeRows))], CancellationToken.None)).Batch;
 

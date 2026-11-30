@@ -1,9 +1,9 @@
 namespace JET.Domain;
 
 /// <summary>
-/// 跨層共用的業務錯誤契約（port 契約的一部分，與 repository 介面同屬 Domain）。
-/// Bridge 會將 Code 直接放入 response error.code。
-/// Application handler 與 Infrastructure 實作可拋；Domain 規則程式碼本身不拋（以 result record 回報）。
+/// 跨層共用的業務錯誤。它是 port 契約的一部分，和 repository 介面一樣放在 Domain。
+/// Bridge 會把 Code 直接放進回應的 error.code。
+/// Application handler 與 Infrastructure 實作可以丟出它。Domain 的規則程式本身不丟，改用 result record 回報。
 /// </summary>
 public sealed class JetActionException(
     string code,
@@ -14,32 +14,32 @@ public sealed class JetActionException(
     public string Code { get; } = code;
 
     /// <summary>
-    /// 只有錯誤能由後端明確歸屬到 payload 欄位時才提供；前端不得由 code 或訊息推測。
+    /// 只有後端能明確判斷錯誤屬於哪個 payload 欄位時才提供。前端不要從 code 或訊息推測欄位。
     /// </summary>
     public string? Field { get; } = field;
 
     /// <summary>
-    /// 逐條錯誤與其位置。<c>invalid_scenario</c> 帶情境裡的第幾組、第幾條，前端把該列標紅並就地說原因；
-    /// 欄位配對的 <c>projection_failed</c> 每項是一組問題並帶來源欄，第三步逐組列出。沒有時維持整段訊息。
+    /// 逐條的錯誤與位置。<c>invalid_scenario</c> 帶情境裡的第幾組、第幾條，前端把那一列標成紅色，並在那一列說明原因。
+    /// 欄位配對的 <c>projection_failed</c> 每項是一組問題並帶來源欄，第三步逐組列出。沒有逐條錯誤時照舊顯示整段訊息。
     /// </summary>
     public IReadOnlyList<JetErrorDetail>? Details { get; init; }
 }
 
-/// <summary>一條可歸屬位置的錯誤；Group 與 Rule 從 1 起算，無法歸屬時為 null。</summary>
+/// <summary>一條可以指出位置的錯誤。Group 與 Rule 從 1 起算，指不出位置時為 null。</summary>
 public sealed record JetErrorDetail(int? Group, int? Rule, string Message)
 {
     /// <summary>
-    /// 欄位配對無法轉換時，這一組問題出在哪個來源欄；第三步用它找到畫面上的設定位置。其他錯誤為 null。
+    /// 欄位配對無法轉換時，這一組問題出在哪個來源欄。第三步用它找到畫面上的設定位置，其他錯誤為 null。
     /// </summary>
     public string? SourceColumn { get; init; }
 
-    /// <summary>可定位設定的原因代碼；前端不從中文訊息推測錯誤原因。</summary>
+    /// <summary>用來找到對應設定的原因代碼。前端靠它判斷錯誤原因，不從中文訊息推測。</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public string? ReasonCode { get; init; }
 
     /// <summary>
-    /// 篩選情境的 <c>invalid_scenario</c> 才帶：這條錯誤屬於清單上第幾個情境（從 1 起算）。
-    /// 前端只在它是正在編輯的情境時把條件列標紅；其他錯誤為 null 且不輸出。
+    /// 只有篩選情境的 <c>invalid_scenario</c> 會帶：這條錯誤屬於清單上第幾個情境，從 1 起算。
+    /// 前端只在它是正在編輯的情境時，把條件列標成紅色。其他錯誤為 null，也不會輸出。
     /// </summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public int? ScenarioPosition { get; init; }
@@ -50,18 +50,18 @@ public sealed record JetErrorDetail(int? Group, int? Rule, string Message)
 }
 
 /// <summary>
-/// 畫面照正常操作不會送出的資料被後端拒絕時用的錯誤。畫面只看到非預期錯誤那一句，錯誤代碼不變；
-/// 哪一項檢查沒過只用固定的英文代號記進支援日誌，不帶使用者資料、本機路徑或來源欄名。
-/// 這類錯誤出現時只會是程式送錯資料或存檔損毀，使用者在畫面上無從修正，細節只對查原因有用。
+/// 後端拒絕畫面送來的資料時用的錯誤，正常操作時畫面不會送出這種資料。畫面只看到非預期錯誤那一句，錯誤代碼不變。
+/// 哪一項檢查沒通過，只用固定的英文代號記進支援日誌，不帶使用者資料、本機路徑或來源欄名。
+/// 會出現這類錯誤，只可能是程式送錯資料或存檔損毀，使用者在畫面上無法修正，細節只對追查原因有用。
 /// </summary>
 public static class JetPayloadRejection
 {
-    /// <summary>非預期錯誤回給畫面的句子；畫面程式 jet-api.js 有同一句。</summary>
+    /// <summary>非預期錯誤時回給畫面的句子，畫面程式 jet-api.js 裡也有同一句。</summary>
     public const string UnexpectedErrorMessage = "發生非預期的錯誤，此操作未完成。請再試一次。";
 
     private const string CheckDataKey = "jet.payload_check";
 
-    /// <summary>check 只能是程式裡寫死的代號，不能代入 payload 內容。</summary>
+    /// <summary>check 必須是程式裡寫死的代號，裡面不可以放 payload 的內容。</summary>
     public static JetActionException Create(string code, string check)
     {
         var exception = new JetActionException(code, UnexpectedErrorMessage);
@@ -74,9 +74,9 @@ public static class JetPayloadRejection
 }
 
 /// <summary>
-/// 篩選條件編譯時的檢查沒過：驗證器已先檢查過，走到這裡表示驗證器與執行時檢查不一致，是程式錯誤，
-/// 不是畫面送錯資料。畫面只看到非預期錯誤那一句，錯誤代碼仍是
-/// <c>invalid_scenario</c>；程式寫死的檢查代號與組號、條號記進支援日誌事件 <c>filter.compile_check_failed</c>，
+/// 篩選條件編譯時的檢查沒通過。驗證器已經先檢查過，走到這裡表示驗證器與執行時的檢查不一致，
+/// 這是程式本身的錯誤，畫面並沒有送錯資料。畫面只看到非預期錯誤那一句，錯誤代碼仍是
+/// <c>invalid_scenario</c>。程式寫死的檢查代號與組號、條號會記進支援日誌事件 <c>filter.compile_check_failed</c>，
 /// 不帶欄位名稱、輸入值、科目、金額或路徑。
 /// </summary>
 public static class FilterCompileCheck
@@ -85,7 +85,7 @@ public static class FilterCompileCheck
     private const string GroupKey = "jet.filter_compile_group";
     private const string RuleKey = "jet.filter_compile_rule";
 
-    /// <summary>check 只能是程式裡寫死的代號，不能代入條件內容。</summary>
+    /// <summary>check 必須是程式裡寫死的代號，裡面不可以放條件的內容。</summary>
     public static JetActionException Create(string check)
     {
         var exception = new JetActionException(JetErrorCodes.InvalidScenario, JetPayloadRejection.UnexpectedErrorMessage);
@@ -96,7 +96,7 @@ public static class FilterCompileCheck
     public static string? CheckOf(Exception exception) =>
         exception is JetActionException ? exception.Data[CheckKey] as string : null;
 
-    /// <summary>記下最外層條件的組號與條號（只記第一次）；一律回傳 false，給例外過濾器使用而不攔下例外。</summary>
+    /// <summary>記下最外層條件的組號與條號，只記第一次。一律回傳 false，讓例外過濾器呼叫它時不會攔下例外。</summary>
     public static bool Locate(Exception exception, int groupNo, int ruleNo)
     {
         if (CheckOf(exception) is not null && !exception.Data.Contains(GroupKey))
@@ -113,8 +113,8 @@ public static class FilterCompileCheck
 }
 
 /// <summary>
-/// 找不到案件資料夾，以及案件是較早版本的 JET 建立時的句子。
-/// 同一種情況全程式只用這幾句，不印程式代號，也不寫「可能」。
+/// 找不到案件資料夾，以及案件是較早版本的 JET 建立時要顯示的句子。
+/// 同一種情況全程式只用這幾句，句中不印程式代號，也不寫「可能」。
 /// </summary>
 public static class ProjectFolderMessages
 {
@@ -138,7 +138,7 @@ public static class ProjectFolderMessages
         (string.IsNullOrEmpty(projectName) ? "這個案件" : $"案件「{projectName}」")
         + "是較新版本的 JET 建立或開啟過的，目前版本無法開啟。請改用較新版本的 JET 開啟這個案件。";
 
-    /// <summary>開啟案件時補上缺少的表、欄位、索引或觸發條件失敗；補齊在一個交易裡執行，失敗時資料庫保持原狀。</summary>
+    /// <summary>開啟案件時，補上缺少的表、欄位、索引或觸發程序失敗。補齊在同一個交易裡執行，失敗時資料庫保持原狀。</summary>
     public const string DatabaseUpgradeFailed =
         "案件資料庫升級到目前版本時發生錯誤，案件資料沒有變更。請關閉其他正在使用這個案件資料夾的程式後再開啟一次；仍然發生時，請輸出支援日誌並回報。";
 
@@ -158,8 +158,8 @@ public static class ProjectFolderMessages
         $"案件「{projectName}」的資料庫檔案遺失，案件資料無法讀取。請從備份還原案件資料夾，或另建案件重新匯入。";
 
     /// <summary>
-    /// 建案的名稱撞到 DuckDB 或 SQL Server 案件的資料夾。這類案件不列在案件清單，JET 也不動資料夾，
-    /// 使用者要刪除時自己到案件位置刪除；只說「已存在」會讓人在清單上找不到原因。
+    /// 建案的名稱和既有 DuckDB 或 SQL Server 案件的資料夾相同。這類案件不列在案件清單，JET 也不動它的資料夾，
+    /// 使用者要刪除時得自己到案件位置刪除。如果只說「已存在」，使用者在清單上會找不到原因。
     /// </summary>
     public static string RetiredProviderNameTaken(string projectName) =>
         $"案件名稱「{projectName}」已被以前建立的 DuckDB 或 SQL Server 案件使用，這類案件不列在案件清單。" +
@@ -179,7 +179,7 @@ public static class JetErrorFields
     public const string ProjectName = "projectName";
 }
 
-/// <summary>錯誤碼註冊表，所有錯誤碼以此處為準。</summary>
+/// <summary>錯誤碼的登錄表，所有錯誤碼以這裡為準。</summary>
 public static class JetErrorCodes
 {
     public const string BridgeError = "bridge_error";
@@ -221,32 +221,32 @@ public static class JetErrorCodes
     public const string EmptyGl = "empty_gl";
 
     /// <summary>
-    /// 案件由另一持有人開啟時回此碼：另一個 JET 程序持有這個案件的排他檔案 handle。
-    /// project.load 與 project.delete 都會使用；訊息含持鎖者／機器／開啟時間。
+    /// 案件已被另一個 JET 程序開啟時回傳這個碼，表示那個程序持有這個案件的排他檔案 handle。
+    /// project.load 與 project.delete 都會用到，訊息包含持鎖者、電腦名稱與開啟時間。
     /// </summary>
     public const string ProjectLocked = "project_locked";
 
     /// <summary>
-    /// 已有一項變更型作業進行中，又收到第二項變更型作業，或 concurrent query 的空結果補算分支
-    /// 取不到共用閘時回此碼（非阻塞試取、不排隊）。變更型／唯讀分類見 <see cref="ActionExecutionPolicy"/>。
+    /// 已有一項變更型作業在進行時又收到第二項，或併行查詢的補算分支取不到共用的閘時，回傳這個碼。
+    /// 取閘時不等待，所以請求不會排隊。變更型與唯讀 action 的分類見 <see cref="ActionExecutionPolicy"/>。
     /// </summary>
     public const string OperationInProgress = "operation_in_progress";
 
-    /// <summary>在途作業於 cooperative cancellation point 回應取消。</summary>
+    /// <summary>進行中的作業在 cooperative cancellation point 回應了取消。</summary>
     public const string OperationCancelled = "operation_cancelled";
 
-    // 本地引擎錯誤映射（單一映射點在 LocalEngineErrors、由 dispatcher 統一轉譯）。
-    /// <summary>本地資料庫暫時忙碌，另一項交易仍占用寫入資源。</summary>
+    // 本機資料庫引擎的錯誤碼。轉換只在 LocalEngineErrors 一處，由 dispatcher 統一套用。
+    /// <summary>本機資料庫暫時忙碌，另一項交易仍占用寫入資源。</summary>
     public const string DatabaseBusy = "database_busy";
-    /// <summary>本地資料庫檔案被另一個程序排他鎖定。</summary>
+    /// <summary>本機資料庫檔案被另一個程序排他鎖定。</summary>
     public const string DatabaseLocked = "database_locked";
     /// <summary>案件所在的儲存空間不足，資料庫無法繼續寫入。</summary>
     public const string DatabaseStorageFull = "database_storage_full";
-    /// <summary>本地資料庫檔案損壞或不是有效資料庫。</summary>
+    /// <summary>本機資料庫檔案損壞或不是有效的資料庫。</summary>
     public const string DatabaseCorrupt = "database_corrupt";
-    /// <summary>本地資料庫檔是唯讀，資料無法寫入；重新開啟案件前要先取消唯讀。</summary>
+    /// <summary>本機資料庫檔案是唯讀，資料無法寫入。重新開啟案件前要先取消唯讀。</summary>
     public const string DatabaseReadOnly = "database_read_only";
-    /// <summary>本地資料庫檔無法開啟或讀寫：沒有權限、所在磁碟無法使用，或正被防毒軟體這類程式占用。</summary>
+    /// <summary>本機資料庫檔案無法開啟或讀寫：可能是沒有存取權限、所在磁碟無法使用，或檔案正被其他程式占用。</summary>
     public const string DatabaseUnavailable = "database_unavailable";
     /// <summary>資料庫引擎沒有足夠的記憶體完成這項操作。</summary>
     public const string DatabaseOutOfMemory = "database_out_of_memory";

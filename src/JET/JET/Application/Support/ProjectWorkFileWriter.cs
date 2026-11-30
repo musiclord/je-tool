@@ -3,8 +3,8 @@ using JET.Domain;
 namespace JET.Application;
 
 /// <summary>
-/// 案件資料夾內給人用的工作檔（科目配對與行事曆範本）：寫暫存檔、完整後改名覆蓋同名檔。
-/// 不進報告清單、不核對內容；使用者用 Excel 開來填、存回原檔再匯回，都是預期中的事。
+/// 寫出案件資料夾裡給使用者編輯的工作檔，也就是科目配對與行事曆範本。先寫進暫存檔，寫完再改名蓋過同名檔。
+/// 這類檔案不列入報告清單，JET 也不核對內容；使用者用 Excel 開啟、填寫、存回原檔再匯回，都是預期中的用法。
 /// </summary>
 internal static class ProjectWorkFileWriter
 {
@@ -79,7 +79,7 @@ internal static class ProjectWorkFileWriter
             }
             catch (IOException) when (onlyIfMissing && File.Exists(finalPath))
             {
-                // 另一個程序在內容產生後才放入工作檔，也必須保留，不先刪再改名。
+                // 內容產生之後，如果另一個程序才把工作檔放進來，也要保留那個檔案，所以不會先刪除再改名。
                 return new WriteResult(finalPath, Created: false);
             }
             catch (UnauthorizedAccessException exception)

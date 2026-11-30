@@ -26,7 +26,7 @@ public sealed class PayloadReaderTests
             () => PayloadReader.GetStringMap(document.RootElement, "mapping"));
 
         Assert.Equal(JetErrorCodes.InvalidPayload, exception.Code);
-        // 前端不露出系統用詞：訊息是非預期錯誤那一句，不寫出欄位名稱；檢查代號記在支援日誌。
+        // 前端只顯示非預期錯誤那一句訊息，不寫出欄位名稱這類系統用詞，檢查代號另外記在支援日誌。
         Assert.Equal(JetPayloadRejection.UnexpectedErrorMessage, exception.Message);
         Assert.Equal("payload_required_object_missing", JetPayloadRejection.CheckOf(exception));
     }
@@ -64,7 +64,7 @@ public sealed class PayloadReaderTests
             () => PayloadReader.GetStringList(document.RootElement, "items"));
 
         Assert.Equal(JetErrorCodes.InvalidPayload, exception.Code);
-        // 前端不露出系統用詞：訊息是非預期錯誤那一句，不寫出欄位名稱；檢查代號記在支援日誌。
+        // 前端只顯示非預期錯誤那一句訊息，不寫出欄位名稱這類系統用詞，檢查代號另外記在支援日誌。
         Assert.Equal(JetPayloadRejection.UnexpectedErrorMessage, exception.Message);
         Assert.Equal("payload_required_array_missing", JetPayloadRejection.CheckOf(exception));
     }

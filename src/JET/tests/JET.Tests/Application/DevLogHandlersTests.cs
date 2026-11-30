@@ -7,7 +7,7 @@ namespace JET.Tests.Application;
 
 /// <summary>
 /// dev.log.exportFile 的 Application 層測試：輸出檔每行都是可被 System.Text.Json 解析的完整 JSON。
-/// 原始診斷日誌為 dev-only；檔案匯出只接受一個既有案件並直接寫入該案件目錄。
+/// 原始診斷日誌只在開發工具啟用時才有。匯出檔案時只接受一個既有案件，並直接寫進那個案件的資料夾。
 /// </summary>
 public sealed class DevLogHandlersTests
 {
@@ -37,7 +37,7 @@ public sealed class DevLogHandlersTests
         Assert.Equal(export.GetProperty("lineCount").GetInt32(), lines.Length);
         foreach (var line in lines)
         {
-            using var document = JsonDocument.Parse(line); // 內容維持 NDJSON:每行一筆完整 JSON 物件
+            using var document = JsonDocument.Parse(line); // 內容維持 NDJSON：每行一筆完整 JSON 物件
             Assert.True(document.RootElement.TryGetProperty("eventName", out _));
         }
 
@@ -81,7 +81,7 @@ public sealed class DevLogHandlersTests
     [Fact]
     public async Task DevLogExportFile_FallsBackToRingBuffer_WhenNoSink()
     {
-        // 預設 host 未掛檔案 sink：內容退回 ring buffer，但目的地仍只准目前案件目錄。
+        // 預設 host 沒有掛檔案 sink，內容改從 ring buffer 取得，但輸出位置仍只能是目前案件的資料夾。
         using var host = new HandlerTestHost(enableDevTools: true);
         var projectId = await CreateProjectAsync(host);
 
@@ -125,8 +125,8 @@ public sealed class DevLogHandlersTests
     [Fact]
     public async Task DevLogExportFile_LockedSinkFallsBackToRingBufferAndRemovesPartialTemporaryFile()
     {
-        // sink 檔存在但被其他 handle 以 FileShare.None 佔住：開啟失敗是來源端 I/O 例外，
-        // 應退回 ring buffer，而不是被 ProjectLogFileWriter 包成寫入失敗回給使用者。
+        // sink 檔存在，但被其他 handle 以 FileShare.None 占住時，開啟失敗屬於讀取來源端的 I/O 例外，
+        // 應改從 ring buffer 取得內容，不能被 ProjectLogFileWriter 包成寫入失敗回給使用者。
         using var host = new HandlerTestHost(enableDevTools: true, withDiagnosticLogFile: true);
         var projectId = await CreateProjectAsync(host);
         await host.DispatchAsync("system.ping");
@@ -157,7 +157,7 @@ public sealed class DevLogHandlersTests
         // 匯出要能靠 correlationId 把這些行一起帶出，否則最需要診斷的那次失敗反而不在檔案裡。
         using var host = new HandlerTestHost(enableDevTools: true, withDiagnosticLogFile: withSink);
         var projectId = await CreateProjectAsync(host);
-        // project.create 會把新案件設成目前案件；回到 picker 時前端會呼叫 project.releaseLock 離場，
+        // project.create 會把新案件設成目前案件；回到 picker 時前端會呼叫 project.releaseLock 離開案件，
         // 之後的 action 才像真實 picker 一樣沒有 project_id scope。
         await host.DispatchAsync("project.releaseLock");
         const string correlationId = "picker-load-failure";

@@ -7,8 +7,8 @@ using Xunit;
 namespace JET.Tests.Application;
 
 /// <summary>
-/// 正式工作底稿只有一個 constructor，一律走完整的 typed lifecycle，失敗時不改走其他寫法；
-/// 底稿只經由依計畫寫出的正式入口寫出。此測試也核對寫出前後惰性重判過期狀態（stale refresh）的順序。
+/// 正式工作底稿只有一個 constructor，一律走完整的 typed lifecycle，失敗時也不會改用其他寫法。
+/// 底稿只從依計畫寫出的正式入口產生。這個測試也核對寫出前後惰性重判過期狀態（stale refresh）的順序。
 /// </summary>
 public sealed class ExportWorkingPaperTypedSeamTests
 {
@@ -95,7 +95,7 @@ public sealed class ExportWorkingPaperTypedSeamTests
         Assert.False(factsPort.InitialPlan?.IsFinalized);
         Assert.True(writer.Plan?.IsFinalized);
         // 發布後須再重判全部索引。
-        // 斷言 writer 先完成、最後才刷新，以及發布前不讀清單的完整順序與次數。
+        // 這裡斷言完整的順序與次數：writer 先完成，最後才重判過期狀態，發布前也不讀清單。
         // 每個條件組儲存時就存好結果、匯出直接讀，結果沒有過期就不重算，所以順序裡沒有 materialize。
         Assert.Equal(
             new[] { "stale-refresh", "facts", "typed-writer", "stale-refresh" },
@@ -104,7 +104,7 @@ public sealed class ExportWorkingPaperTypedSeamTests
         Assert.Equal(2, reportStore.MarkStaleCalls);
         Assert.False(reportStore.CriteriaWasMarkedStale);
         Assert.True(reportStore.OldWorkingPaperWasMarkedStale);
-        // 不需要 Criteria 檔作為底稿前置，發布前的清單回傳也沒有消費者，所以只在發布後刷新清單。
+        // 寫底稿前不需要 Criteria 檔，發布前讀到的清單也沒有地方使用，所以只在發布後讀一次清單。
         Assert.Equal(1, reportStore.ListCalls);
         Assert.Equal(new[] { "published", "response-catalog" }, reportStore.CatalogOrder);
         Assert.Equal(new[] { "criteria-current", "working-paper-old", "working-paper-current" }, Assert.Single(reportStore.CatalogReportIds));
@@ -229,7 +229,7 @@ public sealed class ExportWorkingPaperTypedSeamTests
                 validationResultId,
                 prescreenResultId,
                 revision,
-                // 這是刻意保持current的fixture，明示與FixedResultStaleStateStore相同來源版本；舊報告缺版本另有固定stale測試。
+                // 這份 fixture 刻意保持在最新狀態，明確寫出和 FixedResultStaleStateStore 相同的來源版本。舊報告缺少版本時判為過期，另有測試涵蓋。
                 [1], FilterDataRevision: "synthetic-filter-data-revision"),
             generatedUtc,
             1,
@@ -409,7 +409,7 @@ public sealed class ExportWorkingPaperTypedSeamTests
             CancellationToken cancellationToken) =>
             throw new NotSupportedException();
 
-        // 測試替身沿用原本的正常清單，不在產品介面提供相容實作。
+        // 測試替身把 ListAsync 回傳的清單轉成項目。這個轉換只放在測試裡，IProjectStore 介面本身沒有預設實作。
         public Task<IReadOnlyList<ProjectStoreEntry>> ListEntriesAsync(CancellationToken cancellationToken) =>
             ProjectStoreTestEntries.FromAsync(ListAsync(cancellationToken));
 
@@ -509,11 +509,11 @@ public sealed class ExportWorkingPaperTypedSeamTests
             {
                 Assert.Equal(1, ListCalls);
                 Assert.True(operationCancellation.IsCancellationRequested);
-                // 發布後清單有自己的短期限；使用者的晚到取消不得傳入此刷新。
+                // 發布後讀清單有自己的短期限，使用者在發布後才送出的取消不能傳到這次讀取。
                 Assert.True(cancellationToken.CanBeCanceled);
                 Assert.False(cancellationToken.IsCancellationRequested);
-                // 發布後清單要在第二次來源重判之後。
-                // 結果沒有過期時匯出不重算，順序沒有 materialize。
+                // 發布後讀清單要排在第二次重判過期狀態之後。
+                // 結果沒有過期時匯出不重算，所以順序裡沒有 materialize。
                 Assert.Equal(new[] { "stale-refresh", "facts", "typed-writer", "stale-refresh" }, order);
                 Assert.Equal(new[] { "published" }, CatalogOrder);
                 CatalogOrder.Add("response-catalog");
@@ -613,7 +613,7 @@ public sealed class ExportWorkingPaperTypedSeamTests
             throw new NotSupportedException();
     }
 
-    // 保存情境補算也驗證科目配對。明示此案例具備必要分類，不跳過產品檢查。
+    // 補算已儲存的情境時也會檢查科目配對。這個替身明確回報案件已有必要的分類，讓產品的檢查照常執行，測試不必略過這項檢查。
     private sealed class ReadyAccountMappingStore : IAccountMappingStore
     {
         public Task<AccountMappingImportResult> ImportAsync(string projectId, ImportSourceDescriptor source,

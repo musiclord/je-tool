@@ -6,7 +6,7 @@ namespace JET.Domain;
 /// </summary>
 internal enum FieldInfoOrigin
 {
-    /// <summary>原始來源欄，沒有配對。欄名撞到 JET 欄名時讓名成「原名（來源）」，說明欄寫原名。</summary>
+    /// <summary>原始來源欄，沒有配對。欄名和 JET 欄名相同時，這一欄讓出名稱，改叫「原名（來源）」，說明欄寫原名。</summary>
     Source,
 
     /// <summary>配對後在原位置改名的來源欄，說明欄寫來源欄名；攸關資料元素也算這一類。</summary>
@@ -20,8 +20,8 @@ internal enum FieldInfoOrigin
 }
 
 /// <summary>
-/// 一個已持久化欄位定義的完整合併狀態。MaxRenderedLength 與 HasObservation
-/// 是 Append 所需的內部證據；對外的 facts 只投影舊版欄位定義也有的欄位。
+/// 一個已存入資料庫的欄位定義，合併所有觀察後的完整狀態。MaxRenderedLength 與 HasObservation
+/// 是附加匯入時要用的內部資料；對外的 facts 只投影舊版欄位定義也有的欄位。
 /// Origin 是這一欄的來歷，JetField 是它對應的 JET 欄位：標準欄寫語意欄名稱（例如 glDate），
 /// 攸關資料元素寫它的 fieldId；原始來源欄沒有對應的 JET 欄位。
 /// </summary>
@@ -42,8 +42,8 @@ internal sealed record FieldInfoState(
 }
 
 /// <summary>
-/// 匯入同一遍列串流中的欄位定義彙總器。狀態量只隨欄數成長；空值不提供型態證據，
-/// 同欄不同型態永久降為 Text，Append 可由持久化 state 恢復後繼續合併。
+/// 在同一次匯入的列串流裡彙總欄位定義，保存的狀態只隨欄數增加。空值不拿來判斷型態；
+/// 同一欄出現不同型態時永久降為 Text。附加匯入時可以從已儲存的狀態接著合併。
 /// 這裡只處理來源範圍的欄位，所以每一欄的來歷都是原始來源欄。
 /// </summary>
 internal sealed class FieldInfoAccumulator
@@ -124,8 +124,8 @@ internal sealed class FieldInfoAccumulator
     {
         if (!_fields.TryGetValue(observation.FieldName, out var field))
         {
-            // XLSX ragged row 可在標頭範圍外 lazy 產生 COL_n；Replace 必須保留其 native evidence。
-            // Append 若因此多欄，repository 仍會在完整串流後拒絕並 rollback。
+            // XLSX 的列長短不一時，標頭範圍外的儲存格會在讀到時才產生 COL_n 欄，Replace 匯入必須保留這些欄位原生的型態觀察。
+            // Append 匯入如果因此多出欄位，repository 仍會在讀完整個串流後拒絕並 rollback。
             field = MutableField.Empty(_fields.Count + 1, observation.FieldName);
             _fields.Add(observation.FieldName, field);
         }
