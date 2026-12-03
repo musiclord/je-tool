@@ -41,10 +41,13 @@ public sealed class FilterNestedVoucherWorkflowTests
         foreach (var category in oldClient) category!.AsObject().Remove("parentCategoryId");
         categorySnapshot = await host.DispatchAsync("accountCategory.save", new JsonObject { ["revision"] = 3, ["categories"] = oldClient }.ToJsonString());
         Assert.Equal(child, categorySnapshot.GetProperty("categories")[6].GetProperty("parentCategoryId").GetString());
+        // 省略上層時沿用已存的上層，內容和現在相同，所以版本仍是 3。
+        Assert.Equal(3, categorySnapshot.GetProperty("revision").GetInt32());
         var cyclic = categories.DeepClone().AsArray();
         cyclic[5]!["parentCategoryId"] = grand;
-        await Assert.ThrowsAsync<JetActionException>(() => host.DispatchAsync("accountCategory.save",
-            new JsonObject { ["revision"] = 4, ["categories"] = cyclic }.ToJsonString()));
+        var cycle = await Assert.ThrowsAsync<JetActionException>(() => host.DispatchAsync("accountCategory.save",
+            new JsonObject { ["revision"] = 3, ["categories"] = cyclic }.ToJsonString()));
+        Assert.Equal(JetErrorCodes.InvalidPayload, cycle.Code);
 
         var path = TestWorkbookBuilder.WriteWorkbook(sheet =>
         {
@@ -127,8 +130,43 @@ public sealed class FilterNestedVoucherWorkflowTests
         }
         // Changing hierarchy invalidates materialized answers; after retry the saved AST uses the new tree.
         categories[6]!["parentCategoryId"] = peer;
-        await host.DispatchAsync("accountCategory.save", new JsonObject { ["revision"] = 4, ["categories"] = categories }.ToJsonString());
+        await host.DispatchAsync("accountCategory.save", new JsonObject { ["revision"] = 3, ["categories"] = categories }.ToJsonString());
         var changed = await host.DispatchAsync("filter.preview", JsonSerializer.Serialize(new { scenario = nested }));
         Assert.Equal(2, changed.GetProperty("scenario").GetProperty("count").GetInt64());
+    }
+
+    // 分錄列的狀態要寫「整張傳票條件成立」還是「符合條件的分錄」，由後端依情境的條件種類給旗標，畫面不從說明文字推測。
+    [Fact]
+    public async Task VoucherRows_VoucherConditionOnly_IsTrueOnlyWhenEveryConditionIsAVoucherCondition()
+    {
+        using var host = new HandlerTestHost();
+        await InlineWorkbookProject.SetupAsync(host, b => b
+            .WithColumns("傳票號碼", "傳票項次", "傳票日期", "科目代號", "科目名稱", "摘要", "金額", "借方旗標")
+            .AddRow("V1", "1", "2025-01-01", "A", "合成 A", "X", 100, 1)
+            .AddRow("V1", "2", "2025-01-01", "X", "合成 X", "Y", 100, 0),
+            validateForDownstream: true);
+        var voucherOnly = JsonElement.Parse("""
+            {"name":"整張傳票","rationale":"合成","groups":[{"conditions":[
+              {"type":"voucher","quantifier":"any","conditions":[{"type":"drCrOnly","drCr":"debit"}]}]}]}
+            """);
+        var mixed = JsonElement.Parse("""
+            {"name":"分錄與整張傳票","rationale":"合成","groups":[{"conditions":[
+              {"type":"drCrOnly","drCr":"debit"},
+              {"type":"voucher","quantifier":"any","conditions":[{"type":"drCrOnly","drCr":"credit"}]}]}]}
+            """);
+
+        foreach (var (scenario, expected) in new[] { (voucherOnly, true), (mixed, false) })
+        {
+            var vouchers = await host.DispatchAsync("query.filterVoucherPage", JsonSerializer.Serialize(new { scenario }));
+            var details = await host.DispatchAsync("query.filterVoucherRowsPage", JsonSerializer.Serialize(new
+            { scenario, voucherNumber = "V1", queryRevision = vouchers.GetProperty("queryRevision").GetString() }));
+            var rows = details.GetProperty("rows").EnumerateArray().ToArray();
+            Assert.NotEmpty(rows);
+            foreach (var row in rows)
+            {
+                Assert.True(row.TryGetProperty("voucherConditionOnly", out var flag), "分錄列要帶 voucherConditionOnly。");
+                Assert.Equal(expected, flag.GetBoolean());
+            }
+        }
     }
 }

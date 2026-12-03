@@ -141,8 +141,8 @@ internal static partial class FilterConditionSqlRenderer
         ("account_mapping", "account_mapping：科目配對，每個會計科目編號配到的科目類別。"),
         ("account_category", "account_category：科目類別。"),
         ("account_category_path", "account_category_path：科目類別的上下層關係。"),
-        ("calendar_day", "calendar_day：第二步上傳的國定假日與補班日清單。"),
-        ("authorized_preparer", "authorized_preparer：第二步上傳的授權編製人員清單。")
+        ("calendar_day", "calendar_day：「匯入資料」上傳的國定假日與補班日清單。"),
+        ("authorized_preparer", "authorized_preparer：「匯入資料」上傳的授權編製人員清單。")
     ];
 
     /// <summary>

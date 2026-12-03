@@ -369,7 +369,7 @@ internal static class ProjectLogFileWriter
                 projectDirectory,
                 log.Prefix,
                 lines,
-                $"{log.Name}無法寫入案件資料夾。請確認磁碟空間與資料夾權限後再試一次。",
+                $"{log.Name}無法寫入案件資料夾，請確認磁碟空間與資料夾權限。",
                 cancellationToken)
             .ConfigureAwait(false);
     }
@@ -385,7 +385,7 @@ internal static class ProjectLogFileWriter
     {
         var fullDirectory = Path.GetFullPath(directory);
         // 無法寫入資料夾時顯示的錯誤訊息，不包含底層例外型別。
-        var writeFailure = $"{log.Name}無法寫入 JET 的日誌資料夾。請確認磁碟空間與資料夾權限後再試一次。";
+        var writeFailure = $"{log.Name}無法寫入 JET 的日誌資料夾，請確認磁碟空間與資料夾權限。";
         try
         {
             Directory.CreateDirectory(fullDirectory);

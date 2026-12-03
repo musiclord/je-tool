@@ -87,9 +87,9 @@ public sealed class TextFileReadingDiagnosticsTests
         Assert.Equal(4, imported.GetProperty("rowCount").GetInt32());
         Assert.Equal(
                         // 這句只有「，例如第…列」一種寫法。
-                        // 來源檔用「列」、分錄用「筆」，所以寫「列數減少」。
+                        // 來源檔用「列」、分錄用「筆」，所以寫「列數會減少」。
                         ["「multiline.csv」有 2 列的欄位內含換行，例如第 2、4 列。"
-             + "引號位置錯誤時，後續資料會併入同一格而使列數減少，請以 Excel 開啟原檔核對。"],
+             + "引號位置錯誤時，列數會減少，請以 Excel 開啟原檔核對。"],
             imported.GetProperty("warnings").EnumerateArray().Select(static item => item.GetString()!).ToArray());
 
         var entries = await SupportEntriesAsync(host, projectId, "multiline-import");
@@ -126,7 +126,7 @@ public sealed class TextFileReadingDiagnosticsTests
         Assert.Equal(2, imported.GetProperty("rowCount").GetInt32());
         Assert.Equal(
             ["「mapping.csv」有 1 列的欄位內含換行，例如第 2 列。"
-             + "引號位置錯誤時，後續資料會併入同一格而使列數減少，請以 Excel 開啟原檔核對。"],
+             + "引號位置錯誤時，列數會減少，請以 Excel 開啟原檔核對。"],
             imported.GetProperty("warnings").EnumerateArray().Select(static item => item.GetString()!).ToArray());
         var entries = await SupportEntriesAsync(host, projectId, "mapping-multiline");
         var fields = entries.Single(entry => entry.GetProperty("eventName").GetString() == "import.multiline_fields")
@@ -161,9 +161,9 @@ public sealed class TextFileReadingDiagnosticsTests
 
         Assert.Equal(16, imported.GetProperty("rowCount").GetInt32());
         Assert.Equal(
-                        // 「列數減少」的用字同第一個測試。
+                        // 「列數會減少」的用字同第一個測試。
                         ["「many.csv」有 7 列的欄位內含換行，例如第 2、4、6、8、10 列。"
-             + "引號位置錯誤時，後續資料會併入同一格而使列數減少，請以 Excel 開啟原檔核對。"],
+             + "引號位置錯誤時，列數會減少，請以 Excel 開啟原檔核對。"],
             imported.GetProperty("warnings").EnumerateArray().Select(static item => item.GetString()!).ToArray());
     }
 }

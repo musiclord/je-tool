@@ -27,9 +27,8 @@ public sealed class CurrentPrincipalTests
         Assert.Equal("CONTOSO\\alice", new CurrentPrincipal("CONTOSO\\alice").Name);
     }
 
-    public static TheoryData<string?> UnusableUserFullNames => new()
+    public static TheoryData<string> UnusableUserFullNames => new()
     {
-        null,
         "",
         "   ",
         "　",
@@ -39,6 +38,7 @@ public sealed class CurrentPrincipalTests
     };
 
     [Theory]
+    [InlineData(null)]
     [MemberData(nameof(UnusableUserFullNames))]
     public async Task ResolveCreatorName_UnusableUserFullName_UsesShortName(string? userFullName)
     {

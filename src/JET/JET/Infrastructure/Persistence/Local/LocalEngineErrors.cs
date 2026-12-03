@@ -72,19 +72,19 @@ public static class LocalEngineErrors
 
     private static JetActionException DatabaseBusy() => new(
         JetErrorCodes.DatabaseBusy,
-        "案件資料庫目前忙碌，另一項寫入尚未完成。請稍候後重試。");
+        "案件資料庫忙碌中，請稍後重試。");
 
     private static JetActionException DatabaseLocked() => new(
         JetErrorCodes.DatabaseLocked,
-        "案件資料庫正被其他程式使用。請先關閉開啟同一案件的其他 JET 視窗，再試一次。");
+        "案件資料庫正被其他程式使用，請關閉開啟同一案件的其他 JET 視窗後重試。");
 
     private static JetActionException DatabaseStorageFull() => new(
         JetErrorCodes.DatabaseStorageFull,
-        "案件所在磁碟的空間不足，資料庫無法繼續寫入。請釋放空間後再試一次。");
+        "案件所在磁碟的空間不足，請釋放空間後再試一次。");
 
     internal static JetActionException DatabaseCorrupt(Exception? innerException = null) => new(
         JetErrorCodes.DatabaseCorrupt,
-        "案件資料庫已損壞，無法繼續使用。請從備份還原案件資料夾，或重新建立案件並匯入資料。",
+        "案件資料庫已損壞，請從備份還原案件資料夾，或另建案件重新匯入。",
         innerException: innerException);
 
     // 只包住讀到資料後的欄位轉型與內容解析，不包住開啟連線、讀列或寫入，避免把環境錯誤誤判為內容損壞。
@@ -134,14 +134,13 @@ public static class LocalEngineErrors
     // 唯讀時已經開著的連線不會變成可寫，所以下一步是取消唯讀後重新開啟案件；離開案件時 JET 會關閉這些連線。
     private static JetActionException DatabaseReadOnly() => new(
         JetErrorCodes.DatabaseReadOnly,
-        "案件資料庫是唯讀的，資料無法寫入。請確認案件資料夾和裡面的檔案不是唯讀，再重新開啟案件。");
+        "案件資料庫是唯讀的，請取消案件資料夾與檔案的唯讀後重新開啟案件。");
 
     private static JetActionException DatabaseUnavailable() => new(
         JetErrorCodes.DatabaseUnavailable,
-        "JET 無法讀寫案件資料庫。請確認案件資料夾所在的磁碟仍然連接，資料夾和裡面的檔案不是唯讀，而且目前的 Windows 帳號可以寫入。"
-        + "防毒軟體或雲端同步正在處理這個資料夾時，請等處理完成後再試一次。");
+        "無法讀寫案件資料庫，請確認磁碟仍然連接、案件資料夾不是唯讀，且 Windows 帳號可以寫入。");
 
     private static JetActionException DatabaseOutOfMemory() => new(
         JetErrorCodes.DatabaseOutOfMemory,
-        "電腦的記憶體不足，此操作未完成。請關閉其他程式後再試一次。");
+        "電腦的記憶體不足，請關閉其他程式後再試一次。");
 }

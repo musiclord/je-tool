@@ -75,6 +75,35 @@ public sealed class AccessTableReaderTests
         Assert.False(rows[1].Values.ContainsKey("Description"));
     }
 
+    // OLE 物件這類讀不成文字的欄位，訊息要寫出是哪一欄，使用者才知道該改選哪一張表或排除哪一欄。
+    [Fact]
+    public async Task UnreadableColumn_NamesTheColumnInTheMessage()
+    {
+        using var data = Data();
+        data.Columns.Add("Scan", typeof(byte[]));
+        data.Rows.Add("001", 1m, new DateTime(2025, 3, 1), true, "first", new byte[] { 1, 2, 3 });
+        var connection = new SourceConnection(data);
+
+        var error = await Assert.ThrowsAsync<JetActionException>(() => CollectAsync(Reader(connection)));
+        Assert.Equal(JetErrorCodes.FileReadError, error.Code);
+        Assert.Equal("欄位「Scan」無法讀取，請改選只有文字、日期或數值的資料表", error.Message);
+        Assert.True(connection.WasDisposed);
+    }
+
+    [Fact]
+    public async Task SelectedTable_ReadsColumnNamesWithoutReadingRows()
+    {
+        using var data = Data();
+        data.Rows.Add("001", 12.3400m, new DateTime(2025, 3, 1), true, "合成摘要");
+        var connection = new SourceConnection(data);
+        var columns = await Reader(connection).ReadColumnsAsync(new("source.mdb", "GL data"), CancellationToken.None);
+
+        Assert.Equal(["Account", "Amount", "Date", "Manual", "Description"], columns);
+        Assert.Equal("SELECT * FROM [GL data] WHERE 1 = 0", Assert.Single(connection.Commands).CommandText);
+        Assert.Equal(0, connection.ReadCalls);
+        Assert.True(connection.WasDisposed);
+    }
+
     [Fact]
     public async Task SelectedTable_MustBeAnOrdinaryTableFromSchema()
     {

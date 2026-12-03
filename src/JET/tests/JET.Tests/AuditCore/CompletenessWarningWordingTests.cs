@@ -44,11 +44,10 @@ public sealed class CompletenessWarningWordingTests
                 AccountComparisonApplicable: true,
                 AccountComparisonDifferenceAccountCount: 0));
 
-        // 開頭寫出完整性兩項檢查裡哪一項沒通過；其餘核對提醒寫出是 JET 存下的 GL 有誤，
-        // 以及回第三步「GL 欄位配對」按「重新確認配對」、再重新執行驗證。
+        // 開頭寫出存下的筆數或合計和來源不符，接著寫到「欄位配對」按「重新確認配對」、再重新執行驗證，開頭是使用者定的句子。
         // JET 自己存錯時使用者沒有差異原因可說明，所以不接「可說明差異原因並繼續」那句。
-        Assert.StartsWith("存入筆數與合計核對未通過：", importControlMismatch.Warning, StringComparison.Ordinal);
-        foreach (var expected in new[] { "JET 存下的 GL 分錄", "第三步", "「GL 欄位配對」", "「重新確認配對」", "重新執行驗證" })
+        Assert.StartsWith("確認配對存下的筆數或合計和來源不符，", importControlMismatch.Warning, StringComparison.Ordinal);
+        foreach (var expected in new[] { "「欄位配對」", "「重新確認配對」", "重新執行驗證" })
         {
             Assert.Contains(expected, importControlMismatch.Warning, StringComparison.Ordinal);
         }

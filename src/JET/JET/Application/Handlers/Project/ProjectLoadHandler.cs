@@ -151,38 +151,21 @@ public sealed class ProjectLoadHandler : IApplicationActionHandler
                 staleState = await repositories.ResultStaleStates.ReadAsync(document.ProjectId, cancellationToken);
             }
 
-            staleState = staleState with
-            {
-                Validation = staleState.Validation || unreadableValidation,
-                Prescreen = staleState.Prescreen || unreadablePrescreen
-            };
-            var currentResults = WorkflowResultStateSupport.Resolve(
-                staleState, latestValidate, latestPrescreen, savedScenarios, filterDataRevision);
-            staleState = currentResults.StaleState;
-            latestValidate = currentResults.ValidationRecord;
-            latestPrescreen = currentResults.PrescreenRecord;
-            var currentFilterRevision = currentResults.FilterRevision;
-            // 開案也逐一檢查：已是目前版本、但因其他資料改變而不合格的情境，版本檢查會通過，
-            // 這裡照待修正的規則把篩選結果視為不可用，畫面維持鎖住並列出要修改的情境，報告依此標成過期。
-            if (scenarioUpgrade.Status == FilterScenarioUpgradeStatus.NeedsEdit && currentFilterRevision is not null)
-            {
-                currentFilterRevision = null;
-                staleState = staleState with { Filter = true };
-            }
-            var filterPositions = currentResults.ScenarioPositions;
+            // 已是目前版本、但因其他資料改變而不合格的情境，版本檢查會通過，所以逐筆檢查的結論也一起交給結果狀態的判斷。
+            // 有情境要修改時篩選結果不能用，畫面維持鎖住並列出要修改的情境，報告也依此標成過期。
+            var current = WorkflowResultStateSupport.Resolve(
+                staleState,
+                latestValidate,
+                validationUnreadable: unreadableValidation,
+                latestPrescreen,
+                prescreenUnreadable: unreadablePrescreen,
+                savedScenarios,
+                scenariosNeedEdit: scenarioUpgrade.Status == FilterScenarioUpgradeStatus.NeedsEdit,
+                filterDataRevision);
+            var currentFilterRevision = current.FilterRevision;
 
             SupportOperationStage.Enter("report_state");
-            await reportStore.MarkStaleAsync(
-                document.ProjectId,
-                report => ReportExportSupport.IsSourceStale(
-                    report,
-                    latestValidate,
-                    latestPrescreen,
-                    staleState.Filter,
-                    currentFilterRevision?.Revision,
-                    filterPositions,
-                    filterDataRevision),
-                cancellationToken);
+            await WorkflowResultStateSupport.MarkReportsAsync(document.ProjectId, reportStore, current, cancellationToken);
             var reports = await reportStore.ListAsync(document.ProjectId, cancellationToken);
 
             var glOptions = glMapping is null
@@ -260,9 +243,9 @@ public sealed class ProjectLoadHandler : IApplicationActionHandler
                 },
                 staleState = new
                 {
-                    validation = staleState.Validation,
-                    prescreen = staleState.Prescreen,
-                    filter = staleState.Filter
+                    validation = current.StaleState.Validation,
+                    prescreen = current.StaleState.Prescreen,
+                    filter = current.StaleState.Filter
                 },
                 importState = new
                 {
@@ -299,8 +282,8 @@ public sealed class ProjectLoadHandler : IApplicationActionHandler
                         nonWorkingDaysConfigured = document.NonWorkingDays is not null
                     }
                 },
-                validationResult = ToValidationResultSummary(latestValidate),
-                prescreenResult = ToPrescreenResultSummary(latestPrescreen),
+                validationResult = ToValidationResultSummary(current.ValidationRecord),
+                prescreenResult = ToPrescreenResultSummary(current.PrescreenRecord),
                 filterScenarios = savedScenarios.Select(FilterScenarioSummaryRenderer.Render).ToArray(),
                 filterResultRef = currentFilterRevision is null ? null : (object)new
                 {

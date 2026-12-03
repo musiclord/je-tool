@@ -141,23 +141,23 @@ internal sealed partial class LegacyReportWriter
         var document = editor.Document;
         var sheets = editor.Sheets;
         await EmitBlankDetailFromPlanAsync(
-            document, sheets, stats, context.Project, plan,
+            document, sheets, stats, context.Project, workbookMetadata.GlMapping, plan,
             ValidationReportDetailKind.BlankAccountNumber, BlankRecordCategory.BlankAccountNumber,
             "V_Report 1", legacyStyles, RawSheetAutoFitMode.LegacyFirstTwenty,
             cancellationToken, progress).ConfigureAwait(false);
         await EmitBlankDetailFromPlanAsync(
-            document, sheets, stats, context.Project, plan,
+            document, sheets, stats, context.Project, workbookMetadata.GlMapping, plan,
             ValidationReportDetailKind.BlankVoucherNumber, BlankRecordCategory.BlankVoucherNumber,
             "V_Report 2", legacyStyles, RawSheetAutoFitMode.LegacyFirstTwenty,
             cancellationToken, progress).ConfigureAwait(false);
         await EmitBlankDetailFromPlanAsync(
-            document, sheets, stats, context.Project, plan,
+            document, sheets, stats, context.Project, workbookMetadata.GlMapping, plan,
             ValidationReportDetailKind.BlankDescription, BlankRecordCategory.BlankDescription,
             "V_Report 3", legacyStyles, RawSheetAutoFitMode.LegacyFirstTwenty,
             cancellationToken, progress).ConfigureAwait(false);
         // 驗證時傳票核准日不可用，計畫就不讀這份明細。
         await EmitBlankDetailFromPlanAsync(
-            document, sheets, stats, context.Project, plan,
+            document, sheets, stats, context.Project, workbookMetadata.GlMapping, plan,
             ValidationReportDetailKind.ApprovalDateNotInPeriod,
             BlankRecordCategory.ApprovalDateNotInPeriod,
             "V_Report 4", legacyStyles, RawSheetAutoFitMode.LegacyFirstTwenty,
@@ -181,6 +181,7 @@ internal sealed partial class LegacyReportWriter
                 sheets,
                 stats,
                 context.Project,
+                workbookMetadata.GlMapping,
                 legacyStyles,
                 cancellationToken,
                 progress).ConfigureAwait(false);
@@ -206,6 +207,7 @@ internal sealed partial class LegacyReportWriter
         Sheets sheets,
         List<SheetStat> stats,
         ReportDocumentContext context,
+        CommittedMapping glMapping,
         ValidationReportPlan plan,
         ValidationReportDetailKind detailKind,
         BlankRecordCategory category,
@@ -226,6 +228,7 @@ internal sealed partial class LegacyReportWriter
             sheets,
             stats,
             context,
+            glMapping,
             category,
             sheetName,
             detail.Count,
@@ -563,7 +566,7 @@ internal sealed partial class LegacyReportWriter
             // 填範本的外層會把它回報成無法填入內附的範本。
             throw new JetActionException(
                 JetErrorCodes.StaleResult,
-                "完整性差異科目已與目前資料不一致，請重新執行資料驗證後再產出報告。");
+                "完整性差異科目已與目前資料不一致，請按「重新執行驗證」後再產出報告。");
         }
 
         WorksheetPart? rewrittenPart = null;
@@ -806,6 +809,7 @@ internal sealed partial class LegacyReportWriter
         Sheets sheets,
         List<SheetStat> stats,
         ReportDocumentContext context,
+        CommittedMapping glMapping,
         BlankRecordCategory category,
         string sheetName,
         long count,
@@ -827,6 +831,7 @@ internal sealed partial class LegacyReportWriter
             sheets,
             stats,
             context.ProjectId,
+            glMapping,
             sheetName,
             entryIds.ReadPageAsync,
             entryId => entryId,
@@ -1121,6 +1126,7 @@ internal sealed partial class LegacyReportWriter
         Sheets sheets,
         List<SheetStat> stats,
         ReportDocumentContext context,
+        CommittedMapping glMapping,
         WorkbookStyleMap legacyStyles,
         CancellationToken cancellationToken,
         Action<WorkingPaperProgress>? progress)
@@ -1135,6 +1141,7 @@ internal sealed partial class LegacyReportWriter
             sheets,
             stats,
             context.ProjectId,
+            glMapping,
             "V_Report 6",
             entryIds.ReadPageAsync,
             entryId => entryId,

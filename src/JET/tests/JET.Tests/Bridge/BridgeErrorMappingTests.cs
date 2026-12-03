@@ -89,7 +89,7 @@ public sealed class BridgeErrorMappingTests
     }
 
     private const string UnexpectedErrorText =
-        "發生非預期的錯誤，此操作未完成。請再試一次。";
+        "發生非預期的錯誤，請再試一次。";
 
     [Fact]
     public void ArbitraryException_FallsBackToBridgeError()

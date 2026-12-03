@@ -191,13 +191,16 @@ test('a create failure marks only the field the backend names and never guesses 
   }
 });
 
-// 建立案件表單的說明寫出建立前要確認的事：案件名稱與查核期間建立後不能修改、填錯時怎麼辦，
-// 以及期末財報準備日可以之後按「修改案件資料」補填。這裡只核對這些資訊有出現，不逐字比對說明句。
-test('the create form says what cannot change after creation and that the preparation date can be filled in later', () => {
+// 建立案件表單的說明寫出建立前要確認的事：案件名稱與查核期間建立後不能修改。
+// 填錯時怎麼辦，以及期末財報準備日之後怎麼補填，不寫在這句說明裡。這裡只核對這些資訊，不逐字比對說明句。
+test('the create form says the case name and audit period cannot change after creation, without explaining later edits', () => {
   const f = createFixture();
   const note = f.page().querySelectorAll('.rule-card__sub').map(node => node.textContent).join('');
-  for (const piece of ['查核期間', '不能修改', '新案件', '「財報準備日起核准」', '留空', '「修改案件資料」']) {
+  for (const piece of ['查核期間', '不能修改']) {
     assert.ok(note.includes(piece), piece + ' in: ' + note);
+  }
+  for (const piece of ['新案件', '留空', '「修改案件資料」']) {
+    assert.ok(!note.includes(piece), piece + ' not in: ' + note);
   }
   assert.doesNotMatch(note, /不會延長/);
 });
@@ -319,7 +322,7 @@ function calendarRow(f) {
 const calendarDone = f => calendarRow(f).querySelector('.import-task__mark--done') !== null;
 const calendarMeta = f => calendarRow(f).querySelector('.import-task__meta').textContent;
 
-test('choosing GL and TB source files offers exactly the seven supported file types and the guidance names them', async () => {
+test('choosing GL and TB source files offers exactly the seven supported file types and the guidance says which kinds of file are supported', async () => {
   const f = importFixture();
   // 第二步不出現這兩句說明。
   const panel = f.$('[data-motion-key="import-panel"]').textContent;
@@ -337,9 +340,9 @@ test('choosing GL and TB source files offers exactly the seven supported file ty
     assert.deepEqual(plain(pick.payload.extensions), ['.xlsx', '.xlsm', '.xls', '.csv', '.txt', '.mdb', '.accdb']);
     assert.match(pick.payload.title, name);
     pick.resolve({ files: [] }); await settle();
-    // 選檔畫面的說明列出 Excel、CSV、文字檔與 Access，這裡只比對意思。
+    // 選檔畫面的說明是使用者指定的句子，逐字比對。
     const guidance = f.$('.wizard-pane__hint').textContent;
-    for (const word of [/Excel/, /CSV/, /文字檔/, /Access/]) assert.match(guidance, word);
+    assert.equal(guidance, '建立 ' + kind.toUpperCase() + '：可選擇一或多個檔案，且支援 Excel、CSV 及 Access');
     guidanceOf[kind] = guidance;
     f.click('[data-action="wizard-cancel"]');
   }
@@ -376,7 +379,7 @@ test('GL and TB both send several files picked at once in one import and can add
     assert.match(pick.payload.title, /可多選/);
     pick.resolve({ files: [picked('north'), picked('south')] }); await settle();
     await inspectEach(['north', 'south']);
-    assert.match(f.$('.wizard-pane__hint').textContent, /選擇一個或多個來源檔/);
+    assert.equal(f.$('.wizard-pane__hint').textContent, '建立 ' + kind.toUpperCase() + '：可選擇一或多個檔案，且支援 Excel、CSV 及 Access');
     assert.match(f.$('[data-action="wizard-confirm"]').textContent, /開始匯入（2 個來源）/);
 
     f.click('[data-action="wizard-confirm"]');
@@ -390,7 +393,8 @@ test('GL and TB both send several files picked at once in one import and can add
       invalidatedResults: { validation: true, prescreen: true, filter: true, filterScenarios: true },
       staleState: { validation: true, prescreen: true, filter: false }, reports: [] });
     await settle();
-    assert.match(card(), /已匯入 5 列、2 欄（2 個來源）/);
+    const meta = f.$('[data-task-toggle="' + kind + '"]').closest('.import-task').querySelector('.import-task__meta').textContent;
+    assert.match(meta, /5 列，2 欄，2 來源/);
     for (const name of ['north', 'south']) assert.ok(card().includes(fileName(name)), fileName(name) + ' is listed as a source');
 
     f.click('[data-action="wizard-append-' + kind + '"]');
@@ -461,7 +465,6 @@ test('a holiday file and a make-up day file with zero rows still complete the ca
   }
   assert.match(calendarMeta(f), /國定假日 0 天/);
   assert.match(calendarMeta(f), /補班日 0 天/);
-  assert.match(f.$('[data-bind="import-card-calendar"] .import-card__status').textContent, /國定假日 0 天.*補班日 0 天/);
 });
 
 test('making every weekday a working day is saved and the summary says there are no non-working days', async () => {
@@ -764,6 +767,10 @@ test('a case that was created but failed to open is released and listed, and the
   // JET 先釋放案件鎖，釋放完才回到案件清單並重讀清單。
   assert.deepEqual(plain(f.request('project.releaseLock').payload), {});
   assert.equal(f.sent('project.listLocal').length, 1, 'the case list is not reloaded before the case is released');
+  // 回到案件清單之前，訊息面板把建立記成成功，只把開啟記成失敗。回到清單時訊息面板會清空。
+  assert.ok(f.messages().some(m => m.text === '案件「合成新案」已建立。' && m.level === 'info'), 'the creation is logged as done');
+  assert.deepEqual(f.messages().filter(m => m.level === 'error').map(m => /^[^：]*開啟[^：]*失敗：合成：案件資料庫打不開（/.test(m.text)), [true]);
+  assert.deepEqual(f.messages().filter(m => /建立[^：]*失敗/.test(m.text)), [], 'nothing says the creation failed');
   f.reply('project.releaseLock', {}); await flush();
   assert.equal(onCaseList(f), true, 'the screen is the case list, not the create form');
   f.reply('project.listLocal', { projects: [NEW_CASE] }); await flush();
@@ -772,14 +779,10 @@ test('a case that was created but failed to open is released and listed, and the
   assert.deepEqual(listedCases(f), ['合成新案'], 'the new case is in the list');
 
   // 提示寫出案件已經建立、為什麼沒有開啟，以及接下來能做什麼。它以琥珀色提示呈現，畫面上沒有紅色錯誤框。
-  assert.deepEqual(listNotice(f), { text: '案件「合成新案」已建立，但沒有開啟成功：合成：案件資料庫打不開。請從案件清單開啟這個案件。', role: 'status' });
+  assert.deepEqual(listNotice(f), { text: '案件「合成新案」已建立，但沒有開啟成功：合成：案件資料庫打不開，請從案件清單開啟。', role: 'status' });
   assert.ok(f.$('.picker-feedback') === null, 'no error box: the case was created');
   assert.deepEqual(plain(f.state().pickerFeedbackContext),
     { projectId: '合成新案', errorCode: 'synthetic', correlationId: 'open-after-create', devExportedPath: null });
-  // 訊息面板把建立記成成功，只把開啟記成失敗。
-  assert.ok(f.messages().some(m => m.text === '案件「合成新案」已建立。' && m.level === 'info'), 'the creation is logged as done');
-  assert.deepEqual(f.messages().filter(m => m.level === 'error').map(m => /^[^：]*開啟[^：]*失敗：合成：案件資料庫打不開（/.test(m.text)), [true]);
-  assert.deepEqual(f.messages().filter(m => /建立[^：]*失敗/.test(m.text)), [], 'nothing says the creation failed');
 
   // 從清單開啟時只送出開啟的請求，不會再建立一次，清單上方的提示也會拿掉。
   f.click('[data-action="picker-open"]');
@@ -800,7 +803,7 @@ test('exporting the diagnostic log for a created case that failed to open leaves
   f.fail('project.load', { code: 'synthetic', message: '合成：案件資料庫打不開。' }); await flush();
   f.reply('project.releaseLock', {}); await flush();
   f.reply('project.listLocal', { projects: [NEW_CASE] }); await flush();
-  const notice = { text: '案件「合成新案」已建立，但沒有開啟成功：合成：案件資料庫打不開。請從案件清單開啟這個案件。', role: 'status' };
+  const notice = { text: '案件「合成新案」已建立，但沒有開啟成功：合成：案件資料庫打不開，請從案件清單開啟。', role: 'status' };
   assert.deepEqual(listNotice(f), notice);
 
   f.click('[data-action="picker-dev-log-export"]');
@@ -832,16 +835,17 @@ test('a case that was created but whose opening was cancelled, or met another ru
     ['another operation running', { code: 'operation_in_progress', message: '合成：另一項作業還在進行' }]]) {
     const f = await createCaseAwaitingOpen();
     f.fail('project.load', error); await flush();
+    // 回到案件清單時訊息面板會清空，所以在釋放案件之前核對沒有記成錯誤。
+    assert.deepEqual(f.messages().filter(m => m.level === 'error'), [], name + ': nothing is logged as an error');
     f.reply('project.releaseLock', {}); await flush();
     f.reply('project.listLocal', { projects: [NEW_CASE] }); await flush();
 
     assert.equal(onCaseList(f), true, name + ': the screen is the case list');
     assert.equal(f.state().busy, false, name);
     assert.deepEqual(listedCases(f), ['合成新案'], name);
-    assert.deepEqual(listNotice(f), { text: '案件「合成新案」已建立，尚未開啟。請從案件清單開啟這個案件。', role: 'status' }, name);
+    assert.deepEqual(listNotice(f), { text: '案件「合成新案」已建立但尚未開啟，請從案件清單開啟。', role: 'status' }, name);
     assert.ok(f.$('.picker-feedback') === null, name + ': no error box');
     assert.equal(f.state().pickerFeedbackContext, null, name + ': no failure is recorded for the case');
-    assert.deepEqual(f.messages().filter(m => m.level === 'error'), [], name + ': nothing is logged as an error');
     assert.equal(f.sent('project.create').length, 1, name);
     assert.equal(f.sent('project.releaseLock').length, 1, name);
   }
@@ -855,7 +859,7 @@ test('when the created case cannot be released the screen stays, and pressing cr
   // 和按「回首頁」卻釋放不了案件鎖時一樣，JET 留在原畫面，訊息面板寫無法離開。
   assert.equal(f.state().view, 'workflow');
   assert.equal(f.state().busy, false);
-  assert.deepEqual(f.messages()[0], { text: '無法離開案件，已保留目前畫面：合成：案件鎖沒有釋放', level: 'error' });
+  assert.deepEqual(f.messages()[0], { text: '無法離開案件：合成：案件鎖沒有釋放', level: 'error' });
   assert.equal(f.sent('project.listLocal').length, 1, 'the case list is not reloaded');
   assert.equal(f.state().pickerFeedback, null, 'nothing is written for a case list that is not shown');
 
@@ -939,7 +943,7 @@ test('when a case opened from the list cannot be released the screen stays and s
   // 和按「回首頁」卻釋放不了案件鎖時一樣，JET 留在原畫面，訊息面板寫無法離開。
   assert.equal(f.state().view, 'workflow');
   assert.equal(f.state().busy, false);
-  assert.deepEqual(f.messages()[0], { text: '無法離開案件，已保留目前畫面：合成：案件鎖沒有釋放', level: 'error' });
+  assert.deepEqual(f.messages()[0], { text: '無法離開案件：合成：案件鎖沒有釋放', level: 'error' });
   assert.equal(f.sent('project.listLocal').length, 1, 'the case list is not reloaded');
   assert.equal(f.state().pickerFeedback, null, 'nothing is written for a case list that is not shown');
 });

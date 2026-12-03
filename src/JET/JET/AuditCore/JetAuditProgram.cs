@@ -215,9 +215,7 @@ public static partial class JetAuditProgram
     {
         if (!hasGlMapping)
         {
-            throw new JetActionException(
-                JetErrorCodes.GlMappingNotConfirmed,
-                "尚未確認 GL 欄位配對，請先到第三步按「確認配對」。");
+            throw new JetActionException(JetErrorCodes.GlMappingNotConfirmed, MappingMessages.GlNotConfirmed);
         }
     }
 

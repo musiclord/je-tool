@@ -270,7 +270,7 @@ internal sealed class SupportRingBufferLogger(string category, SupportRingBuffer
             }
         }
 
-        if (string.Equals(fields.GetValueOrDefault("action")?.ToString(), "support.log.export", StringComparison.Ordinal))
+        if (fields.GetValueOrDefault("action")?.ToString() is { } action && ActionExecutionPolicy.IsExcludedFromSupportLog(action))
         {
             return;
         }

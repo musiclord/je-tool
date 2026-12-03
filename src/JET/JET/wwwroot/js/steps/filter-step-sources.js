@@ -1,6 +1,6 @@
 /*
   第五步：進階條件篩選的條件來源。
-  這個檔案負責常用篩選條件的卡片、「預篩選」分頁、欄位條件分頁的欄位與常用查法，以及右側的情境範例，
+  這個檔案負責常用篩選條件的卡片、「預篩選」分頁、欄位條件分頁的欄位與常用查法，
   把條件加進作用中的條件組，並自動產生情境名稱與動機。
   規則目錄與條件能不能用，都讀後端給的表，前端不另外算一套。
   第五步分成五個檔案，說明見 filter-step.js 開頭；各檔把自己的函式掛在 JetUi.FilterStep，其他檔案透過它呼叫。
@@ -19,14 +19,10 @@
   var requirementNote = forward('requirementNote');
   var ownRequirementNote = forward('ownRequirementNote');
   var announceRemoval = forward('announceRemoval');
-  var fillSmoothly = forward('fillSmoothly');
   var groupCombinator = forward('groupCombinator');
   var readBackExpressionHtml = forward('readBackExpressionHtml');
   var readBackPlainText = forward('readBackPlainText');
-  var guardDraftReplacement = forward('guardDraftReplacement');
   var ruleSummaryLabel = forward('ruleSummaryLabel');
-  var draftRuleProblems = forward('draftRuleProblems');
-  var ruleValueControl = forward('ruleValueControl');
   // 其他檔案定義的常數：只讀，定義它的檔案先載入。
   var EMPTY_FIRST_GROUP = FilterStep.EMPTY_FIRST_GROUP;
 
@@ -50,10 +46,14 @@
 
   var RETIRED_TYPE_NOTE = '此條件的類型已停用，請刪除此條件';
 
-  // 回傳預篩選條件還缺什麼前置條件；鍵已停用時回傳和後端相同的那一句。
+  // 已停用的預篩選鍵與說明要刪除這條條件的句子，逐項照後端 FilterScenarioValidator.RetiredPrescreenNotes。
+  var RETIRED_PRESCREEN_NOTES = { backdatedPosting: '「回溯過帳」條件已停用，請刪除此條件' };
+
+  // 回傳預篩選條件還缺什麼前置條件。認不得的鍵照後端分兩種：已停用的鍵寫停用的那一句，其他鍵當成內容有誤。
   function prescreenRequirementNote(key) {
     var known = Ui.PRESCREEN_RULES.some(function (item) { return item.value === key; });
-    return known ? requirementNote([{ type: 'prescreen', prescreenKey: key }]) : RETIRED_TYPE_NOTE;
+    if (known) { return requirementNote([{ type: 'prescreen', prescreenKey: key }]); }
+    return Object.prototype.hasOwnProperty.call(RETIRED_PRESCREEN_NOTES, key) ? RETIRED_PRESCREEN_NOTES[key] : Ui.CORRUPT_CONDITION_NOTE;
   }
 
   /* ============================================================================
@@ -272,20 +272,13 @@
     return candidate;
   }
 
-  // 範例帶入的名稱與動機在條件增減後改回自動；只填值或改值時保留，手改過的欄位不受影響。
-  function releaseTemplateMetadata(draft) {
-    if (draft.__templateName) { draft.__templateName = false; draft.__nameDirty = false; }
-    if (draft.__templateRationale) { draft.__templateRationale = false; draft.__rationaleDirty = false; }
-  }
-
   // 草稿條件改變後，都在這裡重新整理命名：先確認卡片帶入的條件仍是原卡，再依目前條件重算自動名稱與動機。
-  // structural 表示加入、移除或換掉條件。這個函式直接修改傳入的 draft。
+  // 這個函式直接修改傳入的 draft。
   // 名稱與動機都可以手改。使用者把欄位改成非空值後，草稿根層會記下 __nameDirty 或 __rationaleDirty
   // （雙底線開頭、只給畫面用的鍵；toWireScenario 只挑 name、rationale 與 groups，所以不會送出去），
   // 之後自動命名就不再覆寫那一欄。欄位清空時重設旗標，改回由自動命名接手。
-  function refreshAutomaticMetadata(draft, structural) {
-    var stripped = reconcileCommonIdentity(draft);
-    if (structural || stripped) { releaseTemplateMetadata(draft); }
+  function refreshAutomaticMetadata(draft) {
+    reconcileCommonIdentity(draft);
     var suggested = automaticMetadata(draft);
     suggested.name = uniqueAutomaticName(draft, suggested.name);
     if (!draft.__nameDirty) { draft.name = suggested.name; }
@@ -294,7 +287,7 @@
   }
 
   /* ============================================================================
-     「常用篩選條件」分頁：十個可複選的常用條件。情境範例在右側條件組合上方，套用後替換整份條件。
+     「常用篩選條件」分頁：十個可複選的常用條件。
      條件總覽的三個分頁用同一種列：名稱在左、右邊一把鍵。常用篩選條件與預篩選的條件還不在作用中的組時寫「加入」，
      已在這一組時鍵往下凹、寫「已加入」，再按一下就從這一組移出。欄位條件分頁的鍵永遠是「加入」，
      因為欄位底下是多層的選單，如果再出現「已加入」、「再加入一條」與「移出」，反而讓人困惑。
@@ -357,7 +350,7 @@
     if (!removing.length) { return; }
     announceRemoval(removing);
     active.conditions = active.conditions.filter(function (rule) { return removing.indexOf(rule) < 0; });
-    refreshAutomaticMetadata(draft, true);
+    refreshAutomaticMetadata(draft);
     Store.setFilterDraft(draft);
   }
 
@@ -379,7 +372,7 @@
     });
   }
 
-  // 常用篩選條件分頁只放十個常用條件；情境範例在右側條件組合上方的「從情境範例開始」。
+  // 常用篩選條件分頁只放十個常用條件。
   function commonPickerHtml(draft) {
     return '<section class="condition-picker condition-picker--common">' + commonCardsHtml(draft) + '</section>';
   }
@@ -415,7 +408,7 @@
   // 欄位條件分頁依資料型別分成日期、數字、文字與類別四組，四組寫在同一張白紙上，用小標分開。
   // 列和預篩選分頁的清單同一種寫法：一列一個欄位，名稱在左、「加入」在右，加入一條比較方式待選的條件。
   // 有常用查法的欄位，「加入」打開玻璃選單：第一項同樣加入比較方式待選的條件，後面列出常用查法。
-  // 核心欄位全部列出；GL 沒有配對的照樣列出但不能按，分頁最後寫出是哪些欄位，並提示回第三步欄位配對補上。
+  // 核心欄位全部列出；GL 沒有配對的照樣列出但不能按，分頁最後寫出是哪些欄位，並提示回「欄位配對」補上。
   // 攸關資料元素欄位依型別接在核心欄位後面。
   var FIELD_GROUPS = [
     { type: 'date', label: '日期', core: ['glDate', 'approvalDate'] },
@@ -442,17 +435,6 @@
   function fieldShortcuts(fieldId) {
     var group = Ui.FIELD_SHORTCUT_GROUPS.find(function (item) { return item.field === fieldId; });
     return group ? group.checks : [];
-  }
-
-  // 情境範例選欄位時的欄位按鈕：按鈕文字只寫欄位名稱，和其他欄位同名時才加來源欄名；完整說明放在 title 與 aria-label。
-  // attributes 是按鈕的識別屬性（屬性名稱寫到等號前），值是欄位識別；noteId 有值時按鈕停用，並連到說明原因的那一段。
-  function fieldButtonHtml(field, fields, attributes, purpose, noteId) {
-    var duplicate = fields.filter(function (item) { return item.label === field.label; }).length > 1;
-    var text = field.label + (duplicate && field.sourceColumn ? '（' + field.sourceColumn + '）' : '');
-    var full = field.extra ? Ui.rdeFieldOptionLabel(field) : field.label;
-    return '<button type="button" class="filter-chip' + (field.extra ? ' filter-chip--extra' : '') + '" ' + attributes + '="' + Ui.esc(field.id) + '"' +
-      ' title="' + Ui.esc(full) + '" aria-label="' + Ui.esc(purpose + full) + '"' + (noteId ? ' disabled aria-describedby="' + noteId + '"' : '') + '>' +
-      Ui.esc(text) + '</button>';
   }
 
   var FIELD_NOTE_ID = 'filter-field-note';
@@ -590,7 +572,7 @@
     var draft = Store.getState().filter.draft;
     addRulesToActiveGroup(draft, rules);
     revealAddedRule(rules[rules.length - 1], focusValue);
-    refreshAutomaticMetadata(draft, true);
+    refreshAutomaticMetadata(draft);
     Store.setFilterDraft(draft);
   }
 
@@ -610,8 +592,8 @@
   }
 
   // 開合記在同一份 viewState.disclosures，但有兩種壽命：條件列裡的「查找說明」跟著草稿，儲存、取消編輯或移除編輯中的情境時收起；
-  // 條件總覽與「從情境範例開始」托盤跟著這次開案，換草稿不收，換案件時整份 viewState 重建才收。
-  var CASE_DISCLOSURES = ['templates', 'unavailable-common'];
+  // 條件總覽的「尚不可用」跟著這次開案，換草稿不收，換案件時整份 viewState 重建才收。
+  var CASE_DISCLOSURES = ['unavailable-common'];
   function clearDraftDisclosures() {
     var kept = {};
     CASE_DISCLOSURES.forEach(function (key) {
@@ -651,18 +633,18 @@
     return { name: name, rationale: rationale };
   }
 
-  // 值編輯與重繪後把自動名稱與動機同步到草稿和畫面；手寫或範例帶入的文字由 refreshAutomaticMetadata 保留。
+  // 值編輯與重繪後把自動名稱與動機同步到草稿和畫面；手寫的文字由 refreshAutomaticMetadata 保留。
   function syncSuggestedMetadata(container) {
     var draft = Store.getState().filter.draft;
     // 一般情況下，改條件時就已經確認過卡片身分並重算名稱與動機，這裡只是保險。卡片身分改變時排一次重繪，讓卡片勾選和條件一致；
     // 重繪排到之後才執行，不在綁定事件的途中同步重繪。
     if (reconcileCommonIdentity(draft)) {
-      refreshAutomaticMetadata(draft, true);
+      refreshAutomaticMetadata(draft);
       global.setTimeout(function () { Store.touch(); }, 0);
       return;
     }
     var oldName = draft.name, oldRationale = draft.rationale;
-    refreshAutomaticMetadata(draft, false);
+    refreshAutomaticMetadata(draft);
     if (oldName !== draft.name || oldRationale !== draft.rationale) {
       Store.patchFilterDraftMeta({ name: draft.name, rationale: draft.rationale, __suggestedMetadata: draft.__suggestedMetadata });
       var nameInput = container.querySelector('[data-bind="scenario-name"]');
@@ -672,156 +654,6 @@
       var heading = container.querySelector('[data-bind="editing-scenario-name"]');
       if (heading) { heading.textContent = '編輯情境：' + (draft.name || ''); }
     }
-  }
-
-  // 情境範例：清單只列名稱，動機放在 title。前置條件不足時停用並寫一句原因。
-  function textRdeFields() {
-    return Ui.FilterValues.fields(Store.getState()).filter(function (field) { return field.extra && field.type === 'text'; });
-  }
-
-  function templateRequirementNote(template) {
-    var note = requirementNote(template.groups.reduce(function (rules, group) { return rules.concat(group.conditions); }, []));
-    if (!note && template.pickField === 'text' && textRdeFields().length === 0) { note = '需要先在欄位配對加入部門等文字欄位'; }
-    return note;
-  }
-
-  function exampleListHtml() {
-    var fields = Ui.FilterValues.fields(Store.getState());
-    var items = Ui.FILTER_SCENARIO_TEMPLATES.map(function (template) {
-      var note = templateRequirementNote(template);
-      var noteId = 'filter-example-note-' + template.key;
-      var picking = !note && FilterStep.viewState.examplePick === template.key;
-      var pick = picking
-        ? '<div class="filter-example__pick" role="group" data-example-pick="' + template.key + '" data-motion-key="example-pick-' + template.key + '" aria-label="' + Ui.esc('選擇「' + template.label + '」要用的欄位') + '">' +
-            '<span>選擇欄位：</span>' + textRdeFields().map(function (field) {
-              return fieldButtonHtml(field, fields, 'data-example-field', '使用欄位：');
-            }).join('') +
-            '<button type="button" class="btn btn--ghost btn--tiny" data-action="cancel-example-pick">取消</button></div>'
-        : '';
-      return '<li class="filter-example" data-motion-key="example-' + template.key + '">' +
-        '<button type="button" class="filter-example__apply" data-template-key="' + template.key + '" title="' + Ui.esc(template.rationale) + '"' +
-          (note ? ' disabled aria-describedby="' + noteId + '"' : ' data-action="apply-template"') + (picking ? ' aria-expanded="true"' : '') + '>' +
-          Ui.esc(template.label) + '</button>' +
-        (note ? '<p class="filter-example__note" id="' + noteId + '">' + Ui.esc(note) + '</p>' : '') + pick + '</li>';
-    }).join('');
-    return '<p class="filter-example-list__hint">套用後會替換目前的條件。</p><ul class="filter-example-list__items">' + items + '</ul>';
-  }
-
-  // 範例要用文字型攸關資料元素欄位時：只有一個就直接帶入，兩個以上先就地列出欄位讓使用者選。
-  // 停用或還沒選欄位時不改動草稿。
-  function chooseTemplate(container, key) {
-    var template = Ui.FILTER_SCENARIO_TEMPLATES.filter(function (item) { return item.key === key; })[0];
-    if (!template || templateRequirementNote(template)) { return; }
-    if (template.pickField === 'text') {
-      var choices = textRdeFields();
-      if (choices.length > 1) {
-        FilterStep.viewState.examplePick = key;
-        redrawExampleList(container);
-        if (global.JetFocus) { global.JetFocus.defer(function () { return container.querySelector('[data-example-pick] [data-example-field]'); }); }
-        return;
-      }
-      requestTemplate(key, choices[0].id);
-      return;
-    }
-    requestTemplate(key);
-  }
-
-  // 範例會換掉整份草稿；要選欄位的範例在選好欄位、真的要換掉時才詢問。
-  function requestTemplate(key, fieldId) {
-    var template = Ui.FILTER_SCENARIO_TEMPLATES.filter(function (item) { return item.key === key; })[0];
-    if (!template) { return; }
-    guardDraftReplacement('template', template.label, function () { applyTemplate(key, fieldId); });
-  }
-
-  function cancelExamplePick(container) {
-    var key = FilterStep.viewState.examplePick;
-    FilterStep.viewState.examplePick = null;
-    redrawExampleList(container);
-    if (global.JetFocus) { global.JetFocus.defer(function () { return container.querySelector('[data-template-key="' + key + '"]'); }); }
-  }
-
-  // 選欄位的那一列從範例下面長出來、取消時收回去。
-  function redrawExampleList(container) {
-    var list = Ui.findLive(container, '[data-example-list]');
-    if (!list) { return; }
-    fillSmoothly(list, function () { list.innerHTML = exampleListHtml(); });
-    bindExampleItems(container);
-  }
-
-  function bindExampleItems(container) {
-    container.querySelectorAll('[data-action="apply-template"]').forEach(function (button) {
-      button.addEventListener('click', function () { chooseTemplate(container, button.getAttribute('data-template-key')); });
-    });
-    container.querySelectorAll('[data-example-field]').forEach(function (button) {
-      button.addEventListener('click', function () { requestTemplate(FilterStep.viewState.examplePick, button.getAttribute('data-example-field')); });
-    });
-    var cancel = container.querySelector('[data-action="cancel-example-pick"]');
-    if (cancel) { cancel.addEventListener('click', function () { cancelExamplePick(container); }); }
-  }
-
-  // 情境範例列在右側條件組合上方的「從情境範例開始」；Esc 只取消正在選的欄位，草稿不動。
-  function bindExampleList(container) {
-    var list = container.querySelector('[data-example-list]');
-    if (!list) { return; }
-    list.addEventListener('keydown', function (event) {
-      if (event.key === 'Escape' && FilterStep.viewState.examplePick) { cancelExamplePick(container); }
-    });
-    bindExampleItems(container);
-  }
-
-  // 把範例做成草稿：規則先深拷貝，名稱與動機先當成固定文字，條件增減後才改回自動。
-  // 指定了 commonCard 的範例先用 addCommonToDraft 帶入那張卡，範例第一組的條件接在同一組的卡片條件後面，其餘組另外開新組。
-  // 例如「非營業日且排除指定日期」是第 1 組第 1 條非營業日、第 2 條排除日期。
-  // 期末 N 天的起訖日由查核截止日往前算。fieldId 空白的條件，換成使用者選的文字型攸關資料元素欄位。
-  // 套用後如果還有條件要填值，焦點移到第一個要填的欄位，但不替使用者填任何值。
-  function applyTemplate(key, fieldId) {
-    var template = Ui.FILTER_SCENARIO_TEMPLATES.filter(function (item) { return item.key === key; })[0];
-    if (!template) { return; }
-    var draft = { name: template.label, rationale: template.rationale, groups: [], __nameDirty: true, __rationaleDirty: true,
-      __templateName: true, __templateRationale: true };
-    draft.name = uniqueAutomaticName(draft, draft.name);
-    if (template.commonCard) {
-      var card = Ui.FILTER_COMMON_CONDITIONS.filter(function (item) { return item.key === template.commonCard; })[0];
-      if (card) { addCommonToDraft(draft, card); }
-    }
-    function prepare(rule) {
-      if (rule.__periodEndDays) {
-        var range = periodEndRange(rule.__periodEndDays);
-        rule.from = range.from; rule.to = range.to;
-      }
-      delete rule.__periodEndDays;
-      if (rule.type === 'fieldValue' && rule.fieldId === '' && fieldId) { rule.fieldId = fieldId; delete rule.field; }
-      if (Array.isArray(rule.conditions)) { rule.conditions.forEach(prepare); }
-      return rule;
-    }
-    var cardGroup = template.commonCard ? activeEditableGroup(draft) : null;
-    template.groups.forEach(function (group, index) {
-      var copy = { join: group.join || 'AND', matchScope: group.matchScope || 'row', conditions: group.conditions.map(function (rule) {
-        return prepare(JSON.parse(JSON.stringify(rule)));
-      }) };
-      // 併進卡片那一組只在語意不變時做：範例這一組原本以「且」接在卡片那一組之後，組內只有一條或全部以「且」連接。
-      // 組內有「或」時併進去會把「卡片條件 且 (a 或 b)」變成「(卡片條件 且 a) 或 b」，所以照原樣另開一組。
-      var sameMeaning = (copy.join || 'AND') === 'AND' && (copy.conditions.length === 1 || groupCombinator(copy) === 'AND');
-      if (index === 0 && cardGroup && sameMeaning) {
-        copy.conditions.forEach(function (rule, ri) {
-          if (ri === 0) { rule.join = cardGroup.conditions.length ? groupCombinator(cardGroup) : 'AND'; }
-          cardGroup.conditions.push(rule);
-        });
-        setActiveGroup(draft, cardGroup);
-        return;
-      }
-      draft.groups.push(copy);
-      setActiveGroup(draft, copy);
-    });
-    FilterStep.viewState.lastSavedName = null;
-    FilterStep.viewState.examplePick = null;
-    // 套用的結果畫面上馬上看得到，所以不另外寫訊息。
-    Store.setFilterDraft(draft);
-    var pending = draftRuleProblems(draft)[0];
-    if (global.JetFocus) { global.JetFocus.defer(function () {
-      return (pending && ruleValueControl(pending.gi, pending.path)) ||
-        document.querySelector('.filter-workspace [data-builder-title]');
-    }); }
   }
 
   function sourceButton(key, label) {
@@ -868,21 +700,21 @@
         if (isCommonSelectedActive(draft, item)) {
           // 取消時只從作用中的組移除，其他組裡同一張卡的條件不動。
           removeCommonFromActiveGroup(draft, item);
-          refreshAutomaticMetadata(draft, true);
+          refreshAutomaticMetadata(draft);
           Store.setFilterDraft(draft);
         } else {
           addCommonToDraft(draft, item); // 每個條件都加入作用中的組
           var targetGroup = activeEditableGroup(draft);
           var addedRule = targetGroup && targetGroup.conditions.find(function (rule) { return rule[COMMON_CARD_KEY] === item.key; });
           if (addedRule) { revealAddedRule(addedRule); }
-          refreshAutomaticMetadata(draft, true);
+          refreshAutomaticMetadata(draft);
           Store.setFilterDraft(draft);
         }
       });
     });
   }
 
-  // 條件來源：條件總覽三個分頁的鍵、子條件組的加入按鈕與情境範例。
+  // 條件來源：條件總覽三個分頁的鍵與子條件組的加入按鈕。
   function bindConditionSources(container) {
     bindConditionKeys(container);
     // 在這一組加入子條件組或整張傳票條件；新草稿畫面上的空白第 1 組在這時才建立。
@@ -899,7 +731,6 @@
         addConditions([Ui.newFilterCondition(button.getAttribute('data-add-compound'))]);
       });
     });
-    bindExampleList(container);
   }
 
   // 掛到共用的 FilterStep，供其他檔案與測試取用。
@@ -930,7 +761,6 @@
   FilterStep.reconcileCommonIdentity = reconcileCommonIdentity;
   FilterStep.commonRuleKinds = commonRuleKinds;
   FilterStep.uniqueAutomaticName = uniqueAutomaticName;
-  FilterStep.releaseTemplateMetadata = releaseTemplateMetadata;
   FilterStep.refreshAutomaticMetadata = refreshAutomaticMetadata;
   FilterStep.commonCardsHtml = commonCardsHtml;
   FilterStep.conditionKeyHtml = conditionKeyHtml;
@@ -943,7 +773,6 @@
   FilterStep.prescreenPickerHtml = prescreenPickerHtml;
   FilterStep.addPrescreenCondition = addPrescreenCondition;
   FilterStep.FIELD_GROUPS = FIELD_GROUPS;
-  FilterStep.fieldButtonHtml = fieldButtonHtml;
   FilterStep.FIELD_NOTE_ID = FIELD_NOTE_ID;
   FilterStep.fieldListHtml = fieldListHtml;
   FilterStep.fieldRowHtml = fieldRowHtml;
@@ -951,7 +780,6 @@
   FilterStep.fieldShortcuts = fieldShortcuts;
   FilterStep.fieldShortcutsHtml = fieldShortcutsHtml;
   FilterStep.CHOICE_FIELDS = CHOICE_FIELDS;
-  FilterStep.exampleListHtml = exampleListHtml;
   FilterStep.fieldConditionRule = fieldConditionRule;
   FilterStep.findFieldShortcut = findFieldShortcut;
   FilterStep.firstUsablePrescreenKey = firstUsablePrescreenKey;
@@ -965,16 +793,6 @@
   FilterStep.clearDraftDisclosures = clearDraftDisclosures;
   FilterStep.automaticMetadata = automaticMetadata;
   FilterStep.syncSuggestedMetadata = syncSuggestedMetadata;
-  FilterStep.textRdeFields = textRdeFields;
-  FilterStep.templateRequirementNote = templateRequirementNote;
-  FilterStep.exampleListHtml = exampleListHtml;
-  FilterStep.chooseTemplate = chooseTemplate;
-  FilterStep.requestTemplate = requestTemplate;
-  FilterStep.cancelExamplePick = cancelExamplePick;
-  FilterStep.redrawExampleList = redrawExampleList;
-  FilterStep.bindExampleItems = bindExampleItems;
-  FilterStep.bindExampleList = bindExampleList;
-  FilterStep.applyTemplate = applyTemplate;
   FilterStep.sourceButton = sourceButton;
   FilterStep.conditionPaneAttributes = conditionPaneAttributes;
   FilterStep.bindConditionKeys = bindConditionKeys;

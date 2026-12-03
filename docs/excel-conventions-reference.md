@@ -3,7 +3,7 @@
 這份是 [Excel 讀寫規範](excel-conventions.md) 的附表，列出 2026-11-16 實際讀過的微軟網頁、逐項核對的結果，
 以及 JET 每一種 Excel 操作的程式位置；NumberingFormat Class 是 2026-11-20 補讀的，Review guidelines for customizing a number format 是 2026-11-24 補讀的，
 共用字串表、`dimension` 與關聯路徑的四頁是 2026-11-25 補讀的。程式位置以 `src/JET/JET/Infrastructure/` 為起點，
-行號原本是 2026-11-16 讀到的位置，之後改程式時更新了其中幾列，其他列的行號可能已經移動。
+行號在 2026-12-03 逐列對過當時的程式，之後改程式時可能再移動。
 
 判定分成四種：
 
@@ -165,7 +165,7 @@ JET 與範本寫出的公式：沒有任何儲存格公式。只有資料驗證�
 | CR、控制字元、單獨 surrogate 與開頭底線的跳脫 | ST_Xstring | 符合 |
 | 大寫 X 的 `_X0041_` 也跳脫 | ST_Xstring 只寫了小寫的形式 | 未能查證 |
 | 文字一律加 `xml:space="preserve"` | t (Text) | 符合 |
-| 續頁和原頁共用繪圖與印表機設定組件 | 本次沒有讀到 | 未能查證 |
+| 續頁和原頁共用繪圖與印表機設定組件 | 微軟網頁本次沒有讀到；2026-12-03 原生 Excel 開啟共用印表機設定的合成檔沒有修復提示，見本文「範本」一節 | 未能查證 |
 | 刪除工作表時拿掉屬於它的定義名稱，後面工作表的 `localSheetId` 減 1 | definedName (Defined Name) | 符合 |
 | 資料驗證範圍先讀出結束列再延伸 | 沒有相關規定 | 約定 |
 | 範本留有值是 `#REF!` 的定義名稱 | 沒有相關規定 | 約定 |
@@ -209,38 +209,38 @@ JET 與範本寫出的公式：沒有任何儲存格公式。只有資料驗證�
 | 讀 xls | `FileIO/BinaryExcelTableReader.cs`、`FileIO/NativeTabularValue.cs` | 值的規則和 xlsx 一致 |
 | 由底稿匯入欄位 | `FileIO/OpenXmlMappingMetadataReader.cs` | 帶入第三步的欄位配對 |
 | 讀 JET 中繼資料 | `Export/ReportWorkbookMetadataCodec.cs` | 同上 |
-| 寫文字格子與跳脫 | `Export/ExcelText.cs` 第 12 到 255 行、第 384 到 422 行 | 來源含控制字元也能產生報告（裁定 2026-10-21-10）；超過每格上限的文字寫到上限並註明，匯出不失敗 |
-| 寫數值格子 | `Export/ReportSheetWriter.cs` 第 197 行、`Export/WorkingPaperWriter.cs` 第 991 行 | 未寫 |
-| 日期寫成文字 | 例如 `Export/LegacyReportWriter.Validation.cs` 第 274 行 | 裁定 2026-11-16-07 |
-| 日期與時間寫成序列值 | `FileIO/ExcelSerialDate.cs` 第 84 到 102 行；`Export/WorkingPaperWriter.InfSamplingAndHighRisk.cs` 第 902 到 953 行、第 1616 到 1641 行 | 只把存成 yyyy-MM-dd、1900-03-01 以後的日期寫成序列值，PBC 的值不被改掉（裁定 2026-11-20-02） |
+| 寫文字格子與跳脫 | `Export/ExcelText.cs` 第 12 到 254 行、第 384 到 422 行 | 來源含控制字元也能產生報告（裁定 2026-10-21-10）；超過每格上限的文字寫到上限並註明，匯出不失敗 |
+| 寫數值格子 | `Export/ReportSheetWriter.cs` 第 194 到 200 行、`Export/WorkingPaperWriter.cs` 第 871 到 880 行 | 未寫 |
+| 日期寫成文字 | 例如 `Export/LegacyReportWriter.Validation.cs` 第 279 行 | 裁定 2026-11-16-07 |
+| 日期與時間寫成序列值 | `FileIO/ExcelSerialDate.cs` 第 82 到 99 行；`Export/WorkingPaperWriter.InfSamplingAndHighRisk.cs` 第 902 到 953 行、第 1616 到 1641 行 | 只把存成 yyyy-MM-dd、1900-03-01 以後的日期寫成序列值，PBC 的值不被改掉（裁定 2026-11-20-02） |
 | 布林寫成 1 或 0 | `Export/WorkingPaperWriter.InfSamplingAndHighRisk.cs` 第 860 到 867 行 | 舊版明細是數值 1 或 0 |
 | 建樣式表 | `Export/LegacyReportStyles.cs`、`Export/WorkingPaperStyles.cs`、`Export/FormalFieldInfoAppearance.cs` | 照舊版 JET 的樣式 |
-| 修補範本樣式與數字格式 | `Export/ReportTemplatePackage.cs` 第 346 到 431 行、第 538 行起 | 同一組修改只追加一次，數量有上限 |
-| 鎖定與不鎖定樣式 | `Export/DirectTemplateWorkbookEditor.cs` 第 79 到 88 行 | 照舊版的鎖定範圍 |
+| 修補範本樣式與數字格式 | `Export/ReportTemplatePackage.cs` 第 367 到 456 行、第 563 行起 | 同一組修改只追加一次，數量有上限 |
+| 鎖定與不鎖定樣式 | `Export/DirectTemplateWorkbookEditor.cs` 第 78 到 87 行 | 照舊版的鎖定範圍 |
 | 統一字型 | `Export/FormalWorkbookTypography.cs` 第 36 到 66 行 | 未寫 |
 | 估算欄寬 | `Export/ExcelDisplayWidth.cs` | Open XML 不能執行 AutoFit，照舊版用最寬的內容 |
 | 設定列高 | `Export/FormalWorkbookTypography.cs` 第 17 到 34 行 | 微軟正黑體比 Arial 高（裁定 2026-10-29-08）；最高到 Excel 的列高上限 409 點 |
-| 工作表視圖與凍結窗格 | `Export/ReportSheetWriter.cs` 第 402 到 439 行、`Export/WorkingPaperWriter.cs` 第 1345 到 1367 行 | 避免高 DPI 的 Excel 把列高折半 |
-| 合併儲存格 | `Export/ReportSheetWriter.cs` 第 343 到 352 行、`Export/WorkingPaperWriter.cs` 第 1244 行 | 未寫 |
-| 資料驗證清單 | `Export/AccountMappingTemplateWriter.cs` 第 303 到 307 行、`Export/LegacyReportWriter.Inf.cs` 第 356 到 365 行 | 裁定 2026-11-09-13、2026-11-12-34 |
-| 延伸資料驗證範圍 | `Export/ReportSheetWriter.cs` 第 261 到 287 行的 `ExtendSqref` | 只延伸結束列是範本最後一列的範圍 |
+| 工作表視圖與凍結窗格 | `Export/ReportSheetWriter.cs` 第 380 到 417 行、`Export/WorkingPaperWriter.cs` 第 1211 到 1214 行；底稿續頁的檢視從範本讀出，見 `Export/WorkingPaperWriter.Template.cs` 第 421 到 465 行 | 避免高 DPI 的 Excel 把列高折半 |
+| 合併儲存格 | `Export/ReportSheetWriter.cs` 第 340 到 349 行、`Export/WorkingPaperWriter.cs` 第 1121 到 1130 行 | 未寫 |
+| 資料驗證清單 | `Export/AccountMappingTemplateWriter.cs` 第 309 到 319 行、`Export/LegacyReportWriter.Inf.cs` 第 450 到 459 行 | 裁定 2026-11-09-13、2026-11-12-34 |
+| 延伸資料驗證範圍 | `Export/ReportSheetWriter.cs` 第 258 到 284 行的 `ExtendSqref` | 只延伸結束列是範本最後一列的範圍 |
 | 工作表保護 | 規範文末「重複的寫法與常數」列的五處 | 照舊版的範圍（裁定 2026-11-09-14） |
-| 頁面設定 | `Export/ReportSheetWriter.cs` 第 373 到 396 行、`Export/WorkingPaperWriter.cs` 第 1286 行 | 未寫 |
-| 工作表與續頁命名 | `Export/ExcelWorksheetConstraints.cs` 第 41 到 70 行、`Export/LegacyReportWriter.cs` 第 570 到 579 行 | 未寫 |
-| 列欄上限與換頁 | `Export/ExcelWorksheetConstraints.cs` 第 11 到 39 行、第 73 到 109 行 | 不寫出超過上限的列號或欄號 |
+| 頁面設定 | `Export/ReportSheetWriter.cs` 第 351 到 374 行、`Export/WorkingPaperWriter.cs` 第 1151 到 1160 行、`Export/WorkingPaperWriter.Template.cs` 第 421 到 465 行 | 報告未寫；底稿的續頁照第一頁的顯示比例、頁面邊界與紙張，不引用屬於第一頁的印表機設定 |
+| 工作表與續頁命名 | `Export/ExcelWorksheetConstraints.cs` 第 41 到 70 行、`Export/LegacyReportWriter.cs` 第 671 到 680 行 | 未寫 |
+| 列欄上限與換頁 | `Export/ExcelWorksheetConstraints.cs` 第 11 到 39 行、第 73 到 115 行 | 不寫出超過上限的列號或欄號 |
 | 超長條件說明切段 | `Export/FilterConditionExcelText.cs` | 保留完整文字 |
 | 複製範本後疊寫 | `Export/ReportTemplatePackage.cs`、`Export/DirectTemplateWorkbookEditor.cs`、`Export/DirectTemplateWorksheetOverlay.cs`、`Export/DirectTemplateStreamingSheetWriter.cs` | 底稿的文字、下拉選單與外觀盡量照範本 |
-| 新增、複製與刪除工作表 | `Export/DirectTemplateWorkbookEditor.cs` 第 189 到 315 行、`Export/LegacyReportWriter.cs` 第 224 行 | 未寫 |
-| 刪除工作表時調整定義名稱 | `Export/DirectTemplateWorkbookEditor.cs` 第 228 到 251 行 | `localSheetId` 是工作表的位置，刪除工作表後要跟著改 |
-| 對齊定義名稱 | `Export/WorkingPaperWriter.Template.cs` 第 572 到 657 行的 `AlignDirectTemplateSheets` | 未寫原因。做法是先依目前的位置記下每個名稱屬於哪一張工作表，排好後再改成那張工作表的新位置 |
+| 新增、複製與刪除工作表 | `Export/DirectTemplateWorkbookEditor.cs` 第 161 到 296 行、`Export/LegacyReportWriter.cs` 第 224 行 | 未寫 |
+| 刪除工作表時調整定義名稱 | `Export/DirectTemplateWorkbookEditor.cs` 第 200 到 223 行 | `localSheetId` 是工作表的位置，刪除工作表後要跟著改 |
+| 對齊定義名稱 | `Export/WorkingPaperWriter.Template.cs` 第 633 到 709 行的 `CaptureLocalDefinedNameOwners` 與 `AlignDirectTemplateSheets` | 未寫原因。做法是先依目前的位置記下每個名稱屬於哪一張工作表，排好後再改成那張工作表的新位置 |
 | 寫隱藏的中繼資料工作表 | `Export/ReportWorkbookMetadataCodec.cs` 第 136 到 198 行 | 供第三步由底稿匯入欄位；三份報告的這張表也寫 `dimension` |
 | 串流寫出到暫存檔再改名 | `Export/ReportSheetWriter.cs`；`jet-guide.md` 第 7 節「檔案、發布與版本」 | 產生大型工作簿 |
 | 工作表內容直接壓縮進輸出檔 | `Export/FormalWorkbookArchive.cs`、`Export/ReportTemplatePackage.cs` 的 `FillDirectCoreAsync` | OpenXML SDK 的可寫活頁簿把改過的項目整份未壓縮地留在記憶體，等關閉時才壓縮寫出；2026-11-17 用合成資料實測，單張 76 萬列、每列約 3 KB 時，寫到約 2 GB 就丟出「Stream was too long」 |
 | 文字寫進共用字串表 | `Export/ExcelText.cs` 第 50 到 163 行；`Export/WorkbookSharedStrings.cs`；`Export/FormalWorkbookArchive.cs` 第 74 到 116 行、第 237 到 385 行 | 和 Excel 存檔時相同（裁定 2026-11-25-01）；JET 讀回用的隱藏紀錄留 inline string，讀回時不必載入整份共用字串表 |
 | 寫出工作表的 XML | `Export/SpreadsheetXmlWriter.cs`；`Export/FormalWorkbookArchive.cs` 第 118 到 150 行的 `OpenWorksheetContent` 與 `OpenWorksheetWriter` | 和 Excel 存檔時相同；Open XML SDK 的元素一律用前綴 `x` 寫出主要命名空間 |
 | 收尾時整理其餘零件 | `Export/FormalWorkbookArchive.cs` 第 152 到 235 行的 `Complete`、第 387 到 496 行 | SDK 新增零件時把關聯寫成從根目錄起算，存關聯與內容類型時帶 BOM，用 DOM 存回的零件加前綴 `x`，都沒有設定能改 |
-| 寫出 `dimension` | `Export/SheetUsedRange.cs`；`Export/ReportSheetWriter.cs` 第 100 到 106 行、第 224 到 230 行、第 289 到 292 行；`Export/DirectTemplateStreamingSheetWriter.cs` 第 80 行、第 115 行起、第 241 行 | 壓縮檔的項目寫過不能回頭改，所以開頁時宣告範圍，寫列與關閉時核對 |
-| 寫入失敗時記下位置 | `Export/ExcelText.cs` 第 183 到 217 行 | 只記位置與碼位，不記文字 |
+| 寫出 `dimension` | `Export/SheetUsedRange.cs`；`Export/ReportSheetWriter.cs` 第 99 到 105 行、第 221 到 227 行、第 286 到 289 行；`Export/DirectTemplateStreamingSheetWriter.cs` 第 80 行、第 115 行起、第 241 行 | 壓縮檔的項目寫過不能回頭改，所以開頁時宣告範圍，寫列與關閉時核對 |
+| 寫入失敗時記下位置 | `Export/ExcelText.cs` 第 301 到 335 行 | 只記位置與碼位，不記文字 |
 | 匯出失敗或取消時放掉工作表寫入器 | `Export/ExportResources.cs`、`Export/ExportSpoolFile.cs`；各工作表寫入器的 `Dispose` | 匯出用的暫存檔都由 `ExportSpoolFile` 建立（裁定 2026-11-24-36）。釋放時只放掉壓縮檔項目與暫存檔，不補寫結尾；這時再寫入可能丟出新的例外，蓋掉原本的失敗原因。工作表寫完要呼叫 `CloseAndSummarize` 關閉，這是 JET 的約定 |
 
 ## 規範條文的補充細節
@@ -262,7 +262,7 @@ GL、TB、科目配對、授權編製人員與假日的匯入，在成功回應�
 ### 截斷文字的提醒
 
 匯出結果的提醒一個檔案一則，寫出檔名、總格數與各工作表的格數，最多逐一列出五張，
-其餘合併成「另有 k 張工作表共 m 個」，並說明案件資料裡的完整文字不變。
+其餘合併成「另有 k 張工作表共 m 個」。
 
 ### 科目配對範本的欄位長度
 

@@ -57,7 +57,7 @@ public sealed class TbImportBranchTests
         // 讀取器已經把檔名寫進訊息，所以匯入處理不再加「來源 1/1」的前綴。
         // 檔案被鎖住時，程式不用一般讀取失敗的訊息，而是回傳說明檔案正被其他程式開啟的專用訊息。
         Assert.Equal(JetErrorCodes.FileReadError, error.Code);
-        Assert.Equal("檔案「tb-locked.csv」正被其他程式開啟（例如 Excel）。請關閉該檔案後重試。", error.Message);
+        Assert.Equal("檔案「tb-locked.csv」正被其他程式開啟，請關閉後重試。", error.Message);
         await AssertUnchangedAsync(host, projectId, provider, before);
         Assert.Equal(projectBytes, await File.ReadAllBytesAsync(ProjectJsonPath(host, projectId)));
         Assert.Empty(host.PublishedEvents);
@@ -86,7 +86,7 @@ public sealed class TbImportBranchTests
         // 讀取器已經把檔名寫進訊息，所以匯入處理不再加「來源 2/2」的前綴。
         // 檔案被鎖住時，程式不用一般讀取失敗的訊息，而是回傳說明檔案正被其他程式開啟的專用訊息。
         Assert.Equal(JetErrorCodes.FileReadError, error.Code);
-        Assert.Equal("檔案「tb-locked.csv」正被其他程式開啟（例如 Excel）。請關閉該檔案後重試。", error.Message);
+        Assert.Equal("檔案「tb-locked.csv」正被其他程式開啟，請關閉後重試。", error.Message);
         await AssertUnchangedAsync(host, projectId, provider, before);
         Assert.Empty(host.PublishedEvents);
     }
@@ -397,7 +397,7 @@ public sealed class TbImportBranchTests
 
         Assert.Equal(JetErrorCodes.ColumnMismatch, error.Code);
         // 追加與一次匯入多個檔案共用同一句訊息。
-        Assert.Equal("檔案「tb-mismatch.csv」的欄位與其他來源不一致（來源多出：金額；來源缺少：科目名稱、變動金額）。本次未匯入，先前匯入的資料不受影響。請先在 Excel 把欄位對齊後再匯入。", error.Message);
+        Assert.Equal("檔案「tb-mismatch.csv」的欄位與其他來源不一致（來源多出：金額，來源缺少：科目名稱、變動金額）。本次未匯入。請先在 Excel 把欄位對齊後再匯入。", error.Message);
         await AssertUnchangedAsync(host, projectId, provider, before);
     }
 
@@ -412,7 +412,7 @@ public sealed class TbImportBranchTests
         var error = await Assert.ThrowsAsync<JetActionException>(() => ImportAsync(host, new { filePath = path, mode = "append" }));
 
         Assert.Equal(JetErrorCodes.NoImportBatch, error.Code);
-        Assert.Equal("尚未匯入任何 TB 資料，無法附加來源。第一個來源請改用取代匯入。", error.Message);
+        Assert.Equal("尚未匯入任何 TB 資料，無法附加來源。", error.Message);
         Assert.Equal(0, await ScalarAsync(host, projectId, provider, "SELECT COUNT(*) FROM import_batch;"));
         Assert.Empty(await ReadStagingAsync(host, projectId, provider));
     }
@@ -432,7 +432,7 @@ public sealed class TbImportBranchTests
         Assert.Equal(oldBatch, response.GetProperty("batchId").GetString());
         Assert.Equal(4, response.GetProperty("rowCount").GetInt32());
         Assert.Equal(2, response.GetProperty("addedRowCount").GetInt32());
-        Assert.Equal(["「inline-tb.xlsx」與已匯入的來源檔名、工作表及列數皆相同，已照常加入；請確認是否重複匯入。"],
+        Assert.Equal(["「inline-tb.xlsx」與已匯入的來源檔名、工作表及列數皆相同，請確認是否重複匯入。"],
             response.GetProperty("warnings").EnumerateArray().Select(warning => warning.GetString()));
         Assert.Equal(["1|inline-tb.xlsx|2", "2|inline-tb.xlsx|2"], response.GetProperty("sources").EnumerateArray()
             .Select(source => $"{source.GetProperty("sourceNo").GetInt32()}|{source.GetProperty("fileName").GetString()}|{source.GetProperty("rowCount").GetInt32()}"));
@@ -506,7 +506,7 @@ public sealed class TbImportBranchTests
             ImportAsync(host, new { sources = new object[] { new { filePath = north }, new { filePath = mismatch } } }));
 
         Assert.Equal(JetErrorCodes.ColumnMismatch, error.Code);
-        Assert.Equal("檔案「tb-mismatch.csv」的欄位與其他來源不一致（來源多出：金額；來源缺少：科目名稱、變動金額）。本次未匯入，先前匯入的資料不受影響。請先在 Excel 把欄位對齊後再匯入。", error.Message);
+        Assert.Equal("檔案「tb-mismatch.csv」的欄位與其他來源不一致（來源多出：金額，來源缺少：科目名稱、變動金額）。本次未匯入。請先在 Excel 把欄位對齊後再匯入。", error.Message);
         await AssertUnchangedAsync(host, projectId, provider, before);
     }
 

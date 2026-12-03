@@ -81,7 +81,7 @@ public sealed partial class ExportReadPortArchitectureTests
             ["OpenXmlPartRoots.cs"] = (1, "取工作表根節點的共用方法本身。"),
             ["ExcelText.cs"] = (1, "把呼叫端已經載入的工作表存回去，自己不載入。"),
             ["DirectTemplateStreamingSheetWriter.cs"] = (1, "讀範本工作表原有的表頭與版面，範本的大小固定；資料列另外逐列寫出。"),
-            ["DirectTemplateWorkbookEditor.cs"] = (3, "改範本工作表裡指定的固定格、確認要改寫的工作表沒有資料列、複製範本工作表當續頁的版面。"),
+            ["DirectTemplateWorkbookEditor.cs"] = (2, "確認要改寫的工作表沒有資料列、複製範本工作表當續頁的版面。"),
             ["LegacyReportWriter.Criteria.cs"] = (1, "條件篩選報告的摘要頁，每個情境一列，情境數有上限。"),
             ["LegacyReportWriter.Inf.cs"] = (1, "資料可靠性抽樣清單的主表，列數是抽樣筆數，預設 59 筆；抽樣筆數設得很大時，這張表會整份留在記憶體。"),
             ["LegacyReportWriter.Prescreen.cs"] = (2, "預篩選報告的摘要頁，每條規則一列；另一處讀範本的固定文字。"),

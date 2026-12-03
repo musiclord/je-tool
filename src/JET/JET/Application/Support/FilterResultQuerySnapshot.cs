@@ -55,7 +55,7 @@ internal sealed record FilterResultQuerySnapshot(
         : PageCursor.Encode(JsonSerializer.Serialize(new CursorEnvelope(QueryRevision, innerCursor)));
 
     internal static JetActionException Stale(Exception? innerException = null) => new(JetErrorCodes.StaleResult,
-        "資料或情境已變更，請從第一頁重新載入，不能接續先前的結果。", innerException: innerException);
+        "資料或情境已變更，請從第一頁重新載入。", innerException: innerException);
 
     private sealed record CursorEnvelope(string QueryRevision, string Key);
 }

@@ -9,13 +9,16 @@
   var requestStartedHandlers = [];
   var requestFinishedHandlers = [];
 
+  // 和主程式之間的通道還沒接上時的那一句。送不出請求時用它，畫面其他地方要說同一件事時也從 JetApi 讀這一句。
+  var NOT_READY_MESSAGE = 'JET 尚未就緒，請重新開啟 JET。';
+
   function isReady() {
     return !!(global.chrome && global.chrome.webview && global.chrome.webview.postMessage);
   }
 
   function invoke(action, payload) {
     if (!isReady()) {
-      return Promise.reject(new Error('應用程式連線尚未就緒，這個動作沒有送出。'));
+      return Promise.reject(new Error(NOT_READY_MESSAGE));
     }
 
     var requestId = createRequestId();
@@ -121,7 +124,7 @@
     // 後端沒有附訊息時，改用非預期錯誤的固定說明，避免畫面出現英文或技術原文。
     var detail = message.error && message.error.message
       ? message.error.message
-      : '發生非預期的錯誤，此操作未完成。請再試一次。';
+      : '發生非預期的錯誤，請再試一次。';
 
     // 把後端回傳的錯誤碼掛到 Error 物件上，讓 Ui.run 區分不同情境（例如 operation_in_progress 顯示「請稍候」）。
     var err = new Error(detail);
@@ -199,6 +202,7 @@
     'filter.scenario.save',
     'filter.scenario.remove',
     'filter.scenario.recheck',
+    'filter.scenario.rename',
     'query.dataPreview',
     'query.completenessDiffPage',
     'query.voucherBalancePage',
@@ -267,6 +271,7 @@
   }
 
   var JetApi = {
+    NOT_READY_MESSAGE: NOT_READY_MESSAGE,
     isReady: isReady,
     invoke: invoke,
     on: on,

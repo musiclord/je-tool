@@ -106,10 +106,13 @@ internal sealed class SupportCaseHistoryExport
                             openings++;
                             stillOpen[parsed.ProcessInstance] = true;
                             break;
-                        case SupportEventNames.ActionEnd
-                            when parsed.Action == JetActionNames.ProjectReleaseLock && parsed.ProcessInstance is not null:
-                        case SupportEventNames.CaseLeft when parsed.ProcessInstance is not null:
-                            stillOpen[parsed.ProcessInstance] = false;
+                        case SupportEventNames.ActionEnd when parsed.Action == JetActionNames.ProjectReleaseLock:
+                        case SupportEventNames.CaseLeft:
+                            if (parsed.ProcessInstance is { } leaving)
+                            {
+                                stillOpen[leaving] = false;
+                            }
+
                             break;
                     }
                 }

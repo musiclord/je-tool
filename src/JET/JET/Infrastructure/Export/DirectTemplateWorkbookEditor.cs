@@ -104,33 +104,6 @@ internal sealed class DirectTemplateWorkbookEditor
     }
 
     /// <summary>
-    /// 修改列數固定的範本工作表。只能改 <paramref name="allowedCellReferences"/> 列出的儲存格，
-    /// 以及 <paramref name="allowedStyleColumns"/> 列出的欄樣式；列出的每一項都必須剛好用到一次，漏掉或重複都丟出例外。
-    /// 除了改值與改樣式，工作表其餘的 XML 全部照原樣保留，包含合併儲存格、資料驗證、保護設定與繪圖物件。
-    /// </summary>
-    internal void EditWorksheetCells(
-        string worksheetName,
-        IReadOnlyCollection<string> allowedCellReferences,
-        Action<DirectTemplateCellEditor, CancellationToken> edit,
-        CancellationToken cancellationToken,
-        IReadOnlyCollection<uint>? allowedStyleColumns = null)
-    {
-        ArgumentNullException.ThrowIfNull(allowedCellReferences);
-        ArgumentNullException.ThrowIfNull(edit);
-        var part = TakeWorksheetPartForRewrite(worksheetName);
-        var editor = new DirectTemplateCellEditor(
-            part.RequiredWorksheet(),
-            allowedCellReferences,
-            StylePatcher,
-            allowedStyleColumns);
-        cancellationToken.ThrowIfCancellationRequested();
-        edit(editor, cancellationToken);
-        editor.EnsureAllAllowedCellsWereEdited();
-        cancellationToken.ThrowIfCancellationRequested();
-        ExcelText.SaveWorksheet(part);
-    }
-
-    /// <summary>
     /// 把允許改寫的既有工作表交給 <paramref name="rewrite"/> 直接重寫。只給範本裡本來就是空白、
     /// 沒有任何列的工作表使用；工作表裡已經有列時丟出例外。這個方法不新增工作表，也不改 workbook 與 styles part。
     /// </summary>
@@ -489,13 +462,6 @@ internal sealed class DirectTemplateCellEditor
         ApplyStylePatch(cell, stylePatch);
     }
 
-    /// <summary>儲存格的內容不動，只把樣式換成依目前樣式修改而來的新樣式。</summary>
-    internal void PatchCell(string reference, WorkbookStylePatch patch)
-    {
-        ArgumentNullException.ThrowIfNull(patch);
-        ApplyStylePatch(TakeCell(reference), patch);
-    }
-
     /// <summary>
     /// 修改允許清單裡某一欄的樣式：欄的預設樣式與這一欄既有儲存格的樣式，都依 <paramref name="patch"/> 換成新樣式。
     /// 欄寬與儲存格的內容不變。範本必須有只涵蓋這一欄的 col 定義；沒有，或那個定義涵蓋多欄時，丟出例外。
@@ -658,7 +624,8 @@ internal sealed record DirectTemplateWorksheetRewritePlan(
     XElement? DataValidations = null,
     IReadOnlySet<string>? RemoveTopLevelElements = null,
     IReadOnlyDictionary<uint, double>? MinimumColumnWidths = null,
-    IReadOnlySet<uint>? AutoFitColumns = null);
+    IReadOnlySet<uint>? AutoFitColumns = null,
+    bool MapsWholeColumnSpans = false);
 
 /// <param name="Part">正在改寫的工作表；資料列的文字超過 Excel 每格上限而截斷時，截斷格數記在這裡。</param>
 internal sealed record DirectTemplateWorksheetPrototype(
@@ -926,7 +893,9 @@ internal static class DirectTemplateWorksheetRewriter
                 mappedStyles.Add(requestedColumn, mapped);
                 if (mapped != style)
                 {
-                    if (minimum != maximum || minimum != requestedColumn)
+                    // 範本把多欄寫成同一段時，只有計畫允許、而且指定的是那一段的第一欄，才把整段一起換成新的樣式。
+                    var mapsWholeSpan = plan.MapsWholeColumnSpans && minimum == requestedColumn;
+                    if (!mapsWholeSpan && (minimum != maximum || minimum != requestedColumn))
                     {
                         throw new InvalidDataException(
                             $"Cannot change style for column {requestedColumn} inside shared span {minimum}:{maximum}.");

@@ -5,7 +5,10 @@ using Microsoft.Extensions.Logging;
 
 namespace JET.Application;
 
-/// <summary>存、刪或重新檢查情境時用到的資料庫介面，由 handler 從作用中案件逐一取出後傳入。</summary>
+/// <summary>
+/// 存、刪、改名或重新檢查情境時用到的資料庫介面，由 handler 從作用中案件逐一取出後傳入。
+/// 報告清單也從這裡標記先前的版本並讀回，讓第六步不必重新開案就看得到。
+/// </summary>
 internal sealed record FilterScenarioStores(
     IFilterScenarioStore Scenarios,
     IFilterFactsPort Facts,
@@ -15,10 +18,12 @@ internal sealed record FilterScenarioStores(
     IAccountMappingStore AccountMappings,
     IAuthorizedPreparerStore AuthorizedPreparers,
     IAccountCategoryStore AccountCategories,
-    ICalendarStore Calendar);
+    ICalendarStore Calendar,
+    IReportStore ReportStore);
 
 /// <summary>
-/// 第五步一次只存或刪一個情境，重新檢查則一次檢查全部已存情境。
+/// 第五步一次只存、刪或改名一個情境，重新檢查則一次檢查全部已存情境。只改名稱與動機時不經過下面的整批寫回，
+/// 只更新那一個情境的定義列，存好的結果都不動。
 /// 後端是已存情境的唯一來源：畫面只送正在處理的那一個，其他情境由這裡從資料庫讀出、照原樣寫回，
 /// 不經畫面重組，也不用儲存規則重新檢查。寫回的內容由 <see cref="FilterScenarioRuleUpgrade.PlanWrite"/> 決定：
 /// 平常儲存只算這一個情境的結果、移除只刪這一個的結果，其他情境存好的結果不重算；有不合格的情境時只寫定義、
@@ -29,8 +34,7 @@ internal static class FilterScenarioBatchWriter
     internal const string SaveAction = "filter.scenario.save";
     internal const string RemoveAction = "filter.scenario.remove";
     internal const string RecheckAction = "filter.scenario.recheck";
-
-    private const string MissingContentMessage = "缺少必要的條件內容，請重新開啟第五步再試一次。";
+    internal const string RenameAction = "filter.scenario.rename";
 
     /// <summary>三個動作共用的前置條件與驗證環境，與 filter.commit 相同。</summary>
     internal sealed record Prepared(
@@ -62,13 +66,11 @@ internal static class FilterScenarioBatchWriter
             ?? throw new JetActionException(JetErrorCodes.ProjectNotFound, ProjectFolderMessages.ActiveProjectMissing);
 
         var glMapping = await stores.MappingStates.FindAsync(projectId, DatasetKind.Gl, cancellationToken)
-            ?? throw new JetActionException(
-                JetErrorCodes.GlMappingNotConfirmed,
-                "尚未確認 GL 欄位配對，請先到第三步按「確認配對」。");
+            ?? throw new JetActionException(JetErrorCodes.GlMappingNotConfirmed, MappingMessages.GlNotConfirmed);
 
         if (payload.ValueKind != JsonValueKind.Object)
         {
-            throw new JetActionException(JetErrorCodes.InvalidPayload, MissingContentMessage);
+            throw new JetActionException(JetErrorCodes.InvalidPayload, FilterScenarioRuleMessages.ContentMissing);
         }
 
         var populationScope = FilterPopulationScopeParser.ReadPayload(payload);
@@ -113,7 +115,7 @@ internal static class FilterScenarioBatchWriter
     {
         if (!payload.TryGetProperty("scenario", out var scenarioElement))
         {
-            throw new JetActionException(JetErrorCodes.InvalidPayload, MissingContentMessage);
+            throw new JetActionException(JetErrorCodes.InvalidPayload, FilterScenarioRuleMessages.ContentMissing);
         }
 
         var position = ReadPosition(payload, required: false);
@@ -165,9 +167,7 @@ internal static class FilterScenarioBatchWriter
         if (saved.Where((_, index) => index != target - 1)
             .Any(other => string.Equals(other.Name, persistName, StringComparison.Ordinal)))
         {
-            throw new JetActionException(
-                JetErrorCodes.InvalidScenario,
-                $"情境名稱重複：「{persistName}」。");
+            throw DuplicateName(persistName);
         }
 
         using var raw = JsonDocument.Parse(canonical.RawJson);
@@ -303,9 +303,116 @@ internal static class FilterScenarioBatchWriter
             }
         }
 
-        // 寫入已經提交。之後即使請求被取消，也照樣讀回寫入後的狀態放進回應，所以下面不帶呼叫端的取消。
-        WorkflowResultStateSupport.CurrentSnapshot? current = null;
-        string? reportWarning = null;
+        var (current, reports, reportWarning) = await ReadStateAfterWriteAsync(prepared, stores, !write.AllValid, logger);
+        return Response(change.EditedPosition, write.Rows, current?.FilterRevision, write.Problems, write.UpgradedOthers,
+            current?.StaleState, reports, reportWarning);
+    }
+
+    /// <summary>
+    /// 只改清單上一個情境的名稱與篩選動機。條件、篩選範圍與規則版本照原樣寫回，所以不重算命中；
+    /// 名稱或動機留白時和儲存一樣依條件補上，撞名與名稱長度也用儲存的規則檢查。
+    /// 名稱與動機都和原本相同時回 null，不寫入，保存時間也不變。
+    /// </summary>
+    internal static (int Position, SavedFilterScenario? Renamed) PlanRename(
+        Prepared prepared,
+        IReadOnlyList<SavedFilterScenario> saved,
+        JsonElement payload,
+        DateTimeOffset nowUtc)
+    {
+        var position = ReadPosition(payload, required: true)!.Value;
+        RequireShownScenario(saved, position, ReadExpectedName(payload));
+        var current = saved[position - 1];
+        var typedName = ReadText(payload, "name").Trim();
+        var typedRationale = ReadText(payload, "rationale").Trim();
+
+        JsonDocument definition;
+        try
+        {
+            definition = JetJsonStorage.Parse(current.DefinitionJson);
+        }
+        catch (JsonException)
+        {
+            throw FilterScenarioCorruption.Exception(null, "definition_parse_failed");
+        }
+
+        using (definition)
+        {
+            var root = definition.RootElement;
+            if (!FilterScenarioPayloadParser.HasReadableStructure(root))
+            {
+                throw FilterScenarioCorruption.Exception(null, "definition_structure_invalid");
+            }
+
+            var others = saved.Where((_, index) => index != position - 1).Select(other => other.Name).ToArray();
+            var (persistName, persistRationale) = FilterScenarioAutomaticMetadata.Resolve(
+                root,
+                new FilterScenarioSpec(typedName, typedRationale, []),
+                prepared.Metadata,
+                others);
+            if (persistName.Length > FilterScenarioLimits.MaxNameLength)
+            {
+                throw new JetActionException(JetErrorCodes.InvalidScenario, FilterScenarioLimits.NameTooLongMessage);
+            }
+
+            if (others.Any(other => string.Equals(other, persistName, StringComparison.Ordinal)))
+            {
+                throw DuplicateName(persistName);
+            }
+
+            var nameChanged = !string.Equals(persistName, current.Name, StringComparison.Ordinal);
+            var rationaleChanged = !string.Equals(persistRationale, current.Rationale, StringComparison.Ordinal);
+            if (!nameChanged && !rationaleChanged)
+            {
+                return (position, null);
+            }
+
+            // 留白時補上的文字標成自動產生，自己打的標成使用者寫的；沒有改的那一項維持原本的標記。
+            var definitionJson = RewriteMetadata(
+                root,
+                persistName,
+                persistRationale,
+                nameChanged ? typedName.Length == 0 : null,
+                rationaleChanged ? typedRationale.Length == 0 : null);
+            return (position, current with
+            {
+                Name = persistName,
+                Rationale = persistRationale,
+                DefinitionJson = definitionJson,
+                SavedUtc = nowUtc
+            });
+        }
+    }
+
+    /// <summary>
+    /// 只改名稱與動機時的回應，形狀和儲存情境相同。命中沒有重算，所以結果狀態照資料庫讀回；
+    /// 有情境要修改時和開案一樣不給版本，篩選結果視為過期。
+    /// </summary>
+    internal static async Task<object> RespondAfterRenameAsync(
+        FilterScenarioStores stores,
+        Prepared prepared,
+        int position,
+        IReadOnlyList<SavedFilterScenario> scenarios,
+        ILogger? logger)
+    {
+        var problems = FilterScenarioRuleUpgrade.ReviewProblems(scenarios, prepared.Validation, prepared.Document.MoneyScale);
+        FilterScenarioDiagnostics.LogProblems(logger, RenameAction, problems);
+        var (current, reports, reportWarning) = await ReadStateAfterWriteAsync(prepared, stores, problems.Count > 0, logger);
+        return Response(position, scenarios, current?.FilterRevision, problems, 0,
+            current?.StaleState, reports, reportWarning);
+    }
+
+    /// <summary>
+    /// 寫入已經提交，之後即使請求被取消，也照樣讀回寫入後的狀態放進回應，所以這裡不帶呼叫端的取消。
+    /// 有沒有情境要修改，和開案一樣交給結果狀態的判斷，有的話不給版本，篩選結果視為過期。
+    /// 報告清單依這份狀態標出先前的版本後讀回，讀不回時回 null 並附提醒，已提交的變更不會因此報成失敗。
+    /// </summary>
+    private static async Task<(WorkflowResultStateSupport.CurrentSnapshot? Current, object[]? Reports, string? ReportWarning)> ReadStateAfterWriteAsync(
+        Prepared prepared,
+        FilterScenarioStores stores,
+        bool needsEdit,
+        ILogger? logger)
+    {
+        WorkflowResultStateSupport.CurrentSnapshot current;
         try
         {
             current = await WorkflowResultStateSupport.ReadCurrentAsync(
@@ -313,21 +420,37 @@ internal static class FilterScenarioBatchWriter
                 stores.Results,
                 stores.StaleStates,
                 stores.Scenarios,
+                scenariosNeedEdit: needsEdit,
                 CancellationToken.None);
         }
         catch (Exception error)
         {
             if (logger is not null)
                 WorkflowResultStateSupport.StateReadFailed(logger, "result_state", error.GetType().Name);
-            reportWarning = WorkflowResultStateSupport.MutationStateWarning;
+            return (null, null, WorkflowResultStateSupport.MutationStateWarning);
         }
-        var revision = write.AllValid && write.Rows.Count > 0 ? current?.FilterRevision : null;
-        return new
+
+        var catalog = await ReportExportSupport.ReadReportCatalogAfterPublicationAsync(
+            stores.ReportStore, prepared.ProjectId,
+            refreshSources: token => WorkflowResultStateSupport.MarkReportsAsync(prepared.ProjectId, stores.ReportStore, current, token),
+            unavailableMessage: WorkflowResultStateSupport.MutationCatalogWarning);
+        return (current, catalog.Reports, catalog.Warning);
+    }
+
+    private static object Response(
+        int? position,
+        IReadOnlyList<SavedFilterScenario> rows,
+        CurrentFilterRevision? revision,
+        IReadOnlyList<FilterScenarioUpgradeProblem> problems,
+        int recalculatedCount,
+        AuditResultStaleState? staleState,
+        object[]? reports,
+        string? reportWarning) => new
         {
             ok = true,
-            position = change.EditedPosition,
-            savedCount = write.Rows.Count,
-            scenarios = write.Rows.Select(FilterScenarioSummaryRenderer.Render).ToArray(),
+            position,
+            savedCount = rows.Count,
+            scenarios = rows.Select(FilterScenarioSummaryRenderer.Render).ToArray(),
             resultRef = revision is null ? null : new
             {
                 revision = revision.Revision,
@@ -337,24 +460,97 @@ internal static class FilterScenarioBatchWriter
             },
             filterScenarioCheck = new
             {
-                status = write.AllValid ? "current" : "needsEdit",
-                recalculatedCount = write.UpgradedOthers,
-                problems = write.Problems.Select(problem => new
+                status = problems.Count == 0 ? "current" : "needsEdit",
+                recalculatedCount,
+                problems = problems.Select(problem => new
                 {
                     position = problem.Position,
                     name = problem.Name,
                     messages = problem.Messages
                 }).ToArray()
             },
-            staleState = current is null ? null : new
+            staleState = staleState is null ? null : new
             {
-                validation = current.StaleState.Validation,
-                prescreen = current.StaleState.Prescreen,
-                filter = current.StaleState.Filter
+                validation = staleState.Validation,
+                prescreen = staleState.Prescreen,
+                filter = staleState.Filter
             },
+            reports,
             reportWarning
         };
+
+    /// <summary>把定義裡的名稱、動機與自動產生的標記換成新的值，其他屬性照原樣保留。標記傳 null 表示不改。</summary>
+    private static string RewriteMetadata(
+        JsonElement root,
+        string name,
+        string rationale,
+        bool? nameIsAutomatic,
+        bool? rationaleIsAutomatic)
+    {
+        using var stream = new MemoryStream();
+        using (var writer = new Utf8JsonWriter(stream))
+        {
+            writer.WriteStartObject();
+            var wroteName = false;
+            var wroteRationale = false;
+            foreach (var property in root.EnumerateObject())
+            {
+                if (property.NameEquals("name"))
+                {
+                    writer.WriteString("name", name);
+                    wroteName = true;
+                }
+                else if (property.NameEquals("rationale"))
+                {
+                    writer.WriteString("rationale", rationale);
+                    wroteRationale = true;
+                }
+                else if (property.NameEquals("editorOrigins") && property.Value.ValueKind == JsonValueKind.Object)
+                {
+                    writer.WritePropertyName("editorOrigins");
+                    WriteOrigins(writer, property.Value, nameIsAutomatic, rationaleIsAutomatic);
+                }
+                else
+                {
+                    property.WriteTo(writer);
+                }
+            }
+
+            if (!wroteName) writer.WriteString("name", name);
+            if (!wroteRationale) writer.WriteString("rationale", rationale);
+            writer.WriteEndObject();
+        }
+
+        return System.Text.Encoding.UTF8.GetString(stream.ToArray());
     }
+
+    private static void WriteOrigins(Utf8JsonWriter writer, JsonElement origins, bool? nameIsAutomatic, bool? rationaleIsAutomatic)
+    {
+        writer.WriteStartObject();
+        foreach (var property in origins.EnumerateObject())
+        {
+            if (nameIsAutomatic is not null && property.NameEquals("nameIsAutomatic")
+                || rationaleIsAutomatic is not null && property.NameEquals("rationaleIsAutomatic"))
+            {
+                continue;
+            }
+
+            property.WriteTo(writer);
+        }
+
+        if (nameIsAutomatic is bool name) writer.WriteBoolean("nameIsAutomatic", name);
+        if (rationaleIsAutomatic is bool rationale) writer.WriteBoolean("rationaleIsAutomatic", rationale);
+        writer.WriteEndObject();
+    }
+
+    private static JetActionException DuplicateName(string name) =>
+        new(JetErrorCodes.InvalidScenario, $"情境名稱重複：「{name}」。");
+
+    /// <summary>名稱與動機必須是文字，可以是空字串；不是文字時當成畫面送錯資料。</summary>
+    private static string ReadText(JsonElement payload, string name) =>
+        payload.TryGetProperty(name, out var property) && property.ValueKind == JsonValueKind.String
+            ? property.GetString()!
+            : throw new JetActionException(JetErrorCodes.InvalidPayload, FilterScenarioRuleMessages.ContentMissing);
 
     /// <summary>位置是畫面清單上的第幾個（從 1 起算）。省略或 null 只在 <paramref name="required"/> 為 false 時允許。</summary>
     private static int? ReadPosition(JsonElement payload, bool required)
@@ -363,13 +559,13 @@ internal static class FilterScenarioBatchWriter
             || property.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined)
         {
             return required
-                ? throw new JetActionException(JetErrorCodes.InvalidPayload, MissingContentMessage)
+                ? throw new JetActionException(JetErrorCodes.InvalidPayload, FilterScenarioRuleMessages.ContentMissing)
                 : null;
         }
 
         if (property.ValueKind != JsonValueKind.Number || !property.TryGetInt32(out var position) || position < 1)
         {
-            throw new JetActionException(JetErrorCodes.InvalidPayload, MissingContentMessage);
+            throw new JetActionException(JetErrorCodes.InvalidPayload, FilterScenarioRuleMessages.ContentMissing);
         }
 
         return position;
@@ -379,7 +575,7 @@ internal static class FilterScenarioBatchWriter
     private static string ReadExpectedName(JsonElement payload) =>
         payload.TryGetProperty("expectedName", out var property) && property.ValueKind == JsonValueKind.String
             ? property.GetString()!
-            : throw new JetActionException(JetErrorCodes.InvalidPayload, MissingContentMessage);
+            : throw new JetActionException(JetErrorCodes.InvalidPayload, FilterScenarioRuleMessages.ContentMissing);
 
     private static void RequireShownScenario(IReadOnlyList<SavedFilterScenario> saved, int position, string expectedName)
     {

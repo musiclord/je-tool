@@ -447,10 +447,9 @@ public sealed class WorkingPaperWriterProgressAndCancellationTests
             if (!string.Equals(stat.SheetName, HighRiskVoucherSheet, StringComparison.Ordinal)
                 && !string.Equals(stat.SheetName, HighRiskVoucherDetailSheet, StringComparison.Ordinal))
             {
-                Assert.Empty(worksheet.Elements<SheetViews>());
+                // 接續的工作表照第一頁的顯示比例、邊界與紙張，由 WorkingPaperWriterContinuationPageLayoutTests 核對。
+                // JET 不另外加窗格。
                 Assert.Empty(worksheet.Descendants<Pane>());
-                Assert.Empty(worksheet.Elements<PageMargins>());
-                Assert.Empty(worksheet.Elements<PageSetup>());
             }
             // 照舊版只保護 step4，step4-1 不保護。
             // step4 的下拉選單照範本的兩組選項。

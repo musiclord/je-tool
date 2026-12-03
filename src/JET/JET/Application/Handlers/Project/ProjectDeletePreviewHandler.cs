@@ -22,7 +22,7 @@ public sealed class ProjectDeletePreviewHandler : IApplicationActionHandler
         var requestedId = PayloadReader.GetRequiredString(payload, "projectId");
         var document = await _projectStore.FindAsync(requestedId, cancellationToken)
             ?? throw new JetActionException(JetErrorCodes.ProjectNotFound,
-                "找不到案件。請重新整理案件清單，並確認案件資料夾仍在原來的位置。");
+                "找不到案件，請重新整理案件清單。");
         var projectId = document.ProjectId;
         var reports = await _repositoryCatalog.For(document.DatabaseProvider).ReportStore
             .ListAsync(projectId, cancellationToken);

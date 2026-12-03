@@ -86,6 +86,56 @@ public sealed class ReportRevisionStateTests
         Assert.True(old.GetProperty("stale").GetBoolean());
     }
 
+    // 第五步改了情境之後，先前匯出的條件篩選報告與工作底稿在這次回應的報告清單裡就標成先前的版本，不必重新開案或再匯出。
+    [Theory]
+    [InlineData("sqlite", "filter.scenario.save")]
+    [InlineData("sqlite", "filter.scenario.remove")]
+    [InlineData("sqlite", "filter.scenario.rename")]
+    [InlineData("sqlite", "filter.scenario.recheck")]
+    public async Task ScenarioChanges_ReturnARefreshedCatalogWithoutReopeningTheProject(string provider, string action)
+    {
+        using var host = new HandlerTestHost();
+        var prepared = await PrepareAsync(host, provider);
+        await host.DispatchAsync("export.criteriaSelectionReport", JsonSerializer.Serialize(new
+        { validationResultId = prepared.ValidationResultId, revision = prepared.Revision }));
+        await host.DispatchAsync("export.workingPaperStream", JsonSerializer.Serialize(new
+        { validationResultId = prepared.ValidationResultId, scenarioRevision = prepared.Revision, scenarioPositions = new[] { 1 } }));
+
+        var payload = new JsonObject { ["populationScope"] = "auditPeriod" };
+        if (action != "filter.scenario.recheck")
+        {
+            payload["position"] = 1;
+            payload["expectedName"] = "合成借方";
+        }
+        if (action == "filter.scenario.save")
+        {
+            payload["scenario"] = new JsonObject
+            {
+                ["name"] = "合成借方",
+                ["rationale"] = "固定答案",
+                ["groups"] = new JsonArray(new JsonObject
+                {
+                    ["join"] = "AND",
+                    ["conditions"] = new JsonArray(new JsonObject { ["join"] = "AND", ["type"] = "drCrOnly", ["drCr"] = "credit" })
+                })
+            };
+        }
+        if (action == "filter.scenario.rename")
+        {
+            payload["name"] = "合成改名";
+            payload["rationale"] = "合成改過的動機";
+        }
+        var response = await host.DispatchAsync(action, payload.ToJsonString());
+
+        Assert.True(response.TryGetProperty("reports", out var reports), "the response carries the report list");
+        Assert.Equal(JsonValueKind.Array, reports.ValueKind);
+        foreach (var kind in new[] { "criteriaSelectionReport", "workingPaper" })
+        {
+            var report = reports.EnumerateArray().Single(item => item.GetProperty("kind").GetString() == kind);
+            Assert.True(report.GetProperty("stale").GetBoolean(), kind + " is marked as an earlier version");
+        }
+    }
+
     [Theory]
     [InlineData("sqlite")]
     public async Task ProjectLoad_ReportsObsoleteRunVersionsAsStaleWithoutInventingResults(string provider)

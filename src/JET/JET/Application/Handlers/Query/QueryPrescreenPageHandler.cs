@@ -7,6 +7,7 @@ namespace JET.Application;
 /// <summary>
 /// query.prescreenPage：分頁列出一條逐筆標記的預篩選規則命中的全部分錄。
 /// 下一頁從上一頁最後一筆的排序鍵接著讀（keyset 分頁）。
+/// 明細是照目前的總帳重新查出來的，所以案件沒有目前的預篩選結果時不列明細，以免列出的分錄和存下的筆數對不上。
 /// </summary>
 public sealed class QueryPrescreenPageHandler(
     IProjectStore projectStore,
@@ -26,6 +27,14 @@ public sealed class QueryPrescreenPageHandler(
         var request = PageRequestReader.Read(payload, ResultPageSorting.Prescreen);
         var document = await projectStore.FindAsync(projectId, cancellationToken)
             ?? throw new JetActionException(JetErrorCodes.ProjectNotFound, ProjectFolderMessages.ActiveProjectMissing);
+
+        // 「目前的預篩選結果」和開啟案件時交給畫面的條件相同：讀得到最新一筆、是目前的規則版本，摘要的形狀也正確。
+        var latest = await WorkflowResultStateSupport.ReadResultForStateAsync(
+            projectId, ResultKind.Prescreen, repositories.Results, static () => { }, cancellationToken);
+        if (!WorkflowResultStateSupport.IsUsableResult(latest))
+        {
+            throw new JetActionException(JetErrorCodes.StaleResult, ResultMessages.PrescreenStale);
+        }
 
         PageResult<PrescreenHitRow> page;
         if (ruleKey == PrescreenRuleKeys.PrepPeriodApproval

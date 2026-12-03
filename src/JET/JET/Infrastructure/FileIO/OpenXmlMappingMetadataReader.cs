@@ -17,9 +17,9 @@ public sealed class OpenXmlMappingMetadataReader : IMappingMetadataReader
     private const string GlSectionTitle = "GL檔案配對前後欄位對照表";
     private const string BeforeNameHeader = "配對前欄位名稱";
 
-    private const string VersionUnsupportedMessage = "檔案裡的欄位配對紀錄版本不受支援，無法帶入。請直接在下方選擇欄位。";
-    private const string IncompleteMessage = "檔案裡的欄位配對紀錄不完整，無法帶入。請直接在下方選擇欄位。";
-    private const string InvalidFormatMessage = "檔案裡的欄位配對紀錄格式無效，無法帶入。請直接在下方選擇欄位。";
+    private const string VersionUnsupportedMessage = "檔案裡的欄位配對紀錄版本不受支援，請直接在下方選擇欄位。";
+    private const string IncompleteMessage = "檔案裡的欄位配對紀錄不完整，請直接在下方選擇欄位。";
+    private const string InvalidFormatMessage = "檔案裡的欄位配對紀錄格式無效，請直接在下方選擇欄位。";
 
     public Task<MappingDraftSource> ReadAsync(string filePath, CancellationToken cancellationToken)
     {
@@ -105,7 +105,7 @@ public sealed class OpenXmlMappingMetadataReader : IMappingMetadataReader
             // 損壞、設了密碼或不是 .xlsx 的檔案都走這裡，訊息只寫發生什麼事與下一步，不推測原因。
             throw new JetActionException(
                 JetErrorCodes.FileReadError,
-                "無法讀取這份檔案。請改選能用 Excel 開啟的 .xlsx 工作底稿，或直接在下方選擇欄位。",
+                "無法讀取這份檔案，請改選 .xlsx 工作底稿，或直接在下方選擇欄位。",
                 innerException: ex);
         }
     }
@@ -191,7 +191,7 @@ public sealed class OpenXmlMappingMetadataReader : IMappingMetadataReader
         var glTitle = FindTitleRow(grid, GlSectionTitle)
             ?? throw new JetActionException(
                 JetErrorCodes.MappingMetadataMissing,
-                "「自動化工具-檔案欄位資訊」裡找不到 GL 的欄位對照表，無法帶入欄位。請改選工作底稿，或直接在下方選擇欄位。");
+                "「自動化工具-檔案欄位資訊」裡找不到 GL 的欄位對照表，請改選工作底稿，或直接在下方選擇欄位。");
 
         return new FieldInfoSheet(
             tbTitle is { } tbRow ? ReadSection(grid, tbRow) : [],
@@ -317,11 +317,11 @@ public sealed class OpenXmlMappingMetadataReader : IMappingMetadataReader
         {
             throw new JetActionException(
                 JetErrorCodes.UnsupportedFileType,
-                "由底稿匯入欄位只支援 .xlsx 檔案。請改選 .xlsx 的工作底稿，或直接在下方選擇欄位。");
+                "由底稿匯入欄位只支援 .xlsx，請改選工作底稿，或直接在下方選擇欄位。");
         }
         if (!File.Exists(filePath))
         {
-            throw new JetActionException(JetErrorCodes.FileNotFound, "找不到指定的檔案。請重新選擇檔案，或直接在下方選擇欄位。");
+            throw new JetActionException(JetErrorCodes.FileNotFound, "找不到指定的檔案，請重新選擇，或直接在下方選擇欄位。");
         }
     }
 
@@ -380,12 +380,12 @@ public sealed class OpenXmlMappingMetadataReader : IMappingMetadataReader
 
     private static JetActionException MissingSharedString(string sheetName, string cellAddress) => new(
         JetErrorCodes.FileReadError,
-        $"這份檔案的工作表「{sheetName}」儲存格 {cellAddress} 讀不到文字內容，檔案可能已損壞。"
-        + "請用 Excel 開啟這個檔案確認內容，另存新檔後再選一次，或直接在下方選擇欄位。");
+        $"工作表「{sheetName}」儲存格 {cellAddress} 讀不到文字內容，"
+        + "請用 Excel 開啟確認並另存新檔後再選一次，或直接在下方選擇欄位。");
 
     private static JetActionException FieldInfoSheetMissing() => new(
         JetErrorCodes.MappingMetadataMissing,
-        "這份檔案沒有「自動化工具-檔案欄位資訊」工作表，無法帶入欄位。請改選工作底稿，或直接在下方選擇欄位。");
+        "這份檔案沒有「自動化工具-檔案欄位資訊」工作表，請改選工作底稿，或直接在下方選擇欄位。");
 
     private static JetActionException Invalid(string message) => new(
         JetErrorCodes.MappingMetadataInvalid,

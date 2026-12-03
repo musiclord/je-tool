@@ -16,10 +16,10 @@ public static class AuthorizedPreparerColumnResolver
 
         if (string.IsNullOrWhiteSpace(sourceColumn))
             throw new JetActionException(JetErrorCodes.InvalidPayload,
-                "請選擇與 GL 傳票建立人員一致的人員識別欄位，再重新匯入。", field: "sourceColumn");
+                "請選擇與 GL 傳票建立人員一致的人員識別欄位。", field: "sourceColumn");
         if (!columns.Contains(sourceColumn, StringComparer.Ordinal))
             throw new JetActionException(JetErrorCodes.InvalidPayload,
-                "選取的人員識別欄位已不存在，請重新選擇來源欄位。", field: "sourceColumn");
+                "選取的人員識別欄位已不存在，請重新選擇。", field: "sourceColumn");
         return sourceColumn;
     }
 }

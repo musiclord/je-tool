@@ -138,19 +138,17 @@ test('before validation the overview shows one empty statistics state; afterward
   assert.match(f.text(f.fact('validation.stats.total-credit')), /98,765\.40/);
   assert.doesNotMatch(f.card().textContent, /999/, 'the population summary is not shown in place of the statistics');
 
-  // 摘要放在前面，順序固定為抬頭、進度、六個階段與所選階段、統計、分析、其他資訊、提醒。訊息不複製進總覽。
+  // 摘要放在前面，順序固定為抬頭、進度、六個階段與所選階段、統計、分析。訊息不複製進總覽。
   const overview = f.card().querySelector('.overview');
   assert.deepEqual(elementChildren(overview).map(child => child.className.split(/\s+/)[0]), [
     'overview__head', 'overview__progress', 'overview__pipeline', 'overview-step-detail',
-    'overview__population', 'overview__analyses', 'overview__technical', 'overview__disclaimer'
+    'overview__population', 'overview__analyses'
   ]);
   assert.ok(f.card().querySelector('.messages__list') === null);
-  // 三個分析區與其他資訊預設收合。
+  // 三個分析區預設收合。
   assert.deepEqual(f.analysisKeys(), ['concentration', 'amount', 'rule-period']);
   for (const key of f.analysisKeys()) assert.equal(f.section(key).tagName, 'DETAILS');
   for (const key of f.analysisKeys()) assert.equal(f.section(key).open, false, key + ' starts collapsed');
-  assert.equal(f.card().querySelector('.overview__technical').tagName, 'DETAILS');
-  assert.ok(!f.card().querySelector('.overview__technical').hasAttribute('open'), 'technical details start collapsed');
 
   // 展開一個分析區後，背景資料更新讓總覽整張重畫，展開的那一區仍展開，其他仍收合。
   const before = f.section('amount');
@@ -237,30 +235,24 @@ test('across all six stages every visible fact appears on exactly one surface an
     const text = f.card().textContent;
     assert.equal(text.split('2025-01-01').length - 1, 1, 'stage ' + index + ': the audit period start appears once');
     assert.equal(text.split('2025-11-30').length - 1, 1, 'stage ' + index + ': the audit period end appears once');
-    assert.equal(text.split('全查核期間').length - 1, 1, 'stage ' + index + ': the analysis scope is written once');
   }
-  // 總覽的全部事實，清單是寫死的。「其他資訊」只放資料庫，執行識別碼與規則版本不在清單裡。
+  // 總覽的全部事實，清單是寫死的。資料庫、執行識別碼與規則版本不在清單裡。
   assert.deepEqual([...union].sort(), [
-    'analysis.scope',
     'export.scenario-count', 'export.working-paper', 'export.working-paper-bytes',
-    'filter.criteria-report', 'filter.current-result', 'filter.population-scope', 'filter.saved-scenarios',
+    'filter.criteria-report', 'filter.current-result', 'filter.saved-scenarios',
     'import.gl.source', 'import.supporting', 'import.tb.source',
     'mapping.gl.commit', 'mapping.tb.commit',
     'prescreen.current-result',
-    'project.audit-period', 'project.case-id', 'project.created-at', 'project.database-provider', 'project.operator',
+    'project.audit-period', 'project.case-id', 'project.created-at', 'project.operator',
     'validation.completeness', 'validation.current-result',
     'validation.stats.gl-row-count', 'validation.stats.total-credit', 'validation.stats.total-debit', 'validation.stats.voucher-count',
     'workflow.aggregate',
     'workflow.location',
     'workflow.stage.0.status', 'workflow.stage.1.status', 'workflow.stage.2.status', 'workflow.stage.3.status', 'workflow.stage.4.status', 'workflow.stage.5.status'
   ]);
-  // 案件編號只在抬頭出現。「其他資訊」只放資料庫，不顯示執行識別碼與規則版本。
-  const technical = f.card().querySelector('.overview__technical').textContent;
-  assert.doesNotMatch(technical, /合成案件甲|2025-01-01|案件編號|查核期間/);
+  // 統計區不重複查核期間。總覽不顯示執行識別碼與規則版本。
   assert.doesNotMatch(f.card().querySelector('.overview__population').textContent, /查核期間|2025-01-01/, 'the statistics do not repeat the period');
-  assert.equal(f.card().querySelector('.overview__technical summary').textContent, '其他資訊');
-  assert.match(f.text(f.fact('project.database-provider')), /SQLite/);
-  assert.doesNotMatch(technical, /p-ov|synthetic-logic-7/);
+  assert.doesNotMatch(f.card().textContent, /p-ov|synthetic-logic-7/);
   assert.doesNotMatch(f.card().textContent, /執行識別碼|規則版本|技術資訊/);
   assert.deepEqual(plain(f.requests), []);
 });
@@ -323,7 +315,7 @@ test('the concentration section explains a missing run and each not-applicable r
     ['not applicable with a reason', prescreenResult({ concentration: { status: 'NA', naReason: '合成原因：查核期間沒有編製人員' } }),
       text => { assert.match(text, /無法執行/); assert.match(text, /合成原因：查核期間沒有編製人員/); }],
     ['not applicable without a reason', prescreenResult({ concentration: { status: 'NA', naReason: null } }),
-      text => { assert.match(text, /無法執行/); assert.match(text, /0/, 'the default explanation says not applicable is different from zero'); assert.ok(text.length > 10); }]
+      text => { assert.match(text, /無法執行/); assert.ok(text.length > 10); }]
   ];
   for (const [label, run, check] of cases) {
     f.store.setResult('prescreen', run);
@@ -357,10 +349,9 @@ test('the amount distribution draws the backend bins and keeps missing cumulativ
   f.timers.run();
   const option = f.lastOption('amount');
   assert.equal(JSON.stringify(run), snapshot, 'drawing does not change the backend result');
-  // 零元另計，累積分布以非零金額分錄為分母，沒有累積比例的級距不連線。說明文字只比對意思。
+  // 說明寫出零元另計，以及累積分布以非零金額分錄為分母，說明文字只比對意思。沒有累積比例的級距不連線，由下方的圖表設定核對。
   assert.match(content().textContent, /零元.*另計/);
   assert.match(content().textContent, /非零.*分母/);
-  assert.match(content().textContent, /重要性門檻/);
   assert.deepEqual(plain(option.series.map(series => series.type)), ['bar', 'line']);
   assert.equal(option.series[1].data.length, 15);
   assert.equal(option.series[1].data[0], null, 'a missing cumulative point stays null, not 0');
@@ -420,17 +411,15 @@ test('the prescreen result distribution keeps not-applicable rules out of the ch
   assert.doesNotMatch(tip, /母體/);
   const note = content().querySelector('.overview-bi__note').textContent;
   assert.match(note, /GL 分錄數 1,000 筆/, 'the denominator is the GL entry count');
-  // 同一句話在同一個畫面只說一次。圖說不寫「非風險評估」，由總覽底部的定位說明說一次。
-  assert.doesNotMatch(note, /非風險評估/, 'the chart note no longer repeats the positioning');
-  assert.match(f.card().querySelector('.overview__disclaimer').textContent, /分布.*由審計員判斷/, 'the overview says it once at the bottom');
+  // 圖說不寫「非風險評估」。
+  assert.doesNotMatch(note, /非風險評估/, 'the chart note does not carry the positioning');
   assert.doesNotMatch(note, /不代表 0%/);
 
-  // GL 為 0 筆時沒有比例，說明寫出 GL 為 0 筆、以「—」表示，而且不代表 0%。GL 逐字比對，句子只比對意思。
+  // GL 為 0 筆時沒有比例，說明只寫出 GL 分錄數 0 筆，「—」寫在圖表的提示框。GL 逐字比對，句子只比對意思。
   f.store.setResult('prescreen', prescreenResult({ rulePeriod: rulePeriod({ population: 0 }) }));
   const zeroNote = content().querySelector('.overview-bi__note').textContent;
-  assert.match(zeroNote, /GL 為 0 筆/);
-  assert.match(zeroNote, /—/);
-  assert.match(zeroNote, /不代表 0%/);
+  assert.match(zeroNote, /GL 分錄數 0 筆/);
+  assert.doesNotMatch(zeroNote, /—/);
   const zeroOption = f.lastOption('rule-period');
   assert.deepEqual(plain(zeroOption.series[0].data.map(row => row.value)), [null, null, null]);
   assert.match(zeroOption.tooltip.formatter([{ data: zeroOption.series[0].data[0] }]), /符合比例 —/);
@@ -554,7 +543,7 @@ test('the concentration view tabs switch with arrow keys, Home and End, keep foc
   for (const [key, expected] of sequence) {
     assert.ok(f.key(key).defaultPrevented, key + ' is handled');
     expectView(expected, key);
-    assert.match(panel().textContent, expected === 'accounts' ? /分錄筆數最低/ : /傳票建立人員/, key + ': the panel shows the selected view');
+    assert.match(panel().textContent, expected === 'accounts' ? /分錄筆數最少/ : /傳票建立人員/, key + ': the panel shows the selected view');
   }
   f.key('End');
   const rare = f.lastOption('concentration');

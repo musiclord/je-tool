@@ -245,6 +245,7 @@ public static partial class AppCompositionRoot
             new FilterScenarioSaveHandler(protectedProjectStore, session, loggerFactory.CreateLogger<FilterScenarioSaveHandler>()),
             new FilterScenarioRemoveHandler(protectedProjectStore, session, loggerFactory.CreateLogger<FilterScenarioRemoveHandler>()),
             new FilterScenarioRecheckHandler(protectedProjectStore, session, loggerFactory.CreateLogger<FilterScenarioRecheckHandler>()),
+            new FilterScenarioRenameHandler(protectedProjectStore, session, loggerFactory.CreateLogger<FilterScenarioRenameHandler>()),
             new ProjectSaveProgressHandler(protectedProjectStore, session),
             new QueryDataPreviewHandler(protectedProjectStore, session),
             new QueryCompletenessDiffPageHandler(protectedProjectStore, session),

@@ -14,6 +14,21 @@ internal static class FieldInfoProjector
     /// <summary>來源欄的名稱剛好和 JET 輸出欄名相同時，原始來源欄改名讓出原名，改名時在後面加上這個字樣。</summary>
     internal const string SourceNameSuffix = "（來源）";
 
+    /// <summary>
+    /// 來源欄要讓出原名時取的新名稱。在原名後面加「（來源）」，直到不和已用的名稱或其他來源欄同名為止。
+    /// 檔案欄位資訊與報告明細的表頭都照這個寫法讓名。
+    /// </summary>
+    internal static string YieldedSourceName(string sourceName, IReadOnlySet<string> takenNames, Func<string, bool> isSourceColumn)
+    {
+        var candidate = sourceName + SourceNameSuffix;
+        while (takenNames.Contains(candidate) || isSourceColumn(candidate))
+        {
+            candidate += SourceNameSuffix;
+        }
+
+        return candidate;
+    }
+
     internal static IReadOnlyList<FieldInfoState> ProjectGl(
         IReadOnlyList<FieldInfoState> source,
         GlMappingSpec spec,
@@ -549,12 +564,7 @@ internal static class FieldInfoProjector
                     continue;
                 }
 
-                var candidate = definition.FieldName + SourceNameSuffix;
-                while (taken.Contains(candidate) || _sourceIndexes.ContainsKey(candidate))
-                {
-                    candidate += SourceNameSuffix;
-                }
-
+                var candidate = YieldedSourceName(definition.FieldName, taken, _sourceIndexes.ContainsKey);
                 taken.Add(candidate);
                 _definitions[index] = definition with
                 {

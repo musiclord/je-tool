@@ -14,7 +14,7 @@ namespace JET.Tests.Application;
 /// </summary>
 public sealed class FilterCompileCheckSupportLogTests
 {
-    private const string UnexpectedErrorSentence = "發生非預期的錯誤，此操作未完成。請再試一次。";
+    private const string UnexpectedErrorSentence = "發生非預期的錯誤，請再試一次。";
     private const string TextFieldId = "rde.d0000000d0000000d0000000d0000001";
     private const string RemovedFieldId = "rde.d0000000d0000000d0000000d0000009";
 

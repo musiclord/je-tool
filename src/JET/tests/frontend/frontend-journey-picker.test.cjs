@@ -93,8 +93,8 @@ test('deleting a case reloads the local list once only after it succeeds, the ro
   assert.equal(f.$('#delete-modal-title').textContent, '刪除案件');
   assert.deepEqual(plain(f.request('project.deletePreview').payload), { projectId: '合成甲案' });
   f.reply('project.deletePreview', { reportCount: 1, workingPaperCount: 2 }); await flush();
-  // 數量句以句號結尾，後面直接接刪除範圍，中間不多一個空白。
-  assert.match(f.$('[data-bind="delete-modal-detail"]').innerHTML, /工作底稿 2 份。將永久刪除此案件的資料庫。/);
+  // 數量後面用逗號直接接刪除範圍，中間不多一個空白。
+  assert.match(f.$('[data-bind="delete-modal-detail"]').innerHTML, /工作底稿 2 份，將永久刪除案件資料夾與其中所有檔案，無法復原。/);
   const listsBefore = f.sent('project.listLocal').length;
   f.click('[data-action="modal-confirm"]');
   const remove = f.request('project.delete');
@@ -225,7 +225,7 @@ test('after leaving the list to create a case, a late list answer or failure cha
   }
 });
 
-test('when the window cannot close after leaving the case, the auditor is back on the list and told the case was left safely', async () => {
+test('when the window cannot close after leaving the case, the auditor is back on the list and told the case was left', async () => {
   const f = await boot([LOCAL_A]);
   f.click('[data-action="picker-open"][data-project-id="合成甲案"]');
   f.reply('project.load', { project: { ...LOCAL_A, periodStart: '2025-01-01', periodEnd: '2025-12-31', currentStep: 1 } }); await flush();
@@ -237,9 +237,9 @@ test('when the window cannot close after leaving the case, the auditor is back o
   f.fail('host.exitApp', { code: 'synthetic', message: '合成：視窗關不掉' }); await flush();
   assert.equal(f.state().view, 'picker');
   assert.equal(f.state().project, null);
-  // 提示說明案件已安全離開，並寫出原因，這裡只比對意思。
+  // 提示說明已離開案件，並寫出原因，這裡只比對意思。
   const box = errorBox(f);
-  assert.match(box.body, /已安全離開/);
+  assert.match(box.body, /已離開案件/);
   assert.match(box.body, /合成：視窗關不掉/);
   // 回到清單時會重新讀取一次本機清單。
   f.reply(f.sent('project.listLocal').at(-1), { projects: [LOCAL_A] }); await flush();

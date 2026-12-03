@@ -397,15 +397,13 @@ function usageJourneyFixture(step = 'export', fixtureOptions = {}) {
 
 // 進階篩選操作測試的夾具。測試前半用合成 DOM 畫出正式的第五步並實際點擊操作，
 // 後半直接呼叫正式函式，核對命名、送出的形狀與預覽提示。名稱與動機的預期值逐字寫死，不從被測程式算出。
-// features 是預設關閉的功能開關（Ui.FEATURES），在第一次畫出第五步之前設定，沒給時照正式程式的預設。
-function filterOperationFixture({ saved = [], features = {} } = {}) {
+function filterOperationFixture({ saved = [] } = {}) {
   const dom = treeDom(), commits = [];
   const window = { setTimeout: () => 0, clearTimeout() {}, JetFocus: { defer() {} } };
   const context = vm.createContext({ window, document: dom.document });
   // 第五步分成五個檔案：前四個先載入，主檔的內部函式從 FilterStep 取。
   for (const file of ['state.js', 'ui-core.js', 'filter-values.js', ...FILTER_STEP_PARTS])
     vm.runInContext(fs.readFileSync(path.join(root, file), 'utf8'), context);
-  Object.assign(window.JetUi.FEATURES, features);
   vm.runInContext(fs.readFileSync(path.join(root, 'steps/filter-step.js'), 'utf8').replace("  Ui.registerStep('filter', render);",
     filterStepExposure('exposedFilter', ['syncViewState', 'render'], 'view: () => FilterStep.viewState')), context);
   const store = window.JetStore, api = window.exposedFilter;
@@ -583,7 +581,7 @@ function stepScreensFixture() {
   for (const file of ['state.js', 'ui-core.js', 'account-mapping-editor.js', 'filter-values.js', 'overview-bi.js', ...FILTER_STEP_PARTS]) vm.runInContext(fs.readFileSync(path.join(root, file), 'utf8'), context);
   const modules = [
     ['validate', 'window.exposedValidation = { bind, detailView, VALIDATION_ITEMS, PRESCREEN_ITEMS, BLANK_PRESCREEN_ITEMS, DETAIL_PAGE_SPECS, detailHtml, validationCardHtml, validationReportsHtml, validationOutputStatusHtml, prescreenReportHtml, prescreenCardHtml, statsBarHtml, pairCountStatus, hitCountStatus };'],
-    ['filter', filterStepExposure('exposedFilter', ['fieldPickerHtml', 'exampleListHtml', 'ruleControlsHtml', 'ruleSummaryLabel', 'readBackHtml', 'toWireDraft', 'compoundRuleHtml', 'scenarioBuilderHtml'], 'viewState: FilterStep.viewState').trim()],
+    ['filter', filterStepExposure('exposedFilter', ['fieldPickerHtml', 'ruleControlsHtml', 'ruleSummaryLabel', 'readBackHtml', 'toWireDraft', 'compoundRuleHtml', 'scenarioBuilderHtml'], 'viewState: FilterStep.viewState').trim()],
     ['mapping', 'window.exposedMapping = { classicEditSection, summarySection, mappingPreflightHtml };'],
     ['import', 'window.exposedImport = { emptyFaceHtml, wizardBannerHtml, previewTableHtml, datasetCard, getWizard: () => wizard };'],
     ['create', 'window.exposedCreate = { render, operatorNoticeHtml };']
@@ -983,7 +981,6 @@ function fullAppFixture({ autoReply = { 'log.append': {} } } = {}) {
     shown: () => !$('[data-bind="busy-overlay"]').hidden,
     label: () => $('[data-bind="busy-label"]').textContent,
     elapsed: () => { const node = $('[data-bind="busy-elapsed"]'); return node.hidden ? null : node.textContent; },
-    guidance: () => { const node = $('[data-bind="busy-guidance"]'); return node.hidden ? null : node.textContent; },
     cancel: () => { const node = $('[data-action="cancel-operation"]'); return node.hidden ? null : { text: node.textContent, disabled: node.disabled }; }
   };
   return { window, context, dom, store, timers, clock, intervals, posted, windowListeners, overlay, $, sent, request, reply, fail, emit, click,

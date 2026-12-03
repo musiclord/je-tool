@@ -43,7 +43,7 @@ public sealed class ExportAccountMappingTemplateHandler(
         var progress = progressSession.Start(ReportKind.AccountMapping);
         SupportOperationStage.Enter("run_read");
         var run = await resultStore.FindLatestAsync(projectId, ResultKind.Validation, cancellationToken);
-        if (!RuleLogicVersions.IsCurrent(run)) { run = null; }
+        if (!WorkflowResultStateSupport.IsUsableResult(run)) { run = null; }
         SupportOperationStage.Enter("metadata_read");
         var document = await projectStore.FindAsync(projectId, cancellationToken)
             ?? throw new JetActionException(JetErrorCodes.ProjectNotFound, ProjectFolderMessages.ActiveProjectMissing);
@@ -84,7 +84,7 @@ public sealed class ExportAccountMappingTemplateHandler(
                 {
                     throw new JetActionException(
                         JetErrorCodes.GlMappingNotConfirmed,
-                        "尚無可產生配對檔的科目；請先匯入資料並確認欄位配對。");
+                        "尚無可建立範本的科目，請先匯入資料並確認欄位配對。");
                 }
                 rowCount = rows.Count;
                 if (formalWriter is not null)

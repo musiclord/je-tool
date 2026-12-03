@@ -77,61 +77,6 @@ internal sealed partial class WorkingPaperWriter(
         IMappingStateStore mappingStates,
         ICalendarExportRepository calendarDays,
         IAccountMappingExportRepository accountMapping,
-        IRawGlExportRepository rawRows)
-        : this(
-            completenessAccounts,
-            completenessDiffs,
-            voucherBalances,
-            preparerSummaries,
-            infSamples,
-            highRiskVouchers,
-            highRiskVoucherDetailPreparedSessions,
-            mappingStates,
-            calendarDays,
-            accountMapping)
-    {
-        _rawRows = rawRows ?? throw new ArgumentNullException(nameof(rawRows));
-    }
-
-    internal WorkingPaperWriter(
-        ICompletenessAccountStreamRepository completenessAccounts,
-        ICompletenessDiffStreamRepository completenessDiffs,
-        IUnbalancedVoucherDateRowStreamRepository voucherBalances,
-        IPreparerSummaryExportRepository preparerSummaries,
-        IInfSampleStreamRepository infSamples,
-        IWorkingPaperHighRiskVoucherStreamRepository highRiskVouchers,
-        IWorkingPaperHighRiskVoucherDetailPreparedSessionFactory highRiskVoucherDetailPreparedSessions,
-        IMappingStateStore mappingStates,
-        ICalendarExportRepository calendarDays,
-        IAccountMappingExportRepository accountMapping,
-        IAccountMappingStore accountMappingStateStore)
-        : this(
-            completenessAccounts,
-            completenessDiffs,
-            voucherBalances,
-            preparerSummaries,
-            infSamples,
-            highRiskVouchers,
-            highRiskVoucherDetailPreparedSessions,
-            mappingStates,
-            calendarDays,
-            accountMapping)
-    {
-        _accountMappingStateStore = accountMappingStateStore
-            ?? throw new ArgumentNullException(nameof(accountMappingStateStore));
-    }
-
-    internal WorkingPaperWriter(
-        ICompletenessAccountStreamRepository completenessAccounts,
-        ICompletenessDiffStreamRepository completenessDiffs,
-        IUnbalancedVoucherDateRowStreamRepository voucherBalances,
-        IPreparerSummaryExportRepository preparerSummaries,
-        IInfSampleStreamRepository infSamples,
-        IWorkingPaperHighRiskVoucherStreamRepository highRiskVouchers,
-        IWorkingPaperHighRiskVoucherDetailPreparedSessionFactory highRiskVoucherDetailPreparedSessions,
-        IMappingStateStore mappingStates,
-        ICalendarExportRepository calendarDays,
-        IAccountMappingExportRepository accountMapping,
         IAccountMappingStore accountMappingStateStore,
         IRawGlExportRepository rawRows,
         IResultPageRdeValuesPort? resultPageRdeValues = null)
@@ -603,10 +548,6 @@ internal sealed partial class WorkingPaperWriter(
         public void AppendAllPositionHeaders(SheetWriter sheet, List<Cell> cells, uint row, string suffix) =>
             AppendHeaders(sheet, cells, row, _allPositions, HighRiskVoucherFixedColumns, suffix);
 
-        /// <summary>寫出 step4 的情境命中標記，逐一檢查 position 是否在 matched 中，符合就填 Y，否則留空。</summary>
-        public void AppendAllPositionMarks(SheetWriter sheet, List<Cell> cells, uint row, IReadOnlyList<int> matched) =>
-            AppendMarks(sheet, cells, row, _allPositions, HighRiskVoucherFixedColumns, matched);
-
         private static void AppendHeaders(
             SheetWriter sheet, List<Cell> cells, uint row, IReadOnlyList<int> positions, uint fixedColumns, string suffix)
         {
@@ -614,18 +555,6 @@ internal sealed partial class WorkingPaperWriter(
             {
                 cells.Add(sheet.TextCell(
                     row, fixedColumns + (uint)positions[i], $"C{positions[i]}{suffix}", WorkingPaperStyles.Bold));
-            }
-        }
-
-        private static void AppendMarks(
-            SheetWriter sheet, List<Cell> cells, uint row, IReadOnlyList<int> positions, uint fixedColumns, IReadOnlyList<int> matched)
-        {
-            for (var i = 0; i < positions.Count; i++)
-            {
-                var column = fixedColumns + (uint)positions[i];
-                cells.Add(matched.Contains(positions[i])
-                    ? sheet.TextCell(row, column, "Y")
-                    : sheet.BlankCell(row, column));
             }
         }
     }
@@ -669,7 +598,7 @@ internal sealed partial class WorkingPaperWriter(
         private readonly Func<uint, uint, uint, uint>? _mapCellStyle;
         private readonly CancellationToken _cancellationToken;
         private readonly bool _preserveTemplate;
-        private readonly string? _pageSetupRelationshipId;
+        private readonly ContinuationPageLayout? _pageLayout;
         private readonly List<string> _merges = [];
         private readonly DataValidations? _templateValidations;
         private readonly WorkingPaperLockedArea? _lockedArea;
@@ -680,13 +609,7 @@ internal sealed partial class WorkingPaperWriter(
         private readonly List<(uint Min, uint Max, double Width, bool Hidden, bool BestFit)> _columns = [];
         private readonly Dictionary<uint, double> _rowHeights = [];
         private string? _dimension;
-        private bool _viewConfigured;
-        private bool _showGridLines = true;
-        private uint? _zoomScale;
-        private uint? _freezeRows;
         private double? _defaultRowHeight;
-        private (double Left, double Right, double Top, double Bottom, double Header, double Footer)? _pageMargins;
-        private (OrientationValues Orientation, uint PaperSize, uint FitToWidth, uint FitToHeight)? _pageSetup;
         private long _dataRows;
         private bool _protect;
         private bool _sheetDataStarted;
@@ -701,7 +624,7 @@ internal sealed partial class WorkingPaperWriter(
             Func<uint, uint, uint, uint>? mapCellStyle,
             CancellationToken cancellationToken,
             bool preserveTemplate,
-            string? pageSetupRelationshipId = null,
+            ContinuationPageLayout? pageLayout = null,
             DataValidations? templateValidations = null,
             WorkingPaperLockedArea? lockedArea = null,
             (IReadOnlyList<(uint Min, uint Max, uint Style)> Styles, double Width)? unlockedColumns = null)
@@ -723,7 +646,7 @@ internal sealed partial class WorkingPaperWriter(
             _mapCellStyle = mapCellStyle;
             _cancellationToken = cancellationToken;
             _preserveTemplate = preserveTemplate;
-            _pageSetupRelationshipId = pageSetupRelationshipId;
+            _pageLayout = pageLayout;
             if (part is not null && overlay is null)
             {
                 _content = FormalWorkbookArchive.OpenWorksheetContent(part);
@@ -766,6 +689,7 @@ internal sealed partial class WorkingPaperWriter(
                 templateValidations: templateValidations,
                 lockedArea: lockedArea);
 
+        /// <param name="pageLayout">第一頁的檢視與列印版面，續頁照著寫；沒有給時續頁不寫這些設定。</param>
         /// <param name="unlockedColumns">
         /// 有鎖定區的續頁用：各欄要套上的不鎖定樣式，由左到右分段蓋滿每一欄；以及沒有設定寬度的欄要用的範本預設欄寬。
         /// </param>
@@ -775,7 +699,7 @@ internal sealed partial class WorkingPaperWriter(
             WorkbookStyleMap styles,
             Func<uint, uint, uint, uint>? mapCellStyle,
             CancellationToken cancellationToken,
-            string? pageSetupRelationshipId,
+            ContinuationPageLayout? pageLayout = null,
             DataValidations? templateValidations = null,
             WorkingPaperLockedArea? lockedArea = null,
             (IReadOnlyList<(uint Min, uint Max, uint Style)> Styles, double Width)? unlockedColumns = null) =>
@@ -787,7 +711,7 @@ internal sealed partial class WorkingPaperWriter(
                 mapCellStyle,
                 cancellationToken,
                 preserveTemplate: false,
-                pageSetupRelationshipId,
+                pageLayout,
                 templateValidations,
                 lockedArea,
                 unlockedColumns);
@@ -864,62 +788,6 @@ internal sealed partial class WorkingPaperWriter(
             }
 
             _rowHeights[row] = height;
-        }
-
-        public void SetView(bool showGridLines, uint zoomScale)
-        {
-            EnsurePreambleMutable();
-            if (zoomScale is < 10 or > 400)
-            {
-                throw new ArgumentOutOfRangeException(nameof(zoomScale));
-            }
-
-            _viewConfigured = true;
-            _showGridLines = showGridLines;
-            _zoomScale = zoomScale;
-        }
-
-        public void FreezeRows(uint rows)
-        {
-            EnsurePreambleMutable();
-            if (rows >= ExcelWorksheetConstraints.MaxRows)
-            {
-                throw new ArgumentOutOfRangeException(nameof(rows));
-            }
-
-            _freezeRows = rows;
-            _viewConfigured = true;
-        }
-
-        public void SetPageMargins(
-            double left,
-            double right,
-            double top,
-            double bottom,
-            double header,
-            double footer)
-        {
-            var values = new[] { left, right, top, bottom, header, footer };
-            if (values.Any(value => !double.IsFinite(value) || value < 0))
-            {
-                throw new ArgumentOutOfRangeException(nameof(left), "Page margins must be finite non-negative values.");
-            }
-
-            _pageMargins = (left, right, top, bottom, header, footer);
-        }
-
-        public void SetPageSetup(
-            OrientationValues orientation,
-            uint paperSize,
-            uint fitToWidth,
-            uint fitToHeight)
-        {
-            if (paperSize == 0)
-            {
-                throw new ArgumentOutOfRangeException(nameof(paperSize));
-            }
-
-            _pageSetup = (orientation, paperSize, fitToWidth, fitToHeight);
         }
 
         /// <summary>寫一列資料列（計入 RowsWritten），給資料表一邊讀一邊逐列呼叫。</summary>
@@ -1280,29 +1148,15 @@ internal sealed partial class WorkingPaperWriter(
                 elements.Add(validations);
             }
 
-            if (_pageMargins is { } margins)
+            // 依 CT_Worksheet 子元素順序，頁面邊界與紙張設定排在資料驗證之後。
+            if (_pageLayout?.Margins is { } margins)
             {
-                elements.Add(new PageMargins
-                {
-                    Left = margins.Left,
-                    Right = margins.Right,
-                    Top = margins.Top,
-                    Bottom = margins.Bottom,
-                    Header = margins.Header,
-                    Footer = margins.Footer
-                });
+                elements.Add(margins);
             }
 
-            if (_pageSetup is { } setup)
+            if (_pageLayout?.Setup is { } setup)
             {
-                elements.Add(new PageSetup
-                {
-                    Orientation = setup.Orientation,
-                    PaperSize = setup.PaperSize,
-                    FitToWidth = setup.FitToWidth,
-                    FitToHeight = setup.FitToHeight,
-                    Id = _pageSetupRelationshipId
-                });
+                elements.Add(setup);
             }
 
             return elements;
@@ -1312,7 +1166,7 @@ internal sealed partial class WorkingPaperWriter(
         {
             if (_sheetDataStarted)
             {
-                throw new InvalidOperationException("Worksheet columns, view and row layout must be set before writing rows.");
+                throw new InvalidOperationException("Worksheet columns and row layout must be set before writing rows.");
             }
         }
 
@@ -1354,29 +1208,9 @@ internal sealed partial class WorkingPaperWriter(
                 writer.WriteElement(new SheetDimension { Reference = _dimension });
             }
 
-            if (_viewConfigured)
+            if (_pageLayout?.Views is { } views)
             {
-                var view = new SheetView
-                {
-                    WorkbookViewId = 0U,
-                    ShowGridLines = _showGridLines
-                };
-                if (_zoomScale is { } zoomScale)
-                {
-                    view.ZoomScale = zoomScale;
-                }
-                if (_freezeRows is > 0)
-                {
-                    view.Append(new Pane
-                    {
-                        VerticalSplit = (double)_freezeRows.Value,
-                        TopLeftCell = Reference(1, _freezeRows.Value + 1),
-                        ActivePane = PaneValues.BottomLeft,
-                        State = PaneStateValues.Frozen
-                    });
-                }
-
-                writer.WriteElement(new SheetViews(view));
+                writer.WriteElement(views);
             }
 
             if (_defaultRowHeight is { } defaultHeight)

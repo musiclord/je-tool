@@ -28,7 +28,7 @@ public sealed class FilterHitMaterializeService(
     ILogger? logger = null)
 {
     /// <summary>
-    /// 呼叫端已經持有 dispatcher 的閘時用這個入口，例如正式匯出；這把閘由會改資料的作業共用。
+    /// 呼叫端已經持有 dispatcher 的閘時用這個入口，例如查詢取得閘之後的補算；這把閘由會改資料的作業共用。
     /// 這個方法不再取閘，否則同一個作業會被自己擋住。
     /// </summary>
     public Task MaterializeAllAsync(
@@ -38,26 +38,35 @@ public sealed class FilterHitMaterializeService(
         CancellationToken cancellationToken) =>
         MaterializeAsync(projectId, document, scenarios, null, cancellationToken);
 
-    /// <summary>底稿只依選定情境重算；未選情境的來源缺漏不阻擋本次輸出。</summary>
-    public Task MaterializeSelectedAsync(
-        string projectId,
-        ProjectDocument document,
-        IReadOnlyList<SavedFilterScenario> scenarios,
-        IReadOnlyCollection<int> selectedPositions,
-        CancellationToken cancellationToken) =>
-        MaterializeAsync(projectId, document, scenarios, selectedPositions, cancellationToken);
-
     /// <summary>
-    /// 匯出直接沿用存好的結果、不重算時，用重算前的同一套檢查確認情境仍能套用目前規則。
-    /// <paramref name="selectedPositions"/> 為 null 時檢查全部情境；底稿只檢查選定的情境。
+    /// 匯出前確認要用的命中可以直接用。呼叫端已經持有 dispatcher 的閘，這個方法不再取閘。
+    /// <paramref name="hitsStale"/> 是呼叫端讀到的篩選結果過期旗標。過期時用目前規則重算，沒有過期時直接沿用存好的結果，
+    /// 只用重算前的同一套檢查確認情境仍能套用目前規則。
+    /// <paramref name="selectedPositions"/> 為 null 時處理全部情境。底稿只處理選定的情境，未選情境的來源缺漏不阻擋本次輸出。
+    /// 一個都沒選時不做事。
     /// </summary>
-    public async Task RequireUsableAsync(
+    public async Task EnsureHitsForExportAsync(
         string projectId,
         ProjectDocument document,
         IReadOnlyList<SavedFilterScenario> scenarios,
         IReadOnlyCollection<int>? selectedPositions,
-        CancellationToken cancellationToken) =>
-        _ = await PrepareAsync(projectId, document, scenarios, selectedPositions, cancellationToken);
+        bool hitsStale,
+        CancellationToken cancellationToken)
+    {
+        if (selectedPositions is { Count: 0 })
+        {
+            return;
+        }
+
+        if (hitsStale)
+        {
+            await MaterializeAsync(projectId, document, scenarios, selectedPositions, cancellationToken);
+        }
+        else
+        {
+            _ = await PrepareAsync(projectId, document, scenarios, selectedPositions, cancellationToken);
+        }
+    }
 
     private async Task MaterializeAsync(
         string projectId,
@@ -89,7 +98,7 @@ public sealed class FilterHitMaterializeService(
         if (selected is not null && (selected.Count == 0 || selected.Count != selectedPositions!.Count
             || selected.Any(position => !scenarios.Any(scenario => scenario.Position == position))))
         {
-            throw new JetActionException(JetErrorCodes.InvalidPayload, ReportExportSupport.ScenarioListOutOfDate);
+            throw new JetActionException(JetErrorCodes.InvalidPayload, FilterScenarioRuleMessages.ScenarioListOutOfDate);
         }
         var replaceAll = selected is null || selected.Count == scenarios.Count;
 
@@ -185,7 +194,7 @@ public sealed class FilterHitMaterializeService(
         using var executionLease = executionGate.TryAcquire()
             ?? throw new JetActionException(
                 JetErrorCodes.OperationInProgress,
-                "另一項作業正在進行中，請待其完成後再操作。");
+                OperationMessages.OtherOperationRunning);
 
         // 查詢在取得閘之前可能已經讀過一次資料，並記下當時的 projectId。這段期間 project.releaseLock 可能先取得同一把閘，
         // 放掉案件鎖並離開 session。所以取得閘之後要先再確認這個案件仍是目前案件；否則另一個 JET 已經開啟這個案件之後，
@@ -228,7 +237,7 @@ public sealed class FilterHitMaterializeService(
         if (!string.Equals(session.CurrentProjectId, projectId, StringComparison.Ordinal))
         {
             throw new JetActionException(JetErrorCodes.NoActiveProject,
-                "目前案件已離開或切換，已取消舊案件的篩選結果補算。");
+                "目前案件已離開或切換。");
         }
     }
 

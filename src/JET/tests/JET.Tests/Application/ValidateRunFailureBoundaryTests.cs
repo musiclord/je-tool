@@ -36,7 +36,7 @@ public sealed class ValidateRunFailureBoundaryTests
 
         Assert.Equal(JetErrorCodes.GlMappingNotConfirmed, error.Code);
         Assert.Equal(
-            "尚未確認 GL 欄位配對，請先到第三步按「確認配對」。",
+            "尚未確認 GL 欄位配對，請先到「欄位配對」按「確認配對」。",
             error.Message);
         Assert.Equal(0, projectStore.FindCalls);
     }

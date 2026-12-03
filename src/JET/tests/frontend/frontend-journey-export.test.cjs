@@ -129,14 +129,13 @@ test('with a current prescreen result the report for that run is made first and 
   assert.deepEqual(f.messages().slice(0, 2).map(m => m.text), ['已在案件資料夾產生工作底稿（1 張工作表），耗時不到 0.1 秒。', '已在案件資料夾產生預篩選報告。']);
 });
 
-for (const situation of ['none', 'stale']) test('with ' + (situation === 'none' ? 'no prescreen result yet' : 'an outdated prescreen result') + ' the step says it will run the prescreen first, then runs it, reports on the new run and makes the working paper', async () => {
+for (const situation of ['none', 'stale']) test('with ' + (situation === 'none' ? 'no prescreen result yet' : 'an outdated prescreen result') + ' the button says it will run the prescreen first, then runs it, reports on the new run and makes the working paper', async () => {
   const f = await openExport({ prescreen: situation === 'none' ? null : 'p-old' });
   if (situation === 'stale') {
     // 例如科目分類儲存後，後端回報預篩選結果已過期。
     f.store.applyMutationEffects({ staleState: { validation: false, prescreen: true, filter: false } }); await flush();
   }
-  // 按下之前，畫面就說明匯出時會先執行預篩選。
-  assert.equal(notice(f), '尚無預篩選結果，匯出時會先執行預篩選；資料量大時需要數分鐘到十餘分鐘。');
+  // 按下之前，按鈕就寫出匯出時會先執行預篩選。
   assert.match(exportButton(f).text, /先執行預篩選/);
   const from = f.posted.length;
   pressExport(f); await flush();
@@ -201,12 +200,11 @@ for (const choice of ['stay', 'continue', 'save']) test('unsaved account categor
     choice === 'save' ? 'saving clears the scenarios, so this export stops' : 'nothing is sent before the auditor chooses to continue');
 });
 
-test('when validation says the data cannot continue, the step says only the working paper would be made and export stays off', async () => {
+test('when validation says the data cannot continue, the step shows the backend reason and export stays off', async () => {
   const reason = '合成原因：後端判定這份資料不能繼續';
   const f = await openExport({ prescreen: null, eligibility: { isEligible: false, reason, warning: null } });
-  // 提示說明這次只會產生工作底稿，這部分只比對意思，原因則照後端原樣顯示。
+  // 提示照後端原樣顯示原因。
   assert.match(notice(f), /合成原因：後端判定這份資料不能繼續/);
-  assert.match(notice(f), /只會產生工作底稿/);
   assert.equal(exportButton(f).disabled, true);
   assert.doesNotMatch(exportButton(f).text, /預篩選/);
 });
@@ -221,8 +219,9 @@ test('if the case, the validation or the saved scenarios change during export, n
   assert.deepEqual(exportActions(f, from), ['prescreen.run']);
   assert.equal(f.state().busy, false);
   // 作業名稱和按下的按鈕同字，要先執行預篩選時就是「先執行預篩選並產生底稿」。
-  const cancelled = f.messages()[0].text.match(/^(.+)已取消，已完成的部分仍保留（耗時[^）]*）。$/);
-  assert.ok(cancelled !== null, 'the confirmed cancellation sentence: ' + f.messages()[0].text);
+  const cancelled = f.messages()[0].text.match(/^(.+)已取消（耗時[^）]*）。$/);
+  assert.ok(cancelled !== null, 'the cancellation sentence: ' + f.messages()[0].text);
+  assert.doesNotMatch(f.messages()[0].text, /仍保留/);
   assert.equal(cancelled[1], '先執行預篩選並產生底稿');
 
   // 預篩選報告還在產生時重新驗證，就不再產生工作底稿。
@@ -246,8 +245,9 @@ test('if the case, the validation or the saved scenarios change during export, n
   assert.deepEqual(exportActions(f, from), ['export.prescreenReport', 'export.workingPaperStream']);
   assert.deepEqual(plain(f.state().reports.map(a => a.reportId)), ['prescreen-1']);
   assert.ok(step(f).querySelector('.preview-table') === null, 'the late workingPaper statistics are not shown');
-  // 訊息說明已完成的部分仍保留，這裡只比對意思。
-  assert.match(f.messages()[0].text, /已完成的部分仍保留/);
+  // 訊息只寫作業已取消，已完成的預篩選報告留在清單由上面核對。
+  assert.match(f.messages()[0].text, /已取消（耗時[^）]*）。$/);
+  assert.doesNotMatch(f.messages()[0].text, /仍保留/);
   assert.equal(f.messages()[0].level, 'info');
 });
 
@@ -272,10 +272,10 @@ test('export progress shows each reported phase on the busy screen without perce
   }
   // 四個階段的進度句。
   assert.deepEqual(seen, [
-    '工作底稿：正在準備資料，經過 4.2 秒',
-    '工作底稿：正在寫入「合成情境表」，已完成 1 張工作表、寫入 1,500 列，經過 4.2 秒',
-    '工作底稿：正在完成檔案，已完成 2 張工作表、寫入 3,000 列，經過 4.2 秒',
-    '工作底稿：正在存進案件資料夾，已完成 2 張工作表、寫入 3,000 列，經過 4.2 秒'
+    '工作底稿：正在準備資料',
+    '工作底稿：正在寫入「合成情境表」，已完成 1 張工作表、寫入 1,500 列',
+    '工作底稿：正在完成檔案，已完成 2 張工作表、寫入 3,000 列',
+    '工作底稿：正在存進案件資料夾，已完成 2 張工作表、寫入 3,000 列'
   ]);
   // 沒有總量可以推算比例，所以不顯示百分比，也不提前說匯出完成。
   for (const text of seen) assert.doesNotMatch(text, /%|％|百分|匯出(?:成功|完成)/);

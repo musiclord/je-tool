@@ -10,19 +10,29 @@ public sealed class JetAuditProgramTests
     private const int CurrentInfSamplingVersion = JetAuditProgram.CurrentInfSamplingAlgorithmVersion;
 
     [Fact]
-    public void Evaluate_WithoutTbMapping_ReturnsSingleSourceNotApplicableReason()
+    public void Plan_ValidationWithoutTbMapping_MarksOnlyTheAccountComparisonNotApplicable()
     {
-        // 沒有 TB 時要分辨沒有匯入與配對還沒確認，這裡是已匯入 TB、配對還沒確認的情況。
-        var verdict = ValidationProcedures.Evaluate(hasTbMapping: false, hasTbImport: true);
+        var parameters = new AuditUserParameters(
+            "run-1", new DateTimeOffset(2025, 12, 31, 12, 0, 0, TimeSpan.Zero), 59);
+        ProcedureVerdict NotApplicableVerdict(bool hasTbImport) => Assert.Single(
+            JetAuditProgram.Plan(
+                new AuditProjectSnapshot(
+                    "project-1", HasGlMapping: true, HasTbMapping: false,
+                    "2025-01-01", "2025-12-31", 10_000, 48271,
+                    SampleSeedVersion: CurrentInfSamplingVersion, HasTbImport: hasTbImport),
+                parameters).Procedures,
+            candidate => !candidate.IsApplicable);
 
-        Assert.False(verdict.IsApplicable);
+        // 沒有 TB 時要分辨沒有匯入與配對還沒確認，這裡是已匯入 TB、配對還沒確認的情況。
+        var verdict = NotApplicableVerdict(hasTbImport: true);
+
         Assert.Equal("completeness_test", verdict.Definition.Slug);
         Assert.Equal(ValidationProcedures.MissingTbMappingReason, verdict.NaReason);
         // 核對完整原因與單一 N/A 判定。
         Assert.Equal("TB 欄位配對尚未確認，無法執行 GL 與 TB 逐科目比對。", verdict.NaReason);
         Assert.Equal(
             "沒有匯入 TB，無法執行 GL 與 TB 逐科目比對。",
-            ValidationProcedures.Evaluate(hasTbMapping: false).NaReason);
+            NotApplicableVerdict(hasTbImport: false).NaReason);
     }
 
     [Fact]

@@ -84,6 +84,7 @@ internal sealed partial class LegacyReportWriter
                     context,
                     projection,
                     plan,
+                    workbookMetadata.GlMapping,
                     operatorId,
                     ct,
                     progress).ConfigureAwait(false);
@@ -99,6 +100,7 @@ internal sealed partial class LegacyReportWriter
         PrescreenReportContext context,
         PrescreenReportProjection projection,
         PrescreenReportPlan plan,
+        CommittedMapping glMapping,
         string operatorId,
         CancellationToken cancellationToken,
         Action<WorkingPaperProgress>? progress)
@@ -125,6 +127,7 @@ internal sealed partial class LegacyReportWriter
             editor.Sheets,
             stats,
             context.Project,
+            glMapping,
             plan,
             PrescreenReportDetailKind.PrepPeriodApproval,
             "R1",
@@ -137,6 +140,7 @@ internal sealed partial class LegacyReportWriter
             editor.Sheets,
             stats,
             context.Project,
+            glMapping,
             plan,
             PrescreenReportDetailKind.SuspiciousKeywords,
             "R2",
@@ -149,6 +153,7 @@ internal sealed partial class LegacyReportWriter
             editor.Sheets,
             stats,
             context.Project,
+            glMapping,
             plan,
             PrescreenReportDetailKind.UnexpectedAccountPair,
             "R3",
@@ -161,6 +166,7 @@ internal sealed partial class LegacyReportWriter
             editor.Sheets,
             stats,
             context.Project,
+            glMapping,
             plan,
             PrescreenReportDetailKind.TrailingZeros,
             "R4",
@@ -196,6 +202,7 @@ internal sealed partial class LegacyReportWriter
             editor.Sheets,
             stats,
             context.Project,
+            glMapping,
             plan,
             PrescreenReportDetailKind.BlankDescription,
             "R7",
@@ -418,6 +425,7 @@ internal sealed partial class LegacyReportWriter
         Sheets sheets,
         List<SheetStat> stats,
         ReportDocumentContext context,
+        CommittedMapping glMapping,
         PrescreenReportPlan plan,
         PrescreenReportDetailKind kind,
         string sheetName,
@@ -444,6 +452,7 @@ internal sealed partial class LegacyReportWriter
             sheets,
             stats,
             context.ProjectId,
+            glMapping,
             sheetName,
             entryIds.ReadPageAsync,
             entryId => entryId,
@@ -799,7 +808,7 @@ internal sealed partial class LegacyReportWriter
     }
 
     /// <summary>
-    /// R6 的表頭。科目編號與科目名稱兩欄取自 GL 的來源欄位，表頭和 R2 一樣用實際配對的來源欄名，不改成固定的名稱；
+    /// R6 的表頭。科目編號與科目名稱兩欄取自 GL 的來源欄位，表頭用實際配對的來源欄名，不改成固定的名稱；
     /// 筆數與借貸合計三欄是彙總算出來的，維持固定的欄名。找不到已確認的 GL 配對，或配對裡沒有這兩欄時，
     /// 丟出 StaleResult 錯誤，請使用者重新配對並執行預篩選。
     /// </summary>

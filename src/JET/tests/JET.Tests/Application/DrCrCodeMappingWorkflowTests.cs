@@ -78,7 +78,7 @@ public sealed class DrCrCodeMappingWorkflowTests
         var mapping = Codes(); mapping["drCr"] = "BadSide";
         var error = await Assert.ThrowsAsync<JetActionException>(() => fixture.CommitAsync(mapping, mode));
         Assert.Equal(JetErrorCodes.ProjectionFailed, error.Code);
-        Assert.StartsWith("有 65 列的值無法讀取，本次配對未儲存。", error.Message, StringComparison.Ordinal);
+        Assert.StartsWith("有 65 列的值無法讀取，本次配對未儲存，僅列出部分的值與列號。", error.Message, StringComparison.Ordinal);
         Assert.Equal(2, error.Details!.Count);
         var unknown = Assert.Single(error.Details, item => item.ReasonCode == "dc_unlisted");
         var blank = Assert.Single(error.Details, item => item.ReasonCode == "dc_blank");

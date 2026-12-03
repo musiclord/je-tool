@@ -98,6 +98,14 @@ public static class FieldValueConditions
     /// </summary>
     public static bool IsZeroRun(string? op) => op is "endsWithZeros" or "notEndsWithZeros";
 
+    /// <summary>
+    /// 不看正負號的金額比較方式。整數尾數、整數部分包含與尾數連續多個 0 只看絕對值的整數部分，空白與非空白只看有沒有值，
+    /// 所以選絕對值或含正負號篩出的分錄相同。查詢不對它們套用金額比較基準，條件讀回也不寫比較基準。
+    /// </summary>
+    public static bool IgnoresSign(string? op) =>
+        op is TypedFieldOperatorSets.IsBlank or TypedFieldOperatorSets.IsNotBlank
+        || IsTail(op) || IsDigitContains(op) || IsZeroRun(op);
+
     public static bool TryParseZeroRun(string? raw, out int zeros) =>
         int.TryParse(raw?.Trim(), System.Globalization.NumberStyles.None,
             System.Globalization.CultureInfo.InvariantCulture, out zeros)
@@ -150,7 +158,7 @@ public static class FieldValueConditions
 
     /// <summary>對一定有值的欄位選「空白」時顯示的原因與改法，和前端 filter-values.js 用同一句。</summary>
     internal static string NeverBlankReason(string field) => field == JetFieldCatalog.GlAmount
-        ? "GL 中的金額不會空白，來源空白的金額已當成 0；要找 0 元的分錄，請改用「指定金額」填 0"
+        ? "來源空白的金額已當成 0，請改用「指定金額」填 0"
         : $"GL 中的{FilterConditionLabels.GlFieldReadback(field)}不會空白，請移除這條條件";
 
     public static GlRdeFieldMetadata? Resolve(FilterConditionSpec rule, IReadOnlyList<GlRdeFieldMetadata> extraFields)
@@ -264,6 +272,6 @@ public static partial class FilterScenarioValidator
 
     // 子條件組的連接方式在畫面上只寫 AND 與 OR，所以提示照畫面上的字寫，和前端 filter-values.js 用同一句。
     private static string FieldValueListLimitReason(string? op) =>
-        $"每條最多 {FilterScenarioLimits.MaxTypedInValuesPerRule} 個值。請拆成多條條件，放進子條件組，用 "
-        + (op is "notIn" or "notContains" or "notStartsWith" or "notEndsWith" or "notContainsDigits" or "notEndsWithDigits" ? "AND" : "OR") + " 連接。";
+        $"每條最多 {FilterScenarioLimits.MaxTypedInValuesPerRule} 個值，請拆成多條條件，用 "
+        + (op is "notIn" or "notContains" or "notStartsWith" or "notEndsWith" or "notContainsDigits" or "notEndsWithDigits" ? "AND" : "OR") + " 連接";
 }

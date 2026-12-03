@@ -10,6 +10,9 @@ public static partial class ProjectNameRules
 {
     public const int MaxLength = 100;
 
+    /// <summary>案件名稱空白時的訊息。建案畫面送出前的檢查照抄這一句。</summary>
+    public const string BlankNameMessage = "案件名稱不可為空白。";
+
     // 只允許 Unicode 文字、數字、空白、底線、連字號以及半形與全形括號；其餘字元（含 . / \ : * ? " < > |）一律拒絕。
     [GeneratedRegex(@"^[\p{L}\p{N} _\-()（）]+$")]
     private static partial Regex AllowedPattern();
@@ -28,7 +31,7 @@ public static partial class ProjectNameRules
     {
         if (string.IsNullOrWhiteSpace(name))
         {
-            return "案件名稱不可為空白。";
+            return BlankNameMessage;
         }
 
         if (name.Length != name.Trim().Length)
@@ -46,7 +49,7 @@ public static partial class ProjectNameRules
             var invalid = name.Where(c => !(char.IsLetter(c) || char.IsNumber(c)) && " _-()（）".IndexOf(c) < 0)
                 .Distinct().Select(c => char.IsWhiteSpace(c) ? $"空白字元 U+{(int)c:X4}" : c.ToString());
             return "案件名稱含不允許的字元：" + string.Join("、", invalid.Select(c => "「" + c + "」"))
-                + "。請移除這些字元；完整公司名稱可填在「客戶名稱」。";
+                + "。";
         }
 
         if (ReservedNames.Contains(name))

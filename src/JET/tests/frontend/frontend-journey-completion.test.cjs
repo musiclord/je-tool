@@ -2,7 +2,7 @@
 // 第六步完成狀態、版本紀錄與三處進度顯示的情境測試。
 //
 // 這裡測的使用者操作有：只有過期底稿時查看第六步、匯出成功、上游重跑資料驗證、刪光情境後進第六步查看紀錄、
-// 新增一般報告與新底稿，以及查看條件的儲存時間。
+// 新增一般報告與新底稿，在流程總覽查看條件篩選結果的時間，以及沒有可用的篩選版本時，總覽的「條件篩選」與「條件篩選報告」寫什麼。
 // 夾具用 support/frontend-fixtures.cjs 的 usageJourneyFixture 測第六步重繪，用 remapAppFixture 測左側目錄、步驟文件流與流程總覽。
 // 測試直接用 Store.setSavedScenarios([]) 把情境清空，省去第五步的移除操作。
 //
@@ -156,6 +156,20 @@ test('the overview counts a criteria report as current only when it covers every
   assert.doesNotMatch(fact(), /criteria-part/, 'a report for only some scenarios is not shown as the current one');
 });
 
+// 流程總覽第五步的「條件篩選」與「條件篩選報告」兩行，只在已儲存的情境有可用版本時寫出結果。
+// 開案檢查發現情境還要修改時，後端不給可用版本，這兩行就寫成需要重新執行與尚未產生。用字只比對意思。
+test('the overview filter result and criteria report lines show a result only while the saved scenarios have a usable version', () => {
+  const f = remapAppFixture();
+  buildState(f, { level: 6 }); f.store.setStepIndex(4);
+  f.store.setReports([paper('current'), criteria('criteria-all', [1, 2, 3])]);
+  const value = key => overviewOf(f).querySelector('[data-overview-fact-key="' + key + '"] .overview-step-fact__value').textContent;
+  assert.match(value('filter.current-result'), /已有結果/);
+  assert.match(value('filter.criteria-report'), /criteria-all\.xlsx/);
+  f.store.setFilterResultRef(null);
+  assert.match(value('filter.current-result'), /需重新執行/);
+  assert.doesNotMatch(value('filter.criteria-report'), /criteria-all/, 'a report without a usable version is not the current one');
+});
+
 test('export stays off without a current validation result or when validation says the data cannot continue', () => {
   const f = usageJourneyFixture('export', { redraw: true });
   const exportOff = () => f.$('[data-action="export-working-paper"]').disabled;
@@ -203,12 +217,12 @@ test('with every scenario deleted the auditor can still open step six to read th
   assert.equal(f.$('.toc-item[data-step-index="5"]').disabled, false);
 });
 
-test('the step-six line in the workflow names the export time only for the current workingPaper', () => {
+test('the step-six line in the workflow says exported only for the current workingPaper', () => {
   const f = remapAppFixture();
   const summary = () => { f.app.renderContent(f.state, f.store.STEPS[3]); const row = f.$('.stepflow-item[data-step-index="5"]'); assert.ok(row); return row.querySelector('.stepflow-item__summary').textContent; };
   buildState(f, { level: 6 }); f.store.setStepIndex(3);
   const current = summary();
-  assert.match(current, /已匯出/); assert.match(current, LOCAL_TIME); assert.doesNotMatch(current, /T\d|Z/);
+  assert.match(current, /已匯出/);
   buildState(f, { level: 5, stalePaper: true }); f.store.setStepIndex(3);
   const outdated = summary();
   assert.doesNotMatch(outdated, /已匯出/, 'an outdated workingPaper is not reported as exported');
@@ -216,27 +230,28 @@ test('the step-six line in the workflow names the export time only for the curre
   assert.doesNotMatch(outdated, LOCAL_TIME);
 });
 
-test('the scenario save time reads as a local date and time in step six and the overview, and never as the raw value', () => {
+test('step six has no save-time line, and the overview still shows the filter result time as a local date and time, never as the raw value', () => {
   const f = remapAppFixture();
   buildState(f, { level: 6 });
   const iso = '2026-03-04T05:06:00Z';
-  f.store.setFilterResultRef({ revision: iso, populationScope: 'auditPeriod' });
-  f.store.setReports([paper('current', { scenarioRevision: iso, generatedUtc: iso })]);
-  const hint = () => f.draw('export').querySelectorAll('.scenario-export-selection__hint').map(node => node.textContent).find(text => text.includes('條件儲存時間：'));
-  const text = hint();
-  assert.ok(text && text.startsWith('條件儲存時間：'), 'the line starts with the save-time label');
-  const shown = text.slice('條件儲存時間：'.length).match(LOCAL_TIME);
-  assert.ok(shown, 'local date and time: ' + text);
-  assert.doesNotMatch(text, /T\d|Z|上午|下午/);
-  assert.equal(text.includes(iso), false);
+  const rev = '1@2026-03-04T05:06:00.0000000Z;2@2026-03-04T05:06:00.0000000Z;3@2026-03-04T05:06:00.0000000Z';
+  f.store.setFilterResultRef({ revision: rev, populationScope: 'auditPeriod', generatedUtc: iso });
+  f.store.setReports([paper('current', { scenarioRevision: rev, generatedUtc: iso })]);
+  const exportView = f.draw('export');
+  const exportText = exportView.textContent;
+  assert.equal(exportText.includes('條件儲存時間'), false, 'step six does not show a save-time line');
+  assert.equal(exportText.includes('時間未提供'), false);
+  assert.equal(exportView.querySelectorAll('.scenario-export-grid .scenario-export-option').length, 3, 'the scenario choices are still drawn');
 
-  f.store.setStepIndex(5);
-  const overviewTime = overviewOf(f).querySelector('[data-overview-fact-key="export.working-paper"] .overview-step-fact__note').textContent;
-  assert.equal(overviewTime, shown[0], 'the overview uses the same format for the same moment');
+  f.store.setStepIndex(4);
+  const note = () => overviewOf(f).querySelector('[data-overview-fact-key="filter.current-result"] .overview-step-fact__note').textContent;
+  const shown = note();
+  assert.match(shown, LOCAL_TIME, 'the overview shows the filter result time as a local date and time');
+  assert.equal(shown.includes(iso), false);
+  assert.doesNotMatch(shown, /T\d|Z/);
 
-  f.store.setFilterResultRef({ revision: 'not-a-time', populationScope: 'auditPeriod' });
-  const unreadable = hint();
-  assert.ok(unreadable.startsWith('條件儲存時間：'));
+  f.store.setFilterResultRef({ revision: rev, populationScope: 'auditPeriod', generatedUtc: 'not-a-time' });
+  const unreadable = note();
   assert.equal(unreadable.includes('not-a-time'), false, 'an unreadable value is not shown as is');
   assert.doesNotMatch(unreadable, LOCAL_TIME);
 });

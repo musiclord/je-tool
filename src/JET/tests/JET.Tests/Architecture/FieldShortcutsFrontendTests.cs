@@ -5,11 +5,11 @@ using Xunit;
 namespace JET.Tests.Architecture;
 
 /// <summary>
-/// 檢查常用情境範本（FILTER_SCENARIO_TEMPLATES）的規則定義：每筆範本的規則型別都是後端認得的 wire 型別、模式都在 Domain
-/// 標籤表內，且範本與常用查法不另寫前置條件。範本的套用入口與組合卡由前端的行為測試核對，
+/// 檢查欄位條件分頁常用查法（FIELD_SHORTCUT_GROUPS）的規則定義：每一項的規則型別都是後端認得的 wire 型別、
+/// 模式與比較方式都在 Domain 標籤表內，且常用查法不另寫前置條件。常用查法的加入入口由前端的行為測試核對，
 /// 這裡只比對前後端型別與模式的原始碼。
 /// </summary>
-public sealed class FilterTemplatesFrontendTests
+public sealed class FieldShortcutsFrontendTests
 {
     private static string Read(params string[] parts)
     {
@@ -25,33 +25,9 @@ public sealed class FilterTemplatesFrontendTests
     }
 
     [Fact]
-    public void Templates_UseKnownRuleTypesAndModes()
-    {
-        var core = Read("js", "ui-core.js");
-        var arrayMatch = Regex.Match(core, @"FILTER_SCENARIO_TEMPLATES\s*=\s*\[(?<body>.*?)\n  \];", RegexOptions.Singleline);
-        Assert.True(arrayMatch.Success, "ui-core.js 找不到 FILTER_SCENARIO_TEMPLATES");
-        var body = arrayMatch.Groups["body"].Value;
-        var keys = Regex.Matches(body, @"key:\s*'(?<key>[^']+)'").Select(m => m.Groups["key"].Value).ToArray();
-        // 共十一個範例；「借方與貸方科目編號組合」是第十一個。
-        Assert.Equal(11, keys.Length);
-        Assert.Equal(keys.Length, keys.Distinct(StringComparer.Ordinal).Count());
-        AssertKnownRuleShapes(body, "範本");
-        // 範例上不寫 requires，範例的前置條件依條件內容查和後端同一張需求表。
-        // 這張表和後端驗證器是否一致由 FilterBackendRuleMirrorFrontendTests 核對，範例停用並寫出原因由前端測試核對。
-        Assert.DoesNotContain("requires:", body, StringComparison.Ordinal);
-        // 只有部門範例要選文字型攸關資料元素欄位。
-        Assert.Equal(new[] { "text" }, Regex.Matches(body, @"pickField:\s*'(?<field>[^']+)'").Select(m => m.Groups["field"].Value).ToArray());
-        Assert.Matches(new Regex(@"key:\s*'manualDepartment'[^}]*pickField:\s*'text'"), body);
-        // 前端不匯出另一份前置條件詞彙。每一種前置條件都有對應的判斷，由 FilterBackendRuleMirrorFrontendTests 核對。
-        // 後端需求表沒有「案件沒有查核截止日」這一種，所以前端沒有這個分支，也沒有 periodEnd 前置條件。
-        // 範例不會因此停用，這點由前端測試核對。
-        Assert.DoesNotContain("FILTER_CONDITION_REQUIREMENTS", core, StringComparison.Ordinal);
-    }
-
-    [Fact]
     public void FieldShortcuts_UseKnownRuleTypesOperatorsAndRequirements()
     {
-        // 欄位底下的常用查法和範例做同樣的型別與比較方式檢查，只能用既有的運算子與規則型別。
+        // 欄位底下的常用查法只能用既有的運算子與規則型別。
         var core = Read("js", "ui-core.js");
         var match = Regex.Match(core, @"FIELD_SHORTCUT_GROUPS\s*=\s*\[(?<body>.*?)\n  \];", RegexOptions.Singleline);
         Assert.True(match.Success, "ui-core.js 找不到 FIELD_SHORTCUT_GROUPS");
@@ -68,6 +44,9 @@ public sealed class FilterTemplatesFrontendTests
         // 這裡核對依欄位分組的順序，每組的 key 就是欄位識別。
         Assert.Equal(new[] { "glDate", "approvalDate", "amount", "description", "accountNumber", "createdBy", "accountCategory" },
             Regex.Matches(body, @"\{ key: '(?<key>[A-Za-z]+)', field: '\k<key>', checks:").Select(m => m.Groups["key"].Value).ToArray());
+        // 前端不匯出另一份前置條件詞彙。每一種前置條件都有對應的判斷，由 FilterBackendRuleMirrorFrontendTests 核對。
+        // 後端需求表沒有「案件沒有查核截止日」這一種，所以前端沒有這個分支，也沒有 periodEnd 前置條件。
+        Assert.DoesNotContain("FILTER_CONDITION_REQUIREMENTS", core, StringComparison.Ordinal);
     }
 
     private static void AssertKnownRuleShapes(string body, string owner)

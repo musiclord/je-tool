@@ -57,7 +57,7 @@ public sealed class AccessTableReader : ITabularFileReader
             {
                 var value = ReadValue(reader, column, cancellationToken);
                 if (value is null) continue;
-                var cell = NativeTabularValue.Read(value);
+                var cell = NativeTabularValue.Read(value, columnName: columns[column]);
                 if (cell.Text.Length == 0) continue;
                 values[columns[column]] = cell.Text;
                 observations.Add(new(columns[column], cell.Kind, cell.Text.Length, cell.DecimalPlaces));
@@ -183,6 +183,6 @@ public sealed class AccessTableReader : ITabularFileReader
 
     private static JetActionException Failure(Exception exception) => new(JetErrorCodes.FileReadError,
         // 錯誤訊息不請使用者檢查元件是否安裝，元件相關的問題由支援日誌的 failure_cause 區分。
-        "無法讀取 Access 資料表。請確認檔案可以開啟、未加密且未被其他程式使用，關閉檔案後重試；或將資料表另存為 CSV 或 .xlsx 後匯入。",
+        "無法讀取 Access 資料表，請確認檔案未加密且未被其他程式使用，或另存為 CSV 或 .xlsx 後匯入。",
         innerException: exception);
 }

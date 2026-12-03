@@ -31,6 +31,20 @@ public sealed class SupportRingBufferLoggerProviderTests
         Assert.DoesNotContain("SYNTHETIC_PRIVATE_TEXT", SupportDiagnosticNdjson.SerializeLine(entry));
     }
 
+    // 匯出支援日誌這個操作本身的事件不記進支援日誌，其他操作照記。
+    [Fact]
+    public void SupportLogExportEvents_AreNotKept()
+    {
+        using var provider = new SupportRingBufferLoggerProvider(8);
+        var logger = provider.CreateLogger("JET.Support");
+        DispatcherDiagnostics.ActionEnd(logger, "system.ping", "ok", 1);
+        DispatcherDiagnostics.ActionEnd(logger, "support.log.export", "ok", 1);
+        DispatcherDiagnostics.ActionError(logger, "support.log.export", 1, JetErrorCodes.SupportLogExportFailed, new IOException("PRIVATE_PATH"));
+
+        var entry = Assert.Single(provider.Snapshot());
+        Assert.Equal("system.ping", entry.Fields["action"]);
+    }
+
     [Fact]
     public void FailureSurvivesHeartbeats_AndSnapshotReportsOmittedEvents()
     {

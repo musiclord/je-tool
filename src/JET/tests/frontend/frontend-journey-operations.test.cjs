@@ -2,11 +2,12 @@
 // 長作業、忙碌中再按與取消，以及訊息面板「複製紀錄」的情境測試。
 //
 // 長作業涵蓋的使用者操作：
-//   - 按「執行驗證」與「執行預篩選」時，忙碌畫面顯示經過時間與提示，匯入時則沒有那句提示。
+//   - 按「執行驗證」與「執行預篩選」以及匯入時，忙碌畫面顯示經過時間。
 //   - 忙碌中又按了別的按鈕。
 //   - 開案時按「取消作業」。產生工作底稿途中取消，分成取消成功、動作剛好做完與取消失敗三種情形。
 //   - 長作業成功與失敗後在訊息面板看到的句子，以及後端錯誤沒有附原因的情形。另外直接用 Ui.run 走過「完成後重新整理」的規則。
 //   - 開案載入完成、還在讀訊息紀錄時的取消鈕，按下取消時動作剛好做完，以及選授權編製人員清單時連續兩個可以取消的請求。
+//   - 第五步按「重新檢查並儲存情境」時畫面重畫，展開的已存情境在背景再預覽一次，取消鈕仍然對準正在進行的作業。
 //   - 各處的操作被取消，或後端回覆另一項作業還在進行。涵蓋案件清單上的開案、重新整理、刪除與輸出支援日誌，建立與修改案件，
 //     確認配對，匯入清單重讀來源與重新檢視，授權編製人員清單的來源檔預覽，驗證報告與科目配對範本，以及第五步儲存情境。
 //   - 按「開始匯入」後看匯入中的橫幅、收起的按鈕與進度，匯入失敗後按鈕會回來。
@@ -67,18 +68,16 @@ function validationData(resultId = 'v-operations') {
 
 // ---- 長作業、忙碌中再按與取消 ----
 
-test('validation and the prescreen show a monotonic elapsed time and the long-operation guidance, an import shows no guidance, and everything clears afterwards', async () => {
+test('validation, the prescreen and an import show a monotonic elapsed time, and everything clears afterwards', async () => {
   const f = await openCaseAtValidation();
   f.click('[data-action="run-validate"]');
   const run = f.request('validate.run');
   // 抽樣筆數取自畫面上的輸入。
   assert.deepEqual(plain(run.payload), { sampleSize: 59 });
-  // 忙碌畫面的作業名稱是在 jet-api.js 送出請求時由事件帶入。到這時才知道是資料驗證，提示句與取消鈕也跟著出現。
+  // 忙碌畫面的作業名稱是在 jet-api.js 送出請求時由事件帶入。到這時才知道是資料驗證，取消鈕也跟著出現。
   assert.equal(f.state().busy, true);
   assert.equal(f.state().activeRequestId, run.requestId);
   assert.match(f.overlay.label(), /驗證/);
-  // 長作業提示。
-  assert.equal(f.overlay.guidance(), '資料量大時需要較長時間，可按「取消作業」中止。');
   assert.match(f.overlay.elapsed(), /00:00/);
   assert.deepEqual(f.overlay.cancel(), { text: '取消作業', disabled: false });
   // 遮罩延後約 200 毫秒才顯示，很快結束的查詢就不會讓畫面閃一下。
@@ -98,29 +97,26 @@ test('validation and the prescreen show a monotonic elapsed time and the long-op
   f.reply('export.accountMappingTemplate', { disposition: 'kept', fileName: '合成科目配對.xlsx' }); await flush();
   assert.equal(f.state().busy, false);
   assert.equal(f.overlay.shown(), false);
-  assert.ok(f.overlay.elapsed() === null && f.overlay.guidance() === null && f.overlay.cancel() === null, 'elapsed time, guidance and cancel are hidden');
+  assert.ok(f.overlay.elapsed() === null && f.overlay.cancel() === null, 'elapsed time and cancel are hidden');
   assert.equal(f.$('[data-bind="busy-elapsed"]').textContent, '');
   assert.equal(f.liveIntervals().length, 0, 'the elapsed clock stops');
   // 成功時只留一則完成句，耗時接在後面，寫成幾分幾秒。
   assert.deepEqual(f.messages().filter(m => /^資料驗證完成/.test(m.text)), [{ text: '資料驗證完成，耗時 1 分 5 秒。', level: 'info' }]);
 
-  // 預篩選也是長作業，顯示同一句提示。
+  // 預篩選結束時，完成句同樣寫出耗時。
   f.click('[data-action="run-prescreen"]');
   const prescreen = f.request('prescreen.run');
-  assert.equal(f.overlay.guidance(), '資料量大時需要較長時間，可按「取消作業」中止。');
   f.clock.advance(4200);
   f.reply(prescreen, plain(remapPrescreen('p-operations'))); await flush();
   assert.deepEqual(f.messages()[0], { text: '預篩選已更新，耗時 4.2 秒。', level: 'info' });
-  assert.equal(f.overlay.guidance(), null);
 
-  // 匯入不屬於資料驗證或預篩選，經過時間照樣顯示，但不會出現那句提示。
+  // 匯入時經過時間照樣顯示，也可以取消。
   // 送出的資料照第二步 import-step.js 實際送的格式寫，support/action-contract.cjs
   // 依 tests/JET.Tests/Fixtures/action-shapes.json 核對前端送出的資料形狀時才會通過。
   f.ui.run('匯入 PBC-GL', () => f.api.importGlFromFile({ mode: 'replace', sources: [{ filePath: 'synthetic.xlsx', fileName: 'synthetic.xlsx', sheetName: 'GL' }] }));
   const importing = f.request('import.gl.fromFile');
   assert.equal(f.state().activeRequestId, importing.requestId);
   assert.match(f.overlay.elapsed(), /00:00/);
-  assert.equal(f.overlay.guidance(), null);
   assert.notEqual(f.overlay.cancel(), null, 'an import can be cancelled');
   f.reply(importing, {}); await flush();
   assert.equal(f.overlay.elapsed(), null);
@@ -139,15 +135,16 @@ test('opening the case folder cannot be cancelled, so no cancel button appears w
 });
 
 // 驗證已完成並保存後，在產生報告時被取消。
-// 訊息除了寫「已取消」，還要說已完成的部分仍保留。之後的科目配對檔也不會產生。
-test('cancelling while the validation reports are produced keeps the finished validation and says so', async () => {
+// 訊息只寫「已取消」與耗時，不另外說已完成的部分仍保留。驗證結果照樣留著，之後的科目配對檔也不會產生。
+test('cancelling while the validation reports are produced keeps the finished validation', async () => {
   const f = await openCaseAtValidation();
   f.click('[data-action="run-validate"]');
   f.reply(f.request('validate.run'), validationData()); await flush();
   f.fail(f.request('export.validationReports'), { code: 'operation_cancelled', message: '合成：已取消' }); await flush();
   assert.equal(f.state().busy, false);
-  assert.ok(f.messages().some(m => /^執行驗證並產生報告已取消，已完成的部分仍保留（耗時[^）]*）。$/.test(m.text)),
-    'the cancellation says the finished validation is kept');
+  assert.ok(f.messages().some(m => /^執行驗證並產生報告已取消（耗時[^）]*）。$/.test(m.text)),
+    'the cancellation names the operation and the elapsed time');
+  assert.ok(!f.messages().some(m => /仍保留/.test(m.text)), 'the message no longer adds that the finished part is kept');
   assert.ok(f.state().results.validate, 'the finished validation stays');
   assert.equal(f.sent('export.accountMappingTemplate').length, 0);
 });
@@ -160,12 +157,12 @@ test('a program error inside an operation is reported in Chinese, not with its E
   await flush();
   const shown = f.messages().find(m => m.text.startsWith('合成作業失敗：'));
   assert.ok(shown, 'the failure reaches the message panel');
-  assert.ok(shown.text.startsWith('合成作業失敗：發生非預期的錯誤，此操作未完成。請再試一次'), shown.text);
+  assert.ok(shown.text.startsWith('合成作業失敗：發生非預期的錯誤，請再試一次'), shown.text);
   assert.doesNotMatch(shown.text, /Cannot read|undefined/);
   assert.equal(f.ui.errorText(new Error('後端回的原因。')), '後端回的原因。');
   assert.equal(f.ui.errorText(new Error(''), '讀取失敗。'), '讀取失敗。');
   assert.equal(f.ui.errorText(new RangeError('Invalid array length'), '讀取失敗。'), '讀取失敗。');
-  assert.equal(f.ui.errorText(null), '發生非預期的錯誤，此操作未完成。請再試一次。');
+  assert.equal(f.ui.errorText(null), '發生非預期的錯誤，請再試一次。');
 });
 
 test('pressing another operation while one is running sends nothing, keeps the running name and says it is still running', async () => {
@@ -265,7 +262,7 @@ test('cancelling records the operation and its progress at that moment, a finish
   f.click('[data-action="cancel-operation"]');
   f.reply('operation.cancel', { requested: true }); await flush();
   assert.deepEqual(f.messages()[0], {
-    text: '已要求取消「產生工作底稿」，當時進度：工作底稿正在寫入「合成表」，已完成 1 張工作表、寫入 1,500 列，經過 4.2 秒。', level: 'info' });
+    text: '已要求取消「產生工作底稿」，當時進度：工作底稿正在寫入「合成表」，已完成 1 張工作表、寫入 1,500 列。', level: 'info' });
   assert.equal(f.state().busy, true, 'the operation is still settling');
   f.clock.advance(4300);
   f.fail(f.request('export.workingPaperStream'), { code: 'operation_cancelled', message: '合成：已取消' }); await done;
@@ -278,7 +275,7 @@ test('cancelling records the operation and its progress at that moment, a finish
   done = running();
   f.click('[data-action="cancel-operation"]');
   f.reply('operation.cancel', { requested: false }); await flush();
-  assert.deepEqual(f.messages()[0], { text: '目前的動作已完成，結果已保留；尚未開始的後續作業不會執行。', level: 'info' });
+  assert.deepEqual(f.messages()[0], { text: '作業已完成，結果已保留，後續作業已取消', level: 'info' });
   f.reply(f.request('export.workingPaperStream'), {}); await done;
 
   // 取消請求本身失敗時，取消鈕回到可以按的狀態，再按一次會再送出一次取消。
@@ -358,7 +355,7 @@ test('the cancel button goes away once the request it cancels has answered, also
   f.reply(load, { project: { ...CASE, periodStart: '2025-01-01', periodEnd: '2025-12-31', currentStep: 0 } }); await flush();
   assert.equal(f.overlay.cancel(), null, 'the button does not stay at 取消中… for a request that has finished');
   f.reply('operation.cancel', { requested: false }); await flush();
-  assert.deepEqual(f.messages()[0], { text: '目前的動作已完成，結果已保留；尚未開始的後續作業不會執行。', level: 'info' });
+  assert.deepEqual(f.messages()[0], { text: '作業已完成，結果已保留，後續作業已取消', level: 'info' });
   f.reply('log.recent', { messages: [] }); await flush();
   assert.equal(f.state().busy, false);
   assert.equal(f.state().view, 'workflow', 'the case that finished loading is open');
@@ -376,7 +373,8 @@ test('a cancel pressed just as the validation finishes still stops the reports t
   assert.equal(f.sent('export.validationReports').length, 0, 'the reports are not started');
   assert.equal(f.sent('export.accountMappingTemplate').length, 0);
   assert.ok(f.state().results.validate, 'the finished validation stays');
-  assert.ok(f.messages().some(m => /已取消，已完成的部分仍保留/.test(m.text) && m.level === 'info'), 'the message says what was kept');
+  assert.ok(f.messages().some(m => /已取消（耗時[^）]*）。$/.test(m.text) && m.level === 'info'), 'the cancellation is an ordinary line with the elapsed time');
+  assert.ok(!f.messages().some(m => /仍保留/.test(m.text)), 'the message no longer adds that the finished part is kept');
   noErrorLine(f, 'late cancel');
 });
 
@@ -408,6 +406,37 @@ test('when the next cancellable request starts, the cancel button is back to 取
   assert.doesNotMatch(card.textContent, /來源檔預覽失敗|載入預覽中/);
   assert.ok(card.querySelector('[data-bind="authorized-preparer-draft"]') === null, 'no half-read draft is left');
   noErrorLine(f, 'cancelled preview');
+});
+
+// 已儲存的情境還沒有可用版本時，第五步展開的情境用 filter.preview 在背景即時預覽。作業進行中第五步重畫時，
+// 例如視窗寬度跨過小筆電的斷點，展開的情境會在背景再預覽一次。取消鈕要一直對準正在進行的作業，不能改成對準這個背景預覽，
+// 背景預覽結束時也不能把取消鈕收起來。
+test('a saved scenario previewed again in the background during an operation does not take over the cancel button', async () => {
+  const f = await openCaseAt(4, f => {
+    for (const kind of ['gl', 'tb']) {
+      f.store.setImportResult(kind, { batchId: kind + '-source', columns: ['Account'], rowCount: 2 });
+      f.store.setMappingCommitted(kind, { mode: kind === 'gl' ? 'signed' : 'direct', mapping: {} });
+    }
+    f.store.setResult('validate', { resultRef: { resultId: 'v1', generatedUtc: '2026-01-01T00:00:00Z' },
+      completenessTest: { eligibility: { isEligible: true, reason: null, warning: null } } });
+    f.store.setAccountMappingState({ hasAnyCategory: true, hasRevenue: true, hasCounterpart: true });
+    f.store.setSavedScenarios([savedBlankDescription('合成情境')]);
+    f.store.setFilterResultRef(null);
+  });
+  press(f, '[data-filter-pane-select="saved"]'); await flush();
+  press(f, '[data-action="toggle-scenario"][data-index="0"]'); await flush();
+  assert.equal(f.sent('filter.preview').length, 1, 'the open scenario is previewed in the background');
+  assert.equal(f.state().busy, false);
+  press(f, '[data-action="resave-scenarios"]');
+  const recheck = f.request('filter.scenario.recheck');
+  assert.equal(f.state().activeRequestId, recheck.requestId);
+  f.store.touch(); await flush();
+  assert.equal(f.sent('filter.preview').length, 2, 'the redraw previews the open scenario again in the background');
+  assert.equal(f.state().activeRequestId, recheck.requestId, 'cancel still targets the running operation');
+  f.fail(f.request('filter.preview'), { code: 'synthetic', message: '合成預覽失敗' }); await flush();
+  assert.equal(f.state().busy, true);
+  assert.equal(f.state().activeRequestId, recheck.requestId, 'the background preview finishing leaves the cancel target alone');
+  assert.deepEqual(f.overlay.cancel(), { text: '取消作業', disabled: false });
 });
 
 // 換工作表與「重讀來源檔預覽」被取消或遇到另一項作業時，留著原本讀到的預覽。
@@ -495,12 +524,13 @@ test('creating a case and saving the case details leave their error boxes empty 
     form.dispatch('submit', { target: form });
     f.reply('project.create', { projectId: '合成新案', warnings: [] }); await flush();
     f.fail(f.request('project.load'), error); await flush();
+    // 回到案件清單時訊息面板會清空，所以在釋放案件之前核對沒有記成錯誤。
+    noErrorLine(f, name + ', creating');
     f.reply('project.releaseLock', {}); await flush();
     f.reply('project.listLocal', { projects: [{ projectId: '合成新案', databaseProvider: 'sqlite' }] }); await flush();
     assert.equal(f.state().busy, false, name);
     assert.equal(f.state().view, 'picker', name + ': back on the case list');
     assert.ok(f.$('.picker-feedback') === null, name + ': no error box above the case list');
-    noErrorLine(f, name + ', creating');
   }
   // 儲存案件資料不能取消，只會遇到另一項作業還在進行。
   const f = await openCaseAt(0);
@@ -562,6 +592,11 @@ test('re-reading a source in the import list keeps the row ticked and its settin
     failed: /pending-row--error/.test(row(f).className),
     encoding: row(f).querySelector('[data-pending-bind="encoding"] option[selected]').getAttribute('value')
   });
+  // 讀不出的來源分兩行：第一行是標題「讀不出檔案」，第二行是原因。
+  const assertUnreadable = (f, reason, message) => {
+    assert.equal(row(f).querySelector('.pending-row__error-title').textContent, '讀不出檔案', message);
+    assert.ok(row(f).querySelector('.pending-row__error-reason').textContent.startsWith(reason), message);
+  };
 
   for (const { name, error } of NOT_FAILURES) {
     const f = await pickTextFile();
@@ -575,7 +610,7 @@ test('re-reading a source in the import list keeps the row ticked and its settin
     assert.equal(f.state().busy, false, name);
     // 這一列和改選前一樣仍然勾選，也沒有被標成讀不出檔案，編碼回到原本讀成功的那一個。
     assert.deepEqual(rowState(f), { ticked: true, failed: false, encoding: 'utf-8' }, name);
-    assert.doesNotMatch(row(f).textContent, /讀不出這個檔案|載入預覽中/, name);
+    assert.doesNotMatch(row(f).textContent, /讀不出檔案|載入預覽中/, name);
     assert.equal(stepBody(f).querySelector('[data-action="wizard-confirm"]').disabled, false, name + ': the source can still be imported');
     noErrorLine(f, name + ', re-reading');
   }
@@ -584,10 +619,10 @@ test('re-reading a source in the import list keeps the row ticked and its settin
   for (const { name, error } of NOT_FAILURES) {
     const f = await pickTextFile();
     f.fail(f.request('import.inspectFile'), { code: 'synthetic', message: '合成：編碼無法判斷。' }); await flush();
-    assert.match(row(f).textContent, /讀不出這個檔案：合成：編碼無法判斷。/);
+    assertUnreadable(f, '合成：編碼無法判斷。');
     press(f, '[data-action="pending-retry"]');
     f.fail(f.request('import.previewFile'), error); await flush();
-    assert.match(row(f).textContent, /讀不出這個檔案：合成：編碼無法判斷。/, name + ': the earlier reason stays');
+    assertUnreadable(f, '合成：編碼無法判斷。', name + ': the earlier reason stays');
     assert.doesNotMatch(row(f).textContent, /已取消|另一項作業/, name);
   }
 
@@ -605,7 +640,7 @@ test('re-reading a source in the import list keeps the row ticked and its settin
   press(f, '[data-action="pending-retry"]');
   assert.equal(f.sent('import.inspectFile').length, 3);
   f.fail(f.sent('import.inspectFile').at(-1), CANCELLED); await flush();
-  assert.match(row(f).textContent, /讀不出這個檔案：合成：檔案損壞。/);
+  assertUnreadable(f, '合成：檔案損壞。');
   assert.doesNotMatch(row(f).textContent, /已取消/);
 });
 
@@ -617,7 +652,7 @@ test('the validation reports and the account mapping template are not marked 尚
     f.fail(f.request('export.validationReports'), error); await flush();
     assert.equal(f.state().busy, false, name);
     assert.ok(stepBody(f).querySelector('[data-validation-output="reports"]') === null, name + ': no status line is left in the report block');
-    assert.doesNotMatch(stepBody(f).textContent, /報告尚未產生：|正在產生報告/, name);
+    assert.doesNotMatch(stepBody(f).textContent, /報告產生失敗：|正在產生報告/, name);
     assert.equal(f.state().operationFailure, null, name + ': no notice above the step');
     assert.equal(f.messages()[0].level, level, name);
 
@@ -632,7 +667,7 @@ test('the validation reports and the account mapping template are not marked 尚
     assert.equal(stepBody(f).querySelector('[data-action="ensure-account-mapping-template"]').disabled, false, name + ': the template can be built again');
     press(f, '[data-action="select-account-jet"]'); await flush();
     assert.ok(stepBody(f).querySelector('[data-account-template-status]') === null, name + ': no template status on the other tab');
-    assert.doesNotMatch(stepBody(f).textContent, /範本尚未產生|科目配對範本尚未準備好|正在建立科目配對範本/, name);
+    assert.doesNotMatch(stepBody(f).textContent, /範本建立失敗|科目配對範本尚未準備好|正在建立科目配對範本/, name);
     noErrorLine(f, name + ', validation outputs');
   }
 
@@ -644,7 +679,7 @@ test('the validation reports and the account mapping template are not marked 尚
   assert.equal(f.state().busy, false);
   assert.ok(f.state().results.validate, 'the finished validation stays');
   assert.equal(f.sent('export.accountMappingTemplate').length, 0);
-  assert.doesNotMatch(stepBody(f).textContent, /報告尚未產生：/);
+  assert.doesNotMatch(stepBody(f).textContent, /報告產生失敗：/);
   assert.deepEqual(f.messages()[0], { text: '另一項作業還在進行，請等它完成後再試。', level: 'warn' });
   noErrorLine(f, 'validation then reports');
 });
@@ -671,6 +706,8 @@ async function glWizardWithTextFile() {
 }
 const glWizard = f => { const node = stepBody(f).querySelector('[data-bind="import-card-gl"] .wizard-pane'); assert.ok(node !== null, 'the GL wizard is open'); return node; };
 const WIZARD_ACTIONS = ['wizard-pick', 'wizard-confirm', 'wizard-cancel'];
+// 匯入前的選檔說明是使用者指定的句子，逐字比對。
+const GL_WIZARD_HINT = '建立 GL：可選擇一或多個檔案，且支援 Excel、CSV 及 Access';
 const wizardActions = f => WIZARD_ACTIONS.filter(action => glWizard(f).querySelector('[data-action="' + action + '"]') !== null);
 const wizardProgress = f => { const node = glWizard(f).querySelector('[data-bind="wizard-progress"]'); return node.hidden ? null : node.querySelector('[data-bind="wizard-progress-label"]').textContent; };
 const GL_PROGRESS = { kind: 'gl', sourceNo: 1, sourceCount: 1, fileName: 'gl.csv', sheetName: null, rowsRead: 20000 };
@@ -682,13 +719,13 @@ const glImported = { batchId: 'gl-one-file', rowCount: 3, addedRowCount: 3, colu
 test('while an import runs the wizard says 匯入中 and shows no buttons; a failed import brings the buttons back and stops following the progress', async () => {
   const f = await glWizardWithTextFile();
   assert.deepEqual(wizardActions(f), WIZARD_ACTIONS);
-  assert.match(glWizard(f).querySelector('.wizard-pane__hint').textContent, /選擇一個或多個來源檔/);
+  assert.equal(glWizard(f).querySelector('.wizard-pane__hint').textContent, GL_WIZARD_HINT);
 
   press(f, '[data-action="wizard-confirm"]');
   const request = f.request('import.gl.fromFile');
   assert.deepEqual(plain(request.payload), { mode: 'replace', sources: [{ filePath: 'C:/synthetic/gl.csv', fileName: 'gl.csv', encoding: 'utf-8', delimiter: ',' }] });
   // 匯入期間，橫幅換成「匯入中」，選檔、開始匯入與取消按鈕都收起來。
-  assert.equal(glWizard(f).querySelector('.wizard-pane__hint').textContent, '匯入中…請稍候，完成後會顯示匯入結果。');
+  assert.equal(glWizard(f).querySelector('.wizard-pane__hint').textContent, '匯入中…');
   assert.deepEqual(wizardActions(f), [], 'no button can change the sources while the import runs');
   assert.equal(wizardProgress(f), null, 'no progress yet');
   f.emit('import.progress', GL_PROGRESS);
@@ -698,7 +735,7 @@ test('while an import runs the wizard says 匯入中 and shows no buttons; a fai
   f.fail(request, { code: 'synthetic', message: '合成：欄位名稱不一致。' }); await flush();
   assert.equal(f.state().busy, false);
   assert.deepEqual(wizardActions(f), WIZARD_ACTIONS, 'the sources can be corrected and imported again');
-  assert.match(glWizard(f).querySelector('.wizard-pane__hint').textContent, /選擇一個或多個來源檔/);
+  assert.equal(glWizard(f).querySelector('.wizard-pane__hint').textContent, GL_WIZARD_HINT);
   assert.equal(wizardProgress(f), null);
   f.emit('import.progress', GL_PROGRESS);
   f.store.touch(); await flush();
@@ -714,7 +751,7 @@ test('pressing 開始匯入 while another operation is running starts no import:
   // 之後畫面不論何時重畫，精靈都和按下前一樣。
   f.store.touch(); await flush();
   assert.deepEqual(wizardActions(f), WIZARD_ACTIONS, 'the wizard still has its buttons');
-  assert.match(glWizard(f).querySelector('.wizard-pane__hint').textContent, /選擇一個或多個來源檔/);
+  assert.equal(glWizard(f).querySelector('.wizard-pane__hint').textContent, GL_WIZARD_HINT);
   assert.doesNotMatch(glWizard(f).textContent, /匯入中/);
   // 沒有開始的匯入，收到進度事件也不畫進度。
   f.emit('import.progress', GL_PROGRESS);
@@ -729,7 +766,8 @@ test('pressing 開始匯入 while another operation is running starts no import:
   assert.deepEqual(wizardActions(f), []);
   f.reply('import.gl.fromFile', glImported); await flush();
   assert.equal(f.state().busy, false);
-  assert.match(stepBody(f).querySelector('[data-bind="import-card-gl"]').textContent, /已匯入 3 列、2 欄（1 個來源）/);
+  const meta = stepBody(f).querySelector('[data-task-toggle="gl"]').closest('.import-task').querySelector('.import-task__meta').textContent;
+  assert.match(meta, /3 列，2 欄，1 來源/);
 });
 
 test('expanding a source preview or changing its encoding, delimiter or header row while another operation is running leaves the source row as it was', async () => {
@@ -1045,10 +1083,10 @@ test('a backend error without a reason is written in Chinese without codes, and 
   let done = f.ui.run('合成作業', () => f.api.systemPing({}));
   f.fail(f.sent('system.ping').at(-1), { code: 'internal_error' }); await done;
   // 後端沒有附原因時，訊息寫非預期錯誤的那一句。
-  assert.deepEqual(f.messages()[0], { text: '合成作業失敗：發生非預期的錯誤，此操作未完成。請再試一次（耗時不到 0.1 秒）。', level: 'error' });
+  assert.deepEqual(f.messages()[0], { text: '合成作業失敗：發生非預期的錯誤，請再試一次（耗時不到 0.1 秒）。', level: 'error' });
   done = f.ui.run('合成作業', () => f.api.systemPing({}));
   f.fail(f.sent('system.ping').at(-1), null); await done;
-  assert.equal(f.messages()[0].text, '合成作業失敗：發生非預期的錯誤，此操作未完成。請再試一次（耗時不到 0.1 秒）。');
+  assert.equal(f.messages()[0].text, '合成作業失敗：發生非預期的錯誤，請再試一次（耗時不到 0.1 秒）。');
   assert.doesNotMatch(f.messages()[0].text, /[A-Za-z]/, 'no English or error code reaches the message panel');
   // 案件清單的「輸出支援日誌」用的 support.log.export 是正式的 bridge action，按下後請求真的會送出，不會在前端就失敗。
   // 這顆按鈕只在 Debug 組建出現，所以先用 setDevToolsEnabled(true) 讓它出現再按。

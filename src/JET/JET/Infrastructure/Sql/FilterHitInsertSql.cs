@@ -22,7 +22,7 @@ internal static class FilterHitInsertSql
 
     /// <summary>
     /// 一條條件在命中傳票裡符合的分錄。只看這個情境已寫入的命中傳票；同一張傳票裡沒命中的分錄也可能符合其中幾條，
-    /// 檢視時照樣寫出「符合主要條件」或「整張傳票條件成立」。
+    /// 檢視時照樣寫出這一筆符合的分錄條件或整張傳票條件。
     /// </summary>
     public static string BuildCondition(
         string tablePrefix,

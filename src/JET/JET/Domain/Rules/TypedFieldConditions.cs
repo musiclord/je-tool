@@ -46,9 +46,6 @@ internal static class TypedFieldOperandRules
     /// <summary>文字的比較鍵，規則寫在 <see cref="SourceText.ComparisonKey"/>。SQL 那一側用 UPPER(TRIM(...))，兩邊做法相同。</summary>
     internal static string TextComparisonKey(string normalized) => SourceText.ComparisonKey(normalized);
 
-    internal static bool TryNormalizeDate(string? raw, out string isoDate) =>
-        TryNormalizeDate(raw, DateParseOptions.Default, out isoDate);
-
     internal static bool TryNormalizeDate(string? raw, DateParseOptions options, out string isoDate)
     {
         // GL may represent a blank date as null; a comparison operand still requires an actual date.

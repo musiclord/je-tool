@@ -232,6 +232,12 @@ public sealed class RdeFieldValueFilterContractTests
             SavedFilterScenario scenario,
             CancellationToken cancellationToken) =>
             throw new NotSupportedException();
+
+        public Task RenameAsync(
+            string projectId,
+            SavedFilterScenario scenario,
+            CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
     }
 
     private sealed class FixedMappingStore(CommittedMapping mapping) : IMappingStateStore

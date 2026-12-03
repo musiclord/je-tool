@@ -85,6 +85,73 @@
 - W3C i18n〈Managing inline spaces in Chinese & Japanese〉：https://www.w3.org/International/articles/styling/inline-space 。
 - MDN 相容性資料：`text-autospace` 的 `normal` 自 Chromium 140 起支援，預設不開；`text-spacing-trim` 自 Chromium 123 起支援。
 
+## 2026 年 9 月之後的資料
+
+查閱日期是 2026-12-01，用於使用者同日要求「使用網路上相關的最新資訊來補齊你可能過時的知識(務必更新2026年9月之後的知識，現在已經是12月了有很多大變化)」（裁定 2026-12-01-06）。
+五位研究助手分別查資料表、畫面文字、設計品味、Windows 平台與排版，以及無障礙；Claude 另外重讀 MDN、英國工作及退休金部設計系統與兩頁 Microsoft 文件，核對日期與原文。
+日期照來源頁面抄錄，頁面沒有寫的記為日期不明；早於 2026 年 9 月的另外註明，不當成新資料。多數頁面是用會先摘要內容的網頁讀取工具讀的，不是逐字讀全文。SAP 網站回 403，Fluent 2 的網址回 404。
+
+### 資料表與截斷
+
+- Elastic EUI 的資料格與浮出框說明：https://eui.elastic.co/docs/components/data-grid/cells-and-popovers/ ，日期不明。可以展開的格子取得焦點後，按 Enter 或 F2 開合浮出框，按 Esc 關閉。
+- AG Grid 的提示說明：https://www.ag-grid.com/javascript-data-grid/tooltips.md ，標示版本 36.3.0，日期不明。提示可以設成只在內容被截斷時出現；改用瀏覽器原生的 `title` 提示時，延遲與只在截斷時出現這兩項設定都沒有作用。
+- Chrome for Developers 的單行溢出指引：https://developer.chrome.com/docs/modern-web-guidance/guides/ui-atoms/single-line-overflow ，日期不明。用 CSS 截斷，完整文字留在頁面裡；比對 `scrollWidth` 與 `clientWidth` 判斷有沒有截斷，尺寸或文字改變時重新比對；完整內容在滑鼠移上與鍵盤聚焦時都要看得到。
+- WCAG 2.1 的 1.4.13 說明頁：https://www.w3.org/WAI/WCAG21/Understanding/content-on-hover-or-focus ，頁面 2026-07-12 更新，早於 2026 年 9 月。提示不移動指標或焦點就能關閉，指標移到提示上時不消失；頁面的補充說明寫，滑鼠移上會出現的內容，鍵盤聚焦時也要能出現。
+- W3C APG 的 grid 模式：https://www.w3.org/WAI/ARIA/apg/patterns/grid/ ，日期不明，頁尾只有 Copyright 2026。表格資料可以編輯或操作時，grid 模式特別適合；整個 grid 只占一個 Tab 停留點，一般 table 裡每個可聚焦的元素則各占一個。
+- Microsoft TableView 控制項：https://learn.microsoft.com/en-us/windows/apps/develop/ui/controls/table-view ，頁面 2026-11-16。拖曳表頭邊緣調整欄寬，拖曳途中按 Esc 取消；控制項另有 Compact、Standard、Comfortable 三種密度設定。這個控制項仍是實驗性 API，Microsoft 不建議用在正式發行的應用程式。
+- Microsoft 在 WinUI 顯示表格資料的說明：https://learn.microsoft.com/en-us/windows/apps/get-started/line-of-business/display-tabular-data ，頁面 2026-11-13。表頭與每一列用同一組明確欄寬，可能超出欄寬的值截斷並附完整值的提示，並在不同文字縮放與視窗寬度下測試。
+- raw.studio 的資料表文章：https://raw.studio/blog/data-table-ux ，2026-09-22。截斷規則選定一種就一致套用，不讓單一長字串撐高整列；需要複製的值用點擊展開。
+
+### 畫面文字
+
+- 英國工作及退休金部設計系統的元件選擇指引：https://design-system.dwp.gov.uk/choose-a-component/how-to-choose-components ，頁面沒有日期，該設計系統的最新更新頁把這份指引列在 2026 年 11 月發布。依使用者能不能補救，把錯過的後果分成輕微、中等、嚴重，越嚴重越需要醒目；使用者會學著忽略一直很醒目的元件；內嵌說明、可展開說明與警示比較容易失去原本的意思。
+- IBM Carbon 的提示使用規範：https://carbondesignsystem.com/components/tooltip/usage/ ，頁面 2026-09-30。滑鼠提示只放簡短、不能點的補充；完成工作必需的資訊不放在提示裡。
+- Nielsen Norman Group 談說明圖示的文章：https://www.nngroup.com/articles/info-tips-bad/ ，2026-01-23，早於 2026 年 9 月。說明圖示不該拿來補救含糊的標籤或過密的版面，也不該把必要內容藏進去讓畫面看起來清爽；真正需要先看到的資訊要直接放在畫面上。
+- Nielsen Norman Group 比較原始資料與整理後資料的文章：https://www.nngroup.com/articles/raw-data-vs-synthesized-data/ ，2026-11-20。只給 AI 原始使用者意見產生的設計，比給整理後研究結果的設計更常漏掉關鍵資訊，例如結帳流程每一步都該看得到的品項與總額。
+- HackerNoon 上談 AI 替自己設計介面的文章：https://hackernoon.com/why-ai-agents-keep-designing-interfaces-for-themselves-instead-of-humans ，2026-11-11，個人實作經驗。AI 改過的畫面會累積它自己才需要的說明；只做外觀整理，字數不會變少。
+- Pranav Desai 的個人部落格：https://godobject.dev/blog/10-tells-of-slop/ ，2026-09-27。點名每個大標題底下都配一行副標、永遠不會變的狀態標籤，以及從開發對話帶上畫面的字。
+- Hacker News 討論串：https://news.ycombinator.com/item?id=49867038 ，頁面只寫 64 天前，依查閱日推算約 2026-09-28，屬使用者意見。點名重複文字、替畫面旁白的標籤與後端脈絡外洩。
+- Built In 談 AI 設計同質化的文章：https://builtin.com/articles/ai-design-slop-era ，2026-11-25，作者 Tanya Donska。放進任何產品都說得通的空狀態與錯誤句，是 AI 產出的特徵。
+
+### Windows 與排版
+
+- Microsoft 業務應用程式的設計指引：https://learn.microsoft.com/en-us/windows/apps/get-started/line-of-business/design-for-lob ，頁面 2026-09-16。WinUI 沒有適合所有控制項的通用緊湊模式，要放更多資訊時先改善分組、篩選、漸進揭露與視窗調整；密集、常駐的資料不直接放在高度半透明的表面上。
+- Microsoft 給 GitHub Copilot 用的業務應用程式 XAML skill 說明頁：https://learn.microsoft.com/en-us/windows/apps/get-started/line-of-business/windows-lob-xaml-skill ，頁面 2026-10-05。在 Windows 縮放 100%、150%、200%、250% 與較長的字串下檢查；同一塊畫面只讓一個容器負責捲動，避免捲動套著捲動。
+- MDN 的 `text-autospace`：https://developer.mozilla.org/en-US/docs/Web/CSS/text-autospace ，頁面 2026-11-25 修改，初始值寫成 `normal`。WebView2 實際顯示時，預設會不會在中文與英數之間加空白，這次沒有查證。
+- W3C《中文排版需求》的 Group Note 草案：https://www.w3.org/TR/2026/DNOTE-clreq-20261104/ ，2026-11-04。修訂記錄只列編輯、格式與翻譯的修正。
+
+### 無障礙
+
+- W3C WCAG 3.0 工作草案：https://www.w3.org/TR/WCAG30/ ，2026-09-10；WCAG 3 介紹頁：https://www.w3.org/WAI/WCAG3 ，頁面 2026-11-16 更新。WCAG 3 還要幾年才會成為正式標準，WCAG 2 仍是現行標準；介紹頁建議現在先符合 WCAG 2.2。
+- W3C 的 2.5.7 拖曳動作說明頁：https://www.w3.org/WAI/WCAG22/Understanding/dragging-movements ，頁面 2026-08-10 更新，早於 2026 年 9 月。拖曳的功能要有不必拖曳、單一指標就能完成的方式，只有鍵盤替代不算。
+- W3C 技術 C40：https://www.w3.org/WAI/WCAG22/Techniques/css/C40 ，頁面 2026-01-12 更新，早於 2026 年 9 月；焦點外觀說明頁：https://www.w3.org/WAI/WCAG22/Understanding/focus-appearance ，頁面 2026-10-04 更新。焦點外觀說明頁要求焦點框至少 2px 粗，這是 AAA 等級的準則；C40 指出瀏覽器在強制色彩模式下常把 box-shadow 拿掉，只用 box-shadow 畫的焦點框會看不見。
+- WHATWG HTML 規格的 `title` 屬性說明：https://html.spec.whatwg.org/multipage/dom.html#the-title-attribute ，整份規格頁面標示 2026-12-01 更新。規格不鼓勵依賴 `title`，因為很多瀏覽器要用滑鼠這類指標裝置才叫得出提示，只用鍵盤或只用觸控的人看不到。
+
+採用的原則：只有真的被截斷的格子才能點開；滑鼠提示只放簡短補充，不收納寫不出審計員需求的文字；改完畫面先做一輪只刪字的檢查，刪完核對必要資訊；不做全工具的密度切換；焦點框用 outline；無障礙以 WCAG 2.2 AA 為準。
+
+沒有採用的部分與原因：
+
+- IBM Carbon 的資料表規範 https://carbondesignsystem.com/building-blocks/core/components/data-table/guidelines （頁面 2026-09-30）讓欄標題先換成兩行再截斷，PatternFly 的截斷規範 https://www.patternfly.org/components/truncate/design-guidelines （日期不明）主張避免截斷表頭；JET 表頭維持單行，照裁定 2026-10-16-01。
+- SAP Fiori 1.151 版的換行與截斷規範 https://www.sap.com/design-system/fiori-design-web/v1-151/foundations/writing-and-wording/ux-writing/wrapping-and-truncating-text （日期不明）建議不用滑鼠提示顯示全文，改用文字連結打開浮出框；JET 照裁定 2026-11-03-03 保留滑過看全文，也照裁定 2026-12-01-03 不在格子裡加按鈕、圖示或其他元素。SAP 網站回 403，這一條只讀到搜尋摘要。
+- 同一份 Carbon 資料表規範建議列的滑鼠移上底色一律開啟，整列不能點時也一樣。這會改變使用者已接受的表格樣子，目前也沒有審計員遇到的問題支持，不採用。
+- Microsoft TableView 讓拖曳欄寬的途中按 Esc 取消，欄寬回到開始拖曳前的寬度。JET 的欄寬功能在讀到這一條之前就做完了，這一項沒有實作，也沒有請使用者確認；要加時先寫測試，並請使用者確認。
+- raw.studio 建議給進階使用者切換成緊湊的列高，Microsoft TableView 也有三種密度設定；Microsoft 的業務應用程式指引說不要套用全工具的密度覆寫，JET 照後者。
+- Elastic EUI 的表格版面指引 https://eui.elastic.co/docs/components/tables/layout-guidelines/ （日期不明）主張數字、金額、布林值與短文字欄永不換行也不截斷，固定選項的欄要設最小寬度放得下最長的值。JET 的欄寬由審計員自己拖曳，照 `AGENTS.md` 的「預設審計員可信」，不另加限制。
+- dev.to 一篇年份不明的文章 https://dev.to/thekitbase/saas-dashboard-design-trends-in-2026-with-examples-121m 主張深色優先，Fuselab 的文章 https://fuselabcreative.com/ui-ux-design-trends-2026-modern-ui-trends-ux-trends-guide/ （頁面 2026-10-23 更新）則建議深色只當使用者要求時才提供的切換選項，兩者互相衝突；JET 維持暖紙色系與淺色標題列，照裁定 2026-10-11-07 與 2026-10-11-10。
+- MDN 的 interest invokers 說明 https://developer.mozilla.org/en-US/docs/Web/API/Popover_API/Using_interest_invokers （頁面 2025-12-09 修改，早於 2026 年 9 月）寫 `interestfor` 只能掛在連結、按鈕與 `area` 上，格子不能直接觸發。HTML 的 `focusgroup` 從 Chrome 150 開始支援（https://developer.chrome.com/blog/new-in-chrome-150 ，2026-06-30，早於 2026 年 9 月），二維的格狀導覽延後處理（Adrian Roselli 的測試文章 https://adrianroselli.com/2026/07/focusgroup-tests.html ，2026-07-05，早於 2026 年 9 月）。JET 實際使用的 WebView2 版本沒有確認，這兩項都不採用。
+- 2026 年 9 月之後談 AI 介面特徵的文章多是個人部落格與社群討論，只用來找出要刪的字，不當成規則的唯一依據。
+- 使用者 2026-12-02 決定：固定表頭改成不透明底色（裁定 2026-12-02-08）；拖曳欄寬不另加不必拖曳的方法，被截斷的格子只用滑鼠開合（裁定 2026-12-02-07）；
+  表格框內和頁面同時捲動這件事，先做一份只有頁面捲動、表頭固定在頁面上的樣張給使用者看，看過再決定。
+
+查不到的資料：
+
+- Microsoft Fluent 2 的表格規範，兩個網址都回 404；Atlassian 與 Material 3 在 2026 年也查不到表格截斷、欄寬或密度的規範。
+- Nielsen Norman Group 在 2026 年 9 月到 11 月專講說明文字、滑鼠提示、空狀態或錯誤訊息的文章；GOV.UK 核心設計系統、Microsoft、Apple 與 Atlassian 的寫作指南，在這段期間也查不到有日期的更新。
+- 主要設計系統在 2026 年 9 月之後，針對「格子裡不放按鈕或圖示時怎麼看全文」的明確規範，以及比較滑鼠提示、就地展開與側欄三種做法的實證研究。
+- AI 產生的介面多出多少說明文字的量化研究。
+- WebView2 Runtime 156 與 159 的發行說明，以及 Edge 153 到 158 的網頁平台發行說明裡，和色彩主題、字型或中文排版有關的變更。
+- 2026 年 9 月之後 WCAG 2.2 的規範性修改，以及 W3C APG 給可調整欄寬表頭的專門模式。
+
 ## Apple 的設計理念與 Liquid Glass
 
 查核日期是 2026-10-11，用於使用者同日要求「借用蘋果在設計的思路，長年下來到現在最新的改動之後的理念和表達」的調整。

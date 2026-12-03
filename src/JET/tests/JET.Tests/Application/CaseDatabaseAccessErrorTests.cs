@@ -40,7 +40,7 @@ public sealed class CaseDatabaseAccessErrorTests
             var rejected = await Assert.ThrowsAsync<JetActionException>(() => ImportAsync(host, next));
             Assert.Equal(JetErrorCodes.DatabaseReadOnly, rejected.Code);
             Assert.Equal(
-                "案件資料庫是唯讀的，資料無法寫入。請確認案件資料夾和裡面的檔案不是唯讀，再重新開啟案件。",
+                "案件資料庫是唯讀的，請取消案件資料夾與檔案的唯讀後重新開啟案件。",
                 rejected.Message);
             await host.DispatchAsync("project.releaseLock");
         }
@@ -134,8 +134,7 @@ public sealed class CaseDatabaseAccessErrorTests
             var rejected = await Assert.ThrowsAsync<JetActionException>(() => host.DispatchAsync("project.load", LoadPayload(name)));
             Assert.Equal(JetErrorCodes.DatabaseUnavailable, rejected.Code);
             Assert.Equal(
-                "JET 無法讀寫案件資料庫。請確認案件資料夾所在的磁碟仍然連接，資料夾和裡面的檔案不是唯讀，而且目前的 Windows 帳號可以寫入。"
-                + "防毒軟體或雲端同步正在處理這個資料夾時，請等處理完成後再試一次。",
+                "無法讀寫案件資料庫，請確認磁碟仍然連接、案件資料夾不是唯讀，且 Windows 帳號可以寫入。",
                 rejected.Message);
         }
 
@@ -164,7 +163,7 @@ public sealed class CaseDatabaseAccessErrorTests
 
         var rejected = await Assert.ThrowsAsync<JetActionException>(() => ImportAsync(host, large));
         Assert.Equal(JetErrorCodes.DatabaseStorageFull, rejected.Code);
-        Assert.Equal("案件所在磁碟的空間不足，資料庫無法繼續寫入。請釋放空間後再試一次。", rejected.Message);
+        Assert.Equal("案件所在磁碟的空間不足，請釋放空間後再試一次。", rejected.Message);
         Assert.Equal(3, await CountAsync(databasePath, "pbc_gl"));
         Assert.Equal("ok", await IntegrityAsync(databasePath));
 

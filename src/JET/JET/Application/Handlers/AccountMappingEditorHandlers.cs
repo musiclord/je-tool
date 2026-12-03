@@ -37,7 +37,7 @@ public sealed class AccountMappingSaveHandler(
 {
     // 這句提醒的寫法和讀不回結果狀態時的提醒相同。
     internal const string SummaryUnavailableWarning =
-        "變更已儲存，但畫面上的科目配對摘要沒有更新；重新開啟案件就會更新，不必重做變更。";
+        "變更已儲存，但畫面上的科目配對摘要沒有更新，重新開啟案件就會更新。";
 
     public string Action => "accountMapping.save";
 

@@ -33,6 +33,89 @@ public static partial class JetAuditProgram
             ProjectRows(targetGlDefinitions));
     }
 
+    /// <summary>
+    /// 依配對後的欄位定義，替來源檔的每一欄取一個報告上的名稱，名稱和 Field Info 相同，長度與順序和來源欄一致。
+    /// 配對後的欄位定義前面幾欄和來源欄一一對應，同一個位置的定義記著這一欄原本的來源欄名，對得上才採用。
+    /// 在原位置改名的標準欄位寫配對後的名稱；數字型的傳票號碼與科目編號在原位置是 _Temp 原欄，
+    /// 寫另外追加、轉成文字的那一欄的名稱。其他來源欄寫 Field Info 上的名稱，也就是來源欄名；
+    /// 只有來源欄名剛好和配對後的名稱相同時，才是讓出原名後的名稱。
+    /// 明細的值是原始資料列的值，所以值和 JET 整理後不同的欄照舊寫來源欄名：
+    /// 往下填補空白的來源欄在原始列仍是空白，人工/自動分錄的原始值是來源的代碼。
+    /// 攸關資料元素的來源欄也照舊寫來源欄名。只有條件篩選報告與「可靠性樣本_所有欄位」會在明細最後另外接上攸關資料元素欄，
+    /// 那幾欄寫配對後的名稱。
+    /// 照舊寫的來源欄名撞到配對後的名稱時，照 Field Info 讓出原名的寫法加「（來源）」，同一張表才不會出現兩欄同名。
+    /// 對不上或沒有配對後欄位定義時，一律寫來源欄名。
+    /// </summary>
+    internal static IReadOnlyList<string> ReportNamesForSourceColumns(
+        IReadOnlyList<string> sourceColumns,
+        IReadOnlyList<FieldInfo> targetGlDefinitions,
+        IReadOnlyCollection<string> filledDownSourceColumns)
+    {
+        ArgumentNullException.ThrowIfNull(sourceColumns);
+        ArgumentNullException.ThrowIfNull(targetGlDefinitions);
+        ArgumentNullException.ThrowIfNull(filledDownSourceColumns);
+
+        var byOrdinal = new Dictionary<int, FieldInfo>(targetGlDefinitions.Count);
+        foreach (var definition in targetGlDefinitions)
+        {
+            byOrdinal.TryAdd(definition.Ordinal, definition);
+        }
+
+        var filledDown = filledDownSourceColumns.ToHashSet(StringComparer.Ordinal);
+        var names = new string?[sourceColumns.Count];
+        for (var index = 0; index < sourceColumns.Count; index++)
+        {
+            var sourceName = sourceColumns[index];
+            names[index] = !filledDown.Contains(sourceName)
+                           && byOrdinal.TryGetValue(index + 1, out var definition)
+                           && string.Equals(definition.Description ?? definition.FieldName, sourceName, StringComparison.Ordinal)
+                ? ReportNameAtSourcePosition(definition, targetGlDefinitions)
+                : null;
+        }
+
+        var taken = targetGlDefinitions
+            .Where(static definition => definition.Origin != FieldInfoOrigin.Source)
+            .Select(static definition => definition.FieldName)
+            .Concat(names.OfType<string>())
+            .ToHashSet(StringComparer.Ordinal);
+        var sourceNames = sourceColumns.ToHashSet(StringComparer.Ordinal);
+        var result = new string[sourceColumns.Count];
+        for (var index = 0; index < sourceColumns.Count; index++)
+        {
+            if (names[index] is { } reportName)
+            {
+                result[index] = reportName;
+                continue;
+            }
+
+            var candidate = sourceColumns[index];
+            if (taken.Contains(candidate))
+            {
+                candidate = FieldInfoProjector.YieldedSourceName(candidate, taken, sourceNames.Contains);
+            }
+
+            taken.Add(candidate);
+            result[index] = candidate;
+        }
+
+        return Array.AsReadOnly(result);
+    }
+
+    private static string? ReportNameAtSourcePosition(FieldInfo definition, IReadOnlyList<FieldInfo> targetGlDefinitions) =>
+        definition.Origin switch
+        {
+            FieldInfoOrigin.Source => definition.FieldName,
+            FieldInfoOrigin.Renamed when definition.JetField is { } jetField
+                                         && jetField != JetFieldCatalog.GlManual
+                                         && JetFieldCatalog.FindGlFieldBySemanticIdentity(jetField) is not null =>
+                definition.FieldName,
+            FieldInfoOrigin.Temp => targetGlDefinitions.FirstOrDefault(other =>
+                other.Origin == FieldInfoOrigin.Renamed
+                && string.Equals(other.JetField, definition.JetField, StringComparison.Ordinal)
+                && string.Equals(other.Description, definition.Description, StringComparison.Ordinal))?.FieldName,
+            _ => null
+        };
+
     private static IReadOnlyList<FieldInfoRow> ProjectRows(IReadOnlyList<FieldInfo> definitions) =>
         Array.AsReadOnly(definitions
             .OrderBy(static definition => definition.Ordinal)

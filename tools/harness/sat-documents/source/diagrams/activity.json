@@ -93,12 +93,12 @@
                   "text": "Store.addMessage('抽樣筆數請填入 1 到 ' + maximum + ' 的整數。', 'warn');"
                 },
                 {
-                  "file": "Bridge/ActionDispatcher.cs",
-                  "text": "另一項作業正在進行中，請待其完成後再操作。"
+                  "file": "Domain/OperationMessages.cs",
+                  "text": "另一項作業還在進行，請等它完成後再試。"
                 },
                 {
-                  "file": "AuditCore/JetAuditProgram.cs",
-                  "text": "尚未確認 GL 欄位配對，請先到第三步按「確認配對」。"
+                  "file": "Domain/MappingMessages.cs",
+                  "text": "尚未確認 GL 欄位配對，請先到「欄位配對」按「確認配對」。"
                 }
               ]
             }
@@ -275,8 +275,8 @@
               "lane": "jet",
               "text": [
                 "產生資料驗證報告、資料可靠性抽樣清單",
-                "與科目配對範本（export.validationReports、",
-                "export.accountMappingTemplate）"
+                "（export.validationReports），沒有科目配對範本時",
+                "一併產生（export.accountMappingTemplate）"
               ],
               "evidence": [
                 {
@@ -290,6 +290,10 @@
                 {
                   "file": "wwwroot/js/steps/validate-step.js",
                   "text": "global.JetApi.exportAccountMappingTemplate({ resultId: resultId, onlyIfMissing: onlyIfMissing })"
+                },
+                {
+                  "file": "wwwroot/js/steps/validate-step.js",
+                  "text": "return exportAccountMappingTemplate(runData, true).catch(preserveFailure);"
                 },
                 {
                   "file": "Application/Handlers/ExportReportHandlers.cs",
@@ -386,16 +390,20 @@
                       "lane": "jet",
                       "text": [
                         "鎖定「進階條件篩選」並顯示原因；",
-                        "須重新執行資料驗證"
+                        "須執行或重新執行驗證"
                       ],
                       "evidence": [
                         {
                           "file": "wwwroot/js/ui-core.js",
-                          "text": "missing.push(completeness.reason);"
+                          "text": "reason = completeness.reason;"
                         },
                         {
                           "file": "AuditCore/CompletenessEligibility.cs",
-                          "text": "目前資料尚無可用的資料驗證結果，請重新執行資料驗證。"
+                          "text": "尚無資料驗證結果，請按「執行驗證」。"
+                        },
+                        {
+                          "file": "Domain/ResultMessages.cs",
+                          "text": "資料驗證結果已過期，請按「重新執行驗證」。"
                         },
                         {
                           "file": "Application/Support/CompletenessEligibilitySupport.cs",
@@ -422,7 +430,7 @@
                         },
                         {
                           "file": "wwwroot/js/ui-core.js",
-                          "text": "missing.push('執行資料驗證');"
+                          "text": "missing.push('按「執行驗證」');"
                         }
                       ],
                       "branches": [

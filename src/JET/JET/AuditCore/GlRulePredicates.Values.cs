@@ -40,11 +40,16 @@ internal sealed partial class GlRulePredicates
 
         var originalColumn = column;
         if (field.ValueType == "text") column = dialect.Upper(dialect.Trim(column));
-        if (field.ValueType == "amount") column = rule.AmountBasis switch
+        if (field.ValueType == "amount")
         {
-            "signed" => column, "absolute" => $"ABS({column})",
-            _ => throw Invalid("field_value_amount_basis_invalid")
-        };
+            var basisColumn = rule.AmountBasis switch
+            {
+                "signed" => column, "absolute" => $"ABS({column})",
+                _ => throw Invalid("field_value_amount_basis_invalid")
+            };
+            // 不看正負號的比較方式由 FieldValueConditions.IgnoresSign 定義，它們自己只看絕對值的整數部分，不套用金額比較基準。
+            if (!FieldValueConditions.IgnoresSign(op)) column = basisColumn;
+        }
         object Normalize(string? raw) => field.ValueType switch
         {
             "text" when TypedFieldOperandRules.TryNormalizeText(raw, out var text) => TypedFieldOperandRules.TextComparisonKey(text),
@@ -56,13 +61,13 @@ internal sealed partial class GlRulePredicates
         string positive;
         if (FieldValueConditions.IsTail(op))
         {
-            positive = TrailingDigits(parameters, FieldValueConditions.TailPatterns(rule), context.MoneyScale, originalColumn);
+            positive = TrailingDigits(parameters, FieldValueConditions.TailPatterns(rule), context.MoneyScale, column);
             if (FieldValueConditions.IsNegative(op)) positive = $"NOT ({positive})";
         }
         else if (FieldValueConditions.IsDigitContains(op))
         {
-            // 「整數部分包含任一串數字」和整數尾數一樣只看絕對值的整數部分，所以不套用金額比較基準。
-            positive = IntegerPartContains(parameters, FieldValueConditions.TailPatterns(rule), context.MoneyScale, originalColumn);
+            // 「整數部分包含任一串數字」和整數尾數一樣只看絕對值的整數部分。
+            positive = IntegerPartContains(parameters, FieldValueConditions.TailPatterns(rule), context.MoneyScale, column);
             if (FieldValueConditions.IsNegative(op)) positive = $"NOT ({positive})";
         }
         else if (FieldValueConditions.IsZeroRun(op))
@@ -72,7 +77,7 @@ internal sealed partial class GlRulePredicates
             // 「整數尾數符合 N 個 0 且金額絕對值大於或等於 1」相同。
             if (!FieldValueConditions.TryParseZeroRun(rule.TypedValue, out var zeros))
                 throw Invalid("field_value_zero_run_invalid");
-            positive = ZeroRun(parameters, zeros, context.MoneyScale, originalColumn);
+            positive = ZeroRun(parameters, zeros, context.MoneyScale, column);
             if (FieldValueConditions.IsNegative(op)) positive = $"NOT ({positive})";
         }
         else if (FieldValueConditions.IsCalendar(op))

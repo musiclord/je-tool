@@ -56,7 +56,7 @@ internal static class PrescreenReportProjectionParser
         catch (Exception exception) when (exception is JsonException or InvalidOperationException or FormatException or OverflowException)
         {
             throw new JetActionException(JetErrorCodes.StaleResult,
-                "這份報告依據的結果已不是目前資料的結果。請回到「資料驗證與測試」按「重新執行預篩選」，再回來產生報告。",
+                ResultMessages.ReportSourceStale(ResultKind.Prescreen),
                 innerException: exception);
         }
     }

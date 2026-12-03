@@ -26,12 +26,46 @@ public sealed class FrontendHardeningContractTests
         AssertOrder(
             closing,
             "TryAcquireShutdownExecutionLease",
-            "_runtime?.Dispose()");
+            "_runtime.Dispose()");
         Assert.Contains("NotifyBusyNativeExitAsync", closing, StringComparison.Ordinal);
-        Assert.Contains("state.activeRequestId", busyFallback, StringComparison.Ordinal);
-        Assert.Contains("setBusyDetail(message)", busyFallback, StringComparison.Ordinal);
-        // 關閉視窗時顯示和作業進行中相同的那一句，句子裡不另外寫「關閉視窗」。
-        Assert.Contains("作業還在進行，請等它完成後再試一次。", busyFallback, StringComparison.Ordinal);
+        // 作業還在進行時的提示交給前端畫面上離開案件用的同一個函式。句子與選句條件只寫在前端，
+        // 由 NativeBusyExit_UsesTheFrontendDepartureGuidance_WithoutItsOwnSentences 與 BusyExitMessage_IsTheFrontendSentenceForWaitingUntilTheOperationEnds 核對。
+        Assert.Contains("window.JetUi.showBusyDepartureGuidance(", busyFallback, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void NativeBusyExit_UsesTheFrontendDepartureGuidance_WithoutItsOwnSentences()
+    {
+        var form = File.ReadAllText(Path.Combine(SolutionRoot(), "JET", "Form1.cs"));
+        var busyFallback = ExtractCSharpMethod(form, "NotifyBusyNativeExitAsync");
+
+        // 作業還在進行時關閉視窗，提示和畫面上的「退出」「回首頁」用同一個前端函式，Form1 不另寫句子與選句條件。
+        Assert.DoesNotContain("作業還在進行，請先按「取消作業」。", busyFallback, StringComparison.Ordinal);
+        Assert.DoesNotContain("state.activeRequestId", busyFallback, StringComparison.Ordinal);
+        Assert.Contains("window.JetUi.showBusyDepartureGuidance(", busyFallback, StringComparison.Ordinal);
+        // 前端沒有這個函式時，才改跳出寫著 BusyExitMessage 的對話框。
+        AssertOrder(busyFallback, "typeof window.JetUi.showBusyDepartureGuidance === 'function'", "MessageBox.Show(");
+        Assert.Contains(
+            "showBusyDepartureGuidance: showBusyDepartureGuidance",
+            ReadFrontend("js", "ui-core.js"),
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void BusyExitMessage_IsTheFrontendSentenceForWaitingUntilTheOperationEnds()
+    {
+        var form = File.ReadAllText(Path.Combine(SolutionRoot(), "JET", "Form1.cs"));
+        var busyExit = Regex.Match(form, @"const string BusyExitMessage = ""(?<text>[^""]*)"";", RegexOptions.CultureInvariant);
+        Assert.True(busyExit.Success, "Form1.cs 找不到 BusyExitMessage。");
+
+        // 前端在沒有可以取消的作業時說的那一句，就是對話框與 Windows 關機畫面上的那一句。
+        var core = ReadFrontend("js", "ui-core.js");
+        var start = core.IndexOf("function departureRetryMessage(state)", StringComparison.Ordinal);
+        Assert.True(start >= 0, "ui-core.js 找不到 departureRetryMessage。");
+        var body = core[start..core.IndexOf("\n  }\n", start, StringComparison.Ordinal)];
+        var waiting = Regex.Match(body, @":\s*'(?<text>[^']*)'", RegexOptions.CultureInvariant);
+        Assert.True(waiting.Success, "departureRetryMessage 找不到沒有可以取消的作業時的那一句。");
+        Assert.Equal(waiting.Groups["text"].Value, busyExit.Groups["text"].Value);
     }
 
     [Fact]
@@ -52,7 +86,7 @@ public sealed class FrontendHardeningContractTests
             "MessageBox.Show(",
             "NotifyBusyNativeExitAsync()");
         // 可以關閉時先撤回原因，再釋放 runtime。
-        AssertOrder(closing, "ShutdownBlockReasonDestroy(", "_runtime?.Dispose()");
+        AssertOrder(closing, "ShutdownBlockReasonDestroy(", "_runtime.Dispose()");
         // 關機被取消時撤回原因，其他訊息照常交給 WinForms。
         AssertOrder(windowMessages, "WmEndSession", "m.WParam == IntPtr.Zero", "ShutdownBlockReasonDestroy(", "base.WndProc(ref m)");
         // 登記的原因沿用作業還在進行時的同一句。
@@ -123,7 +157,6 @@ public sealed class FrontendHardeningContractTests
             "分類用途",
             "金額",
             "符合條件的分錄",
-            "資料儲存方式",
             "應用程式連線",
         })
         {

@@ -105,13 +105,19 @@
   // 已讀到的列數和目前的往下填補勾選不一致時，值本身不會變，只有列數會變，所以清單照舊列出並標成重新計數中，
   // 列數與空白提醒等新的回覆再更新。fillDown 是最近一次請求的勾選，countedFillDown 是畫面上列數所依據的勾選。
   function profileRecounting(profile, column) {
-    return !!profile && !profile.loading && !profile.error && !profile.metadataOnly &&
+    return !!profile && !profile.loading && !profileUnread(profile) && !profile.metadataOnly &&
       (!!profile.recounting || profile.fillDown !== columnFilledDown(column));
+  }
+
+  // 來源值沒有讀到有兩種情形。讀取失敗時設 error。讀取被取消或被另一項作業擋下時不算失敗，interruption 放要寫在畫面上的那一句。
+  // 兩種情形都沒有值可以列出，畫面也不自己重讀，等使用者按「重新載入」。
+  function profileUnread(profile) {
+    return !!profile && (!!profile.error || !!profile.interruption);
   }
 
   function recountNotice(profile, column) {
     return profileRecounting(profile, column)
-      ? '<p class="map-options__note" role="status">正在依往下填補的勾選重新計數…</p>' : '';
+      ? '<p class="map-options__note" role="status">重新計數中…</p>' : '';
   }
 
   function comparisonScope() {
@@ -201,21 +207,27 @@
   function ensureCodeComparisons(column, retry, allowWithoutSource) {
     if (!column) { return; }
     var cache = valueProfiles('gl'), profile = cache[column];
-    if (allowWithoutSource && (!profile || profile.error)) {
+    if (allowWithoutSource && (!profile || profileUnread(profile))) {
       // 手動加入代碼只需要知道文字是否等價，不必先讀取來源資料，所以這裡建立的快取只有比對資訊，並不代表已經取得來源值概況。
-      profile = { metadataOnly: true, sourceReadError: !!(profile && profile.error), values: [],
+      // 來源值沒有讀到的原因照樣留著，畫面才能繼續在原位置寫出失敗，或寫出被取消、被擋下的那一句。
+      profile = { metadataOnly: true, sourceReadError: !!(profile && profile.error),
+        sourceReadInterruption: profile && profile.interruption || '', values: [],
         comparisonGroups: profile && profile.comparisonGroups || [], comparisonKeys: profile && profile.comparisonKeys };
       cache[column] = profile;
     }
-    if (!profile || (profile.loading && !allowWithoutSource) || profile.error) { return; }
+    if (!profile || (profile.loading && !allowWithoutSource) || profileUnread(profile)) { return; }
     var scope = comparisonScope(), missing = missingComparisonCodes(profile, column);
     if (!missing.length) { return; }
     var key = JSON.stringify(policyCodes(column));
     if (profile.comparing && profile.comparing.scope === scope) { return; }
-    if (!retry && profile.comparisonError && profile.comparisonError.key === key && profile.comparisonError.scope === scope) { return; }
+    // 上一次比對失敗、被取消或被擋下，而且代碼與範圍都沒變時，不自動重送，等使用者按「重新載入」。
+    if (!retry && [profile.comparisonError, profile.comparisonInterruption].some(function (stop) {
+      return stop && stop.key === key && stop.scope === scope;
+    })) { return; }
     var request = { scope: scope };
     profile.comparing = request;
     profile.comparisonError = null;
+    profile.comparisonInterruption = null;
     // 畫面最多列出 50 個來源值，政策裡其餘的代碼分批補做比對，每次送出的個數不超過後端上限（VALUE_PROFILE_MAX_VALUES）。
     // 這種比對不會重新讀取來源資料，每次傳送的上限也不會變成能保存的代碼數上限。
     var anchors = (profile.values || []).map(function (item) { return item.value; });
@@ -227,10 +239,13 @@
       mergeComparisonGroups(profile, data.comparisonGroups, data.comparisonKeys);
       profile.comparing = null;
       Store.touch();
-    }).catch(function () {
+    }).catch(function (error) {
       if (comparisonScope() !== scope || valueProfileCache !== cache || cache[column] !== profile || profile.comparing !== request) { return; }
       profile.comparing = null;
-      profile.comparisonError = { key: key, scope: scope };
+      // comparisonError 只記真的失敗。被取消或被另一項作業擋下時不算失敗，記在 comparisonInterruption，連同要寫在畫面上的那一句。
+      var interruption = Ui.readInterruptionText(error);
+      if (interruption) { profile.comparisonInterruption = { key: key, scope: scope, text: interruption }; }
+      else { profile.comparisonError = { key: key, scope: scope }; }
       Store.touch();
     });
   }
@@ -244,8 +259,12 @@
 
   function comparisonNotice(profile, column) {
     if (!missingComparisonCodes(profile, column).length) { return ''; }
-    return profile.comparisonError && profile.comparisonError.scope === comparisonScope()
-      ? Ui.loadFailureHtml('來源值對應尚未確認。', { 'data-retry-comparison': column })
+    var scope = comparisonScope(), interruption = profile.comparisonInterruption;
+    if (profile.comparisonError && profile.comparisonError.scope === scope) {
+      return Ui.loadFailureHtml('來源值對應讀取失敗', { 'data-retry-comparison': column });
+    }
+    return interruption && interruption.scope === scope
+      ? Ui.loadInterruptionHtml(interruption.text, { 'data-retry-comparison': column })
       : '<p class="map-options__note" role="status">正在確認來源值對應…</p>';
   }
 
@@ -268,34 +287,43 @@
     // 即使暫時取消人工欄的配對，也要記住比對範圍已經改變，切回同一欄時才不會沿用舊請求的等待狀態。
     var scope = comparisonScope();
     var cache = valueProfiles('gl'), profile = cache[column];
-    if (!profile || profile.metadataOnly || profile.loading || profile.error ||
+    if (!profile || profile.metadataOnly || profile.loading || profileUnread(profile) ||
         (profile.comparing && profile.comparing.scope === scope) || missingComparisonCodes(profile, column).length) { return; }
     var missing = uncheckedSourceCodes(profile, column);
     if (!missing.length || (profile.sourceChecking && profile.sourceChecking.scope === scope)) { return; }
     var key = JSON.stringify(missing);
-    if (!retry && profile.sourceCheckError && profile.sourceCheckError.scope === scope && profile.sourceCheckError.key === key) { return; }
+    // 上一次核對失敗、被取消或被擋下，而且代碼與範圍都沒變時，不自動重送，等使用者按「重新載入」。
+    if (!retry && [profile.sourceCheckError, profile.sourceCheckInterruption].some(function (stop) {
+      return stop && stop.scope === scope && stop.key === key;
+    })) { return; }
     var request = { scope: scope, values: missing.slice(0, Ui.VALUE_PROFILE_MAX_VALUES) };
-    profile.sourceChecking = request; profile.sourceCheckError = null;
+    profile.sourceChecking = request; profile.sourceCheckError = null; profile.sourceCheckInterruption = null;
     global.JetApi.mappingValueProfile({ dataset: 'gl', sourceColumn: column, limit: Ui.VALUE_PROFILE_LIMIT,
       comparisonValues: request.values, checkSourceValues: true }).then(function (data) {
       if (comparisonScope() !== scope || valueProfileCache !== cache || cache[column] !== profile || profile.sourceChecking !== request) { return; }
       acceptSourceValueCheck(profile, request.values, data);
       mergeComparisonGroups(profile, data.comparisonGroups, data.comparisonKeys);
       profile.sourceChecking = null; Store.touch();
-    }).catch(function () {
+    }).catch(function (error) {
       if (comparisonScope() !== scope || valueProfileCache !== cache || cache[column] !== profile || profile.sourceChecking !== request) { return; }
-      profile.sourceChecking = null; profile.sourceCheckError = { key: key, scope: scope }; Store.touch();
+      profile.sourceChecking = null;
+      // sourceCheckError 只記真的失敗。被取消或被另一項作業擋下時不算失敗，記在 sourceCheckInterruption，連同要寫在畫面上的那一句。
+      var interruption = Ui.readInterruptionText(error);
+      if (interruption) { profile.sourceCheckInterruption = { key: key, scope: scope, text: interruption }; }
+      else { profile.sourceCheckError = { key: key, scope: scope }; }
+      Store.touch();
     });
   }
 
   function sourcePresenceNotice(profile, column) {
-    if (!profile || profile.metadataOnly) {
-      return '<p class="map-options__note">清單代碼是否出現在來源裡尚未核對。按「讀取來源值」後，才會查詢完整來源。</p>';
-    }
-    if (profile.loading || profile.error) { return ''; }
+    if (!profile || profile.metadataOnly || profile.loading || profileUnread(profile)) { return ''; }
     if (!uncheckedSourceCodes(profile, column).length) { return ''; }
-    return profile.sourceCheckError && profile.sourceCheckError.scope === comparisonScope()
-      ? Ui.loadFailureHtml('來源值是否存在尚未核對。', { 'data-retry-source-check': column })
+    var scope = comparisonScope(), interruption = profile.sourceCheckInterruption;
+    if (profile.sourceCheckError && profile.sourceCheckError.scope === scope) {
+      return Ui.loadFailureHtml('無法核對來源值', { 'data-retry-source-check': column });
+    }
+    return interruption && interruption.scope === scope
+      ? Ui.loadInterruptionHtml(interruption.text, { 'data-retry-source-check': column })
       : '<p class="map-options__note" role="status">正在核對清單代碼是否出現在來源裡…</p>';
   }
 
@@ -313,12 +341,12 @@
     var cache = valueProfiles(kind);
     var fillDown = columnFilledDown(column);
     var previous = cache[column];
-    if (previous && !previous.error && !previous.metadataOnly && previous.fillDown === fillDown) { return; }
+    if (previous && !profileUnread(previous) && !previous.metadataOnly && previous.fillDown === fillDown) { return; }
     var requestState = Store.getState();
     var project = requestState.project;
     var importInfo = requestState.importState[kind];
     var comparison = comparisonScope();
-    var entry = previous && !previous.error && !previous.metadataOnly && !previous.loading
+    var entry = previous && !profileUnread(previous) && !previous.metadataOnly && !previous.loading
       ? Object.assign({}, previous, { fillDown: fillDown, recounting: true, comparing: null, sourceChecking: null })
       : { loading: true, fillDown: fillDown, comparisonGroups: previous && previous.comparisonGroups || [],
         comparisonKeys: previous && previous.comparisonKeys ? new Map(previous.comparisonKeys) : undefined };
@@ -361,9 +389,13 @@
         } else { loaded.sourceCheckError = { key: JSON.stringify(uncheckedSourceCodes(loaded, column)), scope: comparison }; }
       }
       Store.touch();
-    }).catch(function () {
+    }).catch(function (error) {
       if (!accept()) { return; }
-      cache[column] = { error: true, comparisonGroups: entry.comparisonGroups, comparisonKeys: entry.comparisonKeys };
+      // error 只標真的失敗。被取消或被另一項作業擋下時不算失敗，把要寫在畫面上的那一句放進 interruption。
+      var interruption = Ui.readInterruptionText(error);
+      cache[column] = interruption
+        ? { interruption: interruption, comparisonGroups: entry.comparisonGroups, comparisonKeys: entry.comparisonKeys }
+        : { error: true, comparisonGroups: entry.comparisonGroups, comparisonKeys: entry.comparisonKeys };
       Store.touch();
     });
   }
@@ -422,7 +454,7 @@
   function ensureSourcePreview(kind, importInfo, page) {
     if (!importInfo) { return; }
     var c = sourceCache[kind];
-    if (page == null && c && c.batchId === importInfo.batchId && (c.loading || c.rows || c.error)) { return; }
+    if (page == null && c && c.batchId === importInfo.batchId && (c.loading || c.rows || c.error || c.interruption)) { return; }
     page = page == null ? 1 : page;
     var requestState = Store.getState();
     var projectId = requestState.project ? requestState.project.projectId : null;
@@ -434,7 +466,7 @@
         !!latestImport && latestImport.batchId === batchId;
     });
     var previous = c && c.batchId === batchId && c.rows ? c : null;
-    sourceCache[kind] = Object.assign({}, previous || { batchId: batchId, page: page }, { loading: true, error: false });
+    sourceCache[kind] = Object.assign({}, previous || { batchId: batchId, page: page }, { loading: true, error: false, interruption: '' });
     global.JetApi.queryDataPreview({ dataset: kind === 'gl' ? 'pbcGl' : 'pbcTb', limit: Ui.TABLE_PAGE_SIZE, offset: (page - 1) * Ui.TABLE_PAGE_SIZE })
       .then(function (data) {
         if (!acceptResponse()) { return; }
@@ -448,16 +480,22 @@
         };
         Store.touch();
       })
-      .catch(function () {
+      .catch(function (error) {
         if (!acceptResponse()) { return; }
-        sourceCache[kind] = Object.assign({}, previous || { batchId: batchId, page: page }, { loading: false, error: true, retryPage: page });
+        // error 只標真的失敗。被取消或被另一項作業擋下時不算失敗，把要寫在畫面上的那一句放進 interruption。
+        // 兩種情形都不會自己重讀，等使用者按「重新載入」。
+        var interruption = Ui.readInterruptionText(error);
+        sourceCache[kind] = Object.assign({}, previous || { batchId: batchId, page: page },
+          { loading: false, error: !interruption, interruption: interruption, retryPage: page });
         Store.touch();
       });
   }
 
+  // 讀取被取消或被另一項作業擋下時不用警示，改用一般提示寫出原因，按鈕同樣是「重新載入」。
   function sourcePagerHtml(kind, cache) {
     if (!cache) { return ''; }
-    var status = cache.error ? '<span role="alert">預覽載入失敗。</span> <button type="button" class="btn btn--ghost btn--tiny" data-source-retry>重新載入</button>' : '';
+    var status = cache.error ? '<span role="alert">預覽載入失敗</span> <button type="button" class="btn btn--ghost btn--tiny" data-source-retry>重新載入</button>'
+      : cache.interruption ? Ui.loadInterruptionHtml(cache.interruption, { 'data-source-retry': true }) : '';
     return (cache.rows ? Ui.pageControlsHtml(cache.page || 1, cache.totalCount, {
       previousAttribute: 'data-source-previous', nextAttribute: 'data-source-next', busy: cache.loading
     }) : '') + status;
@@ -542,11 +580,11 @@
     var lines = '';
     if (reportImport) {
       lines += '<p class="mapping-import__summary">' + Ui.esc('已由「' + reportImport.fileName + '」帶入 GL ' + Ui.countText(reportImport.glCount) + ' 欄' +
-        (reportImport.tbCount === null ? '' : '、TB ' + Ui.countText(reportImport.tbCount) + ' 欄') + '。') + '</p>';
+        (reportImport.tbCount === null ? '' : '、TB ' + Ui.countText(reportImport.tbCount) + ' 欄')) + '</p>';
       // 沒有帶入 TB 時寫出原因。如果帶入當時沒有 TB、之後才匯入，原本的原因已經不成立，就不寫。
       var reason = reportImport.tbCount !== null ? ''
-        : reportImport.tbImported ? '這份檔案沒有可帶入的 TB 欄位配對，只帶入 GL。'
-          : !state.importState.tb ? '目前沒有匯入 TB，匯入 TB 後可以再按一次「由底稿匯入欄位」。' : '';
+        : reportImport.tbImported ? '這份檔案沒有可帶入的 TB 欄位配對'
+          : !state.importState.tb ? '尚未匯入 TB，只帶入 GL' : '';
       if (reason) { lines += '<p class="mapping-import__summary">' + Ui.esc(reason) + '</p>'; }
     }
     var reselect = reportImportReselectItems(state);
@@ -557,7 +595,7 @@
     return '<div class="mapping-import" data-bind="mapping-import" data-motion-key="mapping-import">' +
         '<div class="mapping-import__actions">' +
           '<button type="button" class="btn btn--ghost" data-action="restore-mapping-from-report" data-focus-key="restore-mapping-from-report">由底稿匯入欄位</button>' +
-          '<p class="mapping-import__hint">選 JET 匯出的工作底稿，帶入當時的欄位配對，按「確認配對」後才儲存。</p>' +
+          '<p class="mapping-import__hint">選 JET 匯出的工作底稿，帶入當時的欄位配對</p>' +
         '</div>' +
         failure +
         (lines ? '<div class="mapping-import__result" data-bind="mapping-import-result" data-motion-key="mapping-import-result">' + lines + '</div>' : '') +
@@ -703,14 +741,14 @@
       var policy = options.postingStatusPolicy;
       var accepted = policy && Array.isArray(policy.acceptedValues) ? policy.acceptedValues : [];
       if (accepted.length === 0 && !(policy && policy.includeBlank)) {
-        problems.push('已指派過帳狀態來源欄時，必須選至少一個代表「已過帳」的值，或勾選接受空白');
+        problems.push('過帳狀態至少選一個代表「已過帳」的值，或勾選「空白也視為已過帳」');
       }
     }
 
     var manual = options.manualAutoPolicy || { manualValues: [], automaticValues: [] };
     if ((!manual.manualValues.length && manual.unlistedValueKind !== 'manual') ||
         (!manual.automaticValues.length && manual.unlistedValueKind !== 'automatic')) {
-      problems.push('人工與自動代碼各需至少一個值；只想指定一側時，請在「如何區分人工與自動」選「只指定人工代碼」或「只指定自動代碼」');
+      problems.push('人工與自動代碼各需至少一個值，或在「如何區分人工與自動」改選只指定一側');
     }
 
     if ((options.rdeFields || []).some(function (field) {
@@ -758,7 +796,7 @@
     var columns = importInfo.columns || [];
 
     var note = mode === 'mapped' && draft.approvalDate && draft.approvalDate === draft.glDate
-      ? '這一欄也是總帳日期的來源欄；要讓核准日等於總帳日期，請選「與總帳日期相同」。' : '';
+      ? '這一欄也是總帳日期的來源欄' : '';
 
     return '<div class="map-approval" data-mapping-field="approvalDate">' +
       '<select class="mapping-table__select" data-approval-choice data-mapping-key="approvalDate"' +
@@ -773,17 +811,18 @@
       '</div>';
   }
 
-  // 按下「讀取來源值」後按鈕會消失，焦點依序交給讀取中的提示、讀取失敗的重試鈕、讀出的值清單第一個控制項，最後是值清單本身
+  // 按下「讀取來源值」後按鈕會消失，焦點依序交給讀取中的提示、讀取失敗或讀取被取消、被擋下時的重試鈕、讀出的值清單第一個控制項，最後是值清單本身
   // （app.js 的 data-focus-successor）。不這樣做的話，按下後焦點會掉到頁面本身。提示與清單用 tabindex="-1" 才能取得焦點，也不會排進 Tab 順序。
-  var POSTING_VALUES_FOCUS = '[data-values-loading=posting]; [data-load-failure] [data-action=load-posting-profile]; .value-option-list [data-posting-value]; .value-option-list';
-  var MANUAL_VALUES_FOCUS = '[data-values-loading=manual]; [data-load-failure] [data-action=load-manual-profile]; .value-assign-list [data-manual-assign]; .value-assign-list';
+  var POSTING_VALUES_FOCUS = '[data-values-loading=posting]; [data-load-failure] [data-action=load-posting-profile]; ' +
+    '[data-load-interruption] [data-action=load-posting-profile]; .value-option-list [data-posting-value]; .value-option-list';
+  var MANUAL_VALUES_FOCUS = '[data-values-loading=manual]; [data-load-failure] [data-action=load-manual-profile]; ' +
+    '[data-load-interruption] [data-action=load-manual-profile]; .value-assign-list [data-manual-assign]; .value-assign-list';
 
   function postingStatusPolicyHtml(options, draft) {
     if (!draft.postingStatus) {
       return '<fieldset class="map-options__group">' +
         '<legend class="map-options__legend">過帳狀態</legend>' +
-        '<p class="map-options__note">尚未指派「過帳狀態」來源欄；不指派時不套用狀態排除，' +
-          '本次測試只依查核期間選取分錄。</p>' +
+        '<p class="map-options__note">未指派「過帳狀態」來源欄時，查核期間內的分錄都納入測試</p>' +
         '</fieldset>';
     }
 
@@ -801,7 +840,10 @@
       body = '<p class="map-options__note" data-motion-key="posting-values-state:loading" data-values-loading="posting" tabindex="-1"' +
         ' data-focus-successor="' + POSTING_VALUES_FOCUS + '">讀取來源值中…</p>';
     } else if (profile.error) {
-      body = Ui.loadFailureHtml('讀取來源值失敗。', { 'data-action': 'load-posting-profile', 'data-focus-successor': POSTING_VALUES_FOCUS }, { 'data-motion-key': 'posting-values-state:error' });
+      body = Ui.loadFailureHtml('讀取來源值失敗', { 'data-action': 'load-posting-profile', 'data-focus-successor': POSTING_VALUES_FOCUS }, { 'data-motion-key': 'posting-values-state:error' });
+    } else if (profile.interruption) {
+      // 讀取被取消或被另一項作業擋下時不算失敗，在同一個位置改用一般提示，按鈕、焦點接替與識別都和失敗時相同。
+      body = Ui.loadInterruptionHtml(profile.interruption, { 'data-action': 'load-posting-profile', 'data-focus-successor': POSTING_VALUES_FOCUS }, { 'data-motion-key': 'posting-values-state:error' });
     } else {
       var postingComparisonReady = missingComparisonCodes(profile, draft.postingStatus).length === 0;
       var checks = profile.values.map(function (item, index) {
@@ -820,8 +862,8 @@
       body = '<div class="map-options__values" data-motion-key="' + Ui.esc('posting-values:' + draft.postingStatus) + '">' +
         '<p class="map-options__note">來源欄「' + Ui.esc(draft.postingStatus) + '」' + (profile.countedFillDown ? '往下填補後' : '') + '共 ' +
           Ui.countText(profile.distinctCount) + ' 種值、空白 ' +
-          Ui.countText(profile.blankCount) + ' 列。勾選代表「已過帳」的值。' +
-          (profile.truncated ? '值太多，只列出最常出現的幾種；其餘可用下方欄位補上。' : '') +
+          Ui.countText(profile.blankCount) + ' 列，勾選代表「已過帳」的值' +
+          (profile.truncated ? '。來源值太多，系統只列出最常出現的幾種。' : '') +
         '</p>' +
         recountNotice(profile, draft.postingStatus) +
         comparisonNotice(profile, draft.postingStatus) +
@@ -903,8 +945,7 @@
     if (!draft.isManual) {
       return '<fieldset class="map-options__group">' +
         '<legend class="map-options__legend">人工/自動分錄代碼</legend>' +
-        '<p class="map-options__note">尚未指派「人工/自動分錄」來源欄；不指派時不判定人工或自動，' +
-          '需要這項的測試會標示為無法執行。</p>' +
+        '<p class="map-options__note">未指派「人工/自動分錄」來源欄時，需要這一欄的測試無法執行</p>' +
         '</fieldset>';
     }
 
@@ -913,9 +954,9 @@
     var mode = policy.unlistedValueKind || 'reject';
     var blank = policy.blankValueKind || 'reject';
     var modeHint = {
-      reject: '每個非空白值都要指定人工或自動。',
-      automatic: '只列出人工代碼；其他非空白值一律算自動。',
-      manual: '只列出自動代碼；其他非空白值一律算人工。'
+      reject: '每個非空白值都要指定人工或自動',
+      automatic: '其他非空白值一律算自動',
+      manual: '其他非空白值一律算人工'
     }[mode];
     var modeSelector = '<div class="map-options__field"><label>如何區分人工與自動<select class="form__select" data-manual-mode data-focus-key="manual-mode">' +
       [['reject', '分別指定人工、自動'], ['automatic', '只指定人工代碼'],
@@ -924,28 +965,29 @@
       }).join('') + '</select></label>' +
       '<p class="map-options__note">' + modeHint + '</p></div>';
     var profile = valueProfiles('gl')[draft.isManual];
-    var knownBlankCount = profile && !profile.metadataOnly && !profile.loading && !profile.error && !profileRecounting(profile, draft.isManual)
-      ? Number(profile.blankCount) : null;
     var blankSelector = '<div class="map-options__field"><label>來源空白時<select class="form__select" data-manual-blank data-focus-key="manual-blank">' +
       [['reject', '先補齊來源資料'], ['manual', '視為人工'], ['automatic', '視為自動'],
-        ['unclassified', '不判定人工或自動，保留供其他測試使用']].map(function (item) {
+        ['unclassified', '不判定人工或自動']].map(function (item) {
         return '<option value="' + item[0] + '"' + (item[0] === blank ? ' selected' : '') + '>' + item[1] + '</option>';
-      }).join('') + '</select></label>' +
-      (knownBlankCount > 0 && blank === 'reject'
-        ? '<p class="form-notice form-notice--warning">來源有 ' + Ui.countText(knownBlankCount) + ' 列空白；不選處理方式時確認配對會失敗。</p>' : '') + '</div>';
-    var sourceReady = !!profile && !profile.metadataOnly && !profile.loading && !profile.error;
+      }).join('') + '</select></label></div>';
+    var sourceReady = !!profile && !profile.metadataOnly && !profile.loading && !profileUnread(profile);
     var showCodes = !sourceReady || codeInputDrafts().manualEditor === 'codes';
     var body;
+    // 讀取被取消或被另一項作業擋下時不算失敗，在失敗提示的位置改用一般提示，按鈕、焦點接替與識別都和失敗時相同。
     if (!profile || profile.metadataOnly) {
       body = (profile && profile.sourceReadError
-        ? Ui.loadFailureHtml('讀取來源值失敗，仍可修改代碼或重新讀取。', { 'data-action': 'load-manual-profile', 'data-focus-successor': MANUAL_VALUES_FOCUS })
-        : '<p class="map-options__note"><button type="button" class="btn btn--ghost btn--tiny" data-action="load-manual-profile" data-focus-successor="' + MANUAL_VALUES_FOCUS + '">讀取來源值</button> 尚未核對來源值，可從清單選擇代碼。</p>') +
+        ? Ui.loadFailureHtml('讀取來源值失敗', { 'data-action': 'load-manual-profile', 'data-focus-successor': MANUAL_VALUES_FOCUS })
+        : profile && profile.sourceReadInterruption
+          ? Ui.loadInterruptionHtml(profile.sourceReadInterruption, { 'data-action': 'load-manual-profile', 'data-focus-successor': MANUAL_VALUES_FOCUS })
+          : '<p class="map-options__note"><button type="button" class="btn btn--ghost btn--tiny" data-action="load-manual-profile" data-focus-successor="' + MANUAL_VALUES_FOCUS + '">讀取來源值</button></p>') +
         (profile ? comparisonNotice(profile, draft.isManual) : '');
     } else if (profile.loading) {
       body = '<p class="map-options__note" data-motion-key="manual-values-state:loading" data-values-loading="manual" tabindex="-1"' +
         ' data-focus-successor="' + MANUAL_VALUES_FOCUS + '">讀取來源值中…</p>';
     } else if (profile.error) {
-      body = Ui.loadFailureHtml('讀取來源值失敗。', { 'data-action': 'load-manual-profile', 'data-focus-successor': MANUAL_VALUES_FOCUS }, { 'data-motion-key': 'manual-values-state:error' });
+      body = Ui.loadFailureHtml('讀取來源值失敗', { 'data-action': 'load-manual-profile', 'data-focus-successor': MANUAL_VALUES_FOCUS }, { 'data-motion-key': 'manual-values-state:error' });
+    } else if (profile.interruption) {
+      body = Ui.loadInterruptionHtml(profile.interruption, { 'data-action': 'load-manual-profile', 'data-focus-successor': MANUAL_VALUES_FOCUS }, { 'data-motion-key': 'manual-values-state:error' });
     } else {
       var comparisonReady = missingComparisonCodes(profile, draft.isManual).length === 0;
       var rows = profile.values.map(function (item, index) {
@@ -982,10 +1024,8 @@
       body = '<div class="map-options__values" data-motion-key="' + Ui.esc('manual-values:' + draft.isManual) + '">' +
         '<p class="map-options__note">來源欄「' + Ui.esc(draft.isManual) + '」' + (profile.countedFillDown ? '往下填補後' : '') + '共 ' +
           Ui.countText(profile.distinctCount) + ' 種值、空白 ' +
-          Ui.countText(profile.blankCount) + ' 列。' +
-          (profile.truncated ? (mode === 'reject'
-            ? '值太多，只列出最常出現的幾種；可以改成只指定一側的代碼，其餘非空白值依「如何區分人工與自動」的選擇歸類。'
-            : '值太多，只列出最常出現的幾種；沒有列出的值依「如何區分人工與自動」的選擇歸類。') : '') +
+          Ui.countText(profile.blankCount) + ' 列' +
+          (profile.truncated ? '。來源值太多，系統只列出最常出現的幾種。' : '') +
         '</p>' +
         recountNotice(profile, draft.isManual) +
         comparisonNotice(profile, draft.isManual) +
@@ -1085,9 +1125,9 @@
     var request = currentCreationDateRequest();
     if (!request) { return ''; }
     var other = (glOptions().rdeFields || []).some(function (field) { return field.label === '傳票建立日'; });
-    return '<div role="status" class="map-options__note" data-motion-key="created-date-confirm">這個來源欄目前是「' + Ui.esc(request.label) + '」欄位。' +
-      '改成傳票建立日後，這一欄會以日期讀取。' +
-      (other ? '另一個「傳票建立日」欄位會保留，請依來源欄確認是否需要。' : '') +
+    return '<div role="status" class="map-options__note" data-motion-key="created-date-confirm">這個來源欄目前是「' + Ui.esc(request.label) + '」欄位，' +
+      '改成傳票建立日後會以日期讀取' +
+      (other ? '，另一個「傳票建立日」仍會保留' : '') +
       '<button type="button" class="btn btn--ghost" data-action="confirm-created-date">把它改成傳票建立日</button>' +
       '<button type="button" class="btn btn--ghost" data-action="cancel-created-date">取消</button></div>';
   }
@@ -1125,8 +1165,8 @@
 
     return '<fieldset class="map-options__group" data-motion-key="map-options-fill-down">' +
       '<legend class="map-options__legend">往下填補空白</legend>' +
-      '<p class="map-options__note map-options__note--wide">傳票號碼或日期只寫在每張傳票第一列時，勾選那些欄位；' +
-        '確認配對時空白格補成同一來源檔內上一列的值，PBC-GL 保持原樣。配到同一個來源欄的欄位一起填補。</p>' +
+      '<p class="map-options__note map-options__note--wide">傳票號碼或日期只寫在每張傳票第一列時勾選，' +
+        '空白格補成同一來源檔內上一列的值</p>' +
       '<ul class="rde-field-list" data-preserve-scroll="fill-down-fields">' + rows + '</ul>' +
       '</fieldset>';
   }
@@ -1174,8 +1214,7 @@
 
     return '<fieldset class="map-options__group">' +
       '<legend class="map-options__legend">攸關資料元素欄位</legend>' +
-      '<p class="map-options__note map-options__note--wide">勾選要用於篩選、可靠性抽樣及底稿的欄位。' +
-        '未勾選的欄位只保留在 PBC-GL。</p>' +
+      '<p class="map-options__note map-options__note--wide">勾選要用於篩選、可靠性抽樣及底稿的欄位</p>' +
       (columns.length ? '<label>傳票建立日<select data-rde-created-date data-focus-key="rde-created-date"><option value="">選擇建立日期的來源欄</option>' +
         columns.map(function (column) { return '<option value="' + Ui.esc(column) + '"' + (selected.some(function (f) { return f.label === '傳票建立日' && f.sourceColumn === column; }) ? ' selected' : '') + '>' + Ui.esc(column) + '</option>'; }).join('') + '</select></label>' : '') +
       creationDateConfirmationHtml() +
@@ -1186,7 +1225,7 @@
             '<button type="button" class="btn btn--ghost btn--tiny" data-action="clear-all-rde" data-focus-key="rde-clear-all"' +
               (selected.length === 0 ? ' disabled' : '') + '>全部取消</button>' +
           '</div><ul class="rde-field-list" data-preserve-scroll="rde-fields">' + rows + '</ul>'
-        : '<p class="map-options__note">目前所有來源欄都已對應到 JET 欄位，沒有可額外保留的欄位。</p>') +
+        : '<p class="map-options__note">沒有可額外保留的來源欄</p>') +
       '</fieldset>';
   }
 
@@ -1245,7 +1284,7 @@
       return (
         '<section class="mapping-section">' +
           '<h3 class="mapping-section__title">' + title + '</h3>' +
-          '<p class="mapping-section__warn">尚未匯入資料，請先完成「匯入資料」。</p>' +
+          '<p class="mapping-section__warn">尚未匯入 ' + (kind === 'gl' ? 'GL' : 'TB') + '</p>' +
         '</section>'
       );
     }
@@ -1273,9 +1312,6 @@
     // 確認配對時往下填補的格數會跟著配對保存，所以重開案件也列得出來。沒有填補時不列。
     if (committed.fillDownCount) {
       facts.push('往下填補 ' + Ui.countText(committed.fillDownCount) + ' 格空白');
-    }
-    if (committed.committedUtc) {
-      facts.push('確認於 ' + new Date(committed.committedUtc).toLocaleString('zh-Hant', { hour12: false }));
     }
 
     return (
@@ -1329,7 +1365,7 @@
   function dateNoticeMessage(label, notices) {
     var unrecognized = notices.filter(function (notice) { return notice.kind === 'unrecognized'; });
     if (!unrecognized.length) {
-      return label + ' 配對提醒：來源有 ' + Ui.countText(dateNoticeTotal(notices)) + ' 筆日期需要留意，明細在欄位配對的「日期提醒」。';
+      return label + ' 配對提醒：來源有 ' + Ui.countText(dateNoticeTotal(notices)) + ' 筆日期需要留意。';
     }
     var parts = unrecognized.map(function (notice) {
       return '【' + notice.label + '】對應的來源欄位「' + notice.sourceColumn + '」有 ' +
@@ -1337,7 +1373,7 @@
     });
     var others = notices.filter(function (notice) { return notice.kind !== 'unrecognized'; });
     if (others.length) { parts.push('另有 ' + Ui.countText(dateNoticeTotal(others)) + ' 筆日期需要留意'); }
-    return label + ' 配對提醒：' + parts.join('；') + '。明細在欄位配對的「日期提醒」。';
+    return label + ' 配對提醒：' + parts.join('，') + '。';
   }
 
   // 值照原文顯示，只把後端指出的那一段包進 mark，位置不合理時就標整個值。
@@ -1393,7 +1429,7 @@
               '</li>';
           }).join('') + '</ul>' +
           (notice.omittedValueRowCount > 0
-            ? '<p class="date-notice__more">另有 ' + Ui.countText(notice.omittedValueRowCount) + ' 筆是其他的值，未列出。</p>'
+            ? '<p class="date-notice__more">另有 ' + Ui.countText(notice.omittedValueRowCount) + ' 筆其他的值未列出</p>'
             : '') +
           '</li>';
       }).join('') + '</ul></div>';
@@ -1455,7 +1491,7 @@
     var assignRow = columns.map(function (col) {
       var field = fieldForCommitted(fields, committed.mapping, col);
       return '<th class="map-grid__cell' + (field ? ' is-assigned' : '') + '">' +
-        (field ? Ui.esc(field.label) : '<span class="map-grid__unassigned">(未對應)</span>') +
+        (field ? Ui.esc(field.label) + gridReportNoteHtml(fields, field) : '<span class="map-grid__unassigned">(未對應)</span>') +
         '</th>';
     }).join('');
 
@@ -1468,9 +1504,11 @@
     if (!cache || (importInfo && cache.batchId !== importInfo.batchId) || (cache.loading && !cache.rows)) {
       bodyHtml = '<tr><td class="map-grid__loading" colspan="' + span + '">載入預覽中…</td></tr>';
     } else if (cache.error && !cache.rows) {
-      bodyHtml = '<tr><td class="map-grid__loading" colspan="' + span + '">預覽載入失敗，請重試。</td></tr>';
+      bodyHtml = '<tr><td class="map-grid__loading" colspan="' + span + '">預覽載入失敗</td></tr>';
+    } else if (cache.interruption && !cache.rows) {
+      bodyHtml = '<tr><td class="map-grid__loading" colspan="' + span + '">' + Ui.esc(cache.interruption) + '</td></tr>';
     } else if (!cache.rows.length) {
-      bodyHtml = '<tr><td class="map-grid__loading" colspan="' + span + '">最近一次匯入沒有資料列。</td></tr>';
+      bodyHtml = '<tr><td class="map-grid__loading" colspan="' + span + '">沒有資料列</td></tr>';
     } else {
       bodyHtml = cache.rows.map(function (row) {
         return '<tr>' + columns.map(function (col, i) {
@@ -1499,6 +1537,34 @@
     return hitKey ? fields.filter(function (f) { return f.key === hitKey; })[0] : null;
   }
 
+  // 簡易清單第三欄：這一列的 JET 欄位在報告與資料預覽上的名稱。金額的各種配對位置在報告上合成同一欄，
+  // 畫面上相鄰而且名稱相同，所以只在這一組的第一列畫一格，跨過整組；其餘列不畫。
+  function reportCellHtml(shownFields, index) {
+    var field = shownFields[index];
+    if (index > 0 && shownFields[index - 1].report === field.report) { return ''; }
+    var span = 1;
+    while (index + span < shownFields.length && shownFields[index + span].report === field.report) { span++; }
+    return '<td class="mapping-table__report"' + (span > 1 ? ' rowspan="' + span + '"' : '') +
+      ' title="' + Ui.esc(field.report) + '">' + Ui.esc(field.report) + '</td>';
+  }
+
+  // 對照表格裡選好的欄位下方寫報告上的名稱。同一種金額格式裡有兩個以上的位置對到同一個報告欄時，
+  // 來源欄在報告上不改名，而是合起來算出一欄，所以寫成這一欄用來算出報告上的哪一欄。
+  // GL 的金額欄同時屬於單欄金額與借貸別的格式，所以不論選哪一種格式，GL 金額那一組都寫用來算出，
+  // 這和報告保留來源欄、另外產生傳票金額欄的做法一致。TB 直接配對年度變動金額時，報告上就是這一欄改了名字。
+  // 以後修改金額格式的定義時，要一起核對這個判斷。
+  function gridReportNoteHtml(fields, field) {
+    if (!field || !field.report) { return ''; }
+    var shared = Array.isArray(field.req) && fields.some(function (candidate) {
+      return candidate !== field && candidate.report === field.report && Array.isArray(candidate.req) &&
+        candidate.req.some(function (mode) { return field.req.indexOf(mode) >= 0; });
+    });
+    // 說明與欄名各佔一行，兩行都不斷行。欄名保持完整，才能拿來和報告的欄名對照。
+    return '<small class="map-grid__report">' +
+      Ui.esc(shared ? '用來算出：' : '報告上的名稱：') +
+      '<span class="map-grid__report-name">' + Ui.esc(field.report) + '</span></small>';
+  }
+
   // 借方與貸方代碼不是來源欄，所以在表格下方另外寫出各自的值。
   function literalNoteHtml(fields, committed) {
     var notes = fields.filter(function (f) {
@@ -1522,7 +1588,7 @@
       if (shared.length > 1) {
         return '<th class="map-grid__cell is-assigned"><span class="map-grid__shared">' +
           shared.map(function (field) { return Ui.esc(field.label); }).join('、') +
-          '</span><small>共用此來源欄，可在「簡易清單」調整。</small></th>';
+          '</span><small>共用此來源欄，可在「簡易清單」調整</small></th>';
       }
       var opts = '<option value="">（不對應）</option>' + assignable.map(function (f) {
         return '<option value="' + f.key + '"' + (f.key === assigned ? ' selected' : '') + '>' +
@@ -1532,6 +1598,7 @@
         '<select class="map-grid__select" data-map-col="' + Ui.esc(col) +
           '" aria-label="來源欄「' + Ui.esc(col) + '」對應的 JET 欄位"' +
           ' data-focus-key="map-grid-' + kind + '-' + Ui.esc(col) + '">' + opts + '</select>' +
+        gridReportNoteHtml(fields, assignable.filter(function (f) { return f.key === assigned; })[0]) +
         '</th>';
     }).join('');
 
@@ -1544,9 +1611,11 @@
     if (!cache || cache.batchId !== importInfo.batchId || (cache.loading && !cache.rows)) {
       bodyHtml = '<tr><td class="map-grid__loading" colspan="' + span + '">載入預覽中…</td></tr>';
     } else if (cache.error && !cache.rows) {
-      bodyHtml = '<tr><td class="map-grid__loading" colspan="' + span + '">預覽載入失敗，請重試。</td></tr>';
+      bodyHtml = '<tr><td class="map-grid__loading" colspan="' + span + '">預覽載入失敗</td></tr>';
+    } else if (cache.interruption && !cache.rows) {
+      bodyHtml = '<tr><td class="map-grid__loading" colspan="' + span + '">' + Ui.esc(cache.interruption) + '</td></tr>';
     } else if (!cache.rows.length) {
-      bodyHtml = '<tr><td class="map-grid__loading" colspan="' + span + '">最近一次匯入沒有資料列。</td></tr>';
+      bodyHtml = '<tr><td class="map-grid__loading" colspan="' + span + '">沒有資料列</td></tr>';
     } else {
       bodyHtml = cache.rows.map(function (row) {
         return '<tr>' + columns.map(function (col, i) {
@@ -1605,30 +1674,29 @@
       if (policy.automaticValues.some(function (other) { return sameCode(value, other, column); }) &&
           !conflicts.some(function (other) { return sameCode(value, other, column); })) { conflicts.push(value); }
     });
-    if (conflicts.length) { warnings.push('人工與自動代碼重複：「' + conflicts.join('、') + '」。請保留在正確的一側後再確認。'); }
+    if (conflicts.length) { warnings.push('人工與自動代碼重複：「' + conflicts.join('、') + '」，請只留在其中一側'); }
     var profile = valueProfiles('gl')[column];
     // 只指定一側的代碼時，沒列出的值都歸到另一側。代碼還沒和來源核對時，先在確認前說清楚後果，但不阻擋確認。
     // 確認後如果後端發現這些代碼一筆都沒有，會再提醒一次。
     var listsManual = policy.unlistedValueKind === 'automatic';
     var listed = listsManual ? policy.manualValues : (policy.unlistedValueKind === 'manual' ? policy.automaticValues : []);
-    if (listed.length && (!profile || profile.metadataOnly || profile.error)) {
+    if (listed.length && (!profile || profile.metadataOnly || profileUnread(profile))) {
       // 黃色提示不過度解釋。「讀取來源值」按鈕就在旁邊，所以不另外提醒先按它確認。
-      // 讀取失敗時仍要寫出可以按「重新載入」。
-      warnings.push((listsManual ? '人工' : '自動') + '分錄代碼「' + listed.join('、') + '」尚未與來源核對；來源沒有' +
-        (listed.length > 1 ? '這些' : '此') + '代碼時，有值的列都會視為' + (listsManual ? '自動' : '人工') +
-        '分錄。' + (profile && profile.error ? '讀取來源值失敗，可按「重新載入」。' : ''));
+      warnings.push((listsManual ? '人工' : '自動') + '分錄代碼「' + listed.join('、') + '」尚未與來源核對，來源沒有' +
+        (listed.length > 1 ? '這些' : '此') + '代碼時，有值的列都視為' + (listsManual ? '自動' : '人工') +
+        '分錄');
     }
-    if (profile && !profile.metadataOnly && !profile.loading && !profile.error) {
+    if (profile && !profile.metadataOnly && !profile.loading && !profileUnread(profile)) {
       var missing = policyCodes(column).filter(function (value) { return missingSourceCode(value, column); });
-      if (missing.length) { warnings.push('「' + missing.join('、') + '」：來源裡沒有這個值，請確認是否需要修改。'); }
+      if (missing.length) { warnings.push('「' + missing.join('、') + '」：來源裡沒有這個值'); }
       if (profile.blankCount > 0 && (policy.blankValueKind || 'reject') === 'reject' && !profileRecounting(profile, column)) {
-        warnings.push('來源空白有 ' + Ui.countText(profile.blankCount) + ' 列，請在「來源空白時」選擇處理方式。');
+        warnings.push('來源空白有 ' + Ui.countText(profile.blankCount) + ' 列，請在「來源空白時」選擇處理方式');
       }
       if ((policy.unlistedValueKind || 'reject') === 'reject' && !missingComparisonCodes(profile, column).length) {
         var unclassified = (profile.values || []).filter(function (item) {
           return !policy.manualValues.concat(policy.automaticValues).some(function (value) { return sameCode(value, item.value, column); });
         }).map(function (item) { return item.value; });
-        if (unclassified.length) { warnings.push('「' + unclassified.join('、') + '」未歸類為人工或自動，請歸類，或改成只指定一側的代碼。'); }
+        if (unclassified.length) { warnings.push('「' + unclassified.join('、') + '」未歸類為人工或自動，請歸類或改成只指定一側的代碼'); }
       }
     }
     // 這些提醒不會阻擋確認，所以用代表「需要注意」的琥珀色。檢查真的沒通過時，另有紅色的「配對未完成」提示。
@@ -1651,7 +1719,7 @@
     var error = mappingCommitErrors[kind];
     if (!error) { return ''; }
     var head = '<strong>' + (kind === 'gl' ? 'GL' : 'TB') + ' 配對未完成：</strong>' +
-      (error.modified ? '<p role="status">設定已修改，請重新確認。下面是上次確認時的問題。</p>' : '');
+      (error.modified ? '<p role="status">設定已修改，以下是上次確認時的問題</p>' : '');
     var groups = Array.isArray(error.details) ? error.details.filter(function (detail) {
       return detail && detail.message;
     }) : [];
@@ -1735,15 +1803,14 @@
   function mappingBannerHtml(kind, mappingState, committed, matches) {
     var dropped = (mappingState.droppedFields || []).filter(function (item) { return !item.fromReport; });
     var droppedText = dropped.length
-      ? '新資料沒有這些來源欄，請重新選擇：' +
+      ? '找不到這些來源欄，請重新選擇：' +
         dropped.map(function (item) {
           return droppedFieldLabel(kind, item) + '（原為「' + item.column + '」）';
-        }).join('、') + '。'
+        }).join('、')
       : '';
     var text = mappingState.invalidatedByImport
-      ? '來源資料已變更，請檢查配對後按「確認配對」。' + droppedText
-      : (committed && !matches ? '配對已修改，請按「重新確認配對」儲存。'
-        : (droppedText ? '來源資料已變更。' + droppedText : ''));
+      ? (droppedText || '來源資料已變更，請檢查配對後按「確認配對」')
+      : (committed && !matches ? '配對已修改，請按「重新確認配對」儲存' : droppedText);
     // 提示會因為修改配對而出現或消失，所以標上識別：出現時從原處長出來，消失時收回去，下面的內容跟著平順移動。
     if (text) {
       return '<p class="mapping-section__warn" data-bind="mapping-banner-' + kind + '" data-motion-key="mapping-banner-' + kind + '">' +
@@ -1770,18 +1837,16 @@
       return '<div class="map-literal">' +
         '<label class="map-literal__label" for="' + litId + '">' + Ui.esc(litField.label) + ' <em class="mapping-table__req-tag">借貸代碼至少填一個</em></label>' +
         '<input class="form__input map-literal__input" type="text" id="' + litId + '" data-mapping-key="' + litField.key +
-          '" aria-label="' + Ui.esc(litField.label) + '" aria-describedby="' + litId + '-hint"' +
+          '" aria-label="' + Ui.esc(litField.label) + '"' +
           ' data-focus-key="mapping-' + kind + '-' + litField.key + '" value="' +
-          Ui.esc(litVal) + '" placeholder="如 ' + example + '">' +
-        '<span class="map-literal__hint" id="' + litId + '-hint">輸入代表' +
-          (litField.key === 'drCrCreditCode' ? '貸方' : '借方') + '的代碼，例如 ' + example + '</span></div>';
+          Ui.esc(litVal) + '" placeholder="如 ' + example + '"></div>';
     }).join('');
 
     var eligibility = mappingCommitEligibility(fields, mode, mappingState, kind);
 
     var actions =
       '<button type="button" class="jet-view jet-view--preview panel__action--start" data-action="preview-source-' + kind +
-        '" aria-label="資料預覽：' + (kind === 'gl' ? 'PBC-GL' : 'PBC-TB') + '" title="對照欄位名稱與實際內容">資料預覽</button>' +
+        '" aria-label="資料預覽：' + (kind === 'gl' ? 'PBC-GL' : 'PBC-TB') + '">資料預覽</button>' +
       (committed
         ? '<button type="button" class="btn btn--ghost" data-action="restore-' + kind + '">取消變更</button>'
         : '') +
@@ -1815,7 +1880,8 @@
     var banner = mappingBannerHtml(kind, mappingState, committed, matches);
 
     var eligibility = mappingCommitEligibility(fields, mode, mappingState, kind);
-    var rows = fieldsForMode(fields, mode).map(function (field) {
+    var shownFields = fieldsForMode(fields, mode);
+    var rows = shownFields.map(function (field, index) {
       var required = !field.literal && Ui.isRequired(field, mode);
       var current = mappingState.draft[field.key] || '';
 
@@ -1849,12 +1915,13 @@
           '<td class="mapping-table__label">' + field.label +
             (field.literal ? ' <em class="mapping-table__req-tag">借貸代碼至少填一個</em>' : required ? ' <em class="mapping-table__req-tag">必填</em>' : '') + '</td>' +
           '<td>' + control + '</td>' +
+          reportCellHtml(shownFields, index) +
         '</tr>';
     }).join('');
 
     var actions =
       '<button type="button" class="jet-view jet-view--preview panel__action--start" data-action="preview-source-' + kind +
-        '" aria-label="資料預覽：' + (kind === 'gl' ? 'PBC-GL' : 'PBC-TB') + '" title="對照欄位名稱與實際內容">資料預覽</button>' +
+        '" aria-label="資料預覽：' + (kind === 'gl' ? 'PBC-GL' : 'PBC-TB') + '">資料預覽</button>' +
       (committed
         ? '<button type="button" class="btn btn--ghost" data-action="restore-' + kind + '">取消變更</button>'
         : '') +
@@ -1872,7 +1939,7 @@
         requiredSummaryHtml(eligibility, mappingState, kind, false) +
         '<div class="map-layout" data-motion-key="map-layout-' + kind + '"' + mapLayoutPanelAttributes(kind) + '>' +
           '<div class="map-layout__main mapping-table-wrap" data-preserve-scroll="mapping-table-' + kind + '"><table class="mapping-table">' +
-            '<thead><tr><th>JET 欄位</th><th>來源欄位</th></tr></thead>' +
+            '<thead><tr><th>JET 欄位</th><th>來源欄位</th><th>報告上的名稱</th></tr></thead>' +
             '<tbody>' + rows + '</tbody>' +
           '</table></div>' +
         '</div>' +
@@ -2458,7 +2525,7 @@
       commitBtn.addEventListener('click', function () {
         // 確認配對會清除第四步已儲存和未儲存的科目分類。還有沒儲存的分類時先詢問使用者，沒有時直接確認。
         if (!Ui.pendingAccountCategoryCount()) { commitMapping(); return; }
-        Ui.confirmPendingAccountCategories('確認配對後，第四步已儲存和未儲存的科目分類都會清除。', '繼續確認', { saveable: false })
+        Ui.confirmPendingAccountCategories('確認配對後，「資料驗證與測試」裡已儲存和未儲存的科目分類都會清除。', '繼續確認', { saveable: false })
           .then(function (proceed) { if (proceed) { commitMapping(); } });
       });
     }
@@ -2557,7 +2624,7 @@
             project: project,
             importInfo: importInfo,
             // 後端沒有附原因時的句子。
-            message: Ui.errorText(error, '確認配對未完成，請再試一次。'),
+            message: Ui.errorText(error, '請再試一次'),
             details: error && Array.isArray(error.details) ? error.details : null
           };
           Store.touch();

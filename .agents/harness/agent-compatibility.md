@@ -1,6 +1,6 @@
 # JET 的 AI Agent 相容方式
 
-更新日期：2026-11-24
+更新日期：2026-12-03
 
 Codex、Claude Code 與 VS Code 共用根目錄 `AGENTS.md`、現行規格和 `tools/verify.ps1`。平台設定只負責載入與執行既有規則，不另定產品方向。
 本次核對儲存庫設定、共用 hook 原始碼與下列官方文件；沒有重跑三個平台的 session 載入測試。官方支援、設定存在與本機實際生效要分開判斷。
@@ -81,11 +81,15 @@ Codex 的專案指示預設合計上限為 32 KiB，包含其他目錄層，不�
 | `deny` | `git add -A`、`--all`、`-u`、`--update`、`.`，`git write-tree`，`git stash --all` 與 `-a` | 只能加入使用者確認的明確路徑 |
 | `deny` | 用 Edit 寫入六個私人資料根目錄：`data/test-case`、`data/temporary-test-case`、`data/legacy-parity-work`、`data/private`、`data/real-case`、`data/customer-data` | 私人資料可在本機讀取核對，不得寫入、複製進儲存庫或送出 |
 | `deny` | 修改 `docs/jet-template-v1.html` 與 `docs/jet-template-v2.html` | 已裁定保留的範本，沒有明確要求不改 |
-| `ask` | 編輯 `docs/history/**` | 歷史文件是引用的原文來源，動它要先問過人 |
 | `ask` | `git commit`、`push`、`remote`、`reset`、`checkout`、`restore`、`clean`、`stash`、`add` | 沒有明確指令時不執行 |
 
 `deny` 壓過 `allow`；`ask` 不是永久封鎖，只是強制在執行前問過人。`git add --update` 是 `-u` 的完整寫法，
 2026-10-16 起兩個平台都直接封鎖。
+
+編輯 `docs/history/**` 原本也列在 `ask`。2026-12-03 使用者把它刪掉，原話是：「這期間發生有許多額外需要由我確認允許的選項，
+請你優化 "自動模式" 的策略，讓 docs/history 不需要我額外手動允許你也能自動繼續處理工作」。
+Agent 依規定要在 `docs/history/test-change-records.md` 補紀錄，也要把結束的計畫移進 `docs/history/`，每次都等人按允許，
+使用者不在時整個工作就停住。歷史文件仍是引用的原文來源，改寫已有內容時照 `AGENTS.md`「事實保真」的規定。
 
 這一層只擋 Claude Code 自己發出的命令與同名工具：Edit 的路徑規則不擋經由 shell 寫檔，子程序自行開檔也不受影響。
 私人目錄的讀取不攔截，由 `AGENTS.md` 的「可讀不可寫、不送出」約束

@@ -38,7 +38,7 @@ public sealed class ExportValidationReportsTypedSeamTests
         Assert.True(wire.GetProperty("ok").GetBoolean());
         Assert.Equal(2, wire.GetProperty("publishedReports").GetArrayLength());
         Assert.Equal(JsonValueKind.Null, wire.GetProperty("reports").ValueKind);
-        Assert.Equal("檔案已產生，但報告清單沒有更新；重新開啟案件就會更新，不必重新產生。",
+        Assert.Equal("檔案已產生，但報告清單沒有更新，重新開啟案件就會更新。",
             wire.GetProperty("reportWarning").GetString());
         Assert.Equal(1, reports.WriteBatchCalls);
         Assert.Equal(1, writer.Calls);

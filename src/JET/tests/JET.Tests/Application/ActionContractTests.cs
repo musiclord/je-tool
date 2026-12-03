@@ -346,28 +346,16 @@ public sealed class ActionContractTests(DemoProjectFixture fixture) : IClassFixt
             positioning,
             "aggregateGuidance",
             "signalGuidance",
-            "reportGuidance",
-            "overviewGuidance",
-            "exportDefaultGuidance",
-            "exportPendingRunGuidance");
+            "reportGuidance");
         Assert.Equal(
             "查看編製人員與較少使用科目的分錄筆數及金額。",
             positioning.GetProperty("aggregateGuidance").GetString());
         Assert.Equal(
-            "符合條件的分錄供初步查核；請在「進階條件篩選」設定本案的測試範圍。",
+            "符合條件的分錄供初步查核",
             positioning.GetProperty("signalGuidance").GetString());
         Assert.Equal(
-            "可在此產生預篩選報告，或在匯出底稿時一併產生。不產生也可繼續篩選與匯出底稿。",
+            "可在此產生預篩選報告，或在匯出底稿時一併產生。",
             positioning.GetProperty("reportGuidance").GetString());
-        Assert.Equal(
-            "預篩選呈現查核期間分錄的分布與符合條件的分錄，是否需進一步查核由審計員判斷。",
-            positioning.GetProperty("overviewGuidance").GetString());
-        Assert.Equal(
-            "預設一併產出預篩選報告；取消勾選不影響其他報告及底稿內容。",
-            positioning.GetProperty("exportDefaultGuidance").GetString());
-        Assert.Equal(
-            "尚無預篩選結果，匯出時會先執行預篩選；資料量大時需要數分鐘到十餘分鐘。",
-            positioning.GetProperty("exportPendingRunGuidance").GetString());
 
         var resultRef = JsonShape.Obj(data, "resultRef");
         JsonShape.HasExactKeys(resultRef, "resultId", "generatedUtc", "logicVersion");
@@ -484,7 +472,7 @@ public sealed class ActionContractTests(DemoProjectFixture fixture) : IClassFixt
         var data = await fixture.Host.DispatchAsync(
             "query.dataPreview", JsonSerializer.Serialize(new { dataset = "gl" }));
 
-        // 資料預覽依欄位配對列出欄位，欄名和欄位配對畫面相同。回應另帶 columnDetails，
+        // 資料預覽依欄位配對列出欄位，欄名和報告上的配對後欄位名稱相同。回應另帶 columnDetails，
         // 依 columns 的順序寫出每欄的名稱與型別。
         JsonShape.HasExactKeys(data, "dataset", "columns", "columnDetails", "rows", "totalCount", "stats");
         JsonShape.Str(data, "dataset");

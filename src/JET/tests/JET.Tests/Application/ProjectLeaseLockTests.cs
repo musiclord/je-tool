@@ -38,7 +38,7 @@ public sealed class ProjectLeaseLockTests
             Assert.Equal(JsonValueKind.String, deleted.GetProperty("message").ValueKind);
             Assert.Equal(
                 // 訊息稱「案件資料夾」，因為資料夾裡可能還有報告與底稿。
-                                "案件已刪除，但案件資料夾未能完全刪除，請自行確認並刪除剩餘的檔案。",
+                                "案件已刪除，但案件資料夾未完全刪除，請自行刪除剩餘的檔案。",
                 deleted.GetProperty("message").GetString());
             // 資料庫確實已經刪除：jet.db 在清理資料夾之前就刪掉，交易也已 commit。
             Assert.False(File.Exists(Path.Combine(projectDir, "jet.db")));

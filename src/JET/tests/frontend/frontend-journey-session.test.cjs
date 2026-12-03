@@ -7,10 +7,11 @@
 //
 // 前面的測試不檢查訊息面板的句子與後端原因句子，包括離開失敗與進度儲存失敗，也不測第五步的儲存與移除流程。
 // 離開失敗與進度儲存失敗的訊息在本檔最後核對。
+// 最後兩個測試改用整個 JET 畫面的 bootFullApp，核對換案件時訊息面板只留新案件的訊息。
 // 預期值一律寫死，不讀正式常數，action payload 用 deepEqual 精確比對。
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { remapAppFixture, settle, plain, savedBlankDescription, validationResultData } = require('./support/frontend-fixtures.cjs');
+const { remapAppFixture, settle, plain, savedBlankDescription, validationResultData, bootFullApp, flush } = require('./support/frontend-fixtures.cjs');
 
 const committedMapping = { gl: { mapping: {}, amountMode: 'dual', committedUtc: '2026-01-02T03:04:00Z' },
   tb: { mapping: {}, changeMode: 'debitCredit', committedUtc: '2026-01-02T03:05:00Z' } };
@@ -217,7 +218,7 @@ for (const action of ['app-back-picker', 'app-exit']) test('leaving the case thr
   assert.equal(f.state.busy, false);
   assert.equal(f.requests.some(r => r.action === 'hostExitApp'), false);
   // 訊息分三級，離開案件失敗屬於錯誤。
-  assert.deepEqual(messageList(f)[0], { text: '無法離開案件，已保留目前畫面：合成：案件鎖沒有釋放', level: 'error' });
+  assert.deepEqual(messageList(f)[0], { text: '無法離開案件：合成：案件鎖沒有釋放', level: 'error' });
 });
 
 test('leaving while the backend says another operation is running is an attention line, with the cancel hint only when there is something to cancel', async () => {
@@ -234,18 +235,110 @@ test('leaving while the backend says another operation is running is an attentio
   f = remapAppFixture(); f.store.setView('workflow');
   f.store.setBusy(true, '產生工作底稿'); f.store.setBusyRequest('synthetic-request');
   f.click('[data-action="app-back-picker"]'); await settle();
-  assert.deepEqual(messageList(f)[0], { text: '作業還在進行。請先按「取消作業」，等取消完成後再試一次。', level: 'warn' });
-  assert.equal(f.state.busyDetail, '作業還在進行。請先按「取消作業」，等取消完成後再試一次。');
+  assert.deepEqual(messageList(f)[0], { text: '作業還在進行，請先按「取消作業」。', level: 'warn' });
+  assert.equal(f.state.busyDetail, '作業還在進行，請先按「取消作業」。');
   assert.equal(f.requests.some(r => r.action === 'projectReleaseLock'), false);
 });
 
-test('when the current step cannot be saved on the way out, the auditor is told where the case will reopen and still leaves', async () => {
+// 作業還在進行時按視窗的關閉鈕，視窗程式呼叫畫面上離開案件用的同一個提示，所以說法和「回首頁」相同。
+test('closing the window while an operation runs gives the same hint as leaving the case', () => {
+  let f = remapAppFixture(); f.store.setView('workflow');
+  f.store.setBusy(true, '產生工作底稿'); f.store.setBusyRequest('synthetic-request');
+  assert.equal(typeof f.window.JetUi.showBusyDepartureGuidance, 'function', 'the window program can call the hint');
+  f.window.JetUi.showBusyDepartureGuidance('關閉視窗');
+  assert.deepEqual(messageList(f)[0], { text: '作業還在進行，請先按「取消作業」。', level: 'warn' });
+  assert.equal(f.state.busyDetail, '作業還在進行，請先按「取消作業」。');
+
+  // 畫面上沒有進行中的作業，但後端還在忙時，只記一則需要注意，請使用者等作業完成。
+  f = remapAppFixture(); f.store.setView('workflow');
+  f.window.JetUi.showBusyDepartureGuidance('關閉視窗');
+  assert.deepEqual(messageList(f)[0], { text: '作業還在進行，請等它完成後再試一次。', level: 'warn' });
+  assert.equal(f.state.busyDetail, null);
+});
+
+// 切換步驟時記下目前步驟，後端回覆另一項作業還在進行。畫面已經切過去，使用者不必做任何事，
+// 沒記住只影響下次開啟案件時停在哪一步，所以訊息面板不記任何一則，也不寫後端原句。
+test('switching steps while the backend says another operation is running adds no message because the screen already switched', async () => {
+  const f = remapAppFixture(); f.store.setView('workflow');
+  for (const kind of ['gl', 'tb']) f.store.setImportResult(kind, importedState[kind]);
+  const before = messageList(f).length;
+  f.window.JetUi.gotoStep(2); await settle();
+  assert.equal(f.state.currentStepIndex, 2, 'the screen follows the click');
+  f.request('projectSaveProgress').reject({ code: 'operation_in_progress', message: '合成：後端原句' }); await settle(); await settle();
+  assert.equal(f.state.currentStepIndex, 2, 'the screen stays on the step that was clicked');
+  assert.deepEqual(messageList(f).slice(0, messageList(f).length - before), []);
+  assert.ok(!JSON.stringify(messageList(f)).includes('合成：後端原句'), 'the backend sentence is not shown');
+});
+
+test('when the current step cannot be saved on the way out, the auditor is told the step was not remembered and still leaves', async () => {
   const f = remapAppFixture(); f.store.setView('workflow');
   f.click('[data-action="app-back-picker"]'); await settle();
   f.request('projectSaveProgress').reject({ code: 'synthetic', message: '合成：位置寫不進去。' }); await settle();
-  // 原因結尾的句號拿掉後，再接上固定的下一句。
-  assert.ok(messageList(f).some(m => m.text === '目前所在的步驟未能儲存：合成：位置寫不進去。下次開啟此案件時，會回到上次儲存的步驟。' && m.level === 'error'),
+  // 原因結尾已有句號時不重複，整句只留一個句號。
+  assert.ok(messageList(f).some(m => m.text === '未能記住目前步驟：合成：位置寫不進去。' && m.level === 'error'),
     'the step that could not be saved is explained');
   f.request('projectReleaseLock').resolve({}); await settle();
   assert.equal(f.state.view, 'picker', 'leaving continues after the position could not be saved');
+});
+
+// 瀏覽器的 form 可以用欄位名稱直接取到欄位，假 DOM 沒有這個功能，所以這裡補上。
+function namedForm(form) {
+  assert.ok(form, 'form rendered');
+  for (const node of form.querySelectorAll('input,select')) {
+    const name = node.getAttribute('name');
+    if (name) form[name] = node;
+  }
+  return form;
+}
+// 和瀏覽器一樣，改了欄位的值就送出會冒泡的 input 事件。
+function typeInto(field, value) { field.value = value; field.dispatch('input'); }
+// 訊息面板畫出來的本文與未讀徽章。
+function shownMessages(f) { return f.$('[data-bind="message-list"]').querySelectorAll('.messages__text').map(node => node.textContent); }
+function badgeText(f) { const badge = f.$('[data-bind="message-badge"]'); return badge.hidden ? null : badge.textContent; }
+
+// 開啟甲案、讓一項作業失敗留下訊息，再回到案件清單。
+async function leaveCaseWithMessages(f) {
+  f.click('[data-action="picker-open"][data-project-id="合成甲案"]');
+  f.reply('project.load', { project: { projectId: '合成甲案', databaseProvider: 'sqlite', periodStart: '2025-01-01', periodEnd: '2025-12-31', currentStep: 1 } }); await flush();
+  f.reply('log.recent', { messages: [{ level: 'info', text: '合成：甲案以前的紀錄。', occurredUtc: '2026-01-01T00:00:00Z' }] }); await flush();
+  const done = f.ui.run('合成作業', () => f.api.systemPing({}));
+  f.fail(f.sent('system.ping').at(-1), { code: 'synthetic', message: '合成作業原因。' }); await done; await flush();
+  assert.ok(f.messages().length >= 2, 'the first case has messages');
+  f.click('[data-action="app-back-picker"]'); await flush();
+  f.reply('project.saveProgress', {}); await flush();
+  f.reply('project.releaseLock', {}); await flush();
+  f.reply(f.sent('project.listLocal').at(-1), { projects: f.state().projects }); await flush();
+  assert.equal(f.state().view, 'picker');
+}
+
+test('after leaving one case, creating and opening a new case shows only the new case\'s messages and counts unread from them', async () => {
+  const f = await bootFullApp([{ projectId: '合成甲案', databaseProvider: 'sqlite' }]);
+  await leaveCaseWithMessages(f);
+  f.click('[data-action="picker-new"]'); await flush();
+  const form = namedForm(f.$('.stepflow-item--current .stepflow-item__body').querySelector('[data-bind="create-form"]'));
+  for (const [name, value] of Object.entries({ projectName: '合成丙案', periodStart: '2025-01-01', periodEnd: '2025-12-31' })) typeInto(form[name], value);
+  form.dispatch('submit', { target: form });
+  f.reply('project.create', { projectId: '合成丙案', warnings: ['合成：建案提醒。'] }); await flush();
+  f.reply('project.load', { project: { projectId: '合成丙案', databaseProvider: 'sqlite', periodStart: '2025-01-01', periodEnd: '2025-12-31', currentStep: 0 } }); await flush();
+  assert.equal(f.state().project.projectId, '合成丙案');
+  assert.deepEqual(f.messages(), [{ text: '合成：建案提醒。', level: 'warn' }, { text: '案件「合成丙案」已建立。', level: 'info' }]);
+  assert.equal(f.state().messagesUnseen, 2);
+  assert.deepEqual(shownMessages(f), ['合成：建案提醒。', '案件「合成丙案」已建立。']);
+  assert.equal(badgeText(f), '2');
+});
+
+test('opening another case whose message history cannot be read shows only the line for opening it, without the earlier case or the case list messages', async () => {
+  const f = await bootFullApp([{ projectId: '合成甲案', databaseProvider: 'sqlite' }, { projectId: '合成乙案', databaseProvider: 'sqlite' }]);
+  await leaveCaseWithMessages(f);
+  f.click('[data-action="picker-refresh-local"]'); await flush();
+  f.fail(f.sent('project.listLocal').at(-1), { code: 'synthetic', message: '合成：清單讀不出來' }); await flush();
+  assert.ok(f.messages().some(m => m.level === 'error'), 'the case list left an error line');
+  f.click('[data-action="picker-open"][data-project-id="合成乙案"]');
+  f.reply('project.load', { project: { projectId: '合成乙案', databaseProvider: 'sqlite', periodStart: '2025-01-01', periodEnd: '2025-12-31', currentStep: 1 } }); await flush();
+  f.fail('log.recent', { code: 'synthetic', message: '合成：紀錄讀不出來' }); await flush();
+  assert.equal(f.state().project.projectId, '合成乙案');
+  assert.deepEqual(f.messages(), [{ text: '已開啟案件「合成乙案」。', level: 'info' }]);
+  assert.equal(f.state().messagesUnseen, 1);
+  assert.deepEqual(shownMessages(f), ['已開啟案件「合成乙案」。']);
+  assert.equal(badgeText(f), '1');
 });

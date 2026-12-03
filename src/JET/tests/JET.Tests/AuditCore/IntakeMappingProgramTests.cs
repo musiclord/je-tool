@@ -226,7 +226,7 @@ public sealed class IntakeMappingProgramTests
 
         Assert.Equal(JetErrorCodes.ProjectionFailed, error.Code);
         Assert.Equal(
-                        "檔案有 2 列無法讀取：第 3 列：日期「2025/13/01」不是 2026-12-31 這種格式；第 4 列：日期空白",
+                        "檔案有 2 列無法讀取：第 3 列：日期「2025/13/01」不是 2026-12-31 這種格式、第 4 列：日期空白",
             error.Message);
     }
 
@@ -336,8 +336,8 @@ public sealed class IntakeMappingProgramTests
 
         Assert.Equal(JetErrorCodes.ProjectionFailed, error.Code);
         Assert.Equal(
-            "檔案有 3 列無法讀取：第 3 列：日期「2025/13/01」不是 2026-12-31 這種格式；"
-            + "第 4 列：日期「45292」不是 2026-12-31 這種格式；第 5 列：日期「12/31」不是 2026-12-31 這種格式",
+            "檔案有 3 列無法讀取：第 3 列：日期「2025/13/01」不是 2026-12-31 這種格式、"
+            + "第 4 列：日期「45292」不是 2026-12-31 這種格式、第 5 列：日期「12/31」不是 2026-12-31 這種格式",
             error.Message);
     }
 
@@ -491,7 +491,7 @@ public sealed class IntakeMappingProgramTests
 
         Assert.Equal(JetErrorCodes.ProjectionFailed, error.Code);
         Assert.Equal(
-            "科目配對範本有 1 列無法讀取，本次匯入未儲存：第 3 列：分類名稱超過 400 個字，請縮短來源資料。",
+            "科目配對範本有 1 列無法讀取，本次未匯入：第 3 列：分類名稱超過 400 個字",
             error.Message);
     }
 
@@ -501,8 +501,8 @@ public sealed class IntakeMappingProgramTests
     internal void AccountMappingProjection_PreservesProviderSpecificFailureText()
     {
         const string expected =
-            "科目配對範本有 1 列無法讀取，本次匯入未儲存：第 7 列：分類「bad」不在本案件的科目分類中（Revenue、Receivables、Cash、Receipt in advance、Others），請改用清單中的分類名稱；"
-            + "要新增分類，請先把這一欄的欄名改成「Standardized Account Name*」。";
+            "科目配對範本有 1 列無法讀取，本次未匯入：第 7 列：分類「bad」不存在，"
+            + "請改用現有分類，或把欄名改成「Standardized Account Name*」";
         var projection = JetAuditProgram.PrepareAccountMappingProjection(
             ["甲", "乙", "丙"]);
         projection.Observe(Row(
@@ -529,8 +529,8 @@ public sealed class IntakeMappingProgramTests
     public void AccountMappingProjection_OnlyCategoryColumnFoundByPosition_DoesNotAddCategory()
     {
         const string expected =
-            "科目配對範本有 1 列無法讀取，本次匯入未儲存：第 5 列：分類「存貨」不在本案件的科目分類中（Revenue、Receivables、Cash、Receipt in advance、Others），請改用清單中的分類名稱；"
-            + "要新增分類，請先把這一欄的欄名改成「Standardized Account Name*」。";
+            "科目配對範本有 1 列無法讀取，本次未匯入：第 5 列：分類「存貨」不存在，"
+            + "請改用現有分類，或把欄名改成「Standardized Account Name*」";
         var projection = JetAuditProgram.PrepareAccountMappingProjection(
             ["科目代號", "科目名稱", "類別"]);
         projection.Observe(Row(5, ("科目代號", "1301"), ("科目名稱", "商品存貨"), ("類別", "存貨")));
@@ -540,6 +540,24 @@ public sealed class IntakeMappingProgramTests
 
         Assert.Equal(JetErrorCodes.ProjectionFailed, error.Code);
         Assert.Equal(expected, error.Message);
+        Assert.Empty(projection.AddedCategories);
+    }
+
+    // 照欄位順序認出分類欄、有好幾列分類不存在時，每列只寫哪一列的哪個分類不存在，該怎麼改只在最後寫一次。
+    [Fact]
+    public void AccountMappingProjection_SeveralUnknownCategoriesByPosition_GivesTheNextStepOnce()
+    {
+        const string nextStep = "請改用現有分類，或把欄名改成「Standardized Account Name*」";
+        var projection = JetAuditProgram.PrepareAccountMappingProjection(["甲", "乙", "丙"]);
+        projection.Observe(Row(5, ("甲", "1101"), ("乙", "現金"), ("丙", "A")));
+        projection.Observe(Row(6, ("甲", "1102"), ("乙", "銀行存款"), ("丙", "B")));
+
+        var error = Assert.Throws<JetActionException>(() => projection.Complete(2, "mapping.csv"));
+
+        Assert.Equal(JetErrorCodes.ProjectionFailed, error.Code);
+        Assert.Contains("第 5 列：分類「A」不存在", error.Message, StringComparison.Ordinal);
+        Assert.Contains("第 6 列：分類「B」不存在", error.Message, StringComparison.Ordinal);
+        Assert.Equal(1, error.Message.Split(nextStep).Length - 1);
         Assert.Empty(projection.AddedCategories);
     }
 
@@ -589,7 +607,7 @@ public sealed class IntakeMappingProgramTests
 
         Assert.Equal(JetErrorCodes.ProjectionFailed, error.Code);
         Assert.Equal(
-            "科目配對範本有 2 列無法讀取，本次匯入未儲存：第 3 列：科目編號超過 450 個字，請縮短來源資料。 第 4 列：科目名稱超過 400 個字，請縮短來源資料。",
+            "科目配對範本有 2 列無法讀取，本次未匯入：第 3 列：科目編號超過 450 個字、第 4 列：科目名稱超過 400 個字",
             error.Message);
     }
 
@@ -617,7 +635,7 @@ public sealed class IntakeMappingProgramTests
 
         Assert.Equal(JetErrorCodes.ProjectionFailed, error.Code);
         Assert.Equal(
-            "授權編製人員清單有 1 列無法讀取，本次匯入未儲存：第 3 列：人員識別值超過 450 個字，請縮短來源資料或改選其他識別欄。",
+            "授權編製人員清單有 1 列無法讀取，本次未匯入：第 3 列：人員識別值超過 450 個字",
             error.Message);
     }
 
@@ -651,7 +669,7 @@ public sealed class IntakeMappingProgramTests
                     Row(4, ("Date_of_Holiday", "2025-01-02"), ("Holiday_Name", new string('節', 256)))),
                 CancellationToken.None));
         Assert.Equal(JetErrorCodes.ProjectionFailed, error.Code);
-        Assert.Equal("檔案有 1 列無法讀取：第 3 列：「Holiday_Name」超過 256 個字，請縮短來源資料", error.Message);
+        Assert.Equal("檔案有 1 列無法讀取：第 3 列：「Holiday_Name」超過 256 個字", error.Message);
 
         var entries = await JetAuditProgram.ProjectCalendarFileAsync(
             plan,

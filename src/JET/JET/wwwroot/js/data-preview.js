@@ -57,7 +57,7 @@
   });
 
   // 沒有 columnDetails 的資料集，用這份固定的欄位鍵值與顯示名稱對照表（query.dataPreview）。GL 兩頁、TB、科目配對與 PBC 兩頁的欄名
-  // 由回應的 columnDetails 提供，和欄位配對畫面同名，所以這裡不另外列。
+  // 由回應的 columnDetails 提供，所以這裡不另外列。GL 兩頁與 TB 用報告上的名稱，例如「過帳碼_JE」。
   var COLUMN_LABELS = {
     preparerName: '人員代號或姓名',
     // calendar
@@ -167,7 +167,7 @@
     if (elBody) {
       elBody.removeAttribute('aria-busy');
       elBody.removeAttribute('data-preview-state');
-      elBody.innerHTML = '<p class="data-preview__hint">正在切換案件，新案件的資料載入後會自動更新預覽。</p>';
+      elBody.innerHTML = '<p class="data-preview__hint">正在切換案件</p>';
     }
     if (elNote) { elNote.innerHTML = ''; }
     syncTabs();
@@ -210,9 +210,6 @@
       Ui.bindMenus(elTabs);
     }
     renderFilter();
-    if (elBody) {
-      elBody.innerHTML = '<p class="data-preview__hint">切換上方資料表以載入預覽。</p>';
-    }
 
     initPreviewResize();
     initCompactPreviewMode();
@@ -483,24 +480,48 @@
     elBody.innerHTML =
       '<div class="data-preview__status" role="status">' +
         '<strong>正在載入「' + Ui.esc(previewDatasetLabel(dataset)) + '」</strong>' +
-        '<span>預覽完成前不顯示上一份資料。</span>' +
       '</div>';
     if (elNote) { elNote.innerHTML = ''; }
   }
 
+  // 讀取被取消或被另一項作業擋下時不算失敗。這時用和「正在載入」相同的一般樣式，在原位置寫出原因並附上「重新載入」。
   function renderPreviewError(dataset, error) {
     if (!elBody) { return; }
     clearPreviewRequestState();
     elBody.setAttribute('data-preview-state', 'error');
-    var message = Ui.errorText(error, '無法讀取這份資料預覽。');
-    elBody.innerHTML =
-      '<div class="data-preview__status data-preview__status--error" role="alert">' +
-        '<strong>載入失敗</strong>' +
-        '<span>' + Ui.esc(message) + '</span>' +
-        '<button type="button" class="btn btn--ghost btn--tiny" data-action="retry-data-preview" ' +
-          'data-dataset="' + Ui.esc(dataset) + '">重新載入</button>' +
-      '</div>';
+    var interruption = Ui.readInterruptionText(error);
+    var retry = '<button type="button" class="btn btn--ghost btn--tiny" data-action="retry-data-preview" ' +
+      'data-dataset="' + Ui.esc(dataset) + '">重新載入</button>';
+    elBody.innerHTML = interruption
+      ? '<div class="data-preview__status" role="status">' +
+          '<strong>' + Ui.esc(interruption) + '</strong>' + retry +
+        '</div>'
+      : '<div class="data-preview__status data-preview__status--error" role="alert">' +
+          '<strong>載入失敗</strong>' +
+          '<span>' + Ui.esc(Ui.errorText(error, '無法讀取資料預覽')) + '</span>' + retry +
+        '</div>';
     if (elNote) { elNote.innerHTML = ''; }
+  }
+
+  // 換頁沒有讀到時，保留上一頁的內容，在下方寫出原因並附上「重新載入」。被取消或被另一項作業擋下時用一般樣式。
+  function appendPageReadError(dataset, error) {
+    var interruption = Ui.readInterruptionText(error);
+    var block = document.createElement('div');
+    block.className = interruption ? 'data-preview__status' : 'data-preview__status data-preview__status--error';
+    block.setAttribute('role', interruption ? 'status' : 'alert');
+    block.innerHTML = '<span>' + Ui.esc(interruption || Ui.errorText(error, '換頁失敗')) + '</span>' +
+      '<button type="button" class="btn btn--ghost btn--tiny" data-action="retry-data-preview" data-dataset="' + Ui.esc(dataset) + '">重新載入</button>';
+    elBody.appendChild(block);
+  }
+
+  // 換頁的回應不再採用、之後也沒有送出新的讀取時，拿掉讀取中的記號，並用目前顯示的那一頁重畫頁碼列，讓換頁鈕恢復可按。
+  // 面板收合期間資料更新時會這樣，面板展開時照 dirty 的做法重新讀取。
+  // 還沒有顯示任何一頁時，畫面維持「正在載入」，等那次重新讀取。
+  function settleDroppedRead(previous) {
+    previewBusy = false;
+    if (!elBody || !previous) { return; }
+    elBody.removeAttribute('aria-busy');
+    renderNote(previous.data);
   }
 
   function refresh(page) {
@@ -509,7 +530,7 @@
       loadedOnce = false; // 還沒有案件，等有案件時再由訂閱者自動載入一次
       if (elBody) {
         clearPreviewRequestState();
-        elBody.innerHTML = '<p class="data-preview__hint">尚未開啟案件。開啟案件後即可預覽資料。</p>';
+        elBody.innerHTML = '<p class="data-preview__hint">尚未開啟案件</p>';
       }
       if (elNote) { elNote.innerHTML = ''; }
       return;
@@ -561,6 +582,8 @@
           successfulPreview = { dataset: dataset, exclusionReason: exclusionReason, projectId: projectId, dataGeneration: dataGeneration, data: data };
           renderPreview(dataset, data);
           elBody.scrollTop = 0;
+        } else if (acceptResponse.isLatest()) {
+          settleDroppedRead(previous);
         }
       }).catch(function (error) {
         // 跨案件或跨世代的舊請求失敗時直接忽略，以免錯誤出現在目前案件的訊息裡。只有目前有效的請求失敗時，才交給 runBackground 顯示。
@@ -568,15 +591,11 @@
           previewBusy = false;
           if (previous) {
             renderPreview(dataset, previous.data);
-            var errorBlock = document.createElement('div');
-            errorBlock.className = 'data-preview__status data-preview__status--error';
-            errorBlock.setAttribute('role', 'alert');
-            errorBlock.innerHTML = '<span>' + Ui.esc(Ui.errorText(error, '換頁失敗。')) + '</span>' +
-              '<button type="button" class="btn btn--ghost btn--tiny" data-action="retry-data-preview" data-dataset="' + Ui.esc(dataset) + '">重新載入</button>';
-            elBody.appendChild(errorBlock);
+            appendPageReadError(dataset, error);
           } else { renderPreviewError(dataset, error); }
           throw error;
         }
+        if (acceptResponse.isLatest()) { settleDroppedRead(previous); }
       });
     });
   }
@@ -599,9 +618,10 @@
     var details = Array.isArray(data.columnDetails) ? data.columnDetails : null;
     var numeric = columns.map(function (c, i) { return !!(details && details[i] && details[i].valueType === 'amount'); });
 
+    // 每一欄以後端的欄位鍵識別，使用者調整過的欄寬在翻頁與換資料表再回來時照樣套用（見 Ui.bindColumnResize）。
     var head = '<tr>' + columns.map(function (c, i) {
       var label = details ? (details[i] && details[i].label) || c : COLUMN_LABELS[c] || c;
-      return '<th' + (numeric[i] ? ' class="num"' : '') + '>' + Ui.esc(label) + '</th>';
+      return '<th' + (numeric[i] ? ' class="num"' : '') + ' data-column-key="' + Ui.esc(c) + '">' + Ui.esc(label) + '</th>';
     }).join('') + '</tr>';
 
     var body = rows.map(function (row) {
@@ -616,12 +636,12 @@
 
     elBody.innerHTML =
       '<table class="data-preview__table"><thead>' + head + '</thead><tbody>' + body + '</tbody></table>';
+    Ui.bindColumnResize(elBody.querySelector('table'));
 
     renderNote(data);
   }
 
-  // 底部註記：左邊顯示實際列數與欄數，右邊顯示橫向捲動提示；
-  // GL 有概況統計時會另補一列，方便進階篩選前掌握數值與日期區間。
+  // 底部註記顯示實際列數與欄數。GL 有概況統計時會另補一列，方便進階篩選前掌握數值與日期區間。
   function renderNote(data) {
     if (!elNote) { return; }
     if (!data) { elNote.innerHTML = ''; return; }
@@ -655,7 +675,6 @@
       Ui.pageControlsHtml(activePage, data.totalCount, { busy: previewBusy }) + statsHtml +
       '<div class="data-preview__note-row">' +
         '<span class="data-preview__count">' + Ui.esc(count) + '</span>' +
-        '<span class="data-preview__scroll-hint">← 橫向捲動看全部欄位 →</span>' +
       '</div>';
     elNote.querySelector('[data-page-previous]').addEventListener('click', function () { refresh(Math.max(1, activePage - 1)); });
     elNote.querySelector('[data-page-next]').addEventListener('click', function () { refresh(activePage + 1); });
@@ -673,17 +692,17 @@
     switch (dataset) {
       case 'glExcluded':
         if (activeExclusionReason) {
-          return 'GL(未納入測試) 沒有「' + EXCLUSION_REASON_LABELS[activeExclusionReason] + '」的分錄。';
+          return 'GL(未納入測試) 沒有「' + EXCLUSION_REASON_LABELS[activeExclusionReason] + '」的分錄';
         }
-        return 'GL(未納入測試) 目前沒有分錄：確認 GL 欄位配對後的分錄都已列入 GL。';
-      case 'pbcGl': return '尚未匯入 PBC-GL；完成「匯入資料」後即可預覽。';
-      case 'pbcTb': return '尚未匯入 PBC-TB；完成「匯入資料」後即可預覽。';
-      case 'gl': return '尚未確認 GL 欄位配對；確認後即可預覽 GL。';
-      case 'tb': return '尚未確認 TB 欄位配對；確認後即可預覽 TB。';
-      case 'accountMapping': return '尚未儲存科目配對；請在「資料驗證與測試」的科目清單選擇分類並儲存。';
-      case 'authorizedPreparer': return '尚未匯入授權編製人員清單；在「匯入資料」步驟匯入後即可預覽。';
-      case 'calendar': return '尚未上傳國定假日清單與補班日清單；在「匯入資料」步驟上傳國定假日清單後即可預覽。';
-      default: return '目前沒有資料。';
+        return 'GL(未納入測試) 沒有分錄';
+      case 'pbcGl': return '尚未匯入 PBC-GL';
+      case 'pbcTb': return '尚未匯入 PBC-TB';
+      case 'gl': return '尚未確認 GL 欄位配對';
+      case 'tb': return '尚未確認 TB 欄位配對';
+      case 'accountMapping': return '尚未儲存科目配對';
+      case 'authorizedPreparer': return '尚未匯入授權編製人員清單';
+      case 'calendar': return '尚未上傳國定假日清單與補班日清單';
+      default: return '沒有資料';
     }
   }
 

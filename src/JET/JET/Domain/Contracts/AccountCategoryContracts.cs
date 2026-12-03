@@ -53,13 +53,16 @@ public sealed record AccountCategorySnapshot(
     IReadOnlyList<AccountCategory> Categories);
 
 /// <summary>
-/// 整份取代科目分類時必須成立的 Domain invariant。顯示名稱可以調整，但內建 ID 與 semantic role
-/// 不能改變，custom ID 一律是後端產生的 custom.&lt;32hex&gt;。
+/// 整份取代科目分類時必須成立的 Domain invariant。內建 ID 與 semantic role 不能改變，
+/// custom ID 一律是後端產生的 custom.&lt;32hex&gt;。內建分類的名稱能不能換，由 <see cref="ValidateBuiltInLabels"/> 另外檢查。
 /// </summary>
 public static class AccountCategoryInvariant
 {
     public const int MaxLabelLength = TextStorageLimits.TextUtf16CodeUnits;
     public const int MaxSemanticRoleLength = 64;
+
+    /// <summary>分類指定的上層分類已經不在清單裡時，儲存要回給使用者的訊息。草稿與整份取代兩處檢查共用這一句。</summary>
+    public static string MissingParentMessage(string label) => $"科目分類「{label}」的上層分類不存在，請重新選擇。";
 
     public static void ValidateReplacement(IReadOnlyList<AccountCategory> categories)
     {
@@ -77,20 +80,20 @@ public static class AccountCategoryInvariant
             if (string.IsNullOrWhiteSpace(category.Label)
                 || category.Label.Length > MaxLabelLength)
             {
-                Invalid($"科目分類名稱不可空白，也不可超過 {MaxLabelLength} 字。請修改分類名稱後再儲存。");
+                Invalid($"科目分類名稱不可空白，也不可超過 {MaxLabelLength} 字。");
             }
             if (!labels.Add(category.Label))
             {
-                Invalid($"科目分類名稱重複：'{category.Label}'。請改用不同的分類名稱後再儲存。");
+                Invalid($"科目分類名稱「{category.Label}」重複，請改用其他名稱。");
             }
             if (category.Ordinal < 0 || !ordinals.Add(category.Ordinal))
             {
-                Invalid($"科目分類的排序有重複或無效的值：{category.Ordinal}。請重新開啟分類設定再儲存一次。");
+                Invalid($"科目分類的排序有重複或無效的值：{category.Ordinal}，請重新開啟分類設定再儲存。");
             }
             if (string.IsNullOrWhiteSpace(category.SemanticRole)
                 || category.SemanticRole.Length > MaxSemanticRoleLength)
             {
-                Invalid($"科目分類「{category.Label}」的分類角色不可空白，也不可超過 {MaxSemanticRoleLength} 字。請重新選擇分類角色後再儲存。");
+                Invalid($"科目分類「{category.Label}」的分類用途不可空白，也不可超過 {MaxSemanticRoleLength} 字，請重新選擇。");
             }
 
             var builtIn = AccountCategoryBuiltIns.All.SingleOrDefault(
@@ -100,7 +103,7 @@ public static class AccountCategoryInvariant
                 if (!category.IsBuiltIn
                     || !string.Equals(category.SemanticRole, builtIn.SemanticRole, StringComparison.Ordinal))
                 {
-                    Invalid($"內建科目分類「{category.Label}」的身分與分類角色不可變更。請保留原本的分類角色後再儲存。");
+                    Invalid($"內建科目分類「{category.Label}」的分類用途不可變更。");
                 }
             }
             else if (category.IsBuiltIn || !IsCustomId(category.CategoryId))
@@ -125,10 +128,44 @@ public static class AccountCategoryInvariant
             while (parent is not null)
             {
                 if (!byId.TryGetValue(parent, out var ancestor))
-                    Invalid($"分類「{category.Label}」的上層不存在，請重新選擇上層分類後再儲存。");
-                if (!visited.Add(parent)) Invalid($"分類「{category.Label}」不能以自己或自己的下層作為上層，請重新選擇。");
+                    Invalid(MissingParentMessage(category.Label));
+                if (!visited.Add(parent)) Invalid($"科目分類「{category.Label}」不能以自己或自己的下層作為上層，請重新選擇。");
                 parent = ancestor!.ParentCategoryId;
             }
+        }
+    }
+
+    /// <summary>
+    /// 使用者儲存分類設定時，內建分類的名稱不能換成新的名稱。後端的規則只認分類的身分，
+    /// 名稱一換，畫面上就看不出這個分類原本是哪一個。案件裡已經存著別的名稱時，可以維持那個名稱，也可以改回原本的名稱。
+    /// </summary>
+    public static void ValidateBuiltInLabels(
+        IReadOnlyList<AccountCategory> current,
+        IReadOnlyList<AccountCategory> replacement)
+    {
+        ArgumentNullException.ThrowIfNull(current);
+        ArgumentNullException.ThrowIfNull(replacement);
+        foreach (var builtIn in AccountCategoryBuiltIns.All)
+        {
+            var requested = replacement.SingleOrDefault(
+                item => string.Equals(item.CategoryId, builtIn.CategoryId, StringComparison.Ordinal));
+            if (requested is null
+                || string.Equals(requested.Label, builtIn.Label, StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            var storedLabel = current.SingleOrDefault(
+                item => string.Equals(item.CategoryId, builtIn.CategoryId, StringComparison.Ordinal))?.Label
+                ?? builtIn.Label;
+            if (string.Equals(requested.Label, storedLabel, StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            Invalid(string.Equals(storedLabel, builtIn.Label, StringComparison.Ordinal)
+                ? $"內建科目分類「{builtIn.Label}」的名稱不能修改，需要其他名稱請新增分類。"
+                : $"內建科目分類「{storedLabel}」只能維持現在的名稱，或改回「{builtIn.Label}」，需要其他名稱請新增分類。");
         }
     }
 
@@ -164,7 +201,7 @@ public static class AccountCategoryCatalog
 
     /// <summary>
     /// 把匯入檔分類欄的一格對到案件的分類。空白算 Others，有內容時先比對分類身分與目前的分類名稱，名稱不分大小寫。
-    /// 都對不到時，內建分類原本的英文名稱仍然指向那個內建分類。因為內建分類可以改名，
+    /// 都對不到時，內建分類原本的英文名稱仍然指向那個內建分類。因為案件裡的內建分類可能存著改過的名稱，
     /// 而舊版的範本與沒有改過名的案件寫的是原本的名稱，照樣要歸到同一個內建分類。
     /// 另一個案件改成的名稱這裡認不得，呼叫端會把它當成新的分類名稱。
     /// </summary>
@@ -191,10 +228,6 @@ public static class AccountCategoryCatalog
         AccountCategory? ById(string categoryId) => categorySnapshot.Categories.SingleOrDefault(item =>
             string.Equals(item.CategoryId, categoryId, StringComparison.Ordinal));
     }
-
-    /// <summary>案件目前的分類名稱，照顯示順序用頓號串起來，寫在匯入錯誤訊息裡。</summary>
-    public static string LabelList(AccountCategorySnapshot categorySnapshot) =>
-        string.Join("、", categorySnapshot.Categories.OrderBy(item => item.Ordinal).Select(item => item.Label));
 
     public static string LegacyLabelForSemanticRole(string semanticRole)
     {

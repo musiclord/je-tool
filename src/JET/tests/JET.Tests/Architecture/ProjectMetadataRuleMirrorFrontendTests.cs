@@ -4,8 +4,8 @@ using Xunit;
 namespace JET.Tests.Architecture;
 
 /// <summary>
-/// 建案與修改案件畫面輸入時就近顯示的準備日提醒，以及建案畫面送出前檢查查核期間年份的兩句訊息，
-/// 都是後端 <see cref="ProjectMetadataRules"/> 的副本；這裡比對句子。
+/// 建案與修改案件畫面輸入時就近顯示的準備日提醒，以及建案畫面送出前檢查名稱與查核期間的四句訊息，
+/// 都是後端 <see cref="ProjectMetadataRules"/> 與 <see cref="ProjectNameRules"/> 的副本；這裡比對句子。
 /// 判斷邊界兩邊各有固定答案：後端在 <c>ProjectCreationValidationTests</c>，前端在前端測試。
 /// </summary>
 public sealed class ProjectMetadataRuleMirrorFrontendTests
@@ -35,6 +35,46 @@ public sealed class ProjectMetadataRuleMirrorFrontendTests
             create,
             StringComparison.Ordinal);
     }
+
+    /// <summary>
+    /// 建案畫面送出前擋下空白名稱與起訖日顛倒，兩句照抄後端；後端的這兩句各只寫在一個常數，處理器與檢查都引用它。
+    /// </summary>
+    [Fact]
+    public void BlankNameAndReversedPeriodMessages_FrontendCopiesMatchBackendWordForWord()
+    {
+        var create = ReadFrontend("js", "steps", "create-step.js");
+
+        Assert.Contains(
+            "showProblem({ field: 'projectName', message: '" + ProjectNameRules.BlankNameMessage + "' });",
+            create,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "showProblem({ field: 'periodStart', message: '" + ProjectMetadataRules.PeriodStartAfterEnd + "' });",
+            create,
+            StringComparison.Ordinal);
+
+        // 後端的句子只出現在常數宣告，其他地方引用常數。
+        Assert.Equal(1, CountOccurrences(ReadProduct("Domain", "Primitives", "ProjectNameRules.cs"), "\"" + ProjectNameRules.BlankNameMessage + "\""));
+        Assert.Equal(1, CountOccurrences(ReadProduct("Domain", "Primitives", "ProjectMetadataRules.cs"), "\"" + ProjectMetadataRules.PeriodStartAfterEnd + "\""));
+        var handler = ReadProduct("Application", "Handlers", "Project", "ProjectCreateHandler.cs");
+        Assert.DoesNotContain("\"" + ProjectNameRules.BlankNameMessage + "\"", handler, StringComparison.Ordinal);
+        Assert.Contains("ProjectNameRules.BlankNameMessage", handler, StringComparison.Ordinal);
+    }
+
+    private static int CountOccurrences(string source, string text)
+    {
+        var count = 0;
+        for (var index = source.IndexOf(text, StringComparison.Ordinal); index >= 0;
+             index = source.IndexOf(text, index + text.Length, StringComparison.Ordinal))
+        {
+            count++;
+        }
+
+        return count;
+    }
+
+    private static string ReadProduct(params string[] segments)
+        => File.ReadAllText(Path.Combine(new[] { SolutionRoot(), "JET" }.Concat(segments).ToArray()));
 
     private static string ReadFrontend(params string[] segments)
         => File.ReadAllText(Path.Combine(new[] { SolutionRoot(), "JET", "wwwroot" }.Concat(segments).ToArray()));

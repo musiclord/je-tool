@@ -1,6 +1,8 @@
 using System.Reflection;
 using System.Reflection.Emit;
+using System.Text.RegularExpressions;
 using DocumentFormat.OpenXml.Packaging;
+using JET.Domain;
 using JET.Infrastructure;
 using Xunit;
 
@@ -32,6 +34,50 @@ public sealed class AccountMappingDirectTemplateArchitectureTests
         Assert.DoesNotContain(calls, method =>
             method.DeclaringType == typeof(SpreadsheetDocument)
             && method.Name == "Create");
+    }
+
+    /// <summary>
+    /// 第四步匯入科目配對檔時，畫面依工作表名稱預先選表並略過中繼資料表。這三個名稱是後端寫檔用的名稱的副本，
+    /// 這裡逐字比對；範本主表的名稱在寫出程式裡只寫在一個常數。
+    /// </summary>
+    [Fact]
+    public void AccountMappingImport_SheetNamesOnScreen_MatchTheNamesTheBackendWrites()
+    {
+        var root = SolutionRoot();
+        var validate = File.ReadAllText(Path.Combine(root, "JET", "wwwroot", "js", "steps", "validate-step.js"));
+        Assert.Equal(WorkingPaperSheetCatalog.AccountMapping, ReadStringVar(validate, "WORKING_PAPER_ACCOUNT_MAPPING_SHEET"));
+        Assert.Equal(AccountMappingTemplateWriter.MappingWorksheetName, ReadStringVar(validate, "ACCOUNT_MAPPING_TEMPLATE_SHEET"));
+        Assert.Equal(ReportWorkbookMetadataFormat.WorksheetName, ReadStringVar(validate, "REPORT_METADATA_SHEET"));
+
+        var writer = File.ReadAllText(Path.Combine(root, "JET", "Infrastructure", "Export", "AccountMappingTemplateWriter.cs"));
+        var literal = "\"" + AccountMappingTemplateWriter.MappingWorksheetName + "\"";
+        var count = 0;
+        for (var index = writer.IndexOf(literal, StringComparison.Ordinal); index >= 0;
+             index = writer.IndexOf(literal, index + literal.Length, StringComparison.Ordinal))
+        {
+            count++;
+        }
+
+        Assert.Equal(1, count);
+    }
+
+    private static string ReadStringVar(string source, string name)
+    {
+        var match = Regex.Match(source, @"var\s+" + name + @"\s*=\s*'(?<value>[^']*)';", RegexOptions.CultureInvariant);
+        Assert.True(match.Success, $"validate-step.js 找不到 {name}。");
+        return match.Groups["value"].Value;
+    }
+
+    private static string SolutionRoot()
+    {
+        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "JET.slnx")))
+        {
+            directory = directory.Parent;
+        }
+
+        return directory?.FullName
+            ?? throw new InvalidOperationException("向上尋不到 JET.slnx。");
     }
 
     private static IEnumerable<MethodInfo> EnumerateAsyncImplementation(MethodInfo method)

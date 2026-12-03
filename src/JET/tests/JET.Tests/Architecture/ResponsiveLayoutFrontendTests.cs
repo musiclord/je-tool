@@ -52,8 +52,6 @@ public sealed class ResponsiveLayoutFrontendTests
         AssertDeclaration(css, ".data-preview__menu-item", "white-space", @"normal");
         AssertDeclaration(css, ".data-preview__menu-item", "overflow-wrap", @"anywhere");
         AssertDeclaration(css, ".data-preview__tabs", "position", @"relative");
-        AssertDeclaration(css, ".data-preview__scroll-hint", "white-space", @"normal");
-        AssertDeclaration(css, ".data-preview__scroll-hint", "overflow-wrap", @"anywhere");
         AssertDeclaration(css, ".import-task__action", "white-space", @"normal");
         AssertDeclaration(
             css,
@@ -65,21 +63,13 @@ public sealed class ResponsiveLayoutFrontendTests
             ".scenario-export-grid",
             "grid-template-columns",
             @"[^;]*minmax\(\s*(?:0|min\()[^;]*");
-        foreach (var selector in new[]
-        {
-            // 情境範例在右側托盤，核對托盤的格線會縮窄。
-            // 常用篩選條件和預篩選分頁用同一種清單列，
-            // 清單列在下面另外核對名稱那一欄可以縮窄。
-            ".filter-template-tray .filter-example-list__items",
-            ".stats-bar"
-        })
-        {
-            AssertDeclaration(
-                css,
-                selector,
-                "grid-template-columns",
-                @"[^;]*minmax\(\s*min\([^;]*100%[^;]*");
-        }
+        // 常用篩選條件和預篩選分頁用同一種清單列，
+        // 清單列在下面另外核對名稱那一欄可以縮窄。
+        AssertDeclaration(
+            css,
+            ".stats-bar",
+            "grid-template-columns",
+            @"[^;]*minmax\(\s*min\([^;]*100%[^;]*");
         foreach (var selector in new[]
         {
             ".rule-row__controls > input[type=\"text\"]",

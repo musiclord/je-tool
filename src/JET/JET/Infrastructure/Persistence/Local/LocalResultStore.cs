@@ -104,10 +104,8 @@ public sealed class LocalResultStore(ILocalProjectDatabase database) : IResultSt
         catch (Exception error) when (error is FormatException or OverflowException or InvalidCastException
             or InvalidOperationException or ArgumentException)
         {
-            var button = kind == ResultKind.Prescreen ? "重新執行預篩選" : "重新執行驗證";
-            throw new JetActionException(JetErrorCodes.StaleResult,
-                $"這份報告依據的結果已不是目前資料的結果。請回到「資料驗證與測試」按「{button}」，再回來產生報告。",
-                innerException: error);
+            // 後續步驟與報告匯出都會讀最新結果，所以訊息和畫面上結果過期的那一句相同，不提報告。
+            throw new JetActionException(JetErrorCodes.StaleResult, ResultMessages.Stale(kind), innerException: error);
         }
     }
 }

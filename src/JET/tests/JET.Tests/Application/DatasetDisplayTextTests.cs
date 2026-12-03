@@ -34,11 +34,11 @@ public sealed class DatasetDisplayTextTests
         var plan = ResultPageColumnRegistry.ForInf(null);
         Assert.Equal(new[]
         {
-            ("voucherNumber", "傳票號碼", "text"), ("accountNumber", "會計科目編號", "text"),
-            ("accountName", "會計科目名稱", "text"), ("debit", "借方金額", "amount"),
-            ("credit", "貸方金額", "amount"), ("glDate", "總帳日期", "date"),
-            ("approvalDate", "傳票核准日", "date"), ("createdBy", "傳票建立人員", "text"),
-            ("approvedBy", "傳票核准人員", "text"), ("description", "傳票摘要", "text")
+            ("voucherNumber", "傳票號碼_JE", "text"), ("accountNumber", "會計科目編號_JE", "text"),
+            ("accountName", "會計科目名稱_JE", "text"), ("debit", "借方金額", "amount"),
+            ("credit", "貸方金額", "amount"), ("glDate", "總帳日期_JE", "date"),
+            ("approvalDate", "傳票核准日_JE", "date"), ("createdBy", "傳票建立人員_JE", "text"),
+            ("approvedBy", "傳票核准人員_JE", "text"), ("description", "傳票摘要_JE", "text")
         }, plan.Columns.Select(column => (column.Key, column.Label, column.ValueType)).ToArray());
         Assert.All(plan.Columns, column => Assert.False(column.IsCustom));
     }

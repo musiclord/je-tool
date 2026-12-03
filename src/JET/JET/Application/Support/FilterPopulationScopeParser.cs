@@ -141,24 +141,12 @@ internal static class FilterPopulationScopeParser
         return resolved ?? GlPopulationScope.AuditPeriod;
     }
 
-    public static GlPopulationScope RequireCurrentSaved(
-        IReadOnlyList<SavedFilterScenario> scenarios,
-        bool allowEmpty = false)
-    {
-        if (scenarios.Count == 0 && allowEmpty)
-        {
-            return GlPopulationScope.AuditPeriod;
-        }
-
-        return RequireCurrentRevision(scenarios).PopulationScope;
-    }
-
     /// <summary>
     /// 沒有任何已存情境時的原因；上游修改清除全部情境後最常遇到。畫面把錯誤代碼 no_saved_scenario 當成前置條件不足，
     /// 寫成「〈作業名稱〉尚無法執行：〈原因〉。」
     /// </summary>
     internal const string NoSavedScenarios =
-        "尚未儲存任何篩選情境，請先在「進階條件篩選」儲存情境";
+        "尚未儲存任何篩選情境";
 
     internal static JetActionException NoSavedScenario() => new(JetErrorCodes.NoSavedScenario, NoSavedScenarios);
 
@@ -198,6 +186,6 @@ internal static class FilterPopulationScopeParser
 
     private static JetActionException StaleDefinition(Exception? innerException = null) => new(
         JetErrorCodes.StaleResult,
-        "已儲存的篩選情境和目前版本不一致，請到第五步重新儲存篩選情境。",
+        "已儲存的篩選情境和目前版本不一致，請到「進階條件篩選」重新儲存篩選情境。",
         innerException: innerException);
 }

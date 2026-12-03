@@ -337,7 +337,7 @@ public sealed class JsonFileProjectStore(JetProjectFolder folder) : IProjectStor
             // 不寫檔名與例外型別。
             throw new JetActionException(
                 JetErrorCodes.FileReadError,
-                $"案件「{document.ProjectId}」的設定未能儲存。請確認案件資料夾不是唯讀、設定檔沒有被其他程式開啟，再試一次。",
+                $"案件「{document.ProjectId}」的設定未能儲存，請確認案件資料夾不是唯讀、設定檔沒有被其他程式開啟。",
                 innerException: exception);
         }
         finally
@@ -579,7 +579,7 @@ public sealed class JsonFileProjectStore(JetProjectFolder folder) : IProjectStor
 
     private static JetActionException ProjectReadError(string projectId, Exception? innerException = null) => new(
         JetErrorCodes.FileReadError,
-        $"案件「{projectId}」的設定檔無法讀取。請確認設定檔沒有被其他程式開啟；檔案已損壞時，請從備份還原案件資料夾，或另建案件重新匯入。",
+        $"案件「{projectId}」的設定檔無法讀取，請確認設定檔沒有被其他程式開啟，或從備份還原案件資料夾。",
         innerException: innerException);
 }
 
@@ -611,6 +611,6 @@ internal static class ProjectDocumentSeedIntegrity
         new(
             JetErrorCodes.FileReadError,
             (string.IsNullOrEmpty(projectName) ? "案件" : $"案件「{projectName}」")
-            + "設定檔中的抽樣設定已損壞。為避免改變抽樣結果，JET 不會重新產生，請從備份還原案件資料夾。",
+            + "設定檔中的抽樣設定已損壞，請從備份還原案件資料夾。",
             innerException: innerException);
 }

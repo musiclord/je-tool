@@ -92,10 +92,6 @@ public static class PrescreenRuleDefinitions
     public static IReadOnlyDictionary<string, PrescreenRuleDefinition> ByKey { get; } =
         All.ToDictionary(rule => rule.Key, StringComparer.Ordinal);
 
-    /// <summary>依程序代號查定義。</summary>
-    public static PrescreenRuleDefinition BySlug(string slug) =>
-        All.Single(rule => string.Equals(rule.Slug, slug, StringComparison.Ordinal));
-
     private static PrescreenRuleDefinition RowTag(
         string key, string slug, string title, string conditionLabel, string? legacyCode, params JetRulePrerequisite[] requirements) =>
         new(key, slug, title, conditionLabel, legacyCode, PrescreenRuleShape.RowTag, requirements);

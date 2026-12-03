@@ -341,7 +341,7 @@ async function run(page, name, body) {
     await openSaved(1);
     check('有未儲存的修改時先詢問', await asking(), null);
     const body = (await modal.locator('.modal__body').innerText().catch(() => '')).trim();
-    check('詢問寫出哪個情境的修改會被換掉', body === `情境「${names[0]}」的修改尚未儲存。編輯「${names[1]}」會換掉這些修改。`, body);
+    check('詢問寫出哪個情境的修改會被換掉', body === `編輯「${names[1]}」會捨棄情境「${names[0]}」尚未儲存的修改。`, body);
     const buttons = (await modal.locator('.modal__actions button').allInnerTexts()).map(text => text.trim());
     check('按鈕依序是留在這裡、不儲存直接編輯、儲存並編輯',
       JSON.stringify(buttons) === JSON.stringify(['留在這裡', '不儲存，直接編輯', '儲存並編輯']), buttons);

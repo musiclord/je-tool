@@ -28,7 +28,9 @@ public sealed class CompletenessEligibilityTests
             Facts(hasCurrentValidationResult: false));
 
         Assert.False(decision.IsEligible);
-        Assert.Contains("目前資料", decision.Reason, StringComparison.Ordinal);
+        Assert.Contains("尚無資料驗證結果", decision.Reason, StringComparison.Ordinal);
+        // 下一步寫出要按的按鈕，這是使用者定的寫法。
+        Assert.Contains("請按「執行驗證」", decision.Reason, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -38,7 +40,7 @@ public sealed class CompletenessEligibilityTests
             Facts(isCurrentLogicVersion: false));
 
         Assert.False(decision.IsEligible);
-        Assert.Contains("重新執行資料驗證", decision.Reason, StringComparison.Ordinal);
+        Assert.Contains("請按「重新執行驗證」", decision.Reason, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -56,8 +58,8 @@ public sealed class CompletenessEligibilityTests
 
         Assert.True(decision.IsEligible);
         Assert.Null(decision.Reason);
-        // 提醒寫出是 JET 存下的 GL 有誤，以及重新確認配對這個下一步。
-        Assert.Contains("JET 存下的 GL 分錄", decision.Warning, StringComparison.Ordinal);
+        // 提醒寫出存下的筆數或合計和來源不符，以及重新確認配對這個下一步。
+        Assert.Contains("確認配對存下的筆數或合計和來源不符", decision.Warning, StringComparison.Ordinal);
         Assert.Contains("「重新確認配對」", decision.Warning, StringComparison.Ordinal);
     }
 

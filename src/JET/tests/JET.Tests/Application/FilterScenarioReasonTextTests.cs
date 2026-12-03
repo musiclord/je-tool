@@ -17,7 +17,7 @@ namespace JET.Tests.Application;
 public sealed class FilterScenarioReasonTextTests
 {
     private const string OlderVersion = "filter-2026-10-06-v18";
-    private const string CorruptRuleSentence = "此條件內容有誤，無法儲存。請刪除此條件後重新設定。";
+    private const string CorruptRuleSentence = "此條件內容有誤，請刪除後重新設定";
 
     // ── 開案：損毀的舊情境 ────────────────────────────────────────────────────────
 
@@ -154,17 +154,13 @@ public sealed class FilterScenarioReasonTextTests
             [AccountCategoryBuiltIns.CashId] = "合成現金",
             [AccountCategoryBuiltIns.ReceiptInAdvanceId] = "合成預收款項"
         };
-        await host.DispatchAsync("accountCategory.save", JsonSerializer.Serialize(new
+        // 內建分類的名稱現在不能修改，較早版本的 JET 則可以改。這裡直接寫進案件資料庫，當成較早版本留下的案件。
+        foreach (var (categoryId, label) in renamed)
         {
-            revision = 1,
-            categories = AccountCategoryBuiltIns.All.Select(item => new
-            {
-                categoryId = item.CategoryId,
-                label = renamed.GetValueOrDefault(item.CategoryId, item.Label),
-                ordinal = item.Ordinal,
-                semanticRole = item.SemanticRole
-            })
-        }));
+            await ReportRevisionStateTests.ExecuteAsync(host, context.ProjectId, provider,
+                "UPDATE account_category SET label = @label WHERE category_id = @categoryId;",
+                ("@label", label), ("@categoryId", categoryId));
+        }
         await host.DispatchAsync("validate.run");
         await LoadAsync(host, context.ProjectId);
 
@@ -186,7 +182,7 @@ public sealed class FilterScenarioReasonTextTests
     public void CannotRecalculate_WritesScenarioReasonsAndNextStepInOneSentence()
     {
         Assert.Equal(
-            "情境 2 目前無法重新計算：第 1 組第 1 條：「客戶名稱」尚未選擇來源欄；條件內容無法讀取。設定仍保留，請到「進階條件篩選」修改後儲存。",
+            "情境 2 目前無法重新計算：第 1 組第 1 條：「客戶名稱」尚未選擇來源欄、條件內容無法讀取。請到「進階條件篩選」修改後儲存。",
             FilterScenarioRuleMessages.CannotRecalculate(2, ["第 1 組第 1 條：「客戶名稱」尚未選擇來源欄", "條件內容無法讀取"]));
     }
 

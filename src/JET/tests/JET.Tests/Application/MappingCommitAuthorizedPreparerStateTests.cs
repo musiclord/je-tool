@@ -12,7 +12,7 @@ namespace JET.Tests.Application;
 public sealed class MappingCommitAuthorizedPreparerStateTests
 {
     private const string StateUnavailableWarning =
-        "變更已儲存，但畫面上的結果狀態與報告清單沒有更新；重新開啟案件就會更新，不必重做變更。";
+        "變更已儲存，但畫面上的結果狀態與報告清單沒有更新，重新開啟案件就會更新。";
 
     [Theory]
     [InlineData("sqlite")]

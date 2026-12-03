@@ -168,7 +168,7 @@ public enum DataPreviewGlValueSource
 }
 
 /// <summary>
-/// 資料預覽 GL 與 GL(未納入測試) 的一欄。Key 是這一欄在回應 columns 裡的識別，Label 和欄位配對畫面上的名稱相同，ValueType 是
+/// 資料預覽 GL 與 GL(未納入測試) 的一欄。Key 是這一欄在回應 columns 裡的識別，Label 和報告上的配對後欄位名稱相同，ValueType 是
 /// <see cref="RdeFieldValueTypeNames"/> 的 text、date 或 amount。Storage 是分錄表的欄名，攸關資料元素欄位則是它的 field_id。
 /// 欄位清單由 <see cref="DataPreviewGlColumns"/> 依已確認的配對產生。
 /// </summary>

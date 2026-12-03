@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using JET.Domain;
 using JET.Infrastructure;
 using Xunit;
 
@@ -58,7 +59,11 @@ public sealed class UsageScenarioMutationRollbackTests
 
         var categorySnapshot = before.GetProperty("accountCategory");
         var categories = JsonNode.Parse(categorySnapshot.GetProperty("categories").GetRawText())!.AsArray();
-        categories[0]!["label"] = "合成改名";
+        // 內建分類的名稱不能修改，所以用新增一個分類來代表一次真的會寫入的分類修改。
+        categories.Add(new JsonObject
+        {
+            ["label"] = "合成新增分類", ["ordinal"] = categories.Count, ["semanticRole"] = AccountCategoryBuiltIns.OthersRole
+        });
         var error = await Record.ExceptionAsync(() => action switch
         {
             "accountMapping.save" => host.DispatchAsync(action, """{"changes":[{"accountNumber":"1000","categoryId":"builtin.others"}]}"""),
@@ -67,7 +72,7 @@ public sealed class UsageScenarioMutationRollbackTests
             _ => MutationInvalidationStateTests.MutateAsync(host, prepared.Id, action)
         });
         Assert.NotNull(error);
-        Assert.Contains("CHECK", error.ToString(), StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("synthetic_revision_failure", error.ToString(), StringComparison.Ordinal);
         foreach (var table in SnapshotTables)
             Assert.Equal(tables[table], await ReadTableAsync(host, prepared.Id, provider, table));
         Assert.Equal(projectBytes, await File.ReadAllBytesAsync(projectFile));

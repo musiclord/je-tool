@@ -9,7 +9,7 @@ namespace JET.Tests.Application;
 
 /// <summary>
 /// 案件裡有超過 Excel 每格 32,767 字上限的文字時，匯出照樣完成：那幾格寫到上限並在結尾註明已截斷，
-/// 匯出結果的 warnings 寫出檔名、工作表與格數，案件資料裡的完整文字不變。文字都是合成的。
+/// 匯出結果的 warnings 寫出檔名、工作表與格數。案件資料裡的完整文字不變。文字都是合成的。
 /// </summary>
 public sealed class ExcelCellTextLimitExportTests
 {
@@ -87,9 +87,9 @@ public sealed class ExcelCellTextLimitExportTests
         var sheets = Enumerable.Range(1, 7).Select(index => new TruncatedTextCells($"合成{index}", index)).ToArray();
 
         Assert.Equal(
-            "檔案「合成.xlsx」有 28 個儲存格的文字超過 Excel 每格 32,767 字的上限，已寫到上限並在儲存格結尾註明已截斷："
+            "檔案「合成.xlsx」有 28 個儲存格的文字超過 Excel 每格 32,767 字的上限，已截斷："
             + "工作表「合成1」1 個、工作表「合成2」2 個、工作表「合成3」3 個、工作表「合成4」4 個、工作表「合成5」5 個，"
-            + "另有 2 張工作表共 13 個。JET 案件資料裡的完整文字不變。",
+            + "另有 2 張工作表共 13 個。",
             ReportMessages.TruncatedCellText("合成.xlsx", sheets));
         Assert.Null(ReportMessages.TruncatedCellText("合成.xlsx", []));
     }
@@ -110,9 +110,9 @@ public sealed class ExcelCellTextLimitExportTests
     /// <summary>給使用者看的句子逐字寫在這裡，當成獨立的預期值。這裡的檔案都不超過五張工作表。</summary>
     private static string ExpectedWarning(string fileName, IReadOnlyList<(string Sheet, int Count)> sheets) =>
         $"檔案「{fileName}」有 {sheets.Sum(sheet => sheet.Count)} 個儲存格的文字超過 Excel 每格 32,767 字的上限，"
-        + "已寫到上限並在儲存格結尾註明已截斷："
+        + "已截斷："
         + string.Join("、", sheets.Select(sheet => $"工作表「{sheet.Sheet}」{sheet.Count} 個"))
-        + "。JET 案件資料裡的完整文字不變。";
+        + "。";
 
     /// <summary>
     /// 依活頁簿的工作表順序，數出結尾是已截斷註明的格子。每個格子寫出的文字都不超過上限，

@@ -98,7 +98,7 @@ public sealed class ProjectUpdateHandler(
         if (payload.ValueKind != JsonValueKind.Object || !payload.TryGetProperty(key, out var value)) return current;
         if (value.ValueKind == JsonValueKind.Null) return null;
         if (value.ValueKind != JsonValueKind.String)
-            throw new JetActionException(JetErrorCodes.InvalidPayload, $"{label}必須填文字；要清除時請留空。", field: key);
+            throw new JetActionException(JetErrorCodes.InvalidPayload, $"{label}必須填文字。", field: key);
         var text = value.GetString()?.Trim();
         return string.IsNullOrEmpty(text) ? null : text;
     }

@@ -52,11 +52,12 @@ internal sealed class WorkingPaperPlanningFactsPort(
             DatasetKind.Gl,
             FieldInfoScope.Target,
             cancellationToken);
-        RequireTargetDefinitions(targetGlDefinitions, "GL");
+        RequireTargetDefinitions(targetGlDefinitions, JetErrorCodes.GlMappingNotConfirmed, MappingMessages.GlNotConfirmed);
         // 沒有 TB 也能匯出底稿，只有逐科目比對能執行時才要求 TB 的欄位定義。
+        // TB 的配對還沒確認時沒有專用的錯誤碼，所以回 invalid_project_schema。
         if (accountComparisonApplicable)
         {
-            RequireTargetDefinitions(targetTbDefinitions, "TB");
+            RequireTargetDefinitions(targetTbDefinitions, JetErrorCodes.InvalidProjectSchema, MappingMessages.TbNotConfirmed);
         }
 
         return new WorkingPaperPlanningFacts(
@@ -69,16 +70,14 @@ internal sealed class WorkingPaperPlanningFactsPort(
 
     private static void RequireTargetDefinitions(
         IReadOnlyList<FieldInfo> definitions,
-        string datasetName)
+        string errorCode,
+        string message)
     {
         // 底稿欄位定義在提交欄位配對時寫入，每次匯入都會清掉。缺少代表這一側尚未匯入，
-        // 或最近一次匯入後還沒有重新確認欄位配對。
+        // 或最近一次匯入後還沒有重新確認欄位配對，所以訊息和其他未確認配對的情況相同。
         if (definitions.Count == 0)
         {
-            throw new JetActionException(
-                JetErrorCodes.InvalidProjectSchema,
-                $"{datasetName} 在最近一次匯入後尚未確認欄位配對，無法匯出底稿。"
-                + $"請回第三步確認 {datasetName} 欄位配對；尚未匯入 {datasetName} 時，請先回第二步匯入。");
+            throw new JetActionException(errorCode, message);
         }
     }
 }

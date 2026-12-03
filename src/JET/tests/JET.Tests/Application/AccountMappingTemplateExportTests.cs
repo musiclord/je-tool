@@ -191,6 +191,53 @@ public sealed class AccountMappingTemplateExportTests
         Assert.Equal("List!$A$2:$A$1048576", validation.Value);
     }
 
+    // 內建分類的名稱不能改，所以 List 工作表鎖住內建分類那幾格；自訂分類、清單最後的空白格與其他欄照樣可以填。
+    // 保護不設密碼。
+    [Fact]
+    public async Task Writer_ListSheet_LocksOnlyBuiltInCategoryNames_WithoutPassword()
+    {
+        AccountCategory[] categories =
+        [
+            .. AccountCategoryBuiltIns.All,
+            new AccountCategory(
+                "custom.0123456789abcdef0123456789abcdef",
+                "Contract assets",
+                5,
+                AccountCategoryBuiltIns.OthersRole,
+                false)
+        ];
+        using var stream = new MemoryStream();
+        await ((IAccountMappingCategoryTemplateWriter)new AccountMappingTemplateWriter()).WriteAsync(
+            stream,
+            [new AccountMappingTemplateRow("1101", "現金")],
+            categories,
+            CancellationToken.None);
+
+        stream.Position = 0;
+        using (var workbook = new XLWorkbook(stream))
+        {
+            var list = workbook.Worksheet("List");
+            Assert.True(list.Protection.IsProtected);
+            foreach (var row in Enumerable.Range(2, 5))
+            {
+                Assert.True(list.Cell(row, 1).Style.Protection.Locked, $"A{row} holds a built-in name");
+            }
+            Assert.False(list.Cell("A7").Style.Protection.Locked, "custom category stays editable");
+            Assert.False(list.Cell("A8").Style.Protection.Locked, "the row after the list stays editable");
+            Assert.False(list.Cell("A200").Style.Protection.Locked, "rows further down stay editable");
+            Assert.False(list.Cell("B2").Style.Protection.Locked, "other columns stay editable");
+        }
+
+        using var package = SpreadsheetDocument.Open(new MemoryStream(stream.ToArray()), false);
+        var workbookPart = Assert.IsType<WorkbookPart>(package.WorkbookPart);
+        var listSheet = workbookPart.RequiredWorkbook().Sheets!.Elements<Sheet>()
+            .Single(item => item.Name?.Value == "List");
+        var listPart = Assert.IsType<WorksheetPart>(workbookPart.GetPartById(listSheet.Id!.Value!));
+        var protection = Assert.Single(listPart.RequiredWorksheet().Elements<SheetProtection>());
+        Assert.Null(protection.Password);
+        Assert.Null(protection.HashValue);
+    }
+
     [Fact]
     public async Task ProjectCategory_TemplateImportRoundTrip_PersistsCustomIdAndBlankAsOthers()
     {
@@ -293,7 +340,8 @@ public sealed class AccountMappingTemplateExportTests
                 // 下拉清單的來源是 List 工作表 A 欄第 2 列以下整欄，清單最後加上的名稱才選得到。
                 var dropdown = sheet.DataValidations.GetAllInRange(sheet.Cell("C4").AsRange().RangeAddress).Single();
                 Assert.Equal("List!$A$2:$A$1048576", dropdown.Value);
-                Assert.False(workbook.Worksheet("List").Protection.IsProtected);
+                // List 工作表只鎖內建分類的名稱，清單最後的空白格照樣可以填。
+                Assert.False(workbook.Worksheet("List").Cell("A7").Style.Protection.Locked);
                 Assert.Equal(
                     "請在 C 欄選擇標準科目分類；要新增分類，請在 List 工作表的清單最後加上名稱，原有的名稱不要更改；A、B 欄由系統產生，不應修改。",
                     sheet.Cell("A2").GetString());
@@ -702,7 +750,7 @@ public sealed class AccountMappingTemplateExportTests
             host.DispatchAsync("export.accountMappingTemplate", JsonSerializer.Serialize(new { resultId = new string('a', 32) })));
         Assert.Equal(JetErrorCodes.StaleResult, ex.Code);
         // 還沒有確認 GL 配對時要明確拒絕，訊息裡也不會提到驗證。
-        Assert.Contains("正式報表需要目前已確認配對的 GL 欄位", ex.Message);
+        Assert.Contains("尚未確認 GL 欄位配對", ex.Message);
         Assert.DoesNotContain("驗證", ex.Message);
     }
 

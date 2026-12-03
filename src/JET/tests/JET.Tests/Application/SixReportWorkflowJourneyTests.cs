@@ -40,14 +40,34 @@ public sealed partial class SixReportWorkflowJourneyTests
     /// </summary>
     private static async Task<AccountMappingHandoffJourney> RunAccountMappingHandoffAsync(HandlerTestHost host)
     {
+        // 最後三欄是金額、文字與日期型別的攸關資料元素，各留一列空白，讓報告也寫到沒有值的格子。
+        InlineGlWorkbookBuilder? glBuilder = null;
         var projectId = await InlineWorkbookProject.SetupAsync(host,
-            builder => builder.WithColumns("傳票號碼", "傳票日期", "核准日期", "科目代號", "科目名稱", "摘要", "金額", "借方旗標")
-                .AddRow("JV-001","2025-03-05","2026-01-02","1101","現金","調整分錄","2000000.00",1)
-                .AddRow("JV-001","2025-03-05","2026-01-02","4101","收入",null,"2000000.00",0)
-                .AddRow("JV-002","2025-06-06","2026-01-02","1101","現金","調整分錄","100.00",1)
-                .AddRow("JV-002","2025-06-06","2026-01-02","5101","待分類科目",null,"100.00",0),
+            builder => glBuilder = builder.WithColumns("傳票號碼", "傳票日期", "核准日期", "科目代號", "科目名稱", "摘要", "金額", "借方旗標",
+                    "RDE 金額來源", "RDE 文字來源", "RDE 日期來源")
+                .AddRow("JV-001","2025-03-05","2026-01-02","1101","現金","調整分錄","2000000.00",1, 1500.5m, "合成甲", "2025-03-04")
+                .AddRow("JV-001","2025-03-05","2026-01-02","4101","收入",null,"2000000.00",0, null, null, null)
+                .AddRow("JV-002","2025-06-06","2026-01-02","1101","現金","調整分錄","100.00",1, -20.25m, "合成乙", "2025-06-05")
+                .AddRow("JV-002","2025-06-06","2026-01-02","5101","待分類科目",null,"100.00",0, 3m, "合成丙", "2025-06-06"),
             prepStartDate: "2025-12-31", configureTb: tb => tb.AddRow("1101","現金",2_000_100)
                 .AddRow("4101","收入",-2_000_000).AddRow("5101","待分類科目",-100));
+        // 欄位配對和建案時相同，只多勾選三個攸關資料元素。
+        await host.DispatchAsync("mapping.commit.gl", JsonSerializer.Serialize(new
+        {
+            mapping = glBuilder!.BuildFlagModeMapping(),
+            amountMode = "flag",
+            manualAutoPolicy = new
+            {
+                manualValues = new[] { "true", "1" },
+                automaticValues = new[] { "false", "0" }, blankValueKind = "reject"
+            },
+            rdeFields = new object[]
+            {
+                new { sourceColumn = "RDE 金額來源", label = "RDE 金額", valueType = "amount" },
+                new { sourceColumn = "RDE 文字來源", label = "RDE 文字", valueType = "text" },
+                new { sourceColumn = "RDE 日期來源", label = "RDE 日期", valueType = "date" }
+            }
+        }));
 
         var validation = await host.DispatchAsync("validate.run");
         var validationResultId = validation.GetProperty("resultRef").GetProperty("resultId").GetString()!;
@@ -182,6 +202,15 @@ public sealed partial class SixReportWorkflowJourneyTests
 
         var validationPath = ReportPath(reports, projectDirectory, "validationReport");
         var workingPaperPath = ReportPath(reports, projectDirectory, "workingPaper");
+        // 案件勾選了三種型別的攸關資料元素，資料可靠性抽樣清單的主表在 L 欄後面多出這三欄。
+        // Excel 路線用原生 Excel 開這份檔案，所以新增的欄也經過原生 Excel 開檔。
+        using (var infReport = new XLWorkbook(ReportPath(reports, projectDirectory, "infReport")))
+        {
+            var main = infReport.Worksheet("INF Testing 可靠性測試");
+            Assert.Equal(
+                ["RDE 金額_JE", "RDE 文字_JE", "RDE 日期_JE"],
+                new[] { "M51", "N51", "O51" }.Select(reference => main.Cell(reference).GetString()).ToArray());
+        }
         foreach (var kind in new[] { "criteriaSelectionReport", "workingPaper" })
         {
             using var selectionWorkbook = new XLWorkbook(ReportPath(reports, projectDirectory, kind));

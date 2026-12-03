@@ -57,8 +57,8 @@ internal static class ProcessingLogEntries
             or "calendar.setNonWorkingDays"
             or "mapping.commit.gl" or "mapping.commit.tb"
             or "validate.run" or "prescreen.run"
-            or "filter.scenario.save" or "filter.scenario.remove" or "filter.scenario.recheck" or "filter.commit"
-            or "export.accountMappingTemplate" => true,
+            or "filter.scenario.save" or "filter.scenario.remove" or "filter.scenario.recheck" or "filter.scenario.rename"
+            or "filter.commit" or "export.accountMappingTemplate" => true,
         _ => ReportTitles.ContainsKey(action)
     };
 
@@ -122,6 +122,7 @@ internal static class ProcessingLogEntries
             "filter.commit" => Gl("儲存全部篩選情境", ScenariosSaved(result, scenarios, onlyPosition: null)),
             "filter.scenario.recheck" => Gl("重新檢查篩選情境", ScenariosRechecked(result, scenarios)),
             "filter.scenario.remove" => Gl("移除篩選情境", ScenarioRemoved(payload, result)),
+            "filter.scenario.rename" => Gl("修改篩選情境名稱與動機", ScenarioRenamed(payload, result)),
             "export.accountMappingTemplate" => Gl("產生科目配對範本", AccountMappingTemplate(result)),
             _ => []
         };
@@ -390,11 +391,14 @@ internal static class ProcessingLogEntries
             lines.Add($"{title}：{Count(Long(rule, "hitLines"))} 筆分錄，{Count(Long(rule, "hitVouchers"))} 張傳票{threshold}");
         }
 
-        var preparers = Object(result, "preparerSummary") ?? default;
+        // 兩項彙總的名稱也讀規則定義，和畫面上的卡片標題用同一份。
+        var preparerTitle = PrescreenRuleDefinitions.ByKey[JetRuleRequirements.PreparerSummary].Title;
+        var rareAccountTitle = PrescreenRuleDefinitions.ByKey[JetRuleRequirements.RareAccounts].Title;
+        var preparers = Object(result, JetRuleRequirements.PreparerSummary) ?? default;
         lines.Add(Text(preparers, "naReason") is { } preparerReason
-            ? $"依分錄編製者彙總：無法執行。{preparerReason}"
-            : $"依分錄編製者彙總：{Count(Long(preparers, "totalPreparerCount"))} 位人員");
-        lines.Add($"較少使用之科目：GL 有 {Count(Long(Object(result, "rareAccounts") ?? default, "distinctAccountCount"))} 個科目");
+            ? $"{preparerTitle}：無法執行。{preparerReason}"
+            : $"{preparerTitle}：{Count(Long(preparers, "totalPreparerCount"))} 位人員");
+        lines.Add($"{rareAccountTitle}：GL 有 {Count(Long(Object(result, JetRuleRequirements.RareAccounts) ?? default, "distinctAccountCount"))} 個科目");
         return lines;
     }
 
@@ -494,6 +498,24 @@ internal static class ProcessingLogEntries
         $"移除情境 {Long(payload, "position")}：{Filled(Text(payload, "expectedName"))}",
         $"目前共有 {Count(Long(result, "savedCount"))} 個篩選情境",
     ];
+
+    /// <summary>只改名稱與動機時條件沒有改變，筆數也沒有重算，所以只記新的名稱、改名前的名稱與動機。</summary>
+    private static List<string> ScenarioRenamed(JsonElement payload, JsonElement result)
+    {
+        var position = Int(result, "position");
+        var scenarios = Array(result, "scenarios")?.EnumerateArray().ToArray() ?? [];
+        var scenario = position is int index && index >= 1 && index <= scenarios.Length ? scenarios[index - 1] : default;
+        var name = Text(scenario, "name");
+        var previous = Text(payload, "expectedName");
+        var lines = new List<string> { $"情境 {Long(payload, "position")}：{Filled(name)}" };
+        if (!string.Equals(name, previous, StringComparison.Ordinal))
+        {
+            lines.Add($"原本的名稱：{Filled(previous)}");
+        }
+
+        lines.Add($"篩選動機：{Filled(Text(scenario, "rationale"))}");
+        return lines;
+    }
 
     private static List<string> ReportLines(string action, JsonElement result, IReadOnlyList<ProcessingLogSheet> sheets)
     {

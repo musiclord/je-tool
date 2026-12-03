@@ -39,7 +39,7 @@ public sealed class QueryFilterHitsPageHandler(
         {
             throw new JetActionException(
                 JetErrorCodes.StaleResult,
-                "篩選情境已更新，請重新開啟第五步進階條件篩選。");
+                "篩選情境已更新，請重新開啟「進階條件篩選」。");
         }
 
         // 搜尋沒有結果或命中零筆都是有效的結果。只有案件資料庫記下命中結果已經過期時，才會重算。
@@ -57,7 +57,7 @@ public sealed class QueryFilterHitsPageHandler(
                 {
                     throw new JetActionException(
                         JetErrorCodes.StaleResult,
-                        "篩選情境已更新，請重新開啟第五步進階條件篩選。");
+                        "篩選情境已更新，請重新開啟「進階條件篩選」。");
                 }
             }
         }

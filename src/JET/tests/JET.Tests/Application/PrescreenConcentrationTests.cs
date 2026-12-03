@@ -160,7 +160,7 @@ public sealed class PrescreenConcentrationTests
         var resumed = loaded.GetProperty("prescreenResult");
         var guidance = resumed.GetProperty("positioning");
         Assert.Equal("查看編製人員與較少使用科目的分錄筆數及金額。", guidance.GetProperty("aggregateGuidance").GetString());
-        Assert.Equal("預設一併產出預篩選報告；取消勾選不影響其他報告及底稿內容。", guidance.GetProperty("exportDefaultGuidance").GetString());
+        Assert.Equal("可在此產生預篩選報告，或在匯出底稿時一併產生。", guidance.GetProperty("reportGuidance").GetString());
         var expected = JsonNode.Parse(savedJson)!.AsObject();
         var actual = JsonNode.Parse(resumed.GetRawText())!.AsObject();
         expected.Remove("positioning");

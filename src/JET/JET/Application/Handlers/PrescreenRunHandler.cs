@@ -242,10 +242,7 @@ public sealed class PrescreenRunHandler : IApplicationActionHandler
     {
         aggregateGuidance = positioning.AggregateGuidance,
         signalGuidance = positioning.SignalGuidance,
-        reportGuidance = positioning.ReportGuidance,
-        overviewGuidance = positioning.OverviewGuidance,
-        exportDefaultGuidance = positioning.ExportDefaultGuidance,
-        exportPendingRunGuidance = positioning.ExportPendingRunGuidance
+        reportGuidance = positioning.ReportGuidance
     };
 
     private static object RuleStatus(long count, ProcedureVerdict verdict)

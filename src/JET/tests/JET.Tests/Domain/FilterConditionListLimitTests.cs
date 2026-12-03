@@ -30,7 +30,7 @@ public sealed class FilterConditionListLimitTests
         Assert.Contains(errors, message => message.Contains($"「{label}」尚未選擇來源欄", StringComparison.Ordinal));
     }
 
-    // 子條件組的連接在畫面上只寫 AND 與 OR，提示寫「放進子條件組，用 OR 連接」或「用 AND 連接」，
+    // 子條件組的連接在畫面上只寫 AND 與 OR，提示寫「請拆成多條條件，用 OR 連接」或「用 AND 連接」，
     // 不寫畫面上沒有的「任一符合」「全部符合」。
     [Theory]
     [InlineData("createdBy", "in", "用 OR 連接")]
@@ -57,6 +57,6 @@ public sealed class FilterConditionListLimitTests
         var errors = FilterScenarioValidator.Validate(scenario, new FilterValidationContext(true, true, true), forSave: true);
         Assert.Contains(errors, message => message.Contains("100", StringComparison.Ordinal)
             && message.Contains("拆", StringComparison.Ordinal) && message.Contains(combination, StringComparison.Ordinal)
-            && message.Contains("子條件組", StringComparison.Ordinal));
+            && message.Contains("多條條件", StringComparison.Ordinal));
     }
 }

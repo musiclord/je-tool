@@ -17,35 +17,41 @@ internal sealed record ResultPageColumnPlan(
 
 /// <summary>
 /// 決定篩選結果表與 INF 抽樣結果表有哪些欄：固定欄加上已確認配對裡的攸關資料元素欄位。
-/// Application 裡只有這裡定義這兩張表的欄位。
+/// Application 裡只有這裡定義這兩張表的欄位。欄名和資料預覽、報告相同：標準欄位取欄位目錄的報告名稱，
+/// 攸關資料元素取 <see cref="GlRdeOutputNames"/>。借貸別、借方金額與貸方金額在報告上沒有配對後的名稱，照畫面的名稱。
 /// </summary>
 internal static class ResultPageColumnRegistry
 {
     private static readonly IReadOnlyList<ResultPageColumn> FilterFixed =
     [
-        new("voucherNumber", "傳票號碼", RdeFieldValueTypeNames.Text, false),
-        new("lineItem", "傳票文件項次", RdeFieldValueTypeNames.Text, false),
-        new("glDate", "總帳日期", RdeFieldValueTypeNames.Date, false),
-        new("accountNumber", "會計科目編號", RdeFieldValueTypeNames.Text, false),
-        new("accountName", "會計科目名稱", RdeFieldValueTypeNames.Text, false),
-        new("amount", "金額", RdeFieldValueTypeNames.Amount, false),
-        new("drCr", "借貸別", RdeFieldValueTypeNames.Text, false),
-        new("description", "傳票摘要", RdeFieldValueTypeNames.Text, false)
+        new("voucherNumber", ReportName(JetFieldCatalog.GlVoucherNumber), RdeFieldValueTypeNames.Text, false),
+        new("lineItem", ReportName(JetFieldCatalog.GlLineItem), RdeFieldValueTypeNames.Text, false),
+        new("glDate", ReportName(JetFieldCatalog.GlDate), RdeFieldValueTypeNames.Date, false),
+        new("accountNumber", ReportName(JetFieldCatalog.GlAccountNumber), RdeFieldValueTypeNames.Text, false),
+        new("accountName", ReportName(JetFieldCatalog.GlAccountName), RdeFieldValueTypeNames.Text, false),
+        new("amount", ReportName(JetFieldCatalog.GlAmount), RdeFieldValueTypeNames.Amount, false),
+        new("drCr", JetFieldCatalog.GlMappingSlots.Single(static slot => slot.Key == JetFieldCatalog.GlDrCr).Label,
+            RdeFieldValueTypeNames.Text, false),
+        new("description", ReportName(JetFieldCatalog.GlDescription), RdeFieldValueTypeNames.Text, false)
     ];
 
     private static readonly IReadOnlyList<ResultPageColumn> InfFixed =
     [
-        new("voucherNumber", "傳票號碼", RdeFieldValueTypeNames.Text, false),
-        new("accountNumber", "會計科目編號", RdeFieldValueTypeNames.Text, false),
-        new("accountName", "會計科目名稱", RdeFieldValueTypeNames.Text, false),
+        new("voucherNumber", ReportName(JetFieldCatalog.GlVoucherNumber), RdeFieldValueTypeNames.Text, false),
+        new("accountNumber", ReportName(JetFieldCatalog.GlAccountNumber), RdeFieldValueTypeNames.Text, false),
+        new("accountName", ReportName(JetFieldCatalog.GlAccountName), RdeFieldValueTypeNames.Text, false),
         new("debit", "借方金額", RdeFieldValueTypeNames.Amount, false),
         new("credit", "貸方金額", RdeFieldValueTypeNames.Amount, false),
-        new("glDate", "總帳日期", RdeFieldValueTypeNames.Date, false),
-        new("approvalDate", "傳票核准日", RdeFieldValueTypeNames.Date, false),
-        new("createdBy", "傳票建立人員", RdeFieldValueTypeNames.Text, false),
-        new("approvedBy", "傳票核准人員", RdeFieldValueTypeNames.Text, false),
-        new("description", "傳票摘要", RdeFieldValueTypeNames.Text, false)
+        new("glDate", ReportName(JetFieldCatalog.GlDate), RdeFieldValueTypeNames.Date, false),
+        new("approvalDate", ReportName(JetFieldCatalog.GlApprovalDate), RdeFieldValueTypeNames.Date, false),
+        new("createdBy", ReportName(JetFieldCatalog.GlCreatedBy), RdeFieldValueTypeNames.Text, false),
+        new("approvedBy", ReportName(JetFieldCatalog.GlApprovedBy), RdeFieldValueTypeNames.Text, false),
+        new("description", ReportName(JetFieldCatalog.GlDescription), RdeFieldValueTypeNames.Text, false)
     ];
+
+    private static string ReportName(string semanticIdentity) =>
+        JetFieldCatalog.FindGlFieldBySemanticIdentity(semanticIdentity)?.LegacyFieldName
+        ?? throw new InvalidOperationException($"GL 欄位 '{semanticIdentity}' 沒有報告上的名稱。");
 
     public static ResultPageColumnPlan ForInf(CommittedMapping? mapping)
     {
@@ -71,11 +77,11 @@ internal static class ResultPageColumnRegistry
         }
         catch (JsonException exception)
         {
-            throw Stale("已儲存的篩選情境定義無法解析，請到第五步重新儲存情境。", exception);
+            throw Stale("已儲存的篩選情境定義無法解析，請到「進階條件篩選」重新儲存情境。", exception);
         }
         catch (JetActionException exception) when (exception.Code == JetErrorCodes.InvalidScenario)
         {
-            throw Stale("已儲存的篩選情境無法套用目前規則，請到第五步修改後重新儲存情境。", exception);
+            throw Stale("已儲存的篩選情境無法套用目前規則，請到「進階條件篩選」修改後重新儲存情境。", exception);
         }
 
         foreach (var rule in spec.Groups.SelectMany(static group => group.Conditions).SelectMany(rule => rule.DescendantsAndSelf())
@@ -83,13 +89,13 @@ internal static class ResultPageColumnRegistry
         {
             if (rule.FieldId is null || !byFieldId.TryGetValue(rule.FieldId, out var field))
             {
-                throw Stale("篩選情境使用的攸關資料元素欄位已不在欄位配對中。請到第五步在這個條件重新選擇欄位或刪除條件，再重新儲存情境。");
+                throw Stale("篩選情境使用的攸關資料元素欄位已不在欄位配對中，請到「進階條件篩選」重新選擇欄位或刪除條件。");
             }
 
             if (rule.TypedOperator is null
                 || !FieldValueConditions.Operators(field.ValueType).Contains(rule.TypedOperator, StringComparer.Ordinal))
             {
-                throw Stale("篩選情境用到的攸關資料元素欄位，目前的設定已不適用原本的比較方式。請到第五步重新選擇比較方式後儲存情境。");
+                throw Stale("篩選情境使用的攸關資料元素欄位已不適用原本的比較方式，請到「進階條件篩選」重新選擇比較方式。");
             }
 
             selected.Add(field.FieldId);
@@ -112,7 +118,7 @@ internal static class ResultPageColumnRegistry
                 || field.Label.Length > GlRdeStorageLimits.LabelUtf16CodeUnits
                 || !RdeFieldValueTypeNames.IsCanonical(field.ValueType))
             {
-                throw Stale("攸關資料元素欄位的配對設定不完整，請回第三步重新確認 GL 欄位配對。");
+                throw Stale("攸關資料元素欄位的配對設定不完整，請回「欄位配對」重新確認 GL 欄位配對。");
             }
         }
 
@@ -124,8 +130,10 @@ internal static class ResultPageColumnRegistry
         IReadOnlyList<GlRdeFieldMetadata> registry,
         IReadOnlyList<GlRdeFieldMetadata> custom)
     {
-        var columns = fixedColumns.Concat(custom.Select(static field =>
-            new ResultPageColumn(field.FieldId, field.Label, field.ValueType, true))).ToArray();
+        // 撞名依整份配對判斷，和資料預覽與報告相同，所以只顯示其中一欄時名稱也不變。
+        var names = GlRdeOutputNames.Resolve(registry);
+        var columns = fixedColumns.Concat(custom.Select(field =>
+            new ResultPageColumn(field.FieldId, names[field.FieldId], field.ValueType, true))).ToArray();
         return new ResultPageColumnPlan(columns, registry, custom);
     }
 
@@ -207,5 +215,5 @@ internal static class ResultPageCustomValueRenderer
 
     private static JetActionException Stale() => new(
         JetErrorCodes.StaleResult,
-        "攸關資料元素欄位資料與目前配對設定不一致，請回第三步重新確認 GL 欄位配對。");
+        "攸關資料元素欄位資料與目前配對設定不一致，請回「欄位配對」重新確認 GL 欄位配對。");
 }

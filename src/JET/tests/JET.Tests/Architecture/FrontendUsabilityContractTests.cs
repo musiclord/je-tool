@@ -41,7 +41,7 @@ public sealed class FrontendUsabilityContractTests
     }
 
     [Fact]
-    public void Runtime_RemovesRedundantSuccessPromptsButRetainsBlockersAndAuditInterpretation()
+    public void Runtime_RemovesRedundantSuccessPromptsButRetainsBlockers()
     {
         var javascript = string.Join('\n', Directory.EnumerateFiles(Path.Combine(FrontendRoot(), "js"), "*.js", SearchOption.AllDirectories).Select(File.ReadAllText));
 
@@ -50,13 +50,8 @@ public sealed class FrontendUsabilityContractTests
         Assert.DoesNotContain("本步驟條件已備齊", javascript, StringComparison.Ordinal);
         // 畫面寫「尚無法執行」，不寫「已阻擋」。
         Assert.Contains("尚無法執行：", javascript, StringComparison.Ordinal);
-        // 「符合條件不等於錯誤」與「是否進一步查核不由 JET 判斷」合併為同一句白話，整句檢查。
-        // 畫面不使用「母體」。
-        Assert.Contains("預篩選呈現查核期間分錄的分布與符合條件的分錄，是否需進一步查核由審計員判斷。", javascript, StringComparison.Ordinal);
+        // 畫面不使用「母體」，也不出現「不適用不等於零」這種短句。
         Assert.DoesNotContain("母體分布", javascript, StringComparison.Ordinal);
-        // 「不適用不等於零。」寫成完整句，語意是「不適用不代表沒有符合的分錄」；短句不得出現。
-        // 畫面用字是「無法執行的規則」，不寫「不適用規則」。
-        Assert.Contains("列在「無法執行的規則」的條件因缺少所需資料或設定而沒有執行，不代表沒有符合的分錄。", javascript, StringComparison.Ordinal);
         Assert.DoesNotContain("不適用不等於零", javascript, StringComparison.Ordinal);
     }
 

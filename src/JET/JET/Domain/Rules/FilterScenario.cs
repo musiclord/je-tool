@@ -67,6 +67,13 @@ public static class FilterScenarioLimits
     /// FILTER_MAX_SCENARIO_NAME_LENGTH 是輸入框使用的同一個上限，由架構測試比對。
     /// </summary>
     public const int MaxNameLength = TextStorageLimits.TextUtf16CodeUnits;
+
+    /// <summary>
+    /// 名稱超過上限時回給畫面的句子。儲存情境與只改名稱、動機時都用這一句。
+    /// 它和其他驗證錯誤一樣不加句號，因為同時有好幾則錯誤時會用「、」接在一起。
+    /// </summary>
+    public static readonly string NameTooLongMessage =
+        $"情境名稱不可超過 {MaxNameLength} 字";
 }
 
 /// <summary>科目配對分析的三種模式。</summary>
@@ -301,8 +308,15 @@ public sealed record FilterValidationContext(
 /// </summary>
 public static partial class FilterScenarioValidator
 {
-    // 已停用的預篩選鍵。它不能再當成條件使用，只用來辨認用到它的已儲存情境，並說明要刪除這條條件。
-    private const string RetiredBackdatedPostingKey = "backdatedPosting";
+    /// <summary>
+    /// 已停用的預篩選鍵，以及說明要刪除這條條件的句子。這些鍵不能再當成條件使用，只用來辨認用到它們的已儲存情境。
+    /// 前端 filter-step-sources.js 的 RETIRED_PRESCREEN_NOTES 逐項照抄這一份。
+    /// </summary>
+    internal static IReadOnlyDictionary<string, string> RetiredPrescreenNotes { get; } =
+        new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["backdatedPosting"] = "「回溯過帳」條件已停用，請刪除此條件"
+        };
 
     public static IReadOnlyList<string> Validate(FilterScenarioSpec scenario, FilterValidationContext context,
         bool forSave = true)
@@ -312,7 +326,7 @@ public static partial class FilterScenarioValidator
         // 情境名稱與篩選動機不是必填，留白時儲存前已依條件補上自動文字。
         if (forSave && scenario.Name.Length > FilterScenarioLimits.MaxNameLength)
         {
-            errors.Add($"情境名稱不可超過 {FilterScenarioLimits.MaxNameLength} 字，請縮短名稱後再儲存。");
+            errors.Add(FilterScenarioLimits.NameTooLongMessage);
         }
 
         if (scenario.Groups.Count == 0)
@@ -393,7 +407,7 @@ public static partial class FilterScenarioValidator
         {
             case FilterConditionType.Group:
             case FilterConditionType.Voucher:
-                if (rule.Conditions.Count == 0) errors.Add($"{label}：請加入至少一條子條件。");
+                if (rule.Conditions.Count == 0) errors.Add($"{label}：請加入至少一條子條件");
                 if (rule.Type == FilterConditionType.Voucher)
                 {
                     if (insideVoucher) errors.Add($"{label}：整張傳票條件中不可再加入整張傳票條件");
@@ -723,10 +737,10 @@ public static partial class FilterScenarioValidator
     /// </summary>
     private static void ValidatePrescreen(FilterConditionSpec rule, string label, List<string> errors)
     {
-        // 傳票日期與回溯過帳是已停用的條件。已儲存情境用到時，明確說明這條條件要刪除。
-        if (string.Equals(rule.PrescreenKey, RetiredBackdatedPostingKey, StringComparison.Ordinal))
+        // 已停用的條件。已儲存情境用到時，明確說明這條條件要刪除。
+        if (rule.PrescreenKey is { } key && RetiredPrescreenNotes.TryGetValue(key, out var retiredNote))
         {
-            errors.Add($"{label}：「回溯過帳」條件已停用，請刪除此條件");
+            errors.Add($"{label}：{retiredNote}");
             return;
         }
 

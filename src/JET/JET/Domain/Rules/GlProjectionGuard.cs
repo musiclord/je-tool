@@ -29,5 +29,5 @@ public static class GlProjectionGuard
     /// 依查核期間與過帳狀態篩選後，GL 沒有任何分錄時的訊息。
     /// </summary>
     public const string EmptyGlMessage =
-        "依查核期間與過帳狀態篩選後，GL 沒有可測試的分錄，本次配對未儲存。請確認查核期間或過帳狀態要納入的值。";
+        "依查核期間與過帳狀態篩選後，GL 沒有可測試的分錄，請確認查核期間或過帳狀態要納入的值。";
 }

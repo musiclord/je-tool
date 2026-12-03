@@ -269,7 +269,7 @@ public sealed class MappingHandlersTests
             """{ "mapping": {}, "amountMode": "bogus" }"""));
 
         Assert.Equal(JetErrorCodes.UnsupportedMode, ex.Code);
-        Assert.Equal("發生非預期的錯誤，此操作未完成。請再試一次。", ex.Message);
+        Assert.Equal("發生非預期的錯誤，請再試一次。", ex.Message);
     }
 
     [Fact]
@@ -283,7 +283,7 @@ public sealed class MappingHandlersTests
             """{ "mapping": {}, "changeMode": "bogus" }"""));
 
         Assert.Equal(JetErrorCodes.UnsupportedMode, ex.Code);
-        Assert.Equal("發生非預期的錯誤，此操作未完成。請再試一次。", ex.Message);
+        Assert.Equal("發生非預期的錯誤，請再試一次。", ex.Message);
     }
 
     [Fact]

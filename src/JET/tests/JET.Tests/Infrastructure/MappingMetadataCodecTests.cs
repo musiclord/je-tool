@@ -362,7 +362,7 @@ public sealed class OpenXmlMappingMetadataReaderTests
                 new OpenXmlMappingMetadataReader().ReadAsync(path, CancellationToken.None));
             Assert.Equal(JetErrorCodes.MappingMetadataMissing, ex.Code);
             Assert.Equal(
-                "「自動化工具-檔案欄位資訊」裡找不到 GL 的欄位對照表，無法帶入欄位。請改選工作底稿，或直接在下方選擇欄位。",
+                "「自動化工具-檔案欄位資訊」裡找不到 GL 的欄位對照表，請改選工作底稿，或直接在下方選擇欄位。",
                 ex.Message);
         }
         finally

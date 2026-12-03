@@ -32,6 +32,8 @@ public sealed class ReportTextEncodingTests
     private const string GlOnlyAccountName = "合成\u001F費用￿";
     // 欄名本身像跳脫格式，報告裡記下的欄位配對要能原樣讀回。
     private const string DescriptionColumn = "摘要_x0041_";
+    // 沒有配對的來源欄，報告明細的表頭照舊寫來源欄名，欄名像跳脫格式時也要原樣讀回。
+    private const string NoteColumn = "備註_x0042_";
 
     // Excel 存檔時寫出的樣子，逐字依 Excel 的規則推得。
     private const string EscapedDescription = "合成_x0001_摘要_x000B_第二段_x005F_x0041_\t定位_x000D_\n下一行";
@@ -61,8 +63,10 @@ public sealed class ReportTextEncodingTests
             Assert.Contains(Description, texts);
             Assert.Contains(AccountName, texts);
             Assert.Contains(Preparer, texts);
-            Assert.Contains(DescriptionColumn, texts);
+            Assert.Contains(NoteColumn, texts);
         }
+        // 明細的表頭寫配對後的名稱，配對前的來源欄名寫在資料驗證報告的檔案欄位資訊。
+        Assert.Contains(DescriptionColumn, ReadTexts(reports["validationReport"]));
 
         // 匯出不改來源資料：借貸不平的傳票仍在，借貸合計與差額不變，報告也列出這張傳票的兩列原始金額。
         Assert.Equal(unbalanced, await UnbalancedAsync(host, provider, id));
@@ -226,7 +230,7 @@ public sealed class ReportTextEncodingTests
         var error = Record.Exception(() =>
         {
             using var sheet = WorkingPaperWriter.SheetWriter.CreateContinuation(
-                "合成1", parts[0], styles, mapCellStyle: null, CancellationToken.None, pageSetupRelationshipId: null);
+                "合成1", parts[0], styles, mapCellStyle: null, CancellationToken.None);
             sheet.WriteRow(3, [sheet.TextCell(3, 1, "合成"), RawTextCell("B3", "合成￿")]);
         });
 
@@ -242,7 +246,7 @@ public sealed class ReportTextEncodingTests
         using var stream = new MemoryStream();
         using var document = CreateWorkbook(stream, out var parts, out var styles);
         using var sheet = WorkingPaperWriter.SheetWriter.CreateContinuation(
-            "合成1", parts[0], styles, mapCellStyle: null, CancellationToken.None, pageSetupRelationshipId: null);
+            "合成1", parts[0], styles, mapCellStyle: null, CancellationToken.None);
 
         var text = Assert.Single(sheet.TextCell(1, 1, " 合成  摘要 ").InlineString!.Elements<Text>());
 
@@ -345,11 +349,11 @@ public sealed class ReportTextEncodingTests
 
         // V1 借方 10、貸方 9，借貸不平 1。V2 借貸平衡，借方科目 5000 只在總帳出現。
         var gl = new StringBuilder()
-            .Append($"傳票號碼,傳票日期,核准日期,科目代號,科目名稱,{DescriptionColumn},建立人員,金額,借方旗標\n")
-            .Append($"V1,2025-06-01,2025-06-02,1000,{Quote(AccountName)},{Quote(Description)},{Quote(Preparer)},10,1\n")
-            .Append("V1,2025-06-01,2025-06-02,4000,合成收入,合成貸方,合成人員,9,0\n")
-            .Append($"V2,2025-06-03,2025-06-04,5000,{Quote(GlOnlyAccountName)},合成費用,合成人員,5,1\n")
-            .Append("V2,2025-06-03,2025-06-04,4000,合成收入,合成貸方,合成人員,5,0\n");
+            .Append($"傳票號碼,傳票日期,核准日期,科目代號,科目名稱,{DescriptionColumn},建立人員,金額,借方旗標,{NoteColumn}\n")
+            .Append($"V1,2025-06-01,2025-06-02,1000,{Quote(AccountName)},{Quote(Description)},{Quote(Preparer)},10,1,合成備註\n")
+            .Append("V1,2025-06-01,2025-06-02,4000,合成收入,合成貸方,合成人員,9,0,合成備註\n")
+            .Append($"V2,2025-06-03,2025-06-04,5000,{Quote(GlOnlyAccountName)},合成費用,合成人員,5,1,合成備註\n")
+            .Append("V2,2025-06-03,2025-06-04,4000,合成收入,合成貸方,合成人員,5,0,合成備註\n");
         var glPath = Path.Combine(host.ProjectsRoot, "synthetic-gl.csv");
         await File.WriteAllTextAsync(glPath, gl.ToString(), new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
         await host.DispatchAsync("import.gl.fromFile", Json(new { filePath = glPath, encoding = "utf-8", delimiter = "," }));

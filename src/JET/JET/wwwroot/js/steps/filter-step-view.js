@@ -90,18 +90,15 @@
   }
 
   var POPULATION_SCOPE_AUDIT = 'auditPeriod';
-  var POPULATION_SCOPE_DEFINITION = '依本案過帳狀態設定，總帳日期落在查核期間內的分錄列入 GL；日期空白或期間外的分錄列入 GL(未納入測試)。';
+  var POPULATION_SCOPE_DEFINITION = '總帳日期在查核期間內、過帳狀態符合設定的分錄列入 GL，其餘列入 GL(未納入測試)';
 
   function selectedPopulationScope() {
     return POPULATION_SCOPE_AUDIT;
   }
 
+  // 已儲存的情境有可用版本時，回傳那個版本的範圍，否則回傳 null。是否可用由 Ui.currentFilterResultRef 判斷。
   function committedPopulationScope(state) {
-    var resultRef = state.filterResultRef;
-    if (!resultRef || !resultRef.revision) { return null; }
-    return resultRef.populationScope === POPULATION_SCOPE_AUDIT
-      ? POPULATION_SCOPE_AUDIT
-      : null;
+    return Ui.currentFilterResultRef(state) ? POPULATION_SCOPE_AUDIT : null;
   }
 
   /* ---- 欄位驗證提示 -------------
@@ -149,12 +146,13 @@
      純檢視狀態放在重繪之外。放在模組層而不放進 Store，是比照匯入精靈「模組區域狀態」的慣例
      （見 state.js 的 touch() 註解），Store 不需要知道單一步驟的展開細節。生命週期由本模組在每次
      render 時用 syncViewState 自行對齊。
-       examplePick：正在選擇欄位的範例（當範例需要文字型攸關資料元素欄位，且有兩個以上可選時使用）。
        openScenarios：已存情境詳情的展開狀態對照表（以 index 對應 true）。
        scenarioPreviews：已存情境命中預覽的快取（以 index 對應第一頁傳票與符合的傳票數、分錄筆數），
                          只有在已儲存版本可用時才快取。草稿編輯不會影響已存情境的命中（已存定義只在 commit 時變更），
                          因此跨草稿編輯保留快取是安全的。
        highRiskSummaryOpen 與 highRiskSummaryData：高風險條件彙總的展開狀態，以及情境摘要（highRiskSummaryScenarios）快取。
+       renamingIndex、renameDraft 與 renameNotice：正在就地改名稱與動機的情境位置、欄位裡打到一半的內容，以及儲存失敗的原因。
+                      放在這裡，重畫時才不會丟掉打到一半的內容。已存清單被替換時收起。
        cleanDraftKey：換成目前這份草稿後第一次畫好時的內容。之後內容不同才算有尚未儲存的修改。
                       換草稿時清成 null，下一次 bind 在自動名稱與卡片身分收斂後補記。
        ruleErrors：後端回報且對應得到條件列的錯誤，每一則記錄是哪一條條件、原因，以及那條條件送出時的內容。
@@ -174,7 +172,6 @@
     return {
       workspacePane: 'filter',
       conditionSource: 'common',
-      examplePick: null,
       lastSavedName: null,
       savedDraftKey: null,
       disclosures: {},
@@ -184,6 +181,9 @@
       highRiskSummaryOpen: false,
       highRiskSummaryData: null,
       pendingRemovalIndex: null,
+      renamingIndex: null,
+      renameDraft: null,
+      renameNotice: null,
       cleanDraftKey: null,
       ruleErrors: [],
       saveNotice: null
@@ -286,6 +286,7 @@
       FilterStep.viewState.highRiskSummaryOpen = false;
       FilterStep.viewState.highRiskSummaryData = null;
       FilterStep.viewState.pendingRemovalIndex = null;
+      closeScenarioRename();
       // 儲存情境 A 之後的「已儲存」提示，只在 A 仍是已存情境時顯示。上游修改清掉情境，或 A 被刪除後，這個提示就收起。
       if (FilterStep.viewState.lastSavedName && !state.filter.savedScenarios.some(function (scenario) { return scenario.name === FilterStep.viewState.lastSavedName; })) {
         FilterStep.viewState.lastSavedName = null;
@@ -308,8 +309,41 @@
     }
   }
 
+  function closeScenarioRename() {
+    FilterStep.viewState.renamingIndex = null;
+    FilterStep.viewState.renameDraft = null;
+    FilterStep.viewState.renameNotice = null;
+  }
+
+  // 只改情境名稱與動機時，清單與版本識別換新，但每個情境的條件和命中都沒有變，所以不走上面「清單被替換」的重置。
+  // 展開的情境與高風險條件彙總維持打開。沒有改名的情境，版本和已經讀到的傳票都還有效，所以原樣留著，
+  // 只把它認定「還是目前這一份」的清單與版本換成新的，之後換頁與展開分錄照樣可以用。
+  // 改名的那個情境版本換了，它的快取清掉，重畫後依新版本讀回存好的結果。高風險條件彙總印著情境名稱，也重新讀取。這些都不重新計算。
+  function keepScenarioViewsAfterRename(nextSaved, nextResultRef, renamedIndex) {
+    var previews = FilterStep.viewState.scenarioPreviews, kept = {};
+    Object.keys(previews).forEach(function (key) {
+      var preview = previews[key];
+      if (Number(key) === renamedIndex || !preview || !preview.__binding) { return; }
+      preview.__binding.savedRef = nextSaved;
+      preview.__binding.resultRef = nextSaved.length ? nextResultRef || null : null;
+      kept[key] = preview;
+    });
+    Object.keys(scenarioResponseGuards).forEach(function (key) {
+      if (kept[key]) { return; }
+      scenarioResponseGuards[key].invalidate();
+      delete scenarioResponseGuards[key];
+    });
+    highRiskSummaryResponseGuard.invalidate();
+    viewSavedRef = nextSaved;
+    viewResultKey = resultKey({ filterResultRef: nextSaved.length ? nextResultRef || null : null });
+    FilterStep.viewState.scenarioPreviews = kept;
+    FilterStep.viewState.highRiskSummaryData = null;
+    FilterStep.viewState.pendingRemovalIndex = null;
+    closeScenarioRename();
+  }
+
   // 回傳一組條件還缺哪些前置條件，沒有缺項時是空字串。判斷與句子都寫在 ui-core.js 的規則需求表，這份表逐項對應後端，驗證以後端為準。
-  // 欄位條件的欄位與常用查法、範例、常用篩選條件的卡片、預篩選分頁與條件卡片都讀這個函式。第五步不能使用 GL 沒有配對的欄位。
+  // 欄位條件的欄位與常用查法、常用篩選條件的卡片、預篩選分頁與條件卡片都讀這個函式。第五步不能使用 GL 沒有配對的欄位。
   function requirementNote(rules) {
     return Ui.ruleRequirementNote(Store.getState(), rules);
   }
@@ -354,8 +388,7 @@
     var statusClass = needsResave
       ? 'population-scope__status population-scope__status--pending'
       : 'population-scope__status';
-    // 還沒有可用的已儲存版本時，狀態寫成已儲存的篩選情境尚未套用目前規則。
-    var statusText = committed ? '在 GL 中篩選分錄。已儲存版本：查核期間內的分錄。' : '已儲存的篩選情境尚未套用目前規則。';
+    // 狀態條只在有已儲存情境、卻還沒有可用的已儲存版本時顯示，內容是逐筆列出的原因和重新檢查的按鈕。
 
 
     return (
@@ -367,10 +400,8 @@
           '</div>' +
         '</div>' +
         '<div class="' + statusClass + '"' + (needsResave ? '' : ' hidden') + '>' +
-          '<span>' + Ui.esc(statusText) + '</span>' +
           (needsResave
             ? Ui.filterScenarioProblemsHtml(state) +
-              '<p class="population-scope__notice">上列情境全部修改並儲存或移除後，才會顯示高風險條件彙總與全部符合條件的分錄，也才能產生條件篩選報告與工作底稿。</p>' +
               '<button type="button" class="btn btn--ghost btn--tiny" data-action="resave-scenarios">' +
                 '重新檢查並儲存情境</button>'
             : '') +
@@ -471,6 +502,8 @@
   FilterStep.resultKey = resultKey;
   FilterStep.sameGeneration = sameGeneration;
   FilterStep.syncViewState = syncViewState;
+  FilterStep.closeScenarioRename = closeScenarioRename;
+  FilterStep.keepScenarioViewsAfterRename = keepScenarioViewsAfterRename;
   FilterStep.requirementNote = requirementNote;
   FilterStep.ownRequirementNote = ownRequirementNote;
   FilterStep.announceRemoval = announceRemoval;

@@ -25,7 +25,7 @@ internal static class ExportFileWriteErrors
 
     /// <summary>
     /// 例外來自案件位置根目錄裡的報告鎖檔時使用。匯出、開啟案件時標記過期與刪除案件都會取這把鎖，
-    /// 所以句子寫「系統沒有開始作業」，不寫「本次未產生」。
+    /// 所以句子不寫「檔案未產生」。
     /// </summary>
     internal static JetActionException? TryTranslateCaseLocation(Exception exception) =>
         Translate(exception, CaseLocationDiskFull, CaseLocationNoWriteAccess);
@@ -44,32 +44,32 @@ internal static class ExportFileWriteErrors
 
     internal static JetActionException DiskFull(Exception innerException) => new(
         JetErrorCodes.FileReadError,
-        "案件所在磁碟的空間不足，檔案無法寫入，本次未產生。請釋放空間後再試一次。",
+        "案件所在磁碟的空間不足，檔案未產生，請釋放空間後再試一次。",
         innerException: innerException);
 
     private static JetActionException NoWriteAccess(Exception innerException) => new(
         JetErrorCodes.FileReadError,
-        "無法寫入案件資料夾，本次未產生。請確認案件資料夾不是唯讀，而且目前的 Windows 帳號可以寫入，再試一次。",
+        "無法寫入案件資料夾，檔案未產生，請確認資料夾不是唯讀且 Windows 帳號可以寫入。",
         innerException: innerException);
 
     private static JetActionException CaseLocationDiskFull(Exception innerException) => new(
         JetErrorCodes.FileReadError,
-        "案件所在磁碟的空間不足，系統沒有開始作業。請釋放空間後再試一次。",
+        "案件所在磁碟的空間不足，請釋放空間後再試一次。",
         innerException: innerException);
 
     private static JetActionException CaseLocationNoWriteAccess(Exception innerException) => new(
         JetErrorCodes.FileReadError,
-        "無法寫入 JET 的案件位置，系統沒有開始作業。請確認案件位置不是唯讀，而且目前的 Windows 帳號可以寫入，再試一次。",
+        "無法寫入 JET 的案件位置，請確認案件位置不是唯讀且 Windows 帳號可以寫入。",
         innerException: innerException);
 
     private static JetActionException TemporaryFolderDiskFull(Exception innerException) => new(
         JetErrorCodes.FileReadError,
-        "Windows 暫存資料夾所在磁碟的空間不足，本次未產生。請釋放空間後再試一次。",
+        "Windows 暫存資料夾所在磁碟的空間不足，檔案未產生，請釋放空間後再試一次。",
         innerException: innerException);
 
     private static JetActionException TemporaryFolderNoWriteAccess(Exception innerException) => new(
         JetErrorCodes.FileReadError,
-        "無法寫入 Windows 暫存資料夾，本次未產生。請確認目前的 Windows 帳號可以寫入暫存資料夾，再試一次。",
+        "無法寫入 Windows 暫存資料夾，檔案未產生，請確認 Windows 帳號可以寫入暫存資料夾。",
         innerException: innerException);
 
     private static JetActionException? Translate(

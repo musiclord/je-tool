@@ -38,8 +38,8 @@ public sealed class MissingSharedStringImportTests
 
             Assert.Equal(JetErrorCodes.FileReadError, error.Code);
             Assert.Equal(
-                $"檔案「{Path.GetFileName(path)}」工作表「{SheetName}」的儲存格 B{damagedRow} 讀不到文字內容，檔案可能已損壞。"
-                + $"請用 Excel 開啟這個檔案確認 B{damagedRow} 的內容，另存新檔後再匯入。",
+                $"檔案「{Path.GetFileName(path)}」工作表「{SheetName}」的儲存格 B{damagedRow} 讀不到文字內容，"
+                + "請用 Excel 開啟確認並另存新檔後再匯入。",
                 error.Message);
 
             var loaded = await host.DispatchAsync("project.load", JsonSerializer.Serialize(new { projectId }));

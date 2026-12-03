@@ -191,10 +191,6 @@ public static class ValidationProcedures
 
     /// <summary>完整性測試的程序定義，slug 取自 <see cref="RuleCatalog"/>。</summary>
     public static ProcedureDefinition Definition => AccountComparisonProcedure.Definition;
-
-    /// <summary>沒有匯入 TB 或 TB 欄位配對還沒確認時，只有 GL 與 TB 逐科目比對判為 N/A，其他資料驗證程序照常執行。</summary>
-    public static ProcedureVerdict Evaluate(bool hasTbMapping, bool hasTbImport = false) =>
-        AccountComparisonProcedure.EvaluateApplicability(hasTbMapping, hasTbImport);
 }
 
 /// <summary>

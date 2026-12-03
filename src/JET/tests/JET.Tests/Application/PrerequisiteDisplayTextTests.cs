@@ -25,11 +25,11 @@ public sealed class PrerequisiteDisplayTextTests
         {
             // prescreen checks completeness first; the display wording must not change error priority or codes.
             Assert.Equal(JetErrorCodes.CompletenessPrerequisiteFailed, error.Code);
-            Assert.Equal("目前資料尚無可用的資料驗證結果，請重新執行資料驗證。", error.Message);
+            Assert.Equal("尚無資料驗證結果，請按「執行驗證」。", error.Message);
             return;
         }
         Assert.Equal(JetErrorCodes.GlMappingNotConfirmed, error.Code);
-        Assert.Equal("尚未確認 GL 欄位配對，請先到第三步按「確認配對」。", error.Message);
+        Assert.Equal("尚未確認 GL 欄位配對，請先到「欄位配對」按「確認配對」。", error.Message);
     }
 
     [Fact]

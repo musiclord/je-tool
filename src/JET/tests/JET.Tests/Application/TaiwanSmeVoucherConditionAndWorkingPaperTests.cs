@@ -152,4 +152,74 @@ public sealed class TaiwanSmeVoucherConditionAndWorkingPaperTests
         Assert.Equal((400D, "-Y-"), rows["N4"]);
         Assert.Equal((100D, "--Y"), rows[BlankVoucherNumber]);
     }
+
+    /// <summary>
+    /// 移除中間的情境之後，後面的情境往前補位。底稿的情境欄照清單上的位置標記，不照情境建立時的編號。
+    /// 存三個情境再移除第二個，原本的第三個變成 C2，底稿 Step 4 與 Step 4-1 的 C2 欄標的要是它的命中。
+    /// </summary>
+    [Theory]
+    [InlineData("sqlite")]
+    public async Task RemovingAMiddleScenario_WorkingPaperTagsFollowTheListPosition(string provider)
+    {
+        using var host = new HandlerTestHost();
+        await SetupAsync(host, provider);
+        var validation = await host.DispatchAsync("validate.run");
+        await CommitAsync(host, AllDebitsAreExpenses(), NoAdjustingLine(), NestedRentAdjustment());
+        var removed = await host.DispatchAsync("filter.scenario.remove", JsonSerializer.Serialize(new
+        {
+            populationScope = "auditPeriod",
+            position = 2,
+            expectedName = "整張傳票沒有調整字樣"
+        }));
+        Assert.Equal(2, removed.GetProperty("scenarios").GetArrayLength());
+
+        var exported = await host.DispatchAsync("export.workingPaperStream", JsonSerializer.Serialize(new
+        {
+            validationResultId = validation.GetProperty("resultRef").GetProperty("resultId").GetString(),
+            scenarioRevision = removed.GetProperty("resultRef").GetProperty("revision").GetString(),
+            scenarioPositions = new[] { 1, 2 }
+        }));
+
+        using var workbook = new XLWorkbook(exported.GetProperty("publishedReport").GetProperty("fullPath").GetString()!);
+        // Step 4：C1 = {N1, N2, N3}，C2 是原本的第三個情境 = {N2, N3} 加上空白號碼 X1。N4 只符合被移除的情境，不再列出。
+        var highRiskVoucher = workbook.Worksheet(WorkingPaperSheetCatalog.HighRiskVoucher);
+        int TagColumn(string code) => highRiskVoucher.Row(11).CellsUsed().Single(cell => cell.GetString() == code).Address.ColumnNumber;
+        var tagColumns = new[] { TagColumn("C1"), TagColumn("C2") };
+        var vouchers = Enumerable.Range(13, highRiskVoucher.LastRowUsed()!.RowNumber() - 12)
+            .Select(row => highRiskVoucher.Row(row))
+            .Where(row => !row.Cell(1).IsEmpty())
+            .ToDictionary(
+                row => row.Cell(2).IsEmpty() ? BlankVoucherNumber : row.Cell(2).GetString(),
+                row => string.Concat(tagColumns.Select(column => row.Cell(column).IsEmpty() ? "-" : "Y")));
+        Assert.Equal(4, vouchers.Count);
+        Assert.Equal("Y-", vouchers["N1"]);
+        Assert.Equal("YY", vouchers["N2"]);
+        Assert.Equal("YY", vouchers["N3"]);
+        Assert.Equal("-Y", vouchers[BlankVoucherNumber]);
+
+        // Step 4-1 逐筆分錄：C1 標整張 N1、N2、N3；C2 只標直接命中的 N2 第 1 列、N3 第 1 列與 X1。
+        var detail = workbook.Worksheet(WorkingPaperSheetCatalog.HighRiskVoucherDetail);
+        var header = detail.RowsUsed().First(row => row.CellsUsed().Any(cell => cell.GetString() == "C1_TAG"));
+        int DetailColumn(string text) => header.CellsUsed().Single(cell => cell.GetString() == text).Address.ColumnNumber;
+        var detailTags = new[] { DetailColumn("C1_TAG"), DetailColumn("C2_TAG") };
+        var voucherColumn = DetailColumn("傳票號碼_JE");
+        var lineColumn = DetailColumn("傳票文件項次_JE_S");
+        var entries = Enumerable.Range(header.RowNumber() + 1, detail.LastRowUsed()!.RowNumber() - header.RowNumber())
+            .Select(row => detail.Row(row))
+            .Where(row => !row.Cell(lineColumn).IsEmpty())
+            .ToDictionary(
+                row => (row.Cell(voucherColumn).IsEmpty() ? BlankVoucherNumber : row.Cell(voucherColumn).GetString())
+                    + ":" + row.Cell(lineColumn).GetString(),
+                row => string.Concat(detailTags.Select(column => row.Cell(column).IsEmpty() ? "-" : "Y")));
+        var expectedEntries = new Dictionary<string, string>
+        {
+            ["N1:1"] = "Y-", ["N1:2"] = "Y-",
+            ["N2:1"] = "YY", ["N2:2"] = "Y-",
+            ["N3:1"] = "YY", ["N3:2"] = "Y-", ["N3:3"] = "Y-",
+            [BlankVoucherNumber + ":X1"] = "-Y"
+        };
+        Assert.Equal(
+            expectedEntries.OrderBy(item => item.Key, StringComparer.Ordinal).Select(item => item.Key + "=" + item.Value),
+            entries.OrderBy(item => item.Key, StringComparer.Ordinal).Select(item => item.Key + "=" + item.Value));
+    }
 }

@@ -18,7 +18,7 @@ else (是)
   endif
   :執行借貸不平測試、資料可靠性測試\n與資料缺漏輔助檢視，並列出總帳日期空白的來源列;
   :判定各項結果（含存入筆數與合計核對），\n儲存驗證結果並 commit 交易;
-  :產生資料驗證報告、資料可靠性抽樣清單\n與科目配對範本（export.validationReports、\nexport.accountMappingTemplate）;
+  :產生資料驗證報告、資料可靠性抽樣清單\n（export.validationReports），沒有科目配對範本時\n一併產生（export.accountMappingTemplate）;
 |使用者|
   :查看各項結果、\n差異提醒與明細;
   note right
@@ -29,7 +29,7 @@ else (是)
   end note
 |JET|
   if (驗證結果存在、未過期且完整？) then (否)
-    :鎖定「進階條件篩選」並顯示原因；\n須重新執行資料驗證;
+    :鎖定「進階條件篩選」並顯示原因；\n須執行或重新執行驗證;
   else (是)
 |使用者|
     if (執行預篩選？) then (是)

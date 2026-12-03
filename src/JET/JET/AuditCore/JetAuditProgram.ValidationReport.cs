@@ -47,9 +47,6 @@ internal sealed record ValidationReportDetailPlan(
     ValidationReportDetailDisposition Disposition)
 {
     internal bool Emit => Disposition == ValidationReportDetailDisposition.Emit;
-
-    internal bool IsSummaryOnly =>
-        Disposition == ValidationReportDetailDisposition.SummaryOnly;
 }
 
 /// <summary>

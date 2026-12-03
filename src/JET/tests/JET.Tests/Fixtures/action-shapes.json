@@ -872,6 +872,35 @@
           "ok": "boolean",
           "position": "null",
           "reportWarning": "null|string",
+          "reports": {
+            "kind": "array|null",
+            "items": {
+              "kind": "object",
+              "fields": {
+                "bytes": "number",
+                "fileName": "string",
+                "fileState": "string",
+                "fullPath": "string",
+                "generatedUtc": "string",
+                "kind": "string",
+                "reportId": "string",
+                "sourceRef": {
+                  "kind": "object",
+                  "fields": {
+                    "filterDataRevision": "null|string",
+                    "prescreenResultId": "null|string",
+                    "scenarioPositions": {
+                      "kind": "array|null",
+                      "items": "number"
+                    },
+                    "scenarioRevision": "null|string",
+                    "validationResultId": "null|string"
+                  }
+                },
+                "stale": "boolean"
+              }
+            }
+          },
           "resultRef": {
             "kind": "null|object",
             "fields": {
@@ -1071,6 +1100,35 @@
           "ok": "boolean",
           "position": "null",
           "reportWarning": "null|string",
+          "reports": {
+            "kind": "array|null",
+            "items": {
+              "kind": "object",
+              "fields": {
+                "bytes": "number",
+                "fileName": "string",
+                "fileState": "string",
+                "fullPath": "string",
+                "generatedUtc": "string",
+                "kind": "string",
+                "reportId": "string",
+                "sourceRef": {
+                  "kind": "object",
+                  "fields": {
+                    "filterDataRevision": "null|string",
+                    "prescreenResultId": "null|string",
+                    "scenarioPositions": {
+                      "kind": "array|null",
+                      "items": "number"
+                    },
+                    "scenarioRevision": "null|string",
+                    "validationResultId": "null|string"
+                  }
+                },
+                "stale": "boolean"
+              }
+            }
+          },
           "resultRef": {
             "kind": "null|object",
             "fields": {
@@ -1131,6 +1189,226 @@
                             "join": "string",
                             "operator": "string",
                             "type": "string",
+                            "values": {
+                              "kind": "array",
+                              "items": "string"
+                            }
+                          }
+                        }
+                      },
+                      "join": "string",
+                      "matchScope": "string"
+                    }
+                  }
+                },
+                "name": "string",
+                "populationScope": "string",
+                "rationale": "string",
+                "savedUtc": "string",
+                "source": "null|string"
+              }
+            }
+          },
+          "staleState": {
+            "kind": "null|object",
+            "fields": {
+              "filter": "boolean",
+              "prescreen": "boolean",
+              "validation": "boolean"
+            }
+          }
+        }
+      }
+    },
+    "filter.scenario.rename": {
+      "request": {
+        "kind": "object",
+        "fields": {
+          "expectedName": "string",
+          "name": "string",
+          "populationScope": "string",
+          "position": "number",
+          "rationale": "string"
+        }
+      },
+      "response": {
+        "kind": "object",
+        "fields": {
+          "filterScenarioCheck": {
+            "kind": "object",
+            "fields": {
+              "problems": {
+                "kind": "array",
+                "items": null
+              },
+              "recalculatedCount": "number",
+              "status": "string"
+            }
+          },
+          "ok": "boolean",
+          "position": "number",
+          "reportWarning": "null|string",
+          "reports": {
+            "kind": "array|null",
+            "items": {
+              "kind": "object",
+              "fields": {
+                "bytes": "number",
+                "fileName": "string",
+                "fileState": "string",
+                "fullPath": "string",
+                "generatedUtc": "string",
+                "kind": "string",
+                "reportId": "string",
+                "sourceRef": {
+                  "kind": "object",
+                  "fields": {
+                    "filterDataRevision": "null|string",
+                    "prescreenResultId": "null|string",
+                    "scenarioPositions": {
+                      "kind": "array|null",
+                      "items": "number"
+                    },
+                    "scenarioRevision": "null|string",
+                    "validationResultId": "null|string"
+                  }
+                },
+                "stale": "boolean"
+              }
+            }
+          },
+          "resultRef": {
+            "kind": "object",
+            "fields": {
+              "generatedUtc": "string",
+              "logicVersion": "string",
+              "populationScope": "string",
+              "revision": "string"
+            }
+          },
+          "savedCount": "number",
+          "scenarios": {
+            "kind": "array",
+            "items": {
+              "kind": "object",
+              "fields": {
+                "editorOrigins": {
+                  "kind": "object",
+                  "fields": {
+                    "groups": {
+                      "kind": "array",
+                      "items": {
+                        "kind": "object",
+                        "fields": {
+                          "cards": {
+                            "kind": "array",
+                            "items": "null|string"
+                          }
+                        }
+                      }
+                    },
+                    "nameIsAutomatic": "boolean",
+                    "rationaleIsAutomatic": "boolean",
+                    "version": "number"
+                  }
+                },
+                "groups": {
+                  "kind": "array",
+                  "items": {
+                    "kind": "object",
+                    "fields": {
+                      "conditions": {
+                        "kind": "array",
+                        "items": {
+                          "kind": "object",
+                          "optional": [
+                            "amountBasis",
+                            "categorySelection",
+                            "conditions",
+                            "creditCategoryIds",
+                            "debitCategoryIds",
+                            "drCr",
+                            "field",
+                            "fieldId",
+                            "from",
+                            "includeBlank",
+                            "isManual",
+                            "join",
+                            "operator",
+                            "pairMode",
+                            "prescreenKey",
+                            "quantifier",
+                            "to",
+                            "value",
+                            "values"
+                          ],
+                          "fields": {
+                            "amountBasis": "string",
+                            "categorySelection": "string",
+                            "conditions": {
+                              "kind": "array",
+                              "items": {
+                                "kind": "object",
+                                "optional": [
+                                  "amountBasis",
+                                  "categoryIds",
+                                  "categoryMode",
+                                  "categorySelection",
+                                  "drCr",
+                                  "field",
+                                  "fieldId",
+                                  "from",
+                                  "includeBlank",
+                                  "operator",
+                                  "to",
+                                  "values"
+                                ],
+                                "fields": {
+                                  "amountBasis": "string",
+                                  "categoryIds": {
+                                    "kind": "array",
+                                    "items": "string"
+                                  },
+                                  "categoryMode": "string",
+                                  "categorySelection": "string",
+                                  "drCr": "string",
+                                  "field": "string",
+                                  "fieldId": "string",
+                                  "from": "string",
+                                  "includeBlank": "boolean",
+                                  "join": "string",
+                                  "operator": "string",
+                                  "to": "string",
+                                  "type": "string",
+                                  "values": {
+                                    "kind": "array",
+                                    "items": "string"
+                                  }
+                                }
+                              }
+                            },
+                            "creditCategoryIds": {
+                              "kind": "array",
+                              "items": "string"
+                            },
+                            "debitCategoryIds": {
+                              "kind": "array",
+                              "items": "string"
+                            },
+                            "drCr": "string",
+                            "field": "string",
+                            "fieldId": "string",
+                            "from": "string",
+                            "includeBlank": "boolean",
+                            "isManual": "string",
+                            "join": "string",
+                            "operator": "string",
+                            "pairMode": "string",
+                            "prescreenKey": "string",
+                            "quantifier": "string",
+                            "to": "string",
+                            "type": "string",
+                            "value": "string",
                             "values": {
                               "kind": "array",
                               "items": "string"
@@ -1343,6 +1621,35 @@
           "ok": "boolean",
           "position": "number",
           "reportWarning": "null|string",
+          "reports": {
+            "kind": "array|null",
+            "items": {
+              "kind": "object",
+              "fields": {
+                "bytes": "number",
+                "fileName": "string",
+                "fileState": "string",
+                "fullPath": "string",
+                "generatedUtc": "string",
+                "kind": "string",
+                "reportId": "string",
+                "sourceRef": {
+                  "kind": "object",
+                  "fields": {
+                    "filterDataRevision": "null|string",
+                    "prescreenResultId": "null|string",
+                    "scenarioPositions": {
+                      "kind": "array|null",
+                      "items": "number"
+                    },
+                    "scenarioRevision": "null|string",
+                    "validationResultId": "null|string"
+                  }
+                },
+                "stale": "boolean"
+              }
+            }
+          },
           "resultRef": {
             "kind": "null|object",
             "fields": {
@@ -3007,9 +3314,6 @@
             "kind": "object",
             "fields": {
               "aggregateGuidance": "string",
-              "exportDefaultGuidance": "string",
-              "exportPendingRunGuidance": "string",
-              "overviewGuidance": "string",
               "reportGuidance": "string",
               "signalGuidance": "string"
             }
@@ -3754,9 +4058,6 @@
                 "kind": "object",
                 "fields": {
                   "aggregateGuidance": "string",
-                  "exportDefaultGuidance": "string",
-                  "exportPendingRunGuidance": "string",
-                  "overviewGuidance": "string",
                   "reportGuidance": "string",
                   "signalGuidance": "string"
                 }
@@ -5072,6 +5373,7 @@
                     }
                   }
                 },
+                "voucherConditionOnly": "boolean",
                 "voucherConditions": {
                   "kind": "array",
                   "items": {

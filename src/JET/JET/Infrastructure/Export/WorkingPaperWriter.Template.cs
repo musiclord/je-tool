@@ -57,6 +57,13 @@ internal sealed partial class WorkingPaperWriter
 
     private sealed record LocalDefinedNameOwner(int Ordinal, string Owner);
 
+    /// <summary>
+    /// 續頁照第一頁設定的檢視與列印版面，開第一頁時從範本工作表讀出。
+    /// 檢視設定只留顯示比例、格線這類顯示方式，不帶範本存檔時的選取位置、捲動位置與工作表的選取狀態。
+    /// 紙張設定不引用印表機設定的組件，那個組件屬於第一頁的工作表。
+    /// </summary>
+    internal sealed record ContinuationPageLayout(SheetViews? Views, PageMargins? Margins, PageSetup? Setup);
+
     private sealed record ContinuationPrototype(string SheetName, WorksheetPart Part);
 
     private sealed class WorkingPaperWriteSession
@@ -73,6 +80,8 @@ internal sealed partial class WorkingPaperWriter
         private readonly Dictionary<string, DataValidations?> _templateValidations =
             new(StringComparer.Ordinal);
         private readonly Dictionary<string, double?> _templateDefaultColumnWidths =
+            new(StringComparer.Ordinal);
+        private readonly Dictionary<string, ContinuationPageLayout> _templatePageLayouts =
             new(StringComparer.Ordinal);
         private readonly Dictionary<string, IReadOnlyList<(uint Min, uint Max, uint Style)>>
             _templateColumnStyles = new(StringComparer.Ordinal);
@@ -172,9 +181,13 @@ internal sealed partial class WorkingPaperWriter
                         name,
                         ReadTemplateDataValidations(part, _cancellationToken));
                 }
+                // 第一頁會直接改寫範本工作表，續頁要照著寫的檢視與列印版面先讀出來。
+                _templatePageLayouts.Add(
+                    name,
+                    ReadTemplatePageLayout(part, _cancellationToken));
                 if (lockedArea is not null)
                 {
-                    // 第一頁會直接改寫範本工作表，續頁要用的欄樣式與預設欄寬先讀出來。
+                    // 續頁要用的欄樣式與預設欄寬也在改寫前讀出來。
                     // 這裡不要求範本有預設欄寬，開續頁時才要求。
                     _templateColumnStyles.Add(
                         name,
@@ -269,10 +282,7 @@ internal sealed partial class WorkingPaperWriter
                 _styles,
                 continuationStyleMap,
                 _cancellationToken,
-                prototypePart.Parts
-                    .SingleOrDefault(relationship =>
-                        relationship.OpenXmlPart is SpreadsheetPrinterSettingsPart)
-                    .RelationshipId,
+                _templatePageLayouts[prototype.SheetName],
                 _templateValidations.GetValueOrDefault(prototype.SheetName),
                 lockedArea,
                 lockedArea is null
@@ -406,6 +416,52 @@ internal sealed partial class WorkingPaperWriter
                 }
             }
             return [];
+        }
+
+        /// <summary>
+        /// 讀出範本工作表的檢視設定、頁面邊界與紙張設定，給續頁照著寫。
+        /// 只看工作表這一層的元素，自訂檢視裡同名的設定不算。
+        /// </summary>
+        private static ContinuationPageLayout ReadTemplatePageLayout(
+            WorksheetPart part,
+            CancellationToken cancellationToken)
+        {
+            SheetViews? views = null;
+            PageMargins? margins = null;
+            PageSetup? setup = null;
+            using var reader = OpenXmlReader.Create(part);
+            while (reader.Read())
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (!reader.IsStartElement || reader.Depth != 1)
+                {
+                    continue;
+                }
+                if (reader.ElementType == typeof(SheetViews))
+                {
+                    var templateView = ((SheetViews)reader.LoadCurrentElement()!)
+                        .Elements<SheetView>()
+                        .FirstOrDefault();
+                    if (templateView is not null)
+                    {
+                        // 只複製檢視本身的屬性，選取位置與窗格這些子元素不帶。
+                        var view = (SheetView)templateView.CloneNode(false);
+                        view.TabSelected = null;
+                        view.TopLeftCell = null;
+                        views = new SheetViews(view);
+                    }
+                }
+                else if (reader.ElementType == typeof(PageMargins))
+                {
+                    margins = (PageMargins)reader.LoadCurrentElement()!;
+                }
+                else if (reader.ElementType == typeof(PageSetup))
+                {
+                    setup = (PageSetup)reader.LoadCurrentElement()!;
+                    setup.Id = null;
+                }
+            }
+            return new ContinuationPageLayout(views, margins, setup);
         }
 
         private ContinuationPrototype FindContinuationPrototype(string continuationName)

@@ -395,11 +395,6 @@ public sealed class SqliteProjectDatabase(JetProjectFolder folder, ISqlStatement
 
         INSERT INTO schema_info (key, value) VALUES ('filter_data_revision', '0')
         ON CONFLICT(key) DO NOTHING;
-
-        -- JET 開啟案件時不讀這一列。首次發布的 JET 開啟案件時要讀到 21，才認得是它能開的案件，
-        -- 所以新建的案件照首次發布的值寫入，已經有這一列的案件不改。
-        INSERT INTO schema_info (key, value) VALUES ('schema_version', '21')
-        ON CONFLICT(key) DO NOTHING;
         """;
 
     public string GetDatabasePath(string projectId) => folder.GetDatabasePath(projectId);

@@ -73,7 +73,8 @@ public sealed class QueryDataPreviewHandler(
             DataPreviewDataset.Gl or DataPreviewDataset.GlExcluded => preview.ColumnDetails?
                 .Select(static column => Detail(column.Key, column.Label, column.ValueType))
                 .ToArray(),
-            DataPreviewDataset.Tb or DataPreviewDataset.AccountMapping => preview.Columns.Select(StandardDetail).ToArray(),
+            DataPreviewDataset.Tb => preview.Columns.Select(TbDetail).ToArray(),
+            DataPreviewDataset.AccountMapping => preview.Columns.Select(AccountMappingDetail).ToArray(),
             DataPreviewDataset.PbcGl or DataPreviewDataset.PbcTb => await SourceDetailsAsync(),
             _ => null
         };
@@ -109,16 +110,33 @@ public sealed class QueryDataPreviewHandler(
     private static object Detail(string key, string label, string valueType) =>
         new { key, label, valueType };
 
-    /// <summary>TB 與科目配對的欄名和欄位配對畫面相同，例如「會計科目編號」「年度變動金額」；只有變動金額是金額。</summary>
-    private static object StandardDetail(string column) => column switch
+    /// <summary>
+    /// TB 的欄名和資料驗證報告的檔案欄位資訊寫的配對後欄位名稱相同，例如「會計科目編號_TB」「試算表變動金額_TB」。
+    /// 只有變動金額是金額。
+    /// </summary>
+    private static object TbDetail(string column) => column switch
     {
-        JetFieldCatalog.TbChangeAmount => Detail(column, TbSlotLabel(column), RdeFieldValueTypeNames.Amount),
+        JetFieldCatalog.TbChangeAmount => Detail(column, TbReportName(column), RdeFieldValueTypeNames.Amount),
+        JetFieldCatalog.TbAccountNumber or JetFieldCatalog.TbAccountName =>
+            Detail(column, TbReportName(column), RdeFieldValueTypeNames.Text),
+        _ => throw new InvalidOperationException($"TB 的資料預覽沒有欄位 '{column}'。")
+    };
+
+    /// <summary>
+    /// 科目配對不在報告的檔案欄位資訊裡，沒有配對後的名稱，所以欄名和欄位配對畫面相同，例如「會計科目編號」。
+    /// 第三欄是已存的分類，畫面寫成「科目分類」。
+    /// </summary>
+    private static object AccountMappingDetail(string column) => column switch
+    {
         JetFieldCatalog.TbAccountNumber or JetFieldCatalog.TbAccountName =>
             Detail(column, TbSlotLabel(column), RdeFieldValueTypeNames.Text),
-        // 科目配對的第三欄是已存的分類，畫面寫成「科目分類」。
         "standardizedCategory" => Detail(column, "科目分類", RdeFieldValueTypeNames.Text),
-        _ => throw new InvalidOperationException($"TB 與科目配對的資料預覽沒有欄位 '{column}'。")
+        _ => throw new InvalidOperationException($"科目配對的資料預覽沒有欄位 '{column}'。")
     };
+
+    private static string TbReportName(string key) =>
+        JetFieldCatalog.TbFields.Single(field => field.SemanticIdentity == key).LegacyFieldName
+        ?? throw new InvalidOperationException($"TB 欄位 '{key}' 沒有報告上的名稱。");
 
     private static string TbSlotLabel(string key) =>
         JetFieldCatalog.TbMappingSlots.Single(slot => slot.Key == key).Label;

@@ -31,7 +31,7 @@
     accountMappingGeneration: 0, // 後端清除科目配對時，連尚未儲存的編輯草稿一併作廢。
     messages: [],
     messagesPanelOpen: false,  // 「狀態與訊息」預設收合為右側窄欄
-    messagesUnseen: 0,         // 收合期間新增的訊息數（展開時歸零）
+    messagesUnseen: 0,         // 收合期間新增的訊息數（展開時與離開案件時歸零）
     stepFlowCollapsed: false,  // 文件流的目前步驟是否被手動收合；只用於畫面，不儲存也不送到後端
     dataPreviewCollapsed: false, // 右欄常駐資料預覽是否收合；比照 stepFlowCollapsed，只用於畫面，不儲存也不送到後端
     overviewOpen: false,       // 流程總覽視窗是否開啟；只靠 notify 更新畫面，不呼叫 bump、不儲存，resetWorkflow 不清除，也不送到後端
@@ -510,7 +510,8 @@
     },
 
     // 離開案件時（回到 picker 或建立新案件）清空 workflow 狀態，
-    // 避免上一個案件的資料殘留在建立案件等步驟。
+    // 避免上一個案件的資料殘留在建立案件等步驟。訊息面板的訊息與未讀數字也一起清空。
+    // messageSeq 不歸零，因為訊息清單的重繪與寫入佇列都靠一直遞增的編號判斷哪些是新訊息。
     resetWorkflow: function () {
       state.project = null;
       state.caseId = null;
@@ -539,6 +540,8 @@
       filterDraftRev++; // 草稿被整份重置，在途的預覽回應一併作廢
       state.currentStepIndex = 0;
       state.operationFailure = null;
+      state.messages = [];
+      state.messagesUnseen = 0;
       bump();
     },
 
@@ -635,7 +638,7 @@
           Store.setReports(data.reports);
         } else {
           var warning = data.reportWarning || (Array.isArray(data.reports)
-            ? '檔案已產生，但報告清單沒有更新；重新開啟案件就會更新，不必重新產生。' : '');
+            ? '檔案已產生，但報告清單沒有更新，重新開啟案件就會更新。' : '');
           Store.upsertReports(published.map(function (report, index) {
             return index === 0 && warning
               ? Object.assign({}, report, { catalogWarning: warning }) : report;
@@ -669,7 +672,7 @@
     },
 
     setFilterDraft: function (draft) {
-      // 同一份草稿改了條件才提示「條件已變更」；換成新草稿（新增情境、取消編輯、編輯已存情境、套用範例）
+      // 同一份草稿改了條件才提示「條件已變更」；換成新草稿（新增情境、取消編輯、編輯已存情境）
       // 時重新開始，不沿用上一份草稿的預覽狀態。
       var sameDraft = !!draft && draft === state.filter.draft;
       state.filter.draft = draft || { name: '', rationale: '', groups: [] };
@@ -721,6 +724,7 @@
       // 一次只存或刪一個情境時，後端回傳寫入後的待修正清單與結果狀態；還有情境要修改時 resultRef 是 null，
       // 高風險條件彙總、報告與第六步照樣鎖住。回應沒有這兩項時，視為全部情境都通過檢查、篩選結果沒有過期。
       // staleState 是 null 表示變更已儲存、但讀不回結果狀態，保留原旗標並顯示後端提醒。
+      // 回應帶回的報告清單已依新的情境版本標好先前的版本，是陣列時就換掉；null 或沒有時保留原清單。
       state.filterScenarioCheck = data.filterScenarioCheck || null;
       if (data.staleState) { state.staleState.filter = !!data.staleState.filter; }
       else if (!Object.prototype.hasOwnProperty.call(data, 'staleState')) { state.staleState.filter = false; }
@@ -730,6 +734,7 @@
         state.filter.previewExpired = false;
         filterDraftRev++;
       } else if (draftPatch) { Object.assign(state.filter.draft, draftPatch); }
+      if (Array.isArray(data.reports)) { state.reports = data.reports.slice(); }
       if (data.reportWarning) { Store.addMessage(data.reportWarning, 'warn'); }
       bump();
     },

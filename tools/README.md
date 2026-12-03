@@ -169,7 +169,7 @@ Excel 讀寫規範與它的核對表 30 KiB；其他現行文件與 Agent 文件
 ## 日常資料庫測試與服務收尾
 
 目前只支援 SQLite 案件。DuckDB 與 SQL Server 的程式、測試、套件和 `Provider` 路線都暫時移除（裁定 2026-11-06-08），
-還原點是提交 `7e88b7b`，正式上線後要恢復時從那裡取回。日常依修改範圍選擇 `Focused` 或 `Public`。
+還原點是提交 `7e88b7b`，要恢復時從那裡取回；什麼時候恢復已列為擱置（裁定 2026-12-02-14）。日常依修改範圍選擇 `Focused` 或 `Public`。
 
 `tools/verify.ps1` 不會管理 Windows 服務，JET 目前也不連 SQL Server。恢復 SQL Server 開發後，或因其他原因在這台電腦
 啟動本機 SQL Server 時，啟停由執行開發工作的 Agent 或開發者負責，結束時依下列方式收尾：

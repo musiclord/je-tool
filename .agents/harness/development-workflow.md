@@ -1,6 +1,6 @@
 # JET 大型開發與跨 session 續接
 
-更新日期：2026-11-24
+更新日期：2026-12-02
 
 這份文件只處理需要跨多個步驟或多個 session 的開發。小型、可在一次工作內完成並驗證的修改，不必建立
 額外流程文件。
@@ -170,6 +170,9 @@ Task／thread、memory、compaction 摘要與 ignored receipt 可以協助找回
 完整性案例由 `CompletenessBackendGateProviderTests` 在 SQLite 沿正式 action 驗證（DuckDB 暫時移除，裁定 2026-11-06-08），
 `CompletenessEligibilitySupportTests` 核對舊案件摘要轉換，`frontend-workflow.test.cjs` 核對可繼續時
 畫面仍顯示差異。它們分別納入正式 Public 與 FrontendMapping 檢查；只通過文件檢查不能結案。
+
+改審計規則的判斷方式時，照 `RuleLogicVersions` 的說明換掉對應的規則版本；同一條判斷式被幾個步驟共用時，每個用到它的步驟都要換。
+新增會改上游資料的動作時，清除下游結果用既有的共用做法，不另寫一份。這兩件不另加測試提醒，由做的人照這份清單核對（裁定 2026-12-01-09）。
 
 ### 保存實際進度
 

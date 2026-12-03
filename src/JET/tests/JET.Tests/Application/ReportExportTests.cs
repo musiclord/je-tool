@@ -31,6 +31,14 @@ public sealed partial class ReportExportTests(ReportExportFixture fixture)
         "科目名稱", "摘要", "金額", "借方旗標"
     ];
 
+    // 四份報告的明細表頭照同一套規則：已配對的來源欄寫配對後的名稱，其餘照舊寫來源欄名。
+    // 這份配對的金額用借方旗標判斷借貸，金額與借方旗標兩欄沒有在原位置改名，所以照舊寫來源欄名。
+    private static readonly string[] ReportGlHeaders =
+    [
+        "傳票號碼_JE", "總帳日期_JE", "傳票核准日_JE", "會計科目編號_JE",
+        "會計科目名稱_JE", "傳票摘要_JE", "金額", "借方旗標"
+    ];
+
     [Theory]
     [InlineData("INF", "_", "Report.xlsx")]
     [InlineData("Pre", "-", "screeningReport.xlsx")]
@@ -252,8 +260,8 @@ public sealed partial class ReportExportTests(ReportExportFixture fixture)
                 XLWorksheetVisibility.VeryHidden,
                 workbook.Worksheet(ReportWorkbookMetadataFormat.WorksheetName).Visibility);
             Assert.DoesNotContain(CompletenessDiffSheet, workbook.Worksheets.Select(sheet => sheet.Name));
-            Assert.Equal(OriginalGlHeaders, ReadRow(workbook.Worksheet("V_Report 3"), 1, OriginalGlHeaders.Length));
-            Assert.Equal(OriginalGlHeaders, ReadRow(workbook.Worksheet("V_Report 4"), 1, OriginalGlHeaders.Length));
+            Assert.Equal(ReportGlHeaders, ReadRow(workbook.Worksheet("V_Report 3"), 1, ReportGlHeaders.Length));
+            Assert.Equal(ReportGlHeaders, ReadRow(workbook.Worksheet("V_Report 4"), 1, ReportGlHeaders.Length));
             Assert.Equal(
                 new[] { "ACCOUNT_NUM_ALL", "會計科目名稱_TB", "試算表變動金額_TB", "傳票金額_JE_SUM", "DIFF" },
                 ReadRow(workbook.Worksheet("V_Report 5"), 1, 5));
@@ -317,7 +325,7 @@ public sealed partial class ReportExportTests(ReportExportFixture fixture)
             Assert.Contains("T49:T50", main.MergedRanges.Select(range => range.RangeAddress.ToString()));
 
             var allFields = workbook.Worksheet("可靠性樣本_所有欄位");
-            Assert.Equal(OriginalGlHeaders, ReadRow(allFields, 1, OriginalGlHeaders.Length));
+            Assert.Equal(ReportGlHeaders, ReadRow(allFields, 1, ReportGlHeaders.Length));
             Assert.Equal(3, allFields.LastRowUsed()!.RowNumber());
         }
     }
@@ -919,7 +927,7 @@ public sealed partial class ReportExportTests(ReportExportFixture fixture)
 
         using var workbook = new XLWorkbook(path);
         var detail = workbook.Worksheet("V_Report 6");
-        Assert.Equal(OriginalGlHeaders, ReadRow(detail, 1, OriginalGlHeaders.Length));
+        Assert.Equal(ReportGlHeaders, ReadRow(detail, 1, ReportGlHeaders.Length));
         Assert.Equal(3, detail.LastRowUsed()!.RowNumber());
         Assert.Equal(new[] { "JV-UNBALANCED", "JV-UNBALANCED" }, detail.Range("A2:A3").Cells().Select(cell => cell.GetString()).ToArray());
     }
@@ -1074,7 +1082,7 @@ public sealed partial class ReportExportTests(ReportExportFixture fixture)
         Assert.Contains("A1:A5", summary.MergedRanges.Select(range => range.RangeAddress.ToString()));
         Assert.Contains("B1:D5", summary.MergedRanges.Select(range => range.RangeAddress.ToString()));
         Assert.Contains("E5:F5", summary.MergedRanges.Select(range => range.RangeAddress.ToString()));
-        Assert.Equal(OriginalGlHeaders, ReadRow(workbook.Worksheet("R2"), 1, OriginalGlHeaders.Length));
+        Assert.Equal(ReportGlHeaders, ReadRow(workbook.Worksheet("R2"), 1, ReportGlHeaders.Length));
         Assert.DoesNotContain("A2", workbook.Worksheets.Select(sheet => sheet.Name));
         Assert.DoesNotContain("A3", workbook.Worksheets.Select(sheet => sheet.Name));
         Assert.DoesNotContain("A4", workbook.Worksheets.Select(sheet => sheet.Name));
@@ -1119,9 +1127,7 @@ public sealed partial class ReportExportTests(ReportExportFixture fixture)
         Assert.Equal(1, summary.Cell("C5").GetValue<long>());
         // 舊版的 D 欄只計算直接符合條件的明細，同一張傳票一起帶出的其他列不算在內。
         Assert.Equal(1, summary.Cell("D5").GetValue<long>());
-        Assert.Equal(
-            OriginalGlHeaders,
-            ReadRow(workbook.Worksheet("#Criteria Select 1"), 1, OriginalGlHeaders.Length));
+        Assert.Equal(ReportGlHeaders, ReadRow(workbook.Worksheet("#Criteria Select 1"), 1, ReportGlHeaders.Length));
         Assert.Equal(3, workbook.Worksheet("#Criteria Select 1").LastRowUsed()!.RowNumber());
         Assert.Equal(
             new[] { "JV-001", "JV-001" },
@@ -1482,9 +1488,7 @@ public sealed partial class ReportExportTests(ReportExportFixture fixture)
             })));
 
         Assert.Equal(JetErrorCodes.StaleResult, exception.Code);
-        Assert.Equal(
-            "這份報告依據的資料驗證結果已不是目前的結果，請重新執行資料驗證後再產生。",
-            exception.Message);
+        Assert.Equal(ResultMessages.ReportSourceStale(ResultKind.Validation), exception.Message);
     }
 
     private static JsonElement FindReport(JsonElement validationResponse, string kind) =>

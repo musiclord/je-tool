@@ -103,6 +103,16 @@ public sealed class FrontendConstantMirrorTests
         Assert.Equal(200, PageRequest.DefaultPageSize);
     }
 
+    // 「另一項作業還在進行」的正本是後端 OperationMessages.OtherOperationRunning，畫面程式的 OTHER_OPERATION_RUNNING 逐字照抄。
+    [Fact]
+    public void OtherOperationRunning_FrontendCopyMatchesBackendWordForWord()
+    {
+        var core = Read("JET", "wwwroot", "js", "ui-core.js");
+        var copy = Regex.Match(core, @"\bvar\s+OTHER_OPERATION_RUNNING\s*=\s*'(?<text>[^']*)'\s*;");
+        Assert.True(copy.Success, "ui-core.js 找不到 OTHER_OPERATION_RUNNING。");
+        Assert.Equal(OperationMessages.OtherOperationRunning, copy.Groups["text"].Value);
+    }
+
     private static int HandlerDefault(Type handler) => (int)(handler.GetField("DefaultLimit", BindingFlags.NonPublic | BindingFlags.Static)?.GetRawConstantValue()
         ?? throw new InvalidOperationException(handler.Name + "沒有DefaultLimit常數。"));
 

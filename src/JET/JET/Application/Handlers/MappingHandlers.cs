@@ -21,7 +21,7 @@ public sealed class MappingRestoreDraftHandler(
     MappingRestoreDraftAuthorizationStore restoreAuthorizations,
     ProjectSession session) : IApplicationActionHandler
 {
-    private const string NextStep = "無法帶入。請直接在下方選擇欄位。";
+    private const string NextStep = "無法帶入，請直接在下方選擇欄位。";
 
     public string Action => "mapping.restoreDraft";
 
@@ -35,7 +35,7 @@ public sealed class MappingRestoreDraftHandler(
             projectId, DatasetKind.Gl, cancellationToken)
             ?? throw new JetActionException(
                 JetErrorCodes.NoImportBatch,
-                "還沒有匯入 GL，無法帶入欄位配對。請先匯入 GL。");
+                "尚未匯入 GL，無法帶入欄位配對。");
         var unmatched = new List<UnmatchedMappingField>();
         MappingDraftMetadata metadata;
         ImportBatchInfo? tbBatch;
@@ -296,7 +296,7 @@ public sealed class MappingCommitGlHandler : IApplicationActionHandler
         var batch = await repositories.Imports.GetLatestBatchAsync(projectId, DatasetKind.Gl, cancellationToken)
             ?? throw new JetActionException(
                 JetErrorCodes.NoImportBatch,
-                "尚未匯入 PBC-GL，請先在第二步匯入總帳。");
+                "尚未匯入 GL");
         var existingMapping = await repositories.MappingStates.FindAsync(
             projectId,
             DatasetKind.Gl,
@@ -487,7 +487,7 @@ public sealed class MappingCommitTbHandler : IApplicationActionHandler
         var batch = await repositories.Imports.GetLatestBatchAsync(projectId, DatasetKind.Tb, cancellationToken)
             ?? throw new JetActionException(
                 JetErrorCodes.NoImportBatch,
-                "尚未匯入 PBC-TB，請先在第二步匯入試算表。");
+                "尚未匯入 TB");
         var existingMapping = await repositories.MappingStates.FindAsync(
             projectId,
             DatasetKind.Tb,

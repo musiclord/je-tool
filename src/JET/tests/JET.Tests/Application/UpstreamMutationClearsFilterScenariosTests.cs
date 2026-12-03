@@ -23,7 +23,7 @@ public sealed class UpstreamMutationClearsFilterScenariosTests
 
     private static readonly string[] KeepingActions =
     [
-        "calendar.sameNonWorkingDays", "project.update.metadata"
+        "calendar.sameNonWorkingDays", "accountCategory.sameCategories", "project.update.metadata"
     ];
 
     public static TheoryData<string, string> ClearingCases() => Cross(ClearingActions);

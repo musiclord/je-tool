@@ -33,13 +33,13 @@ public sealed class ProjectCreationValidationTests
     }
 
     [Theory]
-    [InlineData("1899-12-31", "2025-12-31", "periodStart", "查核起始日的年份須在 1900 到 2100 之間。請修正年份後再建立案件。")]
-    [InlineData("0202-01-01", "2025-12-31", "periodStart", "查核起始日的年份須在 1900 到 2100 之間。請修正年份後再建立案件。")]
-    [InlineData("2025-01-01", "2101-01-01", "periodEnd", "查核截止日的年份須在 1900 到 2100 之間。請修正年份後再建立案件。")]
-    [InlineData("2025-01-01", "9999-12-31", "periodEnd", "查核截止日的年份須在 1900 到 2100 之間。請修正年份後再建立案件。")]
-    [InlineData("1899-01-01", "2101-12-31", "periodStart", "查核起始日的年份須在 1900 到 2100 之間。請修正年份後再建立案件。")]
-    [InlineData("2101-01-01", "2101-12-31", "periodStart", "查核起始日的年份須在 1900 到 2100 之間。請修正年份後再建立案件。")]
-    public async Task PeriodYearOutside1900To2100_IsRejectedWithTheFieldAndWhatToDoNext(
+    [InlineData("1899-12-31", "2025-12-31", "periodStart", "查核起始日的年份須在 1900 到 2100 之間")]
+    [InlineData("0202-01-01", "2025-12-31", "periodStart", "查核起始日的年份須在 1900 到 2100 之間")]
+    [InlineData("2025-01-01", "2101-01-01", "periodEnd", "查核截止日的年份須在 1900 到 2100 之間")]
+    [InlineData("2025-01-01", "9999-12-31", "periodEnd", "查核截止日的年份須在 1900 到 2100 之間")]
+    [InlineData("1899-01-01", "2101-12-31", "periodStart", "查核起始日的年份須在 1900 到 2100 之間")]
+    [InlineData("2101-01-01", "2101-12-31", "periodStart", "查核起始日的年份須在 1900 到 2100 之間")]
+    public async Task PeriodYearOutside1900To2100_IsRejectedWithTheFieldAndTheAllowedRange(
         string periodStart, string periodEnd, string field, string message)
     {
         using var host = new HandlerTestHost();
@@ -100,11 +100,10 @@ public sealed class ProjectCreationValidationTests
     [InlineData("Synthetic&Name", "&")]
     [InlineData("Synthetic、Name", "、")]
     [InlineData("Synthetic.Name", ".")]
-    public void InvalidNameMessage_IdentifiesTheActualCharactersAndWhereToPutTheCompanyName(string name, string invalid)
+    public void InvalidNameMessage_IdentifiesTheActualCharacters(string name, string invalid)
     {
         var message = ProjectNameRules.Validate(name);
         Assert.NotNull(message);
         Assert.Contains("「" + invalid + "」", message);
-        Assert.Contains("客戶名稱", message);
     }
 }

@@ -9,7 +9,8 @@
 //   或遇到讀取失敗。另外檢查各處的金額顯示，以及各處一頁讀幾筆。
 //
 // 第二部分：右側資料預覽
-//   使用者切換資料表、讀取失敗後重試、讀取途中切到別的資料表，或在重新匯入、換案件時遇到舊請求晚到。
+//   使用者切換資料表、讀取失敗或被取消後重試、讀取途中切到別的資料表，或在重新匯入、換案件時遇到舊請求晚到。
+//   也會在換頁途中收合面板，資料又在這時更新。
 //   也會把視窗縮窄再拉寬，期間自己收合或展開，以及用鍵盤操作「其他資料」選單。
 //
 // 斷言原則是固定的畫面用字逐字比對，其他畫面文字只比對意思。
@@ -29,7 +30,7 @@ const { settle, plain } = F;
 // ---------------------------------------------------------------------------
 
 // 第四步：用正式的 validate 步驟畫出驗證與預篩選結果，事件會冒泡，點表頭就走正式的分頁綁定。
-function validationJourney(mutate = () => {}) {
+function validationJourney(mutate = () => {}, prescreenOverrides = {}) {
   const f = F.usageJourneyFixture('validate', { bubbles: true });
   const data = F.validationResultData();
   data.completenessTest.diffAccountCount = 1;
@@ -41,7 +42,7 @@ function validationJourney(mutate = () => {}) {
   data.blankRecordsTest.blankRows.push({ voucherNumber: 'JV-9', accountNumber: '1001', description: '', issues: ['description', 'approvalDate'] });
   mutate(data);
   f.store.setResult('validate', data);
-  f.store.setResult('prescreen', Object.assign(F.remapPrescreen('p1'), { weekendActivity: { postingCount: 2, approvalCount: 0 } }));
+  f.store.setResult('prescreen', Object.assign(F.remapPrescreen('p1'), { weekendActivity: { postingCount: 2, approvalCount: 0 } }, prescreenOverrides));
   const root = f.draw();
   const detailOf = id => { const body = root.querySelector('[data-page-query="' + id + '"]'); assert.ok(body, id + ' paged table rendered'); return body.closest('.rule-detail'); };
   // 找出內含某個節點的明細面板，再找控制它的展開開關（data-action="toggle-detail"）。
@@ -199,6 +200,50 @@ test('approval date out of period detail marks unreadable source text apart from
     ['JV-LATE', '2026-01-05', '核准日不在期間']]);
 });
 
+// 第四步結果表裡已配對的欄，表頭寫和資料預覽相同的配對後名稱；借方、貸方、差額、分錄筆數、異常類別這類沒有配對後名稱的欄照舊。
+// 預篩選命中表的科目欄把編號和名稱放在同一格，名稱另外決定，這裡不核對。
+test('step four result tables name mapped columns with the report names', async () => {
+  const f = validationJourney(() => {}, {
+    preparerSummary: { preparers: [{ createdBy: '合成人員', entryCount: 3, debitTotal: 10, creditTotal: 10, manualCount: 1 }], totalPreparerCount: 1 },
+    rareAccounts: { distinctAccountCount: 1, accounts: [{ accountNumber: '1001', accountName: '合成科目', entryCount: 3, debitTotal: 10, creditTotal: 10 }] } });
+  const headsIn = panel => panel.querySelectorAll('thead th').map(th => th.textContent);
+  const headsOf = id => headsIn(f.detailOf(id));
+  const headsByTitle = title => {
+    const item = f.root.querySelectorAll('.rule-item').find(node => {
+      const label = node.querySelector('.rule-item__title'); return label !== null && label.textContent === title; });
+    assert.ok(item, title + ' listed');
+    return headsIn(f.root.querySelector('#' + item.querySelector('[data-action="toggle-detail"]').getAttribute('aria-controls')));
+  };
+  assert.deepEqual(headsOf('voucherBalance'), ['傳票號碼_JE', '借方', '貸方', '差額']);
+  assert.deepEqual(headsOf('null-approvalDateNotInPeriod'), ['傳票號碼_JE', '會計科目編號_JE', '總帳日期_JE', '傳票核准日_JE', '傳票摘要_JE', '異常類別']);
+  for (const id of ['null-blankVoucherNumber', 'null-blankAccountNumber']) {
+    assert.deepEqual(headsOf(id), ['傳票號碼_JE', '會計科目編號_JE', '總帳日期_JE', '傳票摘要_JE', '異常類別'], id);
+  }
+  assert.deepEqual(headsOf('sourceQuality'), ['類別', '來源檔', '來源列號', '傳票號碼_JE', '會計科目編號_JE', '傳票摘要_JE']);
+  assert.deepEqual(headsByTitle('依分錄編製者彙總'), ['傳票建立人員_JE', '分錄筆數', '借方', '貸方', '人工分錄筆數']);
+  assert.deepEqual(headsByTitle('較少使用之科目'), ['會計科目編號_JE', '會計科目名稱_JE', '分錄筆數', '借方', '貸方']);
+
+  f.toggleFor('[data-prescreen-key="weekendPosting"]').fire('click');
+  f.requestsOf('queryPrescreenPage')[0].resolve({ rows: [{ voucherNumber: 'JV-P', lineItem: '1', glDate: '2025-01-04', accountNumber: '1001',
+    accountName: '合成科目', description: '合成摘要', amount: 1, drCr: 'DEBIT' }], nextCursor: null });
+  await settle();
+  const hits = headsIn(f.root.querySelector('[data-prescreen-key="weekendPosting"]'));
+  assert.deepEqual(hits.filter((_, index) => index !== 3), ['傳票號碼_JE', '傳票文件項次_JE_S', '總帳日期_JE', '傳票摘要_JE', '傳票金額_JE', '借貸別']);
+});
+
+// 預篩選結果在明細讀到之前被清掉時，後端回這份結果已不是目前的結果。重新載入一樣讀不到，
+// 所以明細只寫後端給的原因與下一步，不寫成讀取失敗，也不放「重新載入」。
+test('a prescreen detail whose result is no longer current shows the reason and the next step without a reload button', async () => {
+  const f = validationJourney();
+  f.toggleFor('[data-prescreen-key="weekendPosting"]').fire('click');
+  f.requestsOf('queryPrescreenPage')[0].reject({ code: 'stale_result', message: '合成原因。請按「重新執行預篩選」，再查看分錄。' });
+  await settle();
+  const block = f.root.querySelector('[data-prescreen-key="weekendPosting"]');
+  assert.match(block.textContent, /合成原因。請按「重新執行預篩選」，再查看分錄。/);
+  assert.doesNotMatch(block.textContent, /讀取分錄失敗/);
+  assert.equal(block.querySelector('[data-detail-retry]'), null);
+});
+
 // 總筆數只在第一頁計算，帶游標的續頁回 totalCount null。
 // 換到第二頁後分頁列仍用第一頁的總筆數算頁數，下一頁照樣可按。
 test('a continuation page without a total keeps the first page count on a step four detail table', async () => {
@@ -312,7 +357,8 @@ test('step five saved scenario lists read two hundred vouchers and two hundred e
     { scenarioPosition: 1, scenarioRevision: 'r1', populationScope: 'auditPeriod', voucherNumber: 'SAVED-1', cursor: null, pageSize: 200, queryRevision: 'q1' });
 });
 
-// 分錄的傳票文件項次自成一欄，表頭用短表頭「項次」。分錄列只寫數字，傳票列這一格留白。
+// 分錄的傳票文件項次自成一欄，表頭寫配對後的名稱。分錄列只寫數字，傳票列這一格留白。
+// 會計科目與金額兩欄的名稱另外決定，這裡不核對。
 test('step five voucher table shows each entry line item as a bare number in its own column', async () => {
   const f = filterJourney({ saved: [F.savedBlankDescription()] });
   f.click('[data-action="toggle-scenario"][data-index="0"]');
@@ -325,14 +371,15 @@ test('step five voucher table shows each entry line item as a bare number in its
   await settle();
   const table = f.$('.filter-voucher-host table.voucher-table');
   const head = table.querySelectorAll('thead th').map(th => th.textContent);
-  assert.deepEqual(head.slice(1, 4), ['傳票號碼', '項次', '總帳日期']);
+  assert.deepEqual(head.filter((_, index) => index !== 5 && index !== 8),
+    ['', '傳票號碼_JE', '傳票文件項次_JE_S', '總帳日期_JE', '傳票核准日_JE', '傳票摘要_JE', '符合情形']);
   const group = table.querySelectorAll('tr.voucher-table__group td').map(td => td.textContent);
   assert.equal(group[1], 'SAVED-1'); assert.equal(group[2], '');
   const entries = table.querySelectorAll('tr.voucher-table__entry').map(row => row.querySelectorAll('td').map(td => td.textContent));
   assert.equal(entries.length, 2);
   assert.deepEqual(entries.map(cells => cells.slice(1, 3)), [['', '1'], ['', '2']]);
   assert.ok(entries.every(cells => cells.length === head.length), 'entry rows have one cell per header column');
-  assert.doesNotMatch(table.textContent, /傳票文件項次/);
+  assert.doesNotMatch(table.querySelector('tbody').textContent, /傳票文件項次/);
 });
 
 test('voucher pages replace 200 rows, restore the previous page and retry a failed whole-result sort', async () => {
@@ -426,6 +473,18 @@ test('step five high-risk summary tables sort and search on the backend from the
   }
 });
 
+// 高風險條件彙總的傳票表，固定欄寫配對後的名稱；傳票總額是整張傳票的借方總額，沒有配對後名稱，照舊。
+test('the high-risk summary voucher table names its fixed columns with the report names', async () => {
+  const f = filterJourney({ saved: [F.savedBlankDescription()] });
+  f.click('[data-action="toggle-high-risk-summary"]');
+  f.request('queryHighRiskSummaryScenarios').resolve({ scenarios: [{ position: 1, name: 'G', voucherHitCount: 1, rowHitCount: 2, summaryRowCount: 2 }] }); await settle();
+  f.click('[data-high-risk-summary-view="vouchers"]'); await settle();
+  f.request('queryHighRiskSummaryVoucherPage').resolve({ rows: [], nextCursor: null, totalCount: 0 }); await settle();
+  const heads = f.$('[data-bind="high-risk-summary-vouchers"]').querySelectorAll('thead th').map(th => th.textContent);
+  assert.deepEqual(heads.slice(0, 4), ['傳票號碼_JE', '總帳日期_JE', '傳票建立人員_JE', '傳票總額']);
+  assert.ok(heads[4].startsWith('C1'), heads.join(' | '));
+});
+
 test('the high-risk summary retains the full long scenario title and has no entry-detail tab or row query', async () => {
   const name = '合成的長條件名稱用來確認標題仍可完整閱讀與安全轉義 <b>條件</b> ' + '跨期間傳票篩選條件'.repeat(12);
   const f = filterJourney({ saved: [F.savedBlankDescription(name)] });
@@ -447,8 +506,27 @@ test('the high-risk summary retains the full long scenario title and has no entr
   assert.equal(f.requestsOf('queryHighRiskSummaryRowPage').length, 0);
 });
 
+// 使用者打開高風險條件彙總，切到「傳票符合的條件」。後端回的情境沒有照順序，畫面的 C 欄仍依情境位置排列。
+// 每張傳票在它符合的情境那一欄打勾，沒有符合的那一欄留空。
+test('the voucher view ticks the scenarios each voucher matched, in list order', async () => {
+  const f = filterJourney({ saved: [F.savedBlankDescription('甲'), F.savedBlankDescription('乙')] });
+  f.click('[data-action="toggle-high-risk-summary"]');
+  f.request('queryHighRiskSummaryScenarios').resolve({ scenarios: [
+    { position: 2, name: '乙', voucherHitCount: 2, rowHitCount: 2, summaryRowCount: 2 },
+    { position: 1, name: '甲', voucherHitCount: 1, rowHitCount: 1, summaryRowCount: 1 }] }); await settle();
+  f.click('[data-high-risk-summary-view="vouchers"]'); await settle();
+  f.request('queryHighRiskSummaryVoucherPage').resolve({ rows: [
+    { voucherNumber: 'M-1', glDate: '2025-01-01', createdBy: 'U', voucherTotal: 100, matchedPositions: [2] },
+    { voucherNumber: 'M-2', glDate: '2025-01-02', createdBy: 'U', voucherTotal: 200, matchedPositions: [1, 2] }], nextCursor: null, totalCount: 2 });
+  await settle();
+  const box = f.$('[data-bind="high-risk-summary-vouchers"]');
+  assert.deepEqual(box.querySelector('thead').querySelectorAll('.preview-table__tag').map(th => th.getAttribute('title')), ['甲', '乙']);
+  assert.deepEqual(box.querySelector('tbody').querySelectorAll('tr').map(tr => tr.querySelectorAll('.preview-table__tag').map(td => td.textContent)),
+    [['', '✓'], ['✓', '✓']]);
+});
+
 // 讀取中按「搜尋」或「清除」不會被忽略：只記住最後一次，讀完後接著做。
-// 狀態列的說明句只比對意思（讀完後接著查看或清除）。
+// 狀態列的說明句只比對意思（讀取完成後接著搜尋或清除）。
 test('searching while a table is reading waits for the current read and keeps only the last text, even after a failure', async () => {
   const f = validationJourney(), detail = f.detailOf('voucherBalance');
   const status = () => detail.querySelector('[data-page-status]');
@@ -457,7 +535,7 @@ test('searching while a table is reading waits for the current read and keeps on
 
   submitSearch(detail, 'A'); submitSearch(detail, 'B');
   assert.equal(f.requestsOf('queryVoucherBalancePage').length, 1, 'the second and third clicks wait for the current read');
-  assert.match(status().textContent, /讀完後/); assert.match(status().textContent, /查看/);
+  assert.match(status().textContent, /讀取完成後/); assert.match(status().textContent, /搜尋/);
   assert.equal(status().hidden, false);
 
   f.requestsOf('queryVoucherBalancePage')[0].reject(new Error('synthetic read failure')); await settle();
@@ -471,7 +549,7 @@ test('searching while a table is reading waits for the current read and keeps on
   assert.deepEqual(plain(f.requestsOf('queryVoucherBalancePage')[2].payload), { cursor: 'b-2', pageSize: 200, sort: null, search: 'B' });
   detail.querySelector('[data-page-search-clear]').fire('click');
   assert.equal(f.requestsOf('queryVoucherBalancePage').length, 3);
-  assert.match(status().textContent, /讀完後/); assert.match(status().textContent, /清除/);
+  assert.match(status().textContent, /讀取完成後/); assert.match(status().textContent, /清除/);
   f.requestsOf('queryVoucherBalancePage')[2].resolve({ rows: [], nextCursor: null }); await settle();
   assert.equal(f.requestsOf('queryVoucherBalancePage').length, 4);
   assert.deepEqual(plain(f.requestsOf('queryVoucherBalancePage')[3].payload), { cursor: null, pageSize: 200, sort: null, search: null });
@@ -493,7 +571,7 @@ test('a failed sort or search keeps the old rows, restores the header and box, a
   f.requestsOf('queryVoucherBalancePage')[1].reject(new Error('synthetic search failure')); await settle();
   assert.equal(input.value, '', 'the search box returns to the last successful search');
   const status = detail.querySelector('[data-page-status]');
-  assert.match(status.textContent, /失敗/); assert.match(status.textContent, /重試/);
+  assert.match(status.textContent, /失敗/);
   const retry = detail.querySelectorAll('button').find(button => button.textContent === '重新載入' && !button.hidden);
   assert.ok(retry, 'a retry button is shown next to the table');
   retry.fire('click');
@@ -675,20 +753,20 @@ test('the GL preview shows debit and credit as 借 and 貸 instead of the stored
   }
 });
 
-// 資料預覽照欄位配對列出欄位，欄名和欄位配對畫面相同，金額固定顯示四位小數。
+// 資料預覽照欄位配對列出欄位，欄名是報告上的配對後欄位名稱，金額固定顯示四位小數。
 // GL 與 GL(未納入測試) 的欄名與型別讀回應的 columnDetails。金額欄靠右並補成四位小數，傳票文件項次、科目編號這類
 // 看起來像數字的文字照樣靠左。人工或自動分錄在兩頁都寫成中文。
 test('the GL pages take column names and alignment from the column details and show amounts with four decimals', async () => {
   const f = await previewOpened();
   f.request('queryDataPreview').resolve({ columns: ['voucherNumber'], rows: [['FIRST']], totalCount: 1 }); await settle();
   const columnDetails = [
-    { key: 'voucherNumber', label: '傳票號碼', valueType: 'text' },
-    { key: 'lineItem', label: '傳票文件項次', valueType: 'text' },
-    { key: 'glDate', label: '總帳日期', valueType: 'date' },
-    { key: 'accountNumber', label: '會計科目編號', valueType: 'text' },
-    { key: 'amount', label: '金額', valueType: 'amount' },
-    { key: 'manualAuto', label: '人工/自動分錄', valueType: 'text' },
-    { key: 'rde.0123456789abcdef0123456789abcdef', label: '合成外幣金額', valueType: 'amount' }
+    { key: 'voucherNumber', label: '傳票號碼_JE', valueType: 'text' },
+    { key: 'lineItem', label: '傳票文件項次_JE_S', valueType: 'text' },
+    { key: 'glDate', label: '總帳日期_JE', valueType: 'date' },
+    { key: 'accountNumber', label: '會計科目編號_JE', valueType: 'text' },
+    { key: 'amount', label: '傳票金額_JE', valueType: 'amount' },
+    { key: 'manualAuto', label: '人工傳票否_JE_S', valueType: 'text' },
+    { key: 'rde.0123456789abcdef0123456789abcdef', label: '合成外幣金額_JE', valueType: 'amount' }
   ];
   const rows = [
     ['JV-1', '1', '2025-03-01', '1101', '1234.5678', 'manual', '12.34'],
@@ -702,7 +780,7 @@ test('the GL pages take column names and alignment from the column details and s
     await settle();
     const headers = f.body().querySelectorAll('th');
     assert.deepEqual(headers.map(header => header.textContent),
-      ['傳票號碼', '傳票文件項次', '總帳日期', '會計科目編號', '金額', '人工/自動分錄', '合成外幣金額'], dataset);
+      ['傳票號碼_JE', '傳票文件項次_JE_S', '總帳日期_JE', '會計科目編號_JE', '傳票金額_JE', '人工傳票否_JE_S', '合成外幣金額_JE'], dataset);
     const alignedRight = [false, false, false, false, true, false, true];
     assert.deepEqual(headers.map(header => header.classList.contains('num')), alignedRight, dataset);
     const bodyRows = f.body().querySelectorAll('tbody tr');
@@ -794,6 +872,50 @@ test('a failed preview shows the escaped reason in place and retry asks again fo
   assert.ok(body.querySelector('[data-action="retry-data-preview"]') === null, 'the retry button goes away after success');
   assert.match(body.textContent, /1001/);
   assert.equal(f.store.getState().busy, false);
+});
+
+// 使用者取消讀取時不算失敗。原位置寫出共用的「讀取已取消」並附上「重新載入」，不寫「載入失敗」，也不用警示，
+// 訊息面板也不記成錯誤。訊息面板的句子不在本檔比對，這裡只看等級。
+test('a cancelled first preview page is not a failure and reload asks again for the same page', async () => {
+  const f = await previewOpened();
+  const before = f.store.getState().messages.length;
+  previewRequests(f)[0].reject({ code: 'operation_cancelled', message: '合成後端說明' }); await settle();
+  const body = f.body();
+  assert.equal(body.getAttribute('aria-busy'), null);
+  assert.doesNotMatch(body.textContent, /載入失敗/);
+  assert.match(body.textContent, /讀取已取消/);
+  assert.ok(body.querySelector('[role="alert"]') === null, 'not shown as a warning');
+  const added = f.store.getState().messages.slice(0, f.store.getState().messages.length - before);
+  assert.equal(added.some(message => message.level === 'error'), false, 'not recorded as an error');
+  const retry = body.querySelector('[data-action="retry-data-preview"]');
+  assert.ok(retry !== null, 'a reload button is offered in place');
+  assert.equal(retry.textContent, '重新載入');
+  retry.fire('click');
+  assert.deepEqual(plain(previewRequests(f)[1].payload), { dataset: 'pbcGl', offset: 0, limit: 200 });
+  previewRequests(f)[1].resolve({ columns: ['voucherNumber'], rows: [['RELOADED']], totalCount: 1 }); await settle();
+  assert.match(body.textContent, /RELOADED/);
+  assert.doesNotMatch(body.textContent, /讀取已取消/);
+});
+
+// 換頁讀取還沒回來時使用者收合了面板，資料又在這時更新，那次讀取的結果就不再採用，等面板展開時才重新讀取。
+// 這時已經沒有讀取在進行，所以讀取中的記號要拿掉，頁碼列照目前顯示的那一頁畫出，換頁鈕可以再按。
+test('a page read dropped while the panel is collapsed clears the loading mark and keeps the page buttons usable', async () => {
+  const f = await previewOpened();
+  previewRequests(f)[0].resolve({ columns: ['voucherNumber'], rows: [['KEPT-PREVIEW']], totalCount: 201 }); await settle();
+  f.aside().querySelector('[data-page-next]').fire('click');
+  assert.equal(f.body().getAttribute('aria-busy'), 'true');
+  assert.equal(f.aside().querySelector('[data-page-next]').disabled, true);
+  f.store.setDataPreviewCollapsed(true);
+  f.store.setImportResult('gl', { batchId: 'reimported', columns: [], rowCount: 1 }); await settle();
+  assert.equal(previewRequests(f).length, 2, 'a collapsed panel waits until it is shown again');
+  previewRequests(f)[1].resolve({ columns: ['voucherNumber'], rows: [['DROPPED-PAGE']], totalCount: 201 }); await settle();
+  assert.doesNotMatch(f.body().textContent, /DROPPED-PAGE/);
+  assert.notEqual(f.body().getAttribute('aria-busy'), 'true', 'no read is in progress any more');
+  assert.equal(f.aside().querySelector('[data-page-position]').textContent, '1/2');
+  assert.equal(f.aside().querySelector('[data-page-next]').disabled, false, 'the page buttons work again');
+  // 展開後照現有的做法讀取更新後的資料。
+  f.store.setDataPreviewCollapsed(false); await settle();
+  assert.equal(previewRequests(f).length, 3, 'showing the panel again reads the updated data');
 });
 
 test('source preview uses 200-row offset pages for 201 rows and previous returns to the first page', async () => {

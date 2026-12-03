@@ -2,9 +2,9 @@
 require('./support/resource-guard.cjs');
 // 第五步組條件的情境測試。
 //
-// 「第五步常用篩選條件的卡片與範例」：使用者在四種科目配對狀態下看常用篩選條件的卡片與欄位的常用查法，
-// 加入「貸方為收入但借方非一般對方科目」那張卡看說明，並套用每一個情境範例。卡片列在「常用篩選條件」分頁，
-// 範例在右側條件組合上方的「從情境範例開始」；常用查法掛在欄位條件分頁的各欄位底下，收在按「加入」打開的選單裡，
+// 「第五步常用篩選條件的卡片」：使用者在四種科目配對狀態下看常用篩選條件的卡片與欄位的常用查法，
+// 加入「貸方為收入但借方非一般對方科目」那張卡看說明。卡片列在「常用篩選條件」分頁，
+// 常用查法掛在欄位條件分頁的各欄位底下，收在按「加入」打開的選單裡，
 // 使用者用滑鼠或鍵盤選一項。另在「預篩選」分頁逐一加入每一條預篩選規則，
 // 看前置不足的停用原因，並從分頁加入「未預期借貸組合」後查看傳票數量與分錄筆數。
 // 「第五步自訂條件與條件組」：使用者在欄位條件分頁從各家族各加一條、組成兩組，看組內條件的組合方式，
@@ -35,9 +35,8 @@ function buildFixture(options = {}) {
   // zerosThreshold 模擬後端照 GL 借方平均算出、跟著已確認 GL 配對帶回的尾數 0 的個數。
   // 沒有國定假日清單時，第五步的假日條件停用並寫原因，沒有補班日清單時也一樣。
   // 這個夾具代表兩份清單都已上傳的案件，預設帶 3 天國定假日與 1 天補班日。要看沒有清單的畫面時傳 calendar: null 或只帶其中一份。
-  // features 是預設關閉的功能開關（Ui.FEATURES），在第一次畫出第五步之前設定。沒給時照正式程式的預設。
   const { accountMapping = ALL_MAPPED, glMapping = null, rdeFields = [], accountCategory = null, saved = [], availableGlFields = null, neverBlankGlFields = null, zerosThreshold = 4,
-    calendar = { holidayCount: 3, makeupDayCount: 1 }, features = {},
+    calendar = { holidayCount: 3, makeupDayCount: 1 },
     project = { projectId: 'filter-build-synthetic', periodStart: '2025-01-01', periodEnd: '2025-12-31', prepStartDate: '2025-12-01' } } = options;
   const dom = treeDom(), requests = [];
   const window = { setTimeout: () => 0, clearTimeout() {}, JetFocus: { defer() {} } };
@@ -45,7 +44,6 @@ function buildFixture(options = {}) {
   // 第五步分成五個檔案：前四個先載入，主檔載入時再掛出三個函式。syncViewState 在主檔只是轉呼叫，但名稱仍看得到。
   for (const file of ['state.js', 'ui-core.js', 'filter-values.js', 'filter-vouchers.js', ...FILTER_STEP_PARTS])
     vm.runInContext(readWwwroot('js/' + file), context, { filename: file });
-  Object.assign(window.JetUi.FEATURES, features);
   vm.runInContext(exposeAt(readWwwroot('js/steps/filter-step.js'), "  Ui.registerStep('filter', render);",
     '  window.exposedFilter = { syncViewState: syncViewState, render: render, toWireDraft: toWireDraft };\n'), context, { filename: 'steps/filter-step.js' });
   window.JetApi = contractJetApi({});
@@ -80,8 +78,6 @@ function buildFixture(options = {}) {
 
 // 欄位條件分頁，程式裡的識別是 field。
 const fieldPane = options => { const f = buildFixture(options); f.click('[data-condition-source="field"]'); return f; };
-// 「從情境範例開始」預設隱藏；要用範例的測試先用這個函式把開關打開，托盤與範例才會畫出來。
-const withExamples = (options = {}) => ({ ...options, features: { scenarioTemplates: true } });
 // 卡片以代號識別（Ui.FILTER_COMMON_CONDITIONS 的 key）。
 const card = (f, key) => f.$('[data-common-card="' + key + '"]');
 // 常用篩選條件和預篩選分頁用同一種清單列：card() 找到的是列右邊那一把鍵，鍵上只寫「加入」或「已加入」，
@@ -106,7 +102,7 @@ function screenTexts(node, skip) {
 }
 
 // ------------------------------------------------------------------------------------------------
-// 常用篩選條件的卡片與範例
+// 常用篩選條件的卡片
 // ------------------------------------------------------------------------------------------------
 
 // 停用原因的句子逐字比對：還沒匯入與匯入了但沒有任何分類同一句，缺收入或對方分類時寫出分類名稱。
@@ -141,16 +137,16 @@ test('the four cards that need account mapping follow its content and explain wh
     }
     for (const key of OTHER_CARDS) assert.equal(card(f, key).disabled, false, state.name + ' ' + key + ' never depends on mapping');
   }
-  const noCategory = '科目配對中尚無任何科目設定分類，請先在第四步設定';
-  const noRevenue = '科目配對中尚無歸類為「Revenue」的科目，請先在第四步設定';
-  const noCounterpart = '科目配對中尚無歸類為「Receivables」「Cash」或「Receipt in advance」的科目，請先在第四步設定';
+  const noCategory = '科目配對中尚無任何科目設定分類，請先到「資料驗證與測試」設定';
+  const noRevenue = '科目配對中尚無歸類為「Revenue」的科目，請先到「資料驗證與測試」設定';
+  const noCounterpart = '科目配對中尚無歸類為「Receivables」「Cash」或「Receipt in advance」的科目，請先到「資料驗證與測試」設定';
   // 規則前置條件只有一個來源：停用原因由前端照抄後端的規則需求表，後端對三張收入卡只看收入與對方分類。
   // 收入對方科目那張卡缺收入與對方分類時分開說，各寫一句。
   // 每張卡在「還沒匯入」與「匯入了但沒有任何分類」寫同一句。
   for (const key of Object.keys(MAPPING_CARD_TYPES)) assert.equal(notes['not imported' + key], notes['imported without categories' + key], key);
   assert.equal(notes['imported without categories' + FIXED_ASSET], noCategory);
   for (const key of [REVENUE, MANUAL_REVENUE]) assert.equal(notes['imported without categories' + key], noRevenue, key);
-  assert.equal(notes['imported without categories' + COUNTERPART], noRevenue + '；' + noCounterpart, 'the counterpart card names both missing categories, one sentence each');
+  assert.equal(notes['imported without categories' + COUNTERPART], noRevenue + '　' + noCounterpart, 'the counterpart card names both missing categories, one sentence each');
   for (const key of [REVENUE, COUNTERPART, MANUAL_REVENUE]) assert.equal(notes['only general categories' + key], noRevenue, key + ' names the missing revenue category');
   assert.equal(notes['revenue without counterpart' + COUNTERPART], noCounterpart, 'the counterpart card names the missing counterpart categories');
 });
@@ -215,7 +211,7 @@ test('without categories the account category field and its pair shortcut are di
 });
 
 // 收入對方科目那張卡的說明逐字是這一句。
-const COUNTERPART_CASH_NOTE = '現金不算一般對方科目；要排除現金銷貨，改用預篩選條件『未預期借貸組合』。';
+const COUNTERPART_CASH_NOTE = '現金不算一般對方科目。';
 // 這句只寫在條件列。條件列和卡片同在第五步的畫面上，卡片也寫的話，同一句會出現兩次。
 test('the revenue counterpart condition row explains cash and the card shows only its name', () => {
   const f = buildFixture();
@@ -375,117 +371,54 @@ test('card names name the draft, a custom condition in the same group is named a
   assert.equal(f.draft().name, '空白摘要、傳票摘要 包含任一文字「」等3項條件');
 });
 
-// 範例全部可用的案件狀態：查核截止日、期末財報準備日、核准人員與建立人員都已配對，有一個文字型攸關資料元素欄位。
-const EXAMPLE_READY = { glMapping: { approvedBy: 'Checker', createdBy: 'Maker' },
+// 查核截止日、期末財報準備日、核准人員與建立人員都已配對，有一個文字型攸關資料元素欄位的案件狀態。
+const FIELDS_READY = { glMapping: { approvedBy: 'Checker', createdBy: 'Maker' },
   rdeFields: [{ fieldId: 'rde.dept', sourceColumn: 'Dept', label: '部門', valueType: 'text' }] };
-const EXAMPLE_KEYS = ['cashDebitNonCashCredit', 'cashCreditNonCashDebit', 'nonBusinessDayExcludingDates', 'periodEndManual', 'blankDescriptionOrApprover',
-  'preparerLargeAmount', 'weekendManualDescription', 'manualDepartment', 'accountNumberPair', 'accountPairLargeAmount', 'preparationManualHoliday'];
 // 條件畫面不能出現目錄代號，例如「舊表」、「範例1」或「P+S」這類字母串接，因為這些代號在畫面上顯得不專業。
 const CATALOGUE_CODES = /舊表|A 到 U|A–U|範例 ?\d|工作簿範例|[A-U](\+[A-U])+/;
 
-// 每個範例都在新的案件畫面套用（空白草稿直接套用，不會跳出「還沒儲存」的詢問，那屬於 frontend-journey-filter-saved.test.cjs 的儲存流程）。
-// 範例列在右側條件組合上方的「從情境範例開始」，預設收起、按標題打開，共十一個。這裡核對清單在托盤裡、托盤標題、一開始收起、
-// 排在條件組合上方、沒有另外的展開按鈕、任何條件分頁都沒有範例，套用後清單仍在托盤裡。
-// 托盤和條件總覽同在篩選工作區，整個工作區都不能出現目錄代號。
-test('every example applies under its own name and the condition screens never show catalogue codes or card letters', () => {
-  const offered = buildFixture(withExamples(EXAMPLE_READY));
-  const list = offered.$('[data-example-list]');
-  const tray = list.closest('.filter-template-tray');
-  assert.ok(tray, 'examples sit in the tray');
-  assert.equal(tray.querySelector('.filter-template-tray__title').textContent, '從情境範例開始');
-  assert.equal(tray.getAttribute('open'), null, 'the tray starts closed');
-  assert.equal(list.closest('[data-condition-pane]'), null, 'examples are not on a condition tab');
-  assert.equal(offered.$('[data-condition-pane] [data-template-key]'), null, 'no condition tab lists an example');
-  const column = tray.parentElement.children;
-  assert.ok(column.indexOf(tray) >= 0 && column.indexOf(tray) < column.indexOf(offered.$('.scenario-builder')), 'the tray sits above the composition');
-  assert.equal(offered.$('[data-action="toggle-examples"]'), null, 'there is no separate button to open the examples');
-  assert.deepEqual(offered.$$('[data-template-key]').map(button => button.getAttribute('data-template-key')), EXAMPLE_KEYS);
+// 整個篩選工作區都不能出現目錄代號。欄位條件分頁沒有收合鈕，也沒有排除區域或待判定的說法。
+test('the condition screens never show catalogue codes or card letters', () => {
+  const offered = buildFixture(FIELDS_READY);
   assert.doesNotMatch(screenTexts(offered.$('[data-filter-pane="filter"]')).join('\n'), CATALOGUE_CODES);
-  // 欄位條件分頁沒有收合鈕，也沒有排除區域或待判定的說法。
   offered.click('[data-condition-source="field"]');
   assert.equal(offered.$('[data-action="toggle-custom-picker"]'), null);
   assert.doesNotMatch(screenTexts(offered.$('[data-filter-pane="filter"]')).join('\n'), /排除區域|待判定/);
   assert.doesNotMatch(screenTexts(offered.$('[data-filter-pane="filter"]')).join('\n'), CATALOGUE_CODES);
-
-  for (const key of EXAMPLE_KEYS) {
-    const f = buildFixture(withExamples(EXAMPLE_READY));
-    const button = f.$('[data-template-key="' + key + '"]');
-    assert.equal(button.disabled, false, key + ' is available');
-    const label = button.textContent;
-    button.fire('click');
-    assert.equal(f.draft().name, label, key + ' is named after the example');
-    assert.ok(f.draft().groups.some(group => group.conditions.length), key + ' brings conditions');
-    assert.ok(f.$('.filter-template-tray [data-example-list]'), key + ' leaves the list in the tray');
-    const texts = screenTexts(f.$('[data-filter-pane="filter"]'));
-    assert.doesNotMatch(texts.join('\n'), CATALOGUE_CODES, key);
-    assert.doesNotMatch(f.draft().name + '\n' + f.draft().rationale, CATALOGUE_CODES, key);
-    // 條件組裡沒有常用篩選條件的卡片、欄位按鈕或欄位選單裡的常用查法。
-    assert.equal(f.dom.content.querySelectorAll('.scenario-set [data-common-card], .scenario-set [data-add-field], .scenario-set [data-add-shortcut]').length, 0, key);
-    if (key === 'manualDepartment') {
-      // 只有一個文字型攸關資料元素欄位時直接帶入它。
-      assert.deepEqual(plain(f.draft().groups[0].conditions.map(rule => [rule.type, rule.fieldId ?? null])), [['manualAuto', null], ['fieldValue', 'rde.dept']]);
-    }
-  }
-
-  // 已有同名情境時，範例名稱後面只加上數字，例如「借現金、貸非現金 2」。
-  const named = buildFixture(withExamples({ ...EXAMPLE_READY, saved: [{ name: '借現金、貸非現金', rationale: 'r', groups: [] }] }));
-  named.click('[data-template-key="cashDebitNonCashCredit"]');
-  assert.equal(named.draft().name, '借現金、貸非現金 2');
 });
 
-// 「從情境範例開始」預設隱藏，開關 Ui.FEATURES.scenarioTemplates 預設關著：第五步沒有托盤，也沒有任何範例，
-// 畫面上不出現「範例」兩個字。條件總覽是「常用篩選條件」「預篩選」「欄位條件」三個分頁，三個分頁都能加入條件。
-// 開關打開並重畫後，托盤回到條件組合上方，十一個範例照原順序列出，套用照常。
-test('the example tray is hidden by default and comes back with its eleven examples when the feature switch is on', () => {
-  const f = buildFixture({ glMapping: { approvedBy: 'Checker', createdBy: 'Maker' },
-    rdeFields: [{ fieldId: 'rde.dept', sourceColumn: 'Dept', label: '部門', valueType: 'text' }] });
-  const features = f.window.JetUi.FEATURES;
-  assert.equal(features.scenarioTemplates, false, 'the switch is off by default');
-  assert.equal(f.$('.filter-template-tray'), null, 'no tray');
-  assert.equal(f.$('[data-example-list]'), null, 'no example list');
-  assert.equal(f.$$('[data-template-key]').length, 0, 'no example button');
+// 條件總覽是「常用篩選條件」「預篩選」「欄位條件」三個分頁，三個分頁都能加入條件，畫面上不出現「範例」兩個字。
+test('the condition overview has three tabs, each adds a condition, and no tab mentions examples', () => {
+  const f = buildFixture(FIELDS_READY);
   assert.deepEqual(f.$$('[data-condition-source]').map(tab => [tab.getAttribute('data-condition-source'), tab.textContent]),
     [['common', '常用篩選條件'], ['prescreen', '預篩選'], ['field', '欄位條件']]);
   for (const source of ['common', 'prescreen', 'field']) {
     f.click('[data-condition-source="' + source + '"]');
     assert.doesNotMatch(screenTexts(f.$('[data-filter-pane="filter"]')).join('\n'), /範例/, source + ' tab does not mention examples');
   }
-  assert.ok(f.$('.scenario-builder'), 'the composition is still there');
+  assert.ok(f.$('.scenario-builder'), 'the composition is there');
   f.click('[data-add-field="description"]');
   f.click('[data-condition-source="prescreen"]'); f.click('[data-add-prescreen="blankDescription"]');
   f.click('[data-condition-source="common"]'); f.click('[data-common-card="preparerEqualsApprover"]');
   assert.deepEqual(rulesOf(f), [['fieldValue', 'prescreen', 'preparerEqualsApprover']]);
-  assert.equal(f.$('.filter-template-tray'), null, 'adding conditions does not bring the tray back');
-
-  features.scenarioTemplates = true;
-  f.store.setFilterDraft({ name: '', rationale: '', groups: [] });
-  const tray = f.$('details.filter-template-tray');
-  assert.ok(tray, 'the tray returns');
-  assert.equal(tray.querySelector('.filter-template-tray__title').textContent, '從情境範例開始');
-  const column = tray.parentElement.children;
-  assert.ok(column.indexOf(tray) < column.indexOf(f.$('.scenario-builder')), 'the tray sits above the composition');
-  assert.deepEqual(f.$$('[data-template-key]').map(button => button.getAttribute('data-template-key')), EXAMPLE_KEYS);
-  f.click('[data-template-key="periodEndManual"]');
-  assert.equal(f.draft().name, '期末最後 7 天的人工分錄');
 });
 
-// 範例隱藏時，下面四個範例也能用畫面上的入口逐條組出來：欄位條件分頁各欄位的「加入」與常用查法、
-// 條件組標頭的「整張傳票」，以及整張傳票條件裡的「加入子條件」。這裡不打開開關，組完核對每一條的型別、欄位與比較方式，
-// 同一組內都用 AND 連接。預期值照四個範例的條件逐條寫死。範例把其中兩條包在子條件組裡，這裡直接加在同一組。
-test('with the example tray hidden the four examples from the 2024 form are composed from the field tab and the group buttons', () => {
+// 2024 年表單的四種組合都能用畫面上的入口逐條組出來：欄位條件分頁各欄位的「加入」與常用查法、
+// 條件組標頭的「整張傳票」，以及整張傳票條件裡的「加入子條件」。組完核對每一條的型別、欄位與比較方式，
+// 同一組內都用 AND 連接。預期值逐條寫死。
+test('the four combinations from the 2024 form are composed from the field tab and the group buttons', () => {
   // 新條件帶著每種型別共用的預設屬性，這裡只取這種型別自己用的那一個：欄位條件看欄位與比較方式，其他型別看各自的設定。
   const shape = rule => rule.type === 'fieldValue' ? [rule.type, rule.field || rule.fieldId, rule.operator]
     : rule.type === 'voucher' ? [rule.type, rule.quantifier, null, rule.conditions.map(shape)]
     : [rule.type, { manualAuto: rule.isManual, drCrOnly: rule.drCr, prescreen: rule.prescreenKey }[rule.type], null];
   const composed = f => {
-    assert.equal(f.$('.filter-template-tray'), null, 'the tray stays hidden');
     assert.ok(f.draft().groups[0].conditions.every(rule => (rule.join || 'AND') === 'AND'), 'conditions in the group are joined by AND');
     return plain(f.draft().groups[0].conditions.map(shape));
   };
   const at = index => '.rule-row[data-gi="0"][data-ri="' + index + '"] ';
 
   // 週末人工分錄的特定摘要：人工分錄、總帳日期在週末、傳票摘要包含關鍵字。
-  const weekend = fieldPane(EXAMPLE_READY);
+  const weekend = fieldPane(FIELDS_READY);
   weekend.click('[data-add-field="manualAuto"]');
   weekend.click('[data-add-shortcut="glDateWeekend"]');
   weekend.click('[data-add-field="description"]');
@@ -493,14 +426,14 @@ test('with the example tray hidden the four examples from the 2024 form are comp
   assert.deepEqual(composed(weekend), [['manualAuto', 'true', null], ['fieldValue', 'glDate', 'isWeekend'], ['fieldValue', 'description', 'contains']]);
 
   // 人工分錄的特定部門：人工分錄、文字型攸關資料元素欄位包含關鍵字。
-  const department = fieldPane(EXAMPLE_READY);
+  const department = fieldPane(FIELDS_READY);
   department.click('[data-add-field="manualAuto"]');
   department.click('[data-add-field="rde.dept"]');
   department.choose(at(1) + '[data-value-kind]', 'contains');
   assert.deepEqual(composed(department), [['manualAuto', 'true', null], ['fieldValue', 'rde.dept', 'contains']]);
 
   // 指定借貸科目組合的大額分錄：借方與貸方各一個「至少一筆符合」的整張傳票條件，裡面是借貸別與會計科目編號，最後再加金額「大額」。
-  const pair = fieldPane(EXAMPLE_READY);
+  const pair = fieldPane(FIELDS_READY);
   for (const [index, side] of [[0, 'debit'], [1, 'credit']]) {
     pair.click('[data-add-compound="voucher"]');
     for (const kind of ['type:drCrOnly', 'field:accountNumber']) {
@@ -518,7 +451,7 @@ test('with the example tray hidden the four examples from the 2024 form are comp
     ['fieldValue', 'amount', 'greaterThanOrEqual']]);
 
   // 財報準備期間的人工假日分錄：財報準備日起核准、人工分錄、總帳日期在國定假日、排除補班日、排除每月幾日。
-  const holiday = fieldPane(EXAMPLE_READY);
+  const holiday = fieldPane(FIELDS_READY);
   holiday.click('[data-add-shortcut="prepPeriodApproval"]');
   holiday.click('[data-add-field="manualAuto"]');
   holiday.click('[data-add-shortcut="glDateHoliday"]');
@@ -826,6 +759,43 @@ test('the trailing-zero comparison defaults to the case zero count, takes one to
   assert.equal(extra().querySelector('[data-value-key="amountBasis"]'), null, 'the trailing-zero comparison ignores the sign, so no basis is offered');
 });
 
+// 攸關資料元素的金額欄篩「空白」或「非空白」時只看有沒有值，篩「整數部分的特定數字」時只看整數部分的數字，
+// 絕對值或含正負號都篩出同樣的分錄。所以這幾種比較方式不出現金額比較基準，之前選過含正負號，選項標題也不寫「含正負號」，
+// 讀回文字同樣不寫比較基準。送給後端的條件照樣帶比較基準，因為後端要求每個金額條件都有這一項。
+// 使用者先選含正負號，再依序換成空白、非空白，最後改回符合並換成整數部分的特定數字，填 888。
+test('comparisons that ignore the sign offer no amount basis, even after the basis was set to signed', () => {
+  const f = fieldPane({ rdeFields: [{ fieldId: 'rde.money', sourceColumn: 'Tax', label: '稅額', valueType: 'amount' }] });
+  const ui = f.window.JetUi;
+  f.click('[data-add-field="rde.money"]');
+  const selector = '.rule-row[data-gi="0"][data-ri="0"]';
+  const row = () => f.$(selector);
+  const rule = () => f.draft().groups[0].conditions[0];
+  f.choose(selector + ' [data-value-key="amountBasis"]', 'signed');
+  assert.equal(rule().amountBasis, 'signed');
+
+  f.choose(selector + ' [data-value-kind]', 'blank');
+  assert.equal(rule().operator, 'isBlank');
+  assert.equal(row().querySelector('[data-value-key="amountBasis"]'), null, 'a blank comparison ignores the sign, so no basis is offered');
+  assert.equal(row().querySelector('[data-value-options]'), null, 'nothing is left to show under the options');
+  assert.equal(ui.FilterValues.summary(rule(), f.store.getState()), '稅額 空白');
+  assert.equal(ui.FilterValues.wire(rule(), f.store.getState()).amountBasis, 'signed', 'the backend still receives the basis it requires');
+
+  f.choose(selector + ' [data-value-polarity]', 'exclude');
+  assert.equal(rule().operator, 'isNotBlank');
+  assert.equal(row().querySelector('[data-value-key="amountBasis"]'), null);
+  assert.equal(row().querySelector('[data-value-options]'), null);
+
+  f.choose(selector + ' [data-value-polarity]', 'keep');
+  f.choose(selector + ' [data-value-kind]', 'digits');
+  const digits = row().querySelector('[data-value-key="value"]');
+  digits.value = '888'; digits.fire('input');
+  assert.equal(rule().operator, 'containsDigits');
+  assert.equal(rule().amountBasis, 'signed', 'changing the comparison leaves the chosen basis as it was');
+  assert.equal(row().querySelector('[data-value-key="amountBasis"]'), null, 'the integer-part digits comparison ignores the sign, so no basis is offered');
+  assert.doesNotMatch(row().querySelector('[data-value-options] summary').textContent, /含正負號/);
+  assert.equal(ui.FilterValues.summary(rule(), f.store.getState()), '稅額 整數部分包含「888」；空白不列入');
+});
+
 // 日期與金額只比一邊的比較各有四個選項，每個選項只對一種比較方式，含門檻的排在不含門檻的前面。
 // 每一項依序是篩選方式的選項值、條件的比較方式、選單上的字。選單上的字和條件讀回的比較方式是同一個詞。
 const ONE_SIDED_COMPARISONS = {
@@ -889,6 +859,7 @@ test('a saved one-sided comparison opens on the menu choice with the same name a
 
 // 日期區間與金額區間都包含兩端，編輯區在兩個輸入框後面寫出來：日期寫「含起迄日」，金額寫「含上下限」。
 // 只比一邊的比較不寫這個提示。「查核期末最後幾天」原本就在起迄日後面寫了含起迄日，所以只寫一次。
+// 「查核期末最後幾天」預設 7 天，條件存成以查核期末日為迄日、含起迄日的區間，選排除時是不介於。
 test('date and amount ranges say beside the two inputs that both ends are included', () => {
   const f = fieldPane();
   const at = index => '.rule-row[data-gi="0"][data-ri="' + index + '"] ';
@@ -902,6 +873,8 @@ test('date and amount ranges say beside the two inputs that both ends are includ
   f.choose(at(0) + '[data-value-polarity]', 'exclude');
   assert.ok(notes(0).includes('（含起迄日）'), 'excluding a date range keeps the note');
   f.choose(at(0) + '[data-value-kind]', 'periodEnd');
+  const period = f.wire().groups[0].conditions[0];
+  assert.deepEqual([period.operator, period.from, period.to], ['notBetween', '2025-12-25', '2025-12-31'], '期末最後 7 天含期末日，選排除時是不介於');
   assert.equal(mentions(0, '含起迄日'), 1, 'the period-end choice writes the note once');
   f.choose(at(0) + '[data-value-kind]', 'onOrAfter');
   assert.equal(mentions(0, '含起迄日'), 0, 'a one-sided date comparison has no range note');
@@ -1044,31 +1017,18 @@ test('text values and range bounds carry over between comparisons that read them
   assert.deepEqual(plain([t.rule().from, t.rule().to, t.box('from').value, t.box('to').value]), ['100', '900', '100', '900']);
 });
 
-// 內建的大額入口都含門檻：金額的常用查法「大額」，以及範例「指定借貸科目組合的大額分錄」「特定人員的大額分錄」，
-// 帶入的金額條件都是大於或等於，篩選方式選單停在「大於或等於」。
-// 「特定人員的大額分錄」的動機寫金額達到門檻，和帶入的比較方式一致。
-test('the large-amount check and the two large-amount examples include the threshold amount', () => {
+// 內建的大額入口含門檻：金額的常用查法「大額」帶入的金額條件是大於或等於，篩選方式選單停在「大於或等於」，
+// 填了門檻之後讀回也寫「大於或等於」。
+test('the large-amount check includes the threshold amount', () => {
   const amountRule = f => f.draft().groups.flatMap(group => group.conditions).find(rule => rule.field === 'amount');
   const amountRow = f => f.$$('.rule-row').find(row => row.querySelector('[data-value-kind]') && chosenKind(row).some(([key]) => key === 'greaterThanOrEqual' || key === 'above'));
-  const check = fieldPane(EXAMPLE_READY);
+  const check = fieldPane(FIELDS_READY);
   check.click('[data-add-shortcut="largeAmount"]');
   assert.deepEqual(plain([amountRule(check).type, amountRule(check).operator, amountRule(check).value, amountRule(check).amountBasis]),
     ['fieldValue', 'greaterThanOrEqual', '', 'absolute']);
   assert.deepEqual(chosenKind(amountRow(check)), [['greaterThanOrEqual', '大於或等於']]);
-
-  const pair = buildFixture(withExamples(EXAMPLE_READY));
-  pair.click('[data-template-key="accountPairLargeAmount"]');
-  assert.deepEqual(plain([amountRule(pair).operator, amountRule(pair).value, amountRule(pair).amountBasis]), ['greaterThanOrEqual', '300000', 'absolute']);
-  assert.deepEqual(chosenKind(amountRow(pair)), [['greaterThanOrEqual', '大於或等於']]);
-  assert.equal(check.window.JetUi.FilterValues.summary(amountRule(pair), pair.store.getState()), '金額絕對值 大於或等於「300000」；空白不列入');
-
-  const preparer = buildFixture(withExamples(EXAMPLE_READY));
-  pair.window.JetUi.FILTER_SCENARIO_TEMPLATES.forEach(template => {
-    if (template.key === 'preparerLargeAmount') assert.equal(template.rationale, '指定建立人員且金額達到門檻的分錄；人員與門檻請自行填入。');
-  });
-  preparer.click('[data-template-key="preparerLargeAmount"]');
-  assert.deepEqual(plain([amountRule(preparer).operator, amountRule(preparer).value]), ['greaterThanOrEqual', '']);
-  assert.equal(preparer.draft().rationale, '指定建立人員且金額達到門檻的分錄；人員與門檻請自行填入。');
+  amountRule(check).value = '300000';
+  assert.equal(check.window.JetUi.FilterValues.summary(amountRule(check), check.store.getState()), '金額絕對值 大於或等於「300000」；空白不列入');
 });
 
 // 額外加入的攸關資料元素數值欄位，金額比較的預設照舊版用絕對值，仍可改成含正負號。
@@ -1147,7 +1107,7 @@ test('a saved blank choice on a field that always has a value stays visible and 
   const f = fieldPane({ neverBlankGlFields: ['glDate', 'amount'] });
   const ui = f.window.JetUi;
   const state = f.store.getState();
-  assert.equal(ui.FilterValues.problem(blankRule('amount', 'isBlank'), state), 'GL 中的金額不會空白，來源空白的金額已當成 0；要找 0 元的分錄，請改用「指定金額」填 0');
+  assert.equal(ui.FilterValues.problem(blankRule('amount', 'isBlank'), state), '來源空白的金額已當成 0，請改用「指定金額」填 0');
   assert.equal(ui.FilterValues.problem(blankRule('glDate', 'isBlank'), state), 'GL 中的總帳日期不會空白，請移除這條條件');
   assert.equal(ui.FilterValues.problem(blankRule('amount', 'isNotBlank'), state), '');
   assert.equal(ui.FilterValues.problem(blankRule('description', 'isBlank'), state), '');
@@ -1223,7 +1183,6 @@ test('with flat categories the category list leaves no chevron slots and the acc
   assert.ok(category().querySelector('[data-category-toggle="builtin.cash"]'), 'a category with a subcategory gets its chevron');
   assert.equal(category().querySelector('[data-rule-bind="categorySelection"]'), null, 'the selection menu stays hidden while the switch is off');
   assert.match(tree().textContent, /勾選此分類的科目（包含下層分類）/);
-  assert.match(tree().textContent, /選分類時包含下層分類的科目/);
 });
 
 // 科目樹的讀取還沒回來，使用者就把這條條件的比較方式換成沒有科目樹的那一種，回應在這段時間回來。
@@ -1234,7 +1193,7 @@ test('an account-tree answer that returns while the condition has no tree leaves
   f.click('[data-add-field="accountNumber"]');
   const at = '.rule-row[data-gi="0"][data-ri="0"] ';
   const status = () => f.$(at + '[data-account-tree-status]').textContent;
-  assert.equal(status(), '先選分類，或搜尋本案科目。');
+  assert.equal(status(), '選分類或搜尋科目');
   f.click(at + '[data-account-tree-category="builtin.cash"]');
   const read = f.requests.filter(request => request.action === 'queryAccountMappingPage').at(-1);
   assert.ok(read, 'the account list is asked for');
@@ -1244,7 +1203,7 @@ test('an account-tree answer that returns while the condition has no tree leaves
   read.resolve({ rows: [{ accountNumber: '1101', accountName: '合成現金', categoryId: 'builtin.cash' }], nextCursor: null }); await settle();
   f.choose(at + '[data-value-kind]', 'exact');
   assert.ok(f.$(at + '[data-account-tree]') !== null, 'the account tree is back');
-  assert.equal(status(), '先選分類，或搜尋本案科目。', 'the tree no longer says it is loading');
+  assert.equal(status(), '選分類或搜尋科目', 'the tree no longer says it is loading');
   assert.ok(f.$(at + '[data-account-tree-code="1101"]') === null, 'the late accounts are not listed');
   assert.deepEqual(plain(f.draft().groups[0].conditions[0].values), []);
   // 再選一次同一個分類：照常讀取並列出科目。
@@ -1275,7 +1234,7 @@ test('an account-tree page answer that comes back after the tree was replaced le
   assert.ok(f.$(at + '[data-account-tree]') === null, 'a keyword comparison has no account tree');
   late.resolve({ rows: accounts('C', 50), nextCursor: null, totalCount: null }); await settle();
   f.choose(at + '[data-value-kind]', 'exact');
-  assert.equal(f.$(at + '[data-account-tree-status]').textContent, '先選分類，或搜尋本案科目。');
+  assert.equal(f.$(at + '[data-account-tree-status]').textContent, '選分類或搜尋科目');
   assert.equal(f.$(at + '[data-page-position]'), null, 'no page numbers are left from the earlier pages');
   assert.equal(f.$(at + '[data-account-tree-previous]'), null);
 });
@@ -1324,7 +1283,7 @@ test('an account-tree answer that returns after the auditor left step five chang
   assert.equal(f.state().contentVersion, drawn, 'step four is not redrawn');
 
   f.store.setStepIndex(4); await flush();
-  assert.equal(shown('[data-account-tree-status]').textContent, '先選分類，或搜尋本案科目。');
+  assert.equal(shown('[data-account-tree-status]').textContent, '選分類或搜尋科目');
   assert.equal(shown('[data-account-tree-select-category="builtin.cash"]').checked, false);
   assert.deepEqual(values(), []);
   tickCash();
@@ -1425,10 +1384,10 @@ test('a condition added from the field tab stays selected after every pending ti
 
 // 用畫面上的按鈕逐一加入及移除每一項常用查法，核對加入的條件型別。
 // 常用查法掛在各欄位底下。傳票核准日底下也有週末、國定假日與日期區間，「財報準備日起核准」也放在這裡。
-// 借貸別、人工/自動分錄與科目分類是類別組的欄位，「借方與貸方科目編號組合」在情境範例，「未預期借貸組合」只在預篩選分頁，
+// 借貸別、人工/自動分錄與科目分類是類別組的欄位，「未預期借貸組合」只在預篩選分頁，
 // 「金額尾數連續多個 0」是一條條件。這裡核對每一項排在所屬欄位那一列、鍵上寫短名稱、完整名稱在滑鼠提示與螢幕報讀，
 // 畫面上的常用查法依序就是這張清單，也沒有分類的展開鈕。
-// 類別組的三個欄位另外逐一加入與移除，借方與貸方科目編號組合從情境範例核對借方與貸方各一個子條件。
+// 類別組的三個欄位另外逐一加入與移除。
 // 欄位、鍵上的字、完整名稱與型別的預期值，都逐字照 ui-core.js 的 FIELD_SHORTCUT_GROUPS 寫死，沒有從畫面推導。
 test('every field shortcut sits on its field row, is added by its own button with the exact type and can be removed', () => {
   const checks = [
@@ -1482,11 +1441,6 @@ test('every field shortcut sits on its field row, is added by its own button wit
     f.$('.rule-row[data-ri="0"] [data-action="remove-rule"]').fire('click');
     assert.equal(allRules().length, 0, field + ' is removed');
   }
-  // 借方與貸方科目編號組合在情境範例，套用後是借方與貸方各一個明示方向的子條件。
-  const example = buildFixture(withExamples());
-  example.click('[data-template-key="accountNumberPair"]');
-  const pair = example.draft().groups[0].conditions[0];
-  assert.deepEqual([pair.conditions[0].conditions[0].drCr, pair.conditions[1].conditions[0].drCr], ['debit', 'credit']);
 });
 
 // ------------------------------------------------------------------------------------------------
@@ -1607,7 +1561,7 @@ test('a field that cannot be used keeps its menu shut and a shortcut that needs 
   const next = menu.children[menu.children.indexOf(item) + 1];
   assert.equal(next.getAttribute('id'), 'filter-check-note-prepPeriodApproval');
   assert.equal(item.getAttribute('aria-describedby'), 'filter-check-note-prepPeriodApproval');
-  assert.equal(next.textContent, '尚未填寫期末財報準備日，請先在第一步按「修改案件資料」填寫');
+  assert.equal(next.textContent, '尚未填寫期末財報準備日，請先到「建立案件」按「修改案件資料」填寫');
   assert.equal(row('approvalDate').querySelectorAll('.filter-check__note').length, 1, 'the reason is written once, inside the menu');
 });
 
@@ -1653,7 +1607,7 @@ test('the prescreen tab lists every prescreen rule and each add button brings in
 
 // 前置不足時按鈕停用，原因寫在那一項下方並由 aria-describedby 連到按鈕，和常用篩選條件同一種做法。後端一定會擋的條件不會被帶入。
 // 前端讀後端算好的可用欄位，這裡給一份沒有傳票建立人員的可用欄位清單，表示傳票建立人員未配對。
-// 欄位的原因接上和第四步相同的下一步，寫出可以回欄位配對補上。
+// 欄位的原因接上下一步，寫出可以回「欄位配對」補上。
 const WITHOUT_CREATED_BY = ['voucherNumber', 'lineItem', 'glDate', 'approvalDate', 'accountNumber', 'accountName', 'description', 'sourceModule', 'approvedBy', 'isManual', 'amount'];
 test('a prescreen rule the backend would reject is disabled with its reason and adds nothing when pressed', () => {
   const f = buildFixture({ accountMapping: { hasAnyCategory: true, hasRevenue: false, hasCounterpart: true }, availableGlFields: WITHOUT_CREATED_BY,
@@ -1664,8 +1618,8 @@ test('a prescreen rule the backend would reject is disabled with its reason and 
   assert.deepEqual(f.$$('[data-add-prescreen]').filter(button => button.disabled).map(button => button.getAttribute('data-add-prescreen')),
     ['prepPeriodApproval', 'unexpectedAccountPair', 'nonAuthorizedPreparer']);
   const reason = key => f.$('#' + f.$('[data-add-prescreen="' + key + '"]').getAttribute('aria-describedby')).textContent;
-  assert.equal(reason('prepPeriodApproval'), '尚未填寫期末財報準備日，請先在第一步按「修改案件資料」填寫');
-  assert.match(reason('unexpectedAccountPair'), /Revenue.*第四步/);
+  assert.equal(reason('prepPeriodApproval'), '尚未填寫期末財報準備日，請先到「建立案件」按「修改案件資料」填寫');
+  assert.match(reason('unexpectedAccountPair'), /Revenue.*「資料驗證與測試」/);
   assert.match(reason('nonAuthorizedPreparer'), /授權編製人員清單/);
   f.$('[data-add-prescreen="unexpectedAccountPair"]').fire('click');
   f.$('[data-add-prescreen="nonAuthorizedPreparer"]').fire('click');
@@ -1673,16 +1627,15 @@ test('a prescreen rule the backend would reject is disabled with its reason and 
   // 授權清單匯入後，「非授權編製人員」仍缺傳票建立人員，原因改寫這一項。
   f.store.setAuthorizedPreparerState({ rowCount: 2 });
   assert.equal(f.$('[data-add-prescreen="nonAuthorizedPreparer"]').disabled, true);
-  assert.equal(reason('nonAuthorizedPreparer'), '「傳票建立人員」尚未選擇來源欄，請回第三步欄位配對補上');
+  assert.equal(reason('nonAuthorizedPreparer'), '「傳票建立人員」尚未選擇來源欄，請回「欄位配對」補上');
 });
 
-// 沒有上傳國定假日清單時，第五步的假日條件比照未配對的欄位停用並寫原因，和第四步同一句。
+// 沒有上傳國定假日清單時，第五步的假日條件比照未配對的欄位停用並寫原因，到哪裡上傳寫步驟名稱。
 // 「非營業日」也看週末，沒有清單時照常可用。上傳清單之後全部恢復可用。
-// 這裡只缺國定假日清單。範例「財報準備期間的人工假日分錄」也排除補班日，還要補班日清單，
-// 所以補班日清單照常帶著，範例的原因才只寫國定假日這一句。只缺補班日清單的情況見下一個測試。
+// 這裡只缺國定假日清單，補班日清單照常帶著。只缺補班日清單的情況見下一個測試。
 test('without a holiday list every holiday condition is disabled with the step-2 reason while non-business-day stays available', () => {
-  const holidayReason = '尚未上傳國定假日清單，請先在第二步「國定假日與補班日」上傳';
-  const f = buildFixture(withExamples({ ...EXAMPLE_READY, calendar: { makeupDayCount: 1 } }));
+  const holidayReason = '尚未上傳國定假日清單，請先到「匯入資料」的「國定假日與補班日」上傳';
+  const f = buildFixture({ ...FIELDS_READY, calendar: { makeupDayCount: 1 } });
   const describedText = node => f.$('#' + node.getAttribute('aria-describedby')).textContent;
   f.click('[data-condition-source="field"]');
   for (const key of ['glDateHoliday', 'approvalDateHoliday']) {
@@ -1708,25 +1661,17 @@ test('without a holiday list every holiday condition is disabled with the step-2
     button.fire('click');
   }
   assert.equal(f.draft().groups.flatMap(group => group.conditions).length, 0, 'a disabled condition adds nothing');
-  // 情境範例「財報準備期間的人工假日分錄」也要國定假日清單。
-  assert.equal(f.$('[data-template-key="preparationManualHoliday"]').disabled, true);
-  assert.equal(f.$('#filter-example-note-preparationManualHoliday').textContent, holidayReason);
   f.store.setCalendarState({ holidayCount: 3, makeupDayCount: 1 });
   for (const key of ['holidayPosting', 'holidayApproval']) assert.equal(f.$('[data-add-prescreen="' + key + '"]').disabled, false, key + ' after upload');
-  assert.equal(f.$('[data-template-key="preparationManualHoliday"]').disabled, false, 'the example after upload');
   f.click('[data-condition-source="field"]');
   for (const key of ['glDateHoliday', 'approvalDateHoliday']) assert.equal(f.$('[data-add-shortcut="' + key + '"]').disabled, false, key + ' after upload');
 });
 
-// 沒有補班日清單時，「補班日」比照國定假日停用並在名稱後寫原因，用到補班日的範例也一起停用。
+// 沒有補班日清單時，「補班日」比照國定假日停用並在名稱後寫原因。
 // 兩份清單各自判斷。
 test('without a make-up day list the make-up choice is disabled with its own reason while holidays stay available', () => {
-  const makeupReason = '尚未上傳補班日清單，請先在第二步「國定假日與補班日」上傳';
-  const f = buildFixture(withExamples({ ...EXAMPLE_READY, calendar: { holidayCount: 3 } }));
-  // 範例「財報準備期間的人工假日分錄」排除補班日，所以也要補班日清單。只缺這份清單時，原因只寫這一句。
-  const example = () => f.$('[data-template-key="preparationManualHoliday"]');
-  assert.equal(example().disabled, true, 'the example needs the make-up list');
-  assert.equal(f.$('#filter-example-note-preparationManualHoliday').textContent, makeupReason);
+  const makeupReason = '尚未上傳補班日清單，請先到「匯入資料」的「國定假日與補班日」上傳';
+  const f = buildFixture({ ...FIELDS_READY, calendar: { holidayCount: 3 } });
   f.click('[data-condition-source="field"]');
   f.$('[data-add-shortcut="glDateWeekend"]').fire('click');
   const option = key => f.$('.rule-row[data-ri="0"] [data-value-kind]').querySelectorAll('option')
@@ -1737,7 +1682,6 @@ test('without a make-up day list the make-up choice is disabled with its own rea
   f.store.setCalendarState({ holidayCount: 3, makeupDayCount: 1 });
   assert.equal(option('makeup').getAttribute('disabled'), null, 'the make-up choice after upload');
   assert.equal(option('makeup').textContent, '補班日');
-  assert.equal(example().disabled, false, 'the example after upload');
 });
 
 // 從預篩選分頁一次加入「未預期借貸組合」，再查看符合的傳票。
@@ -1757,8 +1701,10 @@ test('an auditor adds the unexpected account pair from the prescreen tab and see
   await settle(); await settle();
   const pane = f.$('[data-bind="preview-pane-body"]').textContent;
   assert.match(pane, /1符合條件的傳票數量7符合條件的分錄筆數/);
-  // 分錄筆數怎麼算的說明只在這種情形出現，而且只寫一句，免得常駐的說明太多。
-  assert.match(pane, /分錄筆數包含整張傳票的分錄/);
+  // 分錄筆數怎麼算的說明寫在那一格的提示裡，這種情形寫包含整張傳票的分錄。
+  const entryCard = [...f.$('[data-bind="preview-pane-body"]').querySelectorAll('.stat-card')]
+    .find(card => /符合條件的分錄筆數/.test(card.textContent));
+  assert.match(entryCard.getAttribute('title'), /分錄筆數包含整張傳票的分錄/);
   assert.doesNotMatch(pane, /標示為參考的分錄不計入/);
   assert.match(pane, /SYN-1/);
 });
@@ -1789,14 +1735,14 @@ test('a pasted comma list keeps the value list at its fixed height instead of st
 // ------------------------------------------------------------------------------------------------
 
 // GL 沒有配對的欄位停用並寫原因：欄位按鈕照樣列出但不能按，下方寫出原因以及可以回欄位配對補上，
-// 常用篩選條件與情境範例用同一套判斷。
+// 常用篩選條件也用同一套判斷。
 // 可用欄位照後端在「傳票核准日、分錄來源模組、傳票建立人員、傳票核准人員與人工/自動分錄都沒有選來源欄」時送的清單寫死。
 // 傳票文件項次沒有來源欄時系統自動編號，算已配對，所以在清單裡。
-// 原因是後端第五步的句子。GL 欄位的句子接上和第四步相同的下一步，同一個入口缺幾個欄位就寫在同一句。
+// 原因是後端第五步畫面用的句子。GL 欄位的句子接上「請回「欄位配對」補上」，同一個入口缺幾個欄位就寫在同一句。
 const PARTLY_MAPPED = ['voucherNumber', 'lineItem', 'glDate', 'accountNumber', 'accountName', 'description', 'amount'];
 const EVERY_GL_FIELD = ['voucherNumber', 'lineItem', 'glDate', 'approvalDate', 'accountNumber', 'accountName', 'description', 'sourceModule', 'createdBy', 'approvedBy', 'isManual', 'amount'];
 const DEPARTMENT = [{ fieldId: 'rde.dept', sourceColumn: 'Dept', label: '部門', valueType: 'text' }];
-const unmapped = (...names) => names.map(name => '「' + name + '」').join('') + '尚未選擇來源欄，請回第三步欄位配對補上';
+const unmapped = (...names) => names.map(name => '「' + name + '」').join('') + '尚未選擇來源欄，請回「欄位配對」補上';
 const CARD_KEYS = COMMON_CARDS.map(([key]) => key);
 function describedText(f, node) {
   const id = node.getAttribute('aria-describedby');
@@ -1843,9 +1789,8 @@ test('every field button stays listed, the unmapped ones cannot be pressed and t
 
 // 常用查法掛在各欄位底下：欄位沒有配對時，底下的常用查法跟著停用，原因是分頁最後那一段，寫出每個沒有配對的欄位。
 // 這裡核對傳票核准日底下五項與編製分錄較少的人員停用、都連到分頁最後那一段。人工/自動分錄是類別組的欄位，核對它的「加入」。
-// 範例在右側托盤，需要未配對欄位的範例也停用並寫出原因。
-test('field shortcuts, examples, common cards and prescreen rules that need an unmapped field are disabled with the same reason until it is mapped', () => {
-  const f = fieldPane(withExamples({ availableGlFields: PARTLY_MAPPED, rdeFields: DEPARTMENT }));
+test('field shortcuts, common cards and prescreen rules that need an unmapped field are disabled with the same reason until it is mapped', () => {
+  const f = fieldPane({ availableGlFields: PARTLY_MAPPED, rdeFields: DEPARTMENT });
   const fieldNote = unmapped('傳票核准日', '傳票建立人員', '傳票核准人員', '分錄來源模組', '人工/自動分錄');
   const blocked = ['approvalDateWeekend', 'approvalDateHoliday', 'approvalDateNonBusinessDay', 'approvalDateRange', 'prepPeriodApproval', 'rarePreparers'];
   assert.deepEqual(disabledKeys(f, 'data-add-shortcut'), blocked);
@@ -1859,18 +1804,8 @@ test('field shortcuts, examples, common cards and prescreen rules that need an u
   f.$('[data-add-shortcut="prepPeriodApproval"]').fire('click');
   assert.deepEqual(rulesOf(f), [], 'a disabled check adds nothing');
 
-  // 範例缺兩個欄位時寫在同一句。
+  // 常用篩選條件的卡片缺兩個欄位時寫在同一句。
   f.click('[data-condition-source="common"]');
-  assert.deepEqual(disabledKeys(f, 'data-template-key'),
-    ['periodEndManual', 'blankDescriptionOrApprover', 'preparerLargeAmount', 'weekendManualDescription', 'manualDepartment', 'preparationManualHoliday']);
-  const exampleNote = key => describedText(f, f.$('[data-template-key="' + key + '"]'));
-  assert.equal(exampleNote('periodEndManual'), unmapped('人工/自動分錄'));
-  assert.equal(exampleNote('blankDescriptionOrApprover'), unmapped('傳票核准人員'));
-  assert.equal(exampleNote('preparerLargeAmount'), unmapped('傳票建立人員'));
-  assert.equal(exampleNote('weekendManualDescription'), unmapped('人工/自動分錄'));
-  assert.equal(exampleNote('manualDepartment'), unmapped('人工/自動分錄'));
-  assert.equal(exampleNote('preparationManualHoliday'), unmapped('傳票核准日', '人工/自動分錄'));
-
   assert.deepEqual(CARD_KEYS.filter(key => card(f, key).disabled), ['manualRevenueEntry', 'specificPreparer', 'preparerEqualsApprover']);
   assert.equal(cardReason(f, 'manualRevenueEntry'), unmapped('人工/自動分錄'));
   assert.equal(cardReason(f, 'specificPreparer'), unmapped('傳票建立人員'));
@@ -1882,7 +1817,7 @@ test('field shortcuts, examples, common cards and prescreen rules that need an u
   assert.deepEqual(disabledKeys(f, 'data-add-prescreen'), ['prepPeriodApproval', 'weekendApproval', 'holidayApproval', 'nonAuthorizedPreparer']);
   const prescreenNote = key => describedText(f, f.$('[data-add-prescreen="' + key + '"]'));
   for (const key of ['prepPeriodApproval', 'weekendApproval', 'holidayApproval']) assert.equal(prescreenNote(key), unmapped('傳票核准日'), key);
-  assert.equal(prescreenNote('nonAuthorizedPreparer'), '尚未匯入授權編製人員清單，請先在第二步匯入；' + unmapped('傳票建立人員'));
+  assert.equal(prescreenNote('nonAuthorizedPreparer'), '尚未匯入授權編製人員清單，請先到「匯入資料」匯入　' + unmapped('傳票建立人員'));
   f.$('[data-add-prescreen="weekendApproval"]').fire('click');
   assert.deepEqual(rulesOf(f), [], 'a disabled prescreen rule adds nothing');
 
@@ -1892,7 +1827,6 @@ test('field shortcuts, examples, common cards and prescreen rules that need an u
   assert.deepEqual(disabledKeys(f, 'data-add-prescreen'), []);
   assert.deepEqual(disabledKeys(f, 'data-add-shortcut'), []);
   assert.deepEqual(disabledKeys(f, 'data-add-field'), []);
-  assert.deepEqual(disabledKeys(f, 'data-template-key'), []);
   assert.deepEqual(CARD_KEYS.filter(key => card(f, key).disabled), []);
   f.click('[data-add-prescreen="weekendApproval"]');
   assert.deepEqual(prescreenWire(f), [[['prescreen', 'weekendApproval']]]);
@@ -1904,7 +1838,7 @@ test('the field menus on condition cards disable unmapped fields and a condition
   const option = value => f.$('[data-child-kind]').querySelectorAll('option').find(node => node.getAttribute('value') === value);
   for (const [value, label] of [['field:approvalDate', '傳票核准日'], ['field:createdBy', '傳票建立人員'], ['field:approvedBy', '傳票核准人員'], ['field:sourceModule', '分錄來源模組']]) {
     assert.equal(option(value).disabled, true, value);
-    assert.equal(option(value).textContent, label + '（尚未選擇來源欄，請回第三步欄位配對補上）', value);
+    assert.equal(option(value).textContent, label + '（尚未選擇來源欄，請回「欄位配對」補上）', value);
   }
   assert.equal(option('type:manualAuto').disabled, true);
   // 子條件組類型選單的「人工/自動分錄」和第三步的欄位同名。
@@ -1943,22 +1877,4 @@ test('the field menus on condition cards disable unmapped fields and a condition
   for (const index of [0, 1, 2]) assert.doesNotMatch(screenTexts(row(index)).join('\n'), /尚未選擇來源欄/, 'row ' + index);
   f.click('[data-action="preview-scenario"]'); await settle();
   assert.equal(f.requests.filter(request => request.action === 'filterPreview').length, 1, 'once mapped the scenario can be previewed');
-});
-
-// 範例的前置條件由條件內容查和後端同一張需求表。沒有科目分類時兩個現金範例停用，原因和固定資產與費用那張卡同一句。
-// 如果不停用，套用後要到預覽時才會被後端擋下。
-test('the two cash examples stay disabled until the account mapping has categories and give the fixed-asset card reason', () => {
-  for (const mapping of [null, { hasAnyCategory: false, hasRevenue: false, hasCounterpart: false }]) {
-    const f = buildFixture(withExamples({ accountMapping: mapping }));
-    for (const key of ['cashDebitNonCashCredit', 'cashCreditNonCashDebit']) {
-      const button = f.$('[data-template-key="' + key + '"]');
-      assert.equal(button.disabled, true, key);
-      assert.equal(describedText(f, button), cardReason(f, FIXED_ASSET), key + ' gives the fixed-asset card reason');
-      button.fire('click');
-      assert.deepEqual(rulesOf(f), [], key + ' adds nothing');
-    }
-  }
-  const f = buildFixture(withExamples({ accountMapping: { hasAnyCategory: true, hasRevenue: false, hasCounterpart: false } }));
-  f.click('[data-template-key="cashDebitNonCashCredit"]');
-  assert.deepEqual(rulesOf(f), [['specialAccountCategoryPair']]);
 });

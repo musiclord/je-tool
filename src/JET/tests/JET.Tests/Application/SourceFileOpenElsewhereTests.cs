@@ -7,7 +7,7 @@ namespace JET.Tests.Application;
 
 /// <summary>
 /// 來源檔可能在 Excel 還開著時就被選來匯入。Excel 開檔時自己能寫入、只准別人讀，
-/// 這裡用同樣的開檔方式占用檔案：JET 照樣讀到最後一次存檔的內容，匯入回應多一則提醒，說尚未存檔的修改沒有匯入。
+/// 這裡用同樣的開檔方式占用檔案：JET 照樣讀到最後一次存檔的內容，匯入回應多一則提醒，說匯入的是最後一次存檔的內容。
 /// 其他程式獨占檔案、連讀都不准時擋下匯入，那一組在 TbImportBranchTests。
 /// </summary>
 public sealed class SourceFileOpenElsewhereTests
@@ -232,7 +232,7 @@ public sealed class SourceFileOpenElsewhereTests
 
     /// <summary>和 ImportMessages.SourceFileOpenElsewhere 同一句，這裡逐字寫出來當獨立的預期值。</summary>
     private static string OpenElsewhere(string fileName) =>
-        $"檔案「{fileName}」正被其他程式開啟（例如 Excel）。JET 匯入的是這個檔案最後一次存檔的內容，尚未存檔的修改沒有匯入。";
+        $"檔案「{fileName}」正被其他程式開啟，已匯入最後一次存檔的內容。";
 
     /// <summary>Excel 開著檔案時的開檔方式：自己可以寫入，只准別人讀。</summary>
     private static FileStream HoldLikeExcel(string path) =>

@@ -36,7 +36,7 @@ public sealed class LocalFileLockService : ILockService, IProjectDeletionLockSer
         string principal,
         CancellationToken cancellationToken)
     {
-        var attempt = TryAcquire(projectId, principal, cancellationToken);
+        var attempt = TryAcquire(projectId, principal, "開啟", cancellationToken);
         LockOutcome outcome = attempt.Blocked is null
             ? new LockOutcome.Acquired(attempt.NewlyAcquired)
             : new LockOutcome.Held(
@@ -58,7 +58,7 @@ public sealed class LocalFileLockService : ILockService, IProjectDeletionLockSer
         string principal,
         CancellationToken cancellationToken)
     {
-        var attempt = TryAcquire(projectId, principal, cancellationToken);
+        var attempt = TryAcquire(projectId, principal, "刪除", cancellationToken);
         ProjectDeletionLockOutcome outcome;
         if (attempt.Blocked is not null)
         {
@@ -97,19 +97,26 @@ public sealed class LocalFileLockService : ILockService, IProjectDeletionLockSer
         }
     }
 
+    /// <param name="action">鎖不住時訊息裡寫的動作，例如「開啟」或「刪除」。</param>
     private AcquisitionAttempt TryAcquire(
         string projectId,
         string principal,
+        string action,
         CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(principal);
         cancellationToken.ThrowIfCancellationRequested();
+        // 鎖檔建不起來和鎖檔的位置不安全，使用者能做的事相同，所以用同一句訊息。
+        var failureMessage = $"無法{action}這個案件，請重新啟動 JET";
         var projectDirectory = GetProjectDirectory(projectId);
         var lockPath = GetLockPathForProjectDirectory(projectDirectory);
         Directory.CreateDirectory(_rootPath);
-        EnsureNoReparseDirectoryChain(new DirectoryInfo(_rootPath));
-        EnsureNoReparseDirectoryChain(new DirectoryInfo(projectDirectory), missingLeafIsProjectNotFound: true);
-        EnsureSafeLockPath(lockPath, requireExists: false);
+        EnsureNoReparseDirectoryChain(new DirectoryInfo(_rootPath), failureMessage);
+        EnsureNoReparseDirectoryChain(
+            new DirectoryInfo(projectDirectory),
+            failureMessage,
+            missingLeafIsProjectNotFound: true);
+        EnsureSafeLockPath(lockPath, requireExists: false, failureMessage);
 
         lock (_gate)
         {
@@ -132,11 +139,12 @@ public sealed class LocalFileLockService : ILockService, IProjectDeletionLockSer
                     FileOptions.WriteThrough);
                 try
                 {
-                    EnsureNoReparseDirectoryChain(new DirectoryInfo(_rootPath));
+                    EnsureNoReparseDirectoryChain(new DirectoryInfo(_rootPath), failureMessage);
                     EnsureNoReparseDirectoryChain(
                         new DirectoryInfo(projectDirectory),
+                        failureMessage,
                         missingLeafIsProjectNotFound: true);
-                    EnsureSafeLockPath(lockPath, requireExists: true);
+                    EnsureSafeLockPath(lockPath, requireExists: true, failureMessage);
                     var acquired = new HeldLock(
                         principal,
                         Environment.MachineName,
@@ -166,7 +174,7 @@ public sealed class LocalFileLockService : ILockService, IProjectDeletionLockSer
             {
                 throw new JetActionException(
                     JetErrorCodes.FileReadError,
-                    "無法鎖定這個案件，系統沒有開始作業。請確認 JET 資料夾的權限，或重新啟動 JET。",
+                    failureMessage,
                     innerException: exception);
             }
         }
@@ -183,7 +191,7 @@ public sealed class LocalFileLockService : ILockService, IProjectDeletionLockSer
             {
                 throw new JetActionException(
                     JetErrorCodes.FileReadError,
-                    "案件資料夾不在 JET 的案件位置內，無法鎖定這個案件。請確認 JET 資料夾的權限，或重新啟動 JET。");
+                    "案件資料夾不在 JET 的案件位置內，請確認 JET 資料夾的權限，或重新開啟 JET。");
             }
 
             return projectDirectory;
@@ -197,7 +205,7 @@ public sealed class LocalFileLockService : ILockService, IProjectDeletionLockSer
         {
             throw new JetActionException(
                 JetErrorCodes.FileReadError,
-                "案件資料夾的路徑格式無效，無法鎖定這個案件。請確認 JET 資料夾的權限，或重新啟動 JET。",
+                "案件資料夾的路徑格式無效，請確認 JET 資料夾的權限，或重新開啟 JET。",
                 innerException: exception);
         }
     }
@@ -208,13 +216,14 @@ public sealed class LocalFileLockService : ILockService, IProjectDeletionLockSer
     private string GetLockPathForProjectDirectory(string projectDirectory) =>
         JetProjectFolder.GetLockPathBesideProject(_rootPath, projectDirectory, LockFilePrefix);
 
-    private static void EnsureSafeLockPath(string lockPath, bool requireExists)
+    private static void EnsureSafeLockPath(string lockPath, bool requireExists, string failureMessage)
     {
         try
         {
             var entry = new FileInfo(lockPath);
             EnsureNoReparseDirectoryChain(
-                entry.Directory ?? throw new IOException("鎖檔缺少父資料夾。"));
+                entry.Directory ?? throw new IOException("鎖檔缺少父資料夾。"),
+                failureMessage);
             if (entry.LinkTarget is not null)
             {
                 throw new IOException("鎖檔不可為檔案系統連結。");
@@ -248,13 +257,14 @@ public sealed class LocalFileLockService : ILockService, IProjectDeletionLockSer
         {
             throw new JetActionException(
                 JetErrorCodes.FileReadError,
-                "無法確認案件鎖定檔的位置是否安全，系統沒有開始作業。請確認 JET 資料夾的權限，或重新啟動 JET。",
+                failureMessage,
                 innerException: exception);
         }
     }
 
     private static void EnsureNoReparseDirectoryChain(
         DirectoryInfo directory,
+        string failureMessage,
         bool missingLeafIsProjectNotFound = false)
     {
         try
@@ -304,7 +314,7 @@ public sealed class LocalFileLockService : ILockService, IProjectDeletionLockSer
         {
             throw new JetActionException(
                 JetErrorCodes.FileReadError,
-                "無法確認案件鎖定檔的位置是否安全，系統沒有開始作業。請確認 JET 資料夾的權限，或重新啟動 JET。",
+                failureMessage,
                 innerException: exception);
         }
     }

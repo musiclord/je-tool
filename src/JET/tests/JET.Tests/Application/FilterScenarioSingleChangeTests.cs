@@ -86,6 +86,32 @@ public sealed class FilterScenarioSingleChangeTests
         Assert.Equal(0, await StaleFlagAsync(host, context.ProjectId, provider));
     }
 
+    [Theory]
+    [InlineData("sqlite")]
+    public async Task OnLoad_CurrentVersionThatNoLongerValidates_MarksTheCriteriaReportStale(string provider)
+    {
+        using var host = new HandlerTestHost();
+        var context = await DemoProjectPipeline.SetupAsync(host, databaseProvider: provider);
+        var committed = await host.DispatchAsync("filter.commit", JsonSerializer.Serialize(new
+        {
+            scenarios = new[] { Scenario("情境甲", "debit"), Scenario("情境乙", "credit") }
+        }));
+        var revision = committed.GetProperty("resultRef").GetProperty("revision").GetString();
+        var validationResultId = (await LoadAsync(host, context.ProjectId))
+            .GetProperty("validationResult").GetProperty("resultRef").GetProperty("resultId").GetString();
+        await host.DispatchAsync("export.criteriaSelectionReport", JsonSerializer.Serialize(new { validationResultId, revision }));
+        Assert.False(Assert.Single(CriteriaReports(await LoadAsync(host, context.ProjectId))).GetProperty("stale").GetBoolean());
+        // 情境的規則版本、保存時間與資料版本都沒變，只是條件用的攸關資料元素欄位已不在配對裡，模擬其他資料改變後不再合格。
+        await RewriteDefinitionAsync(host, context.ProjectId, provider, 2, definition =>
+            definition["groups"]![0]!["conditions"]!.AsArray().Insert(0, JsonNode.Parse(
+                "{\"join\":\"AND\",\"type\":\"fieldValue\",\"fieldId\":\"" + UnknownRdeFieldId + "\",\"operator\":\"isBlank\"}")));
+
+        var loaded = await LoadAsync(host, context.ProjectId);
+
+        Assert.Equal("needsEdit", loaded.GetProperty("filterScenarioCheck").GetProperty("status").GetString());
+        Assert.True(Assert.Single(CriteriaReports(loaded)).GetProperty("stale").GetBoolean());
+    }
+
     // ── 還有情境不能套用規則時，仍能單獨儲存、移除與重新檢查 ──────────────────────
 
     [Theory]
@@ -502,7 +528,7 @@ public sealed class FilterScenarioSingleChangeTests
             host.DispatchAsync("filter.scenario." + kind, payload.ToJsonString()));
 
         Assert.Equal(JetErrorCodes.StaleResult, error.Code);
-        Assert.Equal("畫面上的情境清單與已儲存的內容不一致，本次未儲存。請重新開啟案件後再操作。", error.Message);
+        Assert.Equal("情境清單與已儲存的內容不一致，請重新開啟案件。", error.Message);
         Assert.Equal(before, await ReadScenariosAsync(host, projectId, provider));
     }
 
@@ -686,7 +712,7 @@ public sealed class FilterScenarioSingleChangeTests
 
         // 回應包含寫入後讀回失敗時的 reportWarning。
         Assert.Equal(
-            ["filterScenarioCheck", "ok", "position", "reportWarning", "resultRef", "savedCount", "scenarios", "staleState"],
+            ["filterScenarioCheck", "ok", "position", "reportWarning", "reports", "resultRef", "savedCount", "scenarios", "staleState"],
             response.EnumerateObject().Select(property => property.Name).Order(StringComparer.Ordinal));
         Assert.True(response.GetProperty("ok").GetBoolean());
         Assert.Equal(JsonValueKind.Null, response.GetProperty("reportWarning").ValueKind);
@@ -711,7 +737,7 @@ public sealed class FilterScenarioSingleChangeTests
     {
         var exception = FilterScenarioErrorDetails.InvalidScenario(["第 1 組第 2 條：合成原因。", "整體原因"], 3, "情境丙");
 
-        Assert.Equal("第 1 組第 2 條：合成原因。；整體原因", exception.Message);
+        Assert.Equal("第 1 組第 2 條：合成原因。、整體原因", exception.Message);
         Assert.Equal(
             [new JetErrorDetail(1, 2, "合成原因。") { ScenarioPosition = 3, ScenarioName = "情境丙" },
              new JetErrorDetail(null, null, "整體原因") { ScenarioPosition = 3, ScenarioName = "情境丙" }],

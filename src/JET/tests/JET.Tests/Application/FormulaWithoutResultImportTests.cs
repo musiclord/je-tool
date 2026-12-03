@@ -152,8 +152,8 @@ public sealed class FormulaWithoutResultImportTests
             Assert.Equal(JsonValueKind.Null, row[1].ValueKind);
             Assert.Equal(JsonValueKind.Array, preview.GetProperty("notices").ValueKind);
             Assert.Equal(
-                [$"預覽讀到的列裡有 1 個儲存格有公式、卻沒有存計算結果，第一格是工作表「{SheetName}」的 B2。"
-                    + "JET 不會重新計算公式，這些儲存格會讀成空白。請用 Excel 開啟這個檔案並存檔後再匯入。"],
+                [$"預覽的列裡有 1 個公式儲存格沒有計算結果（第一格是工作表「{SheetName}」的 B2），會讀成空白。"
+                    + "請用 Excel 開啟並存檔後再匯入。"],
                 preview.GetProperty("notices").EnumerateArray().Select(notice => notice.GetString()!));
         }
         finally
@@ -164,8 +164,8 @@ public sealed class FormulaWithoutResultImportTests
 
     /// <summary>給使用者看的句子逐字寫在這裡，當成獨立的預期值。</summary>
     private static string ImportWarning(string fileName, int count, string firstCell) =>
-        $"檔案「{fileName}」工作表「{SheetName}」有 {count} 個儲存格有公式、卻沒有存計算結果，第一格是 {firstCell}。"
-        + "JET 不會重新計算公式，這些儲存格匯入後是空白。請用 Excel 開啟這個檔案並存檔，再重新匯入。";
+        $"檔案「{fileName}」工作表「{SheetName}」有 {count} 個公式儲存格沒有計算結果（第一格 {firstCell}），已匯入為空白。"
+        + "請用 Excel 開啟並存檔後重新匯入。";
 
     private static string Workbook(string rows) =>
         new RawXlsxBuilder().AddSheet(SheetName, $"<sheetData>{rows}</sheetData>").Save();

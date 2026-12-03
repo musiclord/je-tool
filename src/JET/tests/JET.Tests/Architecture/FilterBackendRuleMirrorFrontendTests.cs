@@ -13,12 +13,11 @@ namespace JET.Tests.Architecture;
 /// </summary>
 public sealed class FilterBackendRuleMirrorFrontendTests
 {
-    // 刻意保留、和預設清單無關的單一字詞：卡片名稱舉的例子、範例條件預填的一個字詞，以及訊息紀錄等級的名稱。
+    // 刻意保留、和預設清單無關的單一字詞：卡片名稱舉的例子，以及訊息紀錄等級的名稱。
     // 每一項必須在該檔剛好出現一次，掃描前先拿掉；其他地方出現預設字詞就是畫面自己留了一份清單。
     private static readonly (string File, string Text)[] KeywordExampleAllowList =
     [
         ("js/ui-core.js", "label: '特定摘要(如迴轉、調整等)'"),
-        ("js/ui-core.js", "operator: 'contains', values: ['迴轉'], includeBlank: false"),
         ("js/app.js", "error: '錯誤'")
     ];
 
@@ -205,7 +204,7 @@ public sealed class FilterBackendRuleMirrorFrontendTests
             values);
         Assert.DoesNotContain("TEXT_SET_MAX_VALUES", values, StringComparison.Ordinal);
 
-        Assert.Contains("最多 ' + Ui.TYPED_SET_MAX_VALUES + ' 個不同值，空行不列入。'", values, StringComparison.Ordinal);
+        Assert.Contains("'最多 ' + Ui.TYPED_SET_MAX_VALUES + ' 個不同值'", values, StringComparison.Ordinal);
         // 加入日期前先擋下已滿的清單，引用同一個上限。
         // 100 筆與重複日期由 frontend-shared-controls.test.cjs 操作驗證。
         Assert.Contains("!duplicate && selected.length >= Ui.TYPED_SET_MAX_VALUES", values, StringComparison.Ordinal);
@@ -295,24 +294,22 @@ public sealed class FilterBackendRuleMirrorFrontendTests
     }
 
     /// <summary>
-    /// 停用時的文字由後端的原因句決定，前端不另造句。不帶分類名稱的句子逐字出現在前端；
-    /// 帶分類名稱的句子用合成名稱算出後端的句子，名稱前後的文字也逐字出現在前端。GL 欄位的句子加上前端那句下一步再加句號，
-    /// 就是第四步同一條規則的句子；欄位名稱和第三步欄位配對的名稱相同。
+    /// 停用時的文字由後端第五步畫面用的原因句 <see cref="JetRuleRequirements.ScreenReason"/> 決定，前端不另造句。
+    /// 不帶分類名稱的句子逐項逐字出現在前端；帶分類名稱的句子用合成名稱算出後端的句子，名稱前後的文字也逐字出現在前端。
+    /// GL 欄位的句子只寫缺什麼，前端接上的下一步逐字照後端 <see cref="JetRuleRequirements.ScreenGlFieldNextStep"/>；
+    /// 欄位名稱和欄位配對的名稱相同。
     /// </summary>
     [Fact]
     public void RulePrerequisiteReasons_AreTheBackendSentences()
     {
         var core = ReadFrontend("js", "ui-core.js");
         var reasons = ExtractFunctionBody(core, "rulePrerequisiteReason(state, prerequisite)");
-        foreach (var kind in new[]
-                 {
-                     JetRulePrerequisiteKind.PrepStartDate, JetRulePrerequisiteKind.AccountMapping,
-                     JetRulePrerequisiteKind.AnyAccountCategory, JetRulePrerequisiteKind.AuthorizedPreparer,
-                     JetRulePrerequisiteKind.HolidayCalendar
-                 })
+        var labelled = new[] { JetRulePrerequisiteKind.RevenueCategory, JetRulePrerequisiteKind.CounterpartCategory };
+        foreach (var kind in Enum.GetValues<JetRulePrerequisiteKind>()
+                     .Where(kind => kind != JetRulePrerequisiteKind.GlField && !labelled.Contains(kind)))
         {
             Assert.Contains(
-                "'" + JetRuleRequirements.Reason(new JetRulePrerequisite(kind), AccountCategoryLabels.BuiltIn) + "'",
+                "'" + JetRuleRequirements.ScreenReason(new JetRulePrerequisite(kind), AccountCategoryLabels.BuiltIn) + "'",
                 reasons,
                 StringComparison.Ordinal);
         }
@@ -322,9 +319,9 @@ public sealed class FilterBackendRuleMirrorFrontendTests
 
         char[] sentinels = ['\u0001', '\u0002', '\u0003', '\u0004'];
         var labels = new AccountCategoryLabels("\u0001", "\u0002", "\u0003", "\u0004");
-        foreach (var kind in new[] { JetRulePrerequisiteKind.RevenueCategory, JetRulePrerequisiteKind.CounterpartCategory })
+        foreach (var kind in labelled)
         {
-            foreach (var piece in JetRuleRequirements.Reason(new JetRulePrerequisite(kind), labels)
+            foreach (var piece in JetRuleRequirements.ScreenReason(new JetRulePrerequisite(kind), labels)
                          .Split(sentinels, StringSplitOptions.RemoveEmptyEntries))
             {
                 Assert.Contains("'" + piece + "'", reasons, StringComparison.Ordinal);
@@ -332,15 +329,17 @@ public sealed class FilterBackendRuleMirrorFrontendTests
         }
 
         var unmapped = ReadStringVar(core, "GL_FIELD_UNMAPPED");
-        var nextStep = ReadStringVar(core, "GL_FIELD_NEXT_STEP");
+        Assert.Equal(JetRuleRequirements.ScreenGlFieldNextStep, ReadStringVar(core, "GL_FIELD_NEXT_STEP"));
         foreach (var field in JetFieldCatalog.GlFields)
         {
             var label = JetFieldCatalog.GlSemanticFieldMappingLabel(field.SemanticIdentity);
             Assert.Contains("{ key: '" + field.SemanticIdentity + "', label: '" + label + "'", core, StringComparison.Ordinal);
             var prerequisite = new JetRulePrerequisite(JetRulePrerequisiteKind.GlField, field.SemanticIdentity);
+            Assert.Equal("「" + label + "」" + unmapped, JetRuleRequirements.ScreenReason(prerequisite, AccountCategoryLabels.BuiltIn));
+            // 第四步存下的句子寫進報告，照舊用步驟編號指出到哪裡補，和畫面的下一步不同。
             var reason = JetRuleRequirements.Reason(prerequisite, AccountCategoryLabels.BuiltIn);
             Assert.Equal("「" + label + "」" + unmapped, reason);
-            Assert.Equal(reason + nextStep + "。", JetRuleRequirements.PrescreenSentence(prerequisite, AccountCategoryLabels.BuiltIn));
+            Assert.Equal(reason + "，請回第三步欄位配對補上。", JetRuleRequirements.PrescreenSentence(prerequisite, AccountCategoryLabels.BuiltIn));
         }
     }
 
@@ -513,14 +512,14 @@ public sealed class FilterBackendRuleMirrorFrontendTests
         Assert.Contains("rulePrerequisiteMet(state, prerequisite)", note, StringComparison.Ordinal);
     }
 
-    // 預篩選分頁與預篩選條件卡都依 prescreenRequirementNote 停用；它把鍵交給同一張需求表，沒有任何鍵的特例。
-    // 句子和分類名稱的來源由 RulePrerequisiteReasons_AreTheBackendSentences 核對。
+    // 預篩選分頁與預篩選條件卡都依 prescreenRequirementNote 停用；認得的鍵交給同一張需求表，沒有任何鍵的特例。
+    // 句子和分類名稱的來源由 RulePrerequisiteReasons_AreTheBackendSentences 核對，認不得的鍵由 RetiredPrescreenNotes_AreTheBackendSentences 核對。
     private static void AssertFrontendPrescreenEligibilityExpression(string filter)
     {
         var available = ExtractFunctionBody(filter, "availablePrescreenKeys()");
         Assert.Contains("return !prescreenRequirementNote(o.value);", available, StringComparison.Ordinal);
         var note = ExtractFunctionBody(filter, "prescreenRequirementNote(key)");
-        Assert.Contains("return known ? requirementNote([{ type: 'prescreen', prescreenKey: key }]) : RETIRED_TYPE_NOTE;", note, StringComparison.Ordinal);
+        Assert.Contains("if (known) { return requirementNote([{ type: 'prescreen', prescreenKey: key }]); }", note, StringComparison.Ordinal);
         Assert.Contains(
             "return Ui.ruleRequirementNote(Store.getState(), rules);",
             ExtractFunctionBody(filter, "requirementNote(rules)"),
@@ -528,6 +527,133 @@ public sealed class FilterBackendRuleMirrorFrontendTests
         // A newly introduced special-case key cannot silently evade the complete matrix above.
         Assert.DoesNotContain("key === '", note, StringComparison.Ordinal);
     }
+
+    /// <summary>
+    /// 第五步條件列就近寫出的三句原因，照抄後端的句子：金額欄選「空白」、內容損毀的條件，以及已停用的條件類型。
+    /// 已停用類型那一句在後端寫在解析程式裡，所以讀那個檔的原始碼比對。
+    /// </summary>
+    [Fact]
+    public void ConditionProblemSentences_AreTheBackendSentences()
+    {
+        var values = ReadFrontend("js", "filter-values.js");
+        var problem = ExtractFunctionBody(values, "problem(rule, state)");
+        Assert.Contains("rule.field === 'amount' ? '" + FieldValueConditions.NeverBlankReason(JetFieldCatalog.GlAmount) + "'", problem, StringComparison.Ordinal);
+        // 內容損毀的那一句前端只寫一份，在 ui-core.js；欄位值條件與預篩選條件都引用它。
+        Assert.Equal(FilterScenarioCorruption.RuleMessage, ReadStringVar(ReadFrontend("js", "ui-core.js"), "CORRUPT_CONDITION_NOTE"));
+        Assert.Contains("return Ui.CORRUPT_CONDITION_NOTE;", problem, StringComparison.Ordinal);
+
+        var retired = ReadStringVar(ReadFrontend("js", "steps", "filter-step-sources.js"), "RETIRED_TYPE_NOTE");
+        var parser = ReadSource("Application", "Support", "FilterScenarioPayloadParser.cs");
+        Assert.Contains("_ => throw Positioned(label, \"" + retired + "\")", parser, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// 預篩選條件用到認不得的鍵時，前端照後端分兩種：已停用的鍵寫後端那一句停用說明，其他鍵寫內容有誤的那一句。
+    /// 已停用的鍵與句子只在後端 <see cref="FilterScenarioValidator.RetiredPrescreenNotes"/> 定義，前端的副本逐項對照。
+    /// </summary>
+    [Fact]
+    public void RetiredPrescreenNotes_AreTheBackendSentences()
+    {
+        var sources = ReadFrontend("js", "steps", "filter-step-sources.js");
+        var block = Regex.Match(
+            sources,
+            @"var\s+RETIRED_PRESCREEN_NOTES\s*=\s*\{(?<body>[^}]*)\};",
+            RegexOptions.CultureInvariant);
+        Assert.True(block.Success, "filter-step-sources.js 內找不到 RETIRED_PRESCREEN_NOTES。");
+        var frontend = Regex.Matches(block.Groups["body"].Value, @"(?<key>\w+):\s*'(?<note>[^']*)'", RegexOptions.CultureInvariant)
+            .Select(match => (match.Groups["key"].Value, match.Groups["note"].Value))
+            .OrderBy(pair => pair.Item1, StringComparer.Ordinal)
+            .ToArray();
+        Assert.Equal(
+            FilterScenarioValidator.RetiredPrescreenNotes
+                .Select(pair => (pair.Key, pair.Value))
+                .OrderBy(pair => pair.Key, StringComparer.Ordinal)
+                .ToArray(),
+            frontend);
+        Assert.NotEmpty(frontend);
+        // 已停用的鍵不能同時是第五步可以用的鍵。
+        Assert.Empty(FilterScenarioValidator.RetiredPrescreenNotes.Keys.Intersect(PrescreenRuleKeys.FilterableKeys, StringComparer.Ordinal));
+
+        // 其他認不得的鍵寫內容有誤，用 ui-core.js 的同一個常數，由 ConditionProblemSentences_AreTheBackendSentences 核對句子。
+        var note = ExtractFunctionBody(sources, "prescreenRequirementNote(key)");
+        Assert.Contains(
+            "return Object.prototype.hasOwnProperty.call(RETIRED_PRESCREEN_NOTES, key) ? RETIRED_PRESCREEN_NOTES[key] : Ui.CORRUPT_CONDITION_NOTE;",
+            note,
+            StringComparison.Ordinal);
+    }
+
+    // 這幾種金額比較方式選絕對值或含正負號，篩出的分錄相同，所以查詢不套用金額比較基準，讀回也不寫。
+    // 後端定義、第五步畫面的副本、條件讀回與查詢四處都要是同一組；固定答案是手寫的八種。
+    [Fact]
+    public void SignIgnoringOperators_FrontendCopyReadbackAndQuery_MatchTheBackendDefinition()
+    {
+        string[] expected =
+        [
+            "containsDigits", "endsWithDigits", "endsWithZeros", "isBlank",
+            "isNotBlank", "notContainsDigits", "notEndsWithDigits", "notEndsWithZeros"
+        ];
+        var amountOperators = FieldValueConditions.Operators("amount");
+        Assert.All(expected, op => Assert.Contains(op, amountOperators));
+        Assert.Equal(expected,
+            FieldValueConditions.Labels.Keys.Where(FieldValueConditions.IgnoresSign).Order(StringComparer.Ordinal).ToArray());
+
+        var values = ReadFrontend("js", "filter-values.js");
+        Assert.Contains("SIGN_IGNORING_OPERATORS.indexOf(op) >= 0",
+            ExtractFunctionBody(values, "ignoresSign(op)"), StringComparison.Ordinal);
+        Assert.Equal(expected, ReadStringArray(values, "SIGN_IGNORING_OPERATORS").Order(StringComparer.Ordinal).ToArray());
+
+        const string fieldId = "rde.b7000000000000000000000000000003";
+        var rdeLabels = new Dictionary<string, string> { [fieldId] = "合成金額" };
+        var dialect = global::JET.Infrastructure.SqliteDialect.Instance;
+        var predicates = new GlRulePredicates(dialect, GlPopulationScopeSql.Predicate);
+        var context = new FilterConditionContext(100, null, "2025-01-01", "2025-12-31")
+        {
+            RdeFields = [new GlRdeFieldMetadata(fieldId, "Synthetic", "合成金額", "amount")]
+        };
+        foreach (var op in amountOperators)
+        {
+            var ignores = FieldValueConditions.IgnoresSign(op);
+            var operand = SignTestOperand(op);
+            Assert.True(!ignores == Readback("signed").Contains("含正負號", StringComparison.Ordinal), op + " 含正負號的讀回");
+            Assert.True(!ignores == Readback("absolute").Contains("絕對值", StringComparison.Ordinal), op + " 絕對值的讀回");
+            Assert.True(ignores == (Query("signed") == Query("absolute")), op + " 的查詢");
+
+            string Readback(string basis)
+            {
+                var condition = new Dictionary<string, object?>
+                {
+                    ["type"] = "fieldValue", ["fieldId"] = fieldId, ["operator"] = op, ["amountBasis"] = basis
+                };
+                if (operand.Value is not null) condition["value"] = operand.Value;
+                if (operand.From is not null) condition["from"] = operand.From;
+                if (operand.To is not null) condition["to"] = operand.To;
+                if (operand.Values is not null) condition["values"] = operand.Values;
+                using var scenario = JsonDocument.Parse(JsonSerializer.Serialize(
+                    new { groups = new[] { new { conditions = new[] { condition } } } }));
+                return FilterConditionRenderer.Render(scenario.RootElement, null, rdeLabels);
+            }
+
+            string Query(string basis)
+            {
+                var rule = new FilterConditionSpec(FilterJoin.And, FilterConditionType.FieldValue, null, null, [], null, null)
+                {
+                    FieldId = fieldId, TypedOperator = op, AmountBasis = basis,
+                    TypedValue = operand.Value, TypedFrom = operand.From, TypedTo = operand.To, TypedValues = operand.Values
+                };
+                return predicates.FieldValue(new FilterSqlParameterPlanBuilder(dialect), rule, context, "");
+            }
+        }
+    }
+
+    // 每一種金額比較方式各給一個合法的值；尾數連續多個 0 的值是 0 的個數，空白與非空白不帶值。
+    private static (string? Value, string? From, string? To, string[]? Values) SignTestOperand(string op) => op switch
+    {
+        "between" or "notBetween" => (null, "1", "10", null),
+        "in" or "notIn" => (null, null, null, ["10"]),
+        "endsWithZeros" or "notEndsWithZeros" => ("1", null, null, null),
+        "isBlank" or "isNotBlank" => (null, null, null, null),
+        _ => ("10", null, null, null)
+    };
 
     private static string ExtractFunctionBody(string source, string signature)
     {

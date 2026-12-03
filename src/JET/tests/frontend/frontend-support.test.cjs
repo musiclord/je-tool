@@ -311,6 +311,13 @@ test('the contract wrapper hands back the request tracking members of jet-api.js
   assert.ok(seen.every(entry => entry[1] === handler), 'the handler is passed through untouched');
 });
 
+// jet-api.js 的 NOT_READY_MESSAGE 是一句說明，不是 action。假後端沒有提供時讀到 undefined，有提供時原樣交出。
+test('the contract wrapper hands back the not-ready sentence of jet-api.js as it is, not as an action', () => {
+  const { contractJetApi } = require('./support/action-contract.cjs');
+  assert.equal(contractJetApi({}, []).NOT_READY_MESSAGE, undefined);
+  assert.equal(contractJetApi({ NOT_READY_MESSAGE: '合成說明' }, []).NOT_READY_MESSAGE, '合成說明');
+});
+
 test('full app fixture runs init() through the real jet-api.js and boot stops at the local case list', async () => {
   const f = await support.bootFullApp([{ projectId: '合成甲案', clientName: '合成客戶甲', databaseProvider: 'sqlite' }]);
   // 啟動時只讀本機案件清單。

@@ -175,7 +175,7 @@ public sealed class CsvTableReader : ITabularFileReader
     /// 先略過 leadingRowsToSkip 筆記錄（空白列也算一筆，和 Excel 讀取器以實際列號計算相同），再略過空白列，
     /// 讀第一個有內容的記錄作為標頭並正規化。整個檔都是空白列時以 empty_workbook 回報。
     /// 使用者指定了欄名列，卻一路略過到檔尾時，回報同一個代碼，但訊息改說從那一列起沒有內容；
-    /// 略過的列數是版面固定的時候，訊息仍說找不到標頭列。
+    /// 略過的列數是版面固定的時候，訊息仍說找不到欄名。
     /// </summary>
     private static (IReadOnlyList<string> Columns, int RowNumber) ReadHeader(
         CsvRecordReader records, string filePath, Encoding encoding, int leadingRowsToSkip = 0, bool fixedLeadingRows = false)
@@ -222,7 +222,7 @@ public sealed class CsvTableReader : ITabularFileReader
 
     private static JetActionException EmptyFile(string filePath) => new(
         JetErrorCodes.EmptyWorkbook,
-        $"檔案「{Path.GetFileName(filePath)}」找不到標頭列。請確認第一個有內容的列是欄名。");
+        $"檔案「{Path.GetFileName(filePath)}」找不到欄名，請確認第一個有內容的列是欄名。");
 
     private (Encoding Encoding, char Delimiter) ResolveDialect(TabularSourceRequest request)
     {

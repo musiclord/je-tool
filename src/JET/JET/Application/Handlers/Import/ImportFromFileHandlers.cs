@@ -246,7 +246,7 @@ public abstract class ImportFromFileHandler : IApplicationActionHandler
                 var label = source.SheetName is null ? $"「{source.FileName}」" : $"「{source.FileName}」的工作表「{source.SheetName}」";
                 // 句子寫實際比對到的情形：來源檔名、工作表與列數都相同。
                 // 來源檔以列計、分錄以筆計，所以寫「列數」。
-                return $"{label}與已匯入的來源檔名、工作表及列數皆相同，已照常加入；請確認是否重複匯入。";
+                return $"{label}與已匯入的來源檔名、工作表及列數皆相同，請確認是否重複匯入。";
             }).ToArray();
     }
 
@@ -273,7 +273,7 @@ public abstract class ImportFromFileHandler : IApplicationActionHandler
                     ImportFailureDiagnostics.Attach(error, new ImportFailureContext(ImportFailureStage.Progress,
                         LastCompletedRow: row.SourceRowNumber));
                     throw new JetActionException(JetErrorCodes.ImportProgressFailed,
-                        "匯入過程發生錯誤，本次匯入未完成，請重新匯入。", innerException: error);
+                        "匯入發生錯誤，請重新匯入。", innerException: error);
                 }
             }
         }
@@ -339,13 +339,13 @@ public abstract class ImportFromFileHandler : IApplicationActionHandler
     {
         var context = ImportFailureDiagnostics.Find(error);
         var guidance = context is { Stage: ImportFailureStage.CellConversion, Row: { } row, Column: { } column }
-            ? $"第 {row} 列、第 {column} 欄的儲存格內容無法讀取，請在 Excel 確認該儲存格的格式與數值後重試。"
+            ? $"第 {row} 列、第 {column} 欄的儲存格無法讀取，請在 Excel 確認格式與數值後重試。"
             : error is System.Xml.XmlException
                 ? "工作表內容無法解析，請用 Excel 修復或另存來源檔後重試。"
                 : "讀取失敗，請確認檔案可讀及編碼設定後重試。";
         return new(
             JetErrorCodes.FileReadError,
-            $"{SourceContext(source, sourceNo, sourceCount)}：{guidance}本次匯入未完成。", innerException: error);
+            $"{SourceContext(source, sourceNo, sourceCount)}：{guidance}", innerException: error);
     }
 
     private static ImportFailureContext Context(ImportFailureStage stage, int sourceNo, int sourceCount,

@@ -42,7 +42,8 @@ public sealed class FormalReportRdeProjectionTests
                 new[] { MoneyHeader, TextHeader, DateHeader },
                 ReadHeader(sheet, 1).TakeLast(3));
 
-            var documentColumn = FindHeaderColumn(sheet, 1, "傳票號碼");
+            // 已配對的來源欄寫配對後的名稱，傳票號碼欄的表頭是「傳票號碼_JE」。
+            var documentColumn = FindHeaderColumn(sheet, 1, "傳票號碼_JE");
             var moneyColumn = FindHeaderColumn(sheet, 1, MoneyHeader);
             var textColumn = FindHeaderColumn(sheet, 1, TextHeader);
             var dateColumn = FindHeaderColumn(sheet, 1, DateHeader);
@@ -223,8 +224,8 @@ public sealed class FormalReportRdeProjectionTests
         var highRiskVoucherDetail = workingPaper.Worksheet("step4-1 符合高風險條件傳票明細");
         var highRiskVoucherDetailDateColumn = FindHeaderColumn(highRiskVoucherDetail, 5, DateHeader);
         var highRiskVoucherDetailCell = Assert.Single(Enumerable.Range(6, (highRiskVoucherDetail.LastRowUsed()?.RowNumber() ?? 5) - 5)
-            .Select(row => highRiskVoucherDetail.Cell(row, highRiskVoucherDetailDateColumn))
-            .Where(cell => !cell.IsEmpty()));
+            .Select(row => highRiskVoucherDetail.Cell(row, highRiskVoucherDetailDateColumn)),
+            cell => !cell.IsEmpty());
         Assert.Equal(XLDataType.DateTime, highRiskVoucherDetailCell.DataType);
         Assert.Equal(new DateTime(1900, 3, 1), highRiskVoucherDetailCell.GetDateTime());
     }

@@ -10,9 +10,10 @@ namespace JET.Tests.Application;
 
 /// <summary>
 /// 用合成資料檢查預篩選報告的欄位是否忠實沿用來源欄位。
-/// R2 的欄位集合、實際名稱與 ordinal，用另外從資料庫 schema metadata 讀出的結果核對
+/// R2 的欄位集合與 ordinal，用另外從資料庫 schema metadata 讀出的結果核對
 /// （field_info 的 source scope，依 ordinal 排列），而且必須包含沒有被欄位配對選中的來源欄位。
-/// R6 取自 GL 來源欄位的標題要沿用和 R2 相同的 schema lineage，
+/// R2 是明細，已配對的來源欄寫配對後的名稱，沒有配對的來源欄照舊寫來源欄名。
+/// R6 是彙總表，取自 GL 來源欄位的標題寫來源欄名，
 /// 任何合法的來源欄名都不能被改寫成 ACCOUNT_CODE 或 ACCOUNT_NAME 這類固定 alias。
 /// 彙總結果本身算出的欄位維持既有的輸出欄名，不能當成來源欄位。
 /// </summary>
@@ -44,7 +45,19 @@ public sealed class PrescreenReportSourceLineageTests
         var headers = Enumerable.Range(1, catalog.Count)
             .Select(column => r2.Cell(1, column).GetString())
             .ToArray();
-        Assert.Equal(catalog, headers);
+        // 每一個來源欄照來源檔的位置出現一次。已配對的來源欄寫配對後的名稱，沒有配對的照舊寫來源欄名；
+        // 這份配對的金額用借方旗標判斷借貸，金額與借方旗標兩欄沒有在原位置改名，所以也寫來源欄名。
+        var expected = catalog.Select(name => name switch
+            {
+                VoucherNumberColumn => "傳票號碼_JE",
+                GlDateColumn => "總帳日期_JE",
+                "科目代號#1" => "會計科目編號_JE",
+                "科目名稱※中" => "會計科目名稱_JE",
+                DescriptionColumn => "傳票摘要_JE",
+                _ => name
+            })
+            .ToArray();
+        Assert.Equal(expected, headers);
         Assert.Equal(string.Empty, r2.Cell(1, catalog.Count + 1).GetString());
 
         // 沒有配對的來源欄位，值也要逐格照原樣寫出，包括名稱剛好是固定 alias 的來源欄。

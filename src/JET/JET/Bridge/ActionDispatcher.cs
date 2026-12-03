@@ -133,7 +133,7 @@ public sealed class ActionDispatcher
                 executionLease = _executionGate.TryAcquire()
                     ?? throw new JetActionException(
                         JetErrorCodes.OperationInProgress,
-                        "另一項作業正在進行中，請待其完成後再操作。");
+                        OperationMessages.OtherOperationRunning);
             }
 
             // 原生 UI 與取消控制留在原執行緒，其他 action 放到背景執行，同步的資料庫呼叫才不會卡住 UI。

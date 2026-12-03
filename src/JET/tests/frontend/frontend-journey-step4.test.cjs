@@ -7,8 +7,9 @@
 //   完整性不符與預篩選：在沒有驗證結果、舊驗證結果沒有判定、後端判定不可繼續，以及可繼續但還沒有預篩選結果的情形下，
 //           看預篩選卡、左側第五步與頁尾。按鈕狀態還沒更新時就按下預篩選。執行預篩選並看結果怎麼排列。
 //           展開兩項彙總與資料缺漏輔助檢視的明細後，重跑預篩選或驗證。
-//   科目分類與科目配對：打開分類設定，新增分類與改名，輸入空白或重複的名稱，儲存失敗後重試成功。移除只被情境用到的分類，看內建分類。
+//   科目分類與科目配對：打開分類設定，新增分類與改名，改名後又改回原樣，輸入空白或重複的名稱，儲存失敗後重試成功。移除只被情境用到的分類，看內建分類。
 //           驗證時建立科目配對範本失敗，在「在 JET 配對」分頁看到原因並到 Excel 分頁重試。在 Excel 分頁按「預覽」。
+//           科目清單讀取失敗或被取消後按「重新載入」。
 //
 // 夾具是本檔的 step4Fixture。它用 support/frontend-fixtures.cjs 的假 DOM 與記錄請求的 JetApi，
 // 載入正式的 state、ui-core、各步驟腳本、data-preview 與 app.js。中欄的第四步由正式的 Ui.renderStep 畫出，
@@ -25,7 +26,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const { root, settle, plain, treeDom, recordingJetApi, timerQueue, fakeMatchMedia, cssEscape, exposeAt, indexMarkup, readWwwroot,
-  remapPrescreen, noDunderKeys, FILTER_STEP_FILES, bootFullApp, LOADED_RULE_DEFAULTS } = require('./support/frontend-fixtures.cjs');
+  remapPrescreen, noDunderKeys, FILTER_STEP_FILES, bootFullApp, LOADED_RULE_DEFAULTS, savedBlankDescription } = require('./support/frontend-fixtures.cjs');
 const { unchecked } = require('./support/action-contract.cjs');
 
 const VALIDATE_INDEX = 3;
@@ -133,6 +134,21 @@ test('account loading failures use the shared notice without changing retry', as
   const before = f.pending('queryAccountMappingPage').length;
   f.click('[data-account-retry]');
   assert.equal(f.pending('queryAccountMappingPage').length, before + 1);
+});
+
+// 使用者取消讀取時不算失敗，所以不放警示框。原位置寫出共用的「讀取已取消」並附上「重新載入」，
+// 畫面不會自己一直重讀，按下「重新載入」才再讀一次。
+test('a cancelled account list read is not shown as a failure and can be reloaded', async () => {
+  const f = step4Fixture(); await flush();
+  f.request('queryAccountMappingPage').reject({ code: 'operation_cancelled', message: '合成後端說明' }); await flush();
+  assert.ok(f.$('[data-load-failure]') === null, 'no failure notice');
+  assert.match(f.text('[data-bind="account-editor"]'), /讀取已取消/);
+  assert.equal(f.pending('queryAccountMappingPage').length, 1, 'the list is not read again by itself');
+  const retry = f.$('[data-account-retry]');
+  assert.ok(retry !== null, 'a reload button is offered in place');
+  assert.equal(retry.textContent, '重新載入');
+  f.click('[data-account-retry]');
+  assert.equal(f.pending('queryAccountMappingPage').length, 2);
 });
 
 // 進入第四步時，「在 JET 配對」第一次讀科目，畫面已經寫著正在載入。第一次讀取只送出查詢，不另外重建整個中欄，
@@ -357,7 +373,7 @@ async function runValidation(f, data, templateOutcome = { resolve: { disposition
 
 // ---- 執行資料驗證並解讀結果 ----
 
-test('running validation shows the backend GL entry count, no population summary, and the three test descriptions in their fixed wording', async () => {
+test('running validation shows the backend GL entry count, no population summary, and the completeness and debit-credit test descriptions', async () => {
   const f = await openStep4();
   // 從未驗證時按鈕寫「執行驗證」，各項都還沒有結果。
   assert.equal(f.text('[data-action="run-validate"]'), '執行驗證');
@@ -375,20 +391,18 @@ test('running validation shows the backend GL entry count, no population summary
   assert.ok(f.$('[data-action="preview-excluded-entries"]') === null, 'no excluded-entries shortcut');
   assert.equal(f.body().textContent.includes('檢視 GL(未納入測試)'), false);
 
-  // 核對三項測試的說明。
+  // 核對完整性測試與借貸不平測試的說明。
   // 說明只在滑鼠停在標題上時出現，展開後寫在明細最上方，標題下方沒有常駐的說明。這裡讀標題的提示。
-  // 資料可靠性測試的說明寫出先後順序，但這只是說明，畫面不會因此擋下使用者。
   assert.equal(f.$$('.rule-item__desc').length, 0, 'no description is kept under the titles');
   const desc = title => { const item = ruleItem(f, title); assert.ok(item !== null, title + ' listed'); return item.querySelector('.rule-item__title').getAttribute('title'); };
-  // 完整性測試的說明只核對有沒有寫出比對 GL 與 TB 的年度變動金額，判讀句則逐字核對。JET 自己的寫入核對不寫在說明裡。
+  // 完整性測試的說明只核對有沒有寫出比對 GL 與 TB 的年度變動金額，說明裡沒有判讀句。JET 自己的寫入核對不寫在說明裡。
   const completeness = desc('完整性測試');
-  for (const piece of ['GL', 'TB', '年度變動金額', '金額不符時，要確認 GL 分錄是否完整。']) {
+  for (const piece of ['GL', 'TB', '年度變動金額']) {
     assert.ok(completeness.includes(piece), piece + ' in: ' + completeness);
   }
+  assert.doesNotMatch(completeness, /金額不符時/);
   assert.doesNotMatch(completeness, /確認欄位配對時算出|不和來源檔/);
-  assert.equal(desc('借貸不平測試'), '依傳票號碼彙總借方與貸方金額，列出不相等的傳票。借貸不平時，要確認傳票號碼與金額欄位是否正確。');
-  assert.equal(desc('資料可靠性測試'),
-    '抽出分錄樣本，供核對傳票附件，確認摘要、日期等篩選欄位是否正確。需先確認攸關資料元素的可靠性後，再到第五步進階條件篩選。');
+  assert.equal(desc('借貸不平測試'), '依傳票號碼彙總借方與貸方金額，列出不相等的傳票。');
   // 總帳日期空白這一項的名稱是「總帳日期空白」，配合 GL 欄位配對的用字。
   // 說明只比對意思：寫出這些分錄沒有納入本次測試。
   const blank = desc('總帳日期空白');
@@ -406,6 +420,20 @@ test('running validation shows the backend GL entry count, no population summary
   assert.equal(f.body().querySelectorAll('img').length, 0, 'file name never becomes an element');
   // 用途已由資料可靠性測試的說明交代，報告區不重複同一句。
   assert.equal(f.text('.report-output').includes('資料可靠性抽樣清單供核對傳票附件'), false);
+});
+
+// 使用者按「執行驗證」，後端回報兩張傳票借貸不平。借貸不平測試的徽章寫出不平的張數，用需要處理的顏色，不寫「通過」。
+test('unbalanced vouchers show their count on the 借貸不平測試 badge instead of 通過', async () => {
+  const data = validationResult();
+  data.voucherBalanceTest = { unbalancedVoucherCount: 2, unbalancedVouchers: [
+    { voucherNumber: 'JV-1', debit: 1234.5, credit: 1000, diff: 234.5 },
+    { voucherNumber: 'JV-2', debit: 300, credit: 500, diff: -200 }] };
+  const f = await openStep4();
+  await runValidation(f, data);
+  const badge = ruleItem(f, '借貸不平測試').querySelector('.rule-status');
+  assert.match(badge.textContent, /^2\D/);
+  assert.doesNotMatch(badge.textContent, /通過/);
+  assert.ok(badge.getAttribute('class').split(/\s+/).includes('rule-status--alert'), badge.getAttribute('class'));
 });
 
 test('when the stored entries disagree with the totals counted at mapping, the completeness status says so instead of naming account differences', async () => {
@@ -564,26 +592,26 @@ test('the sampled entries table takes its columns from the backend and reads RDE
 // ---- 完整性不符時能做什麼，以及執行預篩選 ----
 
 test('before any validation the prescreen card, the fifth step and the footer ask to run validation first; an old summary asks to run it again', async () => {
-  // 從未驗證時，畫面請使用者先執行資料驗證，句子裡沒有「重新」。只有舊的驗證結果才請使用者重新執行。
-  // 這幾句只比對「先執行」與「重新執行」的差別。
+  // 從未驗證時，畫面請使用者按「執行驗證」，句子裡沒有「重新」。只有舊的驗證結果才請使用者按「重新執行驗證」。
+  // 這幾句只比對要按的是哪一個按鈕。
   const never = await openStep4();
   assert.equal(never.$('[data-action="run-prescreen"]').disabled, true);
   const neverGate = never.text('.rule-card--prescreen .rule-card__gate');
   assert.ok(neverGate !== null, 'prescreen card explains why it is locked');
-  assert.match(neverGate, /先執行資料驗證/); assert.doesNotMatch(neverGate, /重新/);
+  assert.match(neverGate, /「執行驗證」/); assert.doesNotMatch(neverGate, /重新/);
   const neverNav = never.navItem(4);
   assert.equal(neverNav.disabled, true);
-  assert.match(neverNav.getAttribute('title'), /執行資料驗證/); assert.doesNotMatch(neverNav.getAttribute('title'), /重新/);
-  assert.match(never.text('.step-footer__hint'), /執行資料驗證/); assert.doesNotMatch(never.text('.step-footer__hint'), /重新/);
+  assert.match(neverNav.getAttribute('title'), /「執行驗證」/); assert.doesNotMatch(neverNav.getAttribute('title'), /重新/);
+  assert.match(never.text('.step-footer__hint'), /「執行驗證」/); assert.doesNotMatch(never.text('.step-footer__hint'), /重新/);
   assert.equal(never.$('[data-action="step-next"]').disabled, true);
 
   // 舊的驗證結果沒有後端的判定欄位時不能放行，畫面請使用者重新執行驗證。
   const old = validationResult(); delete old.completenessTest.eligibility;
   const outdated = await openStep4({ validation: old });
   assert.equal(outdated.$('[data-action="run-prescreen"]').disabled, true);
-  assert.match(outdated.text('.rule-card--prescreen .rule-card__gate'), /重新執行資料驗證/);
-  assert.match(outdated.navItem(4).getAttribute('title'), /重新執行資料驗證/);
-  assert.match(outdated.text('.step-footer__hint'), /重新執行資料驗證/);
+  assert.match(outdated.text('.rule-card--prescreen .rule-card__gate'), /「重新執行驗證」/);
+  assert.match(outdated.navItem(4).getAttribute('title'), /「重新執行驗證」/);
+  assert.match(outdated.text('.step-footer__hint'), /「重新執行驗證」/);
   assert.equal(outdated.$('[data-action="step-next"]').disabled, true);
 });
 
@@ -606,6 +634,28 @@ test('when the backend says the data cannot continue, matching control totals do
   assert.equal(f.pending('prescreenRun').length, 0);
 });
 
+// 資料驗證執行過但結果已過期，又有一個已存情境不能套用目前規則，也還沒有底稿紀錄。左側目錄上鎖的兩步用滑鼠提示寫出要做的事：
+// 後端給的原因是一句完整的話，照原句寫；其他要先完成的事才接在「需先完成：」後面。這裡只核對按鈕名稱與要做的事有出現、
+// 句子沒有被接成清單的一項，不逐字比對整段提示。
+test('locked steps in the directory keep the backend reason as its own sentence and list only the other items after 需先完成', async () => {
+  const reason = '資料驗證結果已過期，請按「重新執行驗證」。';
+  const f = await openStep4({ validation: validationResult({ eligibility: { isEligible: false, reason } }) });
+  f.store.setSavedScenarios([savedBlankDescription('合成情境')]); f.store.setFilterResultRef(null);
+  await flush();
+  const tips = [[4, '進階條件篩選'], [5, '匯出底稿']].map(([index, label]) => {
+    const item = f.navItem(index);
+    assert.equal(item.textContent.includes(label), true, label + ' is the directory item');
+    assert.equal(item.disabled, true, label + ' is locked');
+    return [label, item.getAttribute('title')];
+  });
+  for (const [label, tip] of tips) {
+    assert.ok(tip.includes('重新執行驗證'), label + ': ' + tip);
+    assert.ok(!tip.includes('。、'), label + ' does not chain a full sentence into a list: ' + tip);
+    assert.ok(!tip.includes('需先完成：資料驗證結果'), label + ' does not put the reason after 需先完成: ' + tip);
+  }
+  assert.ok(tips[1][1].includes('修改無法套用目前規則的篩選情境'), tips[1][1]);
+});
+
 test('a backend reason with markup is shown as text in the footer and never becomes an element', async () => {
   const reason = '<img src=x onerror=alert(1)>';
   const f = await openStep4({ validation: validationResult({ eligibility: { isEligible: false, reason } }) });
@@ -625,14 +675,13 @@ test('a warning still allows the prescreen and the fifth step without a prescree
   assert.ok(f.$('.step-footer__hint') === null, 'no lock hint in the footer');
   assert.equal(f.$('[data-action="run-prescreen"]').disabled, false);
   assert.ok(f.$('.rule-card--prescreen .rule-card__gate') === null, 'no gate on the prescreen card');
-  // 完整性仍顯示差異：狀態不是「通過」，展開後差異表前面寫出後端提醒，並說明差額的完整數字在驗證報告（只比對意思）。
+  // 完整性仍顯示差異：狀態不是「通過」，展開後差異表前面寫出後端提醒。
   const item = ruleItem(f, '完整性測試');
   assert.notEqual(item.querySelector('.rule-status').textContent, '通過');
   item.querySelector('[data-action="toggle-detail"]').dispatch('click');
   const prefixes = ruleItem(f, '完整性測試').querySelectorAll('.rule-detail__prefix').map(node => node.textContent);
   const differencePrefix = prefixes.find(text => text.includes(warning));
   assert.ok(differencePrefix, 'difference table repeats the backend warning');
-  assert.match(differencePrefix, /驗證報告/);
   // 流程總覽也說明可以做預篩選或進階條件篩選，不要求先做預篩選（只比對意思）。
   const facts = f.dom.element('div'); facts.innerHTML = f.app.overviewStepFactsHtml(f.state(), VALIDATE_INDEX);
   assert.match(facts.textContent, /進階條件篩選/);
@@ -755,6 +804,33 @@ test('rerunning the prescreen folds the opened aggregate details, and rerunning 
   assert.equal(expanded(DATA_GAP), 'false', 'the data-gap detail belongs to the validation that was just replaced');
 });
 
+// 使用者執行預篩選，五條命中型規則各有不同的筆數。每張卡的徽章寫出自己那一條的筆數，用值得留意的顏色，不寫「未發現」。
+test('prescreen hits show their count on each card badge instead of 未發現', async () => {
+  const f = await openStep4({ validation: validationResult() });
+  await runPrescreen(f, prescreenResult('p-step4-hits', { prepPeriodApproval: { count: 1 }, suspiciousKeywords: { count: 2 },
+    unexpectedAccountPair: { count: 3 }, blankDescription: { count: 4 }, nonAuthorizedPreparer: { count: 5 } }));
+  const cards = ['期末財報準備日起核准之分錄', '分錄摘要出現特定描述', '未預期出現之特定借貸組合', '空白摘要', '非授權編製人員之分錄'];
+  cards.forEach((title, index) => {
+    const item = ruleItem(f, title);
+    assert.ok(item !== null, title + ' listed');
+    const badge = item.querySelector('.rule-status');
+    assert.match(badge.textContent, new RegExp('^' + (index + 1) + '\\D'), title);
+    assert.doesNotMatch(badge.textContent, /未發現/, title);
+    assert.ok(badge.getAttribute('class').split(/\s+/).includes('rule-status--hit'), title + ' ' + badge.getAttribute('class'));
+  });
+});
+
+// 0 的個數由 GL 算出，跟著已確認的 GL 配對帶回。第四步的卡片標題要寫出這次的個數，和第五步與流程總覽的名稱一致。
+// 預篩選結果另外帶一個不同的個數，確認標題讀的是已確認的 GL 配對，不是預篩選結果。
+test('the trailing zeros card names the number of zeros taken from the confirmed GL mapping', async () => {
+  const f = await openStep4({ validation: validationResult() });
+  f.store.setMappingCommitted('gl', { mode: 'signed', mapping: { voucherNumber: 'Doc', amount: 'Amount' }, zerosThreshold: 6 });
+  await runPrescreen(f, prescreenResult('p-step4-zeros', { trailingZeros: { count: 0, zerosThreshold: 5 } }));
+  const titles = f.$$('.rule-item__title').map(node => node.textContent);
+  assert.ok(ruleItem(f, '金額尾數連續 6 個 0 的分錄') !== null, titles.join('｜'));
+  assert.ok(!titles.some(title => title.includes('5 個 0')), 'the title does not take the number from the prescreen result: ' + titles.join('｜'));
+});
+
 test('a prescreen rule that cannot run shows only the backend sentence, on its badge and in its opened detail', async () => {
   const f = await openStep4({ validation: validationResult() });
   const cases = [
@@ -850,6 +926,12 @@ test('validate-step.js names itself the fourth step and the next-step paragraph 
 
 // ---- 科目分類與科目配對 ----
 
+// 分類設定裡每一列的名稱，照畫面順序。內建分類的名稱是文字，自訂分類的名稱在輸入框裡。
+function categoryNames(f) {
+  return f.$$('[data-category-name], [data-category-label]')
+    .map(node => node.hasAttribute('data-category-name') ? node.textContent : node.value);
+}
+
 const CATEGORY_WITH_BANK = { revision: 2, categories: [
   { categoryId: 'builtin.cash', label: 'Cash', ordinal: 0, semanticRole: 'cash', isBuiltIn: true },
   { categoryId: 'bank', label: '銀行存款', ordinal: 1, semanticRole: 'cash', parentCategoryId: null }
@@ -897,11 +979,40 @@ test('built-in categories cannot be removed or repurposed, while a category used
   assert.ok(noDunderKeys(save.payload));
 });
 
-test('new and renamed categories save with the current revision, list order and draft references; blank or duplicate names block saving and say why; a failed save can be retried', async () => {
+// 名稱打了字又改回原樣，或只多打了結尾的空白，分類設定和已儲存的內容相同，不算尚未儲存，也不會送出儲存。
+test('changing a category name and changing it back leaves nothing unsaved, and saving sends nothing until something really changed', async () => {
+  const f = await openStep4({ validation: validationResult(), accountCategory: CATEGORY_WITH_BANK });
+  f.click('[data-action="toggle-category"]');
+  const state = () => ({
+    notice: f.$('[data-bind="category-dirty-notice"]').hidden === false,
+    reset: f.$('[data-action="reset-category"]').hidden === false,
+    save: f.$('[data-action="save-category"]').disabled === false
+  });
+  const clean = { notice: false, reset: false, save: false };
+  f.type('[data-category-label="bank"]', '銀行存款X');
+  assert.deepEqual(state(), { notice: true, reset: true, save: true });
+  f.type('[data-category-label="bank"]', '銀行存款');
+  assert.deepEqual(state(), clean, 'typing the name back leaves nothing unsaved');
+  f.type('[data-category-label="bank"]', '銀行存款 ');
+  assert.deepEqual(state(), clean, 'a trailing space is not a change');
+  f.store.touch();
+  assert.deepEqual(state(), clean, 'a redraw still shows nothing unsaved');
+  f.$('[data-action="save-category"]').dispatch('click');
+  assert.equal(f.pending('accountCategorySave').length, 0, 'nothing is sent when nothing changed');
+
+  f.type('[data-category-label="bank"]', '銀行存款Y');
+  assert.equal(state().save, true);
+  f.click('[data-action="save-category"]');
+  const save = f.request('accountCategorySave');
+  assert.equal(save.payload.revision, 2);
+  assert.equal(save.payload.categories.find(category => category.categoryId === 'bank').label, '銀行存款Y');
+});
+
+test('new categories save with the current revision, list order and draft references; blank or duplicate names block saving and say why; a failed save can be retried', async () => {
   const f = await openStep4({ validation: validationResult() });
   f.click('[data-action="toggle-category"]');
   // 案件還沒有自己的分類設定時，畫面列出五個內建分類。
-  assert.deepEqual(f.$$('[data-category-label]').map(node => node.getAttribute('data-category-label')),
+  assert.deepEqual(f.$$('[data-category-name]').map(node => node.getAttribute('data-category-name')),
     ['builtin.revenue', 'builtin.receivables', 'builtin.cash', 'builtin.receipt_in_advance', 'builtin.others']);
   assert.equal(f.$('[data-action="save-category"]').disabled, true, 'nothing to save before a change');
   f.click('[data-action="add-category"]');
@@ -909,15 +1020,13 @@ test('new and renamed categories save with the current revision, list order and 
   const problems = () => { const node = f.$('[data-bind="category-problems"]'); return node.hidden ? '' : node.textContent; };
   assert.equal(f.$('[data-action="save-category"]').disabled, true);
   assert.match(problems(), /名稱/);
+  // 名稱和內建分類重複時，儲存按鈕停用，並說明名稱重複。比對不分大小寫。
+  f.type('[data-category-label="draft-1"]', 'cash');
+  assert.equal(f.$('[data-action="save-category"]').disabled, true);
+  assert.match(problems(), /重複/);
   f.type('[data-category-label="draft-1"]', '新分類');
   assert.equal(problems(), '');
   assert.equal(f.$('[data-action="save-category"]').disabled, false);
-  // 改名成和另一個分類重複時，儲存按鈕停用，並說明名稱重複。
-  f.type('[data-category-label="builtin.others"]', 'cash');
-  assert.equal(f.$('[data-action="save-category"]').disabled, true);
-  assert.match(problems(), /重複/);
-  f.type('[data-category-label="builtin.others"]', '其他');
-  assert.equal(problems(), '');
   f.click('[data-action="save-category"]');
   // 沒有分類設定時版本號是 1，順序照清單排列。新列只帶草稿代號 draft-1，正式識別碼由後端在同一次儲存時配置，前端不自己產生。
   const expected = { revision: 1, categories: [
@@ -925,7 +1034,7 @@ test('new and renamed categories save with the current revision, list order and 
     { label: 'Receivables', ordinal: 1, semanticRole: 'receivables', parentCategoryId: null, categoryId: 'builtin.receivables' },
     { label: 'Cash', ordinal: 2, semanticRole: 'cash', parentCategoryId: null, categoryId: 'builtin.cash' },
     { label: 'Receipt in advance', ordinal: 3, semanticRole: 'receipt_in_advance', parentCategoryId: null, categoryId: 'builtin.receipt_in_advance' },
-    { label: '其他', ordinal: 4, semanticRole: 'others', parentCategoryId: null, categoryId: 'builtin.others' },
+    { label: 'Others', ordinal: 4, semanticRole: 'others', parentCategoryId: null, categoryId: 'builtin.others' },
     { label: '新分類', ordinal: 5, semanticRole: 'others', parentCategoryId: null, categoryId: 'draft-1' }
   ] };
   const first = f.request('accountCategorySave');
@@ -950,7 +1059,43 @@ test('new and renamed categories save with the current revision, list order and 
   assert.equal(f.$('[data-action="save-category"]').disabled, true);
 });
 
-test('a failed account mapping file shows its own reason on the JET tab, and retrying moves focus to the Excel tab prepare button', async () => {
+// 使用者在分類設定裡看到的內建分類名稱是固定的文字，不能改。案件裡已經存著改過的名稱時照樣顯示，
+// 另外寫出原本的名稱，按一下就改回原名；自己新增的分類照舊可以改名。
+test('built-in category names are fixed text; a renamed built-in shows its original name and can only go back to it', async () => {
+  const renamed = { revision: 3, categories: [
+    { categoryId: 'builtin.revenue', label: '營收', ordinal: 0, semanticRole: 'revenue', isBuiltIn: true },
+    { categoryId: 'builtin.cash', label: 'Cash', ordinal: 1, semanticRole: 'cash', isBuiltIn: true },
+    { categoryId: 'bank', label: '銀行存款', ordinal: 2, semanticRole: 'others', parentCategoryId: null }
+  ] };
+  const f = await openStep4({ validation: validationResult(), accountCategory: renamed });
+  f.click('[data-action="toggle-category"]');
+  assert.ok(f.$('[data-category-label="builtin.revenue"]') === null, 'built-in has no name input');
+  assert.ok(f.$('[data-category-label="builtin.cash"]') === null, 'built-in has no name input');
+  assert.equal(f.$('[data-category-name="builtin.cash"]').textContent, 'Cash');
+  assert.ok(f.$('[data-category-label="bank"]') !== null, 'custom category keeps its name input');
+  assert.ok(f.$('[data-category-restore="builtin.cash"]') === null, 'an unchanged built-in offers no restore');
+
+  assert.equal(f.$('[data-category-name="builtin.revenue"]').textContent, '營收');
+  // 改過名的內建分類要讓使用者看得出它其實是哪一個內建分類。
+  const note = f.$('[data-category-original="builtin.revenue"]');
+  const noteText = note.textContent.replace(note.querySelector('[data-category-restore]').textContent, '');
+  assert.ok(noteText.includes('原名「Revenue」'), 'the note itself, not only the button, names the built-in it really is');
+  assert.ok(!noteText.includes('仍當成'), 'the note only names the built-in');
+  assert.ok(f.$('[data-category-original="builtin.cash"]') === null, 'an unchanged built-in has no note');
+  const restore = f.$('[data-category-restore="builtin.revenue"]');
+  assert.ok(restore, 'a renamed built-in offers to go back to its original name');
+  assert.ok(restore.textContent.includes('Revenue'), 'the restore button names the original name');
+  f.click('[data-category-restore="builtin.revenue"]');
+  assert.equal(f.$('[data-category-name="builtin.revenue"]').textContent, 'Revenue');
+  assert.ok(f.$('[data-category-restore="builtin.revenue"]') === null, 'nothing left to restore');
+  assert.equal(f.$('[data-action="save-category"]').disabled, false);
+  f.click('[data-action="save-category"]');
+  const save = plain(f.request('accountCategorySave').payload);
+  assert.equal(save.revision, 3);
+  assert.deepEqual(save.categories.map(item => item.label), ['Revenue', 'Cash', '銀行存款']);
+});
+
+test('a failed account mapping file shows its own reason on the JET tab, and retrying there creates the file again', async () => {
   const f = await openStep4();
   assert.equal(f.$('#account-method-jet').getAttribute('aria-selected'), 'true');
   const template = await runValidation(f, validationResult(), 'pending');
@@ -960,40 +1105,63 @@ test('a failed account mapping file shows its own reason on the JET tab, and ret
   await flush();
   const failed = f.$('[data-account-template-status="failed"]');
   assert.ok(failed !== null, 'failure status on the JET tab');
-  assert.equal(failed.textContent.includes('合成：科目配對檔被其他程式開啟'), true);
-  // 失敗紀錄另外存一份後端原因。JET 分頁只寫這個原因與到 Excel 分頁重試的按鈕，不沿用 Excel 分頁「此區按鈕」的說法，這裡只比對意思。
+  // 「科目配對範本建立失敗」是使用者定的用字，後面接後端的原因。不沿用 Excel 分頁「此區按鈕」的說法，這裡只比對意思。
+  assert.ok(failed.textContent.includes('科目配對範本建立失敗'), 'the line says the file could not be created');
+  assert.ok(failed.textContent.includes('合成：科目配對檔被其他程式開啟'), 'the line keeps the backend reason');
   assert.equal(failed.textContent.includes('此區'), false);
-  assert.ok(failed.querySelector('[data-action="retry-account-template-in-excel"]') !== null, 'retry button sits in the JET tab status');
+  const retryButton = failed.querySelector('[data-action="retry-account-template"]');
+  assert.ok(retryButton !== null, 'retry button sits in the JET tab status');
+  assert.ok(retryButton.textContent.includes('重試'));
   // Excel 分頁用 data-validation-output="template" 讀狀態，JET 分頁沒有重用這個標記。
   assert.ok(f.$('#account-method-panel [data-validation-output]') === null, 'JET tab does not reuse the Excel status hook');
-  f.click('[data-action="retry-account-template-in-excel"]');
-  assert.equal(f.$('#account-method-excel').getAttribute('aria-selected'), 'true');
-  const active = f.dom.document.activeElement;
-  assert.ok(active !== null && active === f.$('[data-action="ensure-account-mapping-template"]'), 'focus lands on the prepare button');
-  assert.ok(f.$('[data-validation-output="template"]') !== null, 'Excel tab keeps its full status');
-  f.click('[data-action="ensure-account-mapping-template"]');
+  // 重試就在原地重新建立範本，不切換分頁。
+  f.click('[data-action="retry-account-template"]');
   const retry = f.request('exportAccountMappingTemplate');
   assert.ok(retry !== template, 'retry sends a new request');
   assert.deepEqual(plain(retry.payload), { resultId: 'v-step4', onlyIfMissing: true });
+  assert.equal(f.$('#account-method-jet').getAttribute('aria-selected'), 'true', 'retrying stays on the JET tab');
+  assert.ok(f.$('[data-account-template-status="pending"]') !== null, 'the line turns back into the pending status');
   retry.resolve({ disposition: 'created', fileName: '科目配對.xlsx', rowCount: 3 });
   await flush();
-  f.click('[data-action="select-account-jet"]');
   // 準備好以後，「在 JET 配對」分頁不再顯示狀態。
   assert.ok(f.$('[data-account-template-status]') === null, 'no status on the JET tab after success');
+  f.click('[data-action="toggle-account-excel"]');
+  assert.ok(f.$('[data-validation-output="template"]').textContent.includes('科目配對.xlsx'), 'Excel tab shows the created file');
 });
 
-// 建立科目配對範本失敗而沒有原因時，「在 JET 配對」分頁只請使用者再試一次，逐字比對。
-// 有原因時接冒號寫原因，由上一個測試確認。
-test('a failed account mapping file without a reason asks to try again on the JET tab', async () => {
+// 建立科目配對範本失敗而沒有原因時，「在 JET 配對」分頁只寫「科目配對範本建立失敗」，逐字比對，重試用旁邊的按鈕。
+// 有原因時接冒號寫原因，由上一個測試確認。再失敗時，同一行換成新的原因。
+test('a failed account mapping file without a reason says it failed, and retrying again shows the new reason', async () => {
   const f = await openStep4();
   const template = await runValidation(f, validationResult(), 'pending');
   template.reject({ code: 'synthetic_failure', message: '' });
   await flush();
   const failed = f.$('[data-account-template-status="failed"]');
   assert.ok(failed !== null, 'failure status on the JET tab');
-  const retry = failed.querySelector('[data-action="retry-account-template-in-excel"]');
-  assert.ok(retry !== null, 'retry button sits in the JET tab status');
-  assert.equal(failed.textContent.replace(retry.textContent, '').trim(), '科目配對範本尚未準備好，請再試一次。');
+  const retryButton = failed.querySelector('[data-action="retry-account-template"]');
+  assert.ok(retryButton !== null, 'retry button sits in the JET tab status');
+  assert.equal(failed.textContent.replace(retryButton.textContent, '').trim(), '科目配對範本建立失敗');
+  f.click('[data-action="retry-account-template"]');
+  f.request('exportAccountMappingTemplate').reject({ code: 'synthetic_failure', message: '合成：檔案被其他程式開啟' });
+  await flush();
+  const again = f.$('[data-account-template-status="failed"]');
+  assert.ok(again.textContent.includes('合成：檔案被其他程式開啟'), 'the second failure shows its own reason');
+  assert.ok(again.querySelector('[data-action="retry-account-template"]') !== null, 'the user can retry once the file is closed');
+});
+
+// 重新建立也不會成功的失敗，例如還沒有可建立範本的科目或找不到案件資料夾，只寫原因，不放重試按鈕。
+test('a failed account mapping file that retrying cannot fix shows the reason without a retry button', async () => {
+  for (const code of ['gl_mapping_not_confirmed', 'project_not_found']) {
+    const f = await openStep4();
+    const template = await runValidation(f, validationResult(), 'pending');
+    template.reject({ code, message: '合成：' + code });
+    await flush();
+    const failed = f.$('[data-account-template-status="failed"]');
+    assert.ok(failed !== null, code + ': failure status on the JET tab');
+    assert.ok(failed.textContent.includes('科目配對範本建立失敗'), code + ': the line says the file could not be created');
+    assert.ok(failed.textContent.includes('合成：' + code), code + ': the line keeps the backend reason');
+    assert.ok(failed.querySelector('button') === null, code + ': no retry button');
+  }
 });
 
 test('the Excel tab preview opens the account mapping dataset in the data preview', async () => {
@@ -1240,7 +1408,7 @@ test('an unsaved new category with the same name as an imported one becomes that
     accountCategory: { revision: 3, categories: CATEGORY_WITH_BANK.categories.concat([inventoryCategory]) } });
   f.click('[data-action="toggle-category"]');
   assert.ok(f.$('[data-category-label="draft-1"]') === null, 'the draft row took the imported identity');
-  assert.deepEqual(f.$$('[data-category-label]').map(input => input.value), ['Cash', '銀行存款', '存貨']);
+  assert.deepEqual(categoryNames(f), ['Cash', '銀行存款', '存貨']);
   // 草稿這時和已儲存的分類相同，分類設定不再寫還有修改沒儲存，也沒有東西可以儲存。
   assert.equal(f.$('[data-bind="category-dirty-notice"]').hasAttribute('hidden'), true);
   assert.equal(f.$('[data-action="save-category"]').disabled, true);
@@ -1259,7 +1427,7 @@ test('the 新增分類 button reuses an unnamed row even when imported categorie
   f.click('[data-account-add-category]');
   assert.ok(f.$('[data-category-label="draft-1"]') !== null, 'the unnamed row is still there');
   assert.ok(f.$('[data-category-label="draft-2"]') === null, 'no second unnamed row is added');
-  assert.deepEqual(f.$$('[data-category-label]').map(input => input.value), ['Cash', '銀行存款', '', '存貨']);
+  assert.deepEqual(categoryNames(f), ['Cash', '銀行存款', '', '存貨']);
 });
 
 // 上下層級的開關打開時，別的分類可以掛在還沒命名的新列底下。返回科目配對拿掉那一列時，底下的分類改接到它的上一層，
@@ -1370,9 +1538,8 @@ test('messages: a finished validation leaves one short completion line, and blan
   assert.match(status('空白傳票號碼'), /^3\D/);
   assert.match(status('空白科目編號'), /^4\D/);
   assert.ok(!f.$$('.rule-status').some(node => /^(?:5|7|9)\D/.test(node.textContent)), 'no item adds the counts together');
-  // 空白傳票號碼的說明放在標題的提示，逐字比對。
-  assert.equal(ruleItem(f, '空白傳票號碼').querySelector('.rule-item__title').getAttribute('title'),
-    '傳票號碼空白的分錄。與空白科目編號分開列示；傳票號碼與科目編號都空白的分錄，兩份明細都會列出。');
+  // 空白傳票號碼的說明放在標題的提示，只比對寫出傳票號碼空白。
+  assert.match(ruleItem(f, '空白傳票號碼').querySelector('.rule-item__title').getAttribute('title'), /傳票號碼空白/);
 });
 
 test('messages: the prescreen says it cannot run yet with the reason, from the button and from the backend, and a finished prescreen leaves one line', async () => {
@@ -1408,7 +1575,7 @@ test('messages: the prescreen says it cannot run yet with the reason, from the b
 });
 
 // 上游修改會清除下游結果，修改分類設定也會清掉全部已儲存的情境。後端的失效範圍由 Domain/AuditDependencyPolicyTests 確認。
-test('messages: saving categories logs the count and that the prescreen must run again, applies what the backend says went stale, and a failed save is an error line', async () => {
+test('messages: saving categories logs the count, applies what the backend says went stale, and a failed save is an error line', async () => {
   const f = await openStep4({ validation: validationResult() });
   f.store.setResult('prescreen', remapPrescreen('p-before')); await flush();
   f.click('[data-action="toggle-category"]');
@@ -1428,7 +1595,7 @@ test('messages: saving categories logs the count and that the prescreen must run
   await flush();
   // 句尾接上耗時。
   const done = messageList(f)[0];
-  assert.match(done.text, new RegExp('^科目分類已更新，共 6 類；預篩選要重新執行，' + ELAPSED + '。$'));
+  assert.match(done.text, new RegExp('^科目分類已更新，共 6 類，' + ELAPSED + '。$'));
   assert.equal(done.level, 'info');
   // 前端只照後端這次回應的失效範圍：驗證結果保留，預篩選結果清掉並標成要重新執行。
   assert.equal(f.state().results.validate.resultRef.resultId, 'v-step4');
@@ -1548,7 +1715,7 @@ test('without the sampling defaults from project.load the sample count stays emp
   assert.equal(run.disabled, true);
   const hint = f.$('.validation-sample-size .form__hint').textContent;
   assert.doesNotMatch(hint, /預設/);
-  assert.equal(hint, '分錄不足時全部抽出。');
+  assert.equal(hint, '分錄不足時全部抽出');
   // 就算輸入框有值、按鈕收到點擊，也不送出驗證。
   input.value = '30'; input.dispatch('input');
   run.dispatch('click');

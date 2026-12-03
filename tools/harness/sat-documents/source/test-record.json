@@ -1,6 +1,6 @@
 {
   "title": "單元測試報告",
-  "date": "2026-11-27",
+  "date": "2026-12-03",
   "status": "passed",
   "runId": "",
   "receipt": "",
@@ -20,18 +20,18 @@
     {
       "name": "public-tests",
       "status": "passed",
-      "total": 5609,
-      "executed": 5609,
-      "passed": 5609,
+      "total": 5701,
+      "executed": 5701,
+      "passed": 5701,
       "failed": 0,
       "skipped": 0
     },
     {
       "name": "frontend-tests",
       "status": "passed",
-      "total": 1110,
-      "executed": 1110,
-      "passed": 1110,
+      "total": 1169,
+      "executed": 1169,
+      "passed": 1169,
       "failed": 0,
       "skipped": 0
     }
@@ -114,7 +114,7 @@
   ],
   "reviewCases": {
     "testClass": "AuditLogicCaseTests",
-    "date": "2026-11-27",
+    "date": "2026-12-03",
     "definitionSha256": "350f362690573d4835a8eff3021dbca9b18dd9febfc7f30b2da4dda12a1e3992",
     "results": {
       "POP-01": "passed",
@@ -314,44 +314,50 @@
     }
   },
   "coverage": {
-    "covered": 45039,
-    "total": 48345,
+    "covered": 45694,
+    "total": 48791,
     "modules": [
       {
         "module": "Application",
-        "covered": 10113,
-        "total": 10625,
-        "rate": 0.9518117647058824
+        "covered": 10260,
+        "total": 10759,
+        "rate": 0.9536202249279673,
+        "note": "防呆檢查：前端送來格式不對或已過期的請求（action）、已存內容損壞，或內部狀態不一致時才執行。\n失敗與取消：檔案讀寫失敗、案件鎖被占用與使用者取消時才執行。\n少見情形：自動產生的情境名稱或篩選動機超過長度上限時才執行。\n介面成員：IReportStore 與 IProjectStore 規定要實作、JET 不呼叫的成員，以及 handler 為其他實作保留、JET 執行時不使用的分支。\n測試方式：同一 handler 的正常路徑與其他錯誤情形由單元測試執行。"
       },
       {
         "module": "AuditCore",
-        "covered": 3825,
-        "total": 3979,
-        "rate": 0.9612968082432772
+        "covered": 3882,
+        "total": 4023,
+        "rate": 0.964951528709918,
+        "note": "防呆檢查：呼叫端傳入未登錄的名稱或列舉值、超出範圍或彼此不一致的參數、呼叫順序不對，或資料庫交回的結果和預期不符時才執行。\n少見情形：過帳狀態要納入的值只有空白字元而且沒有勾選「空白也視為已過帳」，以及匯入只有欄名、沒有資料列的科目配對檔或授權編製人員清單。\n測試方式：各查核邏輯的正常路徑由單元測試與「測試案例」工作表的案例執行。"
       },
       {
         "module": "Bridge",
         "covered": 296,
         "total": 370,
-        "rate": 0.8
+        "rate": 0.8,
+        "note": "JSON 訊息的傳送：JetWebMessageBridge 與 WebViewEventPublisher 透過 WebView2 傳送 JSON 訊息的程式要有實際的 JET 視窗才會執行。\n取消：已要求取消後資料庫驅動丟出取消以外的例外，以及取消請求時請求剛好結束的處理。\n失敗處理：處理紀錄的程式出錯時的處理。\n防呆檢查：同一個請求登記兩個 handler 這類現行程式不會發生的情形。\n測試方式：請求的分派、取消、錯誤碼轉換與事件的 JSON 訊息格式由單元測試執行。"
       },
       {
         "module": "Domain",
-        "covered": 5600,
-        "total": 5802,
-        "rate": 0.9651844191658049
+        "covered": 5682,
+        "total": 5871,
+        "rate": 0.9678078691875319,
+        "note": "設定檢查：收到不合規定的設定內容時回覆錯誤。\n防呆檢查：列舉值超出已知選項，或外層已先擋下的情形再檢查一次。\n少見情形：從檔案欄位資訊帶回配對時的少見寫法、來源檔裡少見的日期與傳票文件項次寫法、試算表期初或期末金額無法解析為數字、代碼含不成對的字元，以及同一類日期提醒的不同值超過上限。\n介面成員：資料存取介面的預設實作，Infrastructure 的實作都已覆寫。\n失敗處理：支援日誌無法寫入失敗步驟、操作監看的程式出錯，以及讀回已存 JSON 時發生非預期錯誤的處理。\n測試方式：這些分支所在方法的其他部分，以及這些介面在 Infrastructure 的實作，由單元測試執行。"
       },
       {
         "module": "Infrastructure",
-        "covered": 24555,
-        "total": 26504,
-        "rate": 0.9264639299728343
+        "covered": 24923,
+        "total": 26710,
+        "rate": 0.9330962186447024,
+        "note": "防呆檢查：參數、呼叫順序或內部狀態不合，或路徑不安全時才執行。\n範本與已存資料：內附範本格式不合、欄位配對紀錄或已存值格式錯誤時的處理。\n失敗處理：檔案讀寫失敗、資料庫無法 commit 交易或釋放連線，以及支援日誌、操作監看與處理紀錄的程式出錯時的處理。\n少見情形：損壞或少見格式的來源檔，以及資料超過 Excel 列數上限時的續頁。\nAccess 來源檔：建立連線的程式要有 Access Database Engine 才會執行。\n診斷日誌：開啟診斷日誌時，帶參數的慢查詢取得執行計畫。\n介面成員：Stream、XmlWriter、DbDataReader 與日誌介面要求實作或轉交、JET 不呼叫的成員。\n替代實作：JET 介面裡 JET 執行時不使用的寫法，例如科目配對範本的另外兩種輸出方式、授權編製人員清單不帶欄位對應的匯入，以及案件資料庫檢查的預設實作。\n測試方式：單元測試產出底稿與報告後檢查內容，並以改過的範本、格式錯誤的配對紀錄、調低的每頁列數、模擬的磁碟已滿與檔案被占用執行相鄰的程式，Access 資料表的列出、讀欄名與讀資料列以測試建立的替代連線執行。"
       },
       {
         "module": "Host",
-        "covered": 650,
-        "total": 1065,
-        "rate": 0.6103286384976526
+        "covered": 651,
+        "total": 1058,
+        "rate": 0.6153119092627599,
+        "note": "主視窗 Form1：建立視窗、檔案選擇對話框、WebView2 與關閉視窗的程式要有實際視窗才會執行。\n啟動與 Windows 帳號：進入點，以及讀取 Windows 帳號、使用者全名與使用者資料夾的程式，只在正式啟動時執行。\n失敗處理：建立各元件的過程失敗時釋放已建立的資源、未處理例外的紀錄無法寫入檔案，以及操作監看與處理紀錄的程式出錯時的處理。\n防呆檢查：參數不合、重複登記啟動工作或重複釋放資源，以及 Windows 地區設定沒有西元曆可選時才執行。\n測試方式：單元測試以合成的帳號與路徑測試使用者全名的查詢與案件根資料夾的解析，並讀取原始碼核對畫面導覽限制、關閉順序與失敗處理的呼叫位置。"
       }
     ],
     "files": [
@@ -363,9 +369,9 @@
       },
       {
         "path": "src/JET/JET/AppCompositionRoot.cs",
-        "covered": 249,
-        "total": 295,
-        "rate": 0.8440677966101695
+        "covered": 250,
+        "total": 296,
+        "rate": 0.8445945945945946
       },
       {
         "path": "src/JET/JET/Application/Contracts/CurrentPrincipal.cs",
@@ -381,9 +387,9 @@
       },
       {
         "path": "src/JET/JET/Application/Handlers/AccountCategorySaveHandler.cs",
-        "covered": 118,
-        "total": 128,
-        "rate": 0.921875
+        "covered": 124,
+        "total": 134,
+        "rate": 0.9253731343283582
       },
       {
         "path": "src/JET/JET/Application/Handlers/AccountMappingEditorHandlers.cs",
@@ -417,26 +423,26 @@
       },
       {
         "path": "src/JET/JET/Application/Handlers/ExportReportHandlers.cs",
-        "covered": 378,
+        "covered": 381,
         "total": 382,
-        "rate": 0.9895287958115183
+        "rate": 0.9973821989528796
       },
       {
         "path": "src/JET/JET/Application/Handlers/ExportWorkingPaperStreamHandler.cs",
-        "covered": 207,
-        "total": 210,
-        "rate": 0.9857142857142858
+        "covered": 204,
+        "total": 207,
+        "rate": 0.9855072463768116
       },
       {
         "path": "src/JET/JET/Application/Handlers/FilterHandlers.cs",
-        "covered": 251,
-        "total": 251,
+        "covered": 247,
+        "total": 247,
         "rate": 1.0
       },
       {
         "path": "src/JET/JET/Application/Handlers/FilterScenarioHandlers.cs",
-        "covered": 77,
-        "total": 77,
+        "covered": 111,
+        "total": 111,
         "rate": 1.0
       },
       {
@@ -453,15 +459,15 @@
       },
       {
         "path": "src/JET/JET/Application/Handlers/Host/HostSelectFileHandler.cs",
-        "covered": 31,
-        "total": 36,
-        "rate": 0.8611111111111112
+        "covered": 30,
+        "total": 30,
+        "rate": 1.0
       },
       {
         "path": "src/JET/JET/Application/Handlers/Host/HostSelectFilesHandler.cs",
-        "covered": 32,
-        "total": 37,
-        "rate": 0.8648648648648649
+        "covered": 31,
+        "total": 31,
+        "rate": 1.0
       },
       {
         "path": "src/JET/JET/Application/Handlers/Import/ImportAccountMappingFromFileHandler.cs",
@@ -531,8 +537,8 @@
       },
       {
         "path": "src/JET/JET/Application/Handlers/PrescreenRunHandler.cs",
-        "covered": 216,
-        "total": 216,
+        "covered": 213,
+        "total": 213,
         "rate": 1.0
       },
       {
@@ -561,9 +567,9 @@
       },
       {
         "path": "src/JET/JET/Application/Handlers/Project/ProjectLoadHandler.cs",
-        "covered": 370,
-        "total": 377,
-        "rate": 0.9814323607427056
+        "covered": 353,
+        "total": 360,
+        "rate": 0.9805555555555555
       },
       {
         "path": "src/JET/JET/Application/Handlers/Project/ProjectSessionDeparture.cs",
@@ -609,9 +615,9 @@
       },
       {
         "path": "src/JET/JET/Application/Handlers/Query/QueryDataPreviewHandler.cs",
-        "covered": 101,
-        "total": 104,
-        "rate": 0.9711538461538461
+        "covered": 108,
+        "total": 112,
+        "rate": 0.9642857142857143
       },
       {
         "path": "src/JET/JET/Application/Handlers/Query/QueryFilterHitsPageHandler.cs",
@@ -621,9 +627,9 @@
       },
       {
         "path": "src/JET/JET/Application/Handlers/Query/QueryFilterVoucherHandlers.cs",
-        "covered": 170,
-        "total": 175,
-        "rate": 0.9714285714285714
+        "covered": 171,
+        "total": 176,
+        "rate": 0.9715909090909091
       },
       {
         "path": "src/JET/JET/Application/Handlers/Query/QueryHighRiskSummaryRowPageHandler.cs",
@@ -645,15 +651,15 @@
       },
       {
         "path": "src/JET/JET/Application/Handlers/Query/QueryInfSamplePageHandler.cs",
-        "covered": 59,
-        "total": 66,
-        "rate": 0.8939393939393939
+        "covered": 57,
+        "total": 64,
+        "rate": 0.890625
       },
       {
         "path": "src/JET/JET/Application/Handlers/Query/QueryPrescreenPageHandler.cs",
-        "covered": 52,
-        "total": 55,
-        "rate": 0.9454545454545454
+        "covered": 56,
+        "total": 60,
+        "rate": 0.9333333333333333
       },
       {
         "path": "src/JET/JET/Application/Handlers/Query/QuerySourceQualityPageHandler.cs",
@@ -747,9 +753,9 @@
       },
       {
         "path": "src/JET/JET/Application/Support/CompletenessEligibilitySupport.cs",
-        "covered": 187,
-        "total": 214,
-        "rate": 0.8738317757009346
+        "covered": 180,
+        "total": 207,
+        "rate": 0.8695652173913043
       },
       {
         "path": "src/JET/JET/Application/Support/DemoDataFactory.cs",
@@ -765,9 +771,9 @@
       },
       {
         "path": "src/JET/JET/Application/Support/FilterConditionRenderer.cs",
-        "covered": 329,
-        "total": 344,
-        "rate": 0.9563953488372093
+        "covered": 328,
+        "total": 343,
+        "rate": 0.956268221574344
       },
       {
         "path": "src/JET/JET/Application/Support/FilterConditionSqlRenderer.cs",
@@ -783,15 +789,15 @@
       },
       {
         "path": "src/JET/JET/Application/Support/FilterHitMaterializeService.cs",
-        "covered": 152,
-        "total": 158,
-        "rate": 0.9620253164556962
+        "covered": 162,
+        "total": 168,
+        "rate": 0.9642857142857143
       },
       {
         "path": "src/JET/JET/Application/Support/FilterPopulationScopeParser.cs",
         "covered": 84,
-        "total": 107,
-        "rate": 0.7850467289719626
+        "total": 101,
+        "rate": 0.8316831683168316
       },
       {
         "path": "src/JET/JET/Application/Support/FilterResultQuerySnapshot.cs",
@@ -807,9 +813,9 @@
       },
       {
         "path": "src/JET/JET/Application/Support/FilterScenarioBatchWriter.cs",
-        "covered": 281,
-        "total": 283,
-        "rate": 0.9929328621908127
+        "covered": 389,
+        "total": 396,
+        "rate": 0.9823232323232324
       },
       {
         "path": "src/JET/JET/Application/Support/FilterScenarioDiagnostics.cs",
@@ -820,14 +826,14 @@
       {
         "path": "src/JET/JET/Application/Support/FilterScenarioPayloadParser.cs",
         "covered": 310,
-        "total": 323,
-        "rate": 0.9597523219814241
+        "total": 322,
+        "rate": 0.9627329192546584
       },
       {
         "path": "src/JET/JET/Application/Support/FilterScenarioRuleUpgrade.cs",
-        "covered": 190,
-        "total": 193,
-        "rate": 0.9844559585492227
+        "covered": 191,
+        "total": 194,
+        "rate": 0.9845360824742269
       },
       {
         "path": "src/JET/JET/Application/Support/FilterScenarioSummaryRenderer.cs",
@@ -874,8 +880,8 @@
       {
         "path": "src/JET/JET/Application/Support/QuotedLineBreakTally.cs",
         "covered": 29,
-        "total": 30,
-        "rate": 0.9666666666666667
+        "total": 29,
+        "rate": 1.0
       },
       {
         "path": "src/JET/JET/Application/Support/ReportExecutionPort.cs",
@@ -885,27 +891,27 @@
       },
       {
         "path": "src/JET/JET/Application/Support/ReportExportSupport.cs",
-        "covered": 227,
-        "total": 234,
-        "rate": 0.9700854700854701
+        "covered": 224,
+        "total": 231,
+        "rate": 0.9696969696969697
       },
       {
         "path": "src/JET/JET/Application/Support/ReportWorkbookMetadataFactory.cs",
-        "covered": 40,
-        "total": 46,
-        "rate": 0.8695652173913043
+        "covered": 44,
+        "total": 44,
+        "rate": 1.0
       },
       {
         "path": "src/JET/JET/Application/Support/ResultPageColumnRegistry.cs",
-        "covered": 127,
-        "total": 138,
-        "rate": 0.9202898550724637
+        "covered": 131,
+        "total": 142,
+        "rate": 0.9225352112676056
       },
       {
         "path": "src/JET/JET/Application/Support/RuleLogicVersions.cs",
-        "covered": 62,
+        "covered": 60,
         "total": 65,
-        "rate": 0.9538461538461539
+        "rate": 0.9230769230769231
       },
       {
         "path": "src/JET/JET/Application/Support/SupportActionDiagnostics.cs",
@@ -915,9 +921,9 @@
       },
       {
         "path": "src/JET/JET/Application/Support/SupportCaseHistoryExport.cs",
-        "covered": 180,
-        "total": 188,
-        "rate": 0.9574468085106383
+        "covered": 182,
+        "total": 190,
+        "rate": 0.9578947368421052
       },
       {
         "path": "src/JET/JET/Application/Support/ValidationReportProjectionParser.cs",
@@ -927,20 +933,20 @@
       },
       {
         "path": "src/JET/JET/Application/Support/ValidationSummaryShapeValidator.cs",
-        "covered": 431,
+        "covered": 429,
         "total": 456,
-        "rate": 0.9451754385964912
+        "rate": 0.9407894736842105
       },
       {
         "path": "src/JET/JET/Application/Support/WorkflowResultStateSupport.cs",
-        "covered": 81,
-        "total": 81,
-        "rate": 1.0
+        "covered": 90,
+        "total": 93,
+        "rate": 0.967741935483871
       },
       {
         "path": "src/JET/JET/AuditCore/AccountComparisonProcedure.cs",
-        "covered": 40,
-        "total": 40,
+        "covered": 39,
+        "total": 39,
         "rate": 1.0
       },
       {
@@ -963,9 +969,9 @@
       },
       {
         "path": "src/JET/JET/AuditCore/FieldInfoProjection.cs",
-        "covered": 39,
-        "total": 43,
-        "rate": 0.9069767441860465
+        "covered": 95,
+        "total": 99,
+        "rate": 0.9595959595959596
       },
       {
         "path": "src/JET/JET/AuditCore/FilterCompilation.cs",
@@ -976,8 +982,8 @@
       {
         "path": "src/JET/JET/AuditCore/FilterSqlFragmentPlan.cs",
         "covered": 31,
-        "total": 41,
-        "rate": 0.7560975609756098
+        "total": 31,
+        "rate": 1.0
       },
       {
         "path": "src/JET/JET/AuditCore/GlExcludedPopulation.cs",
@@ -993,9 +999,9 @@
       },
       {
         "path": "src/JET/JET/AuditCore/GlRulePredicates.Values.cs",
-        "covered": 136,
-        "total": 145,
-        "rate": 0.9379310344827586
+        "covered": 140,
+        "total": 149,
+        "rate": 0.9395973154362416
       },
       {
         "path": "src/JET/JET/AuditCore/GlRulePredicates.cs",
@@ -1023,9 +1029,9 @@
       },
       {
         "path": "src/JET/JET/AuditCore/JetAuditProgram.IntakeMapping.cs",
-        "covered": 724,
-        "total": 751,
-        "rate": 0.9640479360852197
+        "covered": 735,
+        "total": 762,
+        "rate": 0.9645669291338582
       },
       {
         "path": "src/JET/JET/AuditCore/JetAuditProgram.Prescreen.cs",
@@ -1048,8 +1054,8 @@
       {
         "path": "src/JET/JET/AuditCore/JetAuditProgram.ValidationReport.cs",
         "covered": 93,
-        "total": 94,
-        "rate": 0.9893617021276596
+        "total": 93,
+        "rate": 1.0
       },
       {
         "path": "src/JET/JET/AuditCore/JetAuditProgram.WorkingPaper.cs",
@@ -1059,21 +1065,21 @@
       },
       {
         "path": "src/JET/JET/AuditCore/JetAuditProgram.cs",
-        "covered": 256,
-        "total": 274,
-        "rate": 0.9343065693430657
+        "covered": 254,
+        "total": 272,
+        "rate": 0.9338235294117647
       },
       {
         "path": "src/JET/JET/AuditCore/JetSchemaCatalog.cs",
         "covered": 91,
-        "total": 92,
-        "rate": 0.9891304347826086
+        "total": 91,
+        "rate": 1.0
       },
       {
         "path": "src/JET/JET/AuditCore/KeysetPaging.cs",
         "covered": 123,
-        "total": 124,
-        "rate": 0.9919354838709677
+        "total": 123,
+        "rate": 1.0
       },
       {
         "path": "src/JET/JET/AuditCore/PersonIdentity.cs",
@@ -1083,8 +1089,8 @@
       },
       {
         "path": "src/JET/JET/AuditCore/PrescreenPositioningRenderer.cs",
-        "covered": 20,
-        "total": 20,
+        "covered": 11,
+        "total": 11,
         "rate": 1.0
       },
       {
@@ -1101,8 +1107,8 @@
       },
       {
         "path": "src/JET/JET/AuditCore/ProjectionFailureText.cs",
-        "covered": 101,
-        "total": 101,
+        "covered": 100,
+        "total": 100,
         "rate": 1.0
       },
       {
@@ -1125,9 +1131,9 @@
       },
       {
         "path": "src/JET/JET/AuditCore/ValidationProcedures.cs",
-        "covered": 140,
-        "total": 144,
-        "rate": 0.9722222222222222
+        "covered": 139,
+        "total": 143,
+        "rate": 0.972027972027972
       },
       {
         "path": "src/JET/JET/AuditCore/ValidationProgram.cs",
@@ -1209,15 +1215,15 @@
       },
       {
         "path": "src/JET/JET/Domain/ActionExecutionPolicy.cs",
-        "covered": 146,
-        "total": 146,
+        "covered": 153,
+        "total": 153,
         "rate": 1.0
       },
       {
         "path": "src/JET/JET/Domain/Contracts/AccountCategoryContracts.cs",
-        "covered": 107,
-        "total": 127,
-        "rate": 0.84251968503937
+        "covered": 128,
+        "total": 149,
+        "rate": 0.8590604026845637
       },
       {
         "path": "src/JET/JET/Domain/Contracts/AccountMappingContracts.cs",
@@ -1245,9 +1251,9 @@
       },
       {
         "path": "src/JET/JET/Domain/Contracts/DataPreview.cs",
-        "covered": 75,
+        "covered": 78,
         "total": 80,
-        "rate": 0.9375
+        "rate": 0.975
       },
       {
         "path": "src/JET/JET/Domain/Contracts/DevDatabaseInspection.cs",
@@ -1329,9 +1335,9 @@
       },
       {
         "path": "src/JET/JET/Domain/Contracts/ReportWorkbookMetadataContracts.cs",
-        "covered": 59,
+        "covered": 65,
         "total": 78,
-        "rate": 0.7564102564102564
+        "rate": 0.8333333333333334
       },
       {
         "path": "src/JET/JET/Domain/Contracts/ResultContracts.cs",
@@ -1449,8 +1455,8 @@
       },
       {
         "path": "src/JET/JET/Domain/Primitives/ProjectMetadataRules.cs",
-        "covered": 19,
-        "total": 19,
+        "covered": 18,
+        "total": 18,
         "rate": 1.0
       },
       {
@@ -1514,6 +1520,12 @@
         "rate": 1.0
       },
       {
+        "path": "src/JET/JET/Domain/ResultMessages.cs",
+        "covered": 2,
+        "total": 2,
+        "rate": 1.0
+      },
+      {
         "path": "src/JET/JET/Domain/Rules/AccountMappingColumnMatcher.cs",
         "covered": 48,
         "total": 48,
@@ -1533,9 +1545,9 @@
       },
       {
         "path": "src/JET/JET/Domain/Rules/DataPreviewGlColumns.cs",
-        "covered": 70,
-        "total": 72,
-        "rate": 0.9722222222222222
+        "covered": 72,
+        "total": 74,
+        "rate": 0.972972972972973
       },
       {
         "path": "src/JET/JET/Domain/Rules/EntityFrequencyConditions.cs",
@@ -1545,9 +1557,9 @@
       },
       {
         "path": "src/JET/JET/Domain/Rules/FieldInfoProjector.cs",
-        "covered": 373,
-        "total": 391,
-        "rate": 0.9539641943734015
+        "covered": 380,
+        "total": 395,
+        "rate": 0.9620253164556962
       },
       {
         "path": "src/JET/JET/Domain/Rules/FieldInfoSheetMapping.cs",
@@ -1558,26 +1570,26 @@
       {
         "path": "src/JET/JET/Domain/Rules/FieldInfos.cs",
         "covered": 148,
-        "total": 152,
-        "rate": 0.9736842105263158
+        "total": 151,
+        "rate": 0.9801324503311258
       },
       {
         "path": "src/JET/JET/Domain/Rules/FieldValueConditions.cs",
-        "covered": 175,
-        "total": 178,
-        "rate": 0.9831460674157303
+        "covered": 177,
+        "total": 180,
+        "rate": 0.9833333333333333
       },
       {
         "path": "src/JET/JET/Domain/Rules/FilterConditionLabels.cs",
         "covered": 58,
-        "total": 59,
-        "rate": 0.9830508474576272
+        "total": 58,
+        "rate": 1.0
       },
       {
         "path": "src/JET/JET/Domain/Rules/FilterScenario.cs",
-        "covered": 347,
-        "total": 360,
-        "rate": 0.9638888888888889
+        "covered": 353,
+        "total": 366,
+        "rate": 0.9644808743169399
       },
       {
         "path": "src/JET/JET/Domain/Rules/FilterScenarioCorruption.cs",
@@ -1623,8 +1635,8 @@
       },
       {
         "path": "src/JET/JET/Domain/Rules/GlStagingFillDown.cs",
-        "covered": 46,
-        "total": 46,
+        "covered": 51,
+        "total": 51,
         "rate": 1.0
       },
       {
@@ -1635,9 +1647,9 @@
       },
       {
         "path": "src/JET/JET/Domain/Rules/JetRuleRequirements.cs",
-        "covered": 116,
-        "total": 118,
-        "rate": 0.9830508474576272
+        "covered": 140,
+        "total": 144,
+        "rate": 0.9722222222222222
       },
       {
         "path": "src/JET/JET/Domain/Rules/LineItemNumericSortKey.cs",
@@ -1647,8 +1659,8 @@
       },
       {
         "path": "src/JET/JET/Domain/Rules/ManualAutoListedCodeAudit.cs",
-        "covered": 41,
-        "total": 41,
+        "covered": 39,
+        "total": 39,
         "rate": 1.0
       },
       {
@@ -1678,8 +1690,8 @@
       {
         "path": "src/JET/JET/Domain/Rules/PrescreenRuleDefinitions.cs",
         "covered": 51,
-        "total": 52,
-        "rate": 0.9807692307692307
+        "total": 51,
+        "rate": 1.0
       },
       {
         "path": "src/JET/JET/Domain/Rules/PrescreenRules.cs",
@@ -1714,8 +1726,8 @@
       {
         "path": "src/JET/JET/Domain/Rules/TypedFieldConditions.cs",
         "covered": 20,
-        "total": 21,
-        "rate": 0.9523809523809523
+        "total": 20,
+        "rate": 1.0
       },
       {
         "path": "src/JET/JET/Domain/SupportBuildInfo.cs",
@@ -1744,8 +1756,8 @@
       {
         "path": "src/JET/JET/Form1.cs",
         "covered": 33,
-        "total": 329,
-        "rate": 0.10030395136778116
+        "total": 321,
+        "rate": 0.102803738317757
       },
       {
         "path": "src/JET/JET/Infrastructure/Diagnostics/BoundedRingBuffer.cs",
@@ -1833,9 +1845,9 @@
       },
       {
         "path": "src/JET/JET/Infrastructure/Export/AccountMappingTemplateWriter.cs",
-        "covered": 177,
-        "total": 187,
-        "rate": 0.946524064171123
+        "covered": 183,
+        "total": 193,
+        "rate": 0.9481865284974094
       },
       {
         "path": "src/JET/JET/Infrastructure/Export/DemoWorkbookWriter.cs",
@@ -1851,9 +1863,9 @@
       },
       {
         "path": "src/JET/JET/Infrastructure/Export/DirectTemplateWorkbookEditor.cs",
-        "covered": 650,
-        "total": 815,
-        "rate": 0.7975460122699386
+        "covered": 652,
+        "total": 798,
+        "rate": 0.8170426065162907
       },
       {
         "path": "src/JET/JET/Infrastructure/Export/DirectTemplateWorksheetOverlay.cs",
@@ -1941,9 +1953,9 @@
       },
       {
         "path": "src/JET/JET/Infrastructure/Export/LegacyReportWriter.Criteria.cs",
-        "covered": 239,
-        "total": 245,
-        "rate": 0.9755102040816327
+        "covered": 240,
+        "total": 246,
+        "rate": 0.975609756097561
       },
       {
         "path": "src/JET/JET/Infrastructure/Export/LegacyReportWriter.CriteriaSpool.cs",
@@ -1953,15 +1965,15 @@
       },
       {
         "path": "src/JET/JET/Infrastructure/Export/LegacyReportWriter.Inf.cs",
-        "covered": 521,
-        "total": 539,
-        "rate": 0.9666048237476809
+        "covered": 760,
+        "total": 794,
+        "rate": 0.9571788413098237
       },
       {
         "path": "src/JET/JET/Infrastructure/Export/LegacyReportWriter.Prescreen.cs",
-        "covered": 679,
-        "total": 693,
-        "rate": 0.9797979797979798
+        "covered": 686,
+        "total": 700,
+        "rate": 0.98
       },
       {
         "path": "src/JET/JET/Infrastructure/Export/LegacyReportWriter.RawSpool.cs",
@@ -1977,15 +1989,15 @@
       },
       {
         "path": "src/JET/JET/Infrastructure/Export/LegacyReportWriter.Validation.cs",
-        "covered": 823,
-        "total": 850,
-        "rate": 0.9682352941176471
+        "covered": 827,
+        "total": 854,
+        "rate": 0.968384074941452
       },
       {
         "path": "src/JET/JET/Infrastructure/Export/LegacyReportWriter.cs",
-        "covered": 434,
-        "total": 478,
-        "rate": 0.9079497907949791
+        "covered": 456,
+        "total": 485,
+        "rate": 0.9402061855670103
       },
       {
         "path": "src/JET/JET/Infrastructure/Export/MappingMetadataCodec.cs",
@@ -2001,15 +2013,15 @@
       },
       {
         "path": "src/JET/JET/Infrastructure/Export/ReportSheetWriter.cs",
-        "covered": 285,
-        "total": 319,
-        "rate": 0.8934169278996865
+        "covered": 283,
+        "total": 300,
+        "rate": 0.9433333333333334
       },
       {
         "path": "src/JET/JET/Infrastructure/Export/ReportTemplatePackage.cs",
         "covered": 551,
-        "total": 609,
-        "rate": 0.9047619047619048
+        "total": 604,
+        "rate": 0.9122516556291391
       },
       {
         "path": "src/JET/JET/Infrastructure/Export/ReportWorkbookMetadataCodec.cs",
@@ -2085,21 +2097,21 @@
       },
       {
         "path": "src/JET/JET/Infrastructure/Export/WorkingPaperWriter.Template.cs",
-        "covered": 659,
-        "total": 720,
-        "rate": 0.9152777777777777
+        "covered": 698,
+        "total": 759,
+        "rate": 0.919631093544137
       },
       {
         "path": "src/JET/JET/Infrastructure/Export/WorkingPaperWriter.cs",
-        "covered": 803,
-        "total": 949,
-        "rate": 0.8461538461538461
+        "covered": 811,
+        "total": 845,
+        "rate": 0.9597633136094674
       },
       {
         "path": "src/JET/JET/Infrastructure/FileIO/AccessTableReader.cs",
-        "covered": 120,
+        "covered": 124,
         "total": 136,
-        "rate": 0.8823529411764706
+        "rate": 0.9117647058823529
       },
       {
         "path": "src/JET/JET/Infrastructure/FileIO/BinaryExcelTableReader.cs",
@@ -2163,9 +2175,9 @@
       },
       {
         "path": "src/JET/JET/Infrastructure/FileIO/NativeTabularValue.cs",
-        "covered": 18,
-        "total": 25,
-        "rate": 0.72
+        "covered": 22,
+        "total": 26,
+        "rate": 0.8461538461538461
       },
       {
         "path": "src/JET/JET/Infrastructure/FileIO/OpenXmlMappingMetadataReader.cs",
@@ -2355,9 +2367,9 @@
       },
       {
         "path": "src/JET/JET/Infrastructure/Persistence/Local/LocalEngineErrors.cs",
-        "covered": 93,
-        "total": 94,
-        "rate": 0.9893617021276596
+        "covered": 92,
+        "total": 93,
+        "rate": 0.989247311827957
       },
       {
         "path": "src/JET/JET/Infrastructure/Persistence/Local/LocalFieldInfoPersistence.cs",
@@ -2367,9 +2379,9 @@
       },
       {
         "path": "src/JET/JET/Infrastructure/Persistence/Local/LocalFileLockService.cs",
-        "covered": 201,
-        "total": 255,
-        "rate": 0.788235294117647
+        "covered": 207,
+        "total": 261,
+        "rate": 0.7931034482758621
       },
       {
         "path": "src/JET/JET/Infrastructure/Persistence/Local/LocalFilterCommitRepository.cs",
@@ -2397,9 +2409,9 @@
       },
       {
         "path": "src/JET/JET/Infrastructure/Persistence/Local/LocalFilterScenarioStore.cs",
-        "covered": 95,
-        "total": 95,
-        "rate": 1.0
+        "covered": 113,
+        "total": 115,
+        "rate": 0.9826086956521739
       },
       {
         "path": "src/JET/JET/Infrastructure/Persistence/Local/LocalFilterVoucherRepository.cs",
@@ -2434,8 +2446,8 @@
       {
         "path": "src/JET/JET/Infrastructure/Persistence/Local/LocalImportRepository.cs",
         "covered": 606,
-        "total": 633,
-        "rate": 0.957345971563981
+        "total": 628,
+        "rate": 0.964968152866242
       },
       {
         "path": "src/JET/JET/Infrastructure/Persistence/Local/LocalInfSamplePageRepository.cs",
@@ -2517,9 +2529,9 @@
       },
       {
         "path": "src/JET/JET/Infrastructure/Persistence/Local/LocalResultStore.cs",
-        "covered": 80,
-        "total": 81,
-        "rate": 0.9876543209876543
+        "covered": 77,
+        "total": 78,
+        "rate": 0.9871794871794872
       },
       {
         "path": "src/JET/JET/Infrastructure/Persistence/Local/LocalSchemaReadiness.cs",
@@ -2643,15 +2655,15 @@
       },
       {
         "path": "src/JET/JET/Infrastructure/Persistence/WorkingPaperPlanningFactsPort.cs",
-        "covered": 58,
-        "total": 58,
+        "covered": 55,
+        "total": 55,
         "rate": 1.0
       },
       {
         "path": "src/JET/JET/Infrastructure/ProcessingLog/ProcessingLogEntries.cs",
-        "covered": 576,
-        "total": 598,
-        "rate": 0.9632107023411371
+        "covered": 593,
+        "total": 615,
+        "rate": 0.9642276422764228
       },
       {
         "path": "src/JET/JET/Infrastructure/ProcessingLog/ProcessingLogFile.cs",
@@ -2828,7 +2840,7 @@
         "rate": 0.55
       }
     ],
-    "measure": "行涵蓋率（line coverage），以 Microsoft.Testing.Extensions.CodeCoverage 量測後端的 C# 程式；前端的 JavaScript 未量測涵蓋率。"
+    "measure": "行涵蓋率（line coverage），以 Microsoft.Testing.Extensions.CodeCoverage 量測後端的 C# 程式。前端的 JavaScript 未量測涵蓋率，前端不計算金額也不執行查核邏輯，詳閱 Design Principle.docx 第 4.2 節。"
   },
   "additionalChecks": []
 }

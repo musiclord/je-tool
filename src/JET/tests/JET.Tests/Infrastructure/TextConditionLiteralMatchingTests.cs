@@ -81,7 +81,7 @@ public sealed class TextConditionLiteralMatchingTests
     public async Task SeveralKeywords_EachMatchLiterally_AndExclusionRequiresNoneOfThem()
     {
         await using var fixture = await FilterPredicateProviderFixture.CreateLocalAsync("sqlite", Seed);
-        async Task<string[]> Hits(string op)
+        async Task<string?[]> Hits(string op)
         {
             var rule = System.Text.Json.JsonSerializer.Serialize(new Dictionary<string, object?>
             {

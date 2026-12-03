@@ -18,7 +18,7 @@ internal static partial class GuiScenarios
         const string readyId = "agent-gui-export-ready";
         const string missingRow = "[data-bind=project-picker] .project-row[data-project-id=" + missingId + "]";
         const string templateName = readyId + "_AccountMapping.xlsx";
-        var missingMessage = "案件「" + missingId + "」的資料庫檔案遺失，案件資料無法讀取。請從備份還原案件資料夾，或另建案件重新匯入。";
+        var missingMessage = "案件「" + missingId + "」的資料庫檔案遺失，請從備份還原案件資料夾，或另建案件重新匯入。";
         Task Click(string selector) => ClickRecoveryControlAsync(cdp, process, selector, outcome, ct);
         Task<JsonElement> Check(string expression) => WaitForProbeAsync(cdp, process,
             "(()=>{var state=window.JetStore.getState();return {idle:!state.busy,ok:!!(" + expression +

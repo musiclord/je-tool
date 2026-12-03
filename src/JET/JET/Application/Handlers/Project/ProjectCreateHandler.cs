@@ -56,7 +56,7 @@ public sealed class ProjectCreateHandler : IApplicationActionHandler
         if (payload.TryGetProperty("projectName", out var projectNameValue)
             && projectNameValue.ValueKind == JsonValueKind.String && string.IsNullOrWhiteSpace(projectNameRaw))
             throw new JetActionException(JetErrorCodes.InvalidPayload,
-                "案件名稱不可為空白。請輸入案件名稱後再建立。", JetErrorFields.ProjectName);
+                ProjectNameRules.BlankNameMessage, JetErrorFields.ProjectName);
         string projectId;
         if (!string.IsNullOrWhiteSpace(projectNameRaw))
         {
@@ -150,7 +150,7 @@ public sealed class ProjectCreateHandler : IApplicationActionHandler
         {
             throw new JetActionException(
                 JetErrorCodes.ProjectLocked,
-                "同名案件目前已在 JET 中開啟，無法重新建立。",
+                "同名案件已在 JET 中開啟，無法重新建立。",
                 innerException: exception);
         }
 

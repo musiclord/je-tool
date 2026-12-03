@@ -29,6 +29,7 @@ public sealed class MappingFieldCatalogMirrorTests
     }
 
     // amount 鏡射 JetFieldCatalog.AmountMappingKeys：第三步來源表只把配到這些位置的來源欄靠右。
+    // report 鏡射配對位置所屬欄位在報告上的名稱 LegacyFieldName，金額的各種配對位置都屬於同一個欄位，名稱相同。
     private static MirrorSlot ToMirrorSlot(JetMappingSlot slot, DatasetKind dataset) =>
         new(
             slot.Key,
@@ -39,7 +40,10 @@ public sealed class MappingFieldCatalogMirrorTests
                     ? "optional"
                     : string.Join("|", slot.RequiredModes),
             slot.IsLiteral,
-            JetFieldCatalog.AmountMappingKeys(dataset).Contains(slot.Key));
+            JetFieldCatalog.AmountMappingKeys(dataset).Contains(slot.Key),
+            (dataset == DatasetKind.Gl ? JetFieldCatalog.GlFields : JetFieldCatalog.TbFields)
+                .Single(field => field.MappingSlots.Any(owned => owned.Key == slot.Key))
+                .LegacyFieldName!);
 
     private static IReadOnlyList<MirrorSlot> ExtractFrontendSlots(string arrayName)
     {
@@ -59,7 +63,8 @@ public sealed class MappingFieldCatalogMirrorTests
             var requirement = ReadRequirement(body);
             var literal = Regex.IsMatch(body, @"\bliteral\s*:\s*true\b");
             var amount = Regex.IsMatch(body, @"\bamount\s*:\s*true\b");
-            slots.Add(new MirrorSlot(key, label, requirement, literal, amount));
+            var report = RequiredStringProperty(body, "report");
+            slots.Add(new MirrorSlot(key, label, requirement, literal, amount, report));
         }
 
         Assert.NotEmpty(slots);
@@ -115,5 +120,6 @@ public sealed class MappingFieldCatalogMirrorTests
         string Label,
         string Requirement,
         bool IsLiteral,
-        bool IsAmount);
+        bool IsAmount,
+        string ReportName);
 }

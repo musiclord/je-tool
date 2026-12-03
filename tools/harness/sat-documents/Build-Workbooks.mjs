@@ -230,28 +230,20 @@ async function save(w,name,ranges){
  k.getRange('D'+(krow+1)+':E'+listed.end).format.horizontalAlignment='center';
  ranges.push([k.name,'A1:E'+listed.end]);
 
- const cw=[340,130,130,130];
+ // The last column says, for each module, which code the tests do not run and how that code is verified instead.
+ // Its rows use the same line estimate as textField, because the generous table estimate leaves a wide empty band around several lines of notes.
+ // The rate is centred so that it does not run into the notes that start at the left edge of the next column.
+ const cw=[190,110,110,90,420];
  const c=base(w,'程式碼涵蓋率','後端程式碼行涵蓋率',cw);
- const ce=table(c,4,['原始碼模組','已涵蓋行數','可執行行數','行涵蓋率'],tests.coverage.modules.map(m=>[m.module,m.covered,m.total,null]),30);
- tests.coverage.modules.forEach((m,i)=>{const n=5+i;c.getRange('D'+n).formulas=[['=B'+n+'/C'+n]];});
+ const ce=table(c,4,['原始碼模組','已涵蓋行數','可執行行數','行涵蓋率','未涵蓋的範圍與測試方式'],tests.coverage.modules.map(m=>[m.module,m.covered,m.total,null,m.note]),30);
+ tests.coverage.modules.forEach((m,i)=>{const n=5+i;c.getRange('D'+n).formulas=[['=B'+n+'/C'+n]];c.getRange('A'+n+':E'+n).format.rowHeight=Math.max(30,lines(m.note,cw[4],15,7.4)*16+16);});
  const n=ce+1;
  c.getRange('A'+n+':C'+n).values=[['合計',tests.coverage.covered,tests.coverage.total]];c.getRange('D'+n).formulas=[['=B'+n+'/C'+n]];
- c.getRange('A'+n+':D'+n).format.font.bold=true;c.getRange('A'+n+':D'+n).format.rowHeight=30;
- numbers(c,['B','C','D'],4,n,'right');
+ c.getRange('A'+n+':E'+n).format.font.bold=true;c.getRange('A'+n+':E'+n).format.rowHeight=30;
+ numbers(c,['B','C'],4,n,'right');
+ numbers(c,['D'],4,n,'center');
  c.getRange('D5:D'+n).setNumberFormat('0.0%');
- ranges.push([c.name,'A1:D'+n]);
+ ranges.push([c.name,'A1:E'+n]);
  await save(w,'Code Review/Unit test Report',ranges);
 }
-{
- const w=Workbook.create();
- const s=w.worksheets.add('版本更新紀錄');
- const vw=[120,420,110];
- const rows=releases.rows.map(r=>[r.date,r.description,r.version]);
- const all=s.getRange('A1:C'+(1+rows.length));all.format.font={name:'Microsoft JhengHei',size:11,color:ink};all.format.wrapText=true;all.format.verticalAlignment='top';
- vw.forEach((width,i)=>s.getRange(col(i)+'1:'+col(i)+(1+rows.length)).format.columnWidthPx=width);
- s.getRange('A1:C1').values=[['Date','Description','Version']];s.getRange('A1:C1').format.fill=light;s.getRange('A1:C1').format.font.bold=true;s.getRange('A1:C1').format.rowHeight=24;
- s.getRange('A2:C'+(1+rows.length)).values=rows;
- // Each row is as tall as its description needs, so every line shows.
- rows.forEach((r,i)=>{s.getRange('A'+(2+i)+':C'+(2+i)).format.rowHeight=tall(lines(r[1],vw[1]),24);});
- await save(w,'版本更新紀錄',[['版本更新紀錄','A1:C'+(1+rows.length)]]);
-}
+// 版本更新紀錄.xlsx is filled in by hand in Excel, so this script neither creates nor overwrites it.

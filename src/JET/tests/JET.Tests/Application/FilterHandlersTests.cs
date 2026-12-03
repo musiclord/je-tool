@@ -646,7 +646,7 @@ public sealed class FilterHandlersTests(DemoProjectFixture fixture) : IClassFixt
         Assert.Equal("invalid_scenario", ex.Code);
         // 損毀的情境在畫面上只顯示通用句。這類錯誤只會來自程式送錯資料或存檔損毀，使用者無法在畫面上修正，
         // 所以原本的句子與英文代碼改記在支援日誌。這裡檢查通用句與程式寫死的原因代號，各項錯誤仍然分得出來。
-        Assert.Equal("第 1 組第 1 條：此條件內容有誤，無法儲存。請刪除此條件後重新設定。", ex.Message);
+        Assert.Equal("第 1 組第 1 條：此條件內容有誤，請刪除後重新設定", ex.Message);
         Assert.Contains(new FilterScenarioCorruptReason(1, 1, "condition_join_invalid"), FilterScenarioCorruption.ReasonsOf(ex));
         Assert.DoesNotContain(badJoin, ex.Message, StringComparison.Ordinal);
     }
@@ -673,7 +673,7 @@ public sealed class FilterHandlersTests(DemoProjectFixture fixture) : IClassFixt
         Assert.Equal("invalid_scenario", ex.Code);
         // 損毀的情境在畫面上只顯示通用句。這類錯誤只會來自程式送錯資料或存檔損毀，使用者無法在畫面上修正，
         // 所以原本的句子與英文代碼改記在支援日誌。這裡檢查通用句與程式寫死的原因代號，各項錯誤仍然分得出來。
-        Assert.Equal("第 1 組：此條件內容有誤，無法儲存。請刪除此條件後重新設定。", ex.Message);
+        Assert.Equal("第 1 組：此條件內容有誤，請刪除後重新設定", ex.Message);
         Assert.Contains(new FilterScenarioCorruptReason(1, null, "group_join_invalid"), FilterScenarioCorruption.ReasonsOf(ex));
         Assert.DoesNotContain(badJoin, ex.Message, StringComparison.Ordinal);
     }

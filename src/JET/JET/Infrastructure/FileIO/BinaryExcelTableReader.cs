@@ -47,9 +47,9 @@ public sealed class BinaryExcelTableReader : ITabularFileReader
             var observations = new List<TabularCellObservation>();
             for (var column = 0; column < reader.FieldCount; column++)
             {
-                var cell = ReadCell(reader, column);
-                if (cell is null || cell.Value.Text.Length == 0) continue;
                 var name = columns[column];
+                var cell = ReadCell(reader, column, name);
+                if (cell is null || cell.Value.Text.Length == 0) continue;
                 values[name] = cell.Value.Text;
                 observations.Add(new(name, cell.Value.Kind, cell.Value.Text.Length, cell.Value.DecimalPlaces));
             }
@@ -62,7 +62,8 @@ public sealed class BinaryExcelTableReader : ITabularFileReader
     /// 錯誤儲存格（#N/A、#REF! 等）保留 Excel 顯示的原文，和 Open XML 讀取器相同；金額欄因此會以金額無效明確失敗，
     /// 不會被讀成空白後變成 0。
     /// </summary>
-    private static (string Text, LegacyFieldKind Kind, int? DecimalPlaces)? ReadCell(IExcelDataReader reader, int column)
+    private static (string Text, LegacyFieldKind Kind, int? DecimalPlaces)? ReadCell(IExcelDataReader reader, int column,
+        string columnName)
     {
         var value = reader.GetValue(column);
         if (value is null or DBNull)
@@ -100,7 +101,7 @@ public sealed class BinaryExcelTableReader : ITabularFileReader
             return (DateNormalizer.ExcelSerialText(serial), LegacyFieldKind.Date, null);
         }
 
-        return NativeTabularValue.Read(value, timeOnly);
+        return NativeTabularValue.Read(value, timeOnly, columnName);
     }
 
     private static string ErrorText(CellError error) => error switch
@@ -140,7 +141,7 @@ public sealed class BinaryExcelTableReader : ITabularFileReader
             ct.ThrowIfCancellationRequested();
             if (string.Equals(reader.Name, sheetName, StringComparison.OrdinalIgnoreCase)) return;
         } while (Read(() => reader.NextResult()));
-        throw new JetActionException(JetErrorCodes.SheetNotFound, "選取的工作表已不存在，請重新選擇來源檔與工作表。");
+        throw new JetActionException(JetErrorCodes.SheetNotFound, "選取的工作表已不存在，請重新選擇。");
     }
 
     private static IExcelDataReader Open(string path)
@@ -177,5 +178,5 @@ public sealed class BinaryExcelTableReader : ITabularFileReader
 
     private static JetActionException Empty() => new(JetErrorCodes.EmptyWorkbook, "工作表沒有標頭或資料，請重新選擇工作表。");
     private static JetActionException Failure(Exception exception) => new(JetErrorCodes.FileReadError,
-        "無法讀取 .xls。請確認檔案可正常開啟且未加密，或在 Excel 另存為 .xlsx 後重試。", innerException: exception);
+        "無法讀取 .xls，請確認檔案未加密，或在 Excel 另存為 .xlsx 後重試。", innerException: exception);
 }

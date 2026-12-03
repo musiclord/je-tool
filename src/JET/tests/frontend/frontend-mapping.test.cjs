@@ -38,15 +38,15 @@ test('amount modes use legacy names and explain only calculated modes in both vi
       ['openClose', '設定期初與期末金額'], ['openCloseBySide', '設定借方貸方之期初期末金額']]);
   const notes = {
     gl: {
-      dual: '配對借方與貸方金額欄位後，以借方減去貸方，計算金額。',
-      signed: '配對金額欄位後，正數視為借方，負數視為貸方。',
-      side: '配對金額與借貸別欄位後，依借貸別決定正負號，借方為正數，貸方為負數。'
+      dual: '以借方減去貸方，計算金額。',
+      signed: '正數視為借方，負數視為貸方。',
+      side: '依借貸別決定正負號，借方為正數，貸方為負數。'
     },
     tb: {
-      debitCredit: '配對借方與貸方金額欄位後，以借方減去貸方，計算本期變動金額。',
+      debitCredit: '以借方減去貸方，計算本期變動金額。',
       direct: '',
-      openClose: '配對期初與期末金額欄位後，以期末減去期初，計算本期變動金額。',
-      openCloseBySide: '配對期初與期末的借方、貸方金額欄位後，各以借方減去貸方，再以期末減去期初，計算本期變動金額。'
+      openClose: '以期末減去期初，計算本期變動金額。',
+      openCloseBySide: '期初與期末各以借方減去貸方，再以期末減去期初，計算本期變動金額。'
     }
   };
   for (const view of ['classic', 'grid']) {
@@ -241,7 +241,7 @@ test('added policy codes use metadata-only comparison and unknown or failed corr
   assert.doesNotMatch(html.match(/<li class="value-assign">([\s\S]*?)<\/li>/)[1], /value="(?:manual|automatic|none)" checked/);
   f.pending[1].reject(new Error('synthetic comparison failure')); await settle();
   html = f.render().html;
-  assert.match(html, /來源值對應尚未確認/);
+  assert.match(html, /來源值對應讀取失敗/);
   assert.ok(html.includes('data-action="commit-gl">'), 'comparison failure must not disable confirmation');
   assert.doesNotMatch(html, /mapping-option-problems[^>]*>[^<]*人工與自動代碼不得重複/);
   assert.equal(f.pending.length, 2, 'a failure does not create an automatic retry loop');
@@ -250,7 +250,7 @@ test('added policy codes use metadata-only comparison and unknown or failed corr
   await settle();
   html = f.render().html;
   assert.match(html.match(/<li class="value-assign">([\s\S]*?)<\/li>/)[1], /value="none" checked/);
-  assert.doesNotMatch(html, /正在確認來源值對應|來源值對應尚未確認/);
+  assert.doesNotMatch(html, /正在確認來源值對應|來源值對應讀取失敗/);
 });
 
 test('comparison metadata pages do not cap the number of saved policy codes', async () => {
@@ -681,8 +681,9 @@ test('reimport keeps the current draft, drops missing columns and names them', (
   // 同一次開啟裡保留的是目前草稿，只有重開案件時帶回的 previousMapping 才是上次確認的配對。
   assert.equal(gl.reimportDraftOrigin, 'current');
   // 黃色提示不多做解釋，也不寫保留的是哪一份。保留目前草稿這件事，由上面對 reimportDraftOrigin 與 draft 的斷言核對。
-  assert.ok(html.includes('來源資料已變更，請檢查配對後按「確認配對」。'));
-  assert.ok(html.includes('新資料沒有這些來源欄，請重新選擇：總帳日期（原為「Date」）、人工/自動分錄（原為「Manual」）。'));
+  // 有來源欄不見時，提示只列出要重新選擇的欄位。
+  assert.ok(!html.includes('來源資料已變更'));
+  assert.ok(html.includes('找不到這些來源欄，請重新選擇：總帳日期（原為「Date」）、人工/自動分錄（原為「Manual」）</p>'));
   f.store.setMappingCommitted('gl', { mapping: gl.draft, mode: gl.amountMode, options: gl.options });
   assert.deepEqual(copy(f.store.getState().mapping.gl.droppedFields), [], 'a confirmed mapping clears the notice');
 });
@@ -890,8 +891,9 @@ test('mapping controls carry names from the field catalog and source values in b
 
   f.store.setMappingUiMode('grid');
   html = f.render().html;
-  assert.match(html, /<input class="form__input map-literal__input" type="text" id="mapping-gl-drCrDebitCode-literal" data-mapping-key="drCrDebitCode" aria-label="借方代碼" aria-describedby="mapping-gl-drCrDebitCode-literal-hint"/);
-  assert.ok(html.includes('id="mapping-gl-drCrDebitCode-literal-hint">輸入代表借方的代碼，例如 D 或 1</span>'));
+  assert.match(html, /<input class="form__input map-literal__input" type="text" id="mapping-gl-drCrDebitCode-literal" data-mapping-key="drCrDebitCode" aria-label="借方代碼"/);
+  // 輸入框的預設文字舉例說明要填的代碼。
+  assert.match(html, /id="mapping-gl-drCrDebitCode-literal"[^>]*placeholder="[^"]*D/);
   assert.ok(!html.includes('字面值（不是欄位名稱）'));
   // 表頭與報讀名稱用「JET 欄位」。
   assert.ok(html.includes('aria-label="來源欄「Manual」對應的 JET 欄位"'));
@@ -977,12 +979,12 @@ test('editing one setting retains grouped failures and the other groups navigati
   f.render().click('commit-gl'); await settle();
   f.render().change('[data-manual-blank]', 'manual');
   const html = f.render().html;
-  assert.match(html, /設定已修改，請重新確認/);
+  assert.match(html, /設定已修改，以下是上次確認時的問題/);
   assert.match(html, /Synthetic blank group/); assert.match(html, /Synthetic amount group/);
   assert.match(html, /data-focus-mapping-field="debitAmount"/);
   f.window.JetApi.mappingCommitGl = async () => ({ projectedRowCount: 10 });
   f.render().click('commit-gl'); await settle();
-  assert.doesNotMatch(f.render().html, /Synthetic blank group|Synthetic amount group|設定已修改，請重新確認/);
+  assert.doesNotMatch(f.render().html, /Synthetic blank group|Synthetic amount group|設定已修改/);
 });
 
 test('RDE selection and type changes preserve actual marked inner scrolling', () => {
@@ -1040,11 +1042,11 @@ test('reimport distinguishes the current in-session draft from a reloaded previo
   assert.equal(f.store.getState().mapping.gl.draft.description, 'Other');
   // 黃色提示不多做解釋，不分辨保留的是目前草稿還是上次確認的配對。兩種來源改由狀態與草稿內容核對。
   assert.equal(f.store.getState().mapping.gl.reimportDraftOrigin, 'current');
-  assert.match(f.render().html, /來源資料已變更，請檢查配對後按「確認配對」。/);
+  assert.match(f.render().html, /來源資料已變更，請檢查配對後按「確認配對」<\/p>/);
   f.store.restorePreviousMapping('gl', { mapping: f.mapping, mode: 'dual' }, Object.values(f.mapping));
   assert.equal(f.store.getState().mapping.gl.draft.description, 'Memo');
   assert.equal(f.store.getState().mapping.gl.reimportDraftOrigin, 'previous');
-  assert.match(f.render().html, /來源資料已變更，請檢查配對後按「確認配對」。/);
+  assert.match(f.render().html, /來源資料已變更，請檢查配對後按「確認配對」<\/p>/);
 });
 
 test('one-sided checkboxes update only the explicit list and keep stable focus and scroll keys', async () => {
@@ -1109,7 +1111,7 @@ test('a stale pending presence check cannot prevent a fresh check after the comp
 test('source-presence failures retain codes and expose an exact retry without an automatic loop', async () => {
   const f = await pendingPresenceFixture();
   f.pending[1].reject(new Error('Synthetic source check failure')); await settle();
-  assert.match(f.render().html, /尚未核對/); f.render(); assert.equal(f.pending.length, 2);
+  assert.match(f.render().html, /無法核對來源值/); f.render(); assert.equal(f.pending.length, 2);
   assert.deepEqual(copy(f.store.getState().mapping.gl.options.manualAutoPolicy.manualValues), ['M', 'TAIL']);
   f.render().retrySource('Manual');
   assert.deepEqual(copy(f.pending[2].payload), copy(f.pending[1].payload));
@@ -1257,7 +1259,6 @@ test('hand-entered policy overlaps are checked with metadata only before any sou
   let html = f.render().html;
   assert.match(html, /人工與自動代碼重複.*B6-NO-PROFILE/);
   assert.match(html, /data-action="load-manual-profile"/);
-  assert.match(html, /尚未核對/);
   assert.doesNotMatch(html, /NaN|共 0 種值|正在核對清單代碼|來源裡沒有這個值/);
   assert.equal(f.pending.length, 2, 'text comparison must not silently trigger a full-source existence scan');
   f.render().click('load-manual-profile');
@@ -1329,13 +1330,13 @@ test('single-side codes not yet checked against the source are named before conf
   // 一個代碼寫「此代碼」，多個寫「這些代碼」。
   // 黃色提示不多做解釋。「讀取來源值」按鈕就在旁邊，所以不另外提示先按它。
   assert.match(preflight(html),
-    /人工分錄代碼「1」尚未與來源核對；來源沒有此代碼時，有值的列都會視為自動分錄。<\/li>/);
+    /人工分錄代碼「1」尚未與來源核對，來源沒有此代碼時，有值的列都視為自動分錄<\/li>/);
   assert.ok(html.includes('data-action="commit-gl">'), 'the reminder does not add a frontend gate');
 
   f.store.patchGlMappingOptions({ manualAutoPolicy: { manualValues: [], automaticValues: ['0', 'N'],
     unlistedValueKind: 'manual', blankValueKind: 'manual' } });
   assert.match(preflight(f.render().html),
-    /自動分錄代碼「0、N」尚未與來源核對；來源沒有這些代碼時，有值的列都會視為人工分錄。<\/li>/);
+    /自動分錄代碼「0、N」尚未與來源核對，來源沒有這些代碼時，有值的列都視為人工分錄<\/li>/);
 
   f.store.patchGlMappingOptions({ manualAutoPolicy: { manualValues: ['M'], automaticValues: ['A'],
     unlistedValueKind: 'reject', blankValueKind: 'reject' } });
@@ -1361,7 +1362,7 @@ test('single-side codes not yet checked against the source are named before conf
   await settle();
   html = failed.render().html;
   assert.match(html, /讀取來源值失敗/);
-  assert.match(preflight(html), /人工分錄代碼「1」尚未與來源核對；來源沒有此代碼時，有值的列都會視為自動分錄。讀取來源值失敗，可按「重新載入」。/);
+  assert.match(preflight(html), /人工分錄代碼「1」尚未與來源核對，來源沒有此代碼時，有值的列都視為自動分錄<\/li>/);
   assert.ok(html.includes('data-action="commit-gl">'));
 });
 
@@ -1399,7 +1400,7 @@ test('creation date shortcut selects a date RDE and keeps the existing identity 
  const before=copy(f.window.exposedGlCommitPayload({},'signed').rdeFields);
  f.render().change('[data-rde-created-date]', 'Other');
  assert.deepEqual(copy(f.window.exposedGlCommitPayload({},'signed').rdeFields),before);
- assert.match(f.render().html,/另一個「傳票建立日」欄位會保留/);
+ assert.match(f.render().html,/另一個「傳票建立日」仍會保留/);
  f.render().click('cancel-created-date');
  assert.deepEqual(copy(f.window.exposedGlCommitPayload({},'signed').rdeFields),before);
  assert.doesNotMatch(f.render().html,/data-action="confirm-created-date"/);
@@ -1444,7 +1445,7 @@ test('reopening preserves an existing RDE field id through confirmation', async 
   const gl = f.store.getState().mapping.gl; assert.equal(gl.committed, null); assert.deepEqual(copy(gl.options.rdeFields), [field]);
   // 黃色提示不說明保留的是哪一份配對，保留上次確認的配對這件事改由狀態核對。
   assert.equal(gl.reimportDraftOrigin, 'previous');
-  const page = f.render(); assert.match(page.html, /來源資料已變更，請檢查配對後按「確認配對」。/);
+  const page = f.render(); assert.match(page.html, /來源資料已變更，請檢查配對後按「確認配對」<\/p>/);
   f.window.JetApi.mappingCommitGl = payload => { sent.push(payload); return Promise.resolve({ projectedRowCount: 1 }); };
   page.click('commit-gl'); await settle(); assert.equal(sent.length, 1); assert.deepEqual(copy(sent[0].rdeFields), [field]);
 });

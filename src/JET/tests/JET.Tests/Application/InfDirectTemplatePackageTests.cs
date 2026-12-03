@@ -81,11 +81,13 @@ public sealed class InfDirectTemplatePackageTests(ReportExportFixture fixture)
                 value => value.Contains("Run ID", StringComparison.OrdinalIgnoreCase));
 
             var allFields = workbook.Worksheet(AllFieldsSheet);
+            // 已配對的來源欄寫配對後的名稱，和其他報告的明細相同。
+            // 這份配對的金額用借方旗標判斷借貸，金額與借方旗標兩欄沒有在原位置改名，所以照舊寫來源欄名。
             Assert.Equal(
                 new[]
                 {
-                    "傳票號碼", "傳票日期", "核准日期", "科目代號",
-                    "科目名稱", "摘要", "金額", "借方旗標"
+                    "傳票號碼_JE", "總帳日期_JE", "傳票核准日_JE", "會計科目編號_JE",
+                    "會計科目名稱_JE", "傳票摘要_JE", "金額", "借方旗標"
                 },
                 allFields.Row(1).Cells(1, 8).Select(cell => cell.GetString()).ToArray());
             Assert.Equal(8, allFields.LastColumnUsed()!.ColumnNumber());

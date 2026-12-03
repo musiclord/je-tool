@@ -177,7 +177,7 @@ public static class GlMappingOptionsRules
         if (!ManualAutoValueKindNames.HasRequiredCodes(normalizedManualPolicy))
         {
             throw new ArgumentException(
-                "人工與自動代碼各需至少一個非空白值；使用單側清單時，另一側須明確指定為補集。",
+                "人工與自動代碼各需至少一個非空白值。",
                 nameof(options));
         }
 

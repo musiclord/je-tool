@@ -201,7 +201,7 @@ public sealed class OpenXmlSaxTableReader : ITabularFileReader
             stream?.Dispose();
             throw new JetActionException(
                 JetErrorCodes.FileReadError,
-                $"檔案「{Path.GetFileName(filePath)}」不是可讀取的 Excel 活頁簿，或內容已損壞。請用 Excel 開啟並另存為 .xlsx 後重試。",
+                $"檔案「{Path.GetFileName(filePath)}」不是可讀取的 Excel 活頁簿，請用 Excel 開啟並另存為 .xlsx 後重試。",
                 innerException: ex);
         }
     }

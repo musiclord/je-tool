@@ -16,7 +16,7 @@
   var historyNewestId = null;
   var HISTORY_PAGE_SIZE = Ui.REPORT_HISTORY_PAGE_SIZE;
   // 只在第五步真的有尚未儲存的條件時才顯示，所以不另外寫常駐說明。
-  var UNSAVED_DRAFT_NOTICE = '「進階條件篩選」還有尚未儲存的條件，儲存成情境後才會納入底稿。';
+  var UNSAVED_DRAFT_NOTICE = '「進階條件篩選」有尚未儲存的條件，儲存成情境才會納入底稿';
   // 預篩選報告預設會一起產出。使用者可以取消勾選，取消只影響預篩選報告這一份。
   var includePrescreenReport = true;
 
@@ -33,13 +33,12 @@
     return run && run.resultRef ? run.resultRef.resultId : null;
   }
 
-  /* 決定預篩選報告的匯出選項怎麼呈現。顯示文字一律由 Ui.prescreenPositioningCopy 提供，有預篩選結果時用後端回傳的版本。
+  /* 決定預篩選報告的匯出選項怎麼呈現。
      這裡只組合三個既有的狀態：使用者有沒有勾選、目前有沒有有效的預篩選結果，以及完整性測試是否判定可以繼續。 */
   function prescreenExportPlan(state) {
     var eligibility = Ui.completenessEligibility(state.results.validate);
     var currentResultId = state.staleState && state.staleState.prescreen ? null : resultId(state.results.prescreen);
     return {
-      positioning: Ui.prescreenPositioningCopy(state.results.prescreen),
       isEligible: eligibility.isEligible,
       gateReason: eligibility.reason,
       currentResultId: currentResultId,
@@ -50,12 +49,9 @@
   }
 
   function prescreenExportOptionHtml(plan) {
+    // 要先補跑預篩選時，按鈕文字已寫明，這裡只在勾選不會生效時寫出原因。
     var blocked = includePrescreenReport && !plan.currentResultId && !plan.isEligible;
-    var notice = plan.needsRun
-      ? plan.positioning.exportPendingRunGuidance
-      : (blocked
-        ? plan.gateReason + ' 本次只會產生工作底稿。'
-        : '');
+    var notice = blocked ? plan.gateReason : '';
     return (
       '<section class="prescreen-export" aria-labelledby="prescreen-export-heading">' +
         '<h3 class="scenario-export-selection__title" id="prescreen-export-heading">一併產出的報告</h3>' +
@@ -64,8 +60,6 @@
             (includePrescreenReport ? ' checked' : '') + '>' +
           '<span class="scenario-export-option__copy">' +
             '<span class="scenario-export-option__name">預篩選報告</span>' +
-            '<span class="scenario-export-option__meta">' +
-              Ui.esc(plan.positioning.exportDefaultGuidance) + '</span>' +
           '</span>' +
         '</label>' +
         (notice
@@ -89,10 +83,10 @@
     return (readBack && readBack({ groups: scenario.groups || [], __preserveJoins: true }, true)) || '已儲存篩選情境';
   }
 
+  // 匯出時帶的情境版本。沒有可用的篩選版本時是 null。
   function filterRevision(state) {
-    var resultRef = state.filterResultRef;
-    if (!resultRef || resultRef.populationScope !== 'auditPeriod') { return null; }
-    return resultRef.revision || null;
+    var resultRef = Ui.currentFilterResultRef(state);
+    return resultRef ? resultRef.revision : null;
   }
 
   // 匯出按鈕可以按的條件：有目前可用的資料驗證結果，完整性測試判定可以繼續，而且已儲存的情境都能套用目前的規則。
@@ -102,6 +96,12 @@
     return !!resultId(state.results.validate) && (!hasScenarios || !!filterRevision(state)) &&
       Ui.completenessEligibility(state.results.validate).isEligible;
   }
+
+  // 第五步只改情境名稱與動機時呼叫。勾選是照情境版本記的，版本一換就會回到全部勾選；
+  // 改名只換版本、情境沒有增減也沒有換順序，所以把目前的勾選接到新版本上。
+  Ui.keepExportScenarioSelection = function (previousRevision, nextRevision) {
+    if (selectedScenarioPositions !== null && selectionRevision === previousRevision) { selectionRevision = nextRevision; }
+  };
 
   function allScenarioPositions(state) {
     return (state.filter.savedScenarios || []).map(function (_, index) { return index + 1; });
@@ -144,8 +144,6 @@
         '<div class="scenario-export-selection__head">' +
           '<div>' +
             '<h3 class="scenario-export-selection__title" id="scenario-export-heading">納入底稿的篩選情境</h3>' +
-            '<p class="scenario-export-selection__hint">條件儲存時間：' +
-              Ui.esc(filterRevision(state) ? Ui.formatDateTime(filterRevision(state)) : '尚未套用目前規則') + '。</p>' +
             (Ui.FilterStep && Ui.FilterStep.hasUnsavedScenarioChanges && Ui.FilterStep.hasUnsavedScenarioChanges()
               ? '<p class="form-notice form-notice--warning" data-bind="export-unsaved-draft">' + Ui.esc(UNSAVED_DRAFT_NOTICE) + '</p>'
               : '') +
@@ -192,8 +190,6 @@
         '<span class="completion__mark" aria-hidden="true">✓</span>' +
         '<div class="completion__copy">' +
           '<h3 class="completion__title" id="completion-heading">案件流程已完成</h3>' +
-          '<p class="completion__body">本次工作底稿已儲存至案件資料夾。' +
-            '需要調整情境時，可重新選擇後再次匯出。</p>' +
           '<div class="completion__tags">' + tags + '</div>' +
         '</div>' +
       '</section>'
@@ -249,7 +245,7 @@
           '</div>' +
           // 翻頁會整頁換掉，所以新的一頁只淡入，避免五十張文件卡一起收起又長出來。只有同一頁裡新產生的底稿才用長出來的動畫。
           '<div data-motion="fade" data-motion-key="workingPapers-page-' + historyPage + '">' +
-          Ui.reportListHtml(visibleWorkingPapers, '尚未產生工作底稿。', { history: true, reveal: true, motion: 'workingPapers' }) +
+          Ui.reportListHtml(visibleWorkingPapers, '尚未產生工作底稿', { history: true, reveal: true, motion: 'workingPapers' }) +
           '</div>' +
           // 換頁沿用明細表共用的分頁外觀，一頁仍是 50 份文件，只有一頁時不顯示分頁。
           Ui.pageControlsHtml(historyPage + 1, workingPapers.length, { pageSize: HISTORY_PAGE_SIZE,
@@ -358,9 +354,8 @@
     if ((!completed && state.cancellationRequested) || state.project !== project
         || resultId(state.results.validate) !== payload.validationResultId
         || filterRevision(state) !== payload.scenarioRevision) {
-      var error = new Error('後續底稿產生已取消，已完成的報告會保留。');
+      var error = new Error('後續底稿產生已取消');
       error.code = 'operation_cancelled';
-      error.completedResultsPreserved = true;
       throw error;
     }
   }

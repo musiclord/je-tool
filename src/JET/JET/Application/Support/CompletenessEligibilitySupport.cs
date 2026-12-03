@@ -133,15 +133,7 @@ internal static class CompletenessEligibilitySupport
                 return ParsedSummaryFacts.Invalid;
             }
 
-            var isCurrentLogicVersion = TryGetUniqueProperty(root, "resultRef", out var resultRef)
-                && resultRef.ValueKind == JsonValueKind.Object
-                && TryGetUniqueProperty(resultRef, "logicVersion", out var version)
-                && version.ValueKind == JsonValueKind.String
-                && string.Equals(
-                    version.GetString(),
-                    RuleLogicVersions.Validation,
-                    StringComparison.Ordinal);
-
+            var isCurrentLogicVersion = RuleLogicVersions.IsCurrent(run);
             if (isCurrentLogicVersion)
             {
                 ValidationSummaryShapeValidator.Require(root);

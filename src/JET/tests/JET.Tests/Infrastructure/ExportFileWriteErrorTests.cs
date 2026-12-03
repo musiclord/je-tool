@@ -25,10 +25,10 @@ public sealed class ExportFileWriteErrorTests
     /// <summary>Windows 的 ERROR_DISK_FULL 包成 HRESULT 的值。</summary>
     private const int DiskFullHResult = unchecked((int)0x80070070);
 
-    private const string CaseDiskFull = "案件所在磁碟的空間不足，檔案無法寫入，本次未產生。請釋放空間後再試一次。";
+    private const string CaseDiskFull = "案件所在磁碟的空間不足，檔案未產生，請釋放空間後再試一次。";
 
     private const string CaseFolderNoWriteAccess =
-        "無法寫入案件資料夾，本次未產生。請確認案件資料夾不是唯讀，而且目前的 Windows 帳號可以寫入，再試一次。";
+        "無法寫入案件資料夾，檔案未產生，請確認資料夾不是唯讀且 Windows 帳號可以寫入。";
 
     private const string CaseId = "匯出檔寫入錯誤案件";
 
@@ -150,7 +150,7 @@ public sealed class ExportFileWriteErrorTests
 
         Assert.NotNull(translated);
         Assert.Equal(JetErrorCodes.FileReadError, translated.Code);
-        Assert.Equal("案件所在磁碟的空間不足，系統沒有開始作業。請釋放空間後再試一次。", translated.Message);
+        Assert.Equal("案件所在磁碟的空間不足，請釋放空間後再試一次。", translated.Message);
     }
 
     [Fact]
@@ -244,7 +244,7 @@ public sealed class ExportFileWriteErrorTests
             }));
 
         Assert.Equal(JetErrorCodes.FileReadError, exception.Code);
-        Assert.Equal("Windows 暫存資料夾所在磁碟的空間不足，本次未產生。請釋放空間後再試一次。", exception.Message);
+        Assert.Equal("Windows 暫存資料夾所在磁碟的空間不足，檔案未產生，請釋放空間後再試一次。", exception.Message);
         Assert.Equal(DiskFullHResult, Assert.IsAssignableFrom<IOException>(exception.InnerException).HResult);
     }
 
@@ -263,7 +263,7 @@ public sealed class ExportFileWriteErrorTests
 
         Assert.Equal(JetErrorCodes.FileReadError, exception.Code);
         Assert.Equal(
-            "無法寫入 Windows 暫存資料夾，本次未產生。請確認目前的 Windows 帳號可以寫入暫存資料夾，再試一次。",
+            "無法寫入 Windows 暫存資料夾，檔案未產生，請確認 Windows 帳號可以寫入暫存資料夾。",
             exception.Message);
         Assert.IsType<UnauthorizedAccessException>(exception.InnerException);
     }
@@ -370,7 +370,7 @@ public sealed class ExportFileWriteErrorTests
 
             Assert.Equal(JetErrorCodes.FileReadError, exception.Code);
             Assert.Equal(
-                "無法寫入 JET 的案件位置，系統沒有開始作業。請確認案件位置不是唯讀，而且目前的 Windows 帳號可以寫入，再試一次。",
+                "無法寫入 JET 的案件位置，請確認案件位置不是唯讀且 Windows 帳號可以寫入。",
                 exception.Message);
             Assert.IsType<UnauthorizedAccessException>(exception.InnerException);
         }

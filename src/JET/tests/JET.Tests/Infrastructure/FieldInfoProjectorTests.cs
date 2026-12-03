@@ -550,6 +550,36 @@ public sealed class FieldInfoProjectorTests
     }
 
     /// <summary>
+    /// 來源欄剛好叫 JET 的輸出欄名「傳票金額_JE」時要讓出原名。另一欄剛好叫「傳票金額_JE（來源）」時，讓名要再加一次「（來源）」，
+    /// 兩欄才不會同名。讓名的那一欄說明寫原名，另一欄照原名留著。
+    /// </summary>
+    [Fact]
+    public void ProjectGl_YieldedNameIsAlsoASourceColumn_AddsTheSuffixAgain()
+    {
+        var source = new[]
+        {
+            new FieldInfoState(1, "傳票編號", null, LegacyFieldKind.Text, 8, null, 8, true),
+            new FieldInfoState(2, "金額", null, LegacyFieldKind.Number, 0, 2, 7, true),
+            new FieldInfoState(3, "傳票金額_JE", null, LegacyFieldKind.Number, 0, 2, 7, true),
+            new FieldInfoState(4, "傳票金額_JE（來源）", null, LegacyFieldKind.Text, 8, null, 8, true)
+        };
+        var mapping = new Dictionary<string, string>
+        {
+            [GlMappingKeys.VoucherNumber] = "傳票編號",
+            [GlMappingKeys.Amount] = "金額"
+        };
+
+        var definitions = FieldInfoProjector.ProjectGl(source, new GlMappingSpec(mapping, GlAmountMode.SignedAmount), moneyScale: 100);
+
+        Assert.Equal("傳票金額_JE（來源）（來源）", definitions[2].FieldName);
+        Assert.Equal("傳票金額_JE", definitions[2].Description);
+        Assert.Equal(FieldInfoOrigin.Source, definitions[2].Origin);
+        Assert.Equal("傳票金額_JE（來源）", definitions[3].FieldName);
+        Assert.Null(definitions[3].Description);
+        Assert.Single(definitions, static definition => definition.FieldName == "傳票金額_JE");
+    }
+
+    /// <summary>
     /// 傳票核准日選「與總帳日期相同」時會追加欄位，它的說明句裡兩個欄位名稱都照原樣寫，前後不加任何符號。
     /// 「同」與「來源」照舊版和總帳日期_JE 連著寫，中間不空格。
     /// </summary>

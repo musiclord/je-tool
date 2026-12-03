@@ -440,7 +440,7 @@ public sealed class CsvTableReaderTests
                 reader.ReadColumnsAsync(new TabularSourceRequest(path, LeadingRowsToSkip: 5), CancellationToken.None));
             Assert.Equal(JetErrorCodes.EmptyWorkbook, tooFar.Code);
             // 訊息要指出從第幾列起沒有內容，不能只籠統地說檔案找不到標頭列。
-            Assert.Equal($"檔案「{Path.GetFileName(path)}」從第 6 列起沒有內容，找不到欄名。請確認欄名所在的列。", tooFar.Message);
+            Assert.Equal($"檔案「{Path.GetFileName(path)}」從第 6 列起沒有內容，請確認「欄名在第幾列」。", tooFar.Message);
         }
         finally
         {
@@ -566,7 +566,7 @@ public sealed class CsvTableReaderTests
 
             Assert.Single(inspection.Columns!);
             var notice = Assert.Single(inspection.Notices ?? []);
-            Assert.Contains("報表", notice, StringComparison.Ordinal);
+            Assert.Contains("只讀到一欄", notice, StringComparison.Ordinal);
             Assert.Contains("Excel", notice, StringComparison.Ordinal);
             // 待匯入清單有「欄名在第幾列」這一格。標題列在欄名前面時，提醒除了提到 Excel，也要指出「欄名在第幾列」那一格。
             Assert.Contains("欄名在第幾列", notice, StringComparison.Ordinal);

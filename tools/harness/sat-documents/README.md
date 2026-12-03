@@ -11,7 +11,7 @@
 | Technical Document.docx、Design Principle.docx、Code Review/Code review rule.docx、Code Review/Unit test rule.docx | source 的同名 Markdown；版面與樣式寫在 Build-Documents.py | Build-Documents.py |
 | Code Review/Code review.xlsx | Build-ReviewData.py 內的檢查項目、核心查核邏輯與固定值清單 | Build-ReviewData.py、Build-Workbooks.mjs |
 | Code Review/Unit test Report.xlsx | 測試程式的結果檔；「測試案例」的測試項目寫在 Build-ReviewData.py，每一項對應 src/JET/tests/JET.Tests/Fixtures/audit-logic-cases.json 的案例，各案例的結果在 source/test-record.json 的 reviewCases | Build-ReviewData.py、Export-SatEvidence.py、Build-Workbooks.mjs |
-| 版本更新紀錄.xlsx | source/release-notes.json | Build-Workbooks.mjs |
+| 版本更新紀錄.xlsx | 使用者自己在 Excel 填，腳本不產生也不覆寫（裁定 2026-12-02-11）；source/release-notes.json 只剩 version 還有腳本在讀，Build-Workbooks.mjs 把它寫進兩份活頁簿的「軟體與版本」，檔案裡其他欄位已經沒有腳本使用 | 無 |
 | Workflow.xlsx | source/workflow.json | Build-Workflow.py |
 | Diagrams/ERD.txt、ERD.png | 產品程式的建表語句，分組與關聯在 source/diagrams/erd.json | Build-Diagrams.mjs |
 | Diagrams/Structure Diagrams/Class Diagram.txt 與同名 .png | source/diagrams/uml.json | Build-Diagrams.mjs |
@@ -95,7 +95,11 @@ python tools/harness/sat-documents/Export-SatEvidence.py --cases-trx artifacts/h
 
 複核規則要求測試在送交複核的那個版本上通過。兩份活頁簿以「軟體與版本」欄寫出受測與複核的版本，不另外記 commit ID。
 
-報告的標題、測試資料、驗收條件、涵蓋率量測方式與模組名稱「Host（JET 資料夾最上層的原始檔）」寫在 Export-SatEvidence.py，轉換時寫進 source/test-record.json。只改文字、不重新執行測試時，腳本與 JSON 兩邊要改成一樣。
+報告的標題、測試資料、驗收條件、涵蓋率量測方式與模組名稱 Host 寫在 Export-SatEvidence.py，轉換時寫進 source/test-record.json。
+Host 指 JET 資料夾最上層、不屬於任何子資料夾的原始檔，名稱寫在 `ROOT_MODULE`。只改文字、不重新執行測試時，腳本與 JSON 兩邊要改成一樣。
+「程式碼涵蓋率」工作表最後一欄寫各模組沒涵蓋的範圍與測試方式，文字也寫在 Export-SatEvidence.py 的 `COVERAGE_NOTES`。
+量測結果出現沒有說明的模組，或 `COVERAGE_NOTES` 有這次沒量到的模組時，轉換工具停止。
+重新量測後，依新的逐行資料確認每一句仍是事實再轉換；沒涵蓋的主要是哪幾類程式改變時，句子跟著改。
 
 ## 更新 Word、Excel 與圖表
 

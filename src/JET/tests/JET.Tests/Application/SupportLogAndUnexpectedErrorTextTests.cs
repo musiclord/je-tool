@@ -14,7 +14,7 @@ namespace JET.Tests.Application;
 /// </summary>
 public sealed class SupportLogAndUnexpectedErrorTextTests
 {
-    private const string UnexpectedErrorSentence = "發生非預期的錯誤，此操作未完成。請再試一次。";
+    private const string UnexpectedErrorSentence = "發生非預期的錯誤，請再試一次。";
 
     [Fact]
     public async Task SupportLogExport_WithoutProject_WritesAllRecordsToLogsFolder()

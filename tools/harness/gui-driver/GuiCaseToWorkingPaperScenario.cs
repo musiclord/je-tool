@@ -17,7 +17,12 @@ internal static partial class GuiScenarios
         Task Choose(string selector, string value) => ChooseOptionAsync(cdp, process, selector, value, outcome, ct);
         Task Check(string expression) => WaitForProbeAsync(cdp, process,
             "(()=>{var state=window.JetStore.getState();return {idle:!state.busy,ok:!!(" + expression +
-            "),step:state.currentStepIndex,messages:state.messages.slice(-2).map(m=>m.text)};})()", value => value,
+            "),step:state.currentStepIndex,messages:state.messages.slice(-3).map(m=>m.text)," +
+            // 第二步選完來源檔後卡住時，記下匯入面板是否打開、待匯入清單有幾列、哪幾列讀檔失敗，以及「開始匯入」能不能按。
+            "wizardOpen:!!document.querySelector('.wizard-pane'),pendingRows:document.querySelectorAll('.pending-row').length," +
+            "pendingErrors:Array.from(document.querySelectorAll('.pending-row__error')).map(e=>e.textContent.slice(0,120))," +
+            "confirmDisabled:document.querySelector('[data-action=wizard-confirm]')?.disabled??null," +
+            "busyLabel:state.busyLabel,glRows:state.importState.gl?.rowCount??null,tbRows:state.importState.tb?.rowCount??null};})()", value => value,
             value => ReadBoolean(value, "idle") && ReadBoolean(value, "ok"), "case_to_working_paper_failed", ct,
             value => outcome.LastFilterProbe = value.Clone());
         outcome.RecordStage("blank_case_creation");

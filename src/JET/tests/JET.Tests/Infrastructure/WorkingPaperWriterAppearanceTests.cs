@@ -385,10 +385,9 @@ public sealed class WorkingPaperWriterAppearanceTests
             }
             else
             {
-                Assert.Empty(worksheet.Elements<SheetViews>());
+                // 接續的工作表照第一頁的顯示比例、邊界與紙張，由 WorkingPaperWriterContinuationPageLayoutTests 核對。
+                // JET 不另外加窗格。
                 Assert.Empty(worksheet.Descendants<Pane>());
-                Assert.Empty(worksheet.Elements<PageMargins>());
-                Assert.Empty(worksheet.Elements<PageSetup>());
             }
         }
     }

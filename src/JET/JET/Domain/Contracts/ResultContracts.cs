@@ -90,6 +90,15 @@ public interface IFilterScenarioStore
         SavedFilterScenario scenario,
         CancellationToken cancellationToken);
 
+    /// <summary>
+    /// 只改一個情境的名稱、動機、定義與保存時間，依 <see cref="SavedFilterScenario.ScenarioId"/> 找到那一筆。
+    /// 條件沒有改變，所以存好的結果、其他情境與結果過期旗標都不動。
+    /// </summary>
+    Task RenameAsync(
+        string projectId,
+        SavedFilterScenario scenario,
+        CancellationToken cancellationToken);
+
     Task<IReadOnlyList<SavedFilterScenario>> ListAsync(
         string projectId,
         CancellationToken cancellationToken);

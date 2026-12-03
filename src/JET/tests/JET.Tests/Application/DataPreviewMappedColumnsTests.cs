@@ -8,7 +8,8 @@ namespace JET.Tests.Application;
 /// <summary>
 /// 資料預覽的 GL 與 GL(未納入測試) 頁依已確認的配對列欄位：
 /// 核心欄位之後接已配對的選填欄位與攸關資料元素欄位，未配對的不列，借方與貸方金額不分欄。兩頁列同一組欄位，
-/// GL(未納入測試) 最後多一欄未納入原因。欄名和欄位配對畫面相同，回應的 columnDetails 逐欄寫出名稱與型別。
+/// GL(未納入測試) 最後多一欄未納入原因。欄名和報告上的配對後欄位名稱相同，借貸別與未納入原因在報告上沒有配對後名稱，
+/// 照畫面的名稱。回應的 columnDetails 逐欄寫出名稱與型別。
 /// 金額照資料庫存的值換算，保留到小數第四位；來源超過四位時在確認配對時四捨五入。
 /// 預期值是下列每個合成來源逐列手算的固定答案，四捨五入的兩格另外直接讀資料庫存的整數核對。
 /// </summary>
@@ -16,13 +17,13 @@ public sealed class DataPreviewMappedColumnsTests
 {
     private static readonly (string Key, string Label, string ValueType)[] CoreColumns =
     [
-        ("voucherNumber", "傳票號碼", "text"),
-        ("lineItem", "傳票文件項次", "text"),
-        ("glDate", "總帳日期", "date"),
-        ("accountNumber", "會計科目編號", "text"),
-        ("accountName", "會計科目名稱", "text"),
-        ("description", "傳票摘要", "text"),
-        ("amount", "金額", "amount"),
+        ("voucherNumber", "傳票號碼_JE", "text"),
+        ("lineItem", "傳票文件項次_JE_S", "text"),
+        ("glDate", "總帳日期_JE", "date"),
+        ("accountNumber", "會計科目編號_JE", "text"),
+        ("accountName", "會計科目名稱_JE", "text"),
+        ("description", "傳票摘要_JE", "text"),
+        ("amount", "傳票金額_JE", "amount"),
         ("drCr", "借貸別", "text")
     ];
 
@@ -74,15 +75,15 @@ public sealed class DataPreviewMappedColumnsTests
         (string Key, string Label, string ValueType)[] expectedColumns =
         [
             .. CoreColumns,
-            ("approvalDate", "傳票核准日", "date"),
-            ("sourceModule", "分錄來源模組", "text"),
-            ("createdBy", "傳票建立人員", "text"),
-            ("approvedBy", "傳票核准人員", "text"),
-            ("manualAuto", "人工/自動分錄", "text"),
-            ("postingStatus", "過帳狀態", "text"),
-            (rde["合成部門"], "合成部門", "text"),
-            (rde["合成到期日"], "合成到期日", "date"),
-            (rde["合成外幣金額"], "合成外幣金額", "amount")
+            ("approvalDate", "傳票核准日_JE", "date"),
+            ("sourceModule", "分錄來源模組_JE", "text"),
+            ("createdBy", "傳票建立人員_JE", "text"),
+            ("approvedBy", "傳票核准人員_JE", "text"),
+            ("manualAuto", "人工傳票否_JE_S", "text"),
+            ("postingStatus", "過帳碼_JE", "text"),
+            (rde["合成部門"], "合成部門_JE", "text"),
+            (rde["合成到期日"], "合成到期日_JE", "date"),
+            (rde["合成外幣金額"], "合成外幣金額_JE", "amount")
         ];
 
         var gl = await host.DispatchAsync("query.dataPreview", """{ "dataset": "gl" }""");
@@ -153,9 +154,9 @@ public sealed class DataPreviewMappedColumnsTests
         (string Key, string Label, string ValueType)[] expectedColumns =
         [
             .. CoreColumns,
-            ("approvalDate", "傳票核准日", "date"),
-            ("createdBy", "傳票建立人員", "text"),
-            (rde["合成到期日"], "合成到期日", "date")
+            ("approvalDate", "傳票核准日_JE", "date"),
+            ("createdBy", "傳票建立人員_JE", "text"),
+            (rde["合成到期日"], "合成到期日_JE", "date")
         ];
 
         var gl = await host.DispatchAsync("query.dataPreview", """{ "dataset": "gl" }""");

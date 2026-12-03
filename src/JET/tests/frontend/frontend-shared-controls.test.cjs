@@ -73,10 +73,16 @@ test('native date hints do not promise pasted formats outside the list', () => {
     assert.doesNotMatch(f.$('.value-editor').textContent, /Excel 序列值|民國年/);
   }
   const list = dateFixture({ type: 'fieldValue', field: 'glDate', operator: 'in', values: ['2025-01-01'] });
-  // 日期清單的說明寫純數字不當成日期，沒有提到 Excel 序列值。
+  // 日期清單的說明列出可用的日期寫法，沒有提到 Excel 序列值。案件開了民國年選項時多一個民國年的例子，
+  // 沒開時不提民國年。這是使用者定的寫法。
+  list.store.getState().project.rocDateEnabled = true; list.store.touch();
   const listText = list.$('.value-editor').textContent;
-  assert.match(listText, /20250801.*民國年依案件設定.*純數字不當成日期/);
-  assert.doesNotMatch(listText, /Excel 序列值/);
+  assert.match(listText, /20250801 或 114\/8\/1/);
+  assert.doesNotMatch(listText, /民國年|Excel 序列值/);
+  list.store.getState().project.rocDateEnabled = false; list.store.touch();
+  const withoutRoc = list.$('.value-editor').textContent;
+  assert.match(withoutRoc, /2025\.8\.1 或 20250801/);
+  assert.doesNotMatch(withoutRoc, /114\/8\/1|民國年|Excel 序列值/);
 });
 
 // 純數字不當成 Excel 序列值，六個值全部保留原文送出，並寫出無法辨識。
@@ -160,8 +166,8 @@ test('amount lists count the value limit by scaled amounts like the backend', ()
   const state = f.store.getState();
   state.project.moneyScale = 100;
   const values = f.window.JetUi.FilterValues;
-  const limit = { in: '每條最多 100 個值。請拆成多條條件，放進子條件組，用 OR 連接。',
-    notIn: '每條最多 100 個值。請拆成多條條件，放進子條件組，用 AND 連接。' };
+  const limit = { in: '每條最多 100 個值，請拆成多條條件，用 OR 連接',
+    notIn: '每條最多 100 個值，請拆成多條條件，用 AND 連接' };
   for (const operator of ['in', 'notIn']) {
     const typed = hundred.concat(['1,000', '2000.004']);
     const merged = { ...rule, operator, values: typed };
@@ -278,18 +284,58 @@ test('account search waits for submission and shares load errors and category la
   assert.deepEqual(plain(rule.values), ['0010']);
 });
 
+// 科目清單讀取時畫面程式出錯，例如 TypeError，英文原文不顯示，改寫和第四步科目清單相同的那一句，旁邊照樣有「重新載入」。
+test('an account tree read that fails with a program error shows the step four account list sentence and a reload button', async () => {
+  const rule = { type: 'fieldValue', field: 'accountNumber', operator: 'in', values: ['0010'] };
+  const f = dateFixture(rule);
+  const form = f.$('[data-account-tree-search-form]');
+  const input = form.querySelector('input'); input.value = '1103'; input.fire('input');
+  form.fire('submit');
+  f.request('queryAccountMappingPage').reject(new TypeError('synthetic program error')); await settle(); await settle();
+  const notice = f.$('[data-account-tree] [data-load-failure]');
+  assert.ok(notice, 'a failure notice in place');
+  assert.match(notice.textContent, /科目清單載入失敗/);
+  assert.doesNotMatch(notice.textContent, /synthetic program error/);
+  const retry = notice.querySelector('[data-account-tree-retry]');
+  assert.ok(retry, 'a reload button in the notice');
+  assert.equal(retry.textContent, '重新載入');
+});
+
+// 科目清單被使用者取消，或被另一項作業擋下時不算失敗，不放警示框，也不寫後端的原因。
+// 原位置寫出共用的那一句並附上「重新載入」。畫面不會自己再讀，按下「重新載入」才用同一個條件再讀一次。
+for (const [code, sentence] of [['operation_cancelled', '讀取已取消'], ['operation_in_progress', '另一項作業還在進行，請等它完成後再試。']]) {
+  test('an account tree read that ends with ' + code + ' is not a failure and reloads the same page', async () => {
+    const rule = { type: 'fieldValue', field: 'accountNumber', operator: 'in', values: ['0010'] };
+    const f = dateFixture(rule);
+    const form = f.$('[data-account-tree-search-form]');
+    const input = form.querySelector('input'); input.value = '1103'; input.fire('input');
+    form.fire('submit');
+    const request = f.request('queryAccountMappingPage');
+    request.reject({ code, message: '合成後端說明' }); await settle(); await settle();
+    const tree = f.$('[data-account-tree]');
+    assert.equal(tree.querySelector('[data-load-failure]'), null, 'no failure notice');
+    assert.doesNotMatch(tree.textContent, /科目清單載入失敗|合成後端說明/);
+    const notice = tree.querySelector('[data-load-interruption]');
+    assert.ok(notice, 'an ordinary notice in place');
+    assert.match(notice.textContent, new RegExp(sentence));
+    const retry = notice.querySelector('[data-account-tree-retry]');
+    assert.ok(retry, 'a reload button in the notice');
+    assert.equal(retry.textContent, '重新載入');
+    const reads = () => f.requests.filter(item => item.action === 'queryAccountMappingPage').length;
+    f.draw();
+    assert.equal(reads(), 1, 'the list is not read again by itself');
+    f.click('[data-account-tree-retry]');
+    assert.equal(reads(), 2);
+    assert.deepEqual(plain(f.request('queryAccountMappingPage').payload), plain(request.payload));
+    assert.deepEqual(plain(rule.values), ['0010']);
+  });
+}
+
 test('table search uses the same search box and action wording', () => {
   const f = usageJourneyFixture('filter');
   f.dom.content.innerHTML = f.window.JetUi.pageSearchHtml('依傳票號碼搜尋');
   assert.ok(f.$('[data-page-search][data-search-box]'));
   assert.equal(f.$('[data-page-search] button[type="submit"]').textContent, '搜尋');
-});
-
-test('person-list instructions use ordinary shared help text', () => {
-  const f = dateFixture({ type: 'fieldValue', field: 'createdBy', operator: 'in', values: [] });
-  const note = f.dom.content.querySelectorAll('.help-text').find(node => /姓名或員工代碼/.test(node.textContent));
-  assert.ok(note);
-  assert.equal(note.classList.contains('form-notice'), false);
 });
 
 test('compound actions are directly visible in the group heading', () => {

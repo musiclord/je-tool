@@ -32,7 +32,7 @@ public sealed class EmbeddedReportTemplateFailureTests
 
         Assert.Equal(JetErrorCodes.FileReadError, exception.Code);
         // 訊息不寫「可能」，只寫使用者接下來能做什麼。
-        Assert.Equal("無法讀取 JET 內附的範本「ValidationReport.xlsx」。請重新下載 JET 後再匯出。", exception.Message);
+        Assert.Equal("無法讀取 JET 內附的範本「ValidationReport.xlsx」，請重新下載 JET 後再匯出。", exception.Message);
     }
 
     [Fact]
@@ -51,7 +51,7 @@ public sealed class EmbeddedReportTemplateFailureTests
 
         Assert.Equal(JetErrorCodes.FileReadError, exception.Code);
         // 訊息不寫「可能」，只寫使用者接下來能做什麼。
-        Assert.Equal("無法填入 JET 內附的範本「ValidationReport.xlsx」。請重新下載 JET 後再匯出。", exception.Message);
+        Assert.Equal("無法填入 JET 內附的範本「ValidationReport.xlsx」，請重新下載 JET 後再匯出。", exception.Message);
     }
 
     [Fact]
@@ -264,7 +264,7 @@ public sealed class EmbeddedReportTemplateFailureTests
             CancellationToken.None));
 
         Assert.Equal(JetErrorCodes.FileReadError, exception.Code);
-        Assert.Equal("無法填入 JET 內附的範本「WorkingPaper.xlsx」。請重新下載 JET 後再匯出。", exception.Message);
+        Assert.Equal("無法填入 JET 內附的範本「WorkingPaper.xlsx」，請重新下載 JET 後再匯出。", exception.Message);
         Assert.Contains("缺少預設欄寬", Assert.IsType<InvalidDataException>(exception.InnerException).Message);
     }
 

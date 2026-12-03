@@ -131,10 +131,6 @@ public static class FilterConditionLabels
     public static string SpecialPairModeLabel(string? mode) =>
         mode is not null && SpecialPairModes.TryGetValue(mode, out var label) ? label : RetiredCondition;
 
-    /// <summary>依 GL 欄鍵取得中文標籤，未登錄時回傳原本的鍵，和前端 <c>glFieldLabel</c> 相同。條件讀回要改用 <see cref="GlFieldReadback"/>。</summary>
-    public static string GlFieldLabel(string? key) =>
-        key is not null && GlFields.TryGetValue(key, out var label) ? label : key ?? string.Empty;
-
     /// <summary>
     /// 讀回裡的 GL 欄位名稱，邏輯和前端 <c>glFieldReadback</c> 一致。認不得的欄位寫成 <see cref="MissingGlField"/>，讀回裡不會出現程式代號。
     /// </summary>

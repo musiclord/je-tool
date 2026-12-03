@@ -19,9 +19,9 @@ public sealed class ScreenWordingFrontendTests
 
         var vouchers = ReadFrontend("js", "filter-vouchers.js");
         // 分錄併在傳票表裡，沒有自己的表頭。
-        // 傳票文件項次自成一欄，表頭寫短表頭「項次」，分錄列只寫數字。
-        // 表頭替只有分錄才有內容的欄留好寬度，所以「項次」表頭帶欄寬用的 class。
-        Assert.Contains("{ key: null, label: '項次', className: 'voucher-table__line' }", vouchers, StringComparison.Ordinal);
+        // 傳票文件項次自成一欄，表頭寫配對後的名稱，分錄列只寫數字。畫出來的表頭名稱由第五步傳票表的前端情境測試核對。
+        // 表頭替只有分錄才有內容的欄留好寬度，所以項次的表頭帶欄寬用的 class。
+        Assert.Contains("{ key: null, label: Ui.glFieldReportName('lineItem'), className: 'voucher-table__line' }", vouchers, StringComparison.Ordinal);
         Assert.DoesNotContain("'傳票文件項次 '", vouchers, StringComparison.Ordinal);
         Assert.DoesNotContain("'傳票項次'", vouchers, StringComparison.Ordinal);
         Assert.DoesNotContain("'項次 '", vouchers, StringComparison.Ordinal);
@@ -52,20 +52,17 @@ public sealed class ScreenWordingFrontendTests
         Assert.Contains("highRiskSummaryViewButton('scenarios', '符合條件摘要')", filter, StringComparison.Ordinal);
         Assert.DoesNotContain("命中摘要", filter, StringComparison.Ordinal);
 
-        // 空狀態說明每個情境在高風險條件彙總裡佔一欄，不出現 C1..CN 這類內部記號，也不寫「矩陣」。
-        Assert.Contains("尚未儲存任何篩選情境；先在上方儲存情境，每個情境在彙總裡佔一欄。", filter, StringComparison.Ordinal);
+        // 空狀態只寫尚未儲存任何篩選情境，不出現 C1..CN 這類內部記號，也不寫「矩陣」。
+        Assert.Contains(">尚未儲存任何篩選情境</p>", filter, StringComparison.Ordinal);
         Assert.DoesNotContain("矩陣", filter, StringComparison.Ordinal);
         Assert.DoesNotContain("C1..CN", filter, StringComparison.Ordinal);
     }
 
     [Fact]
-    public void Overview_UsesCompleteSentencesAndChineseNames()
+    public void Overview_UsesChineseNames()
     {
         var app = ReadFrontend("js", "app.js");
 
-        // 無法執行的規則的說明寫成完整句子。
-        // 畫面用字是「無法執行的規則」，和第四步同名。
-        Assert.Contains("列在「無法執行的規則」的條件因缺少所需資料或設定而沒有執行，不代表沒有符合的分錄。", ExtractFunction(app, "overviewDisclaimerHtml"), StringComparison.Ordinal);
         Assert.DoesNotContain("不適用不等於零", app, StringComparison.Ordinal);
 
         // 總覽與重複匯出的提示用「工作底稿」。
@@ -74,7 +71,7 @@ public sealed class ScreenWordingFrontendTests
         Assert.DoesNotContain("'Working Paper'", app, StringComparison.Ordinal);
         Assert.DoesNotContain("的 Working Paper'", app, StringComparison.Ordinal);
         var store = ReadSource("Infrastructure", "FileIO", "ProjectReportStore.cs");
-        Assert.Contains("\"同名工作底稿已存在，原檔已保留。", store, StringComparison.Ordinal);
+        Assert.Contains("\"同名工作底稿已存在，請重新匯出。\"", store, StringComparison.Ordinal);
         Assert.DoesNotContain("\"同名 Working Paper 已存在", store, StringComparison.Ordinal);
 
         // The wording uses confirmation status, not submission terminology.
@@ -86,19 +83,15 @@ public sealed class ScreenWordingFrontendTests
     [Fact]
     public void PersonValues_AreNamedByPurpose()
     {
-        // 依建立人員彙總的表頭用「編製人員」；計數與說明用「人員代號或姓名」。
+        // 計數與說明用「人員代號或姓名」。依分錄編製者彙總的表頭寫配對後的名稱，由第四步結果表的前端情境測試核對。
         var validate = ReadFrontend("js", "steps", "validate-step.js");
-        // 表頭用欄位名「傳票建立人員」。
-        Assert.Contains("columns: ['傳票建立人員', '分錄筆數', '借方', '貸方', '人工分錄筆數']", validate, StringComparison.Ordinal);
-
         Assert.Contains("isPerson ? '每行一個人員代號或姓名'", ReadFrontend("js", "filter-values.js"), StringComparison.Ordinal);
         var import = ReadFrontend("js", "steps", "import-step.js");
         // 人數經 Ui.countText 加千分位。
-        // 一律寫「授權編製人員清單」。
-        Assert.Contains("授權編製人員清單：' + Ui.countText(info.rowCount) + ' 個人員代號或姓名' +", import, StringComparison.Ordinal);
+        Assert.Contains("Ui.countText(info.rowCount) + ' 個人員代號或姓名' +", import, StringComparison.Ordinal);
         Assert.Contains("' 個有效人員代號或姓名。'", import, StringComparison.Ordinal);
         Assert.Contains("preparerName: '人員代號或姓名',", ReadFrontend("js", "data-preview.js"), StringComparison.Ordinal);
-        Assert.Contains("依匯入後的科目或人員分組；空白欄位不列入。", ProductSources.FilterStepFrontend(), StringComparison.Ordinal);
+        Assert.Contains("依匯入後的科目或人員分組，空白欄位不列入。", ProductSources.FilterStepFrontend(), StringComparison.Ordinal);
 
         foreach (var source in new[]
         {
@@ -128,36 +121,13 @@ public sealed class ScreenWordingFrontendTests
         Assert.DoesNotContain("目前已保存 ' + info.rowCount", validate, StringComparison.Ordinal);
         Assert.DoesNotContain("尚未保存科目配對", validate, StringComparison.Ordinal);
         var preview = ReadFrontend("js", "data-preview.js");
-        Assert.Contains("case 'accountMapping': return '尚未儲存科目配對；", preview, StringComparison.Ordinal);
+        Assert.Contains("case 'accountMapping': return '尚未儲存科目配對';", preview, StringComparison.Ordinal);
         Assert.DoesNotContain("尚未保存科目配對", preview, StringComparison.Ordinal);
 
         // 空值計數的名稱直接說明可能重複計入。
         // 完成訊息不列各項筆數。
         Assert.Contains("return data ? '資料驗證完成' : '';", validate, StringComparison.Ordinal);
         Assert.DoesNotContain("異常項次合計", validate, StringComparison.Ordinal);
-    }
-
-    private static string ExtractFunction(string source, string name)
-    {
-        var start = source.IndexOf($"function {name}(", StringComparison.Ordinal);
-        Assert.True(start >= 0, $"找不到 {name} 函式。");
-
-        var depth = 0;
-        var opened = false;
-        for (var index = start; index < source.Length; index++)
-        {
-            if (source[index] == '{')
-            {
-                depth++;
-                opened = true;
-            }
-            else if (source[index] == '}' && opened && --depth == 0)
-            {
-                return source[start..(index + 1)];
-            }
-        }
-
-        throw new InvalidOperationException($"找不到 {name} 函式結尾。");
     }
 
     private static string ReadFrontend(params string[] segments)

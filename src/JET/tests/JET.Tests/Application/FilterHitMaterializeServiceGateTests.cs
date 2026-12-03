@@ -40,6 +40,28 @@ public sealed class FilterHitMaterializeServiceGateTests
         Assert.Equal(1, materializer.Calls);
     }
 
+    // 查詢前要補算、卻取不到閘時，回共用的那一句，和畫面上「另一項作業還在進行」的寫法相同。
+    [Fact]
+    public async Task ConcurrentMaterialization_WhenExclusiveGateIsHeld_SaysAnotherOperationIsStillRunning()
+    {
+        var gate = new ActionExecutionGate();
+        using var held = Assert.IsAssignableFrom<IDisposable>(gate.TryAcquire());
+        var service = new FilterHitMaterializeService(
+            new RecordingMaterializer(),
+            new StubProjectStore(Document()),
+            new StubScenarioStore([Scenario()]),
+            new AmountMappedGlStore(),
+            gate,
+            ActiveSession(),
+            resultStaleStateStore: new FixedStaleStore(true));
+
+        var exception = await Assert.ThrowsAsync<JetActionException>(
+            () => service.MaterializeForConcurrentQueryAsync("project-1", CancellationToken.None));
+
+        Assert.Equal(JetErrorCodes.OperationInProgress, exception.Code);
+        Assert.Equal(OperationMessages.OtherOperationRunning, exception.Message);
+    }
+
     [Fact]
     public async Task ConcurrentMaterialization_WhenCancelled_ReleasesGateForImmediateRetry()
     {
@@ -372,6 +394,12 @@ public sealed class FilterHitMaterializeServiceGateTests
             throw new NotSupportedException();
 
         public Task RemoveAsync(
+            string projectId,
+            SavedFilterScenario scenario,
+            CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
+        public Task RenameAsync(
             string projectId,
             SavedFilterScenario scenario,
             CancellationToken cancellationToken) =>

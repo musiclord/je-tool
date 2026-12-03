@@ -15,7 +15,7 @@ public sealed record FilterScenarioCorruptReason(int? Group, int? Rule, string C
 public static class FilterScenarioCorruption
 {
     /// <summary>儲存與預覽時標在那一條條件下方的句子。沒有組號與條號時，改寫在儲存鈕上方。</summary>
-    public const string RuleMessage = "此條件內容有誤，無法儲存。請刪除此條件後重新設定。";
+    public const string RuleMessage = "此條件內容有誤，請刪除後重新設定";
 
     private const string DataKey = "jet.filter_scenario_corrupt";
     private const string Separator = "：";

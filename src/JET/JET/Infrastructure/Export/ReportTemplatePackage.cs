@@ -110,7 +110,7 @@ internal sealed class ReportTemplateCatalog
 
     private static JetActionException TemplateReadFailure(string fileName, Exception? innerException = null) => new(
         JetErrorCodes.FileReadError,
-        $"無法讀取 JET 內附的範本「{fileName}」。請重新下載 JET 後再匯出。",
+        $"無法讀取 JET 內附的範本「{fileName}」，請重新下載 JET 後再匯出。",
         innerException: innerException);
 }
 
@@ -257,7 +257,7 @@ internal static class ReportTemplatePackage
             // 原樣往外丟，和其他意外錯誤顯示同一句通用的訊息。
             throw new JetActionException(
                 JetErrorCodes.FileReadError,
-                $"無法填入 JET 內附的範本「{templateName}」。請重新下載 JET 後再匯出。",
+                $"無法填入 JET 內附的範本「{templateName}」，請重新下載 JET 後再匯出。",
                 innerException: exception);
         }
     }
@@ -689,15 +689,6 @@ internal sealed class WorkbookStyleMap
             ? mapped
             : throw new InvalidDataException(
                 $"Generated workbook references unknown style index {sourceStyleIndex}.");
-
-    internal static WorkbookStyleMap Append(
-        WorkbookStylesPart targetPart,
-        WorkbookStylesPart sourcePart)
-    {
-        var source = sourcePart.Stylesheet
-            ?? throw new InvalidDataException("Generated workbook has no stylesheet.");
-        return Append(targetPart, source);
-    }
 
     internal static WorkbookStyleMap Append(
         WorkbookStylesPart targetPart,

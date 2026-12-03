@@ -64,7 +64,7 @@ public sealed class ProjectReleaseLockHandler(
         using var executionLease = executionGate.TryAcquire()
             ?? throw new JetActionException(
                 JetErrorCodes.OperationInProgress,
-                "另一項作業正在進行中，請待其完成後再操作。");
+                OperationMessages.OtherOperationRunning);
 
         if (session.Current is (var projectId, var repositories))
         {

@@ -314,11 +314,45 @@ internal sealed partial class LegacyReportWriter(
         }
     }
 
+    /// <summary>
+    /// 明細頁來源欄的表頭。資料驗證、資料可靠性抽樣、預篩選與條件篩選四份報告的明細都照這個寫法：
+    /// 已配對的來源欄寫配對後的欄位名稱，和資料預覽與 Field Info 相同。
+    /// 明細的值照原始資料列寫，往下填補空白的來源欄在原始列仍是空白，所以一併交出這些欄，讓它們照舊寫來源檔的欄名。
+    /// </summary>
+    private static IReadOnlyList<string> SourceHeaderNames(
+        IReadOnlyList<string> sourceColumns,
+        IReadOnlyList<FieldInfo> targetGlDefinitions,
+        CommittedMapping glMapping) =>
+        JetAuditProgram.ReportNamesForSourceColumns(
+            sourceColumns,
+            targetGlDefinitions,
+            GlStagingFillDown.SourceColumns(
+                glMapping.Mapping,
+                glMapping.GlOptions ?? GlMappingOptions.NormalizeLegacy(glMapping.Mapping)));
+
+    private async Task<IReadOnlyList<string>> ReadSourceHeaderNamesAsync(
+        string projectId,
+        IReadOnlyList<string> sourceColumns,
+        CommittedMapping glMapping,
+        CancellationToken cancellationToken)
+    {
+        IReadOnlyList<FieldInfo> targetGlDefinitions =
+            _fieldInfoFactsPort is null
+                ? []
+                : await _fieldInfoFactsPort.ReadAsync(
+                    projectId,
+                    DatasetKind.Gl,
+                    FieldInfoScope.Target,
+                    cancellationToken).ConfigureAwait(false);
+        return SourceHeaderNames(sourceColumns, targetGlDefinitions, glMapping);
+    }
+
     private async Task EmitRawPagedSheetsAsync<T>(
         SpreadsheetDocument document,
         Sheets sheets,
         List<SheetStat> stats,
         string projectId,
+        CommittedMapping glMapping,
         string baseName,
         Func<PageRequest, CancellationToken, Task<PageResult<T>>> fetchPage,
         Func<T, long> entryId,
@@ -340,8 +374,13 @@ internal sealed partial class LegacyReportWriter(
         }
         customFields ??= Array.Empty<GlRdeFieldMetadata>();
         registryFields ??= Array.Empty<GlRdeFieldMetadata>();
-        // 攸關資料元素的表頭照舊版加 _JE，撞名用整份配對判斷。
-        var columns = rawColumns.Concat(GlRdeOutputNames.For(customFields, registryFields))
+        // 讀值與比對樣式仍用來源欄名，因為原始資料列以來源欄名當鍵。攸關資料元素的表頭照舊版加 _JE，撞名用整份配對判斷。
+        var headerColumns = await ReadSourceHeaderNamesAsync(
+            projectId,
+            rawColumns,
+            glMapping,
+            cancellationToken).ConfigureAwait(false);
+        var columns = headerColumns.Concat(GlRdeOutputNames.For(customFields, registryFields))
             .Concat(markerColumn is null ? Array.Empty<string>() : new[] { markerColumn.Header })
             .ToArray();
 
@@ -640,24 +679,6 @@ internal sealed partial class LegacyReportWriter(
         return baseName[..length] + suffix;
     }
 
-    private static IReadOnlyList<Cell> HeaderCells(
-        ReportSheetWriter sheet,
-        uint row,
-        IReadOnlyList<string> labels,
-        uint style = LegacyReportStyles.Header)
-    {
-        var cells = new List<Cell>(labels.Count);
-        for (var index = 0; index < labels.Count; index++)
-        {
-            cells.Add(sheet.TextCell(
-                row,
-                (uint)index + 1,
-                labels[index],
-                style));
-        }
-        return cells;
-    }
-
     private static IReadOnlyList<Cell> TextCells(
         ReportSheetWriter sheet,
         uint row,
@@ -742,9 +763,4 @@ internal sealed partial class LegacyReportWriter(
         string.IsNullOrWhiteSpace(prepStartDate)
             ? "N/A"
             : string.Concat(prepStartDate.Where(char.IsDigit));
-
-    private static string? GetString(JsonElement element, string property) =>
-        element.TryGetProperty(property, out var value) && value.ValueKind == JsonValueKind.String
-            ? value.GetString()
-            : null;
 }

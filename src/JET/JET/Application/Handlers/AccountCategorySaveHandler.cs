@@ -9,8 +9,9 @@ namespace JET.Application;
 /// <summary>
 /// accountCategory.save：把目前案件的科目分類整份換成送來的清單。categoryId 沒填或是 draft-N 的列是新增的自訂分類，
 /// 由這裡配發正式 ID；填了既有 ID 的列沿用原本的 ID 與是否為內建分類，填了不存在的 ID 就拒絕。
-/// 送來的 revision 要和目前存的版本相同；內建分類不能刪，也不能改 semanticRole。
+/// 送來的 revision 要和目前存的版本相同；內建分類不能刪，不能改 semanticRole，名稱也只能維持現在存的名稱或改回原本的名稱。
 /// 存檔時在同一個交易裡再核對一次版本，並拒絕刪除科目配對還在使用的分類。
+/// 整理後的內容和現在存的完全相同時不寫入，版本不變，也不清除預篩選與篩選結果。
 /// </summary>
 public sealed class AccountCategorySaveHandler(
     ProjectSession session, ILogger? logger = null) : IApplicationActionHandler
@@ -91,7 +92,7 @@ public sealed class AccountCategorySaveHandler(
             }
             else if (parentId is not null && !existing.ContainsKey(parentId))
             {
-                Invalid($"分類「{label}」的上層不存在於目前分類或本次草稿，請重新選擇上層分類。");
+                Invalid(AccountCategoryInvariant.MissingParentMessage(label));
             }
             replacement.Add(new AccountCategory(
                 categoryId,
@@ -103,14 +104,21 @@ public sealed class AccountCategorySaveHandler(
         }
 
         AccountCategoryInvariant.ValidateReplacement(replacement);
-        var saved = await repositories.AccountCategories.SaveAsync(
-            projectId,
-            expectedRevision,
-            replacement,
-            cancellationToken);
+        AccountCategoryInvariant.ValidateBuiltInLabels(current.Categories, replacement);
+        // 新增的分類一定配發新的 ID，所以筆數相同而且每一筆都和現在存的那一筆完全相同，才算沒有修改。
+        var unchanged = replacement.Count == existing.Count
+            && replacement.All(item => existing.TryGetValue(item.CategoryId, out var persisted) && persisted == item);
+        var saved = unchanged
+            ? current
+            : await repositories.AccountCategories.SaveAsync(
+                projectId,
+                expectedRevision,
+                replacement,
+                cancellationToken);
         var mutationState = await WorkflowResultStateSupport.AfterMutationAsync(
             projectId, repositories.Results, repositories.ResultStaleStates,
-            repositories.FilterScenarios, repositories.ReportStore, AuditMutationEffects.For(AuditMutation.AccountCategory), logger);
+            repositories.FilterScenarios, repositories.ReportStore,
+            unchanged ? null : AuditMutationEffects.For(AuditMutation.AccountCategory), logger);
         return new
         {
             revision = saved.Revision,

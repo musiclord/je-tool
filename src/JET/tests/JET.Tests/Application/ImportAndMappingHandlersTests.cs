@@ -182,6 +182,27 @@ public sealed class ImportAndMappingHandlersTests
     }
 
     [Fact]
+    public async Task MappingCommit_BeforeImport_SaysWhichDataIsMissing()
+    {
+        using var host = new HandlerTestHost();
+        await host.DispatchAsync("project.create", CreatePayload);
+
+        var noGl = await Assert.ThrowsAsync<JetActionException>(
+            () => host.DispatchAsync(
+                "mapping.commit.gl",
+                """{ "mapping": { "accountNumber": "x" }, "amountMode": "dual" }"""));
+        var noTb = await Assert.ThrowsAsync<JetActionException>(
+            () => host.DispatchAsync(
+                "mapping.commit.tb",
+                """{ "mapping": { "accountNumber": "x", "accountName": "y", "debitAmount": "d", "creditAmount": "c" }, "changeMode": "debitCredit" }"""));
+
+        Assert.Equal(JetErrorCodes.NoImportBatch, noGl.Code);
+        Assert.Equal("尚未匯入 GL", noGl.Message);
+        Assert.Equal(JetErrorCodes.NoImportBatch, noTb.Code);
+        Assert.Equal("尚未匯入 TB", noTb.Message);
+    }
+
+    [Fact]
     public async Task Import_Append_ColumnMismatch_ReportsBothDirections()
     {
         using var host = new HandlerTestHost();

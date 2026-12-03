@@ -94,6 +94,44 @@ public sealed class PrescreenProgramTests
             "尚未匯入授權編製人員清單，請先在第二步匯入。" + createdByMissing);
     }
 
+    // 第四步存下的原因句也照原句寫進預篩選報告的「N/A（…）」與處理紀錄，所以到哪裡補照舊寫步驟編號。
+    // 第五步畫面的停用說明改寫步驟名稱，那一組寫法不能混進存下的原因。
+    [Fact]
+    public void Finalize_StoredReasons_KeepStepNumbersInsteadOfTheScreenWording()
+    {
+        var reasons = new[]
+            {
+                Request(hasApprovalDate: false, hasCreatedBy: false, hasHolidays: false, hasAccountMapping: false,
+                    hasRevenue: false, hasCounterpart: false, hasAuthorizedPreparers: false, prepStartDate: null),
+                Request(hasRevenue: false, hasCounterpart: false)
+            }
+            .SelectMany(request => JetAuditProgram.Finalize(JetAuditProgram.Plan(request), Facts(nonZero: true)).Manifest.Procedures)
+            .Select(verdict => verdict.NaReason)
+            .OfType<string>()
+            .ToArray();
+
+        foreach (var sentence in new[]
+                 {
+                     "「傳票核准日」尚未選擇來源欄，請回第三步欄位配對補上。",
+                     "「傳票建立人員」尚未選擇來源欄，請回第三步欄位配對補上。",
+                     "尚未填寫期末財報準備日，請先在第一步按「修改案件資料」填寫。",
+                     "尚未匯入授權編製人員清單，請先在第二步匯入。",
+                     "尚未上傳國定假日清單，請先在第二步「國定假日與補班日」上傳。",
+                     "科目配對中尚無任何科目設定分類，請先在第四步設定。",
+                     "科目配對中尚無歸類為「Revenue」的科目，請先在第四步設定。",
+                     "科目配對中尚無歸類為「Receivables」「Cash」或「Receipt in advance」的科目，請先在第四步設定。"
+                 })
+        {
+            Assert.Contains(reasons, reason => reason.Contains(sentence, StringComparison.Ordinal));
+        }
+
+        Assert.All(reasons, reason =>
+        {
+            Assert.DoesNotContain("請先到「", reason, StringComparison.Ordinal);
+            Assert.DoesNotContain("請回「欄位配對」", reason, StringComparison.Ordinal);
+        });
+    }
+
     [Fact]
     public void Finalize_AllApplicableWithZeroFacts_ReturnsNaZeroAndNoReason()
     {

@@ -22,9 +22,7 @@ internal static class ReportWorkbookMetadataFactory
             cancellationToken).ConfigureAwait(false);
         if (gl is null)
         {
-            throw new JetActionException(
-                JetErrorCodes.StaleResult,
-                "正式報表需要目前已確認配對的 GL 欄位，請回第三步按「確認配對」後再匯出報表。");
+            throw new JetActionException(JetErrorCodes.StaleResult, MappingMessages.GlNotConfirmed);
         }
 
         var tb = await mappingStore.FindAsync(
@@ -45,9 +43,10 @@ internal static class ReportWorkbookMetadataFactory
         }
         catch (ArgumentException exception)
         {
+            // 走到這裡時一定已有確認過的 GL 配對，這時「欄位配對」的按鈕顯示「重新確認配對」，所以句子寫這個按鈕名稱。
             throw new JetActionException(
                 JetErrorCodes.StaleResult,
-                "案件的查核期間、科目分類或欄位配對已和報表需要的資料不一致，無法匯出。請回第三步按「確認配對」，再到第六步匯出底稿。",
+                "已確認的欄位配對不完整，請到「欄位配對」按「重新確認配對」後再匯出。",
                 innerException: exception);
         }
 

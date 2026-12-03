@@ -2,7 +2,7 @@
 
 這份文件給製作或修改 `docs/SAT/` 的 agent 讀。SAT 是公司核准查核工具上線前的評估程序，`docs/SAT/` 是 JET 送審用的文件。
 產生命令與執行環境寫在 [`tools/harness/sat-documents/README.md`](../../tools/harness/sat-documents/README.md)，歷次修改與目前的差距記在
-[首次 SAT 文件製作計畫](../../docs/specs/2026-11-06-sat-initial-documents-plan.md)。這裡只寫標準是什麼、哪些能寫、哪些不能寫。
+[首次 SAT 文件製作計畫](../../docs/history/specs/2026-11-06-sat-initial-documents-plan.md)。這裡只寫標準是什麼、哪些能寫、哪些不能寫。
 
 ## 標準是公司的 SAT 文件目錄
 
@@ -31,7 +31,7 @@
 |:---|:---|:---|:---|
 | `Techincal Document.docx` | 17 節的範本；各節的內容見「技術文件的架構照更新版範本」 | `Technical Document.docx` | `source/Technical Document.md` |
 | `Design Principle.docx` | 空白 | `Design Principle.docx` | `source/Design Principle.md` |
-| `版本更新紀錄.xlsx` | 表頭 Date、Description、Version，一列 1.0.0.0；Description 是公司寫好的英文，一行產品名稱加主要功能的標題，底下列三項功能；日期是一串問號 | `版本更新紀錄.xlsx` | `source/release-notes.json` |
+| `版本更新紀錄.xlsx` | 表頭 Date、Description、Version，一列 1.0.0.0；Description 是公司寫好的英文，一行產品名稱加主要功能的標題，底下列三項功能；日期是一串問號 | `版本更新紀錄.xlsx` | 使用者自己在 Excel 填，產生工具不產生也不覆寫（裁定 2026-12-02-11） |
 | `Code Review/Code review rule.docx` | 已寫好的英文規則，共六節 | `Code Review/Code review rule.docx` | `source/Code review rule.md` |
 | 公司目錄沒有這份文件 | 使用者 2026-11-24 要求沿用 Code review rule 的結構與風格新增（裁定 2026-11-24-10） | `Code Review/Unit test rule.docx` | `source/Unit test rule.md` |
 | `Code Review/Code review.xlsx` | 空白 | `Code Review/Code review.xlsx` | `Build-ReviewData.py`；測試案例在 `src/JET/tests/JET.Tests/Fixtures/audit-logic-cases.json` |
@@ -106,8 +106,9 @@ Agent 自己查證時照常使用 `docs/` 與 `tools/`；限制的是寫進文�
 - `git_code_changes_log.txt` 只記一筆首次 commit，照 `git log` 的樣子寫 commit、Author、Date 三行。commit 與 Date 照更新版範本寫 `XXX` 與 `yyyy-MM-dd`；
   範本的 Author 是人員姓名，不抄進儲存庫，寫待填寫。commit message 照設計原則第 7 節的規則用中文，寫「首次提交：JET 1.0.0.0」。
   開發期間的 commit 不列進去。
-- 技術文件第 15 節寫首次 commit、全部原始碼、沒有先前的修訂；第 16 節與版本更新紀錄只有 1.0.0.0 一列。
-- 版本更新紀錄的說明寫中文，第一行是「JE Tool 主要功能」，底下列三項主要功能；表頭照公司範本寫 Date、Description、Version（使用者 2026-11-13 的回覆）。
+- 技術文件第 15 節寫首次 commit、全部原始碼、沒有先前的修訂；第 16 節只有 1.0.0.0 一列。
+- 版本更新紀錄.xlsx 由使用者自己在 Excel 填，產生工具不產生也不覆寫（裁定 2026-12-02-11）。表頭照公司範本寫 Date、Description、Version；
+  說明寫中文，原本由腳本寫的第一行是「JE Tool 主要功能」，底下列三項主要功能（使用者 2026-11-13 的回覆）。
 - 版本號的規則寫在設計原則第 7 節：初版 1.0.0.0；修正錯誤增加第三碼，例如 1.0.1.0；相容的新功能增加第二碼，例如 1.1.0.0；
   不相容的大改版增加第一碼，例如 2.0.0.0；最後一碼固定為 0（裁定 2026-11-13-08）。專案檔還沒設定版本屬性是現況，寫在技術文件第 17 節，不寫進設計原則。
 - 複核紀錄的變更說明寫首次 commit。驗收依據與人工複核範圍的寫法見下面「人工複核的範圍」。
@@ -322,8 +323,9 @@ AGENTS.md「寫給人的文字」與 `jet-readable-docs` 的規則同樣適用�
 英文術語在句子中間小寫，放在儲存格或標題開頭時第一個字母大寫；不加複數的 s，不加引號，和中文之間留一個半形空格。
 
 表頭與欄名以中文為主，例如「架構說明」與「版本控制」。英文術語沿用 Commit、Pull Request、Handler 等寫法。
-工作表名稱是複核紀錄、複核範圍、固定值與規則、測試結果、核心查核邏輯、測試案例、程式碼涵蓋率、版本更新紀錄；
-它們寫死在 `Build-Workbooks.mjs` 與 `Set-WorkbookPrint.py`，要一起改。技術文件只引用活頁簿的檔名，沒有引用工作表名稱。
+工作表名稱是複核紀錄、複核範圍、固定值與規則、測試結果、核心查核邏輯、測試案例、程式碼涵蓋率；
+它們寫死在 `Build-Workbooks.mjs` 與 `Set-WorkbookPrint.py`。技術文件第 12 節的「涵蓋缺口」引用「測試結果」與「程式碼涵蓋率」，
+`Export-SatEvidence.py` 的 `COVERAGE_NOTES` 引用「測試案例」；改名時這些地方要一起改。
 
 不套用對照表的內容：
 

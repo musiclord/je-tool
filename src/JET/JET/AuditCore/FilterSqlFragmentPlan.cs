@@ -48,20 +48,6 @@ internal sealed class FilterSqlParameterPlanBuilder(
         return name;
     }
 
-    public string AddNamedIfMissing(string name, object value)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(name);
-        if (_parameters.Any(parameter =>
-            string.Equals(parameter.Name, name, StringComparison.Ordinal)))
-        {
-            return name;
-        }
-
-        EnsureCapacity();
-        _parameters.Add(new FilterSqlParameter(name, value));
-        return name;
-    }
-
     public FilterSqlFragmentPlan Build(string sql) =>
         new(sql, _parameters.ToArray());
 

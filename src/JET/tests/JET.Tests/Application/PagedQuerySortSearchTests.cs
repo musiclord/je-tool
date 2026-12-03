@@ -114,7 +114,8 @@ public sealed class PagedQuerySortSearchTests
         await AssertSortAndSearchAsync(host, "query.blankRecordsPage", new() { ["category"] = "blankDescription" }, "glDate", "voucherNumber", 5);
         await AssertSortAndSearchAsync(host, "query.infSamplePage", [], "approvedBy", "voucherNumber", 7);
         await AssertSortAndSearchAsync(host, "query.infSamplePage", [], "debit", "voucherNumber", 7);
-        // 用命中多頁的非授權編製人員。
+        // 用命中多頁的非授權編製人員。預篩選明細只在有目前的預篩選結果時列出。
+        await host.DispatchAsync("prescreen.run");
         await AssertSortAndSearchAsync(host, "query.prescreenPage", new() { ["ruleKey"] = "nonAuthorizedPreparer" }, "amount", "voucherNumber", 3);
         await AssertSortAndSearchAsync(host, "query.prescreenPage", new() { ["ruleKey"] = "nonAuthorizedPreparer" }, "description", "voucherNumber", 3);
 
@@ -171,7 +172,8 @@ public sealed class PagedQuerySortSearchTests
         Assert.Equal("invalid_payload", tooLong.Code);
 
         // 換了排序卻沿用舊游標時，後端會明確擋下並回 stale_result，畫面收到後改從第一頁重新載入。
-        // demo 的非授權編製人員命中超過一頁，游標一定存在。
+        // demo 的非授權編製人員命中超過一頁，游標一定存在。預篩選明細只在有目前的預篩選結果時列出。
+        await host.DispatchAsync("prescreen.run");
         var first = await host.DispatchAsync("query.prescreenPage",
             JsonSerializer.Serialize(new { ruleKey = "nonAuthorizedPreparer", pageSize = 1, sort = new { key = "amount", direction = "asc" } }));
         var cursor = first.GetProperty("nextCursor").GetString();

@@ -29,16 +29,14 @@ public sealed class FilterPreviewHandler : IApplicationActionHandler
         var (projectId, repositories) = _session.RequireActive();
 
         var glMapping = await repositories.MappingStates.FindAsync(projectId, DatasetKind.Gl, cancellationToken)
-            ?? throw new JetActionException(
-                JetErrorCodes.GlMappingNotConfirmed,
-                "尚未確認 GL 欄位配對，請先到第三步按「確認配對」。");
+            ?? throw new JetActionException(JetErrorCodes.GlMappingNotConfirmed, MappingMessages.GlNotConfirmed);
 
         var document = await _projectStore.FindAsync(projectId, cancellationToken)
             ?? throw new JetActionException(JetErrorCodes.ProjectNotFound, ProjectFolderMessages.ActiveProjectMissing);
 
         if (payload.ValueKind != JsonValueKind.Object || !payload.TryGetProperty("scenario", out var scenarioElement))
         {
-            throw new JetActionException(JetErrorCodes.InvalidPayload, "缺少必要的條件內容，請重新開啟第五步再試一次。");
+            throw new JetActionException(JetErrorCodes.InvalidPayload, FilterScenarioRuleMessages.ContentMissing);
         }
 
         var populationScope = FilterPopulationScopeParser.ReadPayload(payload);
@@ -155,15 +153,13 @@ public sealed class FilterCommitHandler : IApplicationActionHandler
             ?? throw new JetActionException(JetErrorCodes.ProjectNotFound, ProjectFolderMessages.ActiveProjectMissing);
 
         var glMapping = await repositories.MappingStates.FindAsync(projectId, DatasetKind.Gl, cancellationToken)
-            ?? throw new JetActionException(
-                JetErrorCodes.GlMappingNotConfirmed,
-                "尚未確認 GL 欄位配對，請先到第三步按「確認配對」。");
+            ?? throw new JetActionException(JetErrorCodes.GlMappingNotConfirmed, MappingMessages.GlNotConfirmed);
 
         if (payload.ValueKind != JsonValueKind.Object
             || !payload.TryGetProperty("scenarios", out var scenariosElement)
             || scenariosElement.ValueKind != JsonValueKind.Array)
         {
-            throw new JetActionException(JetErrorCodes.InvalidPayload, "缺少必要的條件內容，請重新開啟第五步再試一次。");
+            throw new JetActionException(JetErrorCodes.InvalidPayload, FilterScenarioRuleMessages.ContentMissing);
         }
 
         if (scenariosElement.GetArrayLength() > MaxScenarios)

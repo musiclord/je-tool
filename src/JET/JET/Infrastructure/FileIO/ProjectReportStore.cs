@@ -321,7 +321,7 @@ public sealed class ProjectReportStore : IReportStore, IReportPublishingStore
                     {
                         throw new JetActionException(
                             JetErrorCodes.FileReadError,
-                            "同名工作底稿已存在，原檔已保留。請重新匯出，JET 會使用新的版本檔名。",
+                            "同名工作底稿已存在，請重新匯出。",
                             innerException: exception);
                     }
 
@@ -354,8 +354,8 @@ public sealed class ProjectReportStore : IReportStore, IReportPublishingStore
                     throw new JetActionException(
                         JetErrorCodes.FileReadError,
                         preserveBackups.Count > 0
-                            ? "檔案還原未完成，請先關閉報告再重試；原檔備份仍保留。"
-                            : "檔案還原未完成，請先關閉報告再重試；本次新檔仍保留。",
+                            ? "檔案還原未完成，請先關閉報告再重試，原檔備份仍保留。"
+                            : "檔案還原未完成，請先關閉報告再重試，本次新檔仍保留。",
                         innerException: new AggregateException(new[] { exception }.Concat(restoreFailures)));
                 }
 
@@ -364,7 +364,7 @@ public sealed class ProjectReportStore : IReportStore, IReportPublishingStore
                 if (ExportFileWriteErrors.IsDiskFull(exception)) throw ExportFileWriteErrors.DiskFull(exception);
                 throw new JetActionException(
                     JetErrorCodes.FileReadError,
-                    "報告檔無法寫入。請先關閉 Excel 或其他開啟檔案的程式，並確認檔案不是唯讀且有寫入權限，再重新匯出。",
+                    "報告檔無法寫入，請關閉開啟該檔案的程式，並確認檔案不是唯讀後重新匯出。",
                     innerException: exception);
             }
             finally
@@ -417,7 +417,7 @@ public sealed class ProjectReportStore : IReportStore, IReportPublishingStore
         if (retained.Length + newCount > MaxManifestEntries)
         {
             throw new JetActionException(JetErrorCodes.FileReadError,
-                $"報告清單已達 {CountText.Format(MaxManifestEntries)} 筆，本次尚未產生新報告。請先在案件資料夾自行刪除不需要的舊底稿，再重新匯出；無法確認檔案狀態的紀錄會保留。");
+                $"報告清單已達 {CountText.Format(MaxManifestEntries)} 筆，請先在案件資料夾刪除不需要的舊底稿後重新匯出。");
         }
         return retained;
     }

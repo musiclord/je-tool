@@ -13,7 +13,6 @@
   function naStatus(rule) {
     return { tone: 'na', text: '無法執行', tip: rule.naReason };
   }
-  var differencePrecisionNote = '差額顯示為「不足 0.01」時，完整數字請見驗證報告。';
 
   // 完整性測試會在背後核對存下的分錄筆數與借貸合計，是否和確認配對時算出的一致，畫面只在不一致時提示。
   // 後端沒有 storedTotals，或比對結果是 null 時，都不算不一致。
@@ -151,15 +150,23 @@
       if (current() && body.isConnected) { morphDetailBody(body, function () { show(data); }); }
     }).catch(function (error) {
       if (!current() || !body.isConnected) { return; }
+      // 預篩選結果已不是目前的結果時，重新載入一樣讀不到，所以只寫後端給的原因與下一步，不放「重新載入」。
+      var staleResult = runKind === 'prescreen' && error && error.code === 'stale_result' && Ui.errorText(error, '');
       morphDetailBody(body, function () {
         body.setAttribute('aria-busy', 'false');
-        var message = error && error.code === 'operation_cancelled'
-          ? '讀取已取消。'
-          : '讀取分錄失敗。' + (Ui.errorText(error, '') ? ' ' + Ui.errorText(error, '') : '');
+        if (staleResult) {
+          body.innerHTML = '<p role="status">' + Ui.esc(Ui.errorText(error, '')) + '</p>';
+          return;
+        }
+        // 被取消或被另一項作業擋下時不算失敗，寫出共用的那一句。
+        var message = Ui.readInterruptionText(error) ||
+          '讀取分錄失敗' + (Ui.errorText(error, '') ? '：' + Ui.errorText(error, '') : '');
         body.innerHTML = '<p role="status">' + Ui.esc(message) + '</p>' +
           '<button type="button" class="btn btn--ghost btn--tiny" data-detail-retry>重新載入</button>';
       });
-      body.querySelector('[data-detail-retry]').addEventListener('click', function () {
+      var retry = body.querySelector('[data-detail-retry]');
+      if (!retry) { return; }
+      retry.addEventListener('click', function () {
         if (current() && body.isConnected) {
           morphDetailBody(body, function () { loadDetailPreview(body, key, runKind, run, fetchPage, display); });
         }
@@ -185,6 +192,7 @@
 
   // 科目分類的編輯草稿，只是畫面狀態。值為 null 代表尚未編輯，直接顯示後端 snapshot。
   // 使用者一改動就在本地保留草稿，直到儲存成功、取消，或後端 revision 換版為止。
+  // 草稿和已儲存的內容逐項相同時，不算有修改。
   var categoryDraft = null;
   var categoryDraftRevision = null;
   var categoryOpen = false;
@@ -199,7 +207,7 @@
   var accountMappingOpenElsewhere = null;
   // 工作底稿的科目配對工作表，和 WorkingPaperSheetCatalog.AccountMapping 同名，檔案裡有它時預先選它。
   var WORKING_PAPER_ACCOUNT_MAPPING_SHEET = '自動化工具-科目配對資訊';
-  // JET 科目配對範本的主工作表（AccountMappingTemplateWriter）與報告共用的隱藏中繼資料工作表（ReportWorkbookMetadataFormat.WorksheetName）。
+  // JET 科目配對範本的主工作表（AccountMappingTemplateWriter.MappingWorksheetName）與報告共用的隱藏中繼資料工作表（ReportWorkbookMetadataFormat.WorksheetName）。
   var ACCOUNT_MAPPING_TEMPLATE_SHEET = 'AccountMapping';
   var REPORT_METADATA_SHEET = 'JET_Metadata';
   // 新增分類的流水號，用來產生 draft-N 形式的暫時 ID。這個 ID 在取得後端 stable ID 之前用來對應 DOM 元素，
@@ -262,7 +270,7 @@
     var rows = (data && data.rows) || [];
     return (
       Ui.pageSearchHtml('依傳票號碼查看') +
-      '<div class="preview-table__wrap" data-preserve-scroll="' + Ui.esc(scrollKey || 'prescreen-detail') + '">' + Ui.previewTableHtml(rows, 'query.prescreenPage') + '</div>'
+      '<div class="preview-table__wrap" data-preserve-scroll="' + Ui.esc(scrollKey || 'prescreen-detail') + '">' + Ui.previewTableHtml(rows) + '</div>'
     );
   }
 
@@ -462,9 +470,9 @@
         if (v && naReason(v)) { return { kind: 'reason', text: naReason(v) }; }
         if (!v || countOf(v.blankRecordsTest) <= 0) { return null; }
         var withApprovalDate = showsApprovalDate(categories[0]);
-        // 欄名與排序鍵各寫一份完整清單，類別不是「核准日不在期間」時，再從兩份清單拿掉傳票核准日。排序鍵寫成完整清單，
+        // 欄名與排序鍵各寫一份完整清單，類別不是「核准日不在期間」時，再從兩份清單拿掉第四欄的傳票核准日。排序鍵寫成完整清單，
         // PagedTableFrontendTests 才核對得到每個鍵都在後端的白名單裡。
-        var keepApprovalDate = function (item) { return withApprovalDate || (item !== '傳票核准日' && item !== 'approvalDate'); };
+        var keepApprovalDate = function (item, index) { return withApprovalDate || index !== 3; };
         var rows = (v.blankRecordsTest.blankRows || []).filter(function (r) {
           return (r.issues || []).some(function (k) { return issueKeys.indexOf(k) >= 0; });
         }).map(function (r) {
@@ -473,7 +481,8 @@
         });
         return {
           kind: 'table',
-          columns: ['傳票號碼', '科目編號', '總帳日期', '傳票核准日', '摘要', '異常類別'].filter(keepApprovalDate),
+          columns: [Ui.glFieldReportName('voucherNumber'), Ui.glFieldReportName('accountNumber'), Ui.glFieldReportName('glDate'),
+            Ui.glFieldReportName('approvalDate'), Ui.glFieldReportName('description'), '異常類別'].filter(keepApprovalDate),
           sortAction: 'query.blankRecordsPage',
           sortKeys: ['voucherNumber', 'accountNumber', 'glDate', 'approvalDate', 'description', null].filter(keepApprovalDate),
           searchLabel: '依傳票號碼、科目編號或摘要搜尋',
@@ -487,8 +496,8 @@
   var VALIDATION_ITEMS = [
     {
       title: '完整性測試',
-      // 說明只寫使用者看得到的逐科目比對，JET 在背後做的寫入核對不寫進說明。最後一句寫出要確認什麼，避免用「可能」這種說法。
-      desc: '比對各科目的 GL 本期借貸淨額與 TB 年度變動金額。金額不符時，要確認 GL 分錄是否完整。',
+      // 說明只寫使用者看得到的逐科目比對，JET 在背後做的寫入核對不寫進說明。
+      desc: '比對各科目的 GL 本期借貸淨額與 TB 年度變動金額。',
       status: function (v) {
         if (!v) { return null; }
         var eligibility = Ui.completenessEligibility(v);
@@ -520,12 +529,13 @@
           });
           return {
             kind: 'table',
-            columns: ['科目編號', '科目名稱', 'TB 金額', 'GL 金額', '差額'],
+            // 科目與 TB 金額寫 TB 配對後的名稱。GL 金額是各科目分錄金額的合計，差額是兩者相減，都沒有配對後的名稱。
+            columns: [Ui.tbFieldReportName('accountNumber'), Ui.tbFieldReportName('accountName'), Ui.tbFieldReportName('changeAmount'), 'GL 金額', '差額'],
             numeric: [2, 3, 4],
             sortAction: 'query.completenessDiffPage', sortKeys: ['accountNumber', 'accountName', 'tbAmount', 'glAmount', 'diff'],
             searchLabel: '依科目編號查看',
             rows: rows,
-            prefix: [eligibility.reason || eligibility.warning, differencePrecisionNote].filter(Boolean).join(' '),
+            prefix: eligibility.reason || eligibility.warning,
             pageQuery: 'completeness'
           };
         }
@@ -537,8 +547,7 @@
     },
     {
       title: '借貸不平測試',
-      // 判讀句寫出要確認什麼，避免用「可能」這種說法。
-      desc: '依傳票號碼彙總借方與貸方金額，列出不相等的傳票。借貸不平時，要確認傳票號碼與金額欄位是否正確。',
+      desc: '依傳票號碼彙總借方與貸方金額，列出不相等的傳票。',
       status: function (v) {
         if (!v) { return null; }
         var n = Number(v.voucherBalanceTest.unbalancedVoucherCount);
@@ -559,12 +568,11 @@
           });
           return {
             kind: 'table',
-            columns: ['傳票號碼', '借方', '貸方', '差額'],
+            columns: [Ui.glFieldReportName('voucherNumber'), '借方', '貸方', '差額'],
             numeric: [1, 2, 3],
             sortAction: 'query.voucherBalancePage', sortKeys: ['voucherNumber', 'debit', 'credit', 'diff'],
             searchLabel: '依傳票號碼查看',
             rows: rows,
-            prefix: differencePrecisionNote,
             pageQuery: 'voucherBalance'
           };
         }
@@ -573,7 +581,6 @@
     },
     {
       title: '資料可靠性測試',
-      desc: '抽出分錄樣本，供核對傳票附件，確認摘要、日期等篩選欄位是否正確。需先確認攸關資料元素的可靠性後，再到第五步進階條件篩選。',
       status: function (v) {
         if (!v) { return null; }
         if (v.infSamplingTest.naReason) { return naStatus(v.infSamplingTest); }
@@ -596,7 +603,7 @@
       // 總帳日期空白是 validate.run 裡獨立的一個區塊，並不算第五條資料驗證規則。它看的是 PBC-GL，
       // 不套用查核期間，所以筆數不和資料缺漏輔助檢視的四類相加。
       title: '總帳日期空白',
-      desc: '總帳日期空白的分錄，無法判斷是否在查核期間內，因此未納入本次測試。',
+      desc: '總帳日期空白的分錄，未納入本次測試。',
       status: function (v) {
         if (!v || !v.sourceQuality) { return null; }
         var n = Number(v.sourceQuality.findingCount);
@@ -618,11 +625,11 @@
         });
         return {
           kind: 'table',
-          columns: ['類別', '來源檔', '來源列號', '傳票號碼', '科目編號', '摘要'],
+          columns: ['類別', '來源檔', '來源列號', Ui.glFieldReportName('voucherNumber'), Ui.glFieldReportName('accountNumber'),
+            Ui.glFieldReportName('description')],
           sortAction: 'query.sourceQualityPage', sortKeys: [null, null, 'sourceRowNumber', 'voucherNumber', 'accountNumber', 'description'],
           searchLabel: '依傳票號碼查看',
           rows: rows,
-          prefix: '這些分錄保留在 PBC-GL 中，並列入 GL(未納入測試)。',
           pageQuery: 'sourceQuality'
         };
       }
@@ -634,9 +641,9 @@
   // 空白摘要只在預篩選訊號呈現，驗證報告則由後端寫出。
   // 「核准日不在期間」放在資料驗證卡，因為它屬於期間界定的資料品質檢查，不算預篩選的命中。
   var BLANK_PRESCREEN_ITEMS = [
-    blankSubItem('空白傳票號碼', '傳票號碼空白的分錄。與空白科目編號分開列示；傳票號碼與科目編號都空白的分錄，兩份明細都會列出。', ['voucherNumber'],
+    blankSubItem('空白傳票號碼', '傳票號碼空白的分錄。', ['voucherNumber'],
       function (brt) { return Number(brt.blankVoucherNumberCount); }, ['blankVoucherNumber']),
-    blankSubItem('空白科目編號', '科目編號空白的分錄。各類筆數分別計算，不將兩類相加當作分錄總數。', ['accountNumber'],
+    blankSubItem('空白科目編號', '科目編號空白的分錄。', ['accountNumber'],
       function (brt) { return Number(brt.blankAccountNumberCount); }, ['blankAccountNumber'])
   ];
 
@@ -681,11 +688,12 @@
       }
     },
     {
-      title: Ui.prescreenConditionLabel('trailingZeros') + ' 的分錄',
+      // 0 的個數跟著已確認的 GL 配對帶回，所以每次畫面讀標題時才組，不在載入時固定下來。
+      get title() { return Ui.prescreenConditionLabel('trailingZeros') + ' 的分錄'; },
       desc: Ui.prescreenConditionDescription('trailingZeros'),
       status: function (p) {
         return p ? hitCountStatus(p.trailingZeros,
-          '本次門檻：尾數連續 ' + p.trailingZeros.zerosThreshold + ' 個 0。') : null;
+          '本次門檻：尾數連續 ' + p.trailingZeros.zerosThreshold + ' 個 0') : null;
       },
       detail: function (p) {
         if (!p) { return null; }
@@ -697,7 +705,7 @@
     },
     {
       title: '依分錄編製者彙總',
-      desc: '依傳票建立人員統計筆數、金額與人工分錄筆數，呈現查核期間的編製分布。',
+      desc: '依傳票建立人員統計筆數、金額與人工分錄筆數。',
       status: function (p) {
         if (!p) { return null; }
         if (p.preparerSummary.naReason) { return naStatus(p.preparerSummary); }
@@ -720,16 +728,16 @@
           });
           var total = p.preparerSummary.totalPreparerCount;
           var prefix = total != null && Number(total) > rows.length
-            ? '共 ' + Ui.countText(total) + ' 位人員，這裡列出分錄筆數最多的 ' + Ui.countText(rows.length) + ' 位。'
+            ? '共 ' + Ui.countText(total) + ' 位人員，列出分錄筆數最多的 ' + Ui.countText(rows.length) + ' 位'
             : null;
-          return { kind: 'table', prefix: prefix, columns: ['傳票建立人員', '分錄筆數', '借方', '貸方', '人工分錄筆數'], numeric: [1, 2, 3, 4], rows: rows };
+          return { kind: 'table', prefix: prefix, columns: [Ui.glFieldReportName('createdBy'), '分錄筆數', '借方', '貸方', '人工分錄筆數'], numeric: [1, 2, 3, 4], rows: rows };
         }
         return null;
       }
     },
     {
       title: '較少使用之科目',
-      desc: '按科目編號統計分錄筆數並由低到高排列，作為了解查核期間分錄分布與少用科目的彙總參考。',
+      desc: '按科目編號統計分錄筆數並由低到高排列。',
       // 照舊版的做法，只列出依筆數排序的彙總，不另外計算 11 筆以下的科目。狀態寫查核期間的科目數，和「依分錄編製者彙總」寫人數的方式一致。
       status: function (p) {
         if (!p) { return null; }
@@ -747,20 +755,21 @@
               Ui.money(a.creditTotal)
             ];
           });
-          return { kind: 'table', columns: ['科目編號', '科目名稱', '分錄筆數', '借方', '貸方'], numeric: [2, 3, 4], rows: rows };
+          return { kind: 'table', columns: [Ui.glFieldReportName('accountNumber'), Ui.glFieldReportName('accountName'), '分錄筆數', '借方', '貸方'],
+            numeric: [2, 3, 4], rows: rows };
         }
         return null;
       }
     },
     {
       title: '週末過帳／核准之分錄',
-      desc: '總帳日期或傳票核准日落在第二步設定的每週休息日的分錄（補班日仍納入）。',
+      desc: '總帳日期或傳票核准日在每週休息日的分錄，補班日照算',
       status: function (p) { return p ? pairCountStatus(p.weekendActivity) : null; },
       detail: function (p) { return p ? activityDetail(p.weekendActivity, 'weekendPosting', 'weekendApproval') : null; }
     },
     {
       title: '假日過帳／核准之分錄',
-      desc: '總帳日期或傳票核准日落在國定假日的分錄，依第二步上傳的國定假日清單。',
+      desc: '總帳日期或傳票核准日落在國定假日的分錄',
       status: function (p) { return p ? pairCountStatus(p.holidayActivity) : null; },
       detail: function (p) { return p ? activityDetail(p.holidayActivity, 'holidayPosting', 'holidayApproval') : null; }
     },
@@ -813,7 +822,7 @@
         '<h2 class="panel__title">資料驗證與測試</h2>' +
         Ui.downstreamResetNoticeHtml(state) +
         (ready ? '' :
-          '<p class="panel__warn">GL 尚未確認配對，無法執行；請先回「欄位配對」按「確認配對」。</p>') +
+          '<p class="panel__warn">GL 尚未確認配對，請先到「欄位配對」按「確認配對」。</p>') +
         statsBarHtml(v) +
         validationCardHtml(v, ready, state) +
         '<section class="rule-card account-preparation" aria-labelledby="account-preparation-title">' +
@@ -911,13 +920,6 @@
       detailsAfterList.join('');
   }
 
-  function lastRunLineHtml(runData) {
-    if (!runData || !runData.resultRef) { return ''; }
-    var time = new Date(runData.resultRef.generatedUtc);
-    return '<p class="rule-card__meta">上次執行：' +
-      time.toLocaleString('zh-Hant', { hour12: false }) + '</p>';
-  }
-
   function validationReportsHtml(state, v) {
     if (!v || !v.resultRef || !v.resultRef.resultId) { return ''; }
     var reports = Ui.currentReports(
@@ -936,7 +938,7 @@
             (complete ? '重新產生報告與抽樣清單' : '產生報告與抽樣清單') + '</button></div>' +
         '</div>' +
         validationOutputStatusHtml('reports') +
-        Ui.reportListHtml(reports, '驗證已完成，報告尚未產生。', { motion: 'validation' }) +
+        Ui.reportListHtml(reports, '尚未產生報告', { motion: 'validation' }) +
       '</div>'
     );
   }
@@ -951,6 +953,10 @@
       Ui.esc(output.message) + '</p>';
   }
 
+  // 重新建立也不會成功的範本失敗：還沒有可建立範本的科目，或找不到案件資料夾。這兩種只寫原因，不放重試按鈕。
+  // 檔案被其他程式開啟、沒有寫入權限或一時的錯誤，使用者處理好之後重試就能建立。
+  var TEMPLATE_FAILURES_RETRY_CANNOT_FIX = ['gl_mapping_not_confirmed', 'project_not_found'];
+
   // 「在 JET 配對」分頁只在科目配對範本正在建立或建立失敗時顯示一行狀態。已建立或已保留時不顯示，
   // 以免打擾直接在 JET 配對的使用者。完整狀態與「建立科目配對範本」仍只在「用 Excel 配對」分頁。
   // data-validation-output="template" 保留給 Excel 分頁，這裡另用 data-account-template-status。
@@ -962,11 +968,12 @@
         Ui.esc(output.message) + '</p>';
     }
     if (output.status !== 'failed') { return ''; }
-    // 後端沒有給原因時，只請使用者再試一次，不特別說明缺少原因。
-    return '<p class="form-notice" data-account-template-status="failed" role="status">科目配對範本尚未準備好' +
-      (output.reason ? '：' + Ui.esc(output.reason) : '，請再試一次。') + ' ' +
-      '<button type="button" class="btn btn--ghost btn--tiny" data-action="retry-account-template-in-excel">' +
-        '到「用 Excel 配對」重試</button></p>';
+    // 後端有給原因時接在冒號後面。重試就在這一行重新建立範本，不切換分頁。
+    var retryable = TEMPLATE_FAILURES_RETRY_CANNOT_FIX.indexOf(output.code) < 0;
+    return '<p class="form-notice" data-account-template-status="failed" role="status">科目配對範本建立失敗' +
+      (output.reason ? '：' + Ui.esc(output.reason) : '') +
+      (retryable ? ' <button type="button" class="btn btn--ghost btn--tiny" data-action="retry-account-template">重試</button>' : '') +
+      '</p>';
   }
 
   // 抽樣筆數的預設值與上限照開案時後端送來的 infSampling。還沒收到時，輸入框與「執行驗證」都不能按。
@@ -996,8 +1003,7 @@
           '<input class="form__input" id="inf-sample-size" data-focus-key="inf-sample-size" type="number" min="1"' +
           (sampling ? ' max="' + sampling.maximumSampleSize + '"' : '') + ' step="1" required value="' +
           Ui.esc(sampleDraftValue) + '"' + (ready ? '' : ' disabled') + '>' +
-          '<p class="form__hint">' + (sampling ? '預設 ' + sampling.defaultSampleSize + ' 筆。' : '') + '分錄不足時全部抽出。</p></div>' +
-        lastRunLineHtml(v) +
+          '<p class="form__hint">' + (sampling ? '預設 ' + sampling.defaultSampleSize + ' 筆，' : '') + '分錄不足時全部抽出</p></div>' +
         ruleListHtml(VALIDATION_ITEMS, v, 'v') +
         validationReportsHtml(state, v) +
       '</section>'
@@ -1026,7 +1032,6 @@
           '<span class="excel-mapping__value">' + Ui.countText(info.blankCategoryCount) + ' 個科目</span></button>' +
         '<div class="excel-mapping__detail" id="blank-category-list" data-bind="blank-category-list" data-motion-key="blank-category-list" data-collapsible' +
           (open ? '' : ' hidden') + '>' +
-          '<p class="excel-mapping__note">可在「在 JET 配對」整批調整分類，或修改科目配對範本後重新匯入。</p>' +
           '<div data-bind="blank-category-rows-host"></div>' +
         '</div>' +
       '</li>';
@@ -1144,7 +1149,7 @@
   function accountMappingCardHtml(info, mappingReady, projectId) {
     if (!mappingReady) {
       return '<section class="excel-mapping" data-bind="account-mapping-card" tabindex="-1">' +
-          '<p class="excel-mapping__gate">GL 尚未確認配對，請先按「確認配對」。</p>' +
+          '<p class="excel-mapping__gate">GL 尚未確認配對</p>' +
         '</section>';
     }
     if (accountSheetPick && accountSheetPick.projectId !== projectId) { accountSheetPick = null; }
@@ -1173,12 +1178,12 @@
           '<div class="jet-menu__items" id="account-mapping-more" role="menu" aria-label="更多科目配對範本操作" hidden>' +
             '<button type="button" class="jet-menu__item jet-menu__item--danger" role="menuitem" tabindex="-1" ' +
               'data-action="download-account-mapping-template">重建科目配對範本' +
-              '<span class="jet-menu__item-note">重建會清空檔案內已填的分類。</span></button>' +
+              '<span class="jet-menu__item-note">會清空檔案內已填的分類</span></button>' +
           '</div>' +
         '</span>' +
       '</div>';
-    var hint = '<p class="excel-mapping__hint">在「Standardized Account Name*」欄填入分類後存檔，再' + (info ? '重新匯入' : '匯入') +
-      '；也可匯入前一個案件的配對檔。' + (info ? '重新匯入會覆蓋目前全部配對。' : '') + '</p>';
+    var hint = '<p class="excel-mapping__hint">分類填在「Standardized Account Name*」欄' +
+      (info ? '，重新匯入會覆蓋全部配對' : '') + '</p>';
     // 已匯入時一律可從右側資料預覽看已儲存的配對。「資料預覽」緊接在名稱後面，科目數和下面幾列一樣靠右對齊。
     var saved = '<li><div class="excel-mapping__result">' +
         '<span class="excel-mapping__label">已儲存的科目配對</span>' +
@@ -1273,15 +1278,19 @@
     else { addCategoryDraftRow(); }
   }
 
-  // 草稿和這份已儲存的分類完全相同時放掉草稿：分類設定不再顯示還有修改沒儲存，也不會送出一次沒有差異的儲存。
-  function releaseCategoryDraftIfSameAs(saved) {
-    if (!categoryDraft) { return; }
-    var same = categoryDraft.length === saved.length && categoryDraft.every(function (row, index) {
+  // 沒有草稿，或草稿和這份已儲存的分類逐項相同時回傳 true。名稱先去掉頭尾空白再比，和後端儲存前的整理一致。
+  function categoryDraftMatches(saved) {
+    if (!categoryDraft) { return true; }
+    return categoryDraft.length === saved.length && categoryDraft.every(function (row, index) {
       var category = saved[index];
-      return !row.isNew && row.categoryId === category.categoryId && row.label === category.label &&
+      return !row.isNew && row.categoryId === category.categoryId && String(row.label || '').trim() === category.label &&
         row.semanticRole === category.semanticRole && (row.parentCategoryId || null) === (category.parentCategoryId || null);
     });
-    if (same) { categoryDraft = null; categoryRemoval = null; }
+  }
+
+  // 草稿和這份已儲存的分類完全相同時放掉草稿：分類設定不再顯示還有修改沒儲存，也不會送出一次沒有差異的儲存。
+  function releaseCategoryDraftIfSameAs(saved) {
+    if (categoryDraft && categoryDraftMatches(saved)) { categoryDraft = null; categoryRemoval = null; }
   }
 
   // 從「新增分類」按鈕進來、沒有命名就返回科目配對時，把還沒命名的新列拿掉，分類設定不會留著不能儲存的空白分類。
@@ -1361,7 +1370,7 @@
   function categoryCardHtml(state) {
     var rows = categoryRows(state);
     var problems = categoryProblems(rows);
-    var dirty = !!categoryDraft;
+    var dirty = !categoryDraftMatches(Ui.accountCategories(state));
 
     var tree = Ui.categoryTree({ accountCategory: { categories: rows } });
     // 上下層的連接線：每一層一格。上層後面還有同一層的分類時畫直線，自己這一層畫 ├，是最後一個時畫 └。
@@ -1406,12 +1415,13 @@
       }
       return '<li class="category-row' + (row.isBuiltIn ? ' is-builtin' : '') + '" data-motion-key="' + Ui.esc('category-' + row.rowId) + '" data-category-depth="' + row.depth +
         '" style="--category-depth:' + row.depth + '">' + treeGuidesHtml(index) +
-        '<div class="category-row__field"><label for="category-label-' + index + '">分類名稱</label>' +
-        '<input class="form__input category-row__label" type="text" id="category-label-' + index + '" aria-describedby="category-name-help"' +
-          ' data-category-label="' + Ui.esc(row.rowId) + '" data-focus-key="category-label-' + Ui.esc(row.rowId) + '" value="' + Ui.esc(row.label) +
-          '" maxlength="' + Ui.CATEGORY_MAX_LABEL_LENGTH + '"></div>' +
+        (row.isBuiltIn ? builtInNameHtml(row) :
+          '<div class="category-row__field"><label for="category-label-' + index + '">分類名稱</label>' +
+          '<input class="form__input category-row__label" type="text" id="category-label-' + index + '" aria-describedby="category-name-help"' +
+            ' data-category-label="' + Ui.esc(row.rowId) + '" data-focus-key="category-label-' + Ui.esc(row.rowId) + '" value="' + Ui.esc(row.label) +
+            '" maxlength="' + Ui.CATEGORY_MAX_LABEL_LENGTH + '"></div>') +
         advancedFields +
-        (row.isBuiltIn ? '<span class="category-row__badge" title="JET 內建的分類，可以改名，不能移除">內建</span>' : '') +
+        (row.isBuiltIn ? '<span class="category-row__badge">內建</span>' : '') +
         '<div class="category-row__actions">' +
         (row.isBuiltIn ? '' : '<button type="button" class="btn btn--ghost btn--tiny" data-category-remove="' + Ui.esc(row.rowId) + '"' +
           // 螢幕報讀軟體會唸出是哪一個分類，還沒命名的新列只唸「移除分類」。
@@ -1426,10 +1436,10 @@
           Ui.disclosureAttributes(categoryAdvanced, 'category-guide') + '>進階設定</button>' : '') + '</div>' +
         // 開關關著時，說明只留分類名稱這一句。它在畫面上不展開，只供螢幕報讀軟體當作名稱欄的說明。
         '<dl class="category-guide" id="category-guide" data-motion-key="category-guide"' + (advanced ? '' : ' hidden') + '>' +
-          '<div><dt>分類名稱</dt><dd id="category-name-help">用於配對檔與篩選條件，可依案件命名。</dd></div>' +
+          '<div><dt>分類名稱</dt><dd id="category-name-help">用於配對檔與篩選條件。內建分類的名稱固定，自己新增的分類可依案件命名。</dd></div>' +
           (advancedAvailable ?
-            '<div><dt>分類用途</dt><dd id="category-role-help">自訂分類需要參與收入與現金等借貸組合檢查時才設定。Cash 已對應現金，無須另設。</dd></div>' +
-            '<div><dt>上層分類</dt><dd id="category-parent-help">需要將多個分類一起篩選時，可歸入同一上層。新增下層分類時，分類用途預設沿用上層，之後可以自行修改。</dd></div>' : '') +
+            '<div><dt>分類用途</dt><dd id="category-role-help">自訂分類需要參與收入與現金等借貸組合檢查時才設定。</dd></div>' +
+            '<div><dt>上層分類</dt><dd id="category-parent-help">需要將多個分類一起篩選時，可歸入同一上層。</dd></div>' : '') +
         '</dl>' +
         categoryRemovalHtml(rows) +
         '<ul class="category-list" data-preserve-scroll="category-list" data-motion-list="category">' + items + '</ul>' +
@@ -1443,9 +1453,28 @@
             (dirty ? '' : ' hidden') + '>取消變更</button>' +
         '</div>' +
         '<p class="rule-card__gate" data-bind="category-dirty-notice" data-collapsible' + (dirty ? '' : ' hidden') +
-          '>分類設定尚未儲存。</p>' +
+          '>分類設定尚未儲存</p>' +
       '</section>'
     );
+  }
+
+  function builtInOriginalLabel(row) {
+    var builtIn = Ui.ACCOUNT_CATEGORY_BUILT_INS.find(function (item) { return item.categoryId === row.categoryId; });
+    return builtIn ? builtIn.label : row.label;
+  }
+
+  // 內建分類的名稱不能改，畫成文字。後端的規則只認分類本身，名稱一換，使用者就看不出它原本是哪一個分類。
+  // 案件裡已經存著改過的名稱時照樣顯示，旁邊寫出它是哪一個內建分類，並提供改回的按鈕。
+  // 現在的畫面不能改內建分類的名稱，所以改過的名稱只會來自以前的版本。
+  function builtInNameHtml(row) {
+    var original = builtInOriginalLabel(row);
+    var renamed = row.label !== original;
+    return '<div class="category-row__field"><span class="category-row__field-name">分類名稱</span>' +
+      '<span class="category-row__label category-row__fixed-name" data-category-name="' + Ui.esc(row.rowId) + '">' + Ui.esc(row.label) + '</span>' +
+      (renamed ? '<span class="category-row__original" data-category-original="' + Ui.esc(row.rowId) + '">原名「' + Ui.esc(original) + '」' +
+        '<button type="button" class="btn btn--ghost btn--tiny" data-category-restore="' + Ui.esc(row.rowId) + '"' +
+          ' data-focus-key="category-restore-' + Ui.esc(row.rowId) + '">改回 ' + Ui.esc(original) + '</button></span>' : '') +
+      '</div>';
   }
 
   function categoryRemovalHtml(rows) {
@@ -1485,15 +1514,33 @@
         });
         // 草稿只存在這個編輯器裡。打字時就地更新衍生的提示，正在組字或移動游標的 input 不會被換掉。
         // 儲存、取消、新增與移除仍走完整重繪，儲存前也會重新檢查同一份草稿。
+        // 名稱改回和已儲存的內容相同時，不算有修改，提示與「取消變更」收起，儲存鈕停用。這裡不放掉草稿，
+        // 因為放掉草稿會一併清掉「確認移除分類」的狀態，而畫面沒有重繪。
         // 提示與「取消變更」原地收放（data-collapsible、data-collapsible-inline）。收起時保留原來的字，
         // 使用者才看得到它收回去，而不是先變成空白再消失。
         var problems = categoryProblems(rows);
+        var dirty = !categoryDraftMatches(Ui.accountCategories(Store.getState()));
         var notice = card.querySelector('[data-bind="category-problems"]');
         if (problems.length) { notice.textContent = '尚需補齊：' + problems.join('、'); }
         notice.hidden = problems.length === 0;
-        card.querySelector('[data-action="save-category"]').disabled = problems.length > 0;
-        card.querySelector('[data-action="reset-category"]').hidden = false;
-        card.querySelector('[data-bind="category-dirty-notice"]').hidden = false;
+        card.querySelector('[data-action="save-category"]').disabled = problems.length > 0 || !dirty;
+        card.querySelector('[data-action="reset-category"]').hidden = !dirty;
+        card.querySelector('[data-bind="category-dirty-notice"]').hidden = !dirty;
+      });
+    });
+
+    card.querySelectorAll('[data-category-restore]').forEach(function (button) {
+      button.addEventListener('click', function () {
+        var rowId = button.getAttribute('data-category-restore');
+        var rows = startCategoryDraft(Store.getState());
+        var row = rows.find(function (item) { return item.rowId === rowId && item.isBuiltIn; });
+        if (!row) { return; }
+        row.label = builtInOriginalLabel(row);
+        // 改回原名後這個按鈕會消失，焦點交給接下來要按的「儲存分類設定」。
+        if (global.JetFocus && global.JetFocus.deferFirst) {
+          global.JetFocus.deferFirst(['[data-action="save-category"]']);
+        }
+        Store.touch();
       });
     });
 
@@ -1565,6 +1612,7 @@
         var state = Store.getState();
         var rows = categoryRows(state);
         if (categoryProblems(rows).length) { return; }
+        if (categoryDraftMatches(Ui.accountCategories(state))) { return; }
         Ui.run('儲存分類設定', function () {
           // 新分類之間以 draft-N 互相參照，後端在同一次儲存時配置正式 ID，暫時 ID 不會留在資料庫。
           var categories = rows.map(function (row, index) {
@@ -1606,7 +1654,7 @@
           });
         }, { completionMessage: function (data) {
           // Ui.run 會在完成句後面接上耗時再記成一則訊息，成功時只留這一則。
-          return data ? '科目分類已更新，共 ' + Ui.countText(data.categories.length) + ' 類；預篩選要重新執行。' : '';
+          return data ? '科目分類已更新，共 ' + Ui.countText(data.categories.length) + ' 類。' : '';
         } });
       });
     }
@@ -1614,12 +1662,12 @@
 
   function exportValidationReports(runData) {
     var resultId = runData && runData.resultRef ? runData.resultRef.resultId : null;
-    if (!resultId) { return Promise.reject(new Error('找不到可匯出的驗證結果。')); }
+    if (!resultId) { return Promise.reject(new Error('尚無資料驗證結果，請按「執行驗證」')); }
     return performValidationOutput('reports', resultId, function () {
       return global.JetApi.exportValidationReports({ resultId: resultId });
     }, function (data) {
       Store.applyReportExport(data);
-      return '驗證報告與抽樣清單已產生，可從下方清單查看。';
+      return '驗證報告與抽樣清單已產生';
     });
   }
 
@@ -1633,9 +1681,8 @@
     var validation = state.results.validate;
     if (state.cancellationRequested || !state.project || state.project.projectId !== projectId
         || (requiresValidation && (!validation || validation.resultRef.resultId !== resultId))) {
-      var error = new Error('後續檔案產生已取消，已完成的驗證與檔案會保留。');
+      var error = new Error('後續檔案產生已取消');
       error.code = 'operation_cancelled';
-      error.completedResultsPreserved = true;
       throw error;
     }
   }
@@ -1663,15 +1710,15 @@
         // 使用者取消或另一項作業還在進行，都不算產生失敗，所以這一區的狀態回到開始前的樣子，不顯示「尚未產生」。
         Store.setValidationOutput(kind, earlier);
       } else {
-        Store.setValidationOutput(kind, { resultId: resultId, status: 'failed',
+        Store.setValidationOutput(kind, { resultId: resultId, status: 'failed', code: (error && error.code) || null,
           reason: Ui.errorText(error, ''),
-          message: (kind === 'template' ? '範本尚未產生：' : '報告尚未產生：') + Ui.errorText(error) + ' 可使用此區按鈕重試。' });
+          message: (kind === 'template' ? '範本建立失敗：' : '報告產生失敗：') + Ui.errorText(error) });
       }
       throw error;
     });
   }
 
-  // 報告與科目配對檔失敗時，區塊內已寫「報告尚未產生」「範本尚未產生」與原因，就不再另外顯示步驟提示框。
+  // 報告與科目配對檔失敗時，區塊內已寫「報告產生失敗」「範本建立失敗」與原因，就不再另外顯示步驟提示框。
   function reportsFailureShown() { return outputFailureShown('reports'); }
   function templateFailureShown() { return outputFailureShown('template'); }
   function outputFailureShown(kind) {
@@ -1685,8 +1732,8 @@
       return global.JetApi.exportAccountMappingTemplate({ resultId: resultId, onlyIfMissing: onlyIfMissing });
     }, function (data) {
       return data.disposition === 'kept'
-        ? '已保留案件資料夾的 ' + data.fileName + '，不改動其中已填寫的分類。'
-        : '已建立 ' + data.fileName + '（' + Ui.countText(data.rowCount) + ' 個科目）。填妥科目分類並存檔後，即可匯入。';
+        ? '案件資料夾已有 ' + data.fileName
+        : '已建立 ' + data.fileName + '（' + Ui.countText(data.rowCount) + ' 個科目）';
     });
   }
 
@@ -1697,12 +1744,8 @@
       return current.project === project && current.dataGeneration === generation && current.results.validate === runData;
     }
     function preserveFailure(error) {
-      // 走到這裡時資料驗證已經完成並儲存，所以如果產生報告時被取消，訊息也要說明已完成的部分仍然保留。
-      // 遇到另一項作業還在進行時，同樣把錯誤原樣交出去，不算成有檔案尚未產生，也不接著送出下一個檔案。
-      if (Ui.isCancelledOrInProgress(error)) {
-        error.completedResultsPreserved = true;
-        throw error;
-      }
+      // 產生報告時被取消，或遇到另一項作業還在進行時，把錯誤原樣交出去，不算成有檔案尚未產生，也不接著送出下一個檔案。
+      if (Ui.isCancelledOrInProgress(error)) { throw error; }
       failures.push(error);
     }
     return exportValidationReports(runData).then(function (data) {
@@ -1714,7 +1757,7 @@
     }).then(function () {
       if (!active()) { return null; }
       if (failures.length) {
-        throw new Error('資料驗證已完成，部分檔案尚未產生。已完成的檔案會保留，請在對應區塊重試。');
+        throw new Error('資料驗證已完成，部分檔案尚未產生，請在對應區塊重試。');
       }
       return runData;
     });
@@ -1835,7 +1878,7 @@
     btn.addEventListener('click', function () {
       // 匯入科目配對檔會取代第四步的科目分類。還有沒儲存的分類時，選檔前先詢問使用者，沒有時照舊直接選檔。
       if (!Ui.pendingAccountCategoryCount()) { importAccountMappingFile(); return; }
-      Ui.confirmPendingAccountCategories('匯入科目配對範本後，檔案內容會取代第四步的科目分類，這些改動不會保留。', '繼續匯入', { saveable: false })
+      Ui.confirmPendingAccountCategories('匯入會取代全部科目分類，未儲存的改動會清除。', '繼續匯入', { saveable: false })
         .then(function (proceed) { if (proceed) { importAccountMappingFile(); } });
     });
 
@@ -1872,7 +1915,6 @@
     var importedNewCategories = [];
     // Ui.run 會在完成句後面接上耗時再記成一則訊息，成功時只留這一則。沒有選檔，或改成先選工作表時不記。
     function accountMappingCompletion(data) {
-      // 「也可匯入前一個案件的配對檔」這句說明寫在托盤的提示句，完成句不重複。
       if (!data) { return ''; }
       var added = importedNewCategories;
       return '科目配對匯入完成，共 ' + Ui.countText(data.rowCount) + ' 個科目' +
@@ -1960,7 +2002,7 @@
             '<button type="button" class="btn btn--ghost" data-action="export-prescreen-report">' +
             (reports.length ? '重新產生報告' : '產生報告') + '</button></div>' +
         '</div>' +
-        Ui.reportListHtml(reports, '預篩選已完成，報告尚未產生。', { motion: 'prescreen' }) +
+        Ui.reportListHtml(reports, '尚未產生報告', { motion: 'prescreen' }) +
       '</div>'
     );
   }
@@ -1983,7 +2025,6 @@
             '>' + (p ? '重新執行預篩選' : '執行預篩選') + '</button>' +
         '</div>' +
         gate +
-        lastRunLineHtml(p) +
         '<section class="prescreen-primary" aria-labelledby="prescreen-primary-title">' +
           ruleListHtml(PRESCREEN_AGGREGATE_ITEMS, p, 'pa', { detailsBelow: true }) +
         '</section>' +
@@ -2046,16 +2087,13 @@
     });
     // 兩個配對方式頁籤的左右鍵、Home、End 由 ui-core.js 的共用頁籤處理，換到那一頁等於按下它。
     Ui.bindTabs(container);
-    // 「在 JET 配對」分頁的失敗狀態：切到「用 Excel 配對」，焦點交給同一區的「建立科目配對範本」。
-    var retryTemplateInExcel = container.querySelector('[data-action="retry-account-template-in-excel"]');
-    if (retryTemplateInExcel) {
-      retryTemplateInExcel.addEventListener('click', function () {
-        accountExcelOpen = true;
-        Store.touch();
-        var content = Ui.$('content');
-        var target = content && (content.querySelector('[data-action="ensure-account-mapping-template"]') ||
-          content.querySelector('#account-method-excel'));
-        if (target) { target.focus(); }
+    // 「在 JET 配對」分頁的失敗狀態：和「建立科目配對範本」一樣，案件資料夾還沒有範本時才建立，不切換分頁。
+    var retryTemplate = container.querySelector('[data-action="retry-account-template"]');
+    if (retryTemplate) {
+      retryTemplate.addEventListener('click', function () {
+        Ui.run('建立科目配對範本', function () {
+          return exportAccountMappingTemplate(Store.getState().results.validate, true);
+        }, { inlineError: templateFailureShown });
       });
     }
     Ui.bindReports(container);

@@ -167,7 +167,7 @@ public sealed class FilterHitPerScenarioTests
         Assert.All(rows.GetProperty("rows").EnumerateArray(), row =>
         {
             Assert.Empty(row.GetProperty("primaryConditions").EnumerateArray());
-            Assert.DoesNotContain("符合主要條件", row.GetProperty("matchDescription").GetString(), StringComparison.Ordinal);
+            Assert.DoesNotContain("分錄：", row.GetProperty("matchDescription").GetString(), StringComparison.Ordinal);
         });
     }
 
@@ -366,7 +366,7 @@ public sealed class FilterHitPerScenarioTests
         var stale = await Assert.ThrowsAsync<JetActionException>(() => host.DispatchAsync("export.criteriaSelectionReport",
             JsonSerializer.Serialize(new { validationResultId, revision })));
         Assert.Equal(JetErrorCodes.StaleResult, stale.Code);
-        Assert.Equal(ReportExportSupport.ScenarioListOutOfDate, stale.Message);
+        Assert.Equal(FilterScenarioRuleMessages.ScenarioListOutOfDate, stale.Message);
     }
 
     // ── 佈置 ────────────────────────────────────────────────────────────────────

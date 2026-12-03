@@ -166,6 +166,115 @@ for (const kind of ['posting', 'manual']) test('' + kind + ' source read failure
   assert.equal(f.sent('mappingValueProfile').length, before + 1);
 });
 
+// 第三步的背景讀取被使用者取消，或被另一項作業擋下時不算失敗。原位置不放警示框，也不寫原本的失敗句，
+// 改成一般提示寫出共用的那一句並附上「重新載入」。畫面不會自己再讀，按下「重新載入」才再讀一次。
+const READ_INTERRUPTIONS = [['operation_cancelled', '讀取已取消'], ['operation_in_progress', '另一項作業還在進行，請等它完成後再試。']];
+const interruptedReply = code => ({ code, message: '合成後端說明' });
+
+for (const kind of ['posting', 'manual']) for (const [code, sentence] of READ_INTERRUPTIONS) {
+  test(kind + ' source values read that ends with ' + code + ' is not a failure and offers a reload in place', async () => {
+    const f = journey({ draft: { ...DUAL, postingStatus: 'Posting', isManual: 'Manual' } });
+    f.need('[data-action="load-' + kind + '-profile"]').focus();
+    f.press('[data-action="load-' + kind + '-profile"]');
+    f.last('mappingValueProfile').reject(interruptedReply(code));
+    await settleAll();
+    assert.equal(f.$('[data-load-failure]'), null, 'no failure notice');
+    assert.doesNotMatch(f.section().textContent, /讀取來源值失敗|合成後端說明/);
+    const notice = f.need('[data-load-interruption]');
+    assert.match(notice.textContent, new RegExp(sentence));
+    const retry = notice.querySelector('[data-action="load-' + kind + '-profile"]');
+    assert.ok(retry !== null, 'a reload button in the notice');
+    assert.equal(retry.textContent, '重新載入');
+    assert.ok(f.dom.document.activeElement === retry, 'focus moves to the reload button as it does after a failure');
+    const before = f.sent('mappingValueProfile').length;
+    f.renderNow(); await settleAll();
+    assert.equal(f.sent('mappingValueProfile').length, before, 'the values are not read again by themselves');
+    retry.dispatch('click');
+    assert.equal(f.sent('mappingValueProfile').length, before + 1);
+  });
+}
+
+// 手動加入代碼後先比對文字，再核對完整來源。兩次讀取各自被取消或被擋下時，都照上面的做法。
+// 佈置：讀出人工/自動分錄欄的來源值，切到輸入代碼，再加入一個來源值清單上沒有的自動代碼。
+async function journeyWithAddedCode() {
+  const f = journey({ draft: { ...DUAL, isManual: 'Manual' } });
+  f.press('[data-action="load-manual-profile"]');
+  f.last('mappingValueProfile').resolve({ blankCount: 0, distinctCount: 2, truncated: false, values: [{ value: '1', count: 3 }, { value: '0', count: 4 }],
+    comparisonGroups: [['1'], ['0']], missingComparisonValues: [] });
+  await settleAll();
+  f.press('[data-action="manual-entry-codes"]');
+  f.type('[data-bind="automatic-code-add"]', 'X9');
+  f.press('[data-action="add-code"][data-code-group="automatic"]');
+  return { ...f, block: () => f.legendGroup('人工/自動分錄代碼') };
+}
+
+for (const [code, sentence] of READ_INTERRUPTIONS) {
+  test('a code comparison read that ends with ' + code + ' is not a failure and offers a reload in place', async () => {
+    const f = await journeyWithAddedCode();
+    const comparison = f.last('mappingValueProfile');
+    assert.equal(plain(comparison.payload).comparisonOnly, true);
+    comparison.reject(interruptedReply(code));
+    await settleAll();
+    assert.equal(f.block().querySelector('[data-load-failure]'), null, 'no failure notice');
+    assert.doesNotMatch(f.block().textContent, /來源值對應讀取失敗|合成後端說明/);
+    const notice = f.block().querySelector('[data-load-interruption]');
+    assert.ok(notice !== null, 'an ordinary notice in place');
+    assert.match(notice.textContent, new RegExp(sentence));
+    const retry = notice.querySelector('[data-retry-comparison="Manual"]');
+    assert.ok(retry !== null && retry.textContent === '重新載入');
+    const before = f.sent('mappingValueProfile').length;
+    f.renderNow(); await settleAll();
+    assert.equal(f.sent('mappingValueProfile').length, before, 'the comparison is not sent again by itself');
+    retry.dispatch('click');
+    assert.equal(f.sent('mappingValueProfile').length, before + 1);
+    assert.deepEqual(plain(f.last('mappingValueProfile').payload), plain(comparison.payload));
+  });
+
+  test('a source presence read that ends with ' + code + ' is not a failure and offers a reload in place', async () => {
+    const f = await journeyWithAddedCode();
+    f.last('mappingValueProfile').resolve({ comparisonGroups: [['1'], ['0'], ['X9']] });
+    await settleAll();
+    const presence = f.last('mappingValueProfile');
+    assert.equal(plain(presence.payload).checkSourceValues, true);
+    presence.reject(interruptedReply(code));
+    await settleAll();
+    assert.equal(f.block().querySelector('[data-load-failure]'), null, 'no failure notice');
+    assert.doesNotMatch(f.block().textContent, /無法核對來源值|合成後端說明/);
+    const notice = f.block().querySelector('[data-load-interruption]');
+    assert.ok(notice !== null, 'an ordinary notice in place');
+    assert.match(notice.textContent, new RegExp(sentence));
+    const retry = notice.querySelector('[data-retry-source-check="Manual"]');
+    assert.ok(retry !== null && retry.textContent === '重新載入');
+    const before = f.sent('mappingValueProfile').length;
+    f.renderNow(); await settleAll();
+    assert.equal(f.sent('mappingValueProfile').length, before, 'the presence check is not sent again by itself');
+    retry.dispatch('click');
+    assert.equal(f.sent('mappingValueProfile').length, before + 1);
+    assert.deepEqual(plain(f.last('mappingValueProfile').payload), plain(presence.payload));
+  });
+}
+
+// 對照表格的來源預覽被取消或被擋下時，表格與分頁列都不寫「預覽載入失敗」，分頁列改成一般提示並附上「重新載入」。
+for (const [code, sentence] of READ_INTERRUPTIONS) {
+  test('a mapping grid preview read that ends with ' + code + ' is not a failure and reloads the same page', async () => {
+    const f = journey({ ui: 'grid', columns: ['Doc'], draft: { voucherNumber: 'Doc' } });
+    const first = f.last('queryDataPreview');
+    first.reject(interruptedReply(code)); await settleAll();
+    assert.equal(f.$('[data-load-failure]'), null, 'no failure notice');
+    assert.doesNotMatch(f.section().textContent, /預覽載入失敗|合成後端說明/);
+    const notice = f.need('[data-load-interruption]');
+    assert.match(notice.textContent, new RegExp(sentence));
+    const retry = notice.querySelector('[data-source-retry]');
+    assert.ok(retry !== null && retry.textContent === '重新載入');
+    const before = f.sent('queryDataPreview').length;
+    f.renderNow(); await settleAll();
+    assert.equal(f.sent('queryDataPreview').length, before, 'the preview is not read again by itself');
+    retry.dispatch('click');
+    assert.equal(f.sent('queryDataPreview').length, before + 1);
+    assert.deepEqual(plain(f.last('queryDataPreview').payload), plain(first.payload));
+  });
+}
+
 // 按「讀取來源值」後按鈕換成讀取中的提示。按鈕用 data-focus-successor 宣告接替者，所以焦點不會掉到頁面本身。
 // 焦點先交給能拿焦點的讀取中提示，讀完交給值清單的第一個控制項，接替的控制項在內容捲軸還原之後再捲進畫面。
 for (const kind of ['manual', 'posting']) test('mapping: reading ' + kind + ' source values hands focus to the loading hint, then to the first value control, and keeps the list in view', async () => {
@@ -280,13 +389,106 @@ test('mapping: every control has a distinguishable name, the preview button read
   }
   const literal = f.need('input[data-mapping-key="drCrDebitCode"]');
   assert.match(literal.getAttribute('aria-label'), /借方代碼/);
-  // 提示用白話寫，不出現「字面值」這個詞。提示句只比對意思，要說明是哪一方的代碼並舉例。
-  const hint = f.need('#' + literal.getAttribute('aria-describedby'));
-  assert.match(hint.textContent, /借方/, 'the grid code hint explains which side the code stands for');
-  assert.match(hint.textContent, /例如.*D/, 'and gives an example code');
-  const creditHint = f.need('#' + f.need('input[data-mapping-key="drCrCreditCode"]').getAttribute('aria-describedby'));
-  assert.match(creditHint.textContent, /貸方/);
-  assert.ok(!f.section().textContent.includes('字面值'), 'the grid hint uses plain words');
+  // 輸入框的預設文字舉例說明要填的代碼，畫面用白話寫，不出現「字面值」這個詞。
+  assert.match(literal.getAttribute('placeholder'), /D/, 'the debit code box gives an example code');
+  const credit = f.need('input[data-mapping-key="drCrCreditCode"]');
+  assert.match(credit.getAttribute('aria-label'), /貸方代碼/);
+  assert.match(credit.getAttribute('placeholder'), /C/, 'the credit code box gives an example code');
+  assert.ok(!f.section().textContent.includes('字面值'), 'the grid uses plain words');
+});
+
+// 簡易清單第三欄寫每個 JET 欄位在報告上的名稱，和右側資料預覽的欄名相同。金額的各種配對位置在報告上合成同一欄，
+// 所以金額那一組只寫一次，一格跨過這一組的每一列。對照表格在選好的欄位下方寫同一個名稱。名稱逐字比對。
+test('mapping: the list shows each field\'s report name, written once for the amount group, and the grids repeat it under chosen fields', async () => {
+  const f = journey({ tb: TB_COLUMNS, draft: { voucherNumber: 'Doc', debitAmount: 'Debit', postingStatus: 'Posting' } });
+  const reportCells = (kind = 'gl') => f.$$('tr.mapping-table__row', kind).map(row => {
+    const cell = row.querySelector('.mapping-table__report');
+    return [rowLabel(row), cell === null ? null : cell.textContent, cell === null ? null : Number(cell.getAttribute('rowspan') || 1)];
+  });
+  assert.deepEqual(f.$$('.mapping-table thead th').map(th => th.textContent), ['JET 欄位', '來源欄位', '報告上的名稱']);
+  assert.deepEqual(reportCells(), [
+    ['傳票號碼', '傳票號碼_JE', 1], ['傳票文件項次', '傳票文件項次_JE_S', 1], ['總帳日期', '總帳日期_JE', 1],
+    ['傳票核准日', '傳票核准日_JE', 1], ['會計科目編號', '會計科目編號_JE', 1], ['會計科目名稱', '會計科目名稱_JE', 1],
+    ['傳票摘要', '傳票摘要_JE', 1], ['分錄來源模組', '分錄來源模組_JE', 1], ['傳票建立人員', '傳票建立人員_JE', 1],
+    ['傳票核准人員', '傳票核准人員_JE', 1], ['人工/自動分錄', '人工傳票否_JE_S', 1],
+    ['借方金額', '傳票金額_JE', 2], ['貸方金額', null, null],
+    ['過帳狀態', '過帳碼_JE', 1]]);
+  assert.deepEqual(reportCells('tb'), [
+    ['會計科目編號', '會計科目編號_TB', 1], ['會計科目名稱', '會計科目名稱_TB', 1],
+    ['借方金額', '試算表變動金額_TB', 2], ['貸方金額', null, null]]);
+
+  // 換成單欄金額加借貸別：金額、借貸別與兩個代碼是同一組，報告名稱那一格跨四列。
+  const radio = f.need('input[name="mode-gl"][value="side"]');
+  radio.checked = true; radio.dispatch('change');
+  const amountRows = reportCells().filter(([label]) => ['金額', '借貸別', '借方代碼', '貸方代碼'].includes(label));
+  assert.deepEqual(amountRows, [['金額', '傳票金額_JE', 4], ['借貸別', null, null], ['借方代碼', null, null], ['貸方代碼', null, null]]);
+
+  // 對照表格：選好的欄位下方寫報告上的名稱；金額這一組的來源欄在報告上合成一欄，寫成用來算出報告上的哪一欄。
+  f.store.replaceMappingDraft('gl', { voucherNumber: 'Doc', amount: 'Amount', drCr: 'Side' });
+  f.store.setMappingUiMode('grid');
+  const gridNote = column => {
+    const cell = f.need('select[data-map-col="' + column + '"]').closest('th');
+    const note = cell.querySelector('.map-grid__report');
+    return note === null ? null : note.textContent;
+  };
+  assert.equal(gridNote('Doc'), '報告上的名稱：傳票號碼_JE');
+  assert.equal(gridNote('Amount'), '用來算出：傳票金額_JE');
+  assert.equal(gridNote('Side'), '用來算出：傳票金額_JE');
+  assert.equal(gridNote('Memo'), null, 'a column with no JET field has no report name');
+
+  // 確認後的唯讀對照表也一樣。
+  const confirmed = journey();
+  confirmed.window.JetUi.applyLoadedProject({ project: { projectId: 'report-names', currentStep: 2 },
+    importState: { gl: { batchId: 'gl-n', columns: GL_COLUMNS, rowCount: 1 } },
+    mapping: { gl: { mapping: DUAL, amountMode: 'dual', approvalDateMode: 'unmapped', committedUtc: '2025-12-31T00:00:00Z' } } },
+  { stayOnCurrentStep: true });
+  await settleAll();
+  const confirmedNotes = confirmed.$$('.map-grid__assign th').map(th => {
+    const note = th.querySelector('.map-grid__report');
+    return note === null ? null : note.textContent;
+  });
+  assert.deepEqual(confirmedNotes.slice(0, 7), ['報告上的名稱：傳票號碼_JE', '報告上的名稱：總帳日期_JE', '報告上的名稱：會計科目編號_JE',
+    '報告上的名稱：會計科目名稱_JE', '報告上的名稱：傳票摘要_JE', '用來算出：傳票金額_JE', '用來算出：傳票金額_JE']);
+  assert.ok(confirmedNotes.slice(7).every(note => note === null), 'unassigned columns have no report name');
+});
+
+// 試算表直接配對年度變動金額時，來源欄在報告上就是改了名字，所以寫報告上的名稱；用兩欄以上算出變動金額時才寫用來算出。
+test('mapping: a TB change amount mapped directly shows its report name, while amount columns that are combined say what they compute', async () => {
+  const f = journey({ ui: 'grid', tb: TB_COLUMNS });
+  const note = (column, kind) => {
+    const cell = f.need('select[data-map-col="' + column + '"]', kind).closest('th');
+    const found = cell.querySelector('.map-grid__report');
+    return found === null ? null : found.textContent;
+  };
+  f.store.setMappingMode('tb', 'direct');
+  f.store.replaceMappingDraft('tb', { accountNumber: 'TbAccount', changeAmount: 'TbDebit' });
+  f.timers.run();
+  assert.equal(note('TbDebit', 'tb'), '報告上的名稱：試算表變動金額_TB');
+
+  f.store.setMappingMode('tb', 'debitCredit');
+  f.store.replaceMappingDraft('tb', { accountNumber: 'TbAccount', debitAmount: 'TbDebit', creditAmount: 'TbCredit' });
+  f.timers.run();
+  assert.equal(note('TbDebit', 'tb'), '用來算出：試算表變動金額_TB');
+  assert.equal(note('TbCredit', 'tb'), '用來算出：試算表變動金額_TB');
+
+  // GL 只配一欄帶號金額時，報告另外算出傳票金額_JE，來源欄照舊寫用來算出。
+  f.store.setMappingMode('gl', 'signed');
+  f.store.replaceMappingDraft('gl', { voucherNumber: 'Doc', amount: 'Amount' });
+  f.timers.run();
+  assert.equal(note('Amount', 'gl'), '用來算出：傳票金額_JE');
+
+  // 確認後的唯讀對照表也一樣。
+  const confirmed = journey({ ui: 'grid' });
+  confirmed.window.JetUi.applyLoadedProject({ project: { projectId: 'tb-direct', currentStep: 2 },
+    importState: { gl: { batchId: 'gl-n', columns: GL_COLUMNS, rowCount: 1 }, tb: { batchId: 'tb-n', columns: TB_COLUMNS, rowCount: 1 } },
+    mapping: { tb: { mapping: { accountNumber: 'TbAccount', accountName: 'TbName', changeAmount: 'TbDebit' }, changeMode: 'direct', committedUtc: '2025-12-31T00:00:00Z' } } },
+  { stayOnCurrentStep: true });
+  await settleAll();
+  const tbNotes = confirmed.$$('.map-grid__assign th', 'tb').map(th => {
+    const found = th.querySelector('.map-grid__report');
+    return found === null ? null : found.textContent;
+  });
+  assert.equal(tbNotes[2], '報告上的名稱：試算表變動金額_TB');
 });
 
 test('mapping: the manual and automatic block uses the same half-width slash as its field name', () => {
@@ -650,7 +852,7 @@ test('mapping: the confirmed source table aligns only the columns mapped to amou
   assert.ok(f.$$('.map-grid tbody td.num').length === 0, 'the draft table keeps every column on the left');
 });
 
-// 配對完成後一律寫「已確認配對」，時間寫「確認於」，不寫「完成於」。
+// 配對完成後一律寫「已確認配對」，不寫「完成於」。
 // 科目分類在 GL 確認配對前的提示也用同一個說法。
 test('mapping: the confirmed summary and the classification gate both say the mapping was confirmed', () => {
   const f = journey();
@@ -659,10 +861,10 @@ test('mapping: the confirmed summary and the classification gate both say the ma
     mapping: { gl: { mapping: DUAL, amountMode: 'dual', approvalDateMode: 'unmapped', committedUtc: '2025-12-31T00:00:00Z' } } },
   { stayOnCurrentStep: true });
   const status = f.need('.mapping-summary__status').textContent;
-  assert.match(status, /^已確認配對.*確認於 /);
+  assert.match(status, /^已確認配對/);
   assert.doesNotMatch(status, /完成於/);
   assert.equal(f.window.JetUi.accountMappingEditor.html(f.store.getState(), false),
-    '<p class="rule-card__gate">GL 確認配對後，即可設定科目分類。</p>');
+    '<p class="rule-card__gate">GL 尚未確認配對</p>');
 });
 
 // 第五步依後端算好的可用欄位停用入口。開案與確認配對的回應都帶 availableGlFields，
@@ -734,7 +936,7 @@ test('mapping: a failed confirm is shown in place, and typing afterwards marks i
   f.last('mappingCommitGl').reject(Object.assign(new Error(''), { code: 'mapping_failed' }));
   await settleAll();
   const error = () => f.need('[data-bind="mapping-commit-error-gl"]');
-  assert.ok(error().textContent.includes('確認配對未完成，請再試一次。'));
+  assert.ok(error().textContent.includes('配對未完成：請再試一次'));
   assert.equal(error().getAttribute('role'), 'alert');
   // 確認欄位配對這類已經有就地錯誤框的操作，不會再另外顯示步驟提示框。
   assert.ok(f.store.getState().operationFailure === null, 'no extra step notice for a mapping failure');
@@ -743,14 +945,14 @@ test('mapping: a failed confirm is shown in place, and typing afterwards marks i
   f.last('mappingCommitGl').reject(Object.assign(new Error('有 2 列的值無法讀取，本次配對未儲存。 第 3 列：借貸別是空白。'), {
     details: [{ sourceColumn: 'Side', reasonCode: 'dc_blank', message: '第 3 列：借貸別是空白。' }] }));
   await settleAll();
-  // 修改設定後，上次的各組錯誤與「前往設定」都保留，只改標成需要重新確認，不會整份清掉。
+  // 修改設定後，上次的各組錯誤與「前往設定」都保留，只改標成上次確認時的問題，不會整份清掉。
   assert.ok(f.$('[data-bind="mapping-commit-error-gl"] [data-focus-mapping-field="drCr"]') !== null, 'the problem has a jump to its setting');
   assert.ok(!/已修改/.test(error().textContent));
   const commit = f.need('[data-action="commit-gl"]');
   const version = f.contentVersion();
   f.type('input[data-mapping-key="drCrDebitCode"]', 'DR');
   assert.match(error().textContent, /已修改/, 'typing marks the shown problems as from before the change');
-  assert.match(error().textContent, /重新確認/);
+  assert.match(error().textContent, /上次確認時的問題/);
   assert.ok(error().textContent.includes('第 3 列'), 'the last problems stay visible');
   assert.equal(f.contentVersion(), version, 'typing does not rebuild the step');
   assert.ok(f.need('[data-action="commit-gl"]') === commit, 'the confirm button is the same node');
@@ -1245,14 +1447,14 @@ test('mapping: bringing a mapping from a report fills the GL draft, lists the so
   // 托盤寫帶入的檔名與欄數，要重新選擇的欄位前面標 GL。
   // GL 8 欄是七個配對的欄位加一個攸關資料元素，借方代碼與貸方代碼不算。
   assert.deepEqual(importLines(f), [
-    '已由「合成_WorkingPaper.xlsx」帶入 GL 8 欄。',
-    '目前沒有匯入 TB，匯入 TB 後可以再按一次「由底稿匯入欄位」。',
+    '已由「合成_WorkingPaper.xlsx」帶入 GL 8 欄',
+    '尚未匯入 TB，只帶入 GL',
     '下列欄位請重新選擇：',
     'GL 傳票核准人員（原為「舊核准人員」）',
     'GL 攸關資料元素「合成舊欄位」（原為「舊攸關欄」）'
   ]);
   const texts = messageList(f).map(message => message.text);
-  assert.ok(!texts.some(text => /沒有匯入 TB/.test(text)), 'the reason is in the tray, not in the message panel: ' + texts.join(' | '));
+  assert.ok(!texts.some(text => /尚未匯入 TB/.test(text)), 'the reason is in the tray, not in the message panel: ' + texts.join(' | '));
   assert.ok(texts.some(text => new RegExp('^已由底稿匯入 GL 的欄位配對草稿，' + ELAPSED + '。$').test(text)), texts.join(' | '));
   assert.equal(f.sent('mappingCommitGl').length, 0, 'bringing a mapping in does not save it');
 });
@@ -1285,10 +1487,10 @@ test('mapping: bringing a mapping from a report with TB imported replaces both d
   assert.match(lines.at(-1), /^TB .+（原為「舊科目名稱」）$/);
   assert.ok(!lines.some(text => /^GL /.test(text)), 'GL had nothing to choose again: ' + lines.join(' | '));
   // GL 與 TB 都帶入時，托盤不寫沒有帶入 TB 的原因。
-  assert.ok(!lines.some(text => /沒有匯入 TB|TB 欄位配對/.test(text)), lines.join(' | '));
+  assert.ok(!lines.some(text => /尚未匯入 TB|TB 欄位配對/.test(text)), lines.join(' | '));
   const texts = messageList(f).map(message => message.text);
   assert.ok(texts.some(text => new RegExp('^已由底稿匯入 GL 與 TB 的欄位配對草稿，' + ELAPSED + '。$').test(text)), texts.join(' | '));
-  assert.ok(!texts.some(text => /沒有匯入 TB/.test(text)), texts.join(' | '));
+  assert.ok(!texts.some(text => /尚未匯入 TB/.test(text)), texts.join(' | '));
 });
 
 // 檔案匯出時 TB 還沒確認配對，檔案裡就沒有可帶入的 TB 配對（tb 是 null）。這時目前案件若有匯入 TB，
@@ -1309,10 +1511,10 @@ test('mapping: a report exported before TB was mapped brings only GL and says so
   await settleAll();
   assert.deepEqual(plain(f.store.getState().mapping.tb.draft), tbBefore);
   const lines = importLines(f);
-  assert.ok(lines.includes('這份檔案沒有可帶入的 TB 欄位配對，只帶入 GL。'), lines.join(' | '));
-  assert.ok(!lines.some(text => /沒有匯入 TB/.test(text)), lines.join(' | '));
+  assert.ok(lines.includes('這份檔案沒有可帶入的 TB 欄位配對'), lines.join(' | '));
+  assert.ok(!lines.some(text => /尚未匯入 TB/.test(text)), lines.join(' | '));
   const texts = messageList(f).map(message => message.text);
-  assert.ok(!texts.some(text => /沒有匯入 TB|TB 欄位配對/.test(text)), 'the reason is in the tray, not in the message panel: ' + texts.join(' | '));
+  assert.ok(!texts.some(text => /尚未匯入 TB|TB 欄位配對/.test(text)), 'the reason is in the tray, not in the message panel: ' + texts.join(' | '));
 });
 
 // 上一份檔案帶入 TB 時留下要重選的 TB 欄位，這一份檔案卻沒有可帶入的 TB 配對時，TB 草稿照舊，
@@ -1343,7 +1545,7 @@ test('mapping: a file without a TB mapping drops the TB fields the previous file
   });
   await settleAll(); f.timers.run();
   assert.deepEqual(plain(f.store.getState().mapping.tb.draft), restoredTb, 'the TB draft is left as it was');
-  assert.deepEqual(importLines(f), ['已由「合成_GlOnly.xlsx」帶入 GL 7 欄。', '這份檔案沒有可帶入的 TB 欄位配對，只帶入 GL。']);
+  assert.deepEqual(importLines(f), ['已由「合成_GlOnly.xlsx」帶入 GL 7 欄', '這份檔案沒有可帶入的 TB 欄位配對']);
   assert.deepEqual(plain(f.store.getState().mapping.tb.droppedFields), [], 'the previous file no longer asks for TB fields');
 });
 
@@ -1372,7 +1574,7 @@ test('mapping: a file without a TB mapping keeps the TB fields a TB re-import as
   assert.deepEqual(plain(f.store.getState().mapping.tb.draft), tbDraftBefore, 'the TB draft is left as it was');
   assert.deepEqual(plain(f.store.getState().mapping.tb.droppedFields), droppedBefore, 'the TB re-import still asks for it');
   assert.match(f.$('[data-bind="mapping-banner-tb"]', 'tb').textContent, /（原為「TbName」）/);
-  assert.deepEqual(importLines(f), ['已由「合成_GlOnly.xlsx」帶入 GL 7 欄。', '這份檔案沒有可帶入的 TB 欄位配對，只帶入 GL。']);
+  assert.deepEqual(importLines(f), ['已由「合成_GlOnly.xlsx」帶入 GL 7 欄', '這份檔案沒有可帶入的 TB 欄位配對']);
 });
 
 // 托盤在 GL 匯入後才出現，放在 GL 工作面之前。按鈕名稱、說明句與選檔視窗的標題逐字比對。
@@ -1386,7 +1588,7 @@ test('mapping: the import tray appears once GL is imported, says what it does an
   assert.ok(order.indexOf('mapping-import') >= 0 && order.indexOf('mapping-import') < order.indexOf('mapping-gl'), 'the tray is above the GL mapping: ' + order.join(' | '));
   const button = tray().querySelector('[data-action="restore-mapping-from-report"]');
   assert.equal(button.textContent, '由底稿匯入欄位');
-  assert.equal(tray().querySelector('.mapping-import__hint').textContent, '選 JET 匯出的工作底稿，帶入當時的欄位配對，按「確認配對」後才儲存。');
+  assert.equal(tray().querySelector('.mapping-import__hint').textContent, '選 JET 匯出的工作底稿，帶入當時的欄位配對');
   assert.equal(tray().querySelector('[data-bind="mapping-import-result"]'), null, 'nothing is written before a file is brought in');
   button.dispatch('click'); await settleAll();
   const opened = f.requests.filter(request => request.action === 'hostSelectFile');
@@ -1420,7 +1622,7 @@ test('mapping: the tray names the file and how many fields came in, and lists th
   await settleAll(); f.timers.run();
   // GL 9 欄是七個配對的欄位加兩個攸關資料元素，貸方代碼不算。TB 是 3 欄。
   assert.deepEqual(importLines(f), [
-    '已由「合成_WorkingPaper.xlsx」帶入 GL 9 欄、TB 3 欄。',
+    '已由「合成_WorkingPaper.xlsx」帶入 GL 9 欄、TB 3 欄',
     '下列欄位請重新選擇：',
     'GL 借方代碼',
     'GL 傳票核准人員（原為「核准者」）',
@@ -1470,7 +1672,7 @@ test('mapping: a file that cannot be brought in gives its reason in the tray ins
   });
   await settleAll(); f.timers.run();
   assert.equal(importFailure(f), null, 'no reason after a success');
-  assert.equal(importLines(f)[0], '已由「合成_WorkingPaper.xlsx」帶入 GL 7 欄。');
+  assert.equal(importLines(f)[0], '已由「合成_WorkingPaper.xlsx」帶入 GL 7 欄');
   assert.equal(f.store.getState().operationFailure, null);
 });
 
@@ -1497,7 +1699,7 @@ test('mapping: a failed file after a successful one names the failed file and ke
   await settleAll(); f.timers.run();
   assert.equal(importFailure(f).textContent,
     '「合成_Empty.xlsx」：這份檔案裡 GL 的欄位對照表沒有可帶入的欄位，無法帶入。請直接在下方選擇欄位。');
-  assert.equal(importLines(f)[0], '已由「合成_WorkingPaper.xlsx」帶入 GL 7 欄。', 'the earlier result stays below');
+  assert.equal(importLines(f)[0], '已由「合成_WorkingPaper.xlsx」帶入 GL 7 欄', 'the earlier result stays below');
   assert.deepEqual(f.draftNow(), draftAfterSuccess, 'the draft is left as it was');
   assert.equal(f.store.getState().operationFailure, null, 'no notice above the step');
 
@@ -1512,7 +1714,7 @@ test('mapping: a failed file after a successful one names the failed file and ke
 });
 
 // 帶入的檔名與欄數只屬於當時的案件與 GL 匯入，GL 重新匯入或換案件後就不再顯示，失敗原因也一樣。
-// 帶入當時沒有 TB、之後才匯入 TB 時，「目前沒有匯入 TB」已經不成立，托盤就拿掉這一句。
+// 帶入當時沒有 TB、之後才匯入 TB 時，「尚未匯入 TB」已經不成立，托盤就拿掉這一句。
 test('mapping: the tray forgets what was brought in after GL is imported again or another case is opened', async () => {
   const f = journey({ tb: null });
   const bringIn = async () => {
@@ -1528,15 +1730,15 @@ test('mapping: the tray forgets what was brought in after GL is imported again o
     await settleAll(); f.timers.run();
   };
   await bringIn();
-  assert.deepEqual(importLines(f), ['已由「合成_WorkingPaper.xlsx」帶入 GL 7 欄。', '目前沒有匯入 TB，匯入 TB 後可以再按一次「由底稿匯入欄位」。']);
+  assert.deepEqual(importLines(f), ['已由「合成_WorkingPaper.xlsx」帶入 GL 7 欄', '尚未匯入 TB，只帶入 GL']);
   f.store.setImportResult('tb', { batchId: 'tb-1', columns: TB_COLUMNS, rowCount: 2 }); f.timers.run();
-  assert.deepEqual(importLines(f), ['已由「合成_WorkingPaper.xlsx」帶入 GL 7 欄。'], 'TB was imported afterwards');
+  assert.deepEqual(importLines(f), ['已由「合成_WorkingPaper.xlsx」帶入 GL 7 欄'], 'TB was imported afterwards');
   f.store.setImportResult('gl', { batchId: 'gl-2', columns: GL_COLUMNS, rowCount: 4 }); f.timers.run();
   assert.deepEqual(importLines(f), [], 'GL was imported again');
   assert.ok(f.body().querySelector('[data-action="restore-mapping-from-report"]') !== null, 'the button stays');
 
   await bringIn();
-  assert.deepEqual(importLines(f), ['已由「合成_WorkingPaper.xlsx」帶入 GL 7 欄。', '這份檔案沒有可帶入的 TB 欄位配對，只帶入 GL。']);
+  assert.deepEqual(importLines(f), ['已由「合成_WorkingPaper.xlsx」帶入 GL 7 欄', '這份檔案沒有可帶入的 TB 欄位配對']);
   f.window.JetUi.applyLoadedProject({ project: { projectId: 'usage-synthetic-other', periodStart: '2025-01-01', periodEnd: '2025-11-30', currentStep: 2 },
     importState: { gl: { batchId: 'gl-other', columns: GL_COLUMNS, rowCount: 3 } } }, { stayOnCurrentStep: true });
   await settleAll(); f.timers.run();
@@ -1767,7 +1969,7 @@ test('mapping: date notices mark the wrong part of each value and say how the ro
   assert.doesNotMatch(values[0].textContent, /1 筆/, 'a value seen once carries no count');
   assert.match(values[1].textContent, /只有數字，看不出年月日/); assert.match(values[1].textContent, /11 筆/);
   assert.match(values[1].textContent, /第 4、9 列等/, 'more rows than the ones listed');
-  assert.match(fields[0].querySelector('.date-notice__more').textContent, /另有 2 筆是其他的值/);
+  assert.match(fields[0].querySelector('.date-notice__more').textContent, /另有 2 筆其他的值未列出/);
   assert.equal(fields[1].querySelector('.date-notice__more'), null);
   assert.match(fields[1].querySelector('.date-notice__value').textContent, /不是日期/);
   const kept = fields[2].querySelector('.date-notice__value').textContent;
@@ -1782,8 +1984,8 @@ test('mapping: date notices mark the wrong part of each value and say how the ro
   // 其他需要留意的日期只寫筆數。
   const messages = f.store.getState().messages.filter(message => /日期/.test(message.text));
   assert.deepEqual(plain(messages.map(message => ({ text: message.text, level: message.level }))),
-    [{ text: 'GL 配對提醒：【總帳日期】對應的來源欄位「Date」有 14 筆無法辨識的日期；' +
-      '【傳票核准日】對應的來源欄位「Approved」有 1 筆無法辨識的日期；另有 2 筆日期需要留意。明細在欄位配對的「日期提醒」。', level: 'warn' }]);
+    [{ text: 'GL 配對提醒：【總帳日期】對應的來源欄位「Date」有 14 筆無法辨識的日期，' +
+      '【傳票核准日】對應的來源欄位「Approved」有 1 筆無法辨識的日期，另有 2 筆日期需要留意。', level: 'warn' }]);
 
   // 重新配對並再確認一次，這次沒有任何提醒，日期提醒那一塊就跟著消失。
   f.press('[data-action="remap-gl"]');
@@ -1883,11 +2085,11 @@ test('mapping: the message keeps the plain count when no date is unrecognized', 
 
   const messages = f.store.getState().messages.filter(message => /日期/.test(message.text));
   assert.deepEqual(plain(messages.map(message => ({ text: message.text, level: message.level }))),
-    [{ text: 'GL 配對提醒：來源有 3 筆日期需要留意，明細在欄位配對的「日期提醒」。', level: 'warn' }]);
+    [{ text: 'GL 配對提醒：來源有 3 筆日期需要留意。', level: 'warn' }]);
 });
 
 // 確認配對時的日期提醒和配對一起存在案件資料庫，重開案件時，第三步摘要的同一個位置照樣列出，
-// 這樣訊息面板那句「明細在欄位配對的「日期提醒」」才找得到。開案時不再多寫一則訊息。
+// 這樣訊息面板那則配對提醒的明細才找得到。開案時不再多寫一則訊息。
 // 後端存下、讀回與清除由 GlDateNoticeReopenTests 核對。
 test('mapping: a reopened case shows the date notices saved with the confirmed mapping', () => {
   const f = journey();
@@ -1966,11 +2168,12 @@ test('mapping: a reopened case lists how many blank cells the confirmed mapping 
   assert.ok(facts.includes('往下填補空白：傳票號碼'), facts.join(' | '));
 });
 
-// 「讀取來源值」依勾選先填補再計數，來源欄勾了往下填補時請求帶 fillDown，畫面寫填補後的列數與空白提醒。
+// 「讀取來源值」依勾選先填補再計數，來源欄勾了往下填補時請求帶 fillDown，畫面寫填補後的列數，確認前的提醒寫空白列數。
 // 改勾選時就地重新計數，清單留在原處並說明正在重新計數，回覆到了才換成新的列數。沒勾時請求不帶這一項。
 test('mapping: reading source values of a filled-down column counts after filling and recounts in place when the tick changes', async () => {
   const f = journey({ draft: { ...DUAL, isManual: 'Manual' } });
   const manual = () => f.legendGroup('人工/自動分錄代碼');
+  const preflight = () => { const node = f.body().querySelector('[data-bind="mapping-preflight-gl"]'); return node === null ? '' : node.textContent; };
   f.tick('[data-fill-down-field="isManual"]', true);
   f.press('[data-action="load-manual-profile"]');
   assert.deepEqual(plain(f.last('mappingValueProfile').payload),
@@ -1979,7 +2182,7 @@ test('mapping: reading source values of a filled-down column counts after fillin
     values: [{ value: '1', count: 5 }, { value: '0', count: 4 }], comparisonGroups: [['1'], ['0']], missingComparisonValues: [] });
   await settleAll();
   assert.match(manual().textContent, /往下填補後共 2 種值、空白 1 列/);
-  assert.match(manual().textContent, /來源有 1 列空白/);
+  assert.match(preflight(), /來源空白有 1 列/);
 
   const before = f.sent('mappingValueProfile').length;
   f.tick('[data-fill-down-field="isManual"]', false);
@@ -1990,7 +2193,7 @@ test('mapping: reading source values of a filled-down column counts after fillin
     { dataset: 'gl', sourceColumn: 'Manual', limit: 50, comparisonValues: ['1', '0'], checkSourceValues: true });
   assert.equal(manual().querySelectorAll('.value-assign').length, 2, 'the value list stays while recounting');
   assert.match(manual().textContent, /重新計數/);
-  assert.ok(!/來源有 1 列空白/.test(manual().textContent), 'the old blank warning is not shown while recounting');
+  assert.ok(!/來源空白有/.test(preflight()), 'the old blank warning is not shown while recounting');
 
   recounts[0].resolve({ blankCount: 6, distinctCount: 2, truncated: false,
     values: [{ value: '1', count: 2 }, { value: '0', count: 2 }], comparisonGroups: [['1'], ['0']], missingComparisonValues: [] });
@@ -1998,7 +2201,7 @@ test('mapping: reading source values of a filled-down column counts after fillin
   assert.match(manual().textContent, /共 2 種值、空白 6 列/);
   assert.ok(!/往下填補後/.test(manual().textContent));
   assert.ok(!/重新計數/.test(manual().textContent));
-  assert.match(manual().textContent, /來源有 6 列空白/);
+  assert.match(preflight(), /來源空白有 6 列/);
 });
 
 // 過帳狀態的來源欄被往下填補時，讀取來源值同樣要填補後的列數。填補是對來源欄做的，所以看的是來源欄有沒有被填。

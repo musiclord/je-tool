@@ -30,7 +30,7 @@ public sealed class ProjectionFailureTextTests
         Assert.Collection(
             error.Details!,
             first => Assert.Equal(
-                "來源欄「人工註記」有 4 列未歸類為人工或自動：「調整」在第 2、3、568 列；「補登」在第 139 列。請回到欄位配對把這些值歸類。",
+                "來源欄「人工註記」有 4 列未歸類為人工或自動：「調整」在第 2、3、568 列　「補登」在第 139 列。請回到欄位配對把這些值歸類。",
                 first.Message),
             second => Assert.Equal(
                 "來源欄「人工註記」有 2 列是空白：第 327、385 列。請回到欄位配對，在「來源空白時」選擇處理方式。",
@@ -55,7 +55,7 @@ public sealed class ProjectionFailureTextTests
         ]));
 
         Assert.Equal(
-            "來源欄「科目名稱」有 2 列文字超過 400 個字：「" + new string('甲', 50) + "…」在第 2 列；「"
+            "來源欄「科目名稱」有 2 列文字超過 400 個字：「" + new string('甲', 50) + "…」在第 2 列　「"
             + new string('甲', 50) + "…」在第 3 列。請縮短來源資料，或改選正確的欄位。",
             Assert.Single(error.Details!).Message);
     }
@@ -70,7 +70,7 @@ public sealed class ProjectionFailureTextTests
         });
 
         Assert.Equal(
-                        "有 573 列的值無法讀取，本次配對未儲存。以下僅列出部分的值與列號。" +
+                        "有 573 列的值無法讀取，本次配對未儲存，僅列出部分的值與列號。" +
             "來源欄「金額」有 1 列不是有效金額：「abc」在第 7 列。請確認來源資料的金額格式。",
             error.Message);
     }
@@ -87,11 +87,35 @@ public sealed class ProjectionFailureTextTests
         var detail = Assert.Single(ProjectionFailureText.Create(new ProjectionResult(0, rows)).Details!);
 
         Assert.StartsWith(
-                        "來源欄「代碼」有 23 列未歸類為人工或自動：「X」在第 2、3、4、5、6、7、8、9、10、11 列，共 12 列；「V1」在第 101 列；",
+                        "來源欄「代碼」有 23 列未歸類為人工或自動：「X」在第 2、3、4、5、6、7、8、9、10、11 列，共 12 列　「V1」在第 101 列　",
             detail.Message,
             StringComparison.Ordinal);
-        Assert.Contains("「V9」在第 109 列；另有 2 個值。", detail.Message, StringComparison.Ordinal);
+        Assert.Contains("「V9」在第 109 列　另有 2 個值。", detail.Message, StringComparison.Ordinal);
         Assert.DoesNotContain("V10", detail.Message, StringComparison.Ordinal);
+    }
+
+    // 掃描全部來源列後的分組摘要也一樣：同一欄的多個值之間用全形空白分開，列號本身已經用「、」與「，」，
+    // 所以值與值之間不用逗號，也不用「；」。沒有列出的列數接在最後。
+    [Fact]
+    public void GroupSummaries_SeparateValuesWithFullWidthSpaces()
+    {
+        var error = ProjectionFailureText.Create(new ProjectionResult(0, [])
+        {
+            TotalErrorCount = 6,
+            ErrorGroups =
+            [
+                new ProjectionErrorGroupSummary("人工註記", Unlisted, "manual_unlisted", 6,
+                [
+                    new ProjectionErrorValueSummary("調整", 2,
+                        [new RowProjectionError(2, "人工註記", "調整", Unlisted), new RowProjectionError(3, "人工註記", "調整", Unlisted)]),
+                    new ProjectionErrorValueSummary("補登", 1, [new RowProjectionError(139, "人工註記", "補登", Unlisted)])
+                ], 3)
+            ]
+        });
+
+        Assert.Equal(
+            "來源欄「人工註記」有 6 列未歸類為人工或自動：「調整」在第 2、3 列　「補登」在第 139 列　另有 3 列的值未列出。請回到欄位配對把這些值歸類。",
+            Assert.Single(error.Details!).Message);
     }
 
     [Fact]

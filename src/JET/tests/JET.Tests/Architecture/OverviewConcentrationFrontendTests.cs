@@ -77,10 +77,8 @@ public sealed class OverviewConcentrationFrontendTests
     {
         var source = ReadFrontend("js", "overview-bi.js");
 
-        // 「此為分布描述，非風險評估。」這句話在同一個畫面只說一次，
-        // 由流程總覽底部的定位說明說；圖說裡不重複。總覽說明這是分布描述，判斷留給使用者。
+        // 圖說不寫「此為分布描述」這類說明，也不用風險分級的措辭。
         Assert.DoesNotContain("此為分布描述", source, StringComparison.Ordinal);
-        Assert.Contains("Ui.esc(positioning.overviewGuidance)", ReadFrontend("js", "app.js"), StringComparison.Ordinal);
         Assert.DoesNotContain("風險評分", source, StringComparison.Ordinal);
         Assert.DoesNotContain("風險等級", source, StringComparison.Ordinal);
         Assert.DoesNotContain("異常", source, StringComparison.Ordinal);
@@ -101,9 +99,7 @@ public sealed class OverviewConcentrationFrontendTests
         }
 
         var app = ReadFrontend("js", "app.js");
-        // 「其他資訊」只顯示資料庫，不顯示執行識別碼與規則版本。
-        // 檢查標題，並確認兩個內部代號不上畫面。
-        Assert.Contains("'<summary>其他資訊</summary>'", app, StringComparison.Ordinal);
+        // 流程總覽不顯示執行識別碼與規則版本這兩個內部代號。
         Assert.DoesNotContain("overviewKvRow('執行識別碼'", app, StringComparison.Ordinal);
         Assert.DoesNotContain("overviewKvRow('規則版本'", app, StringComparison.Ordinal);
         Assert.DoesNotContain("parts.push('run '", app, StringComparison.Ordinal);

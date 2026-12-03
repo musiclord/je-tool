@@ -51,7 +51,7 @@ public sealed class ProjectLogFileWriterTests
             fixture, "synthetic-project", new ProjectLogFile("JET-log-test", "診斷日誌"), Lines(), CancellationToken.None));
 
         Assert.Equal(JetErrorCodes.SupportLogExportFailed, exception.Code);
-        Assert.Equal("診斷日誌無法寫入案件資料夾。請確認磁碟空間與資料夾權限後再試一次。", exception.Message);
+        Assert.Equal("診斷日誌無法寫入案件資料夾，請確認磁碟空間與資料夾權限。", exception.Message);
         Assert.Empty(Directory.GetFiles(fixture.Path));
     }
 

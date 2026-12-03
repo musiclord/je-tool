@@ -41,8 +41,8 @@ function toMethodName(action) {
   return parts[0] + parts.slice(1).map(part => part.charAt(0).toUpperCase() + part.slice(1)).join('');
 }
 const actionsByMethod = new Map(Object.keys(contract.actions).map(action => [toMethodName(action), action]));
-// 下面這些是 jet-api.js 裡不是 action 的成員，假後端照常提供，但不核對。
-const NOT_ACTIONS = new Set(['on', 'off', 'isReady', 'invoke', 'onRequestStarted', 'onRequestFinished', 'then']);
+// 下面這些是 jet-api.js 裡不是 action 的成員，假後端有提供的照常交出，但不核對。NOT_READY_MESSAGE 是通道還沒接上時的那一句。
+const NOT_ACTIONS = new Set(['on', 'off', 'isReady', 'invoke', 'onRequestStarted', 'onRequestFinished', 'then', 'NOT_READY_MESSAGE']);
 
 function kindOf(value) {
   if (value === null) return 'null';

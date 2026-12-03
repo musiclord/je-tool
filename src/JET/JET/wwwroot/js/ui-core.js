@@ -13,9 +13,7 @@
   // 與第五步科目分類條件的「選取依據」。開關關著時，分類設定只填名稱，和舊版 JET 的科目配對一樣。
   // 開關只影響畫面，前端程式、後端與資料都不變。分類樹的縮排與展開箭頭，以及科目樹與條件讀回裡的「包含下層分類」，
   // 是依案件資料決定，和這個開關無關：有分類設了上層才會出現，所以開關關著時，新案件看不到它們。
-  // scenarioTemplates 是第五步右側條件組合上方的「從情境範例開始」托盤與裡面的情境範例。開關關著時不畫托盤，
-  // 第五步只能從條件總覽的「常用篩選條件」「預篩選」「欄位條件」三個分頁加入條件。
-  var FEATURES = { categoryHierarchy: false, scenarioTemplates: false };
+  var FEATURES = { categoryHierarchy: false };
 
   // 步驟可以單獨載入。有 JetMotion 時交給殼層的 findLive 查找，排除正在淡出的複本；沒有時改用一般的 querySelector。
   function findLive(root, selector) {
@@ -42,12 +40,19 @@
       (retryAttributes ? ' <button type="button" class="btn btn--ghost btn--tiny"' + controlAttributes(retryAttributes) + '>重新載入</button>' : '') + '</div>';
   }
 
+  // 讀取被取消或被另一項作業擋下時，在原本放失敗說明的位置改用一般提示，不用警示，按鈕同樣是「重新載入」。
+  // message 用 readInterruptionText 給的那一句。
+  function loadInterruptionHtml(message, retryAttributes, attributes) {
+    return '<div class="form-notice form-notice--info" data-load-interruption role="status"' + controlAttributes(attributes) + '><span>' + esc(message) + '</span>' +
+      (retryAttributes ? ' <button type="button" class="btn btn--ghost btn--tiny"' + controlAttributes(retryAttributes) + '>重新載入</button>' : '') + '</div>';
+  }
+
   function searchBoxHtml(label, options) {
     options = options || {};
     return '<form class="page-search' + (options.className ? ' ' + esc(options.className) : '') + '" data-search-box' + controlAttributes(options.attributes) + '>' +
       '<label class="page-search__label"><span>' + esc(label) + '</span>' +
       '<input type="search" class="form__input page-search__input" data-search-input maxlength="' + (options.maxLength || 200) +
-      '" placeholder="輸入一部分即可" value="' + esc(options.value || '') + '"' + controlAttributes(options.inputAttributes) + '></label>' +
+      '" placeholder="輸入部分文字" value="' + esc(options.value || '') + '"' + controlAttributes(options.inputAttributes) + '></label>' +
       '<button type="submit" class="btn btn--ghost btn--tiny"' + (options.disabled ? ' disabled' : '') + '>搜尋</button>' +
       '<button type="button" class="btn btn--ghost btn--tiny" data-search-clear data-collapsible-inline' + controlAttributes(options.clearAttributes) +
       (options.value ? '' : ' hidden') + (options.disabled ? ' disabled' : '') + '>清除</button></form>';
@@ -75,39 +80,41 @@
 
   // GL 的借方代碼與貸方代碼標成 literal，使用者在文字框直接填代碼值，沒有選來源欄位的下拉選單。
   // amount: true 對應後端 JetFieldCatalog.AmountMappingKeys。配到這些位置的來源欄是金額，第三步的來源表只依這個標記把它們靠右對齊。
+  // report 是這個配對位置所屬欄位在報告與資料預覽上的名稱，對應後端 JetFieldCatalog 的 LegacyFieldName。
+  // 金額的各種配對位置屬於同一個欄位，在報告上合成一欄，所以名稱相同。
   var GL_FIELDS = [
-    { key: 'voucherNumber', label: '傳票號碼', req: 'always' },
-    { key: 'lineItem', label: '傳票文件項次', req: 'optional' },
-    { key: 'glDate', label: '總帳日期', req: 'always' },
-    { key: 'approvalDate', label: '傳票核准日', req: 'optional' },
-    { key: 'accountNumber', label: '會計科目編號', req: 'always' },
-    { key: 'accountName', label: '會計科目名稱', req: 'always' },
-    { key: 'description', label: '傳票摘要', req: 'always' },
-    { key: 'sourceModule', label: '分錄來源模組', req: 'optional' },
-    { key: 'createdBy', label: '傳票建立人員', req: 'optional' },
-    { key: 'approvedBy', label: '傳票核准人員', req: 'optional' },
-    { key: 'isManual', label: '人工/自動分錄', req: 'optional' },
-    { key: 'amount', label: '金額', req: ['signed', 'side', 'flag'], amount: true },
-    { key: 'debitAmount', label: '借方金額', req: ['dual'], amount: true },
-    { key: 'creditAmount', label: '貸方金額', req: ['dual'], amount: true },
-    { key: 'drCr', label: '借貸別', req: ['side', 'flag'] },
-    { key: 'drCrDebitCode', label: '借方代碼', req: ['side', 'flag'], literal: true },
-    { key: 'drCrCreditCode', label: '貸方代碼', req: ['side', 'flag'], literal: true },
-    { key: 'postingStatus', label: '過帳狀態', req: 'optional' }
+    { key: 'voucherNumber', label: '傳票號碼', req: 'always', report: '傳票號碼_JE' },
+    { key: 'lineItem', label: '傳票文件項次', req: 'optional', report: '傳票文件項次_JE_S' },
+    { key: 'glDate', label: '總帳日期', req: 'always', report: '總帳日期_JE' },
+    { key: 'approvalDate', label: '傳票核准日', req: 'optional', report: '傳票核准日_JE' },
+    { key: 'accountNumber', label: '會計科目編號', req: 'always', report: '會計科目編號_JE' },
+    { key: 'accountName', label: '會計科目名稱', req: 'always', report: '會計科目名稱_JE' },
+    { key: 'description', label: '傳票摘要', req: 'always', report: '傳票摘要_JE' },
+    { key: 'sourceModule', label: '分錄來源模組', req: 'optional', report: '分錄來源模組_JE' },
+    { key: 'createdBy', label: '傳票建立人員', req: 'optional', report: '傳票建立人員_JE' },
+    { key: 'approvedBy', label: '傳票核准人員', req: 'optional', report: '傳票核准人員_JE' },
+    { key: 'isManual', label: '人工/自動分錄', req: 'optional', report: '人工傳票否_JE_S' },
+    { key: 'amount', label: '金額', req: ['signed', 'side', 'flag'], amount: true, report: '傳票金額_JE' },
+    { key: 'debitAmount', label: '借方金額', req: ['dual'], amount: true, report: '傳票金額_JE' },
+    { key: 'creditAmount', label: '貸方金額', req: ['dual'], amount: true, report: '傳票金額_JE' },
+    { key: 'drCr', label: '借貸別', req: ['side', 'flag'], report: '傳票金額_JE' },
+    { key: 'drCrDebitCode', label: '借方代碼', req: ['side', 'flag'], literal: true, report: '傳票金額_JE' },
+    { key: 'drCrCreditCode', label: '貸方代碼', req: ['side', 'flag'], literal: true, report: '傳票金額_JE' },
+    { key: 'postingStatus', label: '過帳狀態', req: 'optional', report: '過帳碼_JE' }
   ];
 
   var TB_FIELDS = [
-    { key: 'accountNumber', label: '會計科目編號', req: 'always' },
-    { key: 'accountName', label: '會計科目名稱', req: 'always' },
-    { key: 'changeAmount', label: '年度變動金額', req: ['direct'], amount: true },
-    { key: 'debitAmount', label: '借方金額', req: ['debitCredit'], amount: true },
-    { key: 'creditAmount', label: '貸方金額', req: ['debitCredit'], amount: true },
-    { key: 'openingBalance', label: '期初餘額', req: ['openClose'], amount: true },
-    { key: 'closingBalance', label: '期末餘額', req: ['openClose'], amount: true },
-    { key: 'openingDebitBalance', label: '期初借方', req: ['openCloseBySide'], amount: true },
-    { key: 'openingCreditBalance', label: '期初貸方', req: ['openCloseBySide'], amount: true },
-    { key: 'closingDebitBalance', label: '期末借方', req: ['openCloseBySide'], amount: true },
-    { key: 'closingCreditBalance', label: '期末貸方', req: ['openCloseBySide'], amount: true }
+    { key: 'accountNumber', label: '會計科目編號', req: 'always', report: '會計科目編號_TB' },
+    { key: 'accountName', label: '會計科目名稱', req: 'always', report: '會計科目名稱_TB' },
+    { key: 'changeAmount', label: '年度變動金額', req: ['direct'], amount: true, report: '試算表變動金額_TB' },
+    { key: 'debitAmount', label: '借方金額', req: ['debitCredit'], amount: true, report: '試算表變動金額_TB' },
+    { key: 'creditAmount', label: '貸方金額', req: ['debitCredit'], amount: true, report: '試算表變動金額_TB' },
+    { key: 'openingBalance', label: '期初餘額', req: ['openClose'], amount: true, report: '試算表變動金額_TB' },
+    { key: 'closingBalance', label: '期末餘額', req: ['openClose'], amount: true, report: '試算表變動金額_TB' },
+    { key: 'openingDebitBalance', label: '期初借方', req: ['openCloseBySide'], amount: true, report: '試算表變動金額_TB' },
+    { key: 'openingCreditBalance', label: '期初貸方', req: ['openCloseBySide'], amount: true, report: '試算表變動金額_TB' },
+    { key: 'closingDebitBalance', label: '期末借方', req: ['openCloseBySide'], amount: true, report: '試算表變動金額_TB' },
+    { key: 'closingCreditBalance', label: '期末貸方', req: ['openCloseBySide'], amount: true, report: '試算表變動金額_TB' }
   ];
 
   // GL 核准日的三種狀態，值是後端 mapping.commit.gl 接受的 approvalDateMode 固定值。
@@ -151,17 +158,17 @@
   // 金額方式的名稱不用加號連接，以免被讀成相加。TB 沿用舊版的按鈕名稱，GL 只有雙欄方式沿用舊版名稱。
   // note 是選取後顯示的計算說明，只給要相減或依正負號判斷的方式；直接取用一欄的方式沒有說明。
   var GL_MODES = [
-    { value: 'dual', label: '分別設定借貸金額', note: '配對借方與貸方金額欄位後，以借方減去貸方，計算金額。' },
-    { value: 'signed', label: '單一帶號金額欄', note: '配對金額欄位後，正數視為借方，負數視為貸方。' },
-    { value: 'side', label: '金額與借貸別', note: '配對金額與借貸別欄位後，依借貸別決定正負號，借方為正數，貸方為負數。' }
+    { value: 'dual', label: '分別設定借貸金額', note: '以借方減去貸方，計算金額。' },
+    { value: 'signed', label: '單一帶號金額欄', note: '正數視為借方，負數視為貸方。' },
+    { value: 'side', label: '金額與借貸別', note: '依借貸別決定正負號，借方為正數，貸方為負數。' }
   ];
 
   var TB_MODES = [
-    { value: 'debitCredit', label: '設定借方與貸方金額', note: '配對借方與貸方金額欄位後，以借方減去貸方，計算本期變動金額。' },
+    { value: 'debitCredit', label: '設定借方與貸方金額', note: '以借方減去貸方，計算本期變動金額。' },
     { value: 'direct', label: '設定年度變動金額' },
-    { value: 'openClose', label: '設定期初與期末金額', note: '配對期初與期末金額欄位後，以期末減去期初，計算本期變動金額。' },
+    { value: 'openClose', label: '設定期初與期末金額', note: '以期末減去期初，計算本期變動金額。' },
     { value: 'openCloseBySide', label: '設定借方貸方之期初期末金額',
-      note: '配對期初與期末的借方、貸方金額欄位後，各以借方減去貸方，再以期末減去期初，計算本期變動金額。' }
+      note: '期初與期末各以借方減去貸方，再以期末減去期初，計算本期變動金額。' }
   ];
 
   // 進階篩選的條件型別。label 逐鍵對應 Domain FilterConditionLabels.RuleTypes，
@@ -239,10 +246,9 @@
   var FILTER_COMMON_CONDITIONS = [
     { key: 'revenueDebitNearQuarterEnd', defaultRationale: "期末前 X天內收入科目有迴轉分錄，表示收入認列過程中可能存在不適當的調整或更正(案件團隊須提供天數)", kind: 'type', ref: 'revenueDebitNearQuarterEnd', label: '在該季度前 X 天借記收入的會計分錄' },
     { key: 'fixedAssetDebitExpenseCredit', defaultRationale: "借記固定資產科目(如不動產、廠房和設備(PPE))但貸記營業費用或維修費用等費用科目之分錄組合不符合公司營業流程的瞭解，因此屬於為非預期的過帳，可能為舞弊類型分錄及其他調整的特質。", kind: 'spec', ref: 'specialAccountCategoryPair', overrides: { type: 'specialAccountCategoryPair', pairMode: 'drAndCr', categorySelection: 'subtree', debitCategoryIds: [], creditCategoryIds: [] },
-      description: '借方選固定資產，貸方選營業費用；請先在第四步「分類設定」新增這兩類並配對科目。在建工程不要配到固定資產' +
-        (FEATURES.categoryHierarchy ? '，也不要放在固定資產底下，因為預設包含下層分類。' : '。'),
+      description: '借方選固定資產，貸方選營業費用。',
       label: '借記固定資產(PPE，不含在建)且貸記費用之分錄' },
-    { key: 'revenueWithoutNormalCounterpart', defaultRationale: "查核團隊已發現與收入科目相關的未預期或不尋常過帳(貸方為收入，但借方科目非為應收票據/帳款、預收貨款/合約負債)", description: '現金不算一般對方科目；要排除現金銷貨，改用預篩選條件『未預期借貸組合』。', kind: 'type', ref: 'revenueWithoutNormalCounterpart', label: '貸方為收入但借方非一般對方科目之分錄' },
+    { key: 'revenueWithoutNormalCounterpart', defaultRationale: "查核團隊已發現與收入科目相關的未預期或不尋常過帳(貸方為收入，但借方科目非為應收票據/帳款、預收貨款/合約負債)", description: '現金不算一般對方科目。', kind: 'type', ref: 'revenueWithoutNormalCounterpart', label: '貸方為收入但借方非一般對方科目之分錄' },
     { key: 'manualRevenueEntry', defaultRationale: "根據查核核團隊的瞭解，收入科目的過帳一般是自動產生，如為人工分錄非屬正常營業流程的會計分錄", kind: 'type', ref: 'manualRevenueEntry', label: '收入之人工分錄' },
     { key: 'specificPreparer', defaultRationale: "執行長、財務長及高階主管通常不預期會經手會計分錄編製或過帳。且因高階主管所處的位置常有能力能直接或間接操縱會計記錄來進行財務報表舞弊。誘因或壓力愈大，則愈有可能合理化其舞弊行為。", kind: 'preset', ref: 'specificPreparer', label: '特定人員(財務長/執行長/高階主管等)建立之分錄' },
     { key: 'specificKeywords', kind: 'preset', ref: 'specificKeywords', label: '特定摘要(如迴轉、調整等)' },
@@ -256,36 +262,36 @@
   //   value 與 label 對應 Domain FilterConditionLabels.PrescreenKeys，由 FilterConditionLabelMirrorTests 雙向核對。
   //   prerequisites 逐項對應 Domain JetRuleRequirements，順序相同，由 FilterBackendRuleMirrorFrontendTests 逐項比對；
   //   'gl:' 開頭的是 GL 語意欄位，其他是案件資料。description 是第四步卡片與第五步條件共用的說明。
-  // 述詞與需求的正本都在後端。第五步欄位條件的欄位與常用查法、範例、常用篩選條件的卡片、預篩選分頁與條件卡片，都依需求和後端算好的
+  // 述詞與需求的正本都在後端。第五步欄位條件的欄位與常用查法、常用篩選條件的卡片、預篩選分頁與條件卡片，都依需求和後端算好的
   // 可用欄位決定是否停用並寫出原因，所以第五步不能用 GL 沒有配對的欄位。這些判斷前端不自己推算。
   var PRESCREEN_RULES = [
     { value: 'prepPeriodApproval', label: '財報準備日起核准', prerequisites: ['gl:approvalDate', 'prepStartDate'],
-      description: '傳票核准日在案件設定的期末財報準備日當日或之後。檢查範圍為本次測試的分錄。' },
+      description: '傳票核准日在期末財報準備日當日或之後。' },
     { value: 'suspiciousKeywords', label: '摘要特定描述', prerequisites: ['gl:description'],
       // 字詞個數照開案時收到的預設清單計算，還沒收到清單時不寫個數。
       get description() {
         var count = suspiciousKeywordDefaults().length;
-        return '摘要包含預設的' + (count ? ' ' + count + ' 個' : '') + '中英文關鍵字之一，包含繁體與簡體文字。要檢視或調整整份清單，到第五步「欄位條件」分頁，按傳票摘要底下的「含特定字詞」。';
+        return '摘要包含預設的' + (count ? ' ' + count + ' 個' : '') + '中英文關鍵字之一。';
       } },
     { value: 'unexpectedAccountPair', label: '未預期借貸組合', prerequisites: ['accountMapping', 'revenueCategory', 'counterpartCategory'],
-      description: '貸方為收入的分錄，同張傳票沒有應收款項、現金或預收款借方，但至少有一筆借方金額大於 0 的分錄。第四步與預篩選報告列出這些傳票的全部分錄；在第五步作為條件時，符合的是收入貸方的分錄。需先完成科目配對。' },
+      description: '貸方為收入的分錄，同張傳票沒有應收款項、現金或預收款借方，但至少有一筆借方金額大於 0 的分錄。' },
     // label 是還不知道 0 的個數時用的規則名稱；知道個數後，prescreenConditionLabel 會寫成「金額尾數連續 N 個 0」。
     // 算法寫在 calculation。第四步把它接在 description 後面一起顯示，第五步條件列常駐的小字只寫 description，算法放在滑鼠提示。
     { value: 'trailingZeros', label: '分錄金額中有連續 0 的尾數', prerequisites: ['gl:amount'],
-      description: '找出分錄金額整數部分以連續多個 0 結尾的分錄。0 的個數由 JET 依 GL 平均金額的位數算出，最少 1 個、最多 12 個。要改用其他個數，到第五步「欄位條件」分頁，按金額底下的「尾數連續多個 0」。',
-      calculation: '算法照 IDEA 版 JET：借方金額合計除以 GL 分錄數（借方、貸方分錄都算）得到平均，取平均整數的位數減一，例如平均 2,391,281 是 7 位數，取 6 個 0。' },
+      description: '分錄金額整數部分以連續多個 0 結尾，0 的個數依 GL 平均金額的位數算出。',
+      calculation: '借方金額合計除以 GL 分錄數（借方、貸方分錄都算）得到平均，取平均整數的位數減一，例如平均 2,391,281 是 7 位數，取 6 個 0。' },
     { value: 'weekendPosting', label: '週末過帳', prerequisites: ['gl:glDate'],
-      description: '總帳日期落在第二步設定的每週休息日；補班日仍納入。' },
+      description: '總帳日期在每週休息日，補班日照算' },
     { value: 'weekendApproval', label: '週末核准', prerequisites: ['gl:approvalDate'],
-      description: '傳票核准日落在第二步設定的每週休息日；補班日仍納入。' },
+      description: '傳票核准日在每週休息日，補班日照算' },
     { value: 'holidayPosting', label: '假日過帳', prerequisites: ['holidayCalendar', 'gl:glDate'],
-      description: '總帳日期落在第二步上傳的國定假日。' },
+      description: '總帳日期落在國定假日' },
     { value: 'holidayApproval', label: '假日核准', prerequisites: ['holidayCalendar', 'gl:approvalDate'],
-      description: '傳票核准日落在第二步上傳的國定假日。' },
+      description: '傳票核准日落在國定假日' },
     { value: 'blankDescription', label: '空白摘要', prerequisites: ['gl:description'],
-      description: '摘要欄位空白的分錄；可在下一步直接作為篩選條件。' },
+      description: '摘要欄位空白的分錄。' },
     { value: 'nonAuthorizedPreparer', label: '非授權編製人員', prerequisites: ['authorizedPreparer', 'gl:createdBy'],
-      description: '傳票建立人員不在第二步匯入的授權編製人員清單裡的分錄。有授權的人員也被列出時，回第二步確認清單和 GL 的「傳票建立人員」都用姓名，或都用員工代碼。' }
+      description: '傳票建立人員不在授權編製人員清單裡的分錄。' }
   ];
   function prescreenRule(key) { return PRESCREEN_RULES.find(function (item) { return item.value === key; }); }
   function prescreenConditionDescription(key) { var rule = prescreenRule(key); return rule ? rule.description + (rule.calculation || '') : ''; }
@@ -326,19 +332,16 @@
   // 欄位目錄的 GL 語意欄位（後端 JetFieldCatalog.GlFields），依目錄順序。
   var GL_SEMANTIC_FIELDS = ['voucherNumber', 'lineItem', 'glDate', 'approvalDate', 'accountNumber', 'accountName', 'description', 'sourceModule',
     'createdBy', 'approvedBy', 'isManual', 'amount', 'postingStatus'];
-  // GL 欄位的原因句。後端給第五步的句子不帶下一步，前端的停用說明會接上和第四步同一條規則相同的下一步。
+  // GL 欄位的原因句。後端給第五步畫面的句子不帶下一步，停用說明再接上下一步，逐字照後端 JetRuleRequirements.ScreenGlFieldNextStep。
   var GL_FIELD_UNMAPPED = '尚未選擇來源欄';
-  var GL_FIELD_NEXT_STEP = '，請回第三步欄位配對補上';
+  var GL_FIELD_NEXT_STEP = '，請回「欄位配對」補上';
 
   // AuditCore PrescreenPositioningRenderer 的逐字鏡像。有預篩選結果時一律用後端回傳的 positioning，回放已存的摘要時後端也會補上。
   // 還沒有預篩選結果時，例如流程總覽、第四步卡片與匯出畫面，就用這份相同的文字。文字由對照測試逐欄核對，前端不能自行改寫。
   var PRESCREEN_POSITIONING_COPY = {
     aggregateGuidance: '查看編製人員與較少使用科目的分錄筆數及金額。',
-    signalGuidance: '符合條件的分錄供初步查核；請在「進階條件篩選」設定本案的測試範圍。',
-    reportGuidance: '可在此產生預篩選報告，或在匯出底稿時一併產生。不產生也可繼續篩選與匯出底稿。',
-    overviewGuidance: '預篩選呈現查核期間分錄的分布與符合條件的分錄，是否需進一步查核由審計員判斷。',
-    exportDefaultGuidance: '預設一併產出預篩選報告；取消勾選不影響其他報告及底稿內容。',
-    exportPendingRunGuidance: '尚無預篩選結果，匯出時會先執行預篩選；資料量大時需要數分鐘到十餘分鐘。'
+    signalGuidance: '符合條件的分錄供初步查核',
+    reportGuidance: '可在此產生預篩選報告，或在匯出底稿時一併產生。'
   };
 
   function prescreenPositioningCopy(p) {
@@ -364,89 +367,11 @@
     { type: 'accountPair', mode: 'exact', label: '借方是 A 且貸方是 B（舊格式）', hint: '同一張傳票同時有 A 借方與 B 貸方；結果列出符合的借方與貸方分錄。', legacy: true }
   ];
 
-  // 第五步右側「從情境範例開始」的情境範例。按一下就把草稿換成常見的篩選情境，使用者再修改數值或直接預覽。
-  // 這些是純前端資料，套用時由 filter-step 的 applyTemplate 深拷貝規則。範例裡的規則不加卡片標記，
-  // 只有 commonCard 指定的卡片會照一般點卡片的方式帶入，並帶有那張卡的標記。
-  // 前置條件不另外標示：filter-step 會依範例裡的每一條條件查上面的規則需求表，必要時停用並寫出原因。
-  // 查核截止日在建立案件時就必須填寫，所以不列為前置條件。
-  // pickField: 'text' 表示條件裡 fieldId 空白的那一條，要換成一個文字型的攸關資料元素欄位。
-  // 兩個現金範本和新建的條件一樣，使用「包含下層分類」。
-  var FILTER_SCENARIO_TEMPLATES = [
-    { key: 'cashDebitNonCashCredit', label: '借現金、貸非現金',
-      rationale: '借方為現金，而整張傳票沒有貸方現金的分錄。',
-      groups: [{ join: 'AND', matchScope: 'row', conditions: [
-        { type: 'specialAccountCategoryPair', pairMode: 'drNotCr', categorySelection: 'subtree', debitCategoryIds: ['builtin.cash'], creditCategoryIds: ['builtin.cash'] }] }] },
-    { key: 'cashCreditNonCashDebit', label: '貸現金、借非現金',
-      rationale: '貸方為現金，而整張傳票沒有借方現金的分錄。',
-      groups: [{ join: 'AND', matchScope: 'row', conditions: [
-        { type: 'specialAccountCategoryPair', pairMode: 'notDrCr', categorySelection: 'subtree', debitCategoryIds: ['builtin.cash'], creditCategoryIds: ['builtin.cash'] }] }] },
-    { key: 'nonBusinessDayExcludingDates', label: '非營業日且排除指定日期', commonCard: 'nonBusinessDay',
-      rationale: '非營業日過帳的分錄，另排除個案已知的例外日期。',
-      groups: [{ join: 'AND', matchScope: 'row', conditions: [
-        { type: 'fieldValue', field: 'glDate', operator: 'notIn', values: [], includeBlank: false, __valueType: 'date' }] }] },
-    { key: 'periodEndManual', label: '期末最後 7 天的人工分錄',
-      rationale: '期末最後幾天入帳的人工分錄，容易用來調整期末數字。',
-      groups: [{ join: 'AND', matchScope: 'row', conditions: [
-        { type: 'fieldValue', field: 'glDate', operator: 'between', from: '', to: '', values: [], includeBlank: false, __valueType: 'date', __periodEndDays: 7 },
-        { type: 'manualAuto', isManual: 'true' }] }] },
-    { key: 'blankDescriptionOrApprover', label: '空白摘要或空白核准人員',
-      rationale: '缺少說明或缺少核准人員的分錄。',
-      groups: [{ join: 'AND', matchScope: 'row', conditions: [
-        { type: 'fieldValue', field: 'description', operator: 'isBlank', values: [], includeBlank: false, __valueType: 'text' },
-        { type: 'fieldValue', join: 'OR', field: 'approvedBy', operator: 'isBlank', values: [], includeBlank: false, __valueType: 'text' }] }] },
-    { key: 'preparerLargeAmount', label: '特定人員的大額分錄',
-      rationale: '指定建立人員且金額達到門檻的分錄；人員與門檻請自行填入。',
-      groups: [{ join: 'AND', matchScope: 'row', conditions: [
-        { type: 'fieldValue', field: 'createdBy', operator: 'in', values: [], includeBlank: false, __valueType: 'text' },
-        { type: 'fieldValue', field: 'amount', operator: 'greaterThanOrEqual', value: '', values: [], includeBlank: false, amountBasis: 'absolute', __valueType: 'amount' }] }] },
-    { key: 'weekendManualDescription', label: '週末人工分錄的特定摘要',
-      rationale: '檢視週末以人工方式入帳、且摘要含特定字詞的分錄，是否為非例行的調整。',
-      groups: [{ join: 'AND', matchScope: 'row', conditions: [
-        { type: 'manualAuto', isManual: 'true' },
-        { type: 'fieldValue', field: 'glDate', operator: 'isWeekend', values: [], includeBlank: false, __valueType: 'date' },
-        { type: 'fieldValue', field: 'description', operator: 'contains', values: ['迴轉'], includeBlank: false, __valueType: 'text' }] }] },
-    { key: 'manualDepartment', label: '人工分錄的特定部門', pickField: 'text',
-      rationale: '特定部門的人工分錄，用來檢查高風險單位是否有非例行的入帳。',
-      groups: [{ join: 'AND', matchScope: 'row', conditions: [
-        { type: 'manualAuto', isManual: 'true' },
-        { type: 'fieldValue', fieldId: '', operator: 'contains', values: ['總經理室'], includeBlank: false, __valueType: 'text' }] }] },
-    { key: 'accountNumberPair', label: '借方與貸方科目編號組合',
-      rationale: '指定借方與貸方的科目編號組合；科目編號請自行填入。',
-      groups: [{ join: 'AND', matchScope: 'row', conditions: [
-        { type: 'group', conditions: [
-          { type: 'voucher', quantifier: 'any', conditions: [
-            { type: 'drCrOnly', drCr: 'debit' },
-            { type: 'fieldValue', field: 'accountNumber', operator: 'in', values: [], includeBlank: false, __valueType: 'text' }] },
-          { type: 'voucher', quantifier: 'any', conditions: [
-            { type: 'drCrOnly', drCr: 'credit' },
-            { type: 'fieldValue', field: 'accountNumber', operator: 'in', values: [], includeBlank: false, __valueType: 'text' }] }] }] }] },
-    { key: 'accountPairLargeAmount', label: '指定借貸科目組合的大額分錄',
-      rationale: '指定借方與貸方科目組合中的大額分錄，用來檢查不尋常的科目對應。',
-      groups: [{ join: 'AND', matchScope: 'row', conditions: [
-        { type: 'group', conditions: [
-          { type: 'voucher', quantifier: 'any', conditions: [
-            { type: 'drCrOnly', drCr: 'debit' },
-            { type: 'fieldValue', field: 'accountNumber', operator: 'in', values: ['1111', '1113', '1114', '1115', '1116', '2223'], includeBlank: false, __valueType: 'text' }] },
-          { type: 'voucher', quantifier: 'any', conditions: [
-            { type: 'drCrOnly', drCr: 'credit' },
-            { type: 'fieldValue', field: 'accountNumber', operator: 'in', values: ['5550', '5551', '6501'], includeBlank: false, __valueType: 'text' }] }] },
-        { type: 'fieldValue', field: 'amount', operator: 'greaterThanOrEqual', value: '300000', values: [], includeBlank: false, amountBasis: 'absolute', __valueType: 'amount' }] }] },
-    { key: 'preparationManualHoliday', label: '財報準備期間的人工假日分錄',
-      rationale: '檢視財報準備日起核准、在假日以人工入帳的分錄，是否為期末的不當調整；每月 1 到 3 日的分錄不列入。',
-      groups: [{ join: 'AND', matchScope: 'row', conditions: [
-        { type: 'prescreen', prescreenKey: 'prepPeriodApproval' },
-        { type: 'manualAuto', isManual: 'true' },
-        { type: 'fieldValue', field: 'glDate', operator: 'isHoliday', values: [], includeBlank: false, __valueType: 'date' },
-        { type: 'group', conditions: [
-          { type: 'fieldValue', field: 'glDate', operator: 'isNotMakeupDay', values: [], includeBlank: false, __valueType: 'date' },
-          { type: 'fieldValue', field: 'glDate', operator: 'dayOfMonthNotIn', values: ['1', '2', '3'], includeBlank: false, __valueType: 'date' }] }] }] }
-  ];
-
   // 第五步「欄位條件」分頁裡每個欄位的常用查法。依欄位分組，收在欄位的「加入」按鈕打開的選單裡，
   // 按下時只把 conditions 這一條加入目前作用中的條件組。
   // 每個項目掛在各自的欄位底下，常數與相關函式的名稱都用常用查法的字根 shortcut。
-  // 型別與比較方式都是後端既有的。前置條件和範例一樣，由 filter-step 依條件內容查規則需求表。
-  // __periodEndDays 與範例相同，加入時由查核截止日往前算出起訖日期。label 是選單裡顯示的短名稱，name 是完整名稱，
+  // 型別與比較方式都是後端既有的。前置條件由 filter-step 依條件內容查規則需求表。
+  // __periodEndDays 是往前算的天數，加入時由查核截止日往前算出起訖日期。label 是選單裡顯示的短名稱，name 是完整名稱，
   // 用在螢幕報讀與滑鼠提示。field 是欄位條件分頁的欄位識別，accountCategory 是欄位條件分頁「類別」那一組裡「科目分類」的入口。
   var FIELD_SHORTCUT_GROUPS = [
     { key: 'glDate', field: 'glDate', checks: [
@@ -464,7 +389,7 @@
       { key: 'prepPeriodApproval', label: '財報準備日起核准', name: '財報準備日起核准的分錄', conditions: [{ type: 'prescreen', prescreenKey: 'prepPeriodApproval' }] }
     ] },
     { key: 'amount', field: 'amount', checks: [
-      // 內建的金額門檻一律含門檻本身，和情境範例裡兩個大額分錄的範例相同。
+      // 內建的金額門檻一律含門檻本身。
       { key: 'largeAmount', label: '大額', name: '大額分錄', focusValue: true, conditions: [{ type: 'fieldValue', field: 'amount', operator: 'greaterThanOrEqual', value: '', amountBasis: 'absolute' }] },
       // 加入的是一條條件，已儲存情境裡「整數尾數符合 000000 且金額絕對值大於或等於 1」的子條件組也讀得回來。
       // 個數先留空，加入時帶入由 GL 算出的個數，見 FilterValues.zeroRunDefault。
@@ -522,6 +447,9 @@
   // 遇到認不得的預篩選條件、借貸組合方式或條件類型時，畫面顯示這個名稱代替程式代號。
   var RETIRED_CONDITION_LABEL = '已停用的條件';
 
+  // 條件內容損毀時寫在那一條條件下方的句子，逐字照後端 FilterScenarioCorruption.RuleMessage。
+  var CORRUPT_CONDITION_NOTE = '此條件內容有誤，請刪除後重新設定';
+
   // 科目分類 semantic role 的固定選項，對應 Domain AccountCategoryBuiltIns 的 role。
   // 業務判斷只看 role，不看顯示名稱，所以自訂分類只要指定和內建分類相同的 role，就會納入同一個結果。
   var ACCOUNT_CATEGORY_ROLES = [
@@ -532,7 +460,8 @@
     { value: 'others', label: '其他' }
   ];
 
-  // 內建分類的固定身分與顯示名稱，對應 Domain AccountCategoryBuiltIns。顯示名稱可以改，身分與 role 不能改。
+  // 內建分類的固定身分與顯示名稱，對應 Domain AccountCategoryBuiltIns。身分、role 與顯示名稱都不能改。
+  // 案件裡存著改過的名稱時，分類設定拿這裡的名稱當作可以改回的原名。
   var ACCOUNT_CATEGORY_BUILT_INS = [
     { categoryId: 'builtin.revenue', label: 'Revenue', ordinal: 0, semanticRole: 'revenue', isBuiltIn: true },
     { categoryId: 'builtin.receivables', label: 'Receivables', ordinal: 1, semanticRole: 'receivables', isBuiltIn: true },
@@ -629,7 +558,7 @@
     return formatted;
   }
 
-  // 把後端的 UTC ISO 時間轉成當地的年月日時分，用 24 小時制。總覽與第六步共用這一個格式。
+  // 把後端的 UTC ISO 時間轉成當地的年月日時分，用 24 小時制。流程總覽與步驟清單共用這一個格式。
   // 沒有時間或無法解析時回傳固定的說明，不把原始字串直接顯示給使用者。
   function formatDateTime(iso) {
     if (!iso) { return '尚無紀錄'; }
@@ -643,14 +572,17 @@
 
   // 非同步讀取共用的檢查，確認收到的是最新一次請求的回應。每次呼叫 issue 都會讓上一張 ticket 失效，呼叫端也可以另外提供
   // 自己的狀態判斷函式，例如檢查案件、資料世代、草稿 revision 或 savedScenarios 參照。workflow 重設或快取作廢時呼叫 invalidate。
+  // issue 回傳的函式另外帶 isLatest()，只看這次是不是最後送出的請求，不看呼叫端的狀態判斷。
+  // 回應因為狀態改變而不採用、之後也沒有再送出請求時，呼叫端用它判斷要不要把讀取中的記號拿掉。
   function createLatestResponseGuard() {
     var revision = 0;
     return {
       issue: function (stillCurrent) {
         var issuedRevision = ++revision;
-        return function () {
-          return issuedRevision === revision && (!stillCurrent || stillCurrent());
-        };
+        function isLatest() { return issuedRevision === revision; }
+        function accept() { return isLatest() && (!stillCurrent || stillCurrent()); }
+        accept.isLatest = isLatest;
+        return accept;
       },
       invalidate: function () { revision++; }
     };
@@ -710,16 +642,41 @@
   // 「另一項作業還在進行」的唯一寫法。
   var OTHER_OPERATION_RUNNING = '另一項作業還在進行，請等它完成後再試。';
 
+  // 讀取被使用者取消時，在原本放讀到內容的位置寫的那一句。
+  var READ_CANCELLED = '讀取已取消';
+
   // 使用者自己取消，或 JET 回覆另一項作業還在進行，都不算這次操作失敗。這時不寫進錯誤框，也不標成失敗，
   // 畫面維持操作開始前的樣子，只由 Ui.run 在訊息面板記一則。要不要當成失敗只看這個函式，各處不要自己比對錯誤代碼。
   function isCancelledOrInProgress(error) {
     return !!error && (error.code === 'operation_cancelled' || error.code === 'operation_in_progress');
   }
 
+  // 讀取沒有拿到資料時，在原位置要寫的那一句。取消時寫「讀取已取消」，被另一項作業擋下時寫「另一項作業還在進行」。
+  // 真的失敗時回傳空字串，由呼叫端照舊寫失敗的原因。
+  function readInterruptionText(error) {
+    if (!isCancelledOrInProgress(error)) { return ''; }
+    return error.code === 'operation_cancelled' ? READ_CANCELLED : OTHER_OPERATION_RUNNING;
+  }
+
+  // 取消與失敗在訊息面板的那一則，括號裡附上耗時與最後進度，括號後面以句號結尾。
+  function elapsedNote(elapsedMilliseconds, lastProgress) {
+    return '（' + elapsedPhrase('耗時', elapsedMilliseconds) + (lastProgress ? '，最後進度：' + lastProgress : '') + '）。';
+  }
+
+  // 取消與另一項作業還在進行時，訊息面板要記的那一則與等級，Ui.run 與 runBackground 共用。不是這兩種情形時回傳 null。
+  // 另一項作業還在進行時，這次作業還沒開始，所以不附耗時，記成需要注意。取消時附上耗時與最後進度，記成一般說明。
+  function interruptionMessage(label, error, elapsedMilliseconds, lastProgress) {
+    if (!isCancelledOrInProgress(error)) { return null; }
+    if (error.code === 'operation_in_progress') {
+      return { text: trimSentenceEnd(OTHER_OPERATION_RUNNING) + '。', level: 'warn' };
+    }
+    return { text: label + '已取消' + elapsedNote(elapsedMilliseconds, lastProgress), level: 'info' };
+  }
+
   // TypeError 這類 JavaScript 內建的程式錯誤是程式本身的問題，英文原文不顯示給使用者，畫面上也不出現系統用詞。
   // 這時和錯誤沒有訊息時一樣，改用呼叫端給的說明；呼叫端沒給時，用和後端非預期錯誤相同的那一句。
   // 後端回的錯誤與前端自己寫的說明照原句顯示。
-  var UNEXPECTED_ERROR_MESSAGE = '發生非預期的錯誤，此操作未完成。請再試一次。';
+  var UNEXPECTED_ERROR_MESSAGE = '發生非預期的錯誤，請再試一次。';
 
   // 用錯誤名稱判斷，這樣 iframe 或測試用的另一個執行環境丟出的內建錯誤也認得出來。
   var PROGRAM_ERROR_NAMES = ['TypeError', 'ReferenceError', 'RangeError', 'SyntaxError', 'EvalError', 'URIError'];
@@ -798,41 +755,32 @@
         return value;
       })
       .catch(function (error) {
-        var message;
         // 訊息分成三級。操作失敗記為錯誤，被擋下與另一項作業還在進行記為需要注意，使用者自己取消則是一般說明。
-        var level = 'error';
-        var showInStep = !isCancelledOrInProgress(error);
+        // 取消與另一項作業還在進行的寫法和背景讀取共用，見 interruptionMessage。
         var lastProgress = progressWithoutElapsed(Store.getState().busyDetail);
-        // 另一項作業還在進行與尚無法執行時，這次作業都還沒開始，所以不附耗時；取消與失敗則把耗時與最後進度放進括號。
-        var timed = false;
-        if (error && error.code === 'operation_in_progress') {
-          message = trimSentenceEnd(OTHER_OPERATION_RUNNING);
-          level = 'warn';
-        } else if (error && error.code === 'operation_cancelled') {
-          message = label + (error.completedResultsPreserved ? '已取消，已完成的部分仍保留' : '已取消');
-          level = 'info';
-          timed = true;
+        var interruption = interruptionMessage(label, error, monotonicNowMilliseconds() - startedAt, lastProgress);
+        var message;
+        var level;
+        var stepNotice;
+        if (interruption) {
+          message = interruption.text;
+          level = interruption.level;
         } else if (error && (error.code === 'completeness_prerequisite_failed' || error.code === 'no_saved_scenario')) {
-          // 沒有已儲存的情境也是前置條件不足，和尚無法執行用同一種寫法。
-          message = label + '尚無法執行：' + trimSentenceEnd(errorText(error));
+          // 沒有已儲存的情境也是前置條件不足，和尚無法執行用同一種寫法。這次作業還沒開始，所以不附耗時。
+          stepNotice = label + '尚無法執行：' + trimSentenceEnd(errorText(error)) + '。';
+          message = stepNotice;
           level = 'warn';
         } else {
           // 原因若以句號結尾，先拿掉，避免出現「。（」或「。。」。
-          message = label + '失敗：' + trimSentenceEnd(errorText(error));
-          timed = true;
-        }
-        // 步驟提示框只寫動作與原因，耗時與最後進度只寫進訊息面板。
-        var stepNotice = message + '。';
-        // 失敗與取消的括號後面也以句號結尾。
-        if (timed) {
-          message += '（' + elapsedPhrase('耗時', monotonicNowMilliseconds() - startedAt) +
-            (lastProgress ? '，最後進度：' + lastProgress : '') + '）。';
-        } else {
-          message += '。';
+          // 步驟提示框只寫動作與原因，耗時與最後進度只寫進訊息面板。
+          var reason = label + '失敗：' + trimSentenceEnd(errorText(error));
+          stepNotice = reason + '。';
+          message = reason + elapsedNote(monotonicNowMilliseconds() - startedAt, lastProgress);
+          level = 'error';
         }
         Store.addMessage(message, level);
         var current = Store.getState();
-        if (showInStep && current.view === 'workflow' && !showsErrorInline(options, error)) {
+        if (!interruption && current.view === 'workflow' && !showsErrorInline(options, error)) {
           Store.setOperationFailure({ label: label, message: stepNotice, level: level, stepIndex: current.currentStepIndex });
         }
         if (typeof options.onError === 'function') {
@@ -862,13 +810,34 @@
   // 在背景執行唯讀、可以併行的讀取：不占用 single-flight，也不設 busy，所以不會顯示整個介面的遮罩，只負責吸收錯誤。
   // 只用在後端已允許併行、不該被進行中作業的遮罩擋住的唯讀讀取，例如資料預覽在資料世代改變時的自動更新。
   // 這種更新會在某個變更型作業的 run 還在 busy 時觸發，如果走 run 會被 single-flight 擋掉，畫面就停留在舊的預覽。
+  // 唯讀讀取也可能收到另一項作業還在進行。要讀的結果還沒算好時，後端會先補算。補算不能和寫入作業同時進行，
+  // 所以有寫入作業在進行時，後端就這樣回覆。
+  // 訊息面板的寫法和 Ui.run 相同：取消記成一般說明並附上耗時，另一項作業還在進行記成需要注意，其他錯誤記成錯誤。
+  // promiseFactory 執行期間送出的請求都是背景讀取，app.js 用 isStartingBackgroundRead 認出它們，取消鈕不會改成對準這些請求。
+  var startingBackgroundReads = 0;
   function runBackground(label, promiseFactory) {
-    return promiseFactory()
+    var startedAt = monotonicNowMilliseconds();
+    var promise;
+    startingBackgroundReads++;
+    try {
+      promise = promiseFactory();
+    } finally {
+      startingBackgroundReads--;
+    }
+    return promise
       .catch(function (error) {
-        // 唯讀動作理論上不會被後端的序列化檢查擋下。如果真的被擋，就安靜略過，讓背景更新不打擾使用者。
-        if (error && error.code === 'operation_in_progress') { return; }
+        var interruption = interruptionMessage(label, error, monotonicNowMilliseconds() - startedAt, '');
+        if (interruption) {
+          Store.addMessage(interruption.text, interruption.level);
+          return;
+        }
         Store.addMessage(label + '失敗：' + errorText(error), 'error');
       });
+  }
+
+  // 目前是不是正在送出背景讀取的請求。請求開始的通知是同步送出的，所以在 runBackground 的 promiseFactory 裡為真。
+  function isStartingBackgroundRead() {
+    return startingBackgroundReads > 0;
   }
 
   /* ---- 案件鎖：離開案件時釋放 ------------------------ */
@@ -883,7 +852,7 @@
     if (!Store.getState().project) {
       return Promise.resolve({ ok: true });
     }
-    var unavailable = new Error('應用程式連線尚未就緒，無法確認案件鎖已釋放。');
+    var unavailable = new Error(global.JetApi.NOT_READY_MESSAGE);
     unavailable.code = 'bridge_not_ready';
     return Promise.reject(unavailable);
   }
@@ -891,7 +860,7 @@
   // 句子不寫離開用的按鈕名稱，兩種離開動作用同一種寫法；departure 參數只用來標明是哪一種離開動作。
   function departureRetryMessage(state) {
     return state.activeRequestId
-      ? '作業還在進行。請先按「取消作業」，等取消完成後再試一次。'
+      ? '作業還在進行，請先按「取消作業」。'
       : '作業還在進行，請等它完成後再試一次。';
   }
 
@@ -918,7 +887,7 @@
     Store.setBusy(false);
     // 沒有原因時不寫「未知錯誤」。
     Store.addMessage(
-      errorText(error, '') ? '無法離開案件，已保留目前畫面：' + errorText(error, '') : '無法離開案件，已保留目前畫面。請再試一次。',
+      errorText(error, '') ? '無法離開案件：' + errorText(error, '') : '無法離開案件，請再試一次。',
       'error');
   }
 
@@ -931,6 +900,18 @@
   function glFieldLabel(key) {
     var hit = GL_FIELDS.filter(function (f) { return f.key === key; })[0];
     return hit ? hit.label : key;
+  }
+
+  // 第四步與第五步結果表的欄名，和資料預覽、報告用同一個配對後的名稱，名稱只寫在 GL_FIELDS 與 TB_FIELDS。
+  // 借貸別、借方金額這類金額組的位置，報告上的名稱都是傳票金額_JE，不能拿來命名借貸、借方、貸方欄。
+  function glFieldReportName(key) {
+    var hit = GL_FIELDS.filter(function (f) { return f.key === key; })[0];
+    return hit ? hit.report : key;
+  }
+
+  function tbFieldReportName(key) {
+    var hit = TB_FIELDS.filter(function (f) { return f.key === key; })[0];
+    return hit ? hit.report : key;
   }
 
   // 條件用的欄位已不存在時，標題與讀回改用這裡回傳的名稱，代替程式代號。
@@ -1000,27 +981,28 @@
     return true;
   }
 
-  // 原因句逐字照後端 JetRuleRequirements.Reason，不含句號。分類名稱用第四步分類設定裡，這個用途的內建分類目前的名稱。
+  // 原因句逐字照後端 JetRuleRequirements.ScreenReason，不含句號，到哪裡補寫步驟名稱。
+  // 分類名稱用第四步分類設定裡，這個用途的內建分類目前的名稱。
   function rulePrerequisiteReason(state, prerequisite) {
     if (prerequisite.indexOf('gl:') === 0) { return '「' + glFieldLabel(prerequisite.slice(3)) + '」' + GL_FIELD_UNMAPPED; }
     function label(role) { return accountCategoryLabel(state, 'builtin.' + role); }
     switch (prerequisite) {
-      case 'prepStartDate': return '尚未填寫期末財報準備日，請先在第一步按「修改案件資料」填寫';
+      case 'prepStartDate': return '尚未填寫期末財報準備日，請先到「建立案件」按「修改案件資料」填寫';
       case 'accountMapping':
-      case 'anyAccountCategory': return '科目配對中尚無任何科目設定分類，請先在第四步設定';
-      case 'revenueCategory': return '科目配對中尚無歸類為「' + label('revenue') + '」的科目，請先在第四步設定';
+      case 'anyAccountCategory': return '科目配對中尚無任何科目設定分類，請先到「資料驗證與測試」設定';
+      case 'revenueCategory': return '科目配對中尚無歸類為「' + label('revenue') + '」的科目，請先到「資料驗證與測試」設定';
       case 'counterpartCategory':
-        return '科目配對中尚無歸類為「' + label('receivables') + '」「' + label('cash') + '」或「' + label('receipt_in_advance') + '」的科目，請先在第四步設定';
-      case 'authorizedPreparer': return '尚未匯入授權編製人員清單，請先在第二步匯入';
-      case 'holidayCalendar': return '尚未上傳國定假日清單，請先在第二步「國定假日與補班日」上傳';
-      case 'makeupCalendar': return '尚未上傳補班日清單，請先在第二步「國定假日與補班日」上傳';
+        return '科目配對中尚無歸類為「' + label('receivables') + '」「' + label('cash') + '」或「' + label('receipt_in_advance') + '」的科目，請先到「資料驗證與測試」設定';
+      case 'authorizedPreparer': return '尚未匯入授權編製人員清單，請先到「匯入資料」匯入';
+      case 'holidayCalendar': return '尚未上傳國定假日清單，請先到「匯入資料」的「國定假日與補班日」上傳';
+      case 'makeupCalendar': return '尚未上傳補班日清單，請先到「匯入資料」的「國定假日與補班日」上傳';
     }
     return '';
   }
 
   // 列出一組條件還缺哪些前置條件，沒有缺項時回傳空字串。括號與整張傳票條件會連同子條件一起查，ownOnly 時只查條件本身。
   // 每條條件照後端 Unmet 的做法：科目配對還沒匯入時只寫這一項，分類相關的缺項就不再寫。原因依出現的順序排列，同一項只寫一次，
-  // 缺的 GL 欄位合寫成同一句，再接上和第四步相同的下一步。
+  // 缺的 GL 欄位合寫成同一句，再接上 GL_FIELD_NEXT_STEP。
   function ruleRequirementNote(state, rules, ownOnly) {
     var unmet = [];
     function visit(rule) {
@@ -1040,7 +1022,7 @@
       if (prerequisite !== fields[0]) { return; }
       parts.push(fields.map(function (field) { return '「' + glFieldLabel(field.slice(3)) + '」'; }).join('') + GL_FIELD_UNMAPPED + GL_FIELD_NEXT_STEP);
     });
-    return parts.join('；');
+    return parts.join('　');
   }
 
   /* ---- 案件層契約鏡像的讀取輔助（純讀取，不重算任何結果） -------------- */
@@ -1222,7 +1204,7 @@
       var cls = col.className ? ' class="' + esc(col.className) + '"' : '';
       if (!col.key) { return '<th' + cls + '>' + esc(col.label) + '</th>'; }
       return '<th' + cls + ' data-sort-key="' + esc(col.key) + '" aria-sort="none">' +
-        '<button type="button" class="th-sort" data-sort-key="' + esc(col.key) + '" title="依完整查詢結果排序，再按一下反向排序">' +
+        '<button type="button" class="th-sort" data-sort-key="' + esc(col.key) + '" title="排序">' +
         '<span class="th-sort__label">' + esc(col.label) + '</span><span class="th-sort__mark" aria-hidden="true"></span></button></th>';
     }).join('');
   }
@@ -1331,6 +1313,7 @@
       if (replayRows && state.started) {
         var top = scrollElement ? scrollElement.scrollTop : 0, left = scrollElement ? scrollElement.scrollLeft : 0;
         opts.clearRows(); opts.appendRows(state.rows);
+        if (table) { applyColumnWidths(table); }
         if (scrollElement) { scrollElement.scrollTop = top; scrollElement.scrollLeft = left; }
       }
       applySortMarks(); applySearchBox();
@@ -1380,8 +1363,8 @@
           state.retryRequest = !reset && error && error.code === 'stale_result'
             ? { reset: true, target: 0, label: label, previous: null, sort: requested.sort, search: requested.search } : requested;
           retry.hidden = false;
-          status.textContent = (error && error.code === 'operation_cancelled' ? '讀取已取消。' : '讀取失敗。') +
-            '目前資料未變更，可重試。' + (errorText(error, '') ? ' ' + errorText(error, '') : '');
+          var reason = errorText(error, '');
+          status.textContent = readInterruptionText(error) || '讀取失敗' + (reason ? '：' + reason : '');
           state.statusText = status.textContent;
           if (persistent) { state.refresh(false); } else { refresh(false); }
         }).finally(function () {
@@ -1438,12 +1421,277 @@
       });
     }
     bindSearchBox(form, function (text, cleared) {
-      search(text, cleared ? '正在讀取資料，讀完後接著清除查看條件。' : '正在讀取資料，讀完後接著查看這個號碼。');
+      search(text, cleared ? '讀取完成後接著清除' : '讀取完成後接著搜尋');
     });
+    if (table) { bindColumnResize(table); }
     refresh(true);
     if (opts.autoLoad && !state.started && !state.busy) { fetch(true, '載入明細'); }
     return { reload: function () { return fetch(true, '載入明細'); },
       ensureLoaded: function () { return !state.started && !state.busy ? fetch(true, '載入明細') : Promise.resolve(); } };
+  }
+
+  /* ---- 共用：資料表的欄寬調整 ------------------------------------------------ */
+
+  // 每個有名稱的表頭右緣放一個拖曳把手。使用者拖曳把手調整這一欄的寬度，聚焦把手後也可以用左右鍵調整，
+  // 按兩下把手就回到瀏覽器原本排出的寬度。調整過的寬度只記在這個變數裡，同一種表格翻頁、重畫或切換步驟後照樣套用。
+  // 寬度不寫進 Store，也不送後端，所以關掉程式再開就回到預設寬度。
+  // 「同一種表格」以表頭各欄的識別依序串成的字串辨認，欄位組成相同的表格共用同一組寬度。
+  // 調整過的那一欄，表頭與每一格都固定成同一個寬度，太長的內容以省略號收尾，並在那一格補上完整文字的滑鼠提示。
+  // 被截斷的格子點一下就在原地換行顯示全文，再點一次收回一行，見下面的 bindCellExpand。
+  var COLUMN_MIN_WIDTH = 48;
+  var COLUMN_MAX_WIDTH = 1600;
+  var COLUMN_KEY_STEP = 16;
+  var columnWidths = {};
+  var CELL_EXPANDED = 'is-cell-expanded';
+  var cellExpandTables = new WeakSet();
+
+  function columnHeadCells(table) {
+    return Array.prototype.slice.call(table.querySelectorAll('thead th'));
+  }
+
+  // 欄名優先讀呼叫端指定的 data-column-label。表頭裡另有隱藏文字時，例如 C 欄的情境名稱，
+  // 表頭文字會把代號和名稱黏在一起，所以呼叫端另外寫好欄名。
+  function columnLabel(th) {
+    return th.getAttribute('data-column-label') || (th.textContent || '').trim();
+  }
+
+  // 欄位識別依序取呼叫端指定的 data-column-key、排序鍵，最後才用表頭文字。
+  function columnKey(th) {
+    return th.getAttribute('data-column-key') || th.getAttribute('data-sort-key') || columnLabel(th);
+  }
+
+  function clampColumnWidth(px) {
+    return Math.min(COLUMN_MAX_WIDTH, Math.max(COLUMN_MIN_WIDTH, Math.round(px)));
+  }
+
+  function storedColumnWidths(table) {
+    return columnWidths[table.getAttribute('data-column-kind')] || null;
+  }
+
+  // 目前的寬度：調整過就用記下的寬度，沒調整過就量表頭現在的寬度。
+  function currentColumnWidth(table, th) {
+    var widths = storedColumnWidths(table);
+    var stored = widths && widths[th.getAttribute('data-column-key')];
+    if (stored) { return stored; }
+    var rect = typeof th.getBoundingClientRect === 'function' ? th.getBoundingClientRect() : null;
+    return rect && rect.width ? rect.width : COLUMN_MIN_WIDTH;
+  }
+
+  // 固定或取消一格的寬度。表頭的 min-width 讓欄寬撐到指定值，max-width 讓長內容不會把欄撐開。
+  // 調整過的欄才補滑鼠提示，而且只補在本身沒有提示的格子上；取消時只拿掉這裡補上的提示。
+  function setColumnCellWidth(cell, width, withTitle) {
+    if (!cell || !cell.style) { return; }
+    var sized = !!width;
+    if (!sized && !(cell.classList && cell.classList.contains('is-column-sized'))) { return; }
+    if (cell.classList) {
+      cell.classList.toggle('is-column-sized', sized);
+      // 恢復原本寬度時，點開的格子一起收回一行。
+      if (!sized) { cell.classList.remove(CELL_EXPANDED); }
+    }
+    var value = sized ? width + 'px' : '';
+    cell.style.width = value;
+    cell.style.minWidth = value;
+    cell.style.maxWidth = value;
+    if (!withTitle) { return; }
+    if (sized) {
+      var text = (cell.textContent || '').trim();
+      if (text && !cell.hasAttribute('title') && !cell.querySelector('[title]')) {
+        cell.setAttribute('title', text);
+        cell.setAttribute('data-column-title', '');
+      }
+    } else if (cell.hasAttribute('data-column-title')) {
+      cell.removeAttribute('title');
+      cell.removeAttribute('data-column-title');
+    }
+  }
+
+  // 表頭調整過寬度時，欄名可能以省略號收尾，所以補上完整欄名的滑鼠提示。可以排序的表頭整格是一顆按鈕，
+  // 按鈕自己的提示是「排序」，所以補在按鈕裡的欄名上。本身已有提示的不蓋掉，恢復寬度時只拿掉這裡補上的提示。
+  function setColumnHeadTitle(th, sized) {
+    var target = th.querySelector('.th-sort__label') || th;
+    if (sized) {
+      var label = columnLabel(th);
+      if (label && !target.hasAttribute('title')) {
+        target.setAttribute('title', label);
+        target.setAttribute('data-column-title', '');
+      }
+    } else if (target.hasAttribute('data-column-title')) {
+      target.removeAttribute('title');
+      target.removeAttribute('data-column-title');
+    }
+  }
+
+  // 依記下的寬度重新套用整張表。翻頁或補上新的資料列後也呼叫這裡，新的列才會用同一個寬度。
+  // 跨欄的列，例如分頁列與「正在讀取」列，格數和表頭不同，不套用。
+  function applyColumnWidths(table) {
+    if (!table || !table.querySelectorAll || !table.getAttribute('data-column-kind')) { return; }
+    var widths = storedColumnWidths(table) || {};
+    var heads = columnHeadCells(table);
+    var perColumn = heads.map(function (th) { return widths[th.getAttribute('data-column-key')] || null; });
+    var anySized = perColumn.some(Boolean);
+    if (!anySized && !table.hasAttribute('data-column-sized')) { return; }
+    if (anySized) { table.setAttribute('data-column-sized', ''); } else { table.removeAttribute('data-column-sized'); }
+    heads.forEach(function (th, index) {
+      setColumnCellWidth(th, perColumn[index], false);
+      setColumnHeadTitle(th, !!perColumn[index]);
+      var handle = th.querySelector('[data-column-resize]');
+      if (handle) {
+        if (perColumn[index]) { handle.setAttribute('aria-valuenow', String(perColumn[index])); } else { handle.removeAttribute('aria-valuenow'); }
+      }
+    });
+    Array.prototype.forEach.call(table.querySelectorAll('tbody tr'), function (row) {
+      var cells = row.children;
+      if (!cells || cells.length !== heads.length) { return; }
+      for (var i = 0; i < heads.length; i++) { setColumnCellWidth(cells[i], perColumn[i], true); }
+    });
+  }
+
+  // 拖曳中只重排正在拖的這張表，放開後才把新寬度套到畫面上其他同一種表格。
+  function applyColumnWidthsToKind(kind, origin) {
+    if (origin) { applyColumnWidths(origin); }
+    if (!document.querySelectorAll) { return; }
+    Array.prototype.forEach.call(document.querySelectorAll('table[data-column-kind]'), function (table) {
+      if (table !== origin && table.getAttribute('data-column-kind') === kind) { applyColumnWidths(table); }
+    });
+  }
+
+  function setColumnWidth(table, th, px, everywhere) {
+    var kind = table.getAttribute('data-column-kind');
+    var widths = columnWidths[kind] || (columnWidths[kind] = {});
+    widths[th.getAttribute('data-column-key')] = clampColumnWidth(px);
+    if (everywhere) { applyColumnWidthsToKind(kind, table); } else { applyColumnWidths(table); }
+  }
+
+  function resetColumnWidth(table, th) {
+    var kind = table.getAttribute('data-column-kind');
+    var widths = columnWidths[kind];
+    if (!widths) { return; }
+    delete widths[th.getAttribute('data-column-key')];
+    if (!Object.keys(widths).length) { delete columnWidths[kind]; }
+    applyColumnWidthsToKind(kind, table);
+  }
+
+  function bindColumnHandle(table, th, handle) {
+    var drag = null;
+    var body = document.body;
+    handle.addEventListener('pointerdown', function (event) {
+      if (event.button) { return; }
+      event.preventDefault();
+      event.stopPropagation();
+      drag = { x: event.clientX, width: currentColumnWidth(table, th) };
+      try { handle.setPointerCapture(event.pointerId); } catch (_) { /* 不支援 capture 時照一般拖曳處理 */ }
+      if (body && body.classList) { body.classList.add('is-resizing-column'); }
+      // 拖曳中表格可能被整個重畫，例如下一頁剛好讀回來。舊把手離開畫面後收不到放開滑鼠的事件，
+      // 所以也在 document 上聽，畫面才不會一直停在拖曳中。
+      if (document.addEventListener) {
+        document.addEventListener('pointerup', endDrag);
+        document.addEventListener('pointercancel', endDrag);
+      }
+    });
+    handle.addEventListener('pointermove', function (event) {
+      if (!drag) { return; }
+      setColumnWidth(table, th, drag.width + event.clientX - drag.x, false);
+    });
+    function endDrag(event) {
+      if (!drag) { return; }
+      drag = null;
+      if (document.removeEventListener) {
+        document.removeEventListener('pointerup', endDrag);
+        document.removeEventListener('pointercancel', endDrag);
+      }
+      try { handle.releasePointerCapture(event.pointerId); } catch (_) { /* 同上 */ }
+      if (body && body.classList) { body.classList.remove('is-resizing-column'); }
+      applyColumnWidthsToKind(table.getAttribute('data-column-kind'), table);
+    }
+    handle.addEventListener('pointerup', endDrag);
+    handle.addEventListener('pointercancel', endDrag);
+    // 把手在表頭裡，按下與按兩下都不往上傳，免得觸發表頭排序或整列的開關。
+    handle.addEventListener('click', function (event) { event.stopPropagation(); });
+    handle.addEventListener('dblclick', function (event) {
+      event.preventDefault();
+      event.stopPropagation();
+      resetColumnWidth(table, th);
+    });
+    // 還沒調整過或剛恢復原本寬度的欄沒有記下寬度。聚焦時才量表頭目前的寬度，讓報讀軟體讀得到，不在每次畫表時量版面。
+    handle.addEventListener('focus', function () {
+      handle.setAttribute('aria-valuenow', String(clampColumnWidth(currentColumnWidth(table, th))));
+    });
+    handle.addEventListener('keydown', function (event) {
+      var step = event.key === 'ArrowRight' ? COLUMN_KEY_STEP : event.key === 'ArrowLeft' ? -COLUMN_KEY_STEP : 0;
+      if (!step) { return; }
+      if (event.preventDefault) { event.preventDefault(); }
+      if (event.stopPropagation) { event.stopPropagation(); }
+      setColumnWidth(table, th, currentColumnWidth(table, th) + step, true);
+    });
+  }
+
+  // 格子本身或格子裡的文字比看得到的寬，就是被截斷了。傳票表的分錄是格子裡的文字截在固定寬度內。
+  function cellIsClipped(cell) {
+    if (cell.scrollWidth > cell.clientWidth) { return true; }
+    var inner = cell.querySelectorAll('*');
+    for (var i = 0; i < inner.length; i++) {
+      if (inner[i].scrollWidth > inner[i].clientWidth) { return true; }
+    }
+    return false;
+  }
+
+  // 點一下被截斷的格子，就在原地換行顯示全文，那一列跟著變高，欄寬不變；再點一次收回一行。
+  // 展開只是格子上的一個 class，不加元素，也不記在其他地方，所以翻頁、排序或任何重畫重建資料列之後都回到一行。
+  // 下面這些點擊不切換：跨欄的列；點在按鈕、連結或輸入框上；連點的第二下以後，免得雙擊選字時又收回；
+  // 拖曳選字結束時；整列是開合開關的列，例如傳票列。數字格不點開，因為在原本的欄寬內顯示全文就得從數字中間斷行。
+  function toggleCellExpand(table, event) {
+    if (!event || event.detail > 1) { return; }
+    var target = event.target;
+    var cell = target && target.closest ? target.closest('td') : null;
+    if (!cell || cell.isConnected === false) { return; }
+    var row = cell.parentElement;
+    var body = row && row.parentElement;
+    if (!body || body.tagName !== 'TBODY' || body.parentElement !== table) { return; }
+    if (row.children.length !== columnHeadCells(table).length) { return; }
+    if (target.closest('button, a, input, select, textarea, label')) { return; }
+    if (row.querySelector('[aria-expanded]')) { return; }
+    if (cell.classList.contains('num') || cell.classList.contains('preview-table__amount')) { return; }
+    var selection = typeof global.getSelection === 'function' ? global.getSelection() : null;
+    if (selection && !selection.isCollapsed && String(selection)) { return; }
+    if (cell.classList.contains(CELL_EXPANDED)) { cell.classList.remove(CELL_EXPANDED); return; }
+    if (cellIsClipped(cell)) { cell.classList.add(CELL_EXPANDED); }
+  }
+
+  // 每張表只掛一次點擊監聽，掛在表格上，不逐格掛。
+  function bindCellExpand(table) {
+    if (!table.addEventListener || cellExpandTables.has(table)) { return; }
+    cellExpandTables.add(table);
+    table.addEventListener('click', function (event) { toggleCellExpand(table, event); });
+  }
+
+  // 替表格的表頭加上拖曳把手，並套用已經記下的寬度。同一張表重複呼叫時不會加第二個把手。
+  // 沒有名稱的表頭，例如第五步傳票表最前面的展開欄，不加把手。被截斷的格子也在這裡一併變成可以點開。
+  function bindColumnResize(table) {
+    if (!table || !table.querySelectorAll) { return; }
+    var heads = columnHeadCells(table);
+    if (!table.getAttribute('data-column-kind')) {
+      table.setAttribute('data-column-kind', heads.map(columnKey).join('|'));
+    }
+    heads.forEach(function (th) {
+      var label = columnLabel(th);
+      if (!label || th.querySelector('[data-column-resize]')) { return; }
+      th.setAttribute('data-column-key', columnKey(th));
+      th.classList.add('has-column-resize');
+      var handle = document.createElement('span');
+      handle.className = 'column-resize';
+      handle.setAttribute('data-column-resize', '');
+      handle.setAttribute('role', 'separator');
+      handle.setAttribute('aria-orientation', 'vertical');
+      handle.setAttribute('aria-valuemin', String(COLUMN_MIN_WIDTH));
+      handle.setAttribute('aria-valuemax', String(COLUMN_MAX_WIDTH));
+      handle.setAttribute('tabindex', '0');
+      handle.setAttribute('aria-label', '調整「' + label + '」的欄寬');
+      handle.setAttribute('title', '拖曳調整欄寬，按兩下恢復原本的寬度');
+      th.appendChild(handle);
+      bindColumnHandle(table, th, handle);
+    });
+    applyColumnWidths(table);
+    bindCellExpand(table);
   }
 
   // 單一儲存格的顯示文字。custom 欄一律讀 row.customValues[key]；customValues 的鍵和 custom columns 完全相同，
@@ -1496,8 +1744,8 @@
     return run && run.resultRef ? run.resultRef.resultId : null;
   }
 
-  var COMPLETENESS_RERUN_REASON = '請重新執行資料驗證，以取得目前資料的結果';
-  var COMPLETENESS_FIRST_RUN_REASON = '請先執行資料驗證，以取得目前資料的結果';
+  var COMPLETENESS_RERUN_REASON = '請按「重新執行驗證」';
+  var COMPLETENESS_FIRST_RUN_REASON = '請先按「執行驗證」';
 
   // 「可否繼續後續步驟」只照 validate.run 後端的判定 completenessTest.eligibility。摘要缺少這個欄位
   // 時一律當成不能繼續，並要求重新執行；前端不能用控制總數或逐科目比對的原始結果自己再算一份判定。
@@ -1520,9 +1768,11 @@
     return { isEligible: true, reason: null, warning: eligibility.warning || null };
   }
 
-  // 步驟 index 的進入條件；missing 描述「還缺什麼」。
+  // 步驟 index 的進入條件；missing 描述「還缺什麼」。資料驗證執行過但不能繼續時，缺少的項目是一句完整的原因，
+  // 這句同時放在 reason，畫面照原句寫，不當成清單的一項。
   function stepGate(state, index) {
     var missing = [];
+    var reason = null;
     switch (index) {
       case 1:
         if (!state.project) { missing.push('建立或開啟案件'); }
@@ -1537,9 +1787,10 @@
       case 4:
         var completeness = completenessEligibility(state.results.validate);
         if (!state.results.validate) {
-          missing.push('執行資料驗證');
+          missing.push('按「執行驗證」');
         } else if (!completeness.isEligible) {
-          missing.push(completeness.reason);
+          reason = completeness.reason;
+          missing.push(reason);
         }
         break;
       case 5:
@@ -1549,7 +1800,23 @@
         if (unusable && !hasWorkingPaperHistory(state)) { missing.push(unusable); }
         break;
     }
-    return { ok: missing.length === 0, missing: missing };
+    return { ok: missing.length === 0, missing: missing, reason: reason };
+  }
+
+  // 把幾個進入條件缺少的項目寫成畫面上的一段文字，頁尾、左側目錄的滑鼠提示與步驟標題旁的提示共用。
+  // 完整的原因句照原句放在前面，其餘要先完成的短語接在 itemsLead 後面，以「、」分隔。itemsLead 沒給時是「需先完成：」。
+  // 重複的項目只寫一次。原因句和短語之間換行，所以原因句沒有句號時也不會和後面的字黏在一起。
+  function stepGateMissingText(gates, itemsLead) {
+    var reasons = [];
+    var items = [];
+    gates.forEach(function (gate) {
+      gate.missing.forEach(function (item) {
+        var list = item === gate.reason ? reasons : items;
+        if (list.indexOf(item) < 0) { list.push(item); }
+      });
+    });
+    if (items.length) { reasons.push((itemsLead == null ? '需先完成：' : itemsLead) + items.join('、')); }
+    return reasons.join('\n');
   }
 
   // 第五步「進階條件篩選」算完成的條件：已儲存的情境齊備時回傳 null，否則回傳缺少的項目。
@@ -1558,13 +1825,23 @@
     return unusableFilterScenarioReason(state);
   }
 
+  // 目前可用的篩選版本。有已儲存的情境、後端給的版本有版本字串、範圍是查核期間時，回傳這個版本，否則回傳 null。
+  // 進入第六步、找目前版本的底稿與報告、第五步讀存好的結果，以及流程總覽，都用這一個判斷，不各自比對版本欄位。
+  // 情境要修改、版本不是目前版本時，後端不給版本，所以這裡只看版本在不在。
+  // staleState 表示結果要重算，版本仍然可以用，匯出時才重算，所以這裡不看它。
+  function currentFilterResultRef(state) {
+    var resultRef = state.filterResultRef;
+    if (state.filter.savedScenarios.length === 0 || !resultRef || !resultRef.revision ||
+        resultRef.populationScope !== 'auditPeriod') {
+      return null;
+    }
+    return resultRef;
+  }
+
   // 已儲存的情境無法套用目前規則時的原因，沒有情境或情境可以套用時回傳 null。這是匯出工作底稿唯一和情境有關的前置條件。
   function unusableFilterScenarioReason(state) {
     if (state.filter.savedScenarios.length === 0) { return null; }
-    if (!state.filterResultRef || state.filterResultRef.populationScope !== 'auditPeriod') {
-      return '修改無法套用目前規則的篩選情境';
-    }
-    return null;
+    return currentFilterResultRef(state) ? null : '修改無法套用目前規則的篩選情境';
   }
 
   function hasWorkingPaperHistory(state) {
@@ -1576,9 +1853,9 @@
   // 沒有已儲存的情境時，底稿的情境版本是 null，和沒有情境的底稿比對。
   function currentWorkingPaperReport(state) {
     var validationResultId = resultId(state.results.validate);
-    var resultRef = state.filterResultRef;
+    var resultRef = currentFilterResultRef(state);
     var hasScenarios = state.filter.savedScenarios.length > 0;
-    var revision = hasScenarios && resultRef && resultRef.populationScope === 'auditPeriod' ? resultRef.revision || null : null;
+    var revision = resultRef ? resultRef.revision : null;
     if (!validationResultId || (!revision && hasScenarios)) { return null; }
     return findCurrentReport(state, 'workingPaper', {
       validationResultId: validationResultId,
@@ -1614,15 +1891,11 @@
     return true;
   }
 
-  // 鎖定步驟的滑鼠提示：列出沿路所有缺少的條件，重複的只列一次。
+  // 鎖定步驟的滑鼠提示：寫出沿路所有缺少的條件，重複的只寫一次。
   function lockedStepTip(state, index) {
-    var all = [];
-    for (var i = 1; i <= index; i++) {
-      stepGate(state, i).missing.forEach(function (item) {
-        if (all.indexOf(item) < 0) { all.push(item); }
-      });
-    }
-    return all.length ? '需先完成：' + all.join('、') : '';
+    var gates = [];
+    for (var i = 1; i <= index; i++) { gates.push(stepGate(state, i)); }
+    return stepGateMissingText(gates);
   }
 
   // 鎖定步驟對使用者顯示的簡短前置條件。
@@ -1688,9 +1961,9 @@
     var current = Store.STEPS[state.currentStepIndex];
     if (!pendingConfirmed && current && current.id === 'validate' && index !== state.currentStepIndex &&
         pendingAccountCategoryCount()) {
-      // 第四步的科目分類還沒儲存時先問；選「先不儲存」也能離開，改動留在畫面上，回來仍可儲存。
+      // 第四步的科目分類還沒儲存時先問，選「先不儲存」也能離開。
       // 儲存會清除篩選情境，原本要去的步驟可能因此不能進入，這時改到最遠還能進入的一步。
-      confirmPendingAccountCategories('後續步驟只會使用已儲存的分類；改動會留在這個畫面，回來仍可儲存。', '先不儲存')
+      confirmPendingAccountCategories('', '先不儲存')
         .then(function (proceed) {
           if (!proceed) { return; }
           var latest = Store.getState();
@@ -2117,8 +2390,23 @@
 
   // 記下目前步驟失敗時的唯一寫法。下次開啟案件時會回到上次儲存的步驟。
   function stepSaveFailureText(error) {
-    return '目前所在的步驟未能儲存：' + trimSentenceEnd(errorText(error)) +
-      '。下次開啟此案件時，會回到上次儲存的步驟。';
+    return '未能記住目前步驟：' + trimSentenceEnd(errorText(error)) + '。';
+  }
+
+  // 最近一次送出記住目前步驟的時間，取消時的耗時從這裡算起。
+  var progressSaveStartedAt = 0;
+
+  // 記下目前步驟沒有成功時，在訊息面板記一則。被另一項作業擋下或被取消都不算失敗：
+  // 被擋下時畫面已經切到新的步驟，使用者不必做任何事，沒記住只影響下次開啟案件時停在哪一步，所以不記訊息；
+  // 取消時照 Ui.run 的寫法記，其他錯誤才寫成沒能記住目前步驟。
+  function reportStepSaveFailure(error) {
+    if (error && error.code === 'operation_in_progress') { return; }
+    var interruption = interruptionMessage('記住目前步驟', error, monotonicNowMilliseconds() - progressSaveStartedAt, '');
+    if (interruption) {
+      Store.addMessage(interruption.text, interruption.level);
+      return;
+    }
+    Store.addMessage(stepSaveFailureText(error), 'error');
   }
 
   var mergeProgressSave = createLatestSaveMerger(function (snapshot) {
@@ -2126,10 +2414,9 @@
     if (!global.JetApi.isReady() || !state.project || state.project.projectId !== snapshot.projectId) {
       return Promise.resolve();
     }
+    progressSaveStartedAt = monotonicNowMilliseconds();
     return global.JetApi.projectSaveProgress({ currentStep: snapshot.currentStep });
-  }, function (error) {
-    Store.addMessage(stepSaveFailureText(error), 'error');
-  });
+  }, reportStepSaveFailure);
 
   function persistProgress(index) {
     var state = Store.getState();
@@ -2169,7 +2456,7 @@
           Store.setBusy(false);
           // releaseLock 已經成功，後端的 session 也已離開案件。host 關閉視窗失敗時，前端不能繼續顯示成還在案件裡，所以回到案件清單。
           goBackToPicker();
-          Store.setPickerFeedback('案件已安全離開，但應用程式無法關閉：' + errorText(error));
+          Store.setPickerFeedback('已離開案件，但應用程式無法關閉：' + errorText(error));
         });
       },
       function (error) {
@@ -2238,9 +2525,7 @@
 
     releaseProjectThenGoBackToPicker(function () {
       if (!(state.view === 'workflow' && state.project && global.JetApi.isReady())) { return Promise.resolve(); }
-      return persistProgress(state.currentStepIndex).catch(function (error) {
-        Store.addMessage(stepSaveFailureText(error), 'error');
-      });
+      return persistProgress(state.currentStepIndex).catch(reportStepSaveFailure);
     });
   }
 
@@ -2278,10 +2563,11 @@
         applyLoadedProject(data);
         opened = true;
 
-        // 還原存在案件資料庫的訊息歷史（log.recent），失敗時不影響案件載入。
+        // 還原存在案件資料庫的訊息歷史（log.recent）。讀不到紀錄時，訊息面板從空的開始，
+        // 不留著開案前的訊息，也不影響案件載入。
         return global.JetApi.logRecent({}).then(function (log) {
           Store.seedMessages(log.messages || []);
-        }).catch(function () {}).then(function () {
+        }).catch(function () { Store.seedMessages([]); }).then(function () {
           // 案件名稱就是 projectId。
           Store.addMessage('已開啟案件「' + data.project.projectId + '」。', 'info');
           // 訊息歷史還原會整批取代畫面訊息，所以改版提示放在還原之後。
@@ -2319,12 +2605,12 @@
   // 案件已經建立、但沒有開啟時，寫在案件清單上方的說明。使用者自己取消，或 JET 回覆另一項作業還在進行，都不算失敗，所以不寫原因；
   // 真的失敗才寫原因，沒有原因時也不寫「未知錯誤」。
   function createdButNotOpenedText(projectId, error) {
-    var nextStep = '請從案件清單開啟這個案件。';
+    var nextStep = '，請從案件清單開啟。';
     if (!error || isCancelledOrInProgress(error)) {
-      return '案件「' + projectId + '」已建立，尚未開啟。' + nextStep;
+      return '案件「' + projectId + '」已建立但尚未開啟' + nextStep;
     }
     var reason = trimSentenceEnd(errorText(error, ''));
-    return '案件「' + projectId + '」已建立，但沒有開啟成功' + (reason ? '：' + reason : '') + '。' + nextStep;
+    return '案件「' + projectId + '」已建立，但沒有開啟成功' + (reason ? '：' + reason : '') + nextStep;
   }
 
   // 建立案件成功後接著開啟它。後端建立案件時已經把它當成目前開啟的案件，並握著它的案件鎖；沒有開啟成功時畫面上卻沒有案件，
@@ -2412,7 +2698,7 @@
   function filterScenarioRecalculatedMessage(check) {
     if (!check || check.status !== 'recalculated') { return null; }
     return '篩選規則已更新，已重算 ' + check.recalculatedCount +
-      ' 個情境；之前的條件篩選報告與底稿需要重新產生。';
+      ' 個情境，請重新產生條件篩選報告與底稿。';
   }
 
   // 待修正清單最後的下一步與沒有逐筆清單時的整批說明。
@@ -2443,9 +2729,9 @@
       // 情境需要修改並重新儲存，是使用者接下來要去做的事，用琥珀色。
       return '<div class="form-notice form-notice--warning filter-scenario-problems"><strong>下列情境無法套用目前規則：</strong><ul>' +
         problems.map(function (problem) {
-          var messages = (problem.messages || []).map(trimSentenceEnd).filter(Boolean).join('；');
+          var messages = (problem.messages || []).map(trimSentenceEnd).filter(Boolean).join('　');
           return '<li>' + esc('情境 ' + problem.position + '「' + problem.name + '」' +
-            (messages ? '：' + messages : '') + '。') + '</li>';
+            (messages ? '：' + messages : '')) + '</li>';
         }).join('') + '</ul><p>' + esc(FILTER_SCENARIO_NEXT_STEP) + '</p></div>';
     }
     return '<p class="form-notice form-notice--warning">' + esc(FILTER_SCENARIO_RECHECK_NEEDED) + '</p>';
@@ -2565,10 +2851,10 @@
       var nextLabel = steps[index + 1].label;
       var gate = stepGate(state, index + 1);
       // 第五步的未完成原因寫在步驟標題下方，頁尾不重複列出；能否前往下一步照 stepGate 判定，和其他步驟相同。
+      // 資料驗證執行過但不能繼續時，缺少的項目是一句完整的原因，照原句寫，不加「需先完成：」。
       statusHtml = gate.ok || steps[index].id === 'filter'
         ? ''
-        : '<p class="step-footer__hint">前往「' + nextLabel + '」前需要：' +
-            esc(gate.missing.join('、')) + '。</p>';
+        : '<p class="step-footer__hint">' + esc(stepGateMissingText([gate])) + '</p>';
       nextBtn = '<button type="button" class="btn" data-action="step-next"' + (gate.ok ? '' : ' disabled') +
         '>下一步：' + nextLabel + '</button>';
     }
@@ -2663,7 +2949,7 @@
     var motion = options && options.motion ? String(options.motion) : '';
     if (list.length === 0) {
       return '<p class="report-list__empty"' + (motion ? ' data-motion-key="' + esc('reports-empty-' + motion) + '"' : '') + '>' +
-        esc(emptyText || '尚未產生報告。') + '</p>';
+        esc(emptyText || '尚未產生報告') + '</p>';
     }
 
     return '<div class="report-list"' + (motion ? ' data-motion-list="' + esc('reports-' + motion) + '"' : '') + '>' + list.map(function (report) {
@@ -2675,7 +2961,7 @@
       // 檔案狀態只是提醒：使用者在 JET 之外修改或刪除檔案都不會阻擋操作，重新匯出即可。
       var fileStateText = report.fileState === 'modifiedOutside'
         ? '已在 JET 之外修改'
-        : (report.fileState === 'missing' ? '檔案不存在，重新匯出即可' : '');
+        : (report.fileState === 'missing' ? '檔案不存在，請重新匯出' : '');
       return (
         '<div class="report-item" data-report-id="' + esc(report.reportId) + '"' +
           (motion ? ' data-motion-key="' + esc('report-' + motion + '-' + report.reportId) + '"' : '') + '>' +
@@ -2728,17 +3014,17 @@
 
   /* ---- 共用 helper：預覽表格與篩選規則預設值 --------------------------------- */
 
-  // 把 previewRows 陣列轉成 <table class="preview-table"> 的完整標記。
-  // 欄位順序：傳票號碼、項次、總帳日期、科目（代碼與名稱）、摘要、金額、借貸。
-  // 供 filter-step 與 validate-step 共用；呼叫端自行包 <div class="preview-table__wrap">。
-  // sortAction 有值時表頭可以點選排序，鍵名對齊這個查詢回傳的資料列，給預篩選的結果表使用；不排序的預覽列表省略這個參數。
-  function previewTableHtml(previewRows, sortAction) {
-    var head = sortAction === 'query.prescreenPage'
-      ? sortableHeadCellsHtml('query.prescreenPage', [
-          { key: 'voucherNumber', label: '傳票號碼' }, { key: 'lineItem', label: '項次' }, { key: 'glDate', label: '總帳日期' },
-          { key: 'accountNumber', label: '科目' }, { key: 'description', label: '摘要' }, { key: 'amount', label: '金額' },
-          { key: 'drCr', label: '借貸' }])
-      : '<th>傳票號碼</th><th>項次</th><th>總帳日期</th><th>科目</th><th>摘要</th><th>金額</th><th>借貸</th>';
+  // 把預篩選命中的分錄轉成 <table class="preview-table"> 的完整標記，呼叫端自行包 <div class="preview-table__wrap">。
+  // 欄位順序：傳票號碼、項次、總帳日期、科目（代碼與名稱）、摘要、金額、借貸別。已配對的欄寫配對後的名稱，
+  // 科目把編號與名稱放在同一格，沒有單一的配對後名稱，照舊。借貸別的格子寫借或貸，
+  // 報告上的名稱是金額欄的名稱，所以表頭和其他結果表與資料預覽一樣用欄位配對的名稱。
+  // 表頭可以點選排序，鍵名對齊 query.prescreenPage 回傳的資料列。
+  function previewTableHtml(previewRows) {
+    var head = sortableHeadCellsHtml('query.prescreenPage', [
+      { key: 'voucherNumber', label: glFieldReportName('voucherNumber') }, { key: 'lineItem', label: glFieldReportName('lineItem') },
+      { key: 'glDate', label: glFieldReportName('glDate') }, { key: 'accountNumber', label: '科目' },
+      { key: 'description', label: glFieldReportName('description') }, { key: 'amount', label: glFieldReportName('amount') },
+      { key: 'drCr', label: glFieldLabel('drCr') }]);
     var rows = (previewRows || []).map(function (r) {
       return (
         '<tr>' +
@@ -2817,7 +3103,7 @@
     return (
       '<div class="panel">' +
         '<h2 class="panel__title">' + title + '</h2>' +
-        '<p class="panel__hint">尚未開啟案件。</p>' +
+        '<p class="panel__hint">尚未開啟案件</p>' +
         '<div class="panel__actions">' +
           '<button type="button" class="btn" data-action="back-picker">回首頁</button>' +
         '</div>' +
@@ -2851,7 +3137,6 @@
     SPECIAL_PAIR_MODE_OPTIONS: SPECIAL_PAIR_MODE_OPTIONS,
     ACCOUNT_SIDE_MODE_OPTIONS: ACCOUNT_SIDE_MODE_OPTIONS,
     ACCOUNT_COMBINATION_OPTIONS: ACCOUNT_COMBINATION_OPTIONS,
-    FILTER_SCENARIO_TEMPLATES: FILTER_SCENARIO_TEMPLATES,
     FIELD_SHORTCUT_GROUPS: FIELD_SHORTCUT_GROUPS,
     FILTER_CATEGORY_LIST_SEPARATOR: FILTER_CATEGORY_LIST_SEPARATOR,
     FILTER_MAX_SAVED_SCENARIOS: FILTER_MAX_SAVED_SCENARIOS,
@@ -2885,6 +3170,8 @@
     sortableHeadCellsHtml: sortableHeadCellsHtml,
     pageSearchHtml: pageSearchHtml,
     bindPagedTable: bindPagedTable,
+    bindColumnResize: bindColumnResize,
+    applyColumnWidths: applyColumnWidths,
     // DOM 與執行輔助
     $: $,
     setText: setText,
@@ -2893,6 +3180,7 @@
     findLive: findLive,
     dateInputHtml: dateInputHtml,
     loadFailureHtml: loadFailureHtml,
+    loadInterruptionHtml: loadInterruptionHtml,
     searchBoxHtml: searchBoxHtml,
     bindSearchBox: bindSearchBox,
     money: money,
@@ -2905,12 +3193,16 @@
     createLatestResponseGuard: createLatestResponseGuard,
     run: run,
     isCancelledOrInProgress: isCancelledOrInProgress,
+    readInterruptionText: readInterruptionText,
     errorText: errorText,
     UNEXPECTED_ERROR_MESSAGE: UNEXPECTED_ERROR_MESSAGE,
     downstreamResetNoticeHtml: downstreamResetNoticeHtml,
     runBackground: runBackground,
+    isStartingBackgroundRead: isStartingBackgroundRead,
     isRequired: isRequired,
     glFieldLabel: glFieldLabel,
+    glFieldReportName: glFieldReportName,
+    tbFieldReportName: tbFieldReportName,
     availableGlFields: availableGlFields,
     neverBlankGlField: neverBlankGlField,
     glFieldAvailable: glFieldAvailable,
@@ -2922,6 +3214,7 @@
     glFieldReadback: glFieldReadback,
     missingConditionFieldName: missingConditionFieldName,
     RETIRED_CONDITION_LABEL: RETIRED_CONDITION_LABEL,
+    CORRUPT_CONDITION_NOTE: CORRUPT_CONDITION_NOTE,
     // 註冊表
     registerStep: registerStep,
     registerWorkflowReset: registerWorkflowReset,
@@ -2931,11 +3224,15 @@
     completenessEligibility: completenessEligibility,
     isStepReachable: isStepReachable,
     lockedStepTip: lockedStepTip,
+    stepGateMissingText: stepGateMissingText,
+    // 作業還在進行時關閉視窗，視窗程式呼叫這個函式，提示和「退出」「回首頁」相同。
+    showBusyDepartureGuidance: showBusyDepartureGuidance,
     stepPresentation: stepPresentation,
     stepComplete: stepComplete,
     stepCompletionMissing: stepCompletionMissing,
     filterScenarioMissing: filterScenarioMissing,
     unusableFilterScenarioReason: unusableFilterScenarioReason,
+    currentFilterResultRef: currentFilterResultRef,
     currentWorkingPaperReport: currentWorkingPaperReport,
     doneStepCount: doneStepCount,
     gotoStep: gotoStep,

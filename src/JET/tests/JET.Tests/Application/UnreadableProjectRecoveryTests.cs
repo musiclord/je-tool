@@ -258,7 +258,7 @@ public sealed class UnreadableProjectRecoveryTests
     /// 後兩列是有讀不出來的文字（不成對代理字元的跳脫寫法），一個在形狀檢查會讀的欄位，
     /// 一個在形狀檢查不讀、開案時原樣轉寫的清單裡。這兩列和摘要不是合法 JSON 一樣，當成不是目前的結果：
     /// 開案時不帶驗證結果，並標成過期。
-    /// 這五列的開案都照常完成。後續步驟會回「目前完整性驗證結果不完整，請重新執行資料驗證。」這句訊息，產生報告用的解析也回結果不完整。
+    /// 這五列的開案都照常完成。後續步驟會回「資料驗證結果不完整，請按「重新執行驗證」。」這句訊息，產生報告用的解析也回結果不完整。
     /// 重新執行資料驗證後就恢復正常。
     /// JET 自己寫不出這種內容，所以直接改資料庫裡的原文。
     /// </summary>
@@ -310,7 +310,7 @@ public sealed class UnreadableProjectRecoveryTests
 
         var blocked = await Assert.ThrowsAsync<JetActionException>(() => host.DispatchAsync("prescreen.run"));
         Assert.Equal(JetErrorCodes.CompletenessPrerequisiteFailed, blocked.Code);
-        Assert.Equal("目前完整性驗證結果不完整，請重新執行資料驗證。", blocked.Message);
+        Assert.Equal("資料驗證結果不完整，請按「重新執行驗證」。", blocked.Message);
 
         await host.DispatchAsync("validate.run");
 

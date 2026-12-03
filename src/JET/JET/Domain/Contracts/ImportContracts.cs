@@ -76,7 +76,7 @@ internal static class ImportSourceFileName
         {
             throw new JetActionException(
                 JetErrorCodes.InvalidPayload,
-                "來源檔案名稱無效，無法建立可攜的匯入紀錄。");
+                "來源檔案名稱無效。");
         }
 
         return leafName;
@@ -211,8 +211,8 @@ public static class TabularSourceNotices
     /// 標題列在欄名前面時，用待匯入清單的「欄名在第幾列」就能處理。只有用空白對齊的報表格式，才需要先在 Excel 整理。
     /// </summary>
     public const string SingleColumn =
-        "只讀到一欄。若檔案上方有公司名稱或報表標題列，請把這一列的「欄名在第幾列」改成欄名所在的列；" +
-        "若欄位是用空白對齊的報表格式，請先在 Excel 整理成第一列是欄名、一列一筆資料的表格，另存成 CSV 後再匯入。";
+        "只讀到一欄，請確認「欄名在第幾列」，" +
+        "或先在 Excel 整理成第一列是欄名、一列一筆資料的表格再匯入。";
 
     /// <summary>
     /// 預覽讀到的列裡有公式、卻沒有存計算結果的儲存格。預覽只讀前幾列，格數只算讀到的部分，
@@ -220,8 +220,8 @@ public static class TabularSourceNotices
     /// </summary>
     public static string? FormulaWithoutResult(FormulaWithoutResultTally tally) =>
         tally is { Count: > 0, SheetName: { } sheetName, FirstCell: { } firstCell }
-            ? $"預覽讀到的列裡有 {CountText.Format(tally.Count)} 個儲存格有公式、卻沒有存計算結果，第一格是工作表「{sheetName}」的 {firstCell}。"
-                + "JET 不會重新計算公式，這些儲存格會讀成空白。請用 Excel 開啟這個檔案並存檔後再匯入。"
+            ? $"預覽的列裡有 {CountText.Format(tally.Count)} 個公式儲存格沒有計算結果（第一格是工作表「{sheetName}」的 {firstCell}），會讀成空白。"
+                + "請用 Excel 開啟並存檔後再匯入。"
             : null;
 }
 

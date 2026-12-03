@@ -248,7 +248,7 @@ public sealed class JsonFileProjectStoreTests
         Assert.Equal(JetErrorCodes.FileReadError, exception.Code);
         // 訊息裡不能出現鍵名與種子值。
         Assert.Equal(
-            $"案件「{document.ProjectId}」設定檔中的抽樣設定已損壞。為避免改變抽樣結果，JET 不會重新產生，請從備份還原案件資料夾。",
+            $"案件「{document.ProjectId}」設定檔中的抽樣設定已損壞，請從備份還原案件資料夾。",
             exception.Message);
     }
 
@@ -270,7 +270,7 @@ public sealed class JsonFileProjectStoreTests
 
         Assert.Equal(JetErrorCodes.FileReadError, exception.Code);
         Assert.Equal(
-            $"案件「{document.ProjectId}」設定檔中的抽樣設定已損壞。為避免改變抽樣結果，JET 不會重新產生，請從備份還原案件資料夾。",
+            $"案件「{document.ProjectId}」設定檔中的抽樣設定已損壞，請從備份還原案件資料夾。",
             exception.Message);
     }
 
@@ -308,10 +308,10 @@ public sealed class JsonFileProjectStoreTests
         Assert.Equal(JetErrorCodes.InvalidProjectSchema, exception.Code);
         // 訊息裡不寫檔名，也不寫缺了哪個設定，但要寫明刪除後重建。
         Assert.Equal(
-            $"案件「{legacy.ProjectId}」是較早版本的 JET 建立的，目前版本無法開啟。請在案件清單刪除這個案件，再用目前版本重新建立並匯入資料。",
+            $"案件「{legacy.ProjectId}」是較早版本的 JET 建立的，目前版本無法開啟，請刪除後重新建立案件並匯入資料。",
             exception.Message);
         Assert.DoesNotContain(propertyName, exception.Message, StringComparison.Ordinal);
-        Assert.Contains("請在案件清單刪除這個案件", exception.Message, StringComparison.Ordinal);
+        Assert.Contains("請刪除後重新建立案件", exception.Message, StringComparison.Ordinal);
 
         var listed = await store.ListAsync(CancellationToken.None);
         Assert.Equal(good.ProjectId, Assert.Single(listed).ProjectId);
@@ -436,7 +436,7 @@ public sealed class JsonFileProjectStoreTests
         node["schemaVersion"] = ProjectDocument.CurrentSchemaVersion + 1;
         await ProjectJsonEdits.WriteAllTextAsync(path, node.ToJsonString());
         var expected =
-            $"案件「{newer.ProjectId}」是較新版本的 JET 建立或開啟過的，目前版本無法開啟。請改用較新版本的 JET 開啟這個案件。";
+            $"案件「{newer.ProjectId}」是較新版本的 JET 建立或開啟過的，請改用較新版本的 JET 開啟。";
 
         var exception = await Assert.ThrowsAsync<JetActionException>(() =>
             store.FindAsync(newer.ProjectId, CancellationToken.None));
@@ -467,7 +467,7 @@ public sealed class JsonFileProjectStoreTests
 
         Assert.Equal(JetErrorCodes.InvalidProjectSchema, exception.Code);
         Assert.Equal(
-            $"案件「{newer.ProjectId}」是較新版本的 JET 建立或開啟過的，目前版本無法開啟。請改用較新版本的 JET 開啟這個案件。",
+            $"案件「{newer.ProjectId}」是較新版本的 JET 建立或開啟過的，請改用較新版本的 JET 開啟。",
             exception.Message);
     }
 
@@ -503,7 +503,7 @@ public sealed class JsonFileProjectStoreTests
             store.FindAsync(document.ProjectId, CancellationToken.None));
         Assert.Equal(JetErrorCodes.FileReadError, exception.Code);
         Assert.DoesNotContain("舊版", exception.Message, StringComparison.Ordinal);
-        Assert.Contains("請從備份還原案件資料夾", exception.Message, StringComparison.Ordinal);
+        Assert.Contains("從備份還原案件資料夾", exception.Message, StringComparison.Ordinal);
     }
 
     [Fact]

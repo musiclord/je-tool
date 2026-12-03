@@ -10,7 +10,7 @@ namespace JET.Tests.Domain;
 /// </summary>
 public sealed class NeverBlankGlFieldsTests
 {
-    private const string AmountReason = "GL 中的金額不會空白，來源空白的金額已當成 0；要找 0 元的分錄，請改用「指定金額」填 0";
+    private const string AmountReason = "來源空白的金額已當成 0，請改用「指定金額」填 0";
 
     private static readonly IReadOnlyDictionary<string, string> RequiredOnlyMapping =
         new Dictionary<string, string>(StringComparer.Ordinal)

@@ -15,7 +15,7 @@ namespace JET.Tests.Application;
 public sealed class AccountMappingSaveStateTests
 {
     private const string SummaryWarning =
-        "變更已儲存，但畫面上的科目配對摘要沒有更新；重新開啟案件就會更新，不必重做變更。";
+        "變更已儲存，但畫面上的科目配對摘要沒有更新，重新開啟案件就會更新。";
 
     [Fact]
     public async Task SavedClassificationSurvivesASummaryReadFailure()

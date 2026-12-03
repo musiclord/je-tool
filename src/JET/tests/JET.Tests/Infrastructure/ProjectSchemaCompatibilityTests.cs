@@ -13,7 +13,7 @@ namespace JET.Tests.Infrastructure;
 /// 缺少的索引與觸發條件，以及登記為定版後新增的表與欄位，會在一個交易裡補上，失敗就整個復原。
 /// 如果缺少的是其他表或欄位，表示案件是首次發布以前的 JET 建立的，這時請使用者刪除後重建，檔案保持原狀。
 /// 案件裡多出 JET 不認得的表或欄位時照常開啟，也不更動它們。
-/// 新建的案件照首次發布的值寫入版本紀錄，這樣首次發布的 JET 才開得了新版建立的案件。
+/// 新建的案件不寫版本紀錄；已經建立的案件留著的版本紀錄，開啟時不讀也不改。
 /// </summary>
 public sealed class ProjectSchemaCompatibilityTests
 {
@@ -41,16 +41,16 @@ public sealed class ProjectSchemaCompatibilityTests
         VALUES (1, 'batch-v5', 'DOC-V5', '7', 1000000);
         """;
 
-    // 首次發布的 JET 開啟案件時要讀到這個值，才認得是它能開的案件。現在的 JET 自己不讀這個值。
+    // JET 開啟案件時直接比對結構，不讀版本紀錄，所以新建的案件不寫 schema_version 這一列。
     [Fact]
-    public async Task NewDatabase_RecordsTheSchemaVersionThatTheFirstReleaseReads()
+    public async Task NewDatabase_StoresNoSchemaVersion()
     {
         using var root = new TempProjectRoot();
         var database = new SqliteProjectDatabase(new JetProjectFolder(root.Path));
         var projectId = await CreateAsync(database);
 
-        Assert.Equal("21", await TextAsync(database, projectId,
-            "SELECT value FROM schema_info WHERE key = 'schema_version';"));
+        Assert.Equal(0L, await CountAsync(database, projectId,
+            "SELECT COUNT(*) FROM schema_info WHERE key = 'schema_version';"));
     }
 
     [Fact]
@@ -221,8 +221,8 @@ public sealed class ProjectSchemaCompatibilityTests
     public async Task FirstReleaseDatabase_OpensWithTheSameStructureAndInitialDataAsANewOne()
     {
         // Fixtures/project-schema-first-release.sql 是首次發布的建表程式，之後不再修改。
-        // 用它建立的資料庫開啟後，資料表、欄位、索引、觸發條件與建表時寫入的初始資料，包括 schema_version 這一列，
-        // 都要和新建的資料庫相同。兩邊相同，首次發布的 JET 也開得了新版建立的案件。
+        // 用它建立的資料庫開啟後，資料表、欄位、索引、觸發條件與建表時寫入的初始資料，都要和新建的資料庫相同。
+        // 只有 schema_version 這一列不比：首次發布的建表程式寫了這一列，新建的案件不寫，開啟時照原樣留著。
         // 改了建表程式卻沒有把新的表或欄位登記為定版後新增，這個測試會失敗。
         // 比對時不計 SQL 的註解、空白與名稱的引號。ALTER TABLE 新增的欄位會接在欄位清單最後、表格限制之前，
         // 只要新建的資料表也把這個欄位寫在同一個位置，兩邊就會相同。
@@ -444,11 +444,14 @@ public sealed class ProjectSchemaCompatibilityTests
             }
 
             rows.Sort(StringComparer.Ordinal);
-            lines.AddRange(rows);
+            lines.AddRange(rows.Where(row => !row.StartsWith(SchemaVersionRow, StringComparison.Ordinal)));
         }
 
         return string.Join('\n', lines);
     }
+
+    // 首次發布的建表程式寫了 schema_version 這一列，新建的案件不寫，比對結構與初始資料時不計這一列。
+    private const string SchemaVersionRow = "schema_info: schema_version | ";
 
     // 去掉 SQL 註解、名稱的引號，以及逗號與括號前後的空白，其餘連續空白併成一個。
     private static string NormalizeSql(string sql)

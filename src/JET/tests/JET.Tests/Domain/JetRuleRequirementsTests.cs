@@ -277,4 +277,35 @@ public sealed class JetRuleRequirementsTests
         Assert.Equal(filterReason, JetRuleRequirements.Reason(prerequisite, labels));
         Assert.Equal(prescreenSentence, JetRuleRequirements.PrescreenSentence(prerequisite, labels));
     }
+
+    // 第五步畫面的停用說明指到其他步驟時寫步驟名稱，缺什麼的部分和第四步的句子相同。
+    public static TheoryData<JetRulePrerequisite, string> ScreenReasonCases => new()
+    {
+        { Field(JetFieldCatalog.GlCreatedBy), "「傳票建立人員」尚未選擇來源欄" },
+        { Kind(JetRulePrerequisiteKind.PrepStartDate), "尚未填寫期末財報準備日，請先到「建立案件」按「修改案件資料」填寫" },
+        { Kind(JetRulePrerequisiteKind.AccountMapping), "科目配對中尚無任何科目設定分類，請先到「資料驗證與測試」設定" },
+        { Kind(JetRulePrerequisiteKind.AnyAccountCategory), "科目配對中尚無任何科目設定分類，請先到「資料驗證與測試」設定" },
+        { Kind(JetRulePrerequisiteKind.RevenueCategory), "科目配對中尚無歸類為「營業收入」的科目，請先到「資料驗證與測試」設定" },
+        {
+            Kind(JetRulePrerequisiteKind.CounterpartCategory),
+            "科目配對中尚無歸類為「應收帳款」「Cash」或「Receipt in advance」的科目，請先到「資料驗證與測試」設定"
+        },
+        { Kind(JetRulePrerequisiteKind.AuthorizedPreparer), "尚未匯入授權編製人員清單，請先到「匯入資料」匯入" },
+        { Kind(JetRulePrerequisiteKind.HolidayCalendar), "尚未上傳國定假日清單，請先到「匯入資料」的「國定假日與補班日」上傳" },
+        { Kind(JetRulePrerequisiteKind.MakeupCalendar), "尚未上傳補班日清單，請先到「匯入資料」的「國定假日與補班日」上傳" }
+    };
+
+    [Theory]
+    [MemberData(nameof(ScreenReasonCases))]
+    public void ScreenReason_NamesTheStepToGoTo(JetRulePrerequisite prerequisite, string screenReason)
+    {
+        var labels = AccountCategoryLabels.BuiltIn with { Revenue = "營業收入", Receivables = "應收帳款" };
+
+        Assert.Equal(screenReason, JetRuleRequirements.ScreenReason(prerequisite, labels));
+    }
+
+    // GL 欄位沒有配對時，第五步畫面在原因後面接的下一步。
+    [Fact]
+    public void ScreenGlFieldNextStep_NamesTheMappingStep() =>
+        Assert.Equal("，請回「欄位配對」補上", JetRuleRequirements.ScreenGlFieldNextStep);
 }

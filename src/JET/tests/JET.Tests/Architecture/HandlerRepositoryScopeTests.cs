@@ -44,7 +44,8 @@ public sealed partial class HandlerRepositoryScopeTests
         ),
         ("QueryBlankRecordsPageHandler", "Query/QueryBlankRecordsPageHandler.cs", "BlankRecordsPages"),
         // 尾數 0 的個數照舊版由 GL 算出，預篩選明細頁要讀已確認的 GL 配對帶出的控制總數，所以也讀 GL 配對。
-        ("QueryPrescreenPageHandler", "Query/QueryPrescreenPageHandler.cs", "MappingStates,PrescreenPages"),
+        // 明細頁先確認案件有目前的預篩選結果才列出分錄，所以也讀結果。
+        ("QueryPrescreenPageHandler", "Query/QueryPrescreenPageHandler.cs", "MappingStates,PrescreenPages,Results"),
         ("QuerySourceQualityPageHandler", "Query/QuerySourceQualityPageHandler.cs", "SourceQualityPages"),
         (
             "QueryHighRiskSummaryRowPageHandler", "Query/QueryHighRiskSummaryRowPageHandler.cs",
@@ -92,18 +93,23 @@ public sealed partial class HandlerRepositoryScopeTests
             "AccountCategories,AccountMappings,AuthorizedPreparers,Calendar,FilterFacts,MappingStates,Results"
         ),
         // 第五步一次只存或刪一個情境：三個 handler 各自列出用到的資料庫組屬性。
-        // 比 filter.commit 多出的 FilterScenarios、ResultStaleStates 用來讀出整批與寫入後的結果狀態。
+        // 比 filter.commit 多出的 FilterScenarios、ReportStore、ResultStaleStates 用來讀出整批、寫入後的結果狀態與報告清單。
         (
             "FilterScenarioSaveHandler", "FilterScenarioHandlers.cs",
-            "AccountCategories,AccountMappings,AuthorizedPreparers,Calendar,FilterFacts,FilterScenarios,MappingStates,ResultStaleStates,Results"
+            "AccountCategories,AccountMappings,AuthorizedPreparers,Calendar,FilterFacts,FilterScenarios,MappingStates,ReportStore,ResultStaleStates,Results"
         ),
         (
             "FilterScenarioRemoveHandler", "FilterScenarioHandlers.cs",
-            "AccountCategories,AccountMappings,AuthorizedPreparers,Calendar,FilterFacts,FilterScenarios,MappingStates,ResultStaleStates,Results"
+            "AccountCategories,AccountMappings,AuthorizedPreparers,Calendar,FilterFacts,FilterScenarios,MappingStates,ReportStore,ResultStaleStates,Results"
         ),
         (
             "FilterScenarioRecheckHandler", "FilterScenarioHandlers.cs",
-            "AccountCategories,AccountMappings,AuthorizedPreparers,Calendar,FilterFacts,FilterScenarios,MappingStates,ResultStaleStates,Results"
+            "AccountCategories,AccountMappings,AuthorizedPreparers,Calendar,FilterFacts,FilterScenarios,MappingStates,ReportStore,ResultStaleStates,Results"
+        ),
+        // 只改名稱與動機時沿用同一組資料庫介面，先用相同的前提檢查，名稱留白時才能依條件補上文字。
+        (
+            "FilterScenarioRenameHandler", "FilterScenarioHandlers.cs",
+            "AccountCategories,AccountMappings,AuthorizedPreparers,Calendar,FilterFacts,FilterScenarios,MappingStates,ReportStore,ResultStaleStates,Results"
         ),
         (
             "ExportWorkingPaperStreamHandler", "ExportWorkingPaperStreamHandler.cs",

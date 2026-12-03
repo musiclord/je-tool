@@ -13,28 +13,28 @@ public sealed class DynamicResultPageContractTests
 {
     private static readonly (string Key, string Label, string ValueType)[] FilterFixedColumns =
     [
-        ("voucherNumber", "傳票號碼", "text"),
-        ("lineItem", "傳票文件項次", "text"),
-        ("glDate", "總帳日期", "date"),
-        ("accountNumber", "會計科目編號", "text"),
-        ("accountName", "會計科目名稱", "text"),
-        ("amount", "金額", "amount"),
+        ("voucherNumber", "傳票號碼_JE", "text"),
+        ("lineItem", "傳票文件項次_JE_S", "text"),
+        ("glDate", "總帳日期_JE", "date"),
+        ("accountNumber", "會計科目編號_JE", "text"),
+        ("accountName", "會計科目名稱_JE", "text"),
+        ("amount", "傳票金額_JE", "amount"),
         ("drCr", "借貸別", "text"),
-        ("description", "傳票摘要", "text")
+        ("description", "傳票摘要_JE", "text")
     ];
 
     private static readonly (string Key, string Label, string ValueType)[] InfFixedColumns =
     [
-        ("voucherNumber", "傳票號碼", "text"),
-        ("accountNumber", "會計科目編號", "text"),
-        ("accountName", "會計科目名稱", "text"),
+        ("voucherNumber", "傳票號碼_JE", "text"),
+        ("accountNumber", "會計科目編號_JE", "text"),
+        ("accountName", "會計科目名稱_JE", "text"),
         ("debit", "借方金額", "amount"),
         ("credit", "貸方金額", "amount"),
-        ("glDate", "總帳日期", "date"),
-        ("approvalDate", "傳票核准日", "date"),
-        ("createdBy", "傳票建立人員", "text"),
-        ("approvedBy", "傳票核准人員", "text"),
-        ("description", "傳票摘要", "text")
+        ("glDate", "總帳日期_JE", "date"),
+        ("approvalDate", "傳票核准日_JE", "date"),
+        ("createdBy", "傳票建立人員_JE", "text"),
+        ("approvedBy", "傳票核准人員_JE", "text"),
+        ("description", "傳票摘要_JE", "text")
     ];
 
     [Fact]
@@ -83,8 +83,8 @@ public sealed class DynamicResultPageContractTests
             filter.GetProperty("columns"),
             FilterFixedColumns,
             [
-                (setup.TextFieldId, "自訂文字", "text"),
-                (setup.DateFieldId, "自訂日期", "date")
+                (setup.TextFieldId, "自訂文字_JE", "text"),
+                (setup.DateFieldId, "自訂日期_JE", "date")
             ]);
 
         var filterRows = filter.GetProperty("rows").EnumerateArray().ToArray();
@@ -101,9 +101,9 @@ public sealed class DynamicResultPageContractTests
             inf.GetProperty("columns"),
             InfFixedColumns,
             [
-                (setup.MoneyFieldId, "自訂金額", "amount"),
-                (setup.TextFieldId, "自訂文字", "text"),
-                (setup.DateFieldId, "自訂日期", "date")
+                (setup.MoneyFieldId, "自訂金額_JE", "amount"),
+                (setup.TextFieldId, "自訂文字_JE", "text"),
+                (setup.DateFieldId, "自訂日期_JE", "date")
             ]);
 
         var infRows = inf.GetProperty("rows").EnumerateArray().ToArray();
@@ -137,6 +137,29 @@ public sealed class DynamicResultPageContractTests
             host.DispatchAsync("query.infSamplePage", JsonSerializer.Serialize(new { pageSize = 10 })));
 
         Assert.Equal(JetErrorCodes.StaleResult, exception.Code);
+    }
+
+    // 驗證結果過期時，INF 抽樣明細和篩選、報告用同一句話請使用者重新執行驗證。
+    [Fact]
+    public async Task InfPage_LatestValidationResultIsStale_UsesTheSharedValidationStaleSentence()
+    {
+        using var host = new HandlerTestHost();
+        var setup = await SetupRdeProjectAsync(host);
+        var database = new SqliteProjectDatabase(new JetProjectFolder(host.ProjectsRoot));
+        await new LocalResultStore(database).SaveAsync(
+            setup.ProjectId,
+            new ResultRecord(
+                "stale-validation-run",
+                ResultKind.Validation,
+                DateTimeOffset.UtcNow.AddMinutes(1),
+                """{"resultRef":{"logicVersion":"validation-stale"}}"""),
+            CancellationToken.None);
+
+        var exception = await Assert.ThrowsAsync<JetActionException>(() =>
+            host.DispatchAsync("query.infSamplePage", JsonSerializer.Serialize(new { pageSize = 10 })));
+
+        Assert.Equal(JetErrorCodes.StaleResult, exception.Code);
+        Assert.Equal(ResultMessages.ValidationStale, exception.Message);
     }
 
     private static async Task<RdeProjectSetup> SetupRdeProjectAsync(HandlerTestHost host)

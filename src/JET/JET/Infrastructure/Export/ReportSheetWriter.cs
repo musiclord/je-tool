@@ -55,7 +55,6 @@ internal sealed class ReportSheetWriter : IDisposable
     private readonly WorksheetPart _part;
     private readonly SpreadsheetXmlWriter _writer;
     private readonly List<string> _merges = [];
-    private readonly List<(string Range, string Formula)> _validations = [];
     private readonly ReportSheetOptions? _options;
     private readonly Func<uint, uint> _mapStyle;
     private readonly SheetUsedRange _declaredRange;
@@ -159,8 +158,6 @@ internal sealed class ReportSheetWriter : IDisposable
     }
 
     public void AddMerge(string range) => _merges.Add(range);
-
-    public void AddListValidation(string range, string formula) => _validations.Add((range, formula));
 
     public void Protect() => _protect = true;
 
@@ -349,25 +346,6 @@ internal sealed class ReportSheetWriter : IDisposable
             }
 
             merges.WriteTo(_writer);
-        }
-
-        if (_validations.Count > 0)
-        {
-            var validations = new DataValidations { Count = (uint)_validations.Count };
-            foreach (var (range, formula) in _validations)
-            {
-                var validation = new DataValidation
-                {
-                    Type = DataValidationValues.List,
-                    AllowBlank = true,
-                    ShowErrorMessage = true,
-                    SequenceOfReferences = new ListValue<StringValue> { InnerText = range }
-                };
-                validation.Append(new Formula1(formula));
-                validations.Append(validation);
-            }
-
-            validations.WriteTo(_writer);
         }
 
         if (_options?.PageMargins is { } margins)

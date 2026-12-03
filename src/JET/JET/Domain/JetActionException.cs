@@ -57,7 +57,7 @@ public sealed record JetErrorDetail(int? Group, int? Rule, string Message)
 public static class JetPayloadRejection
 {
     /// <summary>非預期錯誤時回給畫面的句子，畫面程式 jet-api.js 裡也有同一句。</summary>
-    public const string UnexpectedErrorMessage = "發生非預期的錯誤，此操作未完成。請再試一次。";
+    public const string UnexpectedErrorMessage = "發生非預期的錯誤，請再試一次。";
 
     private const string CheckDataKey = "jet.payload_check";
 
@@ -120,10 +120,10 @@ public static class ProjectFolderMessages
 {
     /// <summary>案件開啟中，案件資料夾被移走或刪除後再做任何查詢或操作。</summary>
     public const string ActiveProjectMissing =
-        "找不到目前案件的資料夾，此操作未完成。請回首頁，確認案件資料夾仍在原來的位置後重新開啟案件。";
+        "找不到目前案件的資料夾，請確認資料夾仍在原來的位置後重新開啟案件。";
 
     /// <summary>案件資料夾的路徑格式無效。</summary>
-    public const string InvalidPath = "案件資料夾的路徑無效，此操作未完成。請回首頁重新開啟案件。";
+    public const string InvalidPath = "案件資料夾的路徑無效，請重新開啟案件。";
 
     /// <summary>開啟案件時，案件清單上的案件資料夾已不在。</summary>
     public static string CannotOpen(string projectName) => Missing(projectName, "開啟");
@@ -136,11 +136,11 @@ public static class ProjectFolderMessages
     /// </summary>
     public static string NewerVersionProject(string? projectName = null) =>
         (string.IsNullOrEmpty(projectName) ? "這個案件" : $"案件「{projectName}」")
-        + "是較新版本的 JET 建立或開啟過的，目前版本無法開啟。請改用較新版本的 JET 開啟這個案件。";
+        + "是較新版本的 JET 建立或開啟過的，請改用較新版本的 JET 開啟。";
 
     /// <summary>開啟案件時，補上缺少的表、欄位、索引或觸發程序失敗。補齊在同一個交易裡執行，失敗時資料庫保持原狀。</summary>
     public const string DatabaseUpgradeFailed =
-        "案件資料庫升級到目前版本時發生錯誤，案件資料沒有變更。請關閉其他正在使用這個案件資料夾的程式後再開啟一次；仍然發生時，請輸出支援日誌並回報。";
+        "案件資料庫發生錯誤，請關閉其他正在使用該案件資料的程式後再開啟一次。";
 
     /// <summary>
     /// 較早版本的 JET 建立、目前版本無法開啟的案件。案件設定檔、案件資料庫與欄位配對讀到這類內容時都用這一句，
@@ -148,29 +148,29 @@ public static class ProjectFolderMessages
     /// </summary>
     public static string OldVersionProject(string? projectName = null) =>
         (string.IsNullOrEmpty(projectName) ? "這個案件" : $"案件「{projectName}」")
-        + "是較早版本的 JET 建立的，目前版本無法開啟。請在案件清單刪除這個案件，再用目前版本重新建立並匯入資料。";
+        + "是較早版本的 JET 建立的，目前版本無法開啟，請刪除後重新建立案件並匯入資料。";
 
     /// <summary>
     /// 本機案件的資料庫檔案不見了。只有建案會建立資料庫，開案與讀寫都不會默默建出空的資料庫，
     /// 案件清單比照無法開啟的案件列出這一句。下一步和設定檔無法讀取時相同。
     /// </summary>
     public static string DatabaseMissing(string projectName) =>
-        $"案件「{projectName}」的資料庫檔案遺失，案件資料無法讀取。請從備份還原案件資料夾，或另建案件重新匯入。";
+        $"案件「{projectName}」的資料庫檔案遺失，請從備份還原案件資料夾，或另建案件重新匯入。";
 
     /// <summary>
     /// 建案的名稱和既有 DuckDB 或 SQL Server 案件的資料夾相同。這類案件不列在案件清單，JET 也不動它的資料夾，
     /// 使用者要刪除時得自己到案件位置刪除。如果只說「已存在」，使用者在清單上會找不到原因。
     /// </summary>
     public static string RetiredProviderNameTaken(string projectName) =>
-        $"案件名稱「{projectName}」已被以前建立的 DuckDB 或 SQL Server 案件使用，這類案件不列在案件清單。" +
-        "請改用其他名稱，或到 JET 的案件位置刪除這個案件資料夾後再建立。";
+        $"案件名稱「{projectName}」已被以前建立的 DuckDB 或 SQL Server 案件使用，" +
+        "請改用其他名稱，或到 JET 的案件位置刪除該資料夾後再建立。";
 
     /// <summary>本機案件的資料庫檔案是 0 位元組，或檔案裡沒有任何資料表。</summary>
     public static string DatabaseEmpty(string projectName) =>
-        $"案件「{projectName}」的資料庫檔案沒有內容，案件資料無法讀取。請從備份還原案件資料夾，或另建案件重新匯入。";
+        $"案件「{projectName}」的資料庫檔案沒有內容，請從備份還原案件資料夾，或另建案件重新匯入。";
 
     private static string Missing(string projectName, string verb) =>
-        $"案件「{projectName}」的資料夾已不在 JET 的案件位置，無法{verb}。請重新整理案件清單，並確認案件資料夾仍在原來的位置。";
+        $"案件「{projectName}」的資料夾已不在 JET 的案件位置，無法{verb}，請重新整理案件清單。";
 }
 
 /// <summary>可跨 bridge 使用的結構化錯誤欄位名稱。</summary>

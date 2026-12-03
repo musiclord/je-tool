@@ -77,12 +77,13 @@ public sealed class WorkingPaperPlanningFactsPortTests
     }
 
     [Theory]
-    [InlineData(true, false, "GL")]
-    [InlineData(false, true, "TB")]
+    [InlineData(true, false, JetErrorCodes.GlMappingNotConfirmed, "尚未確認 GL 欄位配對，請先到「欄位配對」按「確認配對」。")]
+    [InlineData(false, true, JetErrorCodes.InvalidProjectSchema, "尚未確認 TB 欄位配對，請先到「欄位配對」按「確認配對」。")]
     public async Task ExecuteAsync_MissingTargetDefinitions_RequiresMappingCommit(
         bool missingGl,
         bool missingTb,
-        string datasetName)
+        string expectedCode,
+        string expectedMessage)
     {
         var port = new WorkingPaperPlanningFactsPort(
             new RecordingCompletenessRepository(hasRows: false),
@@ -96,12 +97,10 @@ public sealed class WorkingPaperPlanningFactsPortTests
                 JetAuditProgram.Plan(Request()),
                 CancellationToken.None));
 
-        Assert.Equal(JetErrorCodes.InvalidProjectSchema, exception.Code);
-        // 目前版本只會在尚未匯入或匯入後尚未重新確認欄位配對時缺少欄位定義，訊息指向第三步。
-        Assert.Equal(
-            $"{datasetName} 在最近一次匯入後尚未確認欄位配對，無法匯出底稿。"
-            + $"請回第三步確認 {datasetName} 欄位配對；尚未匯入 {datasetName} 時，請先回第二步匯入。",
-            exception.Message);
+        // 目前版本只會在尚未匯入或匯入後尚未重新確認欄位配對時缺少欄位定義。GL 的錯誤碼與訊息和其他需要 GL 配對的作業相同，
+        // TB 沒有專用的錯誤碼。
+        Assert.Equal(expectedCode, exception.Code);
+        Assert.Equal(expectedMessage, exception.Message);
     }
 
     private static WorkingPaperRequest Request() => new(

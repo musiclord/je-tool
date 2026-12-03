@@ -69,8 +69,9 @@ public sealed class PrescreenRulePeriodTests
                 validateForDownstream: true));
 
         Assert.Equal(JetErrorCodes.EmptyGl, exception.Code);
-        // 使用者看到的錯誤訊息要寫「儲存」，避免寫成「保存」。
-        Assert.Contains("本次配對未儲存", exception.Message, StringComparison.Ordinal);
+        // 使用者看到的錯誤訊息寫出 GL 沒有可測試的分錄，而且不寫「保存」。
+        Assert.Contains("GL 沒有可測試的分錄", exception.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("保存", exception.Message, StringComparison.Ordinal);
     }
 
     [Fact]

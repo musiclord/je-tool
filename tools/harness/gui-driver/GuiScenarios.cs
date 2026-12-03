@@ -346,9 +346,9 @@ internal static partial class GuiScenarios
             draftRestored: !!mapping.committed && JSON.stringify(mapping.draft) === JSON.stringify(mapping.committed.mapping),
             amountRestored: !!mapping.committed && mapping.amountMode === mapping.committed.mode,
             dirtyWarningVisible: !!section && Array.prototype.some.call(section.querySelectorAll('.mapping-section__warn'), function (notice) {
-              return visible(notice) && notice.textContent.indexOf('配對已修改，請按「重新確認配對」儲存。') >= 0;
+              return visible(notice) && notice.textContent.indexOf('配對已修改，請按「重新確認配對」儲存') >= 0;
             }),
-            manualDetachedNoteVisible: !!section && section.textContent.indexOf('尚未指派「人工/自動分錄」來源欄') >= 0,
+            manualDetachedNoteVisible: !!section && section.textContent.indexOf('未指派「人工/自動分錄」來源欄') >= 0,
             remapVisible: visible(section ? section.querySelector('[data-action="remap-gl"]') : null)
           };
         })()
@@ -370,7 +370,7 @@ internal static partial class GuiScenarios
             resultId: id,
             reportsReady: !!output.reports && output.reports.resultId === id && output.reports.status === 'ready' && reports.length === 2,
             templateReady: !!output.template && output.template.resultId === id && output.template.status === 'ready',
-            templateKept: !!template && template.textContent.indexOf('已保留') >= 0,
+            templateKept: !!template && template.textContent.indexOf('案件資料夾已有') >= 0,
             validateEnabled: !!document.querySelector('[data-action="run-validate"]:not(:disabled)')
           };
         })()
@@ -1083,6 +1083,28 @@ internal static partial class GuiScenarios
               /* shared GUI helpers */
               var element = document.querySelector(SELECTOR);
               if (!visible(element)) { return { exists: false, selector: SELECTOR }; }
+              // 還有會把這個控制項推開的動畫在播時先不點：控制項本身或外層在位移，或排在它前面的元素正在長高或收起。
+              // 這類動畫開頭可能有一段延遲，延遲期間位置不動，連量兩次一樣也不代表已經停好。2026-12-03 案件到工作底稿的情境
+              // 量完「開始匯入」的位置後，待匯入清單才開始長出來，把按鈕往下推了約 97px，點擊落在第一列的「納入」勾選框上，
+              // 匯入沒有開始，連續單跑五次有一次因此逾時。不會停的動畫（例如不定進度條）不列入，否則會一直等下去。
+              var moving = typeof document.getAnimations === 'function' && document.getAnimations().some(function (animation) {
+                if (animation.playState !== 'running' && !animation.pending) { return false; }
+                var effect = animation.effect;
+                var node = effect && effect.target;
+                if (!node || !node.isConnected || typeof effect.getComputedTiming !== 'function'
+                  || !isFinite(effect.getComputedTiming().endTime)) { return false; }
+                var frames = typeof effect.getKeyframes === 'function' ? effect.getKeyframes() : [];
+                var animates = function (keys) {
+                  return frames.some(function (frame) { return keys.some(function (key) { return key in frame; }); });
+                };
+                var holdsElement = node === element || node.contains(element);
+                var precedesElement = !!(node.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING);
+                return ((holdsElement || precedesElement) && !effect.pseudoElement
+                    && animates(['height', 'minHeight', 'maxHeight', 'width', 'minWidth', 'flexBasis', 'marginTop', 'marginBottom',
+                      'marginLeft', 'marginRight', 'paddingTop', 'paddingBottom', 'top', 'left']))
+                  || (holdsElement && !effect.pseudoElement && animates(['transform', 'translate', 'scale']));
+              });
+              if (moving) { return { exists: true, ready: false, moving: true, selector: SELECTOR }; }
               var rect = element.getBoundingClientRect();
               var x = rect.left + rect.width / 2;
               var y = rect.top + rect.height / 2;

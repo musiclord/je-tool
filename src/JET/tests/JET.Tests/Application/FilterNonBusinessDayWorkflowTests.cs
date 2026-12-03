@@ -87,8 +87,8 @@ public sealed class FilterNonBusinessDayWorkflowTests
         Assert.NotEmpty(reasons);
         Assert.All(reasons, reason =>
         {
-            // 命中原因和條件讀回用同一種寫法。
-            Assert.Contains("第 1 組條件 2：（週末過帳 或 假日過帳）", reason, StringComparison.Ordinal);
+            // 命中原因和條件讀回用同一種寫法。「分錄：」自成一行當標題，下面每一條各占一行，看得出每一條都屬於分錄。
+            Assert.Contains("分錄：\n第 1 組第 1 條：僅借方\n第 1 組第 2 條：（週末過帳 或 假日過帳）", reason, StringComparison.Ordinal);
             Assert.DoesNotContain("情境層級", reason, StringComparison.Ordinal);
         });
     }

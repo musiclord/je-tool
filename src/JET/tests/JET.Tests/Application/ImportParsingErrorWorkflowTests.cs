@@ -29,8 +29,7 @@ public sealed class ImportParsingErrorWorkflowTests
         var error = await Assert.ThrowsAsync<JetActionException>(() => fixture.CommitAsync(mapping, "signed", rde));
 
         Assert.Equal(JetErrorCodes.ProjectionFailed, error.Code);
-        Assert.StartsWith("有 65 列的值無法讀取，本次配對未儲存。", error.Message, StringComparison.Ordinal);
-        Assert.Contains("以下僅列出部分的值與列號。", error.Message, StringComparison.Ordinal);
+        Assert.StartsWith("有 65 列的值無法讀取，本次配對未儲存，僅列出部分的值與列號。", error.Message, StringComparison.Ordinal);
         var detail = Assert.Single(error.Details!);
         Assert.Equal(source, detail.SourceColumn);
         if (source == "BadAmount") Assert.Contains("second.xlsx 第 2、3、4、5、6 列", detail.Message, StringComparison.Ordinal);

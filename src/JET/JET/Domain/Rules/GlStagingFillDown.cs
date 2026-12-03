@@ -22,10 +22,18 @@ public sealed class GlStagingFillDown
     public static IReadOnlyList<string> SourceColumns(GlMappingSpec spec)
     {
         ArgumentNullException.ThrowIfNull(spec);
+        return SourceColumns(spec.Mapping, spec.Options);
+    }
+
+    /// <summary>用已確認的配對與選項找出勾選欄位對應的來源欄，規則和上一個多載相同。</summary>
+    public static IReadOnlyList<string> SourceColumns(IReadOnlyDictionary<string, string> mapping, GlMappingOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(mapping);
+        ArgumentNullException.ThrowIfNull(options);
         var columns = new List<string>();
-        foreach (var key in spec.Options.FillDownFields)
+        foreach (var key in options.FillDownFields)
         {
-            if (spec.Mapping.TryGetValue(key, out var column)
+            if (mapping.TryGetValue(key, out var column)
                 && !string.IsNullOrWhiteSpace(column)
                 && !columns.Contains(column, StringComparer.Ordinal))
             {

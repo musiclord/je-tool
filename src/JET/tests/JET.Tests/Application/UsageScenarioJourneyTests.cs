@@ -137,7 +137,7 @@ public sealed class UsageScenarioJourneyTests
             prepared = prepared with { ValidationResultId = validation.GetProperty("resultRef").GetProperty("resultId").GetString()! };
             var oldSelection = await Assert.ThrowsAsync<JetActionException>(() => ExportPaperAsync(host, prepared));
             Assert.Equal("stale_result", oldSelection.Code);
-            Assert.Equal(ReportExportSupport.ScenarioListOutOfDate, oldSelection.Message);
+            Assert.Equal(FilterScenarioRuleMessages.ScenarioListOutOfDate, oldSelection.Message);
             var saved = await host.DispatchAsync("filter.commit", "{\"scenarios\":[" + Scenario + "]}");
             prepared = prepared with { Revision = saved.GetProperty("resultRef").GetProperty("revision").GetString()! };
             var exported = await ExportPaperAsync(host, prepared);
@@ -173,7 +173,7 @@ public sealed class UsageScenarioJourneyTests
         var prepared = await ReportRevisionStateTests.PrepareAsync(host, provider);
         await host.DispatchAsync("filter.commit", """{"scenarios":[]}""");
         var error = await Assert.ThrowsAsync<JetActionException>(() => ExportPaperAsync(host, prepared));
-        Assert.Equal("stale_result", error.Code); Assert.Equal(ReportExportSupport.ScenarioListOutOfDate, error.Message);
+        Assert.Equal("stale_result", error.Code); Assert.Equal(FilterScenarioRuleMessages.ScenarioListOutOfDate, error.Message);
         Assert.Empty(WorkingPaperExportTestSupport.FindWorkingPapers(host.ProjectsRoot));
         await host.DispatchAsync("export.workingPaperStream", JsonSerializer.Serialize(new
         {

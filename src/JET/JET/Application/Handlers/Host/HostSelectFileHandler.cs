@@ -5,13 +5,7 @@ namespace JET.Application;
 public sealed class HostSelectFileHandler : IApplicationActionHandler
 {
     private readonly IHostShell _hostShell;
-    private readonly HostDialogProjectContext? _projectContext;
-
-    public HostSelectFileHandler(IHostShell hostShell)
-    {
-        ArgumentNullException.ThrowIfNull(hostShell);
-        _hostShell = hostShell;
-    }
+    private readonly HostDialogProjectContext _projectContext;
 
     internal HostSelectFileHandler(
         IHostShell hostShell,
@@ -31,8 +25,7 @@ public sealed class HostSelectFileHandler : IApplicationActionHandler
         var extensions = PayloadReader.GetOptionalStringList(payload, "extensions") ?? [".xlsx"];
 
         string? filePath;
-        if (_projectContext is not null
-            && _hostShell is IProjectAwareHostShell projectAwareHostShell)
+        if (_hostShell is IProjectAwareHostShell projectAwareHostShell)
         {
             filePath = await projectAwareHostShell.PickOpenFileAsync(
                 title,

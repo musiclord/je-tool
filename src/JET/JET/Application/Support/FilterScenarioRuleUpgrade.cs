@@ -16,16 +16,21 @@ internal static class FilterScenarioRuleMessages
         "已儲存的篩選情境尚未套用目前規則，請到「進階條件篩選」修改情境後再試。";
 
     /// <summary>
-    /// 一次只存或刪一個情境時，畫面送來的位置或名稱和資料庫對不上（例如上一次移除在寫入後才被取消，畫面沒拿到新清單）。
-    /// 這時不寫入，避免改到或刪到別的情境。
+    /// 畫面持有的情境清單和已儲存的內容不一致時的句子。存、刪或改名一個情境、重新計算情境，以及產生報告與底稿時，
+    /// 畫面送來的位置、名稱或版本和資料庫對不上（例如上一次移除在寫入後才被取消，畫面沒拿到新清單），都回這一句。
+    /// 這時不寫入也不產生檔案，避免改到、刪到或算到別的情境。
     /// </summary>
     internal const string ScenarioListOutOfDate =
-        "畫面上的情境清單與已儲存的內容不一致，本次未儲存。請重新開啟案件後再操作。";
+        "情境清單與已儲存的內容不一致，請重新開啟案件。";
+
+    /// <summary>預覽、儲存或移除情境時，畫面送來的內容缺少必要的條件。</summary>
+    internal const string ContentMissing =
+        "缺少必要的條件內容，請重新開啟「進階條件篩選」再試一次。";
 
     /// <summary>重新計算時某個已存情境不再成立。原因照待修正清單的寫法，句尾句號由這裡統一。</summary>
     internal static string CannotRecalculate(int position, IReadOnlyList<string> reasons) =>
-        $"情境 {position} 目前無法重新計算：{string.Join("；", reasons.Select(reason => reason.TrimEnd('。')))}。"
-        + "設定仍保留，請到「進階條件篩選」修改後儲存。";
+        $"情境 {position} 目前無法重新計算：{string.Join("、", reasons.Select(reason => reason.TrimEnd('。')))}。"
+        + "請到「進階條件篩選」修改後儲存。";
 }
 
 /// <summary>開案時檢查已儲存篩選情境能否改用目前規則的四種結果。</summary>
@@ -109,10 +114,10 @@ internal static partial class FilterScenarioRuleUpgrade
     // 待修正清單的原因句。清單格式是「情境 N「名稱」：原因；原因。」，
     // 句尾句號由畫面統一處理；下一步由畫面在清單最後寫一次。
     internal const string NonAuditPeriodMessage =
-        "篩選範圍不是查核期間內的分錄，不會自動改為查核期間";
+        "篩選範圍不是查核期間內的分錄";
 
     internal const string UnknownVersionMessage =
-        "無法辨識儲存時的規則版本，不會自動更新";
+        "無法辨識儲存時的規則版本";
 
     /// <summary>整個定義讀不出來，或有損毀的條件；同一個情境只寫一次。</summary>
     internal const string UnreadableDefinitionMessage =
@@ -183,6 +188,13 @@ internal static partial class FilterScenarioRuleUpgrade
 
         return items;
     }
+
+    /// <summary>逐筆檢查後列出不合格的情境。只改名稱與動機時不寫回整批，只用這份清單回報目前要修改的情境。</summary>
+    internal static IReadOnlyList<FilterScenarioUpgradeProblem> ReviewProblems(
+        IReadOnlyList<SavedFilterScenario> scenarios,
+        FilterValidationContext validationContext,
+        int moneyScale) =>
+        Problems(Review(scenarios, validationContext, moneyScale));
 
     /// <summary>
     /// 存、刪或重新檢查情境後要寫回的整批。依 <paramref name="batch"/> 現有順序重新編號為 1 到 n，

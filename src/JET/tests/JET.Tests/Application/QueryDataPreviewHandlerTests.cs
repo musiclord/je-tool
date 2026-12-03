@@ -495,7 +495,7 @@ public sealed class QueryDataPreviewHandlerTests
     }
 
     // TB 與 PBC-TB 也帶 columnDetails。PBC-TB 的欄名是來源欄名，確認配對前全部是文字，
-    // 確認後只有配到金額位置的來源欄是金額。TB 的欄名和欄位配對畫面相同，科目編號是文字。
+    // 確認後只有配到金額位置的來源欄是金額。TB 的欄名和報告上的配對後欄位名稱相同，例如「會計科目編號_TB」，科目編號是文字。
     [Fact]
     public async Task Preview_TbAndPbcTb_DescribeColumnsAndMarkOnlyMappedAmountSourcesAsAmounts()
     {
@@ -543,7 +543,7 @@ public sealed class QueryDataPreviewHandlerTests
 
             var tb = await host.DispatchAsync("query.dataPreview", """{ "dataset": "tb" }""");
             Assert.Equal(
-                [("accountNumber", "會計科目編號", "text"), ("accountName", "會計科目名稱", "text"), ("changeAmount", "年度變動金額", "amount")],
+                [("accountNumber", "會計科目編號_TB", "text"), ("accountName", "會計科目名稱_TB", "text"), ("changeAmount", "試算表變動金額_TB", "amount")],
                 Details(tb));
         }
         finally

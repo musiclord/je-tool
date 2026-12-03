@@ -64,10 +64,8 @@ internal sealed class ManualAutoListedCodeAudit
         return
         [
             _listsManual
-                ? $"來源欄「{_sourceColumn}」中沒有人工分錄代碼「{codes}」，有值的列都將視為自動分錄。"
-                  + "代碼有誤時，請修改後重新確認配對。"
-                : $"來源欄「{_sourceColumn}」中沒有自動分錄代碼「{codes}」，有值的列都將視為人工分錄。"
-                  + "代碼有誤時，請修改後重新確認配對。"
+                ? $"來源欄「{_sourceColumn}」中沒有人工分錄代碼「{codes}」，有值的列都視為自動分錄。"
+                : $"來源欄「{_sourceColumn}」中沒有自動分錄代碼「{codes}」，有值的列都視為人工分錄。"
         ];
     }
 }

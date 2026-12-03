@@ -1,5 +1,6 @@
 using System.Text.Json;
 using JET.Domain;
+using JET.Infrastructure;
 using Xunit;
 
 namespace JET.Tests.Application;
@@ -32,6 +33,56 @@ public sealed class PrescreenPageTests
         Assert.Equal(expected, (long)ids.Count);
         Assert.Equal(ids.OrderBy(id => id).ToArray(), ids);
         Assert.Equal(ids.Count, ids.Distinct().Count());
+    }
+
+    // 明細是照目前的總帳重新查出來的。預篩選結果被上游修改清掉之後，列出的分錄就和存下的筆數對不上，所以不列明細，重新執行預篩選後才再列出。
+    [Fact]
+    public async Task Page_AfterUpstreamMutationClearsPrescreenResult_ListsNoEntriesUntilPrescreenRunsAgain()
+    {
+        using var host = new HandlerTestHost();
+        await DemoProjectPipeline.SetupAsync(host);
+        await host.DispatchAsync("prescreen.run");
+        var before = await host.DispatchAsync(
+            "query.prescreenPage", JsonSerializer.Serialize(new { ruleKey = PrescreenRuleKeys.SuspiciousKeywords }));
+        Assert.NotEmpty(before.GetProperty("rows").EnumerateArray());
+
+        var mutation = await host.DispatchAsync("calendar.setNonWorkingDays", """{ "days": [5, 6] }""");
+        Assert.True(mutation.GetProperty("invalidatedResults").GetProperty("prescreen").GetBoolean());
+
+        var error = await Assert.ThrowsAsync<JetActionException>(() => host.DispatchAsync(
+            "query.prescreenPage", JsonSerializer.Serialize(new { ruleKey = PrescreenRuleKeys.SuspiciousKeywords })));
+        Assert.Equal(JetErrorCodes.StaleResult, error.Code);
+        Assert.Contains("預篩選", error.Message, StringComparison.Ordinal);
+
+        var rerun = await host.DispatchAsync("prescreen.run");
+        var after = await host.DispatchAsync(
+            "query.prescreenPage", JsonSerializer.Serialize(new { ruleKey = PrescreenRuleKeys.SuspiciousKeywords }));
+        Assert.Equal(
+            rerun.GetProperty("suspiciousKeywords").GetProperty("count").GetInt64(),
+            after.GetProperty("totalCount").GetInt64());
+    }
+
+    // 最新一筆預篩選結果是舊版規則算的，開案時不會交給畫面，明細也不列。
+    [Fact]
+    public async Task Page_LatestPrescreenResultFromOldRuleLogic_ListsNoEntries()
+    {
+        using var host = new HandlerTestHost();
+        var context = await DemoProjectPipeline.SetupAsync(host);
+        await host.DispatchAsync("prescreen.run");
+        var database = new SqliteProjectDatabase(new JetProjectFolder(host.ProjectsRoot));
+        await new LocalResultStore(database).SaveAsync(
+            context.ProjectId,
+            new ResultRecord(
+                "stale-prescreen-run",
+                ResultKind.Prescreen,
+                DateTimeOffset.UtcNow.AddMinutes(1),
+                """{"resultRef":{"logicVersion":"prescreen-stale"}}"""),
+            CancellationToken.None);
+
+        var error = await Assert.ThrowsAsync<JetActionException>(() => host.DispatchAsync(
+            "query.prescreenPage", JsonSerializer.Serialize(new { ruleKey = PrescreenRuleKeys.SuspiciousKeywords })));
+
+        Assert.Equal(JetErrorCodes.StaleResult, error.Code);
     }
 
     [Fact]

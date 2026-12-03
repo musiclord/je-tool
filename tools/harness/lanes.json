@@ -130,8 +130,8 @@
       {
         "name": "filter-auditor-journey",
         "timeoutSeconds": 240,
-        "actionBudget": 87,
-        "expectedActionCount": 87,
+        "actionBudget": 82,
+        "expectedActionCount": 82,
         "screenshotBudget": 2
       },
       {
@@ -222,8 +222,8 @@
       {
         "name": "legacy-form-workflow",
         "timeoutSeconds": 240,
-        "actionBudget": 48,
-        "expectedActionCount": 48,
+        "actionBudget": 43,
+        "expectedActionCount": 43,
         "screenshotBudget": 2
       }
     ]

@@ -46,7 +46,7 @@ public sealed class FilterVoucherQueryService(IFilterVoucherRepository repositor
         var project = await projectStore.FindAsync(projectId, ct)
             ?? throw new JetActionException(JetErrorCodes.ProjectNotFound, "尚未開啟案件。");
         var mapping = await mappingStore.FindAsync(projectId, DatasetKind.Gl, ct)
-            ?? throw new JetActionException(JetErrorCodes.GlMappingNotConfirmed, "尚未確認 GL 欄位配對，請先到第三步按「確認配對」。");
+            ?? throw new JetActionException(JetErrorCodes.GlMappingNotConfirmed, MappingMessages.GlNotConfirmed);
         var position = PayloadReader.GetOptionalInt(payload, "scenarioPosition");
         var hasDraft = payload.TryGetProperty("scenario", out var scenarioJson);
         if (hasDraft == position.HasValue)
@@ -144,6 +144,7 @@ public sealed class FilterVoucherQueryService(IFilterVoucherRepository repositor
             if (current is null || FilterScenarioRevision.OfScenario(current) != savedRevision) throw Stale();
         }
         // 整個情境只有整張傳票條件或不存在分類等傳票層條件時，列說明用「整張傳票條件成立」。
+        // 分錄列也帶這個旗標，畫面照它決定狀態欄的標籤，不必從說明文字推測。
         var voucherConditionOnly = spec.Groups.Count > 0 && spec.Groups.All(group =>
             group.Conditions.All(rule => rule.IsVoucherCondition));
         var categoryLabels = categorySnapshot.Categories.ToDictionary(item => item.CategoryId, item => item.Label);
@@ -152,7 +153,7 @@ public sealed class FilterVoucherQueryService(IFilterVoucherRepository repositor
         {
             if (position.Group < 1 || position.Group > spec.Groups.Count
                 || position.Rule < 1 || position.Rule > spec.Groups[position.Group - 1].Conditions.Count) throw Stale();
-            return $"第 {position.Group} 組條件 {position.Rule}："
+            return $"第 {position.Group} 組第 {position.Rule} 條："
             + FilterConditionRenderer.Render(JsonSerializer.SerializeToElement(new { groups = new[] { new { conditions = new[] {
                 scenarioJson.GetProperty("groups")[position.Group - 1].GetProperty("conditions")[position.Rule - 1] } } } }), categoryLabels, fieldLabels, categorySnapshot.Categories, project.LastAccountingPeriodDate, project.PeriodStart, project.PeriodEnd,
                 zerosThreshold: context.ZerosThreshold, neverBlankGlFields: validation.NeverBlankGlFields);
@@ -161,9 +162,12 @@ public sealed class FilterVoucherQueryService(IFilterVoucherRepository repositor
         {
             var descriptions = new List<string>();
             if (row.IsHit) descriptions.Add(voucherConditionOnly ? "整張傳票條件成立" : "符合條件的分錄");
-            if (row.PrimaryConditions.Count > 0) descriptions.Add("符合主要條件：" + string.Join("；", row.PrimaryConditions.Select(Condition)));
-            if (row.VoucherConditions.Count > 0) descriptions.Add("整張傳票條件成立：" + string.Join("；", row.VoucherConditions.Select(Condition)));
-            if (descriptions.Count > 0) return string.Join("；", descriptions);
+            // 「分錄」是逐筆判斷的條件，「傳票」是整張傳票的條件，和傳票清單那一格的寫法相同。
+            // 這段文字放在滑鼠提示裡。「分錄：」「傳票：」各自占一行當標題，下面每一條各占一行，
+            // 這樣第二條以後也看得出屬於哪一種條件。
+            if (row.PrimaryConditions.Count > 0) descriptions.Add("分錄：\n" + string.Join("\n", row.PrimaryConditions.Select(Condition)));
+            if (row.VoucherConditions.Count > 0) descriptions.Add("傳票：\n" + string.Join("\n", row.VoucherConditions.Select(Condition)));
+            if (descriptions.Count > 0) return string.Join("\n", descriptions);
             return wholeVoucher ? "同一張傳票的其他分錄，整張傳票列入結果" : "同傳票的參考分錄";
         }
         var rows = detail
@@ -173,6 +177,7 @@ public sealed class FilterVoucherQueryService(IFilterVoucherRepository repositor
                 approvalDate = row.ApprovalDate, accountNumber = row.AccountNumber, accountName = row.AccountName,
                 description = row.Description, amount = MoneyScaling.FromScaled(row.AmountScaled, project.MoneyScale), drCr = row.DrCr,
                 isHit = row.IsHit || wholeVoucher,
+                voucherConditionOnly,
                 primaryConditions = row.PrimaryConditions,
                 voucherConditions = row.VoucherConditions,
                 customValues = customValues[row.EntryId],

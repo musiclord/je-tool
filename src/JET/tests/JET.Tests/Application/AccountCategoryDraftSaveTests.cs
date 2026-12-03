@@ -42,10 +42,10 @@ public sealed class AccountCategoryDraftSaveTests
         var retryRows = JsonNode.Parse(categorySnapshot.GetProperty("categories").GetRawText())!.AsArray();
         var stale = await Assert.ThrowsAsync<JetActionException>(() => AccountCategoryDraftTestSupport.SaveAsync(host, 1, retryRows));
         Assert.Equal(JetErrorCodes.CategoryRevisionConflict, stale.Code);
-        // 呼叫端省略上層欄位時，保留已存的階層，角色也不會因為上層而改寫。
+        // 呼叫端省略上層欄位時，保留已存的階層，角色也不會因為上層而改寫。內容因此和現在相同，版本不變。
         foreach (var row in retryRows) row!.AsObject().Remove("parentCategoryId");
         saved = await AccountCategoryDraftTestSupport.SaveAsync(host, 2, retryRows);
-        Assert.Equal(3, saved.GetProperty("revision").GetInt32());
+        Assert.Equal(2, saved.GetProperty("revision").GetInt32());
         child = AccountCategoryDraftTestSupport.Category(saved, "合成下層");
         Assert.Equal(childId, child.GetProperty("categoryId").GetString());
         Assert.Equal(parentId, child.GetProperty("parentCategoryId").GetString());

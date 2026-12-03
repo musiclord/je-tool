@@ -461,9 +461,6 @@ public static class FilterScenarioPayloadParser
         return null;
     }
 
-    private static JetActionException Invalid(string message) =>
-        new(JetErrorCodes.InvalidScenario, message);
-
     /// <summary>帶「第 N 組第 M 條」位置的原因；細節帶組號條號，儲存時標在那一條條件下方。</summary>
     private static JetActionException Positioned(string label, string reason)
     {

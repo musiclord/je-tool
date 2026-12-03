@@ -115,7 +115,7 @@ DuckDB 與 SQL Server 的最後完整版本是提交 `7e88b7b`。短期目標上
 - 說明為什麼 SQL 要寫得能搬到 DuckDB 或 SQL Server 的註解保留，留給日後恢復時用；`ISqlDialect`、`ILocalProjectDatabase`
   與 `IBulkRowWriter` 的說明註明目前只有 SQLite。描述已不存在的實作、路徑或呼叫點的註解已改掉。
   2026-11-10 起這類說明改記在專案紀錄，不留在註解（裁定 2026-11-10-16），清單見
-  [原始碼註解整理紀錄](../history/2026-11-10-source-comment-cleanup-records.md)的「為日後接回其他資料庫保留的寫法」。
+  [原始碼註解整理紀錄](../2026-11-10-source-comment-cleanup-records.md)的「為日後接回其他資料庫保留的寫法」。
 
 ### 測試
 

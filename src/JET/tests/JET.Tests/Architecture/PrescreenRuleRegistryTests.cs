@@ -139,6 +139,47 @@ public sealed class PrescreenRuleRegistryTests
         Assert.DoesNotContain("RETIRED_RULE_TYPES", core, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// 預篩選結果卡片中只對應一條規則的六張卡，標題就是規則定義的名稱。週末與假日兩張卡各合併兩條規則。
+    /// 尾數 0 與非授權編製人員兩張卡的標題刻意和規則名稱不同，寫在 <see cref="PrescreenRuleDefinition"/> 的說明裡，所以這四張不比對。
+    /// 卡片標題讀 validate-step.js 的 PRESCREEN_ITEMS：每張卡的 title 之後第一個 p.鍵，就是這張卡讀的預篩選結果。
+    /// </summary>
+    [Fact]
+    public void PrescreenCards_ForSingleRules_UseTheRuleDefinitionTitles()
+    {
+        var validate = ReadFrontend("js", "steps", "validate-step.js");
+        var items = Regex.Match(validate, @"var PRESCREEN_ITEMS = \[(?<body>.*?)\n  \];", RegexOptions.Singleline);
+        Assert.True(items.Success, "validate-step.js 找不到 PRESCREEN_ITEMS。");
+        var titles = Regex.Matches(items.Groups["body"].Value, @"title:\s*'(?<title>[^']+)'.*?\bp\.(?<key>\w+)", RegexOptions.Singleline)
+            .ToDictionary(match => match.Groups["key"].Value, match => match.Groups["title"].Value, StringComparer.Ordinal);
+
+        string[] singleRuleCards = ["prepPeriodApproval", "suspiciousKeywords", "unexpectedAccountPair", "preparerSummary", "rareAccounts", "blankDescription"];
+        foreach (var key in singleRuleCards)
+        {
+            Assert.True(titles.TryGetValue(key, out var title), $"PRESCREEN_ITEMS 找不到 {key} 的卡片標題。");
+            Assert.Equal(PrescreenRuleDefinitions.ByKey[key].Title, title);
+        }
+
+        // 沒有比對的只剩合併兩條規則與刻意改名的卡片；尾數 0 的標題由 0 的個數組成，沒有寫成字面值。
+        Assert.Equal(
+            new[] { "holidayActivity", "nonAuthorizedPreparer", "weekendActivity" },
+            titles.Keys.Except(singleRuleCards, StringComparer.Ordinal).Order(StringComparer.Ordinal));
+    }
+
+    /// <summary>處理紀錄寫預篩選結果時，兩份彙總的名稱也讀規則定義，不另寫一份。</summary>
+    [Fact]
+    public void ProcessingLog_ReadsAggregateRuleTitlesFromTheDefinitions()
+    {
+        var entries = ReadProduct("Infrastructure", "ProcessingLog", "ProcessingLogEntries.cs");
+        foreach (var key in new[] { "preparerSummary", "rareAccounts" })
+        {
+            Assert.DoesNotContain(PrescreenRuleDefinitions.ByKey[key].Title, entries, StringComparison.Ordinal);
+        }
+
+        Assert.Contains("PrescreenRuleDefinitions.ByKey[JetRuleRequirements.PreparerSummary].Title", entries, StringComparison.Ordinal);
+        Assert.Contains("PrescreenRuleDefinitions.ByKey[JetRuleRequirements.RareAccounts].Title", entries, StringComparison.Ordinal);
+    }
+
     private static string ReadProduct(params string[] segments) =>
         File.ReadAllText(Path.Combine([Root(), "JET", .. segments]));
 

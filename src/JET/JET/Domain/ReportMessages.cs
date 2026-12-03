@@ -33,7 +33,7 @@ public static class ReportMessages
             ? string.Empty
             : $"，另有 {CountText.Format(others.Length)} 張工作表共 {CountText.Format(others.Sum(sheet => (long)sheet.Count))} 個";
         return $"檔案「{fileName}」有 {CountText.Format(sheets.Sum(sheet => (long)sheet.Count))} 個儲存格的文字"
-            + $"超過 Excel 每格 {CountText.Format(ExcelCellTextLimit)} 字的上限，已寫到上限並在儲存格結尾註明已截斷："
-            + listed + othersText + "。JET 案件資料裡的完整文字不變。";
+            + $"超過 Excel 每格 {CountText.Format(ExcelCellTextLimit)} 字的上限，已截斷："
+            + listed + othersText + "。";
     }
 }

@@ -147,7 +147,7 @@ public sealed class CompletenessAccountNameTests
 
         Assert.Equal(ExpectedTbNames, rows.Select(row => (row.AccountNumber, row.AccountName)));
         Assert.Equal(
-            new (string, string?)[]
+            new (string, string)[]
             {
                 ("1101", "現金"),
                 ("1102", "Not in TB"),

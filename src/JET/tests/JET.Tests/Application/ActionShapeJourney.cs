@@ -37,14 +37,21 @@ internal static class ActionShapeJourney
     /// </summary>
     internal static readonly IReadOnlyList<(string Path, string Kind)> UnreachedKinds =
     [
-        // 情境寫入完成後才讀取結果狀態，合成流程沒辦法穩定在這個時間點讓資料庫讀取失敗。
-        // 讀取失敗時，FilterScenarioBatchWriter 保留成功的結果並回傳既有提醒，staleState 為 null。
+        // 情境寫入完成後才讀取結果狀態與報告清單，合成流程沒辦法穩定在這個時間點讓資料庫讀取失敗。
+        // 讀取失敗時，FilterScenarioBatchWriter 保留成功的結果並回傳既有提醒，staleState 與 reports 為 null。
+        // 報告清單另外在讀取失敗或超過 3 秒時回 null 與提醒，這段流程把清單更新期限固定成不會到期（見 RecordAsync），所以也走不到。
         ("filter.scenario.save response.staleState", "null"),
+        ("filter.scenario.save response.reports", "null"),
         ("filter.scenario.save response.reportWarning", "string"),
         ("filter.scenario.remove response.staleState", "null"),
+        ("filter.scenario.remove response.reports", "null"),
         ("filter.scenario.remove response.reportWarning", "string"),
         ("filter.scenario.recheck response.staleState", "null"),
+        ("filter.scenario.recheck response.reports", "null"),
         ("filter.scenario.recheck response.reportWarning", "string"),
+        ("filter.scenario.rename response.staleState", "null"),
+        ("filter.scenario.rename response.reports", "null"),
+        ("filter.scenario.rename response.reportWarning", "string"),
         // ReportExportSupport.ReadReportCatalogAfterPublicationAsync 在檔案發布之後讀報告清單，失敗或超過 3 秒時回 null 與警告。
         // 發布與讀清單之間沒有可以介入的時間點，這段流程也把清單更新期限固定成不會到期（見 RecordAsync），所以走不到。
         ("export.validationReports response.reports", "null"),
@@ -591,9 +598,9 @@ internal static class ActionShapeJourney
             };
             await PreviewAsync(voucherDraft);
             await SaveAsync(voucherDraft, null);
-            // 情境範例：applyTemplate 照原樣深拷貝範例的條件，條件本身沒有 join（ui-core.js FILTER_SCENARIO_TEMPLATES 的
-            // 借現金、貸非現金）。名稱與動機算是使用者給的。
-            var templateDraft = Scenario("借現金、貸非現金", "借方為現金，而整張傳票沒有貸方現金的分錄。", new JsonArray
+            // 條件本身沒有 join 的情境：後端存檔時 join 有給才留，所以已存情境裡可能有沒有 join 的條件。
+            // filter-step-saved.js 的 editScenario 重開這種情境時照原樣送回存下的條件。名稱與動機算是使用者給的。
+            var noJoinDraft = Scenario("借現金、貸非現金", "借方為現金，而整張傳票沒有貸方現金的分錄。", new JsonArray
             {
                 new JsonObject
                 {
@@ -601,8 +608,8 @@ internal static class ActionShapeJourney
                     ["debitCategoryIds"] = new JsonArray("builtin.cash"), ["creditCategoryIds"] = new JsonArray("builtin.cash"),
                 },
             });
-            await PreviewAsync(templateDraft);
-            await SaveAsync(templateDraft, null);
+            await PreviewAsync(noJoinDraft);
+            await SaveAsync(noJoinDraft, null);
             // 預篩選結果、摘要包含任一文字（每行一個值，值裡可以有逗號）、攸關資料元素欄位的區間，以及子條件組裡的欄位值條件。
             var olderRulesDraft = Scenario("合成多種條件", "合成：預篩選、值清單與區間條件。", new JsonArray
             {
@@ -645,6 +652,12 @@ internal static class ActionShapeJourney
             await SaveAsync(commonCheckDraft, null);
             amountDraft["rationale"] = "合成：修改後的動機。";
             await SaveAsync(amountDraft, 1);
+            // 「操作」選單只改名稱與動機：filter-step-saved.js 送位置、畫面上的名稱與改好的名稱、動機，後端不重算命中。
+            await Send("filter.scenario.rename", new
+            {
+                populationScope = Scope, position = 5, expectedName = "借現金、貸非現金",
+                name = "合成：借現金、貸非現金", rationale = "合成：改過的動機。",
+            });
             await Send("project.load", new { projectId });
             // 重新檢查會產生新的結果版本，filter-step.js 之後的查詢都帶畫面上最新的 resultRef.revision。
             var rechecked = await Send("filter.scenario.recheck", new { populationScope = Scope });
@@ -709,6 +722,16 @@ internal static class ActionShapeJourney
             await Send("accountMapping.save", new { changes = new[] { new { accountNumber = firstAccountNumber, categoryId = "builtin.cash" } } });
             // 報告清單檔（reports.json）一時被其他程式獨占時修改分類：變更照樣儲存，回應說明報告清單沒有更新。
             var categoryAfterExport = CategoryPayload((await Send("project.load", new { projectId })).GetProperty("accountCategory"));
+            // 內容和現在相同的儲存不寫入，所以加一個新分類，讓這次儲存真的寫入。
+            var categoriesAfterExport = categoryAfterExport["categories"]!.AsArray();
+            categoriesAfterExport.Add(new JsonObject
+            {
+                ["label"] = "合成匯出後分類",
+                ["ordinal"] = categoriesAfterExport.Count,
+                ["semanticRole"] = cashRole,
+                ["parentCategoryId"] = null,
+                ["categoryId"] = "draft-1",
+            });
             var reportList = Path.Combine(new JetProjectFolder(host.ProjectsRoot).GetProjectDirectory(projectId), ProjectReportStore.ManifestFileName);
             using (File.Open(reportList, FileMode.Open, FileAccess.Read, FileShare.None))
             {
@@ -762,6 +785,12 @@ internal static class ActionShapeJourney
             await SaveAsync(debitDraft, null);
             await SaveAsync(commonDraft, null);
             await SaveAsync(creditDraft, null);
+            // 清單裡有常用篩選條件卡片的情境時改名稱與動機，回應的情境清單會帶來源代碼與卡片代號。
+            await Send("filter.scenario.rename", new
+            {
+                populationScope = Scope, position = 2, expectedName = "特定摘要(如迴轉、調整等)",
+                name = "合成：特定摘要改名", rationale = "合成：改過的特定摘要動機。",
+            });
             // 原始總帳沒有核准人員欄，抽樣明細、命中明細與高風險條件彙總明細的核准人員是空的。
             foreach (var action in new[] { "query.infSamplePage", "query.highRiskSummaryRowPage" })
             {

@@ -5,7 +5,8 @@ namespace JET.AuditCore;
 
 /// <summary>
 /// 欄位配對無法轉換時給使用者看的說明。同一個來源欄的同一種問題只寫一次處理方式，再依值列出列號。
-/// 空白值直接寫成「空白」，避免出現「值「」」這種寫法。每一組也放進 <see cref="JetErrorDetail"/> 並帶上來源欄，
+/// 空白值直接寫成「空白」，避免出現「值「」」這種寫法。列號本身已經用「、」與「，」分開，所以同一欄的不同值之間用全形空白分開。
+/// 每一組也放進 <see cref="JetErrorDetail"/> 並帶上來源欄，
 /// 第三步據此逐組列出並提供「前往設定」。<c>message</c> 是開頭一句再依序接上各組文字，
 /// 前端拿掉各組文字就得到開頭那句。
 /// </summary>
@@ -16,19 +17,20 @@ internal static class ProjectionFailureText
     internal const int MaxRowsPerValue = 10;
     // 超過文字上限的值可能整段很長，所以只顯示前 50 字再加「…」，分組時仍用完整的值。
     internal const int MaxDisplayedValueLength = 50;
+    // 同一欄不同值之間的分隔。
+    private const string ValueSeparator = "　";
 
     internal static JetActionException Create(ProjectionResult projection)
     {
         ArgumentNullException.ThrowIfNull(projection);
         var errors = projection.Errors;
-        // 先寫開頭一句，清單只列出一部分時再接一句。
+        // 先寫開頭一句，清單只列出一部分時在句尾註明。
         var partial = projection.ErrorGroups is null
             ? projection.TotalErrorCount > errors.Count && errors.Count > 0
             : projection.ErrorGroups.Any(group => group.OmittedValueRowCount > 0
                 || group.Values.Any(value => value.Count > value.Rows.Count));
-        var lead = $"有 {CountText.Format(projection.TotalErrorCount)} 列的值無法讀取，本次配對未儲存。";
-        if (partial)
-            lead += "以下僅列出部分的值與列號。";
+        var lead = $"有 {CountText.Format(projection.TotalErrorCount)} 列的值無法讀取，本次配對未儲存"
+            + (partial ? "，僅列出部分的值與列號。" : "。");
 
         var details = projection.ErrorGroups is { } summaries
             ? summaries.Select(group => new JetErrorDetail(null, null, GroupText(group))
@@ -54,7 +56,7 @@ internal static class ProjectionFailureText
     {
         var (problem, instruction) = SplitReason(group.Reason);
         var singleValue = group.Values.Count == 1 && group.OmittedValueRowCount == 0;
-        var located = string.Join("；", group.Values.Select(value =>
+        var located = string.Join(ValueSeparator, group.Values.Select(value =>
         {
             var rowsText = RowsText(value.Rows, countAlreadyStated: true);
             if (value.Count > value.Rows.Count)
@@ -64,12 +66,12 @@ internal static class ProjectionFailureText
             return Quote(value.Value) + where;
         }));
         if (group.OmittedValueRowCount > 0)
-            located += $"；另有 {CountText.Format(group.OmittedValueRowCount)} 列的值未列出";
+            located += $"{ValueSeparator}另有 {CountText.Format(group.OmittedValueRowCount)} 列的值未列出";
         var text = $"來源欄「{group.Field}」有 {CountText.Format(group.Count)} 列{problem}：{located}。";
         return instruction.Length == 0 ? text : text + instruction + "。";
     }
 
-    // 例：來源欄「人工註記」有 8 列未歸類為人工或自動：「調整」在第 2、3、568 列；「補登」在第 139、140 列。請將這些值歸類…。
+    // 例：來源欄「人工註記」有 8 列未歸類為人工或自動：「調整」在第 2、3、568 列　「補登」在第 139、140 列。請將這些值歸類…。
     private static string GroupText(string field, string reason, IReadOnlyList<RowProjectionError> rows)
     {
         var (problem, instruction) = SplitReason(reason);
@@ -85,7 +87,7 @@ internal static class ProjectionFailureText
         }
         else
         {
-            located = string.Join("；", values.Take(MaxValuesPerGroup).Select(value =>
+            located = string.Join(ValueSeparator, values.Take(MaxValuesPerGroup).Select(value =>
             {
                 // 多來源時列號前面是檔名（例如「JE.csv 第 7 列」），中文與英文之間留一格。
                 var rowsText = RowsText(value.ToList(), singleValue);
@@ -94,7 +96,7 @@ internal static class ProjectionFailureText
             }));
             if (values.Count > MaxValuesPerGroup)
             {
-                located += $"；另有 {CountText.Format(values.Count - MaxValuesPerGroup)} 個值";
+                located += $"{ValueSeparator}另有 {CountText.Format(values.Count - MaxValuesPerGroup)} 個值";
             }
         }
 

@@ -125,8 +125,7 @@ public sealed class WorkingPaperWriterContinuationProtectionTests
             workbookPart.AddNewPart<WorksheetPart>(),
             styles,
             mapCellStyle: null,
-            CancellationToken.None,
-            pageSetupRelationshipId: null);
+            CancellationToken.None);
         sheet.SetColumnWidth(4, 5, 10);
 
         Assert.Throws<ArgumentOutOfRangeException>(() => sheet.SetColumnWidth(min, max, 10));

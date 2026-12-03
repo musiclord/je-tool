@@ -253,7 +253,7 @@ public sealed class ProjectHandlersTests
         // 訊息不寫出檔名，也不寫缺了哪個設定。
         // 是否為較早版本 JET 建立的案件，由設定檔版本判斷（這裡是第 1 版），訊息請使用者刪除後重建。
         Assert.Equal(
-            $"案件「{projectId}」是較早版本的 JET 建立的，目前版本無法開啟。請在案件清單刪除這個案件，再用目前版本重新建立並匯入資料。",
+            $"案件「{projectId}」是較早版本的 JET 建立的，目前版本無法開啟，請刪除後重新建立案件並匯入資料。",
             exception.Message);
     }
 

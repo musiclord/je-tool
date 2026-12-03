@@ -9,7 +9,7 @@ namespace JET.Tests.Application;
 /// <summary>發布已成功之後，清單讀取失敗只能影響清單，不能將已完成的匯出改判為失敗。</summary>
 public sealed class PublicationCatalogReadTests
 {
-    private const string Warning = "檔案已產生，但報告清單沒有更新；重新開啟案件就會更新，不必重新產生。";
+    private const string Warning = "檔案已產生，但報告清單沒有更新，重新開啟案件就會更新。";
 
     [Theory]
     [InlineData("io")]

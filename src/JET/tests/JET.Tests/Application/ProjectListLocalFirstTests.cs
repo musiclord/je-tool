@@ -105,8 +105,8 @@ public sealed class ProjectListLocalFirstTests
             Assert.Equal(JetErrorCodes.InvalidPayload, error.Code);
             Assert.Equal(JetErrorFields.ProjectName, error.Field);
             Assert.Equal(
-                $"案件名稱「{name}」已被以前建立的 DuckDB 或 SQL Server 案件使用，這類案件不列在案件清單。" +
-                "請改用其他名稱，或到 JET 的案件位置刪除這個案件資料夾後再建立。",
+                $"案件名稱「{name}」已被以前建立的 DuckDB 或 SQL Server 案件使用，" +
+                "請改用其他名稱，或到 JET 的案件位置刪除該資料夾後再建立。",
                 error.Message);
         }
 
@@ -152,8 +152,8 @@ public sealed class ProjectListLocalFirstTests
             JsonSerializer.Serialize(new { projectName = name, periodStart = "2025-01-01", periodEnd = "2025-12-31" })));
         Assert.Equal(JetErrorCodes.InvalidPayload, create.Code);
         Assert.Equal(
-            $"案件名稱「{name}」已被以前建立的 DuckDB 或 SQL Server 案件使用，這類案件不列在案件清單。" +
-            "請改用其他名稱，或到 JET 的案件位置刪除這個案件資料夾後再建立。",
+            $"案件名稱「{name}」已被以前建立的 DuckDB 或 SQL Server 案件使用，" +
+            "請改用其他名稱，或到 JET 的案件位置刪除該資料夾後再建立。",
             create.Message);
 
         Assert.Equal(before, FolderSnapshot(root, name));

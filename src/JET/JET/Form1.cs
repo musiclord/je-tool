@@ -10,14 +10,15 @@ namespace JET
     {
         private const string AppHostName = "app.jet.local";
 
-        // 作業還在進行、不能關閉 JET 時的說明。畫面上的提示與 Windows 關機畫面列出的原因都用這一句。
+        // 作業還在進行、不能關閉 JET 時的說明。前端無法顯示提示時跳出的對話框與 Windows 關機畫面列出的原因都用這一句。
+        // 這句和前端在沒有可以取消的作業時顯示的提示相同。
         private const string BusyExitMessage = "作業還在進行，請等它完成後再試一次。";
 
         // Windows 結束關機詢問時送來的訊息；wParam 為 0 表示這次關機被取消。
         private const int WmEndSession = 0x0016;
 
         private readonly ActionDispatcher _dispatcher;
-        private readonly JetApplicationRuntime? _runtime;
+        private readonly JetApplicationRuntime _runtime;
         private readonly WebViewEventPublisher _eventPublisher = new();
         private readonly string _webViewUserDataFolder;
         private WebView2? _webView;
@@ -28,10 +29,10 @@ namespace JET
         private bool _webViewUnusable;
         private bool _webViewUnresponsiveNoticeShown;
         internal const string WebViewInitializationFailureMessage =
-            "JET 畫面無法啟動。請關閉後重新開啟 JET。";
+            "JET 畫面無法啟動，請重新開啟 JET。";
         internal const string WebViewInitializationFailureSource = "Form1.WebViewInitialization";
         internal const string WebViewProcessFailureMessage =
-            "JET 畫面的程序已中止，進行中的作業會取消，視窗將關閉。請重新開啟 JET，並確認最近一次操作的結果；尚未儲存的畫面輸入不會保留。";
+            "JET 畫面已中止，請重新開啟 JET，並確認最近一次操作的結果。";
 
         internal static bool BrowserAcceleratorsEnabled
         {
@@ -50,19 +51,8 @@ namespace JET
 
         public Form1()
         {
-            // 不能改成用 this(...) 呼叫另一個建構子：建構子的初始設定式裡不能引用 this
             _runtime = AppCompositionRoot.CreateRuntime(this, _eventPublisher);
             _dispatcher = _runtime.Dispatcher;
-            _webViewUserDataFolder = GetDefaultWebViewUserDataFolder();
-
-            InitializeComponent();
-            ConfigureWindowChrome();
-            InitializeWebViewHost();
-        }
-
-        public Form1(ActionDispatcher dispatcher)
-        {
-            _dispatcher = dispatcher;
             _webViewUserDataFolder = GetDefaultWebViewUserDataFolder();
 
             InitializeComponent();
@@ -314,7 +304,7 @@ namespace JET
         {
             // 按視窗標題列的關閉鈕，也要走前端的離開流程：先儲存，再 releaseLock，最後才是 host.exitApp。
             // 作業還在進行時 exitApp 會留在原畫面，並在訊息區提示先取消作業再試一次。
-            if (!_hostExitRequested && !_webViewUnusable && e.CloseReason == CloseReason.UserClosing && _runtime is not null)
+            if (!_hostExitRequested && !_webViewUnusable && e.CloseReason == CloseReason.UserClosing)
             {
                 e.Cancel = true;
                 RequestFrontendExitAsync();
@@ -322,7 +312,7 @@ namespace JET
                 return;
             }
 
-            if (_runtime is not null && _shutdownExecutionLease is null)
+            if (_shutdownExecutionLease is null)
             {
                 _shutdownExecutionLease = _runtime.TryAcquireShutdownExecutionLease();
                 if (_shutdownExecutionLease is null)
@@ -337,7 +327,7 @@ namespace JET
                     }
                     else if (_webViewUnusable)
                     {
-                        MessageBox.Show(this, "JET 正在停止進行中的作業，完成後會關閉視窗。請稍候再重新開啟 JET。", "JET 正在停止作業");
+                        MessageBox.Show(this, "JET 正在停止作業，完成後會關閉視窗。", "JET 正在停止作業");
                     }
                     else
                     {
@@ -356,7 +346,7 @@ namespace JET
                     ShutdownBlockReasonDestroy(Handle);
                 }
 
-                _runtime?.Dispose();
+                _runtime.Dispose();
             }
             finally
             {
@@ -428,8 +418,9 @@ namespace JET
 
         private async void NotifyBusyNativeExitAsync()
         {
-            // 和忙碌畫面注入的提示同一句。
-            const string fallbackMessage = BusyExitMessage;
+            // 作業還在進行時關閉視窗，提示交給畫面上「退出」與「回首頁」用的同一個前端函式。
+            // 要說哪一句由前端依目前有沒有可以取消的作業決定，這裡不另寫句子。
+            // 前端還沒載入或沒有這個函式時，才跳出寫著 BusyExitMessage 的對話框。
             try
             {
                 if (_webView?.CoreWebView2 is null)
@@ -438,17 +429,17 @@ namespace JET
                 }
 
                 var notified = await _webView.CoreWebView2.ExecuteScriptAsync(
-                    "(function () { if (!window.JetStore) { return false; } var state = window.JetStore.getState(); var message = state.activeRequestId ? '作業還在進行。請先按「取消作業」，等取消完成後再試一次。' : '作業還在進行，請等它完成後再試一次。'; if (state.busy) { window.JetStore.setBusyDetail(message); } window.JetStore.addMessage(message, 'warn'); return true; })();");
+                    "(function () { if (window.JetUi && typeof window.JetUi.showBusyDepartureGuidance === 'function') { window.JetUi.showBusyDepartureGuidance('關閉視窗'); return true; } return false; })();");
                 if (!string.Equals(notified, "true", StringComparison.Ordinal))
                 {
-                    throw new InvalidOperationException("JET store is unavailable.");
+                    throw new InvalidOperationException("JET frontend is unavailable.");
                 }
             }
             catch (Exception)
             {
                 MessageBox.Show(
                     this,
-                    fallbackMessage,
+                    BusyExitMessage,
                     "JET",
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Information);
@@ -542,7 +533,7 @@ namespace JET
                 // This notification can repeat while the renderer is busy. Do not discard recoverable drafts or show a dialog every few seconds.
                 _webViewUnresponsiveNoticeShown = true;
                 BeginInvoke(new Action(() => MessageBox.Show(this,
-                    "JET 畫面暫時沒有回應。請先稍候；若持續無法操作，請關閉後重新開啟 JET，並確認最近一次操作的結果。",
+                    "JET 畫面暫時沒有回應，持續無法操作時請重新開啟 JET，並確認最近一次操作的結果。",
                     "JET 畫面暫時沒有回應", MessageBoxButtons.OK, MessageBoxIcon.Warning)));
             }
             // GPU and subframe failures can recover automatically; they do not end the application's session.

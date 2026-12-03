@@ -263,10 +263,9 @@ public sealed class ImportAccountMappingFromFileHandlerTests
         Assert.Equal("projection_failed", ex.Code);
         Assert.Equal(
                         // 一律寫「科目配對範本」。
-                        "科目配對範本有 1 列無法讀取，本次匯入未儲存："
-            + "第 3 列：分類「NotACategory」不在本案件的科目分類中"
-            + "（Revenue、Receivables、Cash、Receipt in advance、Others），請改用清單中的分類名稱；"
-            + "要新增分類，請先把這一欄的欄名改成「Standardized Account Name*」。",
+                        "科目配對範本有 1 列無法讀取，本次未匯入："
+            + "第 3 列：分類「NotACategory」不存在，"
+            + "請改用現有分類，或把欄名改成「Standardized Account Name*」",
             ex.Message);
 
         // 整批回滾：目標表與匯入批次都不留下任何殘留資料，分類也沒有多出來。
@@ -402,7 +401,7 @@ public sealed class ImportAccountMappingFromFileHandlerTests
                 "import.accountMapping.fromFile", JsonSerializer.Serialize(new { filePath = path })));
 
             Assert.Equal("projection_failed", ex.Code);
-            Assert.Equal("科目配對範本有 1 列無法讀取，本次匯入未儲存：第 3 列：科目編號空白。", ex.Message);
+            Assert.Equal("科目配對範本有 1 列無法讀取，本次未匯入：第 3 列：科目編號空白", ex.Message);
             var after = (await host.DispatchAsync(
                 "project.load", JsonSerializer.Serialize(new { projectId = context.ProjectId }))).GetProperty("accountCategory");
             Assert.Equal(before.GetRawText(), after.GetRawText());
@@ -577,5 +576,30 @@ public sealed class ImportAccountMappingFromFileHandlerTests
             data.GetProperty("columns").EnumerateArray().Select(c => c.GetString()).ToArray());
         // 明細每頁最多 200 筆，這份固定合成資料的 150 筆應在同一頁。
         Assert.Equal(150, data.GetProperty("rows").GetArrayLength());
+    }
+
+    // 科目配對不在報告的檔案欄位資訊裡，沒有配對後的名稱，所以預覽照畫面的名稱。TB 的預覽才改用報告上的 _TB 名稱。
+    [Fact]
+    public async Task QueryDataPreview_AccountMappings_KeepScreenNamesWhileTbUsesReportNames()
+    {
+        using var host = new HandlerTestHost();
+        await DemoProjectPipeline.SetupAsync(host);
+
+        var accountMapping = await host.DispatchAsync(
+            "query.dataPreview", JsonSerializer.Serialize(new { dataset = "accountMapping" }));
+        var tb = await host.DispatchAsync(
+            "query.dataPreview", JsonSerializer.Serialize(new { dataset = "tb" }));
+
+        Assert.Equal(
+            [("accountNumber", "會計科目編號"), ("accountName", "會計科目名稱"), ("standardizedCategory", "科目分類")],
+            Labels(accountMapping));
+        Assert.Equal(
+            [("accountNumber", "會計科目編號_TB"), ("accountName", "會計科目名稱_TB"), ("changeAmount", "試算表變動金額_TB")],
+            Labels(tb));
+
+        static (string, string)[] Labels(JsonElement data) =>
+            data.GetProperty("columnDetails").EnumerateArray()
+                .Select(detail => (detail.GetProperty("key").GetString()!, detail.GetProperty("label").GetString()!))
+                .ToArray();
     }
 }

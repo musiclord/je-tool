@@ -3,19 +3,20 @@
   'use strict';
   var Ui = global.JetUi, Api = global.JetApi;
   function positionsText(positions) {
-    return positions.map(function (position) { return '第 ' + position.group + ' 組條件 ' + position.rule; }).join('、');
+    return positions.map(function (position) { return '第 ' + position.group + ' 組第 ' + position.rule + ' 條'; }).join('、');
   }
   // 狀態欄只寫符合哪一組的哪一條，條件的完整讀回放在滑鼠停留時的提示裡，避免和上方的篩選條件重複，
   // 也不另外寫常駐說明。位置與說明都來自後端，畫面不自己判斷命中。
-  // 名稱和位置排在同一行，太長時以省略號收尾，讓分錄列和傳票列一樣高。
+  // 名稱和位置排在同一行，太長時以省略號收尾，讓分錄列和傳票列一樣高。使用者點一下被截斷的那一格，才在原地換行顯示全文。
+  // 標籤照後端給的 isHit 與 voucherConditionOnly 決定。voucherConditionOnly 表示整個情境只有整張傳票的條件。
+  // 滑鼠提示照原樣放後端的說明，說明裡每一段與每一條各占一行。
   function matchStatusHtml(row) {
-    // Only mirror the backend's declared match scope; do not infer new per-row hit semantics.
-    var voucherMatch = row.isHit && /整張傳票條件成立/.test(row.matchDescription || '') && !/^符合條件的分錄/.test(row.matchDescription || '');
-    var label = row.isHit ? (voucherMatch ? '整張傳票條件成立' : '符合條件的分錄') : '參考分錄';
-    var where = [['主要', row.primaryConditions], ['傳票條件', row.voucherConditions]]
+    var label = row.isHit ? (row.voucherConditionOnly ? '整張傳票條件成立' : '符合條件的分錄') : '參考分錄';
+    // 「分錄」是逐筆判斷的條件，「傳票」是整張傳票的條件。
+    var where = [['分錄', row.primaryConditions], ['傳票', row.voucherConditions]]
       .filter(function (pair) { return pair[1] && pair[1].length; })
       .map(function (pair) { return pair[0] + '：' + positionsText(pair[1]); });
-    var detail = where.length ? where.join('；') : (row.matchDescription || '');
+    var detail = where.length ? where.join('，') : (row.matchDescription || '');
     if (detail.indexOf(label) >= 0) { detail = ''; }
     if (!detail && !row.matchDescription) { return label; }
     var tip = row.matchDescription || label + '，' + detail;
@@ -25,8 +26,8 @@
   // 照過去底稿的做法，分開顯示「符合條件的傳票數量」與「符合條件的分錄筆數」。分錄筆數用後端的
   // summaryRowCount，計算方式和條件篩選報告的摘要相同。只用「未預期借貸組合」一個條件時，這個數字是整張傳票的分錄數，畫面不自己換算。
   // 統計列的數字用 18px。情境之間由整列標題與下凹的底槽分開，所以即使數字比標題大，也看得出屬於哪個情境。
-  // 分錄筆數的計算方式寫在那一格的提示裡，只有和一般情形不同時，才在統計列下方再說一次。定義只寫在用到的地方，畫面上沒有另外的常駐說明。
-  var WHOLE_VOUCHER_ROWS_NOTE = '只用「未預期借貸組合」一個條件時，分錄筆數包含整張傳票的分錄。';
+  // 分錄筆數的計算方式只寫在那一格的提示裡，畫面上沒有另外的常駐說明。
+  var WHOLE_VOUCHER_ROWS_NOTE = '只用「未預期借貸組合」一個條件時，分錄筆數包含整張傳票的分錄';
   // 「資料庫條件式」是後端把這個情境實際送進資料庫的條件寫成的文字，跟著傳票清單的第一頁一起回來，畫面只負責照原樣顯示這段文字。
   // 這一塊預設收合，放在統計數字上方。展開後保留換行與縮排，太長時在框內捲動。「複製」會把同一段文字放進剪貼簿。
   // 開合狀態記在這份預覽結果上，整段重繪後維持原樣。後端沒有帶這段文字時就不畫這一塊。
@@ -71,10 +72,7 @@
     return conditionSqlHtml(preview) +
       '<div class="stats-bar stats-bar--flush stats-bar--compact">' + stat('符合條件的傳票數量', preview.voucherCount) +
       stat('符合條件的分錄筆數', preview.summaryRowCount,
-        preview.countsWholeVoucherRows ? WHOLE_VOUCHER_ROWS_NOTE : '標示為參考的分錄不計入分錄筆數。') + '</div>' +
-      (preview.countsWholeVoucherRows && Number(preview.voucherCount) > 0
-        ? '<p class="filter-count-note">' + Ui.esc(WHOLE_VOUCHER_ROWS_NOTE) + '</p>'
-        : '') +
+        preview.countsWholeVoucherRows ? WHOLE_VOUCHER_ROWS_NOTE : '參考分錄不計入分錄筆數') + '</div>' +
       '<div class="filter-voucher-host"></div>';
   }
   // 給 app.js 的 JetMotion 比對用的識別。識別跟著同一份預覽結果走，不依位置決定，因為草稿預覽與各個已存情境的清單可能同時在畫面上，各自要有一組識別。
@@ -124,7 +122,7 @@
     }
     function read(method, payload, accept) {
       if (view.loading) { return; }
-      view.loading = true; view.error = ''; view.refresh();
+      view.loading = true; view.error = ''; view.interruption = ''; view.refresh();
       Ui.runBackground('讀取篩選傳票', function () {
         return method(payload).then(function (page) {
           if (dropped()) { return; }
@@ -134,7 +132,9 @@
           if (dropped()) { return; }
           view.loading = false; view.opening = null;
           view.sort = view.appliedSort; view.search = view.appliedSearch;
-          view.error = Ui.errorText(error, '讀取失敗，請重試。');
+          // error 只放真的失敗。被取消或被另一項作業擋下時不算失敗，放進 interruption，用一般提示畫出來。
+          view.interruption = Ui.readInterruptionText(error);
+          view.error = view.interruption ? '' : Ui.errorText(error, '讀取失敗');
           view.retry = function () {
             if (method === Api.queryFilterVoucherPage) { view.sort = payload.sort; view.search = payload.search || ''; }
             read(method, payload, accept);
@@ -185,18 +185,22 @@
     function entriesId(index) { return id + '-entries-' + index; }
     // 傳票與分錄放在同一張表。傳票是粗體的分組列，點整列就會在下面展開這張傳票的分錄，分錄和傳票共用同一組欄位。
     // 表內不另放「查看分錄」按鈕，也不在表外另開一張分錄表。
-    // 欄位依序是傳票號碼、項次、總帳日期、傳票核准日、會計科目、摘要、符合情形、金額，後面再接攸關資料元素的自訂欄。
+    // 欄位依序是傳票號碼、傳票文件項次、總帳日期、傳票核准日、會計科目、傳票摘要、符合情形、金額，後面再接攸關資料元素的自訂欄。
+    // 已配對的欄寫配對後的名稱。會計科目把編號與名稱放在同一格，金額在傳票列是借方總額、在分錄列是分錄金額，
+    // 符合情形是 JET 算出來的，這三欄都沒有單一的配對後名稱，照舊。
     // 金額與金額型自訂欄都用共用的 Ui.money 格式化（兩位小數加千分位），和傳票總額的格式相同。
     // 每一列都只占一行。只有分錄才有內容的欄由表頭先留好寬度，文字太長時以省略號收尾，滑鼠移過去可以看全文。
-    // 這樣展開或收合分錄時，列高與欄寬都不變，其他傳票不會被擠開。
+    // 這樣展開或收合分錄時，列高與欄寬都不變，其他傳票不會被擠開。分錄被截斷的格子點一下會在原地換行，那一列才變高。
     function extraClass(column) { return column.valueType === 'amount' ? 'preview-table__amount voucher-table__amount' : 'voucher-table__extra'; }
     function headHtml(extra) {
       var cells = Ui.sortableHeadCellsHtml('query.filterVoucherPage', [
         { key: null, label: '', className: 'voucher-table__toggle' },
-        { key: 'voucherNumber', label: '傳票號碼' }, { key: null, label: '項次', className: 'voucher-table__line' },
-        { key: 'glDate', label: '總帳日期', className: 'voucher-table__date' },
-        { key: null, label: '傳票核准日', className: 'voucher-table__date' }, { key: null, label: '會計科目', className: 'voucher-table__account' },
-        { key: null, label: '摘要', className: 'voucher-table__description' },
+        { key: 'voucherNumber', label: Ui.glFieldReportName('voucherNumber') },
+        { key: null, label: Ui.glFieldReportName('lineItem'), className: 'voucher-table__line' },
+        { key: 'glDate', label: Ui.glFieldReportName('glDate'), className: 'voucher-table__date' },
+        { key: null, label: Ui.glFieldReportName('approvalDate'), className: 'voucher-table__date' },
+        { key: null, label: '會計科目', className: 'voucher-table__account' },
+        { key: null, label: Ui.glFieldReportName('description'), className: 'voucher-table__description' },
         { key: 'hitRowCount', label: '符合情形', className: 'voucher-table__match' },
         { key: 'voucherTotal', label: '金額', className: 'preview-table__amount voucher-table__amount' }
       ].concat(extra.map(function (column) {
@@ -246,7 +250,7 @@
         return '<tr class="voucher-table__entry' + (entry.isHit ? ' voucher-table__entry--hit' : '') + (last ? ' voucher-table__entry--last' : '') + '"' +
             (entryIndex === 0 ? ' id="' + Ui.esc(entriesId(index)) + '"' : '') +
             ' data-motion-key="' + Ui.esc(id + '-entry-' + row.voucherNumber + '-' + (view.detailHistory.length + 1) + '-' + entryIndex) + '"><td></td><td></td>' +
-          // 傳票文件項次自成一欄，表頭用簡短的「項次」，分錄列只寫數字，傳票號碼那一格留白。
+          // 傳票文件項次自成一欄，分錄列只寫數字，傳票號碼那一格留白。
           cellHtml(entry.lineItem, 'voucher-table__line') +
           cellHtml(entry.glDate) + cellHtml(entry.approvalDate) +
           clipCellHtml([entry.accountNumber, entry.accountName].filter(function (value) { return value; }).join(' '), 'voucher-table__account') +
@@ -290,9 +294,10 @@
       var page = view.page;
       var searchHtml = Ui.pageSearchHtml('依傳票號碼查看');
       var errorHtml = view.error ? '<p class="form-notice" role="alert">' + Ui.esc(view.error) +
-        '</p><button type="button" class="btn btn--ghost btn--tiny" data-voucher-retry>重新載入</button>' : '';
+        '</p><button type="button" class="btn btn--ghost btn--tiny" data-voucher-retry>重新載入</button>'
+        : view.interruption ? Ui.loadInterruptionHtml(view.interruption, { 'data-voucher-retry': true }) : '';
       if (!page.rows.length) {
-        host.innerHTML = (view.search ? searchHtml : '') + errorHtml + '<p class="empty-state" data-motion-key="' + Ui.esc(id + '-empty') + '">' + (view.search ? '沒有符合「' + Ui.esc(view.search) + '」的符合條件傳票。' : '沒有符合的傳票。調整條件後可再次查看。') + '</p>';
+        host.innerHTML = (view.search ? searchHtml : '') + errorHtml + '<p class="empty-state" data-motion-key="' + Ui.esc(id + '-empty') + '">' + (view.search ? '沒有符合「' + Ui.esc(view.search) + '」的傳票' : '沒有符合的傳票') + '</p>';
         bindSortAndSearch();
         var emptyRetry = host.querySelector('[data-voucher-retry]');
         if (emptyRetry) { emptyRetry.onclick = view.retry; }
@@ -308,6 +313,8 @@
           previousAttribute: 'data-voucher-previous', nextAttribute: 'data-voucher-next', canNext: !!page.nextCursor, busy: view.loading
         });
       bindSortAndSearch();
+      // 欄寬可以拖曳表頭右緣調整，換頁、展開分錄與重畫後沿用同一組寬度。
+      Ui.bindColumnResize(host.querySelector('table.voucher-table'));
       var retry = host.querySelector('[data-voucher-retry]');
       if (retry) { retry.onclick = view.retry; }
       // 點傳票那一列的任何地方都是同一個開關。列首的按鈕給鍵盤與螢幕報讀軟體使用，按下時一樣會冒泡到這一列。

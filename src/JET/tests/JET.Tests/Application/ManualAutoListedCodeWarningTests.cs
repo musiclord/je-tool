@@ -7,16 +7,16 @@ namespace JET.Tests.Application;
 /// <summary>
 /// 人工/自動分錄選「只指定人工代碼」或「只指定自動代碼」時，清單上留著的代碼如果在來源裡一筆都沒有，
 /// 其他非空白的值會全部歸到另一側，用到人工分錄的條件默默變成 0 筆或幾乎全部。
-/// 確認欄位配對後要給一則不擋操作的提醒，寫出代碼、來源欄與下一步。
+/// 確認欄位配對後要給一則不擋操作的提醒，寫出代碼、來源欄與有值的列會歸到哪一側。
 /// 清單代碼有出現在來源時不提醒。預期文字逐字寫在這裡，不由產品程式組出。
 /// </summary>
 public sealed class ManualAutoListedCodeWarningTests
 {
     private const string ListsManualMissing =
-        "來源欄「人工傳票」中沒有人工分錄代碼「1」，有值的列都將視為自動分錄。代碼有誤時，請修改後重新確認配對。";
+        "來源欄「人工傳票」中沒有人工分錄代碼「1」，有值的列都視為自動分錄。";
 
     private const string ListsAutomaticMissing =
-        "來源欄「人工傳票」中沒有自動分錄代碼「0、N」，有值的列都將視為人工分錄。代碼有誤時，請修改後重新確認配對。";
+        "來源欄「人工傳票」中沒有自動分錄代碼「0、N」，有值的列都視為人工分錄。";
 
     private static async Task<JsonElement> CommitAsync(string provider, object manualAutoPolicy)
     {

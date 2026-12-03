@@ -15,8 +15,8 @@ namespace JET.Tests.Application;
 public sealed class WorkingPaperExportBranchTests
 {
     private const string TwoScenarios = """{"scenarios":[{"name":"合成借方","rationale":"固定答案","groups":[{"conditions":[{"type":"drCrOnly","drCr":"debit"}]}]},{"name":"合成貸方","rationale":"固定答案","groups":[{"conditions":[{"type":"drCrOnly","drCr":"credit"}]}]}]}""";
-    private const string ScenarioListOutOfDate = "畫面上的情境清單與已儲存的內容不一致，本次未產生。請重新開啟案件後再操作。";
-    private const string ReportCannotBeWritten = "報告檔無法寫入。請先關閉 Excel 或其他開啟檔案的程式，並確認檔案不是唯讀且有寫入權限，再重新匯出。";
+    private const string ScenarioListOutOfDate = "情境清單與已儲存的內容不一致，請重新開啟案件。";
+    private const string ReportCannotBeWritten = "報告檔無法寫入，請關閉開啟該檔案的程式，並確認檔案不是唯讀後重新匯出。";
     private const string StoreProjectId = "working-paper-store";
 
     // ── 版本不符就回錯誤、不寫檔 ───────────────────────────────────────────
@@ -41,7 +41,7 @@ public sealed class WorkingPaperExportBranchTests
 
         Assert.Equal(mismatch == "position" ? JetErrorCodes.InvalidPayload : JetErrorCodes.StaleResult, error.Code);
         Assert.Equal(mismatch == "run"
-            ? "這份報告依據的資料驗證結果已不是目前的結果，請重新執行資料驗證後再產生。"
+            ? ResultMessages.ReportSourceStale(ResultKind.Validation)
             : ScenarioListOutOfDate, error.Message);
         Assert.Empty(WorkingPapers(folder));
         Assert.Empty(TemporaryFiles(folder));
@@ -146,7 +146,7 @@ public sealed class WorkingPaperExportBranchTests
             StoreProjectId, Request(Bytes(1, 2)), _ => File.WriteAllBytes(foreign, [7, 8, 9]), CancellationToken.None));
 
         Assert.Equal(JetErrorCodes.FileReadError, error.Code);
-        Assert.Equal("同名工作底稿已存在，原檔已保留。請重新匯出，JET 會使用新的版本檔名。", error.Message);
+        Assert.Equal("同名工作底稿已存在，請重新匯出。", error.Message);
         Assert.Equal(new byte[] { 7, 8, 9 }, await File.ReadAllBytesAsync(foreign));
         Assert.Empty(await store.ListAsync(StoreProjectId, CancellationToken.None));
         Assert.Empty(Directory.GetFiles(directory, "*.tmp"));
@@ -234,7 +234,7 @@ public sealed class WorkingPaperExportBranchTests
             var error = await Assert.ThrowsAsync<JetActionException>(() => failing.WriteAsync(StoreProjectId, Request(Bytes(5, 6)), CancellationToken.None));
 
             Assert.Equal(JetErrorCodes.FileReadError, error.Code);
-            Assert.Equal("檔案還原未完成，請先關閉報告再重試；本次新檔仍保留。", error.Message);
+            Assert.Equal("檔案還原未完成，請先關閉報告再重試，本次新檔仍保留。", error.Message);
             var causes = Assert.IsType<AggregateException>(error.InnerException).InnerExceptions;
             Assert.Equal(2, causes.Count);
             Assert.Equal("synthetic manifest failure", causes[0].Message);

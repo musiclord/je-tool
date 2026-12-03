@@ -58,6 +58,33 @@ public sealed class ResultPageColumnRegistryTests
         Assert.Equal(JetErrorCodes.StaleResult, mismatched.Code);
     }
 
+    /// <summary>
+    /// 攸關資料元素欄的名稱和資料預覽、報告相同，寫「顯示名稱_JE」。和另一個攸關資料元素同名，
+    /// 或加上 _JE 剛好等於標準欄位的名稱時，補上來源欄名。撞名依整份配對判斷，篩選只用到其中一欄時也一樣。
+    /// </summary>
+    [Fact]
+    public void RdeColumns_UseReportNamesAndAddSourceColumnWhenNamesCollide()
+    {
+        Assert.Equal(
+            ["自訂金額_JE", "自訂文字_JE", "自訂日期_JE"],
+            ResultPageColumnRegistry.ForInf(Mapping()).Columns.Where(static column => column.IsCustom).Select(static column => column.Label).ToArray());
+
+        var colliding = Mapping(
+            new GlRdeFieldMetadata(MoneyField, "dept-a", "合成部門", "text"),
+            new GlRdeFieldMetadata(TextField, "dept-b", "合成部門", "text"),
+            new GlRdeFieldMetadata(DateField, "doc-src", "傳票號碼", "text"));
+        Assert.Equal(
+            ["合成部門（dept-a）_JE", "合成部門（dept-b）_JE", "傳票號碼（doc-src）_JE"],
+            ResultPageColumnRegistry.ForInf(colliding).Columns.Where(static column => column.IsCustom).Select(static column => column.Label).ToArray());
+        Assert.Equal(
+            ["合成部門（dept-a）_JE"],
+            ResultPageColumnRegistry.ForFilter(
+                    Scenario(new { type = "fieldValue", fieldId = MoneyField, @operator = "isBlank" }),
+                    colliding,
+                    100)
+                .Columns.Where(static column => column.IsCustom).Select(static column => column.Label).ToArray());
+    }
+
     [Fact]
     public void Renderer_EmitsNativeValuesExactKeysAndExplicitNulls()
     {
@@ -106,7 +133,12 @@ public sealed class ResultPageColumnRegistryTests
         }),
         DateTimeOffset.UnixEpoch);
 
-    private static CommittedMapping Mapping() => new(
+    private static CommittedMapping Mapping() => Mapping(
+        new GlRdeFieldMetadata(MoneyField, "money-source", "自訂金額", "amount"),
+        new GlRdeFieldMetadata(TextField, "text-source", "自訂文字", "text"),
+        new GlRdeFieldMetadata(DateField, "date-source", "自訂日期", "date"));
+
+    private static CommittedMapping Mapping(params GlRdeFieldMetadata[] rdeFields) => new(
         DatasetKind.Gl,
         new Dictionary<string, string>(),
         "flag",
@@ -116,9 +148,5 @@ public sealed class ResultPageColumnRegistryTests
             ApprovalDateModeNames.Unmapped,
             null,
             new GlManualAutoPolicy(["1"], ["0"]),
-            [
-                new GlRdeFieldMetadata(MoneyField, "money-source", "自訂金額", "amount"),
-                new GlRdeFieldMetadata(TextField, "text-source", "自訂文字", "text"),
-                new GlRdeFieldMetadata(DateField, "date-source", "自訂日期", "date")
-            ]));
+            rdeFields));
 }

@@ -681,7 +681,7 @@ public sealed class OpenXmlSaxTableReaderTests
         {
             var reader = new OpenXmlSaxTableReader();
             var request = new TabularSourceRequest(path, LeadingRowsToSkip: 9);
-            var expected = $"檔案「{Path.GetFileName(path)}」從第 10 列起沒有內容，找不到欄名。請確認欄名所在的列。";
+            var expected = $"檔案「{Path.GetFileName(path)}」從第 10 列起沒有內容，請確認「欄名在第幾列」。";
             var columns = await Assert.ThrowsAsync<JetActionException>(() => reader.ReadColumnsAsync(request, CancellationToken.None));
             Assert.Equal(JetErrorCodes.EmptyWorkbook, columns.Code);
             Assert.Equal(expected, columns.Message);

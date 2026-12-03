@@ -31,6 +31,60 @@ public sealed class AccountCategorySaveHandlerTests
         Assert.Equal(JetErrorCodes.InvalidPayload, error.Code);
     }
 
+    [Fact]
+    public async Task Save_RejectsRenamingBuiltInCategory_AndKeepsStoredName()
+    {
+        using var host = new HandlerTestHost();
+        var projectId = await CreateProjectAsync(host, "sqlite");
+
+        var error = await Assert.ThrowsAsync<JetActionException>(() =>
+            host.DispatchAsync(
+                "accountCategory.save",
+                SavePayload(1, BuiltInsWithRevenueLabel("營收"))));
+
+        Assert.Equal(JetErrorCodes.InvalidPayload, error.Code);
+        Assert.Contains(AccountMappingCategories.Revenue, error.Message, StringComparison.Ordinal);
+        Assert.Contains("新增", error.Message, StringComparison.Ordinal);
+        var stored = await ReadCategoriesAsync(host, projectId);
+        Assert.Equal(1, stored.Revision);
+        Assert.Equal(AccountMappingCategories.Revenue, RevenueLabel(stored));
+    }
+
+    [Fact]
+    public async Task Save_AlreadyRenamedBuiltIn_KeepsItsNameOrReturnsToOriginalName_ButTakesNoOtherName()
+    {
+        using var host = new HandlerTestHost();
+        var projectId = await CreateProjectAsync(host, "sqlite");
+        var database = new SqliteProjectDatabase(new JetProjectFolder(host.ProjectsRoot));
+        await using (var connection = database.CreateConnection(projectId))
+        {
+            await connection.OpenAsync();
+            await using var rename = connection.CreateCommand();
+            rename.CommandText = "UPDATE account_category SET label = '營收' WHERE category_id = @categoryId;";
+            rename.AddWithValue("@categoryId", AccountCategoryBuiltIns.RevenueId);
+            Assert.Equal(1, await rename.ExecuteNonQueryAsync());
+        }
+
+        await host.DispatchAsync("accountCategory.save", SavePayload(1, BuiltInsWithRevenueLabel("營收")));
+        var kept = await ReadCategoriesAsync(host, projectId);
+        Assert.Equal(1, kept.Revision);
+        Assert.Equal("營收", RevenueLabel(kept));
+
+        var error = await Assert.ThrowsAsync<JetActionException>(() =>
+            host.DispatchAsync("accountCategory.save", SavePayload(1, BuiltInsWithRevenueLabel("收入"))));
+        Assert.Equal(JetErrorCodes.InvalidPayload, error.Code);
+        Assert.Contains("營收", error.Message, StringComparison.Ordinal);
+        Assert.Contains(AccountMappingCategories.Revenue, error.Message, StringComparison.Ordinal);
+        Assert.Equal("營收", RevenueLabel(await ReadCategoriesAsync(host, projectId)));
+
+        await host.DispatchAsync(
+            "accountCategory.save",
+            SavePayload(1, BuiltInsWithRevenueLabel(AccountMappingCategories.Revenue)));
+        var restored = await ReadCategoriesAsync(host, projectId);
+        Assert.Equal(2, restored.Revision);
+        Assert.Equal(AccountMappingCategories.Revenue, RevenueLabel(restored));
+    }
+
     [Theory]
     [InlineData("mapping")]
     [InlineData("scenario")]
@@ -95,7 +149,7 @@ public sealed class AccountCategorySaveHandlerTests
             host.DispatchAsync("accountCategory.save", deleteCustom));
 
         Assert.Equal(JetErrorCodes.CategoryInUse, error.Code);
-        Assert.Contains("科目配對", error.Message, StringComparison.Ordinal);
+        Assert.Contains("仍有科目使用", error.Message, StringComparison.Ordinal);
         Assert.DoesNotContain("篩選情境", error.Message, StringComparison.Ordinal);
         var loaded = await new LocalAccountCategoryStore(database)
             .ReadAsync(projectId, CancellationToken.None);
@@ -172,6 +226,20 @@ public sealed class AccountCategorySaveHandlerTests
         AccountCategoryBuiltIns.All
             .Select(item => Item(item.CategoryId, item.Label, item.Ordinal, item.SemanticRole))
             .Append(new { label, ordinal = 5, semanticRole });
+
+    private static IEnumerable<object> BuiltInsWithRevenueLabel(string revenueLabel) =>
+        AccountCategoryBuiltIns.All.Select(item => Item(
+            item.CategoryId,
+            item.CategoryId == AccountCategoryBuiltIns.RevenueId ? revenueLabel : item.Label,
+            item.Ordinal,
+            item.SemanticRole));
+
+    private static Task<AccountCategorySnapshot> ReadCategoriesAsync(HandlerTestHost host, string projectId) =>
+        new LocalAccountCategoryStore(new SqliteProjectDatabase(new JetProjectFolder(host.ProjectsRoot)))
+            .ReadAsync(projectId, CancellationToken.None);
+
+    private static string RevenueLabel(AccountCategorySnapshot snapshot) =>
+        snapshot.Categories.Single(item => item.CategoryId == AccountCategoryBuiltIns.RevenueId).Label;
 
     private static object Item(string categoryId, string label, int ordinal, string semanticRole) =>
         new { categoryId, label, ordinal, semanticRole };

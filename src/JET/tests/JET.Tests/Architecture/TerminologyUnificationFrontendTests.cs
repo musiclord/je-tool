@@ -19,20 +19,14 @@ public sealed partial class TerminologyUnificationFrontendTests
         // 畫面與條件讀回不用「測試母體」這個名詞。
         var filter = ProductSources.FilterStepFrontend();
         // 全系統的資料名稱統一：指納入測試的分錄時稱 GL。
-        Assert.Contains("在 GL 中依匯入後的科目或人員分組；空白欄位不列入。", filter, StringComparison.Ordinal);
+        Assert.Contains("在 GL 中依匯入後的科目或人員分組，空白欄位不列入。", filter, StringComparison.Ordinal);
         // 舊目錄的說明不上畫面，只留在測試夾具，用語同樣是 GL；
         // 畫面上的統計條件說明由上面「在 GL 中依匯入後的科目或人員分組」那一句承擔。
         Assert.Contains("統計以 GL 為準。", ReadLegacyCatalogueFixture(), StringComparison.Ordinal);
-        Assert.Contains("'<p class=\"rule-explanation\">在 GL 中依匯入後的科目或人員分組；空白欄位不列入。'", filter, StringComparison.Ordinal);
-        Assert.Contains("了解查核期間分錄分布與少用科目", ReadFrontend("js", "steps", "validate-step.js"), StringComparison.Ordinal);
-        Assert.Contains("目前焦點與 GL 摘要", ReadFrontend("index.html"), StringComparison.Ordinal);
-
-        const string guidance = "預篩選呈現查核期間分錄的分布與符合條件的分錄，是否需進一步查核由審計員判斷。";
-        Assert.Contains("overviewGuidance: '" + guidance + "'", ReadFrontend("js", "ui-core.js"), StringComparison.Ordinal);
-        Assert.Contains("\"" + guidance + "\"", ReadSource("AuditCore", "PrescreenPositioningRenderer.cs"), StringComparison.Ordinal);
+        Assert.Contains("'<p class=\"rule-explanation\">在 GL 中依匯入後的科目或人員分組，空白欄位不列入。'", filter, StringComparison.Ordinal);
 
         var parser = StripComments(ReadSource("Application", "Support", "FilterPopulationScopeParser.cs"), js: false);
-        Assert.Contains("已儲存的篩選情境和目前版本不一致，請到第五步重新儲存篩選情境。", parser, StringComparison.Ordinal);
+        Assert.Contains("已儲存的篩選情境和目前版本不一致，請到「進階條件篩選」重新儲存篩選情境。", parser, StringComparison.Ordinal);
         Assert.DoesNotContain("母體", parser, StringComparison.Ordinal);
     }
 
@@ -45,7 +39,7 @@ public sealed partial class TerminologyUnificationFrontendTests
         Assert.DoesNotContain("withKind", core, StringComparison.Ordinal);
         Assert.Contains("Ui.rdeFieldOptionLabel(item)", ReadFrontend("js", "filter-values.js"), StringComparison.Ordinal);
         var filter = ProductSources.FilterStepFrontend();
-        // 沒有範例專用的欄位下拉；欄位按鈕與範例就地選欄位的完整說明
+        // 沒有另外要求選文字型攸關資料元素欄位的下拉；欄位條件分頁每一列欄位的完整說明
         // 只加註來源欄（rdeFieldOptionLabel）。
         Assert.DoesNotContain("請選已配對的文字型攸關資料元素欄位", filter, StringComparison.Ordinal);
         Assert.Contains("var full = field.extra ? Ui.rdeFieldOptionLabel(field) : field.label;", filter, StringComparison.Ordinal);
@@ -96,7 +90,6 @@ public sealed partial class TerminologyUnificationFrontendTests
         Assert.Contains("整數部分", description, StringComparison.Ordinal);
         Assert.Contains("GL", description, StringComparison.Ordinal);
         Assert.Contains("位數減一", calculation, StringComparison.Ordinal);
-        Assert.Contains("IDEA", calculation, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -104,13 +97,12 @@ public sealed partial class TerminologyUnificationFrontendTests
     {
         // 用字是「已儲存」；空白摘要卡片與空值項目都叫「空白摘要」。
         var filter = ProductSources.FilterStepFrontend();
-        Assert.Contains("'已儲存「' + Ui.esc(draft.name) + '」。' : '條件或說明已變更，尚未儲存。'", filter, StringComparison.Ordinal);
+        Assert.Contains("'已儲存「' + Ui.esc(draft.name) + '」' : '變更尚未儲存'", filter, StringComparison.Ordinal);
         Assert.Contains("(editing ? '儲存變更' : '儲存情境')", filter, StringComparison.Ordinal);
         // 頁籤只寫「已儲存情境（N）」。
         Assert.Contains("paneButton('saved', '已儲存情境（'", filter, StringComparison.Ordinal);
-        Assert.Contains("'配對已修改，請按「重新確認配對」儲存。'", ReadFrontend("js", "steps", "mapping-step.js"), StringComparison.Ordinal);
+        Assert.Contains("'配對已修改，請按「重新確認配對」儲存'", ReadFrontend("js", "steps", "mapping-step.js"), StringComparison.Ordinal);
         Assert.Contains("'已儲存 ' + n + ' 個篩選情境' : '設定並儲存篩選情境'", ReadFrontend("js", "app.js"), StringComparison.Ordinal);
-        Assert.Contains("條件儲存時間：", ReadFrontend("js", "steps", "export-step.js"), StringComparison.Ordinal);
 
         Assert.Equal("空白摘要", FilterConditionLabels.PrescreenKeys[PrescreenRuleKeys.BlankDescription]);
         // 一條規則只有一個定義，預篩選規則一條一筆寫在 PRESCREEN_RULES，標籤後面接需求與說明。
@@ -148,9 +140,8 @@ public sealed partial class TerminologyUnificationFrontendTests
         Assert.Contains("function fileSizeMbText(value)", core, StringComparison.Ordinal);
         Assert.Contains("var bytesText = fileSizeMbText(report.bytes);", core, StringComparison.Ordinal);
         Assert.Contains("fileSizeMbText: fileSizeMbText", core, StringComparison.Ordinal);
-        // 匯入徽章用括號放時間，不用「・」這類符號。
+        // 匯入徽章不用「・」這類符號。
         var import = ReadFrontend("js", "steps", "import-step.js");
-        Assert.Contains("+ label + '（' +", import, StringComparison.Ordinal);
         Assert.DoesNotContain("label + '·'", import, StringComparison.Ordinal);
 
         // 條件讀回與畫面一致：借方與貸方用逗號分開，收入條件寫完整句子。
@@ -189,11 +180,11 @@ public sealed partial class TerminologyUnificationFrontendTests
             // 只排除這一句說明；其他文字與檔案照樣檢查不該用的字樣。
             if (Path.GetRelativePath(root, file) == Path.Combine("js", "steps", "validate-step.js"))
             {
-                // 這句寫「GL 分錄」，不寫「總帳母體」。
-                const string completenessMismatchSentence = "金額不符時，要確認 GL 分錄是否完整。";
-                Assert.Contains(completenessMismatchSentence, code, StringComparison.Ordinal);
-                Assert.Equal(code.IndexOf(completenessMismatchSentence, StringComparison.Ordinal), code.LastIndexOf(completenessMismatchSentence, StringComparison.Ordinal));
-                code = code.Replace(completenessMismatchSentence, string.Empty, StringComparison.Ordinal);
+                // 這句寫「GL」，不寫「總帳母體」。
+                const string completenessDescriptionSentence = "比對各科目的 GL 本期借貸淨額與 TB 年度變動金額。";
+                Assert.Contains(completenessDescriptionSentence, code, StringComparison.Ordinal);
+                Assert.Equal(code.IndexOf(completenessDescriptionSentence, StringComparison.Ordinal), code.LastIndexOf(completenessDescriptionSentence, StringComparison.Ordinal));
+                code = code.Replace(completenessDescriptionSentence, string.Empty, StringComparison.Ordinal);
             }
             hits.AddRange(retired.Where(term => code.Contains(term, StringComparison.Ordinal))
                 .Select(term => Path.GetFileName(file) + "：" + term));
@@ -204,8 +195,8 @@ public sealed partial class TerminologyUnificationFrontendTests
         var strippedFilter = StripComments(ProductSources.FilterStepFrontend(), js: true);
         // 用位在綁定區段後段、移除情境完成時的字樣當檢查點；這個斷言只確認去註解沒有吞掉後段程式。
         Assert.Contains("'已移除情境（剩餘 '", strippedFilter, StringComparison.Ordinal);
-        // 這句同樣當檢查點；句中是全形逗號。
-        Assert.Contains("尚無可用情境，請先在上方儲存篩選情境。</p>'", strippedFilter, StringComparison.Ordinal);
+        // 這句同樣當檢查點。
+        Assert.Contains("尚無可用情境</p>'", strippedFilter, StringComparison.Ordinal);
         Assert.Contains("Ui.fileSizeMbText(workingPaper.bytes)", StripComments(ReadFrontend("js", "app.js"), js: true), StringComparison.Ordinal);
 
         var html = StripHtmlComments(File.ReadAllText(Path.Combine(root, "index.html")));

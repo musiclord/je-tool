@@ -470,7 +470,7 @@
       textStyle: { fontFamily: CHART_FONT, color: VALUE_FILL },
       aria: {
         enabled: true,
-        description: '分錄筆數最低的科目分布，依分錄筆數由少至多呈現。'
+        description: '分錄筆數最少的科目分布，依分錄筆數由少至多呈現。'
       },
       tooltip: {
         extraCssText: TOOLTIP_GLASS,
@@ -560,7 +560,7 @@
     return (
       '<div class="overview-bi__message overview-bi__message--' + modifier + '">' +
         '<span class="overview-bi__message-title">' + Ui.esc(title) + '</span>' +
-        '<p class="overview-bi__message-body">' + Ui.esc(body) + '</p>' +
+        (body ? '<p class="overview-bi__message-body">' + Ui.esc(body) + '</p>' : '') +
       '</div>'
     );
   }
@@ -595,19 +595,15 @@
 
   function rulePeriodPanelHtml(rulePeriod) {
     var applicable = rulePeriod.rules.filter(function (rule) { return rule.naReason == null; });
-    var zeroPopulationNote = rulePeriod.population === 0
-      ? 'GL 為 0 筆，符合比例以「—」表示，不代表 0%。'
-      : '';
     var note = '符合比例＝符合條件的分錄數 ÷ GL 分錄數 ' + Ui.countText(rulePeriod.population) +
-      ' 筆。長條依各規則符合比例呈現，僅供比較規則間分布。' +
-      zeroPopulationNote;
+      ' 筆';
 
     return (
       (applicable.length > 0
         ? '<div class="overview-bi__body">' +
             chartContainerHtml('rule-period', 'rule-period', '適用的預篩選規則全期符合比例分布') +
           '</div>'
-        : messageHtml('na', '沒有可繪製的規則', '無法執行的規則與原因列於下方。')) +
+        : messageHtml('na', '沒有可繪製的規則', '')) +
       rulePeriodNaHtml(rulePeriod) +
       '<p class="overview-bi__note">' + Ui.esc(note) + '</p>'
     );
@@ -622,7 +618,7 @@
       return rulePeriodSectionHtml(messageHtml(
         'empty',
         '尚未執行預篩選（選用）',
-        '在「資料驗證與測試」步驟執行預篩選後，這裡會顯示預篩選的全期結果分布。'));
+        ''));
     }
 
     return rulePeriodSectionHtml(rulePeriodPanelHtml(prescreen.rulePeriod));
@@ -652,9 +648,8 @@
         '<span class="overview-bi__key overview-bi__key--line"></span>累積分布' +
       '</p>' +
       '<p class="overview-bi__note">' +
-        'X 軸為絕對金額的 1–2–5 對數級距；零元另計、不納入對數軸。' +
-        '累積分布由系統計算，並以 GL 中的非零金額分錄為分母；沒有累積比例的級距不連線。' +
-        '完整區間請查看圖形提示。未設重要性門檻線。' +
+        'X 軸為絕對金額級距，零元另計，' +
+        '累積分布以 GL 中的非零金額分錄為分母' +
       '</p>'
     );
   }
@@ -671,10 +666,10 @@
   function preparerPanelHtml(concentration) {
     var preparers = concentration.preparers;
     var denominator = '累積占比以查核期間全部 ' + Ui.countText(preparers.totalPreparerCount) +
-      ' 位傳票建立人員、' + Ui.countText(preparers.totalEntryCount) + ' 筆分錄為分母。';
+      ' 位傳票建立人員、' + Ui.countText(preparers.totalEntryCount) + ' 筆分錄為分母';
     var lead = preparers.top5SharePct == null
       ? denominator
-      : '前 5 位傳票建立人員占查核期間分錄 ' + fmtPct(preparers.top5SharePct) + '。' + denominator;
+      : '前 5 位傳票建立人員占查核期間分錄 ' + fmtPct(preparers.top5SharePct) + '，' + denominator;
 
     return (
       '<div class="overview-bi__body">' +
@@ -691,16 +686,15 @@
 
   function rareAccountPanelHtml(concentration) {
     var accounts = concentration.rareAccounts;
-    var note = '以下為分錄筆數最低的 ' + Ui.countText(accounts.length) + ' 個科目（升冪）；' +
-      '查核期間共 ' + Ui.countText(concentration.distinctAccountCount) + ' 個科目。' +
-      '本圖聚焦分錄筆數最低的科目，不呈現高頻科目的集中程度。';
+    var note = '分錄筆數最少的 ' + Ui.countText(accounts.length) + ' 個科目，' +
+      '查核期間共 ' + Ui.countText(concentration.distinctAccountCount) + ' 個科目';
 
     return (
       '<div class="overview-bi__body">' +
         chartContainerHtml(
           'concentration',
           'concentration overview-bi__chart--rare-accounts',
-          '分錄筆數最低的科目分布') +
+          '分錄筆數最少的科目分布') +
       '</div>' +
       '<p class="overview-bi__note">' + Ui.esc(note) + '</p>'
     );
@@ -715,7 +709,7 @@
       return sectionHtml(messageHtml(
         'empty',
         '尚未執行預篩選（選用）',
-        '在「資料驗證與測試」步驟執行預篩選後，這裡會顯示傳票建立人員分錄分布與較少使用之科目。'), '');
+        ''), '');
     }
 
     var concentration = prescreen.concentration;
@@ -725,7 +719,7 @@
         'na',
         '無法執行',
         concentration.naReason ||
-          '查核期間沒有可彙總的分錄，因此無法產生預篩選。「無法執行」與結果為 0 語意不同。'), '');
+          '查核期間沒有可彙總的分錄。'), '');
     }
 
     var tab = activeTab === 'accounts' ? 'accounts' : 'preparers';
@@ -786,7 +780,7 @@
       var option = chartOption(kind, validation, prescreen, activeTab);
       if (!option) { return; }
       if (!global.echarts || typeof global.echarts.init !== 'function') {
-        element.textContent = '圖表資產載入失敗；請重新啟動 JET。';
+        element.textContent = '圖表載入失敗，請重新開啟 JET。';
         element.classList.add('overview-bi__chart--error');
         return;
       }

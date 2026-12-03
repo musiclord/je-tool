@@ -6,7 +6,9 @@ namespace JET.Domain;
 /// 兩頁列出同一組欄位，GL(未納入測試) 最後多一欄未納入原因。選填欄位算不算已配對，和第四步、第五步讀同一份
 /// <see cref="JetFieldCatalog.AvailableGlFields"/>，所以傳票核准日選「與總帳日期相同」時也會列出。
 /// 傳票文件項次是核心欄位，自動編號時照樣列出。
-/// 欄名取自欄位目錄，和欄位配對畫面同名，查詢也依這份欄位清單產生。
+/// 欄名和資料驗證報告的檔案欄位資訊寫的配對後欄位名稱相同，例如「過帳碼_JE」，使用者在預覽與報告看到同一個名稱。
+/// 標準欄位取欄位目錄的 <see cref="JetFieldDefinition.LegacyFieldName"/>，攸關資料元素取 <see cref="GlRdeOutputNames"/>。
+/// 借貸別與未納入原因在報告上沒有配對後的名稱，照畫面的名稱。查詢也依這份欄位清單產生。
 /// </summary>
 internal static class DataPreviewGlColumns
 {
@@ -72,8 +74,10 @@ internal static class DataPreviewGlColumns
             .Select(static field => EntryColumn(field.SemanticIdentity, OptionalFieldKeys[field.SemanticIdentity])));
         if (mapping is not null)
         {
-            columns.AddRange((options?.RdeFields ?? []).Select(static field => new DataPreviewGlColumn(
-                field.FieldId, field.Label, field.ValueType, DataPreviewGlValueSource.Rde, field.FieldId)));
+            var rdeFields = options?.RdeFields ?? [];
+            var rdeNames = GlRdeOutputNames.Resolve(rdeFields);
+            columns.AddRange(rdeFields.Select(field => new DataPreviewGlColumn(
+                field.FieldId, rdeNames[field.FieldId], field.ValueType, DataPreviewGlValueSource.Rde, field.FieldId)));
         }
 
         if (dataset == DataPreviewDataset.GlExcluded)
@@ -97,7 +101,7 @@ internal static class DataPreviewGlColumns
         };
         return new DataPreviewGlColumn(
             key,
-            JetFieldCatalog.GlSemanticFieldMappingLabel(semanticIdentity),
+            field.LegacyFieldName ?? throw new InvalidOperationException($"GL 欄位 '{semanticIdentity}' 沒有報告上的名稱。"),
             valueType,
             source,
             field.SemanticSqlTarget);

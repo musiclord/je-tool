@@ -13,7 +13,7 @@ public sealed class ButtonNameUnificationFrontendTests
     public void FolderButtons_AllSayOpenFolder_AndTheirOperationsUseTheSameName()
     {
         // 頁首、第四步科目配對與報告區的按鈕都在檔案總管開啟案件資料夾，報告區那顆另外選取報告檔。
-        Assert.Contains("title=\"在檔案總管開啟目前案件的資料夾\" hidden>開啟資料夾</button>", Html(), StringComparison.Ordinal);
+        Assert.Contains("title=\"在檔案總管開啟案件資料夾\" hidden>開啟資料夾</button>", Html(), StringComparison.Ordinal);
         Assert.Contains("Ui.run('開啟資料夾', function () {", Script("app.js"), StringComparison.Ordinal);
         var validate = Script("steps", "validate-step.js");
         Assert.Contains("data-action=\"open-account-mapping-folder\">開啟資料夾</button>", validate, StringComparison.Ordinal);
@@ -26,7 +26,7 @@ public sealed class ButtonNameUnificationFrontendTests
     }
 
     [Fact]
-    public void RetryButtonsAfterAReadFailure_AllSayReload_AndPromptsNameThatButton()
+    public void RetryButtonsAfterAReadFailure_AllSayReload()
     {
         // 讀取失敗後就地重讀的按鈕都寫「重新載入」，和共用讀取失敗提示的按鈕同一個字。
         Assert.Contains("controlAttributes(retryAttributes) + '>重新載入</button>'", Script("ui-core.js"), StringComparison.Ordinal);
@@ -39,10 +39,6 @@ public sealed class ButtonNameUnificationFrontendTests
         var saved = Script("steps", "filter-step-saved.js");
         Assert.Contains("data-scenario-retry>重新載入</button>", saved, StringComparison.Ordinal);
         Assert.Contains("data-action=\"delete-preview-retry\" data-collapsible hidden>重新載入</button>", Script("app.js"), StringComparison.Ordinal);
-
-        // 提示句用「」指名按鈕時，寫的是畫面上那顆按鈕的字。
-        Assert.Contains("'讀取來源值失敗，可按「重新載入」。'", mapping, StringComparison.Ordinal);
-        Assert.Contains("'<p>可按「重新載入」重試。</p>'", saved, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -98,12 +94,11 @@ public sealed class ButtonNameUnificationFrontendTests
         var mapping = Script("steps", "mapping-step.js");
         Assert.Contains("<label>如何區分人工與自動<select", mapping, StringComparison.Ordinal);
         Assert.Contains("[['reject', '分別指定人工、自動'], ['automatic', '只指定人工代碼'],", mapping, StringComparison.Ordinal);
-        Assert.Contains("'人工與自動代碼各需至少一個值；只想指定一側時，請在「如何區分人工與自動」選「只指定人工代碼」或「只指定自動代碼」'",
+        Assert.Contains("'人工與自動代碼各需至少一個值，或在「如何區分人工與自動」改選只指定一側'",
             mapping, StringComparison.Ordinal);
-        Assert.Contains("'值太多，只列出最常出現的幾種；可以改成只指定一側的代碼，其餘非空白值依「如何區分人工與自動」的選擇歸類。'",
-            mapping, StringComparison.Ordinal);
-        Assert.Contains("'值太多，只列出最常出現的幾種；沒有列出的值依「如何區分人工與自動」的選擇歸類。'", mapping, StringComparison.Ordinal);
-        Assert.Contains("'」未歸類為人工或自動，請歸類，或改成只指定一側的代碼。'", mapping, StringComparison.Ordinal);
+        Assert.DoesNotContain("值太多，只列出最常出現的幾種", mapping, StringComparison.Ordinal);
+        Assert.Contains("'。來源值太多，系統只列出最常出現的幾種。'", mapping, StringComparison.Ordinal);
+        Assert.Contains("'」未歸類為人工或自動，請歸類或改成只指定一側的代碼'", mapping, StringComparison.Ordinal);
         foreach (var retired in new[] { "判定方式", "只列一側", "只列人工", "只列自動" })
         {
             Assert.DoesNotContain(retired, mapping, StringComparison.Ordinal);
@@ -121,8 +116,6 @@ public sealed class ButtonNameUnificationFrontendTests
         // 授權編製人員清單卡片上方寫「來源檔：檔名」，同一張卡片其他地方也叫「來源檔」。
         var import = Script("steps", "import-step.js");
         Assert.Contains("'<p>來源檔：' + Ui.esc(draft.fileName) + '</p>'", import, StringComparison.Ordinal);
-        Assert.Contains("'<p>下方是來源檔前 10 列。完成匯入後，授權編製人員清單只保留選定欄位去除空白及重複後的識別值。</p>'",
-            import, StringComparison.Ordinal);
         Assert.Contains("'<p role=\"alert\">來源檔預覽失敗：'", import, StringComparison.Ordinal);
         Assert.Contains("data-action=\"retry-authorized-preparer-preview\">重讀來源檔預覽</button>", import, StringComparison.Ordinal);
         Assert.Equal(2, Occurrences(import, "Ui.run('讀取授權編製人員清單來源檔預覽'"));

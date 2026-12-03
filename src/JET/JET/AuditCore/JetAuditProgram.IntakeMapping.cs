@@ -193,8 +193,13 @@ internal sealed class AccountMappingProjection
     // 匯入檔裡案件還沒有的分類名稱，依第一次出現的順序排列。同一個名稱不分大小寫，只保留第一次出現的寫法。
     private readonly Dictionary<string, AccountCategory> _newCategories =
         new(StringComparer.OrdinalIgnoreCase);
-    private readonly List<string> _firstErrors = [];
+    // 前幾列的錯誤。UnknownCategory 標出照欄位順序認出分類欄、分類又不存在的列，怎麼改的那一句由 ListErrors 決定放在哪裡。
+    private readonly List<(string Text, bool UnknownCategory)> _firstErrors = [];
     private int _errorCount;
+
+    // 照欄位順序認出分類欄、分類又不存在時，告訴使用者怎麼改的那一句。
+    private static readonly string UnknownCategoryNextStep =
+        $"請改用現有分類，或把欄名改成「{AccountMappingColumnMatcher.CategoryColumnName}」";
 
     /// <summary>匯入前案件的科目分類，新增的分類會接在這份清單後面。</summary>
     internal AccountCategorySnapshot CategorySnapshot => _categorySnapshot;
@@ -228,14 +233,14 @@ internal sealed class AccountMappingProjection
         var code = rawCode?.Trim();
         if (string.IsNullOrEmpty(code))
         {
-            AddError($"第 {row.SourceRowNumber} 列：科目編號空白。");
+            AddError($"第 {row.SourceRowNumber} 列：科目編號空白");
             return;
         }
 
         row.Values.TryGetValue(_categoryColumn, out var rawCategory);
-        if (!TryResolveCategory(rawCategory, out var category, out var categoryError))
+        if (!TryResolveCategory(rawCategory, out var category, out var categoryError, out var unknownCategory))
         {
-            AddError($"第 {row.SourceRowNumber} 列：{categoryError}");
+            AddError($"第 {row.SourceRowNumber} 列：{categoryError}", unknownCategory);
             return;
         }
 
@@ -250,13 +255,13 @@ internal sealed class AccountMappingProjection
         // 長度上限沿用 TextStorageLimits 的共用值。文字超過上限時不會自動截短，這一列會記成錯誤，整批匯入都不儲存。
         if (code.Length > TextStorageLimits.KeyUtf16CodeUnits)
         {
-            AddError($"第 {row.SourceRowNumber} 列：科目編號超過 {TextStorageLimits.KeyUtf16CodeUnits} 個字，請縮短來源資料。");
+            AddError($"第 {row.SourceRowNumber} 列：科目編號超過 {TextStorageLimits.KeyUtf16CodeUnits} 個字");
             return;
         }
 
         if (name?.Length > TextStorageLimits.TextUtf16CodeUnits)
         {
-            AddError($"第 {row.SourceRowNumber} 列：科目名稱超過 {TextStorageLimits.TextUtf16CodeUnits} 個字，請縮短來源資料。");
+            AddError($"第 {row.SourceRowNumber} 列：科目名稱超過 {TextStorageLimits.TextUtf16CodeUnits} 個字");
             return;
         }
 
@@ -288,7 +293,7 @@ internal sealed class AccountMappingProjection
         {
             throw new JetActionException(
                 JetErrorCodes.ProjectionFailed,
-                $"科目配對範本有 {CountText.Format(_errorCount)} 列無法讀取，本次匯入未儲存：{string.Join(" ", _firstErrors)}");
+                $"科目配對範本有 {CountText.Format(_errorCount)} 列無法讀取，本次未匯入：{ListErrors()}");
         }
 
         var rows = _projected.Values.ToArray();
@@ -305,9 +310,10 @@ internal sealed class AccountMappingProjection
     /// <summary>
     /// 分類欄的每一格先比對案件已有的分類。比對不到的名稱當成新的自訂分類，做法和舊版範本可以自行新增分類一樣。
     /// </summary>
-    private bool TryResolveCategory(string? raw, out AccountCategory category, out string error)
+    private bool TryResolveCategory(string? raw, out AccountCategory category, out string error, out bool unknownCategory)
     {
         error = string.Empty;
+        unknownCategory = false;
         if (AccountCategoryCatalog.TryResolveImportCategory(_categorySnapshot, raw, out category))
         {
             return true;
@@ -322,14 +328,14 @@ internal sealed class AccountMappingProjection
         // 分類欄是照欄位順序認出來的時候，選到的可能不是科目配對的檔案或工作表，所以這時不把那一欄的內容當成新分類，而是回報錯誤。
         if (_categoryColumnFoundByPosition)
         {
-            error = $"分類「{label}」不在本案件的科目分類中（{AccountCategoryCatalog.LabelList(_categorySnapshot)}），請改用清單中的分類名稱；"
-                + $"要新增分類，請先把這一欄的欄名改成「{AccountMappingColumnMatcher.CategoryColumnName}」。";
+            error = $"分類「{label}」不存在";
+            unknownCategory = true;
             return false;
         }
 
         if (label.Length > AccountCategoryInvariant.MaxLabelLength)
         {
-            error = $"分類名稱超過 {AccountCategoryInvariant.MaxLabelLength} 個字，請縮短來源資料。";
+            error = $"分類名稱超過 {AccountCategoryInvariant.MaxLabelLength} 個字";
             return false;
         }
 
@@ -344,13 +350,27 @@ internal sealed class AccountMappingProjection
         return true;
     }
 
-    private void AddError(string message)
+    private void AddError(string message, bool unknownCategory = false)
     {
         _errorCount++;
         if (_firstErrors.Count < MaxReportedErrors)
         {
-            _firstErrors.Add(message);
+            _firstErrors.Add((message, unknownCategory));
         }
+    }
+
+    /// <summary>
+    /// 用「、」列出前幾列的錯誤。只有一列是分類不存在時，那一列的句子直接接著寫怎麼改。
+    /// 好幾列都是分類不存在時，每列只寫哪個分類不存在，怎麼改在最後寫一次，同一句不重複出現。
+    /// </summary>
+    private string ListErrors()
+    {
+        var unknownCategoryCount = _firstErrors.Count(error => error.UnknownCategory);
+        var listed = string.Join("、", _firstErrors.Select(error =>
+            error.UnknownCategory && unknownCategoryCount == 1
+                ? $"{error.Text}，{UnknownCategoryNextStep}"
+                : error.Text));
+        return unknownCategoryCount > 1 ? $"{listed}。{UnknownCategoryNextStep}" : listed;
     }
 
 }
@@ -372,7 +392,7 @@ internal sealed record AccountMappingResult(
             var positional = new[] { (columns.Code, "科目編號"), (columns.Name, "科目名稱"), (columns.Category, "科目分類") }
                 .Where(item => item.Item1.Method == AccountMappingColumnResolver.MatchMethod.Position)
                 .Select(item => $"「{item.Item1.Column}」為{item.Item2}").ToArray();
-            return positional.Length == 0 ? null : "部分欄名無法辨識，已依欄位順序對應：" + string.Join("、", positional) + "。請確認科目配對預覽。";
+            return positional.Length == 0 ? null : "部分欄名無法辨識，已依欄位順序對應：" + string.Join("、", positional) + "。";
         }
     }
 }
@@ -442,7 +462,7 @@ internal sealed class AuthorizedPreparerProjection
             if (_firstErrors.Count < MaxReportedErrors)
             {
                 _firstErrors.Add(
-                    $"第 {row.SourceRowNumber} 列：人員識別值超過 {TextStorageLimits.KeyUtf16CodeUnits} 個字，請縮短來源資料或改選其他識別欄。");
+                    $"第 {row.SourceRowNumber} 列：人員識別值超過 {TextStorageLimits.KeyUtf16CodeUnits} 個字");
             }
 
             return;
@@ -469,12 +489,12 @@ internal sealed class AuthorizedPreparerProjection
         {
             throw new JetActionException(
                 JetErrorCodes.ProjectionFailed,
-                $"授權編製人員清單有 {CountText.Format(_errorCount)} 列無法讀取，本次匯入未儲存：{string.Join(" ", _firstErrors)}");
+                $"授權編製人員清單有 {CountText.Format(_errorCount)} 列無法讀取，本次未匯入：{string.Join("、", _firstErrors)}");
         }
 
         if (_names.Count == 0)
             throw new JetActionException(JetErrorCodes.InvalidPayload,
-                "選取的人員識別欄沒有任何有效識別值。請改選其他識別欄，或換檔後重新匯入。", field: "sourceColumn");
+                "選取的人員識別欄沒有任何有效識別值，請改選其他識別欄或換檔。", field: "sourceColumn");
         return _names.ToArray();
     }
 
@@ -1052,7 +1072,7 @@ public static partial class JetAuditProgram
             if (name?.Length > TextStorageLimits.CalendarDayNameUtf16CodeUnits)
             {
                 errors.Add(
-                    $"第 {row.SourceRowNumber} 列：「{nameColumn}」超過 {TextStorageLimits.CalendarDayNameUtf16CodeUnits} 個字，請縮短來源資料");
+                    $"第 {row.SourceRowNumber} 列：「{nameColumn}」超過 {TextStorageLimits.CalendarDayNameUtf16CodeUnits} 個字");
                 continue;
             }
 
@@ -1064,7 +1084,7 @@ public static partial class JetAuditProgram
 
         if (errors.Count > 0)
         {
-            var detail = string.Join("；", errors.Take(10));
+            var detail = string.Join("、", errors.Take(10));
             throw new JetActionException(
                 JetErrorCodes.ProjectionFailed,
                 $"檔案有 {CountText.Format(errors.Count)} 列無法讀取：{detail}");

@@ -99,7 +99,7 @@ public sealed class AccountMappingImportSummaryTests
             Assert.NotNull(await mappings.FindStateAsync(id, CancellationToken.None));
             Assert.Equal(JsonValueKind.Null, result.GetProperty("staleState").ValueKind);
             Assert.Equal(JsonValueKind.Null, result.GetProperty("reports").ValueKind);
-            Assert.Equal("變更已儲存，但畫面上的結果狀態與報告清單沒有更新；重新開啟案件就會更新，不必重做變更。",
+            Assert.Equal("變更已儲存，但畫面上的結果狀態與報告清單沒有更新，重新開啟案件就會更新。",
                 result.GetProperty("reportWarning").GetString());
             Assert.True(result.GetProperty("invalidatedResults").GetProperty("Filter").GetBoolean());
             var stateEvent = Assert.Single(log.Snapshot(), entry => entry.EventName == "workflow_state.read_failed");

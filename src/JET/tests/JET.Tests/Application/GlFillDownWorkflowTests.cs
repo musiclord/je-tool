@@ -88,10 +88,10 @@ public sealed class GlFillDownWorkflowTests
         // GL 是整理後的值：每張傳票的續列帶著第一列的傳票號碼與日期，項次照傳票自動編號。沒勾選的攸關資料元素欄照原樣空白。
         var gl = await host.DispatchAsync("query.dataPreview", """{ "dataset": "gl" }""");
         Assert.Equal(5, gl.GetProperty("totalCount").GetInt64());
-        Assert.Equal(["JV-1", "JV-1", "JV-2", "JV-2", "JV-2"], Column(gl, "傳票號碼"));
-        Assert.Equal(["2025-03-01", "2025-03-01", "2025-03-04", "2025-03-04", "2025-03-04"], Column(gl, "總帳日期"));
-        Assert.Equal(["1", "2", "1", "2", "3"], Column(gl, "傳票文件項次"));
-        Assert.Equal(["財務部", null, "業務部", "業務部", null], Column(gl, "部門"));
+        Assert.Equal(["JV-1", "JV-1", "JV-2", "JV-2", "JV-2"], Column(gl, "傳票號碼_JE"));
+        Assert.Equal(["2025-03-01", "2025-03-01", "2025-03-04", "2025-03-04", "2025-03-04"], Column(gl, "總帳日期_JE"));
+        Assert.Equal(["1", "2", "1", "2", "3"], Column(gl, "傳票文件項次_JE_S"));
+        Assert.Equal(["財務部", null, "業務部", "業務部", null], Column(gl, "部門_JE"));
 
         // PBC-GL 保持原樣：續列的傳票號碼與日期還是空白。
         var pbc = await host.DispatchAsync("query.dataPreview", """{ "dataset": "pbcGl" }""");
@@ -115,7 +115,7 @@ public sealed class GlFillDownWorkflowTests
         Assert.Equal(2, effective.GetProperty("totalCount").GetInt64());
         var excluded = await host.DispatchAsync("query.dataPreview", """{ "dataset": "glExcluded" }""");
         Assert.Equal(3, excluded.GetProperty("totalCount").GetInt64());
-        Assert.Equal([null, null, null], Column(excluded, "傳票號碼"));
+        Assert.Equal([null, null, null], Column(excluded, "傳票號碼_JE"));
     }
 
     // 填補是對來源欄做的：總帳日期和傳票核准日配同一個來源欄時只勾總帳日期，傳票核准日也一起填補，
@@ -146,7 +146,7 @@ public sealed class GlFillDownWorkflowTests
         Assert.Equal(6, committed.GetProperty("fillDownCount").GetInt64());
 
         var gl = await host.DispatchAsync("query.dataPreview", """{ "dataset": "gl" }""");
-        Assert.Equal(["2025-03-01", "2025-03-01", "2025-03-04", "2025-03-04", "2025-03-04"], Column(gl, "傳票核准日"));
+        Assert.Equal(["2025-03-01", "2025-03-01", "2025-03-04", "2025-03-04", "2025-03-04"], Column(gl, "傳票核准日_JE"));
 
         var loaded = await host.DispatchAsync("project.load", JsonSerializer.Serialize(new { projectId }));
         Assert.Equal(["voucherNumber", "glDate", "approvalDate"],
@@ -312,11 +312,11 @@ public sealed class GlFillDownWorkflowTests
 
         var gl = await host.DispatchAsync("query.dataPreview", """{ "dataset": "gl" }""");
         Assert.Equal(7, gl.GetProperty("totalCount").GetInt64());
-        Assert.Equal(["JV-1", "JV-1", "JV-2", "JV-2", "JV-2", null, "JV-3"], Column(gl, "傳票號碼"));
+        Assert.Equal(["JV-1", "JV-1", "JV-2", "JV-2", "JV-2", null, "JV-3"], Column(gl, "傳票號碼_JE"));
         Assert.Equal(
             ["2025-03-01", "2025-03-01", "2025-03-04", "2025-03-04", "2025-03-04", "2025-03-06", "2025-03-06"],
-            Column(gl, "總帳日期"));
-        Assert.Equal(["財務部", null, "業務部", "業務部", null, "財務部", null], Column(gl, "部門"));
+            Column(gl, "總帳日期_JE"));
+        Assert.Equal(["財務部", null, "業務部", "業務部", null, "財務部", null], Column(gl, "部門_JE"));
     }
 
     // INF 主表與底稿 step2 可靠性測試共用的版面：樣本從第 53 列起，B 欄傳票號碼、E 欄借貸代號、J 欄分錄來源。

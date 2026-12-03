@@ -86,7 +86,7 @@ internal static class ProjectWorkFileWriter
             {
                 throw new JetActionException(
                     JetErrorCodes.FileReadError,
-                    $"{fileName} 無法寫入。請先關閉 Excel 或其他開啟檔案的程式，並確認檔案不是唯讀且有寫入權限，再產生一次。",
+                    $"{fileName} 無法寫入，請關閉開啟這個檔案的程式，並確認檔案不是唯讀且有寫入權限。",
                     innerException: exception);
             }
             return new WriteResult(finalPath, Created: true);
@@ -95,7 +95,7 @@ internal static class ProjectWorkFileWriter
         {
             throw new JetActionException(
                 JetErrorCodes.FileReadError,
-                $"{fileName} 正被其他程式開著，通常是 Excel。關閉後再產生一次即可。",
+                $"{fileName} 正被其他程式開啟，請關閉後再產生一次。",
                 innerException: exception);
         }
         finally

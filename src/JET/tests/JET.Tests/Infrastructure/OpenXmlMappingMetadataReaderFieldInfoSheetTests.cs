@@ -134,7 +134,7 @@ public sealed class OpenXmlMappingMetadataReaderFieldInfoSheetTests
                 new OpenXmlMappingMetadataReader().ReadAsync(path, CancellationToken.None));
 
             Assert.Equal(JetErrorCodes.MappingMetadataMissing, ex.Code);
-            Assert.Equal("這份檔案沒有「自動化工具-檔案欄位資訊」工作表，無法帶入欄位。請改選工作底稿，或直接在下方選擇欄位。", ex.Message);
+            Assert.Equal("這份檔案沒有「自動化工具-檔案欄位資訊」工作表，請改選工作底稿，或直接在下方選擇欄位。", ex.Message);
         }
         finally
         {
@@ -158,7 +158,7 @@ public sealed class OpenXmlMappingMetadataReaderFieldInfoSheetTests
                 new OpenXmlMappingMetadataReader().ReadAsync(path, CancellationToken.None));
 
             Assert.Equal(JetErrorCodes.MappingMetadataMissing, ex.Code);
-            Assert.Equal("「自動化工具-檔案欄位資訊」裡找不到 GL 的欄位對照表，無法帶入欄位。請改選工作底稿，或直接在下方選擇欄位。", ex.Message);
+            Assert.Equal("「自動化工具-檔案欄位資訊」裡找不到 GL 的欄位對照表，請改選工作底稿，或直接在下方選擇欄位。", ex.Message);
         }
         finally
         {
@@ -189,9 +189,9 @@ public sealed class OpenXmlMappingMetadataReaderFieldInfoSheetTests
                 new OpenXmlMappingMetadataReader().ReadAsync(unsupportedVersion, CancellationToken.None));
 
             Assert.Equal(JetErrorCodes.MappingMetadataInvalid, marker.Code);
-            Assert.Equal("檔案裡的欄位配對紀錄格式無效，無法帶入。請直接在下方選擇欄位。", marker.Message);
+            Assert.Equal("檔案裡的欄位配對紀錄格式無效，請直接在下方選擇欄位。", marker.Message);
             Assert.Equal(JetErrorCodes.MappingMetadataInvalid, version.Code);
-            Assert.Equal("檔案裡的欄位配對紀錄版本不受支援，無法帶入。請直接在下方選擇欄位。", version.Message);
+            Assert.Equal("檔案裡的欄位配對紀錄版本不受支援，請直接在下方選擇欄位。", version.Message);
         }
         finally
         {
@@ -210,8 +210,8 @@ public sealed class OpenXmlMappingMetadataReaderFieldInfoSheetTests
         var unsupported = await Assert.ThrowsAsync<JetActionException>(() => reader.ReadAsync(csv, CancellationToken.None));
         var notFound = await Assert.ThrowsAsync<JetActionException>(() => reader.ReadAsync(missing, CancellationToken.None));
 
-        Assert.Equal("由底稿匯入欄位只支援 .xlsx 檔案。請改選 .xlsx 的工作底稿，或直接在下方選擇欄位。", unsupported.Message);
-        Assert.Equal("找不到指定的檔案。請重新選擇檔案，或直接在下方選擇欄位。", notFound.Message);
+        Assert.Equal("由底稿匯入欄位只支援 .xlsx，請改選工作底稿，或直接在下方選擇欄位。", unsupported.Message);
+        Assert.Equal("找不到指定的檔案，請重新選擇，或直接在下方選擇欄位。", notFound.Message);
     }
 
     // 損壞的檔案裡，列號大到換算成 int 會溢位（超過 2,147,483,647）時，當成讀不到的檔案回報，不會變成非預期的錯誤。
@@ -343,7 +343,7 @@ public sealed class OpenXmlMappingMetadataReaderFieldInfoSheetTests
                     new OpenXmlMappingMetadataReader().ReadAsync(path, CancellationToken.None));
 
                 Assert.Equal(JetErrorCodes.MappingMetadataInvalid, ex.Code);
-                Assert.Equal("檔案裡的欄位配對紀錄格式無效，無法帶入。請直接在下方選擇欄位。", ex.Message);
+                Assert.Equal("檔案裡的欄位配對紀錄格式無效，請直接在下方選擇欄位。", ex.Message);
             }
         }
         finally
@@ -401,7 +401,7 @@ public sealed class OpenXmlMappingMetadataReaderFieldInfoSheetTests
                 new OpenXmlMappingMetadataReader().ReadAsync(path, CancellationToken.None));
 
             Assert.Equal(JetErrorCodes.MappingMetadataInvalid, ex.Code);
-            Assert.Equal("檔案裡的欄位配對紀錄格式無效，無法帶入。請直接在下方選擇欄位。", ex.Message);
+            Assert.Equal("檔案裡的欄位配對紀錄格式無效，請直接在下方選擇欄位。", ex.Message);
         }
         finally
         {
@@ -426,7 +426,7 @@ public sealed class OpenXmlMappingMetadataReaderFieldInfoSheetTests
             }
 
             Assert.Equal(JetErrorCodes.FileReadError, ex.Code);
-            Assert.Equal($"檔案「{Path.GetFileName(path)}」正被其他程式開啟（例如 Excel）。請關閉該檔案後重試。", ex.Message);
+            Assert.Equal($"檔案「{Path.GetFileName(path)}」正被其他程式開啟，請關閉後重試。", ex.Message);
         }
         finally
         {
@@ -434,5 +434,5 @@ public sealed class OpenXmlMappingMetadataReaderFieldInfoSheetTests
         }
     }
 
-    private const string UnreadableMessage = "無法讀取這份檔案。請改選能用 Excel 開啟的 .xlsx 工作底稿，或直接在下方選擇欄位。";
+    private const string UnreadableMessage = "無法讀取這份檔案，請改選 .xlsx 工作底稿，或直接在下方選擇欄位。";
 }

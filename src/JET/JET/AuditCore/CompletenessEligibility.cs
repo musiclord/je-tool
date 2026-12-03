@@ -26,19 +26,21 @@ internal sealed record CompletenessEligibilityDecision(
 /// </summary>
 internal static class CompletenessEligibility
 {
+    // 資料驗證結果沒有、過期或不完整時，下一步寫出資料驗證那一步要按的按鈕。從未執行時按鈕叫「執行驗證」，
+    // 已有結果時叫「重新執行驗證」。存下的結果讀不出產生時間時也回過期的那一句，所以那一句定義在 ResultMessages。
+    // 產生報告前解析驗證結果失敗時，也回不完整的那一句。
     private const string MissingCurrentValidationReason =
-        "目前資料尚無可用的資料驗證結果，請重新執行資料驗證。";
+        "尚無資料驗證結果，請按「執行驗證」。";
 
-    private const string StaleValidationReason =
-        "目前完整性驗證結果已過期，請重新執行資料驗證。";
+    private const string StaleValidationReason = ResultMessages.ValidationStale;
 
-    private const string IncompleteValidationReason =
-        "目前完整性驗證結果不完整，請重新執行資料驗證。";
+    internal const string IncompleteValidationReason =
+        "資料驗證結果不完整，請按「重新執行驗證」。";
 
-    // 提醒先寫哪一項沒通過，用字和卡片上的狀態一致，接著說明是 JET 存下的 GL 有誤，以及要回哪一步按哪個按鈕。
-    // 畫面上不說明比對方式，也不要求使用者輸出支援日誌。
+    // 提醒先寫存下的分錄和來源哪裡不符，接著寫要到哪一步按哪個按鈕。重新確認配對會清掉資料驗證結果，
+    // 所以最後寫「重新執行驗證」這件事，不寫成按鈕名稱。畫面上不說明比對方式，也不要求使用者輸出支援日誌。
     private const string StoredTotalsMismatchReason =
-        "存入筆數與合計核對未通過：JET 存下的 GL 分錄筆數或金額有誤。請回第三步「GL 欄位配對」按「重新確認配對」，再重新執行驗證。";
+        "確認配對存下的筆數或合計和來源不符，請到「欄位配對」按「重新確認配對」後重新執行驗證。";
 
     // 這句只接在 GL 與 TB 逐科目比對的提醒後面。差異來自案件資料時使用者可以說明原因，但 JET 自己存錯時沒有原因可說明，
     // 所以存入筆數與合計核對的提醒後面不接這句。

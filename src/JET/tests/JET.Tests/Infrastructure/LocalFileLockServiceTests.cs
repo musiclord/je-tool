@@ -135,10 +135,10 @@ public sealed class LocalFileLockServiceTests
     }
 
     /// <summary>
-    /// 鎖檔的位置被資料夾占住時，開案會寫出原因與下一步，這個案件不會被鎖定；資料夾移走後就照常鎖定。
+    /// 鎖檔的位置被資料夾占住時，開案會寫出無法開啟與下一步，這個案件不會被鎖定；資料夾移走後就照常鎖定。
     /// </summary>
     [Fact]
-    public async Task Acquire_WhenTheLockLocationIsAFolder_ReportsTheReason_AndWorksOnceTheFolderIsGone()
+    public async Task Acquire_WhenTheLockLocationIsAFolder_SaysTheCaseCannotOpen_AndWorksOnceTheFolderIsGone()
     {
         using var root = new TempProjectRoot();
         var folder = CreateProjectFolder(root, "案件A");
@@ -149,13 +149,28 @@ public sealed class LocalFileLockServiceTests
         var error = await Assert.ThrowsAsync<JetActionException>(
             () => service.AcquireAsync("案件A", "user-a", CancellationToken.None));
         Assert.Equal(JetErrorCodes.FileReadError, error.Code);
-        Assert.Equal(
-            "無法確認案件鎖定檔的位置是否安全，系統沒有開始作業。請確認 JET 資料夾的權限，或重新啟動 JET。",
-            error.Message);
+        Assert.Equal("無法開啟這個案件，請重新啟動 JET", error.Message);
 
         Directory.Delete(blocker);
         Assert.IsType<LockOutcome.Acquired>(
             await service.AcquireAsync("案件A", "user-a", CancellationToken.None));
+    }
+
+    /// <summary>
+    /// 刪除案件時鎖不住案件，訊息寫無法刪除，不寫無法開啟。
+    /// </summary>
+    [Fact]
+    public async Task DeletionLock_WhenTheLockLocationIsAFolder_SaysTheCaseCannotBeDeleted()
+    {
+        using var root = new TempProjectRoot();
+        var folder = CreateProjectFolder(root, "案件A");
+        Directory.CreateDirectory(Path.Combine(root.Path, ".project-session-案件A.lock"));
+        using var service = new LocalFileLockService(folder);
+
+        var error = await Assert.ThrowsAsync<JetActionException>(
+            () => service.TryAcquireAsync("案件A", "user-a", CancellationToken.None));
+        Assert.Equal(JetErrorCodes.FileReadError, error.Code);
+        Assert.Equal("無法刪除這個案件，請重新啟動 JET", error.Message);
     }
 
     /// <summary>

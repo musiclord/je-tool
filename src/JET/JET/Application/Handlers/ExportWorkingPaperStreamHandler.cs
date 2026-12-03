@@ -67,7 +67,7 @@ public sealed class ExportWorkingPaperStreamHandler : IApplicationActionHandler
             projectId,
             ResultKind.Prescreen,
             cancellationToken);
-        latestPrescreen = RuleLogicVersions.IsCurrent(latestPrescreen) ? latestPrescreen : null;
+        latestPrescreen = WorkflowResultStateSupport.IsUsableResult(latestPrescreen) ? latestPrescreen : null;
         var staleState = await resultStaleStateStore.ReadAsync(projectId, cancellationToken);
         var filterDataRevision = await resultStaleStateStore.ReadFilterDataRevisionAsync(projectId, cancellationToken);
         var scenarios = await scenarioStore.ListAsync(projectId, cancellationToken);
@@ -95,17 +95,13 @@ public sealed class ExportWorkingPaperStreamHandler : IApplicationActionHandler
         // 儲存情境時已經存下每個情境的結果，匯出底稿直接使用存好的結果，不會重算。這裡只用重算前那一套檢查，確認選定的情境仍能套用。
         // 結果標成過期時，才只重算選定的情境。未選的情境仍然保存，但不會因此取得「全案已更新」狀態。
         SupportOperationStage.Enter("filter_materialize");
-        if (selectedPositions.Count > 0)
-        {
-            if (staleState.Filter)
-            {
-                await materializeService.MaterializeSelectedAsync(projectId, document, scenarios, selectedPositions, cancellationToken);
-            }
-            else
-            {
-                await materializeService.RequireUsableAsync(projectId, document, scenarios, selectedPositions, cancellationToken);
-            }
-        }
+        await materializeService.EnsureHitsForExportAsync(
+            projectId,
+            document,
+            scenarios,
+            selectedPositions,
+            hitsStale: staleState.Filter,
+            cancellationToken);
 
         var filterResultsCurrent = !(await resultStaleStateStore.ReadAsync(projectId, cancellationToken)).Filter;
 

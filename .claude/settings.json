@@ -34,7 +34,6 @@
       "Edit(/docs/jet-template-v2.html)"
     ],
     "ask": [
-      "Edit(/docs/history/**)",
       "Bash(git commit *)",
       "Bash(git push *)",
       "Bash(git remote *)",

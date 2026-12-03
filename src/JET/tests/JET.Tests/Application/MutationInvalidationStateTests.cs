@@ -27,6 +27,7 @@ public sealed class MutationInvalidationStateTests
                 "calendar.setNonWorkingDays", "project.update.date"
             }) data.Add(provider, action, false, true, true);
             data.Add(provider, "calendar.sameNonWorkingDays", false, false, false);
+            data.Add(provider, "accountCategory.sameCategories", false, false, false);
             data.Add(provider, "project.update.metadata", false, false, false);
         }
         return data;
@@ -86,7 +87,7 @@ public sealed class MutationInvalidationStateTests
             AssertInvalidated(response.GetProperty("invalidatedResults"), false, true, true);
             AssertFlags(response.GetProperty("staleState"), false, true, false);
             Assert.Equal(JsonValueKind.Null, response.GetProperty("reports").ValueKind);
-            Assert.Equal("變更已儲存，但報告清單沒有更新；重新開啟案件就會更新，不必重做變更。",
+            Assert.Equal("變更已儲存，但報告清單沒有更新，重新開啟案件就會更新。",
                 response.GetProperty("reportWarning").GetString());
         }
         var loaded = await host.DispatchAsync("project.load", JsonSerializer.Serialize(new { projectId = prepared.Id }));
@@ -107,8 +108,20 @@ public sealed class MutationInvalidationStateTests
             var loaded = await host.DispatchAsync("project.load", JsonSerializer.Serialize(new { projectId = id }));
             var categorySnapshot = loaded.GetProperty("accountCategory");
             var categories = JsonNode.Parse(categorySnapshot.GetProperty("categories").GetRawText())!.AsArray();
-            categories[0]!["label"] = "合成改名";
+            // 內建分類的名稱不能修改，所以用新增一個分類來代表一次分類修改。
+            categories.Add(new JsonObject
+            {
+                ["label"] = "合成新增分類", ["ordinal"] = categories.Count, ["semanticRole"] = AccountCategoryBuiltIns.OthersRole
+            });
             return await host.DispatchAsync(action, JsonSerializer.Serialize(new { revision = categorySnapshot.GetProperty("revision").GetInt32(), categories }));
+        }
+        if (action == "accountCategory.sameCategories")
+        {
+            // 讀回目前的分類，原樣帶同一個版本送回。
+            var loaded = await host.DispatchAsync("project.load", JsonSerializer.Serialize(new { projectId = id }));
+            var categorySnapshot = loaded.GetProperty("accountCategory");
+            var categories = JsonNode.Parse(categorySnapshot.GetProperty("categories").GetRawText())!.AsArray();
+            return await host.DispatchAsync("accountCategory.save", JsonSerializer.Serialize(new { revision = categorySnapshot.GetProperty("revision").GetInt32(), categories }));
         }
         if (action == "project.update.metadata") return await host.DispatchAsync("project.update", """{"clientName":"合成改名"}""");
         if (action == "project.update.date") return await host.DispatchAsync("project.update", """{"prepStartDate":"2025-12-31"}""");

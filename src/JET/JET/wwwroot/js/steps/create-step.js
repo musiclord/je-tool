@@ -44,11 +44,6 @@
     );
   }
 
-  // databaseProvider 的顯示名稱。JET 只建立 SQLite 案件，所以建案表單沒有讓使用者選擇的欄位。
-  function providerLabel() {
-    return 'SQLite（本機檔案）';
-  }
-
   function kv(label, value) {
     return (
       '<div class="kv-list__row">' +
@@ -62,7 +57,7 @@
     var user = state.currentUser;
     var name = user && user.shortName ? user.shortName : '目前 Windows 帳號';
     return '<p class="form-notice form-notice--info create-form__operator" data-bind="create-operator"><span>目前帳號：<strong>' + Ui.esc(name) +
-      '</strong>。建立案件時由系統取得，不能自行更改。</span></p>';
+      '</strong></span></p>';
   }
 
   // whoAmI 的回應可能在使用者開始填表之後才回來，所以只更新身分這一行，不重建還沒儲存的案件表單。
@@ -138,15 +133,15 @@
     // 期末財報準備日早於查核起始日，或晚於查核截止日超過一年時顯示提醒。提示只說明目前的狀態，判斷規則不寫在提示裡。
     // 句子和後端 ProjectMetadataRules.PreparationDateWarning 一字不差，儲存後回傳的提醒才不會換一種說法。
     // 顯示時先寫文字再展開，收起時保留原本的文字，讓提示帶著內容收合。
-    if (unusual) { warning.textContent = '期末財報準備日與查核期間不相符，請確認年份；不影響後續操作。'; }
+    if (unusual) { warning.textContent = '期末財報準備日與查核期間不相符，請確認年份。'; }
     warning.hidden = !unusual;
   }
 
   // 查核期間建案後不能修改，年份明顯打錯時在送出前指出是哪一欄。
   // 兩句和後端 ProjectMetadataRules 的 PeriodStartYearOutOfRange、PeriodEndYearOutOfRange 一字不差。
   var periodYearMessages = {
-    periodStart: '查核起始日的年份須在 1900 到 2100 之間。請修正年份後再建立案件。',
-    periodEnd: '查核截止日的年份須在 1900 到 2100 之間。請修正年份後再建立案件。'
+    periodStart: '查核起始日的年份須在 1900 到 2100 之間',
+    periodEnd: '查核截止日的年份須在 1900 到 2100 之間'
   };
 
   // 回傳第一個年份不在 1900 到 2100 的欄位名稱，都合格時回傳 null。年份多於四位數也算不合格；
@@ -174,12 +169,10 @@
     var values = metadataDraft.values;
     return '<form class="form" data-bind="project-update-form" data-motion-key="metadata-form">' +
       '<h3>修改案件資料</h3>' +
-      // 這裡不寫「已匯出的報告與工作底稿不會改寫」這類保證句，免得常駐說明太多。
-      '<p>案件名稱與查核期間不能修改。</p>' +
+      // 表單只放建案後還能改的三欄，案件名稱與查核期間在上方摘要唯讀顯示，所以不另外說明哪些欄不能改。
       formRow('clientName', '客戶名稱', 'text', false, values.clientName) +
       formRow('projectCode', '案件編號', 'text', false, values.projectCode) +
       formRow('prepStartDate', '期末財報準備日', 'date', false, values.prepStartDate) +
-      '<p class="rule-card__sub">修改期末財報準備日後，預篩選需要重新計算。</p>' +
       Ui.downstreamResetNoticeHtml(Store.getState()) +
       preparationWarningHtml() +
       '<div id="project-update-error" class="form-notice" data-bind="project-update-error" data-collapsible role="alert" tabindex="-1" hidden></div>' +
@@ -257,13 +250,13 @@
     var known = !(state.staleState && state.staleState.validation) && summary &&
       Number.isInteger(summary.voucherNumberCount) && summary.voucherNumberCount >= 0 &&
       Number.isInteger(summary.entryCount) && summary.entryCount >= 0;
+    // 還沒執行資料驗證或結果已過期時，不顯示這一段。
+    if (!known) { return ''; }
     var text;
-    // 尚未確認與未發現都只是說明，用中性樣式。有發現時需要注意，但不擋住操作，所以用注意色。紅色只留給錯誤。
+    // 未發現只是說明，用中性樣式。有發現時需要注意，但不擋住操作，所以用注意色。紅色只留給錯誤。
     var variant = 'form-notice--info';
-    if (!known) {
-      text = '傳票號碼是否用於不同總帳日期尚未確認。請在第四步執行資料驗證後查看；仍可繼續目前作業。';
-    } else if (summary.voucherNumberCount === 0) {
-      text = '目前 GL 中未發現同一傳票號碼出現在不同總帳日期。';
+    if (summary.voucherNumberCount === 0) {
+      text = 'GL 未發現同一傳票號碼出現在不同總帳日期';
     } else {
       variant = 'form-notice--warning';
       text = 'GL 有 ' + Ui.countText(summary.voucherNumberCount) + ' 個傳票號碼出現在不同總帳日期（共 ' +
@@ -288,7 +281,6 @@
             kv('建案者', state.project.operatorId) +
             kv('查核期間', (state.project.periodStart || '—') + ' ～ ' + (state.project.periodEnd || '—')) +
             kv('期末財報準備日', state.project.prepStartDate || '—') +
-            kv('資料儲存方式', providerLabel()) +
           '</dl>' +
           voucherNumberAcrossGlDatesHtml(state) +
           metadataEditorHtml() +
@@ -317,7 +309,7 @@
           formRow('periodEnd', '查核截止日', 'date', true, filled('periodEnd')) +
           formRow('prepStartDate', '期末財報準備日', 'date', false, filled('prepStartDate')) +
           preparationWarningHtml() +
-          '<p class="rule-card__sub">查核期間決定哪些分錄納入測試。案件名稱與查核期間建立後不能修改，填錯時要另外建立新案件。期末財報準備日用於「財報準備日起核准」條件，可以先留空，建立後再按「修改案件資料」補填。</p>' +
+          '<p class="rule-card__sub">案件名稱與查核期間建立後不能修改</p>' +
           '<div id="create-form-error" class="form-notice create-form__error" data-bind="create-error" data-collapsible role="alert" tabindex="-1" hidden></div>' +
           '<div class="panel__actions">' +
             '<button type="submit" class="btn">建立案件</button>' +
@@ -359,7 +351,7 @@
         showCreateError(form, problem);
       }
       if (!payload.projectName) {
-        showProblem({ field: 'projectName', message: '案件名稱不可為空白，請輸入可辨識這個案件的名稱。' });
+        showProblem({ field: 'projectName', message: '案件名稱不可為空白。' });
         return;
       }
       // 先檢查年份，因為年份多於四位數的日期用字串比較會排錯順序，不能交給下面的起訖比較。
@@ -369,7 +361,7 @@
         return;
       }
       if (payload.periodStart && payload.periodEnd && payload.periodStart > payload.periodEnd) {
-        showProblem({ field: 'periodStart', message: '查核起始日不能晚於查核截止日，請調整日期後再建立案件。' });
+        showProblem({ field: 'periodStart', message: '查核起始日不可晚於查核截止日' });
         return;
       }
 

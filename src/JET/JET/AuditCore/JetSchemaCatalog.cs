@@ -62,7 +62,7 @@ internal sealed record SchemaTableEntry(
 /// 實體表名從資料預覽的名稱轉寫而來，例如 <c>pbc_gl</c>、<c>gl</c>。
 /// 這份登錄把兩套名稱並列，資料預覽才能用審計用名稱顯示。
 ///
-/// 對外只有幾個查詢入口：<see cref="All"/>、<see cref="ByAudience"/>、<see cref="ByLayer"/>、<see cref="ResolveCanonical"/> 與 <see cref="TryGet"/>。
+/// 對外只有幾個查詢入口：<see cref="All"/>、<see cref="ByAudience"/>、<see cref="ResolveCanonical"/> 與 <see cref="TryGet"/>。
 /// 內容全部寫在 <see cref="All"/> 這一張表裡，新增資料表時加一列即可，不必在各處加判斷。
 /// 實體表要照 Infrastructure 的 SchemaSql 逐一登錄。漏登錄時，拿 sqlite_master 比對這份登錄的測試會失敗。
 ///
@@ -157,10 +157,6 @@ internal static class JetSchemaCatalog
     /// <summary>指定曝光程度的條目。</summary>
     public static IEnumerable<SchemaTableEntry> ByAudience(SchemaAudience audience) =>
         All.Where(entry => entry.Audience == audience);
-
-    /// <summary>指定層的條目。</summary>
-    public static IEnumerable<SchemaTableEntry> ByLayer(SchemaLayer layer) =>
-        All.Where(entry => entry.Layer == layer);
 
     /// <summary>用實體表名找登錄的條目，大小寫要完全相同。沒有登錄的表回傳 false，也不會自己補一筆預設條目。</summary>
     public static bool TryGet(string physicalName, out SchemaTableEntry entry)

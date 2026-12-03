@@ -7,7 +7,7 @@ JET 用 Open XML SDK（微軟讀寫 xlsx 的函式庫，套件名稱 `DocumentFo
 
 每條規定的微軟出處、逐項核對結果與全部操作的程式位置，寫在
 [Excel 讀寫規範的依據與核對表](excel-conventions-reference.md)。文中的程式位置以 `src/JET/JET/Infrastructure/` 為起點，
-行號和附表一樣是讀到當時的位置，之後可能已經移動。
+行號和附表一樣在 2026-12-03 對過當時的程式，之後可能再移動。
 
 ## 適用範圍
 
@@ -156,7 +156,7 @@ JET 有兩種日期寫法，用哪一種由裁定決定，新增日期欄時先�
 - 欄寬依全部資料裡最寬的內容估算，乘 1.15 再加 2，介於 8 到 255；Excel 的欄寬上限是 255 個字元。
 - 列高是字級的 1.5 倍，多行文字依行數加高（裁定 2026-10-29-08），最高 409 點。409 點是 Excel 的列高上限，
   寫在 `ExcelWorksheetConstraints.MaxRowHeight`。
-- 串流寫出的工作表都寫標準工作表視圖；凍結窗格、頁面邊界與列印設定由各報告的寫出程式各自設定。
+- 串流寫出的工作表都寫標準工作表視圖；凍結窗格、頁面邊界與列印設定由各報告的寫出程式各自設定，底稿的續頁照第一張。
 
 ### 工作表與名稱
 
@@ -191,7 +191,8 @@ JET 有兩種日期寫法，用哪一種由裁定決定，新增日期欄時先�
 - 新增的元素照工作表的元素順序插入：`sheetData` 之後依序是 `sheetCalcPr`、`sheetProtection`、`mergeCells`、
   `conditionalFormatting`、`dataValidations`、`hyperlinks`、`pageMargins`、`pageSetup`，這裡只列 JET 會碰到的幾項。
   串流疊寫要補上保護時，保護排在 `sheetCalcPr` 之後、其他元素之前（`Export/DirectTemplateStreamingSheetWriter.cs`）。
-- 新增接續工作表時複製原工作表與它的關聯。
+- 新增接續工作表時複製原工作表與它的關聯，續頁因此和第一頁指向同一個印表機設定組件，微軟網頁沒有查到能不能共用。
+  2026-12-03 用原生 Excel 開啟有續頁的合成底稿與資料驗證報告，都沒有修復提示；有繪圖的工作表沒有續頁，共用繪圖沒有實測。
 - 帶 `localSheetId` 的定義名稱只屬於一張工作表，例如 `_xlnm._FilterDatabase`。`localSheetId` 是工作表在活頁簿裡的位置，
   微軟說明 Office 用它指出名稱定義在哪一張工作表。位置從 0 起算是依範本裡的寫法，微軟網頁本次沒有讀到。
 - 刪除工作表時，`Export/DirectTemplateWorkbookEditor.cs` 的 `RemoveWorksheet` 調整 `activeTab`，並拿掉屬於那張工作表的
@@ -306,16 +307,9 @@ BOM、命名空間與換行照 Excel 存檔的樣子，是 JET 的約定，微�
 - 建議：改用和主讀取器相同的取文字方法。
 - 影響：只影響含注音標示的檔案。
 
-### 續頁和原頁共用繪圖與印表機設定
-
-- 位置：`Export/DirectTemplateWorkbookEditor.cs` 第 296 到 308 行；`Export/WorkingPaperWriter.Template.cs` 第 519 到 543 行。
-- 問題：接續的工作表和原工作表指向同一個繪圖或印表機設定組件。Excel 是否接受，微軟網頁本次沒有查到。
-- 建議：用 `Excel` 驗證路線確認有續頁的合成報告開啟時沒有修復提示；有問題時改成複製組件。
-- 影響：輸出內容不變。
-
 ### 兩套續表命名
 
-- 位置：`Export/ExcelWorksheetConstraints.cs` 第 41 到 70 行與 `Export/LegacyReportWriter.cs` 第 570 到 579 行。
+- 位置：`Export/ExcelWorksheetConstraints.cs` 第 41 到 70 行與 `Export/LegacyReportWriter.cs` 第 671 到 680 行。
 - 問題：`SeriesName` 不清理禁用字元，兩者都不擋 `History`。目前名稱都由程式固定，不會出錯。
 - 建議：名稱照舊，只共用同一個名稱檢查。
 - 影響：沒有可見差異。
@@ -323,13 +317,13 @@ BOM、命名空間與換行照 Excel 存檔的樣子，是 JET 的約定，微�
 ### 重複的寫法與常數
 
 - 位置：保護屬性寫在 `ReportSheetWriter`、`DirectTemplateWorkbookEditor`、`DirectTemplateStreamingSheetWriter`、
-  `WorkingPaperWriter` 與 `AccountMappingTemplateWriter` 五處；`ReportSheetWriter.AddListValidation` 沒有呼叫端。
-- 建議：保護屬性集中成一個方法，移除沒用到的方法。
+  `WorkingPaperWriter` 與 `AccountMappingTemplateWriter` 五處。原本沒有呼叫端的 `ReportSheetWriter.AddListValidation` 已經刪掉。
+- 建議：保護屬性集中成一個方法。
 - 影響：沒有。
 
 ### 欄位資訊頁 G1 的型別不同
 
-- 位置：`Export/LegacyReportWriter.Validation.cs` 第 423 行寫數值，`Export/WorkingPaperWriter.FixedSheets.cs` 第 160 行寫文字。
+- 位置：`Export/LegacyReportWriter.Validation.cs` 第 430 行寫數值，`Export/WorkingPaperWriter.FixedSheets.cs` 第 160 行寫文字。
 - 問題：同一個配對資料版本在兩份輸出的型別不同，讀取時兩種都接受。
 - 建議：統一成同一種型別。
 - 影響：G1 在隱藏的第一列，審計員看不到。

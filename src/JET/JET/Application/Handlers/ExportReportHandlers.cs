@@ -311,14 +311,13 @@ public sealed class ExportCriteriaSelectionReportHandler(
         // 儲存情境時已經算好並存下各情境結果，匯出報告會直接使用既有結果而不重算，只以重算前的同一套檢查確認情境仍可套用。
         // 結果標成過期時（例如開案時整批改用新規則），才用目前規則重算全部情境。
         SupportOperationStage.Enter("filter_materialize");
-        if ((await repositories.ResultStaleStates.ReadAsync(projectId, cancellationToken)).Filter)
-        {
-            await materializeService.MaterializeAllAsync(projectId, document, scenarios, cancellationToken);
-        }
-        else
-        {
-            await materializeService.RequireUsableAsync(projectId, document, scenarios, null, cancellationToken);
-        }
+        await materializeService.EnsureHitsForExportAsync(
+            projectId,
+            document,
+            scenarios,
+            selectedPositions: null,
+            hitsStale: (await repositories.ResultStaleStates.ReadAsync(projectId, cancellationToken)).Filter,
+            cancellationToken);
 
         // 條件裡選的科目分類，讀回文字要寫目前的分類名稱，所以先讀這個案件的科目分類，再產生條件邏輯的文字。
         SupportOperationStage.Enter("condition_render");

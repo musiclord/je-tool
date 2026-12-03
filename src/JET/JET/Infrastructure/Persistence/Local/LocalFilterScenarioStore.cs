@@ -5,7 +5,7 @@ namespace JET.Infrastructure;
 
 /// <summary>
 /// 已存篩選情境的 SQLite 實作。整批取代在同一交易清掉舊結果與舊定義再寫入；
-/// 移除一個情境只刪它自己的定義與結果，後面的情境順序往前補。
+/// 移除一個情境只刪它自己的定義與結果，後面的情境順序往前補。只改名稱與動機時，只更新那一個情境的定義列。
 /// </summary>
 public sealed class LocalFilterScenarioStore(ILocalProjectDatabase database) : IFilterScenarioStore
 {
@@ -93,6 +93,33 @@ public sealed class LocalFilterScenarioStore(ILocalProjectDatabase database) : I
 
         cancellationToken.ThrowIfCancellationRequested();
         await transaction.CommitAsync(CancellationToken.None);
+    }
+
+    public async Task RenameAsync(
+        string projectId,
+        SavedFilterScenario scenario,
+        CancellationToken cancellationToken)
+    {
+        await database.EnsureReadyAsync(projectId, cancellationToken);
+
+        await using var connection = database.CreateConnection(projectId);
+        await connection.OpenAsync(cancellationToken);
+        await using var command = connection.CreateCommand();
+        command.CommandText =
+            """
+            UPDATE filter_scenario
+            SET name = @name, rationale = @rationale, definition_json = @definitionJson, saved_utc = @savedUtc
+            WHERE scenario_id = @scenarioId;
+            """;
+        command.AddWithValue("@name", scenario.Name);
+        command.AddWithValue("@rationale", scenario.Rationale);
+        command.AddWithValue("@definitionJson", scenario.DefinitionJson);
+        command.AddWithValue("@savedUtc", scenario.SavedUtc.ToString("O"));
+        command.AddWithValue("@scenarioId", scenario.ScenarioId);
+        if (await command.ExecuteNonQueryAsync(cancellationToken) != 1)
+        {
+            throw new InvalidOperationException("The scenario to rename was not found.");
+        }
     }
 
     public async Task<IReadOnlyList<SavedFilterScenario>> ListAsync(

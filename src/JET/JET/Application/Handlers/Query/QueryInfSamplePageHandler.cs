@@ -40,11 +40,9 @@ public sealed class QueryInfSamplePageHandler(
             };
         }
 
-        if (!RuleLogicVersions.IsCurrent(latestResult))
+        if (!WorkflowResultStateSupport.IsUsableResult(latestResult))
         {
-            throw new JetActionException(
-                JetErrorCodes.StaleResult,
-                "資料驗證結果是用舊版規則產生的，請重新執行資料驗證。");
+            throw new JetActionException(JetErrorCodes.StaleResult, ResultMessages.ValidationStale);
         }
 
         var page = await Task.Run(

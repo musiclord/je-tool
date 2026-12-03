@@ -88,7 +88,7 @@ internal static partial class GuiScenarios
                 throw new GuiCheckException("save_did_not_clear_editor");
             await Check("!document.querySelector('[data-filter-pane=filter]').hidden && !document.querySelector('[data-save-panel]').hidden && document.querySelector('[data-bind=save-feedback]').textContent.includes('已儲存')");
             await Check("draft.groups.every(g=>g.conditions.length===0) && draft.name==='' && draft.rationale==='' && !preview && draft.__editingIndex===undefined");
-            await Check($"saved.some(s=>s.name==={name.GetRawText()}) && document.querySelector('[data-bind=save-feedback]').textContent==='已儲存「'+{name.GetRawText()}+'」。可在「已儲存情境」查看或修改。'");
+            await Check($"saved.some(s=>s.name==={name.GetRawText()}) && document.querySelector('[data-bind=save-feedback]').textContent==='已儲存「'+{name.GetRawText()}+'」'");
             await Check("document.activeElement===document.querySelector('[data-builder-title]')");
             // Saving does not navigate. Viewing the saved collection is now an explicit action.
             await Click("[data-filter-pane-select=\"saved\"]");
@@ -110,6 +110,11 @@ internal static partial class GuiScenarios
             await AddFieldConditionAsync(cdp, subject, Click, ct);
             await Check("(()=>{var rows=document.querySelectorAll('.rule-row--selected'),r=rows[0];return rows.length===1 && r.querySelector('.filter-rule-selected').textContent==='選取中' && r.contains(document.activeElement) && document.activeElement.closest('.rule-row__controls') && r.getBoundingClientRect().bottom>0 && r.getBoundingClientRect().top<window.innerHeight;})()");
         }
+        // 只有一條借貸科目組合的草稿，借方與貸方都選現金，包含下層分類。mode 是查找方式，
+        // drNotCr 是借方為現金而整張傳票沒有現金貸方，notDrCr 是貸方為現金而整張傳票沒有現金借方。
+        static string CashPairDraft(string mode) =>
+            "{name:'',rationale:'',groups:[{join:'AND',matchScope:'row',__active:true,conditions:[{type:'specialAccountCategoryPair',pairMode:'" + mode +
+            "',categorySelection:'subtree',debitCategoryIds:['builtin.cash'],creditCategoryIds:['builtin.cash']}]}]}";
         outcome.RecordStage(outcome.Scenario.Name);
         await WaitForFixtureEventAsync(ownedRun, process, "seed-export-ready-project", "seed.completed", ct);
         await Open();
@@ -220,7 +225,7 @@ internal static partial class GuiScenarios
         }
         else
         {
-            // filter-auditor-journey（2026-09-07）：審計員從範本開始，補一條「每月幾日不屬於 28、31」，切換作用中組，
+            // filter-auditor-journey（2026-09-07）：從一份組好的借貸科目組合草稿開始，補一條「每月幾日不屬於 28、31」，切換作用中組，
             // 預覽後對命中傳票排序，保存後核對讀回文字與情境數。自訂面板預設展開，不需要先點開。
             await Check("!document.querySelector('[data-save-panel]').hidden && !document.querySelector('[data-filter-pane=filter]').hidden");
             await AddField("field:voucherNumber");
@@ -245,14 +250,13 @@ internal static partial class GuiScenarios
             await AddField("field:drCr");
             await Check("document.querySelector('.filter-rule-heading strong').textContent==='借貸別' && !document.querySelector('.rule-row__controls').textContent.includes('是') && document.querySelector('[data-rule-bind=drCr]').getBoundingClientRect().top>=document.querySelector('.filter-rule-heading').getBoundingClientRect().bottom+7");
             await Click("[data-action=\"remove-rule\"]");
-            // 「從情境範例開始」在這個版本隱藏（裁定 2026-11-16-01）：這個情境到這裡還沒打開開關，條件組合照常畫出來，
-            // 上方沒有托盤、畫面上沒有任何範例，條件總覽是「常用篩選條件」「預篩選」「欄位條件」三個分頁。
-            // 下一行的 OpenExampleListAsync 才把開關打開。
-            await Check("window.JetUi.FEATURES.scenarioTemplates===false && !!document.querySelector('.scenario-builder') && !document.querySelector('.filter-template-tray') && !document.querySelector('[data-template-key]') && Array.from(document.querySelectorAll('[data-condition-source]')).map(tab=>tab.textContent.trim()).join('|')==='常用篩選條件|預篩選|欄位條件'");
-            await OpenExampleListAsync(cdp, Click, ct);
-            await ApplyExampleAsync(cdp, "cashDebitNonCashCredit", Click, ct);
-            await Check("document.querySelector('[data-template-key=cashDebitNonCashCredit]').title==='借方為現金，而整張傳票沒有貸方現金的分錄。' && draft.rationale==='借方為現金，而整張傳票沒有貸方現金的分錄。' && document.querySelector('[data-template-key=cashCreditNonCashDebit]').title==='貸方為現金，而整張傳票沒有借方現金的分錄。'");
-            await Check("draft.name==='借現金、貸非現金' && draft.groups.length===1 && draft.groups[0].conditions[0].type==='specialAccountCategoryPair' && draft.groups[0].conditions[0].pairMode==='drNotCr'");
+            // 條件組合照常畫出來，條件總覽是「常用篩選條件」「預篩選」「欄位條件」三個分頁（裁定 2026-12-02-15）。
+            await Check("!!document.querySelector('.scenario-builder') && Array.from(document.querySelectorAll('[data-condition-source]')).map(tab=>tab.textContent.trim()).join('|')==='常用篩選條件|預篩選|欄位條件'");
+            // 換成一份組好的草稿：借方是現金，而且整張傳票沒有現金貸方。上面手動改過的名稱跟著換掉，名稱與動機改回自動產生。
+            // 原本這裡與後面換成貸方現金草稿的地方，都在畫面上套用範例，共 5 次操作；改成直接換上草稿後不算操作，
+            // lanes.json 跟著從 87 改成 82。Gui 在提交前才實跑。
+            await UseDraftAsync(cdp, CashPairDraft("drNotCr"), ct);
+            await Check("draft.groups.length===1 && draft.groups[0].conditions[0].type==='specialAccountCategoryPair' && draft.groups[0].conditions[0].pairMode==='drNotCr'");
             outcome.RecordStage("pair-layout");
             await Check("!document.querySelector('.filter-account-pair').textContent.includes('類別 A') && !document.querySelector('.rule-row [data-account-subject]') && document.querySelector('.filter-account-pair').textContent.includes('整張傳票不得有這些貸方分類') && Array.from(document.querySelectorAll('.filter-account-pair .category-select')).every(e=>e.scrollWidth<=e.clientWidth+1)");
             await Click("[data-action=\"add-set\"]");
@@ -313,9 +317,8 @@ internal static partial class GuiScenarios
             await FindControlPointAsync(cdp,process,".filter-voucher-host th[data-sort-key=\"hitRowCount\"]",ct);
             await CaptureScreenshotAsync(cdp,outcome,ct);
             await Save();
-            // 裁定 2026-10-07-07：範例文字在增減條件後改回自動，套用範例後又加了第二組，名稱與動機依目前條件重算，
-            // 不再是範例的「借現金、貸非現金」（第一次失敗留在當時的驗證紀錄）。
-            await Check("saved.length===1 && saved[0].name!=='借現金、貸非現金' && saved[0].name.includes('借貸科目組合') && saved[0].name.includes('總帳日期') && saved[0].rationale!=='借方為現金，而整張傳票沒有貸方現金的分錄。' && saved[0].groups.length===2 && document.body.textContent.includes('每月幾日不屬於「28、31」') && document.body.textContent.includes('借貸科目組合')");
+            // 名稱與動機沒有手動改過，依目前兩組條件自動產生，名稱寫出兩組各自的條件。
+            await Check("saved.length===1 && saved[0].name.includes('借貸科目組合') && saved[0].name.includes('總帳日期') && saved[0].groups.length===2 && document.body.textContent.includes('每月幾日不屬於「28、31」') && document.body.textContent.includes('借貸科目組合')");
             var savedReadback = await cdp.EvaluateAsync("document.querySelector('.saved-scenario .scenario-readback').textContent", ct);
             await Check("!document.querySelector('[data-filter-pane=saved]').hidden");
             await Click("[data-action=\"toggle-high-risk-summary\"]");
@@ -360,8 +363,8 @@ internal static partial class GuiScenarios
             await Choose(".rule-row [data-value-polarity]", "exclude");
             await AddDate(".rule-row", "2025-01-01");
             await Check("draft.groups[0].conditions[0].operator==='notIn' && draft.groups[0].conditions[0].values.join(',')==='2025-01-01' && !document.querySelector('[data-value-options]').open && !document.querySelector('[data-set-combinator]')");
-            await OpenExampleListAsync(cdp, Click, ct);
-            await ApplyExampleAsync(cdp, "cashCreditNonCashDebit", Click, ct);
+            // 換成貸方是現金、而且整張傳票沒有現金借方的草稿，核對排除的那一側寫成借方。
+            await UseDraftAsync(cdp, CashPairDraft("notDrCr"), ct);
             await Check("draft.groups[0].conditions[0].pairMode==='notDrCr' && document.querySelector('.filter-account-pair').textContent.includes('整張傳票不得有這些借方分類')");
             await Click("[data-action=\"remove-rule\"]");
             await AddField("field:glDate");

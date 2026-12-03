@@ -84,9 +84,10 @@
     "docs/history/specs/2026-09-17-user-feedback-and-workflow-review-plan.md",
     "docs/history/specs/2026-10-06-kct-gl-requirements-plan.md",
     "docs/test-environment-notes.md",
-    "docs/specs/2026-11-06-sat-initial-documents-plan.md",
-    "docs/specs/2026-11-06-sqlite-only-release-plan.md",
-    "docs/specs/2026-11-16-diagnostic-log-plan.md",
+    "docs/history/specs/2026-11-06-sat-initial-documents-plan.md",
+    "docs/history/specs/2026-11-06-sqlite-only-release-plan.md",
+    "docs/history/specs/2026-11-16-diagnostic-log-plan.md",
+    "docs/specs/2026-11-30-next-release-feedback-plan.md",
     ".agents/harness/sat-documents.md",
     "tools/harness/sat-documents/README.md",
     "tools/harness/release-copy/README.md"

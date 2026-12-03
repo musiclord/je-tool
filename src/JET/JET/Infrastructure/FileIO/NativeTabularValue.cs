@@ -12,7 +12,9 @@ internal static class NativeTabularValue
     /// <summary>OLE 自動化日期的零點。Access 只存時間的 Date/Time 值，讀出來的日期部分固定是這一天。</summary>
     private static readonly DateTime OleZeroDate = new(1899, 12, 30);
 
-    internal static (string Text, LegacyFieldKind Kind, int? DecimalPlaces) Read(object value, bool timeOnly = false)
+    /// <param name="columnName">讀不出來時寫進訊息的欄名。讀表頭時還沒有欄名，傳 null。</param>
+    internal static (string Text, LegacyFieldKind Kind, int? DecimalPlaces) Read(object value, bool timeOnly = false,
+        string? columnName = null)
     {
         // 文字去頭尾空白（.NET Trim 的字元集合），和 .csv 與 .xlsx 讀取器相同；只含空白的值變成空字串，由呼叫端當成空白略過。
         if (value is string text) return (text.Trim(), LegacyFieldKind.Text, null);
@@ -40,7 +42,9 @@ internal static class NativeTabularValue
             }
         }
         if (value is Guid guid) return (guid.ToString(), LegacyFieldKind.Text, null);
-        throw new JetActionException(JetErrorCodes.FileReadError,
-            "來源含有目前無法讀取的複合或二進位欄位；請選擇一般文字、日期或數值資料表。");
+        // 其他型別例如 Access 的 OLE 物件，沒有可以和其他格式一致的文字表示，所以整份來源停止讀取。
+        throw new JetActionException(JetErrorCodes.FileReadError, columnName is null
+            ? "來源有無法讀取的欄位，請改選只有文字、日期或數值的資料表"
+            : $"欄位「{columnName}」無法讀取，請改選只有文字、日期或數值的資料表");
     }
 }

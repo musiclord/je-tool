@@ -34,6 +34,33 @@ public sealed class SqliteRepositoryTests
         Assert.Contains("重新執行", error.Message);
     }
 
+    // 預篩選結果的產生時間讀不出來時，訊息和畫面上預篩選結果過期的那一句相同。匯出底稿也會讀這筆結果，所以訊息不提報告。
+    [Fact]
+    public async Task PrescreenResult_WithUnreadableGeneratedTime_AsksToRerunPrescreenWithoutMentioningAReport()
+    {
+        using var root = new TempProjectRoot();
+        var db = new SqliteProjectDatabase(new JetProjectFolder(root.Path));
+        const string projectId = "unreadable-prescreen-time";
+        await db.EnsureCreatedAsync(projectId, CancellationToken.None);
+        var repository = new LocalResultStore(db);
+        await repository.SaveAsync(projectId,
+            new ResultRecord("synthetic-result", ResultKind.Prescreen, DateTimeOffset.UnixEpoch, "{}"), CancellationToken.None);
+        await using (var connection = db.CreateConnection(projectId))
+        {
+            await connection.OpenAsync();
+            await using var command = connection.CreateCommand();
+            command.CommandText = "UPDATE prescreen_result SET generated_utc = 'synthetic-unreadable-time';";
+            Assert.Equal(1, await command.ExecuteNonQueryAsync());
+        }
+
+        var error = await Assert.ThrowsAsync<JetActionException>(() =>
+            repository.FindLatestAsync(projectId, ResultKind.Prescreen, CancellationToken.None));
+
+        Assert.Equal(JetErrorCodes.StaleResult, error.Code);
+        Assert.Equal("預篩選結果已過期，請按「重新執行預篩選」。", error.Message);
+        Assert.DoesNotContain("報告", error.Message, StringComparison.Ordinal);
+    }
+
     // 已存篩選情境的儲存時間、排列位置或編號讀不出來時，回報資料庫損壞。
     [Theory]
     [InlineData("UPDATE filter_scenario SET saved_utc = 'broken';")]
@@ -291,7 +318,7 @@ public sealed class SqliteRepositoryTests
         Assert.Equal(JetErrorCodes.InvalidProjectSchema, exception.Code);
         // 遇到較早版本的 JET 建立的案件時，整個程式都用同一句訊息，寫明要刪除後重新建立。
         Assert.Equal(
-            "這個案件是較早版本的 JET 建立的，目前版本無法開啟。請在案件清單刪除這個案件，再用目前版本重新建立並匯入資料。",
+            "這個案件是較早版本的 JET 建立的，目前版本無法開啟，請刪除後重新建立案件並匯入資料。",
             exception.Message);
     }
 

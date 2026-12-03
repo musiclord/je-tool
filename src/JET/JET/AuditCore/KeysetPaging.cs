@@ -180,7 +180,7 @@ internal static class KeysetPaging
     // 接續位置和這次的排序對不上時，和資料或情境改變時一樣回 stale_result，畫面的「重新載入」會據此改讀第一頁。
     private static JetActionException CursorMismatch() => new(
         JetErrorCodes.StaleResult,
-        "排序已改變，無法接續上一頁，請從第一頁重新載入。");
+        "排序已改變，請從第一頁重新載入。");
 }
 
 /// <summary>
@@ -190,8 +190,6 @@ internal sealed class KeysetPageBuffer<T>
 {
     private readonly List<T> _rows = [];
     private readonly List<object?> _sortValues = [];
-
-    public int Count => _rows.Count;
 
     public void Add(T row, object? sortValue)
     {

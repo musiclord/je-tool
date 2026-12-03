@@ -6,13 +6,6 @@ namespace JET.Application;
 
 internal static class ReportExportSupport
 {
-    /// <summary>
-    /// 畫面持有的情境清單和已儲存的不一致。
-    /// 產生報告、底稿與重新計算選錯情境位置時共用。
-    /// </summary>
-    internal const string ScenarioListOutOfDate =
-        "畫面上的情境清單與已儲存的內容不一致，本次未產生。請重新開啟案件後再操作。";
-
     internal sealed record PublishedReportCatalog(object[]? Reports, string? Warning);
 
     /// <summary>
@@ -66,7 +59,7 @@ internal static class ReportExportSupport
     }
 
     private static PublishedReportCatalog CatalogUnavailable(string? message) => new(null, message ??
-        "檔案已產生，但報告清單沒有更新；重新開啟案件就會更新，不必重新產生。");
+        "檔案已產生，但報告清單沒有更新，重新開啟案件就會更新。");
 
     /// <summary>產生報告回應的 warnings：報告已發布、卻寫不進操作紀錄時放那一句提醒，其他時候是空陣列。</summary>
     public static string[] Warnings(string? operationLogWarning) => operationLogWarning is null ? [] : [operationLogWarning];
@@ -95,7 +88,7 @@ internal static class ReportExportSupport
         {
             throw new JetActionException(
                 JetErrorCodes.StaleResult,
-                "這份報告依據的資料驗證結果已不是目前的結果，請重新執行資料驗證後再產生。");
+                ResultMessages.ReportSourceStale(ResultKind.Validation));
         }
     }
 
@@ -109,12 +102,9 @@ internal static class ReportExportSupport
         var current = await store.FindLatestAsync(projectId, kind, cancellationToken);
         if (current is null
             || !string.Equals(current.ResultId, requestedResultId, StringComparison.Ordinal)
-            || !RuleLogicVersions.IsCurrent(current))
+            || !WorkflowResultStateSupport.IsUsableResult(current))
         {
-            var button = kind == ResultKind.Prescreen ? "重新執行預篩選" : "重新執行驗證";
-            throw new JetActionException(
-                JetErrorCodes.StaleResult,
-                $"這份報告依據的結果已不是目前資料的結果。請回到「資料驗證與測試」按「{button}」，再回來產生報告。");
+            throw new JetActionException(JetErrorCodes.StaleResult, ResultMessages.ReportSourceStale(kind));
         }
 
         return current;
@@ -141,7 +131,7 @@ internal static class ReportExportSupport
         {
             throw new JetActionException(
                 JetErrorCodes.StaleResult,
-                ScenarioListOutOfDate);
+                FilterScenarioRuleMessages.ScenarioListOutOfDate);
         }
 
         return current;
@@ -159,7 +149,7 @@ internal static class ReportExportSupport
         {
             if (requestedRevision is not null)
             {
-                throw new JetActionException(JetErrorCodes.StaleResult, ScenarioListOutOfDate);
+                throw new JetActionException(JetErrorCodes.StaleResult, FilterScenarioRuleMessages.ScenarioListOutOfDate);
             }
 
             return (null, GlPopulationScope.AuditPeriod);
@@ -167,7 +157,7 @@ internal static class ReportExportSupport
 
         if (requestedRevision is null)
         {
-            throw new JetActionException(JetErrorCodes.StaleResult, ScenarioListOutOfDate);
+            throw new JetActionException(JetErrorCodes.StaleResult, FilterScenarioRuleMessages.ScenarioListOutOfDate);
         }
 
         var current = RequireRevisionState(scenarios, requestedRevision);
@@ -196,7 +186,7 @@ internal static class ReportExportSupport
             {
                 throw new JetActionException(
                     JetErrorCodes.InvalidPayload,
-                    ScenarioListOutOfDate);
+                    FilterScenarioRuleMessages.ScenarioListOutOfDate);
             }
 
             selected.Add(position);

@@ -69,7 +69,7 @@ public sealed class GlFieldAvailabilityWorkflowTests
             var error = await Assert.ThrowsAsync<JetActionException>(() => host.DispatchAsync("filter.preview", Preview(rule)));
             Assert.Equal(JetErrorCodes.InvalidScenario, error.Code);
             Assert.Equal(
-                string.Join("；", labels.Select(label => $"第 1 組第 1 條：「{label}」尚未選擇來源欄")),
+                string.Join("、", labels.Select(label => $"第 1 組第 1 條：「{label}」尚未選擇來源欄")),
                 error.Message);
         }
     }
@@ -179,7 +179,7 @@ public sealed class GlFieldAvailabilityWorkflowTests
             }
 
             var error = await Assert.ThrowsAsync<JetActionException>(() => host.DispatchAsync("filter.preview", payload));
-            Assert.Equal(string.Join("；", filterReasons.Select(static reason => "第 1 組第 1 條：" + reason)), error.Message);
+            Assert.Equal(string.Join("、", filterReasons.Select(static reason => "第 1 組第 1 條：" + reason)), error.Message);
         }
 
         // 人員彙總與集中度沿用同一條規則的原因。
@@ -257,7 +257,7 @@ public sealed class GlFieldAvailabilityWorkflowTests
         foreach (var (rule, reasons) in cases)
         {
             var error = await Assert.ThrowsAsync<JetActionException>(() => host.DispatchAsync("filter.preview", Preview(rule)));
-            Assert.Equal(string.Join("；", reasons.Select(static reason => "第 1 組第 1 條：" + reason)), error.Message);
+            Assert.Equal(string.Join("、", reasons.Select(static reason => "第 1 組第 1 條：" + reason)), error.Message);
         }
 
         // 非營業日也看週末，沒有清單時照常可以預覽。

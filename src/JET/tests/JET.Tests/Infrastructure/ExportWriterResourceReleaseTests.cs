@@ -411,7 +411,7 @@ public sealed class ExportWriterResourceReleaseTests
                 return streaming;
             case "workingPaperContinuation":
                 var continuation = WorkingPaperWriter.SheetWriter.CreateContinuation(
-                    "合成", part, workbook.Styles, mapCellStyle: null, CancellationToken.None, pageSetupRelationshipId: null);
+                    "合成", part, workbook.Styles, mapCellStyle: null, CancellationToken.None);
                 continuation.WriteRow(6, [continuation.TextCell(6, 1, "合成")]);
                 return continuation;
             case "workingPaperTemplate":

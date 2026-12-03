@@ -38,9 +38,7 @@ public sealed class WorkingPaperExportRequestValidationTests
         var runError = await Assert.ThrowsAsync<JetActionException>(
             () => host.DispatchAsync("export.workingPaperStream", staleRun));
         Assert.Equal(JetErrorCodes.StaleResult, runError.Code);
-        Assert.Equal(
-            "這份報告依據的資料驗證結果已不是目前的結果，請重新執行資料驗證後再產生。",
-            runError.Message);
+        Assert.Equal(ResultMessages.ReportSourceStale(ResultKind.Validation), runError.Message);
 
         var staleRevision = JsonSerializer.Serialize(new
         {

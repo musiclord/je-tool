@@ -130,7 +130,7 @@ public sealed class ProjectDeleteHandler : IApplicationActionHandler
             {
                 // 支援日誌記下刪不掉的原因，例如檔案正被開啟。
                 if (_logger is not null) SupportStepDiagnostics.StepFailed(_logger, "folder_delete", exception);
-                cleanupMessage = "案件已刪除，但案件資料夾未能完全刪除，請自行確認並刪除剩餘的檔案。";
+                cleanupMessage = "案件已刪除，但案件資料夾未完全刪除，請自行刪除剩餘的檔案。";
             }
         }
         finally

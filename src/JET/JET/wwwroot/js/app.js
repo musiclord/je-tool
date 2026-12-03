@@ -206,7 +206,6 @@
   var busyOverlayTimer = null;
   var busyElapsedTimer = null;
   var busyStartedAt = null;
-  var busyActiveAction = null;
   var busyWasBusy = false;
 
   function busyMonotonicNow() {
@@ -259,7 +258,6 @@
     var overlayEl = document.querySelector('[data-bind=busy-overlay]');
     var labelEl = document.querySelector('[data-bind=busy-label]');
     var elapsedEl = document.querySelector('[data-bind=busy-elapsed]');
-    var guidanceEl = document.querySelector('[data-bind=busy-guidance]');
     var cancelEl = document.querySelector('[data-action="cancel-operation"]');
     if (!mainEl || !overlayEl || !labelEl) { return; }
 
@@ -272,19 +270,11 @@
       mainEl.inert = true;
       mainEl.setAttribute('aria-busy', 'true');
       labelEl.textContent = state.busyLabel
-        ? state.busyLabel + '中…' + (state.busyDetail || '請稍候')
-        : '處理中…' + (state.busyDetail || '請稍候');
+        ? state.busyLabel + '中…' + (state.busyDetail || '')
+        : '處理中…' + (state.busyDetail || '');
       if (elapsedEl) {
         elapsedEl.hidden = false;
         updateBusyElapsed();
-      }
-      if (guidanceEl) {
-        var needsLongOperationGuidance = busyActiveAction === 'validate.run' ||
-          busyActiveAction === 'prescreen.run';
-        guidanceEl.hidden = !needsLongOperationGuidance;
-        guidanceEl.textContent = needsLongOperationGuidance
-          ? '資料量大時需要較長時間，可按「取消作業」中止。'
-          : '';
       }
       if (cancelEl) {
         cancelEl.hidden = !state.activeRequestId;
@@ -298,17 +288,12 @@
       clearTimeout(busyOverlayTimer);
       busyOverlayTimer = null;
       stopBusyElapsedClock();
-      busyActiveAction = null;
       overlayEl.hidden = true;
       mainEl.inert = false;
       mainEl.removeAttribute('aria-busy');
       if (elapsedEl) {
         elapsedEl.hidden = true;
         elapsedEl.textContent = '';
-      }
-      if (guidanceEl) {
-        guidanceEl.hidden = true;
-        guidanceEl.textContent = '';
       }
       if (cancelEl) {
         cancelEl.hidden = true;
@@ -492,7 +477,7 @@
                 Ui.esc(providerText(p.databaseProvider)) + '</span>' +
               // 後端送來的原因已經是完整句子，所以前面不另加前綴。
               (p.loadError ? '<span class="project-row__load-error" role="status">' +
-                Ui.esc(p.loadError.message || '案件資料無法讀取。請從備份還原案件資料夾，或另建案件重新匯入。') + '</span>' : '') +
+                Ui.esc(p.loadError.message || '案件資料無法讀取，請從備份還原案件資料夾，或另建案件重新匯入。') + '</span>' : '') +
               '<span class="project-row__when">' + Ui.esc(pickerWhen(p)) + '</span>' +
             '</span>' +
           '</span>' +
@@ -536,7 +521,7 @@
       '<button type="button" class="btn btn--tiny" data-action="picker-support-export">輸出支援日誌</button>' +
       devExport +
       (results.length
-        ? '<span class="picker-footer__result" role="status">' + Ui.esc(results.join('；')) + '</span>'
+        ? '<span class="picker-footer__result" role="status">' + Ui.esc(results.join('，')) + '</span>'
         : '') +
       '</div>';
   }
@@ -557,7 +542,7 @@
     var localRows = state.projects.map(function (p) { return projectRowHtml(p); });
     var localBody = localRows.length
       ? localRows.join('')
-      : '<p class="picker-section__empty" data-motion-key="local-empty">尚無本地案件。</p>';
+      : '<p class="picker-section__empty" data-motion-key="local-empty">尚無案件</p>';
 
     // 加入與移除的動態（JetMotion）：案件清單已經在畫面上時，新增的案件會長出來，刪除的案件會收起來。從流程畫面切回來時是整頁換掉，所以不比對前後差異。
     var motion = contentMotion(container, pickerShownBefore);
@@ -613,7 +598,7 @@
     var previewRetry = modal && modal.querySelector('[data-action="delete-preview-retry"]');
 
     function deleteDetail(target, countText) {
-      return Ui.esc(countText + '將永久刪除此案件的資料庫。案件資料夾及其中其他檔案也會一併刪除，無法復原。');
+      return Ui.esc(countText + '將永久刪除案件資料夾與其中所有檔案，無法復原。');
     }
 
     function loadDeletePreview(target) {
@@ -621,7 +606,7 @@
       if (!target || !detail) { return; }
       var request = {};
       target.previewRequest = request;
-      detail.innerHTML = deleteDetail(target, '正在確認報告與工作底稿數量。');
+      detail.innerHTML = deleteDetail(target, '正在確認報告與工作底稿數量…');
       if (previewRetry) { previewRetry.hidden = true; }
       function current() { return pendingDelete === target && target.previewRequest === request && modal.isConnected !== false; }
       global.JetApi.projectDeletePreview({ projectId: target.id }).then(function (data) {
@@ -630,11 +615,11 @@
             !Number.isInteger(data.workingPaperCount) || data.workingPaperCount < 0) {
           throw new Error('刪除數量尚未確認');
         }
-        detail.innerHTML = deleteDetail(target, 'JET 紀錄中仍存在的報告 ' + Ui.countText(data.reportCount) +
-          ' 份、工作底稿 ' + Ui.countText(data.workingPaperCount) + ' 份。');
+        detail.innerHTML = deleteDetail(target, '報告 ' + Ui.countText(data.reportCount) +
+          ' 份、工作底稿 ' + Ui.countText(data.workingPaperCount) + ' 份，');
       }).catch(function () {
         if (!current()) { return; }
-        detail.innerHTML = deleteDetail(target, '報告與工作底稿數量暫時無法確認。可以重試，或在確認刪除範圍後繼續。');
+        detail.innerHTML = deleteDetail(target, '報告與工作底稿數量無法確認，');
         if (previewRetry) { previewRetry.hidden = false; }
       });
     }
@@ -776,7 +761,7 @@
         }, {
           refresh: function () {
             return Ui.loadProjects().then(function () {
-              // 重新讀回清單失敗時，畫面上顯示的已經是那個錯誤，資料夾的提醒仍留在訊息面板裡。
+              // 重新讀回清單失敗時，清單上方顯示的是讀取失敗的原因，所以不再寫資料夾的提醒。
               if (cleanupWarning && !Store.getState().pickerFeedback) {
                 Store.setPickerFeedback(cleanupWarning, null, 'warning');
               }
@@ -933,21 +918,19 @@
     if (id === 'export') {
       // 和左側進度、第六步的「完成」用同一個判斷：只有目前版本的工作底稿才算已匯出。
       var workingPaper = Ui.currentWorkingPaperReport(state);
-      if (!workingPaper) { return '匯出工作底稿'; }
-      var exportedAt = workingPaper.generatedUtc && !isNaN(new Date(workingPaper.generatedUtc).getTime())
-        ? Ui.formatDateTime(workingPaper.generatedUtc) : '';
-      return exportedAt ? '已匯出工作底稿，' + exportedAt : '已匯出工作底稿';
+      return workingPaper ? '已匯出工作底稿' : '匯出工作底稿';
     }
 
     return '';
   }
 
   // 目前步驟標題旁的進入條件提示，顯示下一步還缺哪些進入條件，只用於呈現。最後一步不顯示。
+  // 後端給的原因是一句完整的話，照原句寫。其他缺少的項目接在「尚缺：」後面，判斷和頁尾共用 Ui.stepGateMissingText。
   function entryConditionHtml(state, index) {
     if (index >= Store.STEPS.length - 1) { return ''; }
     var gate = Ui.stepGate(state, index + 1);
     if (gate.ok) { return ''; }
-    return '<span class="stepflow-item__cond">尚缺：' + Ui.esc(gate.missing.join('、')) + '</span>';
+    return '<span class="stepflow-item__cond">' + Ui.esc(Ui.stepGateMissingText([gate], '尚缺：')) + '</span>';
   }
 
   // 使用者自己按的操作失敗或被阻擋、那個操作又沒有就地錯誤框時，在目前步驟標題下方寫出動作與原因。
@@ -1579,7 +1562,7 @@
         list.innerHTML = '';
         var empty = document.createElement('li');
         empty.className = 'messages__empty';
-        empty.textContent = '目前沒有訊息。';
+        empty.textContent = '沒有訊息';
         list.appendChild(empty);
         messagesEmptyShown = true;
       }
@@ -1800,13 +1783,11 @@
         overviewPipelineHtml(state) +
         overviewPopulationHtml(state) +
         overviewAnalysisHtml(state) +
-        overviewTechnicalHtml(state) +
-        overviewDisclaimerHtml(state) +
       '</div>'
     );
   }
 
-  // 抬頭只放使用者當下辨認案件需要的案件名稱與期間，資料庫放在收合的「其他資訊」裡。
+  // 抬頭只放使用者當下辨認案件需要的案件名稱與期間。
   // 抬頭包含小標、案件標題、基準行與 ✕，底部有一條由 CSS 畫的 1px 細線。
   // 標題放使用者最先要認的名字：有客戶名稱就用客戶名稱，沒有就用案件名稱。「分錄測試」放進小標，
   // 不用破折號接在名字後面。標題已經是案件名稱時，基準行不再重複寫一次。
@@ -1839,7 +1820,7 @@
 
   /* GL 的組成：一欄只放一個明確的數字，四欄都直接顯示 validate.run 回傳的
      stats 欄位，前端不做任何彙總或換算。還沒有驗證結果時，整段改成空狀態，
-     說明完成匯入、欄位配對與資料驗證後才會顯示，不會顯示 0 讓人誤以為已經核對為零。
+     不會顯示 0 讓人誤以為已經核對為零。
      完整性測試的各項核對結果只在「資料驗證與測試」這一步呈現，判定也只以那一步為準。
      總覽只顯示目前 GL 的基本統計，不複製判定或流程操作。 */
   function overviewPopulationEmptyHtml(state) {
@@ -1847,8 +1828,6 @@
       '<div class="overview__population overview__population--empty">' +
         '<span class="overview-pop__icon" aria-hidden="true">□</span>' +
         '<h4 class="overview-pop__empty-title">尚無分錄統計</h4>' +
-        '<p class="overview-pop__empty-body">完成匯入、欄位配對與資料驗證後，' +
-          '這裡會顯示分錄統計與分析圖表。</p>' +
       '</div>'
     );
   }
@@ -1909,7 +1888,7 @@
     return global.JetOverviewBi.concentrationHtml(state.results.prescreen, overviewConcentrationTab);
   }
 
-  // 三組分析共用同一個「全查核期間」範圍，所以個別的 accordion 只放分析名稱。
+  // 三組分析都涵蓋整個查核期間，所以個別的 accordion 只放分析名稱。
   function overviewAnalysisHtml(state) {
     var validate = state.results.validate;
     if (!validate || !validate.stats) { return ''; }
@@ -1917,7 +1896,6 @@
       '<section class="overview__analyses" aria-labelledby="overview-analysis-title">' +
         '<div class="overview-analyses__head">' +
           '<span class="overview__col-eyebrow" id="overview-analysis-title">分錄分析</span>' +
-          '<span class="overview-analyses__scope" data-overview-fact-key="analysis.scope">全查核期間</span>' +
         '</div>' +
         overviewConcentrationHtml(state) +
         overviewAmountDistributionHtml(state) +
@@ -1926,22 +1904,12 @@
     );
   }
 
-  // 只保留會改變結果解讀的必要提醒。
-  function overviewDisclaimerHtml(state) {
-    var positioning = Ui.prescreenPositioningCopy(state.results.prescreen);
-    return (
-      '<p class="overview__disclaimer">' +
-        Ui.esc(positioning.overviewGuidance) +
-        ' 列在「無法執行的規則」的條件因缺少所需資料或設定而沒有執行，不代表沒有符合的分錄。' +
-      '</p>'
-    );
-  }
 
   function overviewResultId(run) {
     return run && run.resultRef ? run.resultRef.resultId : null;
   }
 
-  // 與第六步共用 Ui.formatDateTime，避免兩處時間格式不一致。
+  // 與步驟清單共用 Ui.formatDateTime，避免兩處時間格式不一致。
   function overviewWhen(iso) {
     return Ui.formatDateTime(iso);
   }
@@ -1958,11 +1926,11 @@
 
   function overviewCurrentCriteriaReport(state) {
     var validationResultId = overviewResultId(state.results.validate);
-    var revision = state.filterResultRef ? state.filterResultRef.revision : null;
-    if (!validationResultId || !revision) { return null; }
+    var resultRef = Ui.currentFilterResultRef(state);
+    if (!validationResultId || !resultRef) { return null; }
     return Ui.findCurrentReport(state, 'criteriaSelectionReport', {
       validationResultId: validationResultId,
-      scenarioRevision: revision,
+      scenarioRevision: resultRef.revision,
       scenarioPositions: overviewScenarioPositions(state)
     });
   }
@@ -2040,31 +2008,6 @@
       overviewStepDetailHtml(state);
   }
 
-  // 「其他資訊」預設收合，避免分散使用者對目前工作的注意力。
-  function overviewKvRow(label, value, mono, key) {
-    return (
-      '<div class="overview-kv" data-overview-fact-key="' + Ui.esc(key) + '">' +
-        '<span class="overview-kv__label">' + Ui.esc(label) + '</span>' +
-        '<span class="overview-kv__value' + (mono ? ' overview-kv__value--mono' : '') + '">' +
-          Ui.esc(value) + '</span>' +
-      '</div>'
-    );
-  }
-
-  // 「其他資訊」只顯示資料庫。執行識別碼與規則版本是程式內部的代號，報告上也沒有，
-  // 所以不顯示，兩者仍記在案件資料裡。
-  function overviewTechnicalHtml(state) {
-    var provider = state.project ? providerText(state.project.databaseProvider) : '—';
-    return (
-      '<details class="overview__technical">' +
-        '<summary>其他資訊</summary>' +
-        '<div class="overview__technical-grid">' +
-          overviewKvRow('資料庫', provider, false, 'project.database-provider') +
-        '</div>' +
-      '</details>'
-    );
-  }
-
   function overviewFactHtml(key, label, value, note) {
     return (
       '<div class="overview-step-fact" data-overview-fact-key="' + Ui.esc(key) + '">' +
@@ -2130,14 +2073,10 @@
     }
     if (index === 4) {
       var criteria = overviewCurrentCriteriaReport(state);
-      var resultRef = state.filterResultRef;
+      var resultRef = Ui.currentFilterResultRef(state);
       return overviewFactHtml('filter.saved-scenarios', '已儲存情境', state.filter.savedScenarios.length
         ? state.filter.savedScenarios.length + ' 個'
         : '尚未儲存', '') +
-        overviewFactHtml('filter.population-scope', 'GL',
-          resultRef && resultRef.populationScope === 'auditPeriod'
-          ? '查核期間內的分錄'
-          : '目前版本尚未儲存', '') +
         overviewFactHtml('filter.current-result', '條件篩選',
           resultRef ? '目前版本已有結果' : '目前版本需重新執行',
           resultRef ? overviewWhen(resultRef.generatedUtc) : '') +
@@ -2567,8 +2506,7 @@
     var counts = progress.phase === 'preparingData' ? ''
       : '，已完成 ' + Ui.countText(sheetsCompleted) + ' 張工作表、寫入 ' +
         Ui.countText(rowsWritten) + ' 列';
-    return reportLabels[progress.reportKind] + '：' + phaseText + counts +
-      '，' + Ui.elapsedPhrase('經過', elapsedMilliseconds);
+    return reportLabels[progress.reportKind] + '：' + phaseText + counts;
   }
 
   /* ---- 按下的光（純呈現） -------------------------------------------------------
@@ -4792,7 +4730,7 @@
 
   /* ---- 視窗不在前景時（純呈現） -------------------------------------------------------------
      依照 Apple 人機介面指引對視窗的建議，不在作用中的視窗不使用 vibrancy，看起來比較收斂、離得比較遠。
-     使用者切到 Excel 等其他程式時，標題列、表頭、選單與對話框的玻璃改成不透明、不模糊背景（app.css 的 html.window-inactive），
+     使用者切到 Excel 等其他程式時，標題列、選單與對話框的玻璃改成不透明、不模糊背景（app.css 的 html.window-inactive），
      回到 JE Tool 時恢復，切換本身不另加動態。這裡只看視窗的 blur 與 focus 事件，所以頁面從沒取得焦點時維持平常的樣子。
      這段只影響呈現，不改 state，也不送 action。 */
   function bindWindowFocus() {
@@ -4818,10 +4756,11 @@
 
     // JetApi action 常在 Ui.run 的 factory 裡接 .then()，所以改由真正送出 request 的地方通知，
     // 取消鈕才不會因為最外層的 promise 已經沒有 requestId 而消失。
+    // 背景讀取也可能送出清單裡的動作，例如已存情境沒有可用版本時用 filter.preview 預覽。
+    // 這些請求不是正在進行的作業，所以不讓取消鈕改成對準它們。
     if (global.JetApi && typeof global.JetApi.onRequestStarted === 'function') {
       global.JetApi.onRequestStarted(function (request) {
-        if (request && CANCELLABLE_ACTIONS[request.action] && Store.getState().busy) {
-          busyActiveAction = request.action;
+        if (request && CANCELLABLE_ACTIONS[request.action] && Store.getState().busy && !global.JetUi.isStartingBackgroundRead()) {
           Store.setBusyRequest(request.requestId);
         }
       });
@@ -4831,7 +4770,6 @@
     if (global.JetApi && typeof global.JetApi.onRequestFinished === 'function') {
       global.JetApi.onRequestFinished(function (request) {
         if (request && request.requestId && Store.getState().activeRequestId === request.requestId) {
-          busyActiveAction = null;
           Store.setBusyRequest(null);
         }
       });
@@ -4894,7 +4832,7 @@
               (!latest.activeRequestId && latest.cancellationRequested);
             if (latest.busy && sameTarget && result) {
               if (!result.requested) {
-                Store.addMessage('目前的動作已完成，結果已保留；尚未開始的後續作業不會執行。', 'info');
+                Store.addMessage('作業已完成，結果已保留，後續作業已取消', 'info');
               } else {
                 // 進度接進訊息時拿掉「工作底稿：」的冒號，免得一句出現兩個冒號。
                 var snapshot = latest.busyDetail
@@ -4954,7 +4892,7 @@
 
     if (!ready) {
       bridgeProbeSettled = true;
-      Store.addMessage('應用程式連線尚未就緒；目前只能顯示基本畫面。', 'error');
+      Store.addMessage(global.JetApi.NOT_READY_MESSAGE, 'error');
       render();
       return;
     }

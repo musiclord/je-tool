@@ -53,10 +53,6 @@ internal static class AccountComparisonProcedure
         return new AccountComparisonPlan(CreateVerdict(request.HasTbMapping, request.HasTbImport));
     }
 
-    /// <summary>直接用兩個布林值判定是否適用，供 <see cref="ValidationProcedures.Evaluate"/> 呼叫，不必先組 <see cref="AccountComparisonRequest"/>。</summary>
-    internal static ProcedureVerdict EvaluateApplicability(bool hasTbMapping, bool hasTbImport = false) =>
-        CreateVerdict(hasTbMapping, hasTbImport);
-
     /// <summary>從 <see cref="AuditExecutionPlan"/> 的程序清單找出逐科目比對那一項，包成 <see cref="AccountComparisonPlan"/>。</summary>
     internal static AccountComparisonPlan RequirePlan(AuditExecutionPlan executionPlan)
     {

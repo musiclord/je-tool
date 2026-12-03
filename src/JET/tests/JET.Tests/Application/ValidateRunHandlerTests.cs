@@ -35,7 +35,7 @@ public sealed class ValidateRunHandlerTests(DemoProjectFixture fixture) : IClass
 
         Assert.Equal("gl_mapping_not_confirmed", ex.Code);
         Assert.Equal(
-            "尚未確認 GL 欄位配對，請先到第三步按「確認配對」。",
+            "尚未確認 GL 欄位配對，請先到「欄位配對」按「確認配對」。",
             ex.Message);
     }
 
@@ -301,7 +301,7 @@ public sealed class ValidateRunHandlerTests(DemoProjectFixture fixture) : IClass
         Assert.Equal(JetErrorCodes.InvalidProjectSchema, exception.Code);
         // 訊息不寫檔名，也不寫缺了哪個設定，但要寫明刪除後重新建立。
         Assert.Equal(
-            $"案件「{projectId}」是較早版本的 JET 建立的，目前版本無法開啟。請在案件清單刪除這個案件，再用目前版本重新建立並匯入資料。",
+            $"案件「{projectId}」是較早版本的 JET 建立的，目前版本無法開啟，請刪除後重新建立案件並匯入資料。",
             exception.Message);
     }
 
@@ -323,15 +323,17 @@ public sealed class ValidateRunHandlerTests(DemoProjectFixture fixture) : IClass
         node["sampleSeed"] = seed;
         node["sampleSeedVersion"] = version;
         await ProjectJsonEdits.WriteAllTextAsync(path, node.ToJsonString());
+        var damaged = await File.ReadAllTextAsync(path);
 
         var exception = await Assert.ThrowsAsync<JetActionException>(() =>
             host.DispatchAsync("validate.run"));
 
         Assert.Equal(JetErrorCodes.FileReadError, exception.Code);
         Assert.Equal(
-            $"案件「{projectId}」設定檔中的抽樣設定已損壞。為避免改變抽樣結果，JET 不會重新產生，請從備份還原案件資料夾。",
+            $"案件「{projectId}」設定檔中的抽樣設定已損壞，請從備份還原案件資料夾。",
             exception.Message);
-        Assert.Contains("不會重新產生", exception.Message, StringComparison.Ordinal);
+        // 失敗後不重新產生抽樣種子，設定檔一字不改。
+        Assert.Equal(damaged, await File.ReadAllTextAsync(path));
     }
 
     [Fact]
@@ -347,15 +349,17 @@ public sealed class ValidateRunHandlerTests(DemoProjectFixture fixture) : IClass
         node.Remove("sampleSeed");
         node["sampleSeedVersion"] = JetAuditProgram.CurrentInfSamplingAlgorithmVersion;
         await ProjectJsonEdits.WriteAllTextAsync(path, node.ToJsonString());
+        var damaged = await File.ReadAllTextAsync(path);
 
         var exception = await Assert.ThrowsAsync<JetActionException>(() =>
             host.DispatchAsync("validate.run"));
 
         Assert.Equal(JetErrorCodes.FileReadError, exception.Code);
         Assert.Equal(
-            $"案件「{projectId}」設定檔中的抽樣設定已損壞。為避免改變抽樣結果，JET 不會重新產生，請從備份還原案件資料夾。",
+            $"案件「{projectId}」設定檔中的抽樣設定已損壞，請從備份還原案件資料夾。",
             exception.Message);
-        Assert.Contains("不會重新產生", exception.Message, StringComparison.Ordinal);
+        // 失敗後不補上抽樣種子，設定檔一字不改。
+        Assert.Equal(damaged, await File.ReadAllTextAsync(path));
     }
 
     private static long ReadSampleSeed(string projectsRoot, string projectId)

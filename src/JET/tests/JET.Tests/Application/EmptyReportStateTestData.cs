@@ -21,6 +21,7 @@ internal static class EmptyReportStateTestData
     {
         public Task ReplaceAllAsync(string projectId, IReadOnlyList<SavedFilterScenario> scenarios, CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task RemoveAsync(string projectId, SavedFilterScenario scenario, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task RenameAsync(string projectId, SavedFilterScenario scenario, CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<IReadOnlyList<SavedFilterScenario>> ListAsync(string projectId, CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<SavedFilterScenario>>([]);
     }

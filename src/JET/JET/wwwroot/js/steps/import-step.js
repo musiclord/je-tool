@@ -31,7 +31,7 @@
 
   // 精靈區域狀態：一次只開一個資料集的精靈。
   // pending item = { filePath, fileName, fileType, sheetName, include, encoding, delimiter, headerRow（欄名在第幾列，第 1 列是 null）, columnCount,
-  //                  notices（後端提醒文字）, inspectError（檢視失敗原因，有值時這一列不能送出） }
+  //                  notices（後端提醒文字）, inspectError（檢視失敗原因，有值時這一列不能送出）, inspectErrorCode（失敗的錯誤代碼） }
   var wizard = { kind: null, mode: null, pending: [] };
   var preparerDraft = null;
 
@@ -39,12 +39,12 @@
   // 有值時直接畫成已展開的進度，不會先收起再隨下一個進度事件重新長出來。匯入完成或失敗時清掉。
   var progressShown = {};
 
-  // 更換或加入完成後，讓卡片顯示成功狀態的一次性旗標。{ kind, mode:'replace'|'append', at:ms } | null
+  // 更換或加入完成後，讓卡片顯示成功狀態的一次性旗標。{ kind, mode:'replace'|'append' } | null
   var justImported = null;
   var justImportedTimer = null;
 
   // 匯入時正被 Excel 等程式開著的來源檔，後端另外列出的提醒（openElsewhereWarnings），依匯入項目記下：
-  // gl、tb、authorizedPreparer、holiday、makeupDay。畫面把它放在那一項的匯入結果旁，使用者不必打開訊息面板
+  // gl、tb、authorizedPreparer、holiday、makeupDay。畫面把它放在那一項的卡片裡，使用者不必打開訊息面板
   // 就看得到；訊息面板也另記一則當紀錄。同一項再匯入成功時換成這次的提醒，
   // 移除清單或換案件時清掉。它和 justImported 一樣只是這個檔案裡的畫面狀態，不放進 state.js，也不會保存下來。
   var openElsewhere = {};
@@ -78,7 +78,7 @@
     if (warnings.length) { openElsewhere[key] = warnings.slice(); } else { delete openElsewhere[key]; }
   }
 
-  // 匯入結果旁的琥珀色提示，一個檔案一則。動畫用提醒文字本身當識別值，因為後端同一個檔案只回一則；
+  // 卡片裡的琥珀色提示，一個檔案一則。動畫用提醒文字本身當識別值，因為後端同一個檔案只回一則；
   // 換成別的檔案時，舊的收起、新的長出來。
   function openElsewhereHtml(key) {
     return (openElsewhere[key] || []).map(function (text) {
@@ -154,7 +154,7 @@
     );
   }
 
-  // GL 與 TB 的任務列。關鍵數字一律讀 importState 的 rowCount、columns.length 與 sources.length，和 summaryFaceHtml 讀同一份資料，
+  // GL 與 TB 的任務列。關鍵數字一律讀 importState 的 rowCount、columns.length 與 sources.length，
   // 前端不自己計算或推測，Ui.countText 也只負責加千分位。這一列的資料由這一列的按鈕展開。
   function datasetTask(kind, name, info) {
     var meta = info
@@ -199,7 +199,7 @@
       ? nonWorkingSummary(calendar.nonWorkingDays)
       : '';
     // 沒動過星期勾選時仍以六、日當週末，所以摘要寫出這個預設值，不寫「尚未設定」。
-    if (nw) { parts.push(nw); } else { parts.push('每週休息日 六、日（預設）'); }
+    if (nw) { parts.push(nw); } else { parts.push('每週休息日 六、日'); }
     var meta = parts.join('，');
 
     return taskItemHtml('calendar', {
@@ -215,7 +215,7 @@
   // 不是陣列時才當成沒有資料；明確給空陣列代表「整週都是工作日」。
   function nonWorkingSummary(nonWorkingDays) {
     if (!Array.isArray(nonWorkingDays)) { return ''; }
-    if (!nonWorkingDays.length) { return '每週休息日 無（整週皆工作日）'; }
+    if (!nonWorkingDays.length) { return '每週休息日 無'; }
     var order = [
       { v: 1, label: '一' }, { v: 2, label: '二' }, { v: 3, label: '三' },
       { v: 4, label: '四' }, { v: 5, label: '五' }, { v: 6, label: '六' }, { v: 0, label: '日' }
@@ -240,26 +240,20 @@
   // 來源檔預覽與匯入後的有效名單分開顯示，識別值的整理與比對只在後端執行。
   function authorizedPreparerCard(info) {
     var body = info
-      ? '<p class="import-card__status import-card__status--ok">授權編製人員清單：' + Ui.countText(info.rowCount) + ' 個人員代號或姓名' +
-          (info.sourceColumn ? '，採用「' + Ui.esc(info.sourceColumn) + '」欄' : '') + '。</p>' +
+      ? '<p class="import-card__status import-card__status--ok">' + Ui.countText(info.rowCount) + ' 個人員代號或姓名' +
+          (info.sourceColumn ? '，採用「' + Ui.esc(info.sourceColumn) + '」欄' : '') + '</p>' +
         openElsewhereHtml('authorizedPreparer')
       : '';
     if (info && info.sourceRowCount != null && info.blankRowCount != null && info.duplicateRowCount != null) {
       body += '<p>原始資料 ' + Ui.countText(info.sourceRowCount) + ' 列，略過空白 ' + Ui.countText(info.blankRowCount) +
-        ' 列、重複識別值 ' + Ui.countText(info.duplicateRowCount) + ' 列。標頭與完全空白的列不計入原始資料列數。</p>';
-    } else if (info) {
-      body += '<p>這份名單沒有記錄匯入時的原始列數、空白與重複數。重新匯入後即可顯示。</p>';
+        ' 列、重複識別值 ' + Ui.countText(info.duplicateRowCount) + ' 列</p>';
     }
-    if (info) {
-      if (info.matchedPreparerCount == null) {
-        body += '<p>請先確認 GL「傳票建立人員」的欄位配對後，再比對授權編製人員清單。</p>';
-      } else {
-        body += '<p>授權編製人員清單 ' + Ui.countText(info.rowCount) + ' 位中，有 ' + Ui.countText(info.matchedPreparerCount) +
-          ' 位出現在 GL 傳票建立人員。</p>';
-        if (info.matchedPreparerCount === 0) {
-          body += '<p class="form-notice form-notice--warning">清單中的人員都不在 GL 的傳票建立人員裡，' +
-            '請確認所選欄位是人員代號或姓名。</p>';
-        }
+    // 還沒有比對人數時，代表 GL 的傳票建立人員尚未確認配對，這時不顯示比對結果。
+    if (info && info.matchedPreparerCount != null) {
+      body += '<p>清單中有 ' + Ui.countText(info.matchedPreparerCount) + ' 位出現在 GL 傳票建立人員</p>';
+      if (info.matchedPreparerCount === 0) {
+        body += '<p class="form-notice form-notice--warning">清單中的人員都不在 GL 的傳票建立人員裡，' +
+          '請確認所選欄位是人員代號或姓名。</p>';
       }
     }
     // 有清單時的摘要包成一塊並標上 data-motion-key：移除授權編製人員清單後這一塊整個不畫，JetMotion 會先晃一下再收起。
@@ -270,7 +264,7 @@
     if (draft) {
       pending = '<div class="pending-preview" data-bind="authorized-preparer-draft" data-motion-key="preparer-draft">' +
         '<p>來源檔：' + Ui.esc(draft.fileName) + '</p>' +
-        '<p>選擇與 GL「傳票建立人員」一致的姓名或員工代碼欄。</p>' +
+        '<p>選擇與 GL「傳票建立人員」一致的姓名或員工代碼欄</p>' +
         '<label>工作表 <select data-ap-sheet>' + draft.worksheets.map(function (sheet) {
           return '<option value="' + Ui.esc(sheet.name) + '"' + (sheet.name === draft.sheetName ? ' selected' : '') +
             '>' + Ui.esc(sheet.name) + '</option>';
@@ -280,7 +274,6 @@
           return '<option value="' + Ui.esc(column) + '"' + (column === draft.sourceColumn ? ' selected' : '') +
             '>' + Ui.esc(column) + '</option>';
         }).join('') + '</select></label>' +
-        '<p>下方是來源檔前 10 列。完成匯入後，授權編製人員清單只保留選定欄位去除空白及重複後的識別值。</p>' +
         (draft.previewError ? '<p role="alert">來源檔預覽失敗：' + Ui.esc(draft.previewError) + '</p>' :
           previewTableHtml(draft, false)) +
         '<div class="import-card__actions"><button type="button" class="btn" data-action="commit-authorized-preparer"' +
@@ -290,7 +283,6 @@
     }
     return '<section class="import-card" data-bind="import-card-authorized-preparer">' +
       '<h3 class="import-card__title">授權編製人員清單</h3>' + body +
-      '<p>匯入可編製分錄的人員名單，用來篩選名單外的編製人員。</p>' +
       // 這一排有沒有清單都帶同一個 key：兩個鈕同時消失時沒有留下的鄰居可以對齊，要靠這一排找回原本的位置，
       // 才能先晃一下再左右收起。
       '<div class="import-card__actions" data-motion-key="preparer-actions"><button type="button" class="btn btn--ghost" data-action="import-authorized-preparer">' +
@@ -348,7 +340,7 @@
           delete openElsewhere.authorizedPreparer;
           Store.setAuthorizedPreparerState(null);
           Store.applyMutationEffects(result);
-          Store.addMessage('已移除授權編製人員清單，預篩選要重新執行。', 'info');
+          Store.addMessage('已移除授權編製人員清單。', 'info');
           return result;
         });
       });
@@ -416,20 +408,14 @@
   }
 
   // 國定假日與補班日：上傳國定假日與補班日的 .xlsx，並設定每週休息日，用來判斷週末。前端不做判斷，以後端為準。
+  // 天數與每週休息日已寫在上方任務列的摘要，卡片內不再重寫。
   function calendarCard(calendar) {
-    var body = calendar && calendar.calendarImported
-      ? '<p class="import-card__status import-card__status--ok">國定假日 ' +
-          Ui.countText(calendar.holidayCount || 0) + ' 天、補班日 ' + Ui.countText(calendar.makeupDayCount || 0) + ' 天。</p>'
-      : calendar && calendar.nonWorkingDaysConfigured
-        ? '<p class="import-card__status import-card__status--ok">已設定每週休息日；尚未上傳國定假日清單與補班日清單。</p>'
-        : '<p class="import-card__status">上傳國定假日清單與補班日清單，或設定每週休息日，供日期條件使用。</p>';
-
     return (
       '<section class="import-card import-card--calendar" data-bind="import-card-calendar">' +
         '<h3 class="import-card__title">國定假日與補班日</h3>' +
         // 開著檔案的提醒只在日曆已匯入時才畫。畫面上沒有會清掉日曆的操作，這裡和科目配對托盤用同一個原則。
-        body + (calendar && calendar.calendarImported ? openElsewhereHtml('holiday') + openElsewhereHtml('makeupDay') : '') +
-        '<p class="calendar-nonworking__hint">國定假日清單讀 Date_of_Holiday 欄，補班日清單讀 Date_of_MakeUpday 欄，日期寫成 2026-12-31 的格式。</p>' +
+        (calendar && calendar.calendarImported ? openElsewhereHtml('holiday') + openElsewhereHtml('makeupDay') : '') +
+        '<p class="calendar-nonworking__hint">國定假日清單讀 Date_of_Holiday 欄，補班日清單讀 Date_of_MakeUpday 欄，日期格式 2026-12-31</p>' +
         '<div class="import-card__actions">' +
           '<button type="button" class="btn btn--ghost" data-action="import-holiday">上傳國定假日清單</button>' +
           '<button type="button" class="btn btn--ghost" data-action="import-makeup">上傳補班日清單</button>' +
@@ -439,7 +425,6 @@
           '<div class="calendar-nonworking__days" data-bind="nonworking-days">' +
             weekdayCheckboxesHtml(calendar && calendar.nonWorkingDays) +
           '</div>' +
-          '<p class="calendar-nonworking__hint">未調整時預設六、日。影響第四步的週末過帳與週末核准，以及第五步的週末條件。</p>' +
         '</div>' +
       '</section>'
     );
@@ -484,7 +469,7 @@
               filePath: file.filePath,
               fileName: file.fileName
             }).then(function (data) {
-              // 來源檔正被 Excel 開著時照樣匯入最後一次存檔的內容，提醒放在卡片的匯入結果旁，訊息面板另記一則。
+              // 來源檔正被 Excel 開著時照樣匯入最後一次存檔的內容，提醒放在卡片標題下，訊息面板另記一則。
               rememberOpenElsewhere('holiday', data);
               var existing = Store.getState().importState.calendar || {};
               Store.setCalendarState({
@@ -520,7 +505,7 @@
               filePath: file.filePath,
               fileName: file.fileName
             }).then(function (data) {
-              // 和國定假日清單一樣，開著檔案的提醒放在卡片的匯入結果旁。
+              // 和國定假日清單一樣，開著檔案的提醒放在卡片標題下。
               rememberOpenElsewhere('makeupDay', data);
               var existing = Store.getState().importState.calendar || {};
               Store.setCalendarState({
@@ -599,14 +584,12 @@
     if (justImported && justImported.kind === kind) {
       var label = justImported.mode === 'append' ? '剛剛加入新檔' : '剛剛重新匯入';
       justBadge = '<p class="import-card__just" data-bind="just-imported-' + kind + '" data-motion-key="' + Ui.esc('just-' + kind) + '">' +
-        '<span class="import-card__just-mark" aria-hidden="true">✓</span> ' + label + '（' +
-        new Date(justImported.at).toLocaleTimeString('zh-Hant', { hour12: false }) + '）</p>';
+        '<span class="import-card__just-mark" aria-hidden="true">✓</span> ' + label + '</p>';
     }
 
+    // 列數、欄數與來源數已寫在上方任務列的摘要，卡片內不再重寫。
     return (
       justBadge +
-      '<p class="import-card__status import-card__status--ok">已匯入 ' + Ui.countText(info.rowCount) + ' 列、' +
-        Ui.countText(info.columns.length) + ' 欄（' + Ui.countText((info.sources || []).length || 1) + ' 個來源）。</p>' +
       openElsewhereHtml(kind) +
       sourceListHtml(info.sources || []) +
       '<div class="import-card__actions">' +
@@ -619,7 +602,7 @@
   // TB 和 GL 走同一條多檔路徑。這裡、下方建立與按「加入」時的說明，GL 與 TB 用同一套句子。
   function emptyFaceHtml(kind) {
     return (
-      '<p class="import-card__status">尚未匯入。可合併欄位相同的檔案、工作表或資料表。</p>' +
+      '<p class="import-card__status">可合併欄位相同的檔案、工作表或資料表</p>' +
       '<div class="import-card__actions">' +
         '<button type="button" class="btn" data-action="wizard-replace-' + kind + '">選擇來源檔</button>' +
       '</div>'
@@ -650,7 +633,7 @@
 
     return (
       '<table class="source-list">' +
-        '<thead><tr><th>#</th><th>來源（檔案、工作表或資料表）</th><th class="source-list__rows">列數</th><th>匯入時間</th></tr></thead>' +
+        '<thead><tr><th>#</th><th>來源</th><th class="source-list__rows">列數</th><th>匯入時間</th></tr></thead>' +
         '<tbody>' + rows + '</tbody>' +
       '</table>'
     );
@@ -662,18 +645,18 @@
   // 大檔匯入可能要數十秒，期間繼續掛著蓋掉資料的警告，會讓人以為完成後還有警告。
   function wizardBannerHtml(info) {
     if (wizard.importing) {
-      return '<p class="wizard-pane__hint">匯入中…請稍候，完成後會顯示匯入結果。</p>';
+      return '<p class="wizard-pane__hint">匯入中…</p>';
     }
     if (wizard.mode === 'append') {
-      return '<p class="wizard-pane__hint">加入：新檔的資料會附加到現有 ' +
-        Ui.countText(info.rowCount) + ' 列（欄位名稱需與現有一致）。成功加入後，這份 ' + (wizard.kind === 'tb' ? 'TB' : 'GL') + ' 需要重新確認配對，受影響的測試結果需要重算。</p>';
+      return '<p class="wizard-pane__hint">加入：新檔資料附加到現有 ' +
+        Ui.countText(info.rowCount) + ' 列，欄位名稱需一致</p>';
     }
     if (info) {
-      return '<p class="form-notice form-notice--warning">匯入後，現有的 ' +
-        Ui.countText(info.rowCount) + ' 列會換成新檔，需重新確認欄位配對並重跑測試。</p>';
+      return '<p class="form-notice form-notice--warning">匯入後，現有 ' +
+        Ui.countText(info.rowCount) + ' 列會換成新檔</p>';
     }
     return '<p class="wizard-pane__hint">建立 ' + (wizard.kind === 'tb' ? 'TB' : 'GL') +
-      '：選擇一個或多個來源檔，支援 Excel、CSV、文字檔及 Access，可合併工作表或資料表。</p>';
+      '：可選擇一或多個檔案，且支援 Excel、CSV 及 Access</p>';
   }
 
   function wizardWorkspaceHtml(kind, info) {
@@ -719,6 +702,7 @@
 
   // 每個來源一列。檢視失敗的來源留在清單上並寫出原因：文字檔可在這一列改選編碼或分隔符重試，其他格式按「重新檢視」；
   // 失敗的來源不能勾選送出。後端附帶的提醒（例如只讀到一欄、可能是報表格式）另起一行顯示，不擋住匯入。
+  // 欄名列之後沒有內容或來源是空的（empty_workbook）時，後端的原因已經寫出該改哪一格，換編碼也讀不出內容，所以不再接重試的提示。
   function pendingListHtml() {
     var rows = wizard.pending.map(function (item, index) {
       var name = Ui.esc(item.fileName) + (item.sheetName
@@ -743,12 +727,17 @@
             '<button type="button" class="btn btn--ghost btn--tiny" data-action="pending-remove" ' +
               // 螢幕報讀時念出是哪一個來源，每一列才分得出來。
               'data-index="' + index + '" aria-label="' + Ui.esc('移除來源 ' + item.fileName + (item.sheetName ? ' ' + item.sheetName : '')) +
-              '" title="從清單移除這個來源">移除</button>' +
+              '">移除</button>' +
           '</div>' +
+          // 讀不出的來源分兩行：標題一行，原因與可以怎麼重試放下一行。
           (failed
-            ? '<p class="pending-row__error" role="alert" data-motion-key="' + Ui.esc('pending-error-' + pendingMotionKey(item)) + '">讀不出這個檔案：' + Ui.esc(item.inspectError) +
-                (item.fileType === 'csv' ? ' 可在同一列改選編碼或分隔符後重試。'
-                  : (keepsHeaderRowOnError(item) ? ' 可在同一列改「欄名在第幾列」後重試。' : '')) + '</p>'
+            ? '<p class="pending-row__error" role="alert" data-motion-key="' + Ui.esc('pending-error-' + pendingMotionKey(item)) + '">' +
+                '<span class="pending-row__error-title">讀不出檔案</span>' +
+                '<span class="pending-row__error-reason">' + Ui.esc(item.inspectError) +
+                Ui.esc(retryHintAfter(item.inspectError,
+                  item.inspectErrorCode === 'empty_workbook' ? ''
+                    : item.fileType === 'csv' ? '可改選編碼或分隔符重試'
+                    : (keepsHeaderRowOnError(item) ? '可改「欄名在第幾列」重試' : ''))) + '</span></p>'
             : '') +
           // 失敗原因與提醒帶著來源自己的 key，重試成功或改選設定後原地長出、收起。
           // 提醒用文字本身區分，同一段文字重複時再加上第幾次，不用位置區分，所以前面的提醒消失時，後面的不會被當成換掉。
@@ -818,6 +807,12 @@
     return item.fileType !== 'csv' && item.fileType !== 'access' && !!item.sheetName;
   }
 
+  // 重試提示接在失敗原因後面。原因以中文句號結尾時直接接上，其他原因中間隔一個空格。
+  function retryHintAfter(reason, hint) {
+    if (!hint) return '';
+    return /。$/.test(String(reason || '')) ? hint : ' ' + hint;
+  }
+
   // 給 JetMotion 用的識別值：同一個來源（不分大小寫的檔案路徑加上工作表）在每次重畫之間都算同一列。
   function pendingMotionKey(item) {
     return String(item.filePath || item.fileName || '').toLowerCase() + '|' + (item.sheetName || '');
@@ -845,10 +840,10 @@
 
     return (
       '<div class="pending-preview"' + motion + '>' +
-        '<p class="pending-preview__hint">預覽只顯示前 10 列資料，最上方一列會作為欄名。' +
-          (item.fileType === 'access' ? ''
-            : headerRowAdjustable ? '欄名上方還有標題列時，請在上方來源列的「欄名在第幾列」填入欄名所在的列。'
-              : '欄名上方還有標題列時，請先在 Excel 刪除標題列後重新匯入。') + '</p>' +
+        '<p class="pending-preview__hint">' +
+          (item.fileType === 'access' ? '最上方一列作為欄名'
+            : headerRowAdjustable ? '表頭是 JET 讀到的欄名，不對時改「欄名在第幾列」'
+              : '最上方一列作為欄名，上方還有標題列時請先在 Excel 刪除') + '</p>' +
         '<div class="pending-preview__grid">' +
           '<table class="data-preview__table"><thead>' + head + '</thead><tbody>' + body + '</tbody></table>' +
         '</div>' +
@@ -929,7 +924,7 @@
       confirmBtn.addEventListener('click', function () {
         // 匯入會清除第四步已儲存和未儲存的科目分類；還有沒儲存的分類時先問，沒有時直接匯入。
         if (!Ui.pendingAccountCategoryCount() || !includedWizardItems().length) { confirmWizard(kind, label); return; }
-        Ui.confirmPendingAccountCategories('匯入後，第四步已儲存和未儲存的科目分類都會清除。', '繼續匯入', { saveable: false })
+        Ui.confirmPendingAccountCategories('匯入後，「資料驗證與測試」裡已儲存和未儲存的科目分類都會清除。', '繼續匯入', { saveable: false })
           .then(function (proceed) { if (proceed) { confirmWizard(kind, label); } });
       });
     }
@@ -1047,7 +1042,7 @@
           return chain.then(function () { requireCurrent(); return inspectAndQueue(file, skipped); });
         }, Promise.resolve()).then(function () {
           if (skipped.length) {
-            Store.addMessage('已在清單中，沒有重複加入：' + skipped.join('、') + '。', 'info');
+            Store.addMessage('已在清單中：' + skipped.join('、') + '。', 'info');
           }
           if (wizard.pending.length === 0) {
             Store.addMessage('選取的檔案沒有含欄位的工作表或資料表。', 'error');
@@ -1100,7 +1095,8 @@
         previewOpen: false,
         previewData: null,
         notices: [],
-        inspectError: Ui.errorText(error, '檔案讀取失敗。')
+        inspectError: Ui.errorText(error, '檔案讀取失敗。'),
+        inspectErrorCode: (error && error.code) || null
       });
     });
   }
@@ -1169,6 +1165,7 @@
       return global.JetApi.importPreviewFile(payload).then(function (data) {
         if (item.refreshToken !== token) { return; }
         item.inspectError = null;
+        item.inspectErrorCode = null;
         if (recovering) { item.include = true; }
         item.columnCount = (data.columns || []).length;
         item.previewData = { columns: data.columns || [], sampleRows: data.sampleRows || [] };
@@ -1181,6 +1178,7 @@
           item.previewData = earlierPreview;
         } else {
           item.inspectError = Ui.errorText(error, '檔案讀取失敗。');
+          item.inspectErrorCode = (error && error.code) || null;
           item.include = false;
           item.previewOpen = false;
         }
@@ -1211,6 +1209,7 @@
         // 取消，或另一項作業還在進行時，留著原本讀不出的原因。
         if (!Ui.isCancelledOrInProgress(error)) {
           item.inspectError = Ui.errorText(error, '檔案讀取失敗。');
+          item.inspectErrorCode = (error && error.code) || null;
           Store.touch();
         }
         throw error;
@@ -1295,7 +1294,7 @@
       Store.touch();
       return invoke({ mode: wizard.mode, sources: sources }).then(function (data) {
         unsubscribe();
-        justImported = { kind: kind, mode: wizard.mode, at: Date.now() };
+        justImported = { kind: kind, mode: wizard.mode };
         // 先收起匯入精靈再寫入新資料：寫入時的那次重繪就畫出結果與「剛剛重新匯入」徽章。順序反過來時，
         // 那次重繪仍是「匯入中」，收起精靈又不會再重繪，卡片會多停約 4 秒，徽章也不會出現。
         resetWizard();
@@ -1317,7 +1316,7 @@
     }, {
       // 完成訊息由 Ui.run 接上耗時後記一則，耗時用秒與分秒的共用寫法。
       completionMessage: function (data) {
-        return data ? label + ' 匯入完成：本次新增 ' + Ui.countText(data.addedRowCount) + ' 列，目前共 ' +
+        return data ? label + ' 匯入完成：新增 ' + Ui.countText(data.addedRowCount) + ' 列，共 ' +
           Ui.countText(data.rowCount) + ' 列、' + Ui.countText(data.columns.length) + ' 欄。' : '';
       }
     });

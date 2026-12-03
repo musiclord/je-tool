@@ -360,6 +360,12 @@ public sealed class ExportWorkingPaperTypedSeamTests
             CancellationToken cancellationToken) =>
             throw new NotSupportedException();
 
+        public Task RenameAsync(
+            string projectId,
+            SavedFilterScenario scenario,
+            CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
         public Task<IReadOnlyList<SavedFilterScenario>> ListAsync(
             string projectId,
             CancellationToken cancellationToken)

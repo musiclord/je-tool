@@ -3,7 +3,7 @@ using Xunit;
 namespace JET.Tests.Architecture;
 
 /// <summary>
-/// 檢查前端畫面的幾項界線：案件摘要不重複目前步驟、總覽維持唯讀，以及畫面外觀
+/// 檢查前端畫面的幾項界線：案件摘要不重複目前步驟、總覽不用「母體」與風險分級的措辭，以及畫面外觀
 /// （設計資源全在本機、品牌字樣、頂部玻璃帶、可按的操作與一致的動畫）。
 /// 流程是六步：「完成」不是獨立的步驟，欄位配對也不併入匯入。六步模型、第六步完成摘要與總覽的分錄統計
 /// 由前端的行為測試核對。
@@ -39,18 +39,12 @@ public sealed class AppearanceFrontendTests
     }
 
     [Fact]
-    public void Overview_StaysReadOnly_AndDeclaresNotApplicableSemantics()
+    public void Overview_DoesNotUsePopulationOrRiskWording()
     {
         var source = ReadFrontend("js", "app.js") + ReadFrontend("js", "ui-core.js");
 
-        // 總覽的解讀文字要保留三個不可混淆的語意：符合條件不等於錯誤、不適用不等於零、是否進一步查核不由 JET 判斷。
-        // 文字是白話，前兩個語意合併在同一句，所以這裡檢查整句，不拆開檢查片段。
-        // 畫面不使用「母體」，和 AuditCore 正本一致。
-        Assert.Contains("預篩選呈現查核期間分錄的分布與符合條件的分錄，是否需進一步查核由審計員判斷。", source, StringComparison.Ordinal);
+        // 畫面不使用「母體」，和 AuditCore 正本一致；也不出現「不適用不等於零」這種短句。
         Assert.DoesNotContain("母體分布", source, StringComparison.Ordinal);
-        // 「不適用不等於零」寫成完整句，鎖住「不適用不代表沒有符合的分錄」這個語意；短句本身不得出現。
-        // 畫面用字是「無法執行的規則」，不是「不適用規則」。
-        Assert.Contains("列在「無法執行的規則」的條件因缺少所需資料或設定而沒有執行，不代表沒有符合的分錄。", source, StringComparison.Ordinal);
         Assert.DoesNotContain("不適用不等於零", source, StringComparison.Ordinal);
         Assert.DoesNotContain("不含綜合風險分數或審計判斷", source, StringComparison.Ordinal);
 
@@ -225,7 +219,7 @@ public sealed class AppearanceFrontendTests
     [Fact]
     public void Frontend_GlassIsTheFunctionalLayer_AndControlsAreTactile()
     {
-        // 功能層是玻璃（標題列、表格固定的表頭、選單、對話框、圖表提示框與滑動中的選取），內容層是實物（按鍵、凹槽、紙）。
+        // 功能層是玻璃（標題列、選單、對話框、圖表提示框與滑動中的選取），內容層是實物（按鍵、凹槽、紙）。
         var css = ReadFrontend("css", "app.css");
         var app = ReadFrontend("js", "app.js");
         var overview = ReadFrontend("js", "overview-bi.js");
@@ -234,12 +228,13 @@ public sealed class AppearanceFrontendTests
         Assert.DoesNotMatch(new System.Text.RegularExpressions.Regex(@"--glass-[a-z-]+:[^;]*gradient"), css);
         Assert.Contains("--glass-rim: inset 1px 1px 0 rgba(255, 255, 255, 0.95), inset -1px -1px 0 rgba(255, 255, 255, 0.45),", css, StringComparison.Ordinal);
 
-        // 表格固定的表頭整列一起是一片玻璃，每個表格只模糊一次；第三步對應表的表頭不會固定，所以不是玻璃。
+        // 表格固定的表頭用不透明的底色，列捲到它下面時看不到，也不模糊背景。
         var heads = css[css.IndexOf(".preview-table thead,\n.data-preview__body .data-preview__table thead {", StringComparison.Ordinal)..];
         heads = heads[..(heads.IndexOf('}') + 1)];
         Assert.Contains("position: sticky;", heads, StringComparison.Ordinal);
-        Assert.Contains("backdrop-filter: var(--glass-head-blur);", heads, StringComparison.Ordinal);
-        Assert.DoesNotMatch(new System.Text.RegularExpressions.Regex(@"\.map-grid__(?:assign|head) th[^{]*\{[^}]*--glass-head"), css);
+        Assert.Contains("background: var(--color-surface-sunken);", heads, StringComparison.Ordinal);
+        Assert.DoesNotContain("backdrop-filter", heads, StringComparison.Ordinal);
+        Assert.DoesNotContain("--glass-head", css, StringComparison.Ordinal);
 
         // 標題列的玻璃在中欄的選單之上、對話框之下，捲上來的選單不會畫到標題列上面。
         // 玻璃用 .app-shell__glass 的原因見 Frontend_TopIsOneBandAcrossTheWindow_AboveEveryColumn。
@@ -267,7 +262,6 @@ public sealed class AppearanceFrontendTests
         var reduced = css[css.IndexOf("@media (prefers-reduced-transparency: reduce) {\n  :root {\n    --glass-bar:", StringComparison.Ordinal)..];
         reduced = reduced[..reduced.IndexOf("\n}\n", StringComparison.Ordinal)];
         Assert.Contains("--glass-bar: var(--color-surface);", reduced, StringComparison.Ordinal);
-        Assert.Contains("--glass-head-blur: none;", reduced, StringComparison.Ordinal);
         Assert.Contains("--glass-lens: var(--color-surface-raised);", reduced, StringComparison.Ordinal);
         Assert.Contains(".app-shell__glass {\n    border-bottom: 1px solid CanvasText;", css, StringComparison.Ordinal);
         var forced = css[css.LastIndexOf("@media (forced-colors: active) {", StringComparison.Ordinal)..];
@@ -409,14 +403,14 @@ public sealed class AppearanceFrontendTests
     public void Frontend_CategoryHierarchyIsDrawnAsATree_AndBuiltInsAreLabelled()
     {
         // 分類設定要看得出分類之間的上下層。
-        // 下層分類往內縮並用連接線接到上層；內建分類標出「內建」，名稱輸入框的右緣一律對齊。
+        // 下層分類往內縮並用連接線接到上層；內建分類標出「內建」，名稱欄的右緣一律對齊。
         var validate = ReadFrontend("js", "steps", "validate-step.js");
         var css = ReadFrontend("css", "app.css");
 
         Assert.Contains("function treeGuidesHtml(index)", validate, StringComparison.Ordinal);
         Assert.Contains("'\" style=\"--category-depth:' + row.depth + '\">' + treeGuidesHtml(index) +", validate, StringComparison.Ordinal);
         Assert.DoesNotContain("margin-inline-start:' + row.depth + 'em", validate, StringComparison.Ordinal);
-        Assert.Contains("<span class=\"category-row__badge\" title=\"JET 內建的分類，可以改名，不能移除\">內建</span>", validate, StringComparison.Ordinal);
+        Assert.Contains("<span class=\"category-row__badge\">內建</span>", validate, StringComparison.Ordinal);
         Assert.Contains(".category-row__tree > .is-last::before {", css, StringComparison.Ordinal);
         Assert.Contains("--category-line: var(--color-border-control-strong);", css, StringComparison.Ordinal);
     }
@@ -533,9 +527,9 @@ public sealed class AppearanceFrontendTests
 
         Assert.Contains("data-motion-key=\"' + motionKey(rule, 'rule') + '\"", filter, StringComparison.Ordinal);
         Assert.Contains("keepMotionKey(group, fresh);", filter, StringComparison.Ordinal);
-        // 第五步的收放區是右側「從情境範例開始」托盤，核對它開合時同樣從標題長出來。
-        Assert.Contains("'<details class=\"filter-template-tray\" data-motion-key=\"template-tray\"' + disclosureAttributes('templates') + '>'", filter, StringComparison.Ordinal);
-        Assert.Contains(".dev-panel, .filter-template-tray)::details-content {\n  height: 0;", css, StringComparison.Ordinal);
+        // 第五步的收放區是條件總覽的「尚不可用」與條件列的「查找說明」，核對它們開合時同樣從標題長出來。
+        Assert.Contains("'<details class=\"filter-unavailable\"' + disclosureAttributes('unavailable-common') +", filter, StringComparison.Ordinal);
+        Assert.Contains(":is(.prescreen-signals, .filter-unavailable, .value-editor__options, .filter-rule-help, .overview__analysis, .dev-panel)::details-content {\n  height: 0;", css, StringComparison.Ordinal);
         Assert.Contains("global.JetMotion.morph(container, function () { render(container, Store.getState()); });", filter, StringComparison.Ordinal);
         Assert.Contains("' data-motion-key=\"' + esc('report-' + motion + '-' + report.reportId) + '\"'", core, StringComparison.Ordinal);
         // 條件之間的連接詞畫成條件之間的分隔線：分隔線跟著下面那一條條件的識別長出來、收起來，

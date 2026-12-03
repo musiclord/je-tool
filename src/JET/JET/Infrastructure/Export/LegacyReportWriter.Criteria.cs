@@ -103,6 +103,7 @@ internal sealed partial class LegacyReportWriter
                 editor.Sheets,
                 stats,
                 context.Project.ProjectId,
+                workbookMetadata.GlMapping,
                 $"#Criteria Select {scenario.Position}",
                 (page, ct) => ReadCriteriaVoucherRowsAsync(
                     context,

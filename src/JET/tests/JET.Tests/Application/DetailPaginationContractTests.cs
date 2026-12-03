@@ -75,6 +75,8 @@ public sealed class DetailPaginationContractTests
     {
         using var host = new HandlerTestHost();
         await DemoProjectPipeline.SetupAsync(host, databaseProvider: provider);
+        // 預篩選明細只在有目前的預篩選結果時列出。
+        await host.DispatchAsync("prescreen.run");
         var committed = await host.DispatchAsync("filter.commit", """
             {"scenarios":[{"name":"Synthetic","rationale":"Synthetic","groups":[{"join":"and","conditions":[{"join":"and","type":"prescreen","prescreenKey":"nonAuthorizedPreparer"}]}]}]}
             """);
@@ -167,6 +169,8 @@ public sealed class DetailPaginationContractTests
     {
         using var host = new HandlerTestHost();
         await DemoProjectPipeline.SetupAsync(host);
+        // 預篩選明細只在有目前的預篩選結果時列出。
+        await host.DispatchAsync("prescreen.run");
         var committed = await host.DispatchAsync("filter.commit", """
             {"scenarios":[{"name":"Synthetic","rationale":"Synthetic","groups":[{"join":"and","conditions":[{"join":"and","type":"prescreen","prescreenKey":"nonAuthorizedPreparer"}]}]}]}
             """);

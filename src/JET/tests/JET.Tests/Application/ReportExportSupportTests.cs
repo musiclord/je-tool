@@ -1,3 +1,5 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using JET.Application;
 using JET.Domain;
 using Xunit;
@@ -37,9 +39,43 @@ public sealed class ReportExportSupportTests
                 "22222222222222222222222222222222"));
 
         Assert.Equal(JetErrorCodes.StaleResult, exception.Code);
-        Assert.Equal(
-            "這份報告依據的資料驗證結果已不是目前的結果，請重新執行資料驗證後再產生。",
-            exception.Message);
+        Assert.Equal(ResultMessages.ReportSourceStale(ResultKind.Validation), exception.Message);
+    }
+
+    [Theory]
+    [InlineData(ResultKind.Validation, "重新執行驗證")]
+    [InlineData(ResultKind.Prescreen, "重新執行預篩選")]
+    public async Task RequireCurrentRun_SameResultIdButOldLogicVersion_ThrowsStaleResult(
+        ResultKind kind,
+        string button)
+    {
+        // 兩次呼叫的結果編號相同，只差摘要記下的規則版本。版本是目前的才回傳這一筆，舊版本要請使用者重新執行。
+        var current = new ResultRecord(
+            "44444444444444444444444444444444",
+            kind,
+            new DateTimeOffset(2026, 7, 10, 1, 3, 0, TimeSpan.Zero),
+            LogicVersionSummary(kind, RuleLogicVersions.ExpectedFor(kind)!));
+
+        var returned = await ReportExportSupport.RequireCurrentRunAsync(
+            new FixedResultStore(current),
+            "project-1",
+            kind,
+            current.ResultId,
+            CancellationToken.None);
+        Assert.Same(current, returned);
+
+        var outdated = current with { SummaryJson = LogicVersionSummary(kind, "obsolete-synthetic-version") };
+        var exception = await Assert.ThrowsAsync<JetActionException>(() =>
+            ReportExportSupport.RequireCurrentRunAsync(
+                new FixedResultStore(outdated),
+                "project-1",
+                kind,
+                outdated.ResultId,
+                CancellationToken.None));
+
+        Assert.Equal(JetErrorCodes.StaleResult, exception.Code);
+        Assert.Contains("資料驗證與測試", exception.Message, StringComparison.Ordinal);
+        Assert.Contains(button, exception.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -144,4 +180,30 @@ public sealed class ReportExportSupportTests
             0,
             LastWriteUtc: null,
             Stale: false);
+
+    // 目前的結果除了規則版本，摘要的形狀也要正確，所以照正式結果的完整形狀寫，只換掉規則版本。
+    private static string LogicVersionSummary(ResultKind kind, string logicVersion)
+    {
+        var summary = JsonNode.Parse(kind == ResultKind.Validation
+            ? CurrentValidationSummaryTestData.Create()
+            : ReportWriterTestSupport.PrescreenSummaryJson())!;
+        summary["resultRef"]!["logicVersion"] = logicVersion;
+        return summary.ToJsonString();
+    }
+
+    // 不開案件資料庫，只回傳建構時給的那一筆結果。
+    private sealed class FixedResultStore(ResultRecord run) : IResultStore
+    {
+        public Task SaveAsync(
+            string projectId,
+            ResultRecord record,
+            CancellationToken cancellationToken) =>
+            Task.CompletedTask;
+
+        public Task<ResultRecord?> FindLatestAsync(
+            string projectId,
+            ResultKind kind,
+            CancellationToken cancellationToken) =>
+            Task.FromResult<ResultRecord?>(run);
+    }
 }

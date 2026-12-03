@@ -50,7 +50,7 @@ public sealed class FieldValueOperandValidationTests
             Validate(TypedRule(TextFieldId, "equals", value: "x", from: "y")), "typed_single_extra_operand"));
         Assert.True(HasCorruptReason(
             Validate(TypedRule(TextFieldId, "equals", value: "x", values: ["y"])), "typed_single_extra_operand"));
-        Assert.Contains("第 1 組第 1 條：此條件內容有誤，無法儲存。請刪除此條件後重新設定。", Validate(TypedRule(TextFieldId, "equals")));
+        Assert.Contains("第 1 組第 1 條：此條件內容有誤，請刪除後重新設定", Validate(TypedRule(TextFieldId, "equals")));
     }
 
     [Fact]

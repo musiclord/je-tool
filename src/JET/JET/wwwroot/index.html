@@ -38,13 +38,13 @@
     <header class="app-header">
       <div class="app-header__brand">
         <h1 class="app-header__title"><span class="app-header__mono">JE</span> Tool</h1>
-        <span class="badge" data-bind="user-identity" title="目前登入的使用者與編號">偵測中</span>
+        <span class="badge" data-bind="user-identity" title="登入的使用者與編號">偵測中</span>
       </div>
       <div class="app-header__status">
         <!-- 開啟流程總覽的按鈕只在工作流程畫面顯示，和 back-picker 一樣用 hidden 切換。
              圖示是 6 個點排成的點陣，第 5 點用重點色，只用 CSS 與 HTML 畫出，沒有用圖檔或圖示字型。 -->
         <button type="button" class="btn btn--ghost overview-btn" data-action="overview-open"
-          title="開啟流程總覽：查看六步進度、目前焦點與 GL 摘要" hidden>
+          title="開啟流程總覽" hidden>
           <span class="overview-btn__dots" aria-hidden="true">
             <span class="overview-btn__dot"></span><span class="overview-btn__dot"></span><span class="overview-btn__dot"></span>
             <span class="overview-btn__dot"></span><span class="overview-btn__dot overview-btn__dot--signal"></span><span class="overview-btn__dot"></span>
@@ -52,11 +52,11 @@
           <span class="overview-btn__text">總覽</span>
         </button>
         <button type="button" class="btn btn--ghost" data-action="open-project-folder"
-          title="在檔案總管開啟目前案件的資料夾" hidden>開啟資料夾</button>
+          title="在檔案總管開啟案件資料夾" hidden>開啟資料夾</button>
         <button type="button" class="btn btn--ghost" data-action="app-back-picker" data-bind="back-picker"
           title="回到案件清單" hidden>回首頁</button>
         <button type="button" class="btn btn--ghost" data-action="app-exit"
-          title="下次開啟保留已確認的配對與已儲存情境；未儲存草稿不會保留">退出</button>
+          title="未儲存草稿不會保留">退出</button>
       </div>
     </header>
 
@@ -173,10 +173,8 @@
     <div class="busy-overlay__box">
       <span class="busy-overlay__spinner" aria-hidden="true"></span>
       <span class="busy-overlay__copy">
-        <span class="busy-overlay__label" data-bind="busy-label">處理中…請稍候</span>
-        <span class="busy-overlay__elapsed" data-bind="busy-elapsed" aria-live="off" hidden></span>
-        <span class="busy-overlay__guidance" data-bind="busy-guidance" hidden></span>
-      </span>
+        <span class="busy-overlay__label" data-bind="busy-label">處理中…</span>
+        <span class="busy-overlay__elapsed" data-bind="busy-elapsed" aria-live="off" hidden></span>      </span>
       <button type="button" class="busy-overlay__cancel" data-action="cancel-operation" hidden>取消作業</button>
     </div>
   </div>

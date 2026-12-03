@@ -208,5 +208,5 @@ internal static class AccountCategoryStoreSupport
 
     /// <summary>只有仍被科目配對使用的分類會擋下刪除。已存篩選情境會隨分類修改一併清除，所以不算在擋下刪除的原因裡。</summary>
     internal static string InUseMessage(string categoryId, IReadOnlyList<AccountCategory> categories) =>
-        $"科目分類「{DisplayLabel(categoryId, categories)}」仍有科目配對使用，無法刪除。請先把這些科目改到其他分類，再刪除這個分類。";
+        $"科目分類「{DisplayLabel(categoryId, categories)}」仍有科目使用，請先把這些科目改到其他分類。";
 }

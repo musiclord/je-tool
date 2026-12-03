@@ -115,7 +115,7 @@ public sealed class FilterScenarioRuleUpgradeTests
         var problem = Assert.Single(result.Problems);
         Assert.Equal(2, problem.Position);
         Assert.Equal(
-            ["第 1 組第 1 條：GL 中的金額不會空白，來源空白的金額已當成 0；要找 0 元的分錄，請改用「指定金額」填 0"],
+            ["第 1 組第 1 條：來源空白的金額已當成 0，請改用「指定金額」填 0"],
             problem.Messages);
     }
 

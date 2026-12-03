@@ -280,7 +280,7 @@ public sealed class LocalImportRepository(ILocalProjectDatabase database, ILogge
                 {
                     throw new JetActionException(
                         JetErrorCodes.NoImportBatch,
-                        $"尚未匯入任何 {kindName.ToUpperInvariant()} 資料，無法附加來源。第一個來源請改用取代匯入。");
+                        $"尚未匯入任何 {kindName.ToUpperInvariant()} 資料，無法附加來源。");
                 }
 
                 batchId = LocalEngineErrors.ReadStoredValue(() => reader.GetString(0));
@@ -566,7 +566,7 @@ public sealed class LocalImportRepository(ILocalProjectDatabase database, ILogge
 
         throw new JetActionException(
             JetErrorCodes.ColumnMismatch,
-            $"檔案「{sourceFileName}」的欄位與其他來源不一致（{string.Join("；", parts)}）。本次未匯入，先前匯入的資料不受影響。請先在 Excel 把欄位對齊後再匯入。");
+            $"檔案「{sourceFileName}」的欄位與其他來源不一致（{string.Join("，", parts)}）。本次未匯入。請先在 Excel 把欄位對齊後再匯入。");
     }
 
     private async Task<BatchSourceWriteResult> WriteBatchSourceAsync(
@@ -807,17 +807,6 @@ public sealed class LocalImportRepository(ILocalProjectDatabase database, ILogge
         }
         return columns;
     });
-
-    internal static ImportSourceInfo ToSourceInfo(
-        int sourceNo,
-        ImportSourceDescriptor source,
-        int rowCount,
-        DateTimeOffset importedUtc)
-    {
-        return new ImportSourceInfo(
-            sourceNo, source.FileName, source.SheetName, source.EncodingName, source.Delimiter, rowCount, importedUtc,
-            source.HeaderRow);
-    }
 
     internal static string StagingTableFor(DatasetKind kind) => kind switch
     {

@@ -9,7 +9,7 @@ namespace JET.Infrastructure;
 /// <summary>
 /// 寫出舊版 JET 版型的科目配對範本。AccountMapping 工作表的資料從第 4 列開始，A、B 欄鎖定，
 /// 只有 C 欄從第 4 列到最後一筆資料不鎖定，並套上分類的下拉選單。
-/// 第二張 List 工作表放目前案件的科目分類名稱，不鎖定，使用者可以在清單最後加上新的分類名稱。
+/// 第二張 List 工作表放目前案件的科目分類名稱，只鎖住內建分類那幾格，使用者可以在清單最後加上新的分類名稱。
 /// 寫出時先複製固定範本，再由上往下依序重寫 AccountMapping 與 List 這兩張工作表，範本裡其他工作表都保持原樣。
 /// </summary>
 public sealed class AccountMappingTemplateWriter :
@@ -19,6 +19,9 @@ public sealed class AccountMappingTemplateWriter :
     IFormalAccountMappingTemplateWriter
 {
     internal const int MaxDataRowsPerWorkbook = (int)ExcelWorksheetConstraints.MaxRows - 3;
+
+    /// <summary>範本裡放科目與分類的主工作表名稱，照舊版範本。第四步匯入科目配對時，檔案裡有這張表就預先選它。</summary>
+    internal const string MappingWorksheetName = "AccountMapping";
     private const string SpreadsheetNamespace =
         "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
     private static readonly XNamespace Spreadsheet = SpreadsheetNamespace;
@@ -109,7 +112,7 @@ public sealed class AccountMappingTemplateWriter :
             _templates,
             ReportTemplateCatalog.AccountMapping,
             output,
-            ["AccountMapping", "List"],
+            [MappingWorksheetName, "List"],
             (editor, ct) =>
             {
                 var stats = FillTemplate(editor, rows, orderedCategories, ct, progress);
@@ -136,7 +139,7 @@ public sealed class AccountMappingTemplateWriter :
             rows,
             cancellationToken);
         editor.RewriteWorksheet(
-            "AccountMapping",
+            MappingWorksheetName,
             new DirectTemplateWorksheetRewritePlan(
                 FirstDynamicRow: 4,
                 DimensionReference: $"A1:D{Math.Max(4U, lastRow)}",
@@ -159,17 +162,25 @@ public sealed class AccountMappingTemplateWriter :
                 },
                 MinimumColumnWidths: minimumColumnWidths),
             cancellationToken);
-        AddStat(stats, new SheetStat("AccountMapping", rows.Count), progress);
+        AddStat(stats, new SheetStat(MappingWorksheetName, rows.Count), progress);
 
         cancellationToken.ThrowIfCancellationRequested();
+        // 內建分類的名稱不能改，所以 List 工作表加上不設密碼的保護，只鎖內建分類那幾格。
+        // 欄位預設的樣式改成不鎖，自訂分類、清單最後的空白格與其他欄照樣可以填。
         editor.RewriteWorksheet(
             "List",
             new DirectTemplateWorksheetRewritePlan(
                 FirstDynamicRow: 2,
                 DimensionReference: $"A1:A{categories.Count + 1}",
-                PrototypeColumns: [1],
-                MapColumnStyle: null,
-                CreateDynamicRows: (prototype, ct) => CreateCategoryRows(prototype, categories, ct)),
+                PrototypeColumns: [1, 2],
+                MapColumnStyle: (_, style) => editor.EnsureProtectionStyle(style, locked: false),
+                CreateDynamicRows: (prototype, ct) => CreateCategoryRows(
+                    prototype,
+                    categories,
+                    editor.EnsureProtectionStyle(prototype.OriginalColumnStyles[1], locked: true),
+                    ct),
+                SheetProtection: CreateSheetProtection(),
+                MapsWholeColumnSpans: true),
             cancellationToken);
         AddStat(stats, new SheetStat("List", categories.Count), progress);
         return stats;
@@ -215,6 +226,7 @@ public sealed class AccountMappingTemplateWriter :
     private static IEnumerable<XElement> CreateCategoryRows(
         DirectTemplateWorksheetPrototype prototype,
         IReadOnlyList<AccountCategory> categories,
+        uint lockedStyle,
         CancellationToken cancellationToken)
     {
         for (var index = 0; index < categories.Count; index++)
@@ -227,7 +239,7 @@ public sealed class AccountMappingTemplateWriter :
                 rowNumber,
                 "A",
                 categories[index].Label,
-                prototype.OriginalColumnStyles[1]));
+                categories[index].IsBuiltIn ? lockedStyle : prototype.ColumnStyles[1]));
             yield return row;
         }
     }

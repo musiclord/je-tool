@@ -382,9 +382,8 @@ public static class FilterConditionRenderer
                 ? "「" + string.Join("、", listValues) + "」"
             : (FieldValueConditions.IsContains(op) || FieldValueConditions.IsAffix(op)) && listValues.Count > 0 ? "「" + string.Join("、", listValues) + "」"
             : "「" + Str(rule, "value") + "」";
-        // 尾數比對、尾數連續多個 0 與整數部分包含都忽略正負號，不接金額比較基準。
-        if (fieldKnown && op is not "isBlank" and not "isNotBlank" && !FieldValueConditions.IsTail(op) && !FieldValueConditions.IsZeroRun(op)
-            && !FieldValueConditions.IsDigitContains(op))
+        // 不看正負號的比較方式由 FieldValueConditions.IgnoresSign 定義，查詢也照這一份，讀回不接金額比較基準。
+        if (fieldKnown && !FieldValueConditions.IgnoresSign(op))
             field += Str(rule, "amountBasis") switch { "absolute" => "絕對值", "signed" => "含正負號", _ => "" };
         // 空白預設不列入，與 GlRulePredicates.FieldValue 的預設一致。
         var includeBlank = rule.TryGetProperty("includeBlank", out var blank) && blank.ValueKind == JsonValueKind.True;

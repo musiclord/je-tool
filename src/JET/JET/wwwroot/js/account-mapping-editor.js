@@ -14,7 +14,7 @@
       // saved 記住每個載入過的科目目前已儲存的分類，套用到其他頁的勾選時，才判斷得出分類是否真的有改。
       model = { key: key(state), rows: null, changes: Object.create(null), saved: Object.create(null), cursor: null, previous: [],
         nextCursor: null, search: '', searchDraft: '', selected: Object.create(null), anchor: null, category: '',
-        loading: false, error: '', notice: '', categoryRevision: categoryRevision(state), droppedCount: 0 };
+        loading: false, error: '', interruption: '', notice: '', categoryRevision: categoryRevision(state), droppedCount: 0 };
     }
     dropDeletedCategories(model, state);
     return model;
@@ -40,8 +40,8 @@
     if (m.loading) { return Promise.resolve(); }
     // 換頁或搜尋時保留勾選與待儲存的分類，只重設以本頁列號計算的連選起點。
     // 第一次讀取時畫面已經顯示正在載入，所以不必重建整個中欄，否則進入第四步時會多停頓七、八十毫秒。
-    var showingLoading = !m.rows && !m.error;
-    m.loading = true; m.error = ''; m.rows = null; m.nextCursor = null; m.anchor = null;
+    var showingLoading = !m.rows && !m.error && !m.interruption;
+    m.loading = true; m.error = ''; m.interruption = ''; m.rows = null; m.nextCursor = null; m.anchor = null;
     if (!showingLoading) { Store.touch(); }
     var requestedSearch = m.search;
     var requestedCursor = m.cursor;
@@ -52,7 +52,10 @@
         if (data.totalCount != null) { m.totalCount = data.totalCount; }
         m.rows.forEach(function (row) { m.saved[row.accountNumber] = row.categoryId; });
       }).catch(function (error) {
-        if (model === m) { m.error = Ui.errorText(error, '科目清單載入失敗，請重試。'); }
+        if (model !== m) { return; }
+        // 被取消或被另一項作業擋下時不算失敗，不放警示框，改用一般提示寫出原因。
+        m.interruption = Ui.readInterruptionText(error);
+        if (!m.interruption) { m.error = Ui.errorText(error, '科目清單載入失敗'); }
       }).finally(function () {
         if (model !== m) { return; }
         m.loading = false;
@@ -61,7 +64,7 @@
   }
   function html(state, ready) {
     var m = current(state);
-    if (!ready) { return '<p class="rule-card__gate">GL 確認配對後，即可設定科目分類。</p>'; }
+    if (!ready) { return '<p class="rule-card__gate">GL 尚未確認配對</p>'; }
     var categories = Ui.categoryTree(state);
     var rows = (m.rows || []).map(function (row, index) {
       var selected = Object.prototype.hasOwnProperty.call(m.changes, row.accountNumber)
@@ -96,16 +99,17 @@
       '<button type="button" class="btn btn--ghost" data-account-apply' +
         (!m.category || !Object.keys(m.selected).length || m.loading ? ' disabled' : '') + '>套用至已選科目</button></div>' +
       (m.error ? Ui.loadFailureHtml(m.error, { 'data-account-retry': true }) : '') +
-      (m.droppedCount ? '<p class="form-notice form-notice--warning" data-account-dropped role="status">有 ' + Ui.countText(m.droppedCount) +
-        ' 個科目要套用的分類已在分類設定中刪除，這些科目的改動已取消。</p>' : '') +
-      (m.loading || !m.rows ? (m.error ? '' : '<p role="status">正在載入科目…</p>') :
-        '<p class="account-editor__selection-hint">拖曳勾選欄可連選；Shift 點選可選取區間。</p>' +
+      (m.interruption ? Ui.loadInterruptionHtml(m.interruption, { 'data-account-retry': true }) : '') +
+      (m.droppedCount ? '<p class="form-notice form-notice--warning" data-account-dropped role="status">' + Ui.countText(m.droppedCount) +
+        ' 個科目要套用的分類已刪除，這些科目的改動已取消</p>' : '') +
+      (m.loading || !m.rows ? (m.error || m.interruption ? '' : '<p role="status">正在載入科目…</p>') :
+        '<p class="account-editor__selection-hint">拖曳勾選欄或 Shift 點選可連選</p>' +
         '<div class="account-editor__table" data-preserve-scroll="account-editor-table"><table class="preview-table"><thead><tr><th scope="col">' +
         '<label class="account-editor__select-all"><input type="checkbox" data-account-select-page aria-label="全選本頁科目"' +
         (!m.rows.length ? ' disabled' : '') +
         (m.rows.length && m.rows.every(function (row) { return m.selected[row.accountNumber]; }) ? ' checked' : '') + '><span>本頁</span></label>' +
         '</th><th>科目編號</th><th>科目名稱</th><th>目前分類</th></tr></thead><tbody>' +
-        (rows || '<tr><td colspan="4">沒有符合的科目。</td></tr>') + '</tbody></table></div>') +
+        (rows || '<tr><td colspan="4">沒有符合的科目</td></tr>') + '</tbody></table></div>') +
       '<div class="account-editor__footer">' + Ui.pageControlsHtml(m.previous.length + 1, m.totalCount, {
         previousAttribute: 'data-account-prev', nextAttribute: 'data-account-next', busy: m.loading, canNext: !!m.nextCursor
       }) +
@@ -113,7 +117,7 @@
         '<button class="btn btn--ghost" data-account-cancel' + (!dirty(m) || m.loading ? ' disabled' : '') + '>取消變更</button>' +
         '<button class="btn" data-account-save' + (!dirty(m) || m.loading ? ' disabled' : '') + '>儲存科目分類</button></div></div>' +
       '<p class="account-editor__notice" role="status">' + (dirty(m) ? '共 ' + Object.keys(m.changes).length +
-        ' 個科目待儲存，換頁不會遺失；按「儲存科目分類」後才會用在預篩選與後續步驟。' : Ui.esc(m.notice)) + '</p></section>';
+        ' 個科目待儲存' : Ui.esc(m.notice)) + '</p></section>';
   }
   function selectionText(m) {
     var total = Object.keys(m.selected).length;
@@ -288,7 +292,7 @@
     }, function (text) { m.searchDraft = text; });
     var retry = card.querySelector('[data-account-retry]');
     if (retry) { retry.addEventListener('click', function () { load(m); }); }
-    if (!m.rows && !m.loading && !m.error) { load(m); }
+    if (!m.rows && !m.loading && !m.error && !m.interruption) { load(m); }
   }
   // 每 500 筆分成一批儲存。每批成功後就從待儲存中移除，並更新已儲存的分類。中途失敗時，已經存好的批次會保留，
   // 其餘科目仍是待儲存，錯誤交給 Ui.run 顯示，使用者可以再按一次儲存。
@@ -325,7 +329,7 @@
     }
     return saveBatch(0).then(function () {
       if (model === m && !dirty(m)) {
-        m.selected = Object.create(null); m.anchor = null; m.notice = '科目分類已儲存。'; m.droppedCount = 0; Store.touch();
+        m.selected = Object.create(null); m.anchor = null; m.notice = '科目分類已儲存'; m.droppedCount = 0; Store.touch();
       }
       return last;
     });
@@ -348,8 +352,8 @@
   }
 
   function clearingNote(cleared) {
-    if (cleared.prescreen && cleared.scenarios) { return '儲存會清除預篩選結果和第五步的篩選情境。'; }
-    if (cleared.scenarios) { return '儲存會清除第五步的篩選情境。'; }
+    if (cleared.prescreen && cleared.scenarios) { return '儲存會清除預篩選結果和篩選情境。'; }
+    if (cleared.scenarios) { return '儲存會清除篩選情境。'; }
     if (cleared.prescreen) { return '儲存會清除預篩選結果。'; }
     return '';
   }

@@ -155,8 +155,8 @@
       var filter = Store.getState().filter;
       var hasConditions = filter.draft.groups.some(function (group) { return group.conditions.length > 0; });
       body = '<p class="empty-state">' + (filter.previewExpired && hasConditions
-        ? '條件已變更。按「查看符合的傳票」更新結果。'
-        : '選好條件後，按「查看符合的傳票」。') + '</p>';
+        ? '條件已變更，按「查看符合的傳票」更新結果'
+        : '尚無預覽結果') + '</p>';
     } else {
       body = Ui.FilterVouchers.summary(preview);
     }
@@ -512,7 +512,7 @@
   function softExpirePreviewPane(container) {
     var body = Ui.findLive(container, '[data-bind="preview-pane-body"]');
     if (!body || body.getAttribute('data-empty') === '1') { return; }
-    fillSmoothly(body, function () { body.innerHTML = '<p class="empty-state">條件已變更。按「查看符合的傳票」更新結果。</p>'; });
+    fillSmoothly(body, function () { body.innerHTML = '<p class="empty-state">條件已變更，按「查看符合的傳票」更新結果</p>'; });
     body.setAttribute('data-empty', '1');
   }
 
@@ -525,15 +525,14 @@
 
     // 名稱與動機欄位編輯時只更新狀態（notify），不重建面板，以保住輸入焦點。
     // dirty 旗標區分自動與手動的內容：欄位有非空白文字時，自動命名不再覆寫這一欄；清空或只剩空白時，交回 refreshAutomaticMetadata 自動帶入。
-    // 手動修改範例帶入的文字後，這一欄改由使用者負責，條件增減時不再改回自動文字。
     var nameInput = container.querySelector('[data-bind="scenario-name"]');
     nameInput.addEventListener('input', function () {
-      Store.patchFilterDraftMeta({ name: nameInput.value, __nameDirty: !!nameInput.value.trim(), __templateName: false });
+      Store.patchFilterDraftMeta({ name: nameInput.value, __nameDirty: !!nameInput.value.trim() });
       softRefreshGate(container);
     });
     var rationaleInput = container.querySelector('[data-bind="scenario-rationale"]');
     rationaleInput.addEventListener('input', function () {
-      Store.patchFilterDraftMeta({ rationale: rationaleInput.value, __rationaleDirty: !!rationaleInput.value.trim(), __templateRationale: false });
+      Store.patchFilterDraftMeta({ rationale: rationaleInput.value, __rationaleDirty: !!rationaleInput.value.trim() });
       softRefreshGate(container);
     });
 
@@ -652,7 +651,7 @@
         var position = null;
         if (typeof editingIndex === 'number') {
           if (current.draft.__editingSavedRef !== current.savedScenarios) {
-            blockSave('listChanged', '已儲存的情境清單已變更，請重新選擇要編輯的情境；目前的草稿仍保留。');
+            blockSave('listChanged', '未儲存：情境清單已變更，請重新選擇要編輯的情境。');
             return Promise.resolve(SAVE_NOT_SENT);
           }
           scenarios[editingIndex] = authored;

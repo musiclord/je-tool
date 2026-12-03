@@ -50,16 +50,16 @@
   }
   function calendarExplanation(operator, state) {
     var calendar = state && state.importState && state.importState.calendar || {};
-    if (/Weekend$/.test(operator)) { return '第二步設定的每週休息日：' + weekdayText(calendar.nonWorkingDays); }
+    if (/Weekend$/.test(operator)) { return '每週休息日：' + weekdayText(calendar.nonWorkingDays); }
     if (/Holiday$/.test(operator)) {
-      return Number(calendar.holidayCount) > 0 ? '第二步上傳的國定假日清單，共 ' + Ui.countText(calendar.holidayCount) + ' 天'
+      return Number(calendar.holidayCount) > 0 ? '國定假日清單共 ' + Ui.countText(calendar.holidayCount) + ' 天'
         // 沒有清單時這個條件會停用並寫出原因，原因和停用說明用同一句。
-        : Ui.rulePrerequisiteReason(state, 'holidayCalendar') + '。';
+        : Ui.rulePrerequisiteReason(state, 'holidayCalendar');
     }
     if (/MakeupDay$/.test(operator)) {
-      return Number(calendar.makeupDayCount) > 0 ? '第二步上傳的補班日清單，共 ' + Ui.countText(calendar.makeupDayCount) + ' 天'
+      return Number(calendar.makeupDayCount) > 0 ? '補班日清單共 ' + Ui.countText(calendar.makeupDayCount) + ' 天'
         // 沒有清單時這個條件比照國定假日停用並寫出原因，原因和停用說明用同一句。
-        : Ui.rulePrerequisiteReason(state, 'makeupCalendar') + '。';
+        : Ui.rulePrerequisiteReason(state, 'makeupCalendar');
     }
     return '週末或國定假日，補班日除外';
   }
@@ -70,8 +70,11 @@
   function isZeroRun(op) { return op === 'endsWithZeros' || op === 'notEndsWithZeros'; }
   // 加入尾數連續多個 0 時，預設的個數是第四步預篩選由 GL 借方平均算出的個數。還沒確認 GL 配對時留空，由使用者自己填。
   function zeroRunDefault() { var zeros = Ui.trailingZeroDigits(); return zeros ? String(zeros) : ''; }
-  // 整數尾數、整數部分包含與尾數連續多個 0 都只看整數部分並忽略正負號，所以不套用金額比較基準。
-  function ignoresSign(op) { return isTail(op) || isZeroRun(op) || isDigitContains(op); }
+  // 這幾種比較方式不看正負號，不出現金額比較基準：整數尾數、整數部分包含與尾數連續多個 0 只看整數部分，空白與非空白只看有沒有值。
+  // 和後端 FieldValueConditions.IgnoresSign 是同一組，由 FilterBackendRuleMirrorFrontendTests 逐項核對。
+  var SIGN_IGNORING_OPERATORS = ['containsDigits', 'notContainsDigits', 'endsWithDigits', 'notEndsWithDigits',
+    'endsWithZeros', 'notEndsWithZeros', 'isBlank', 'isNotBlank'];
+  function ignoresSign(op) { return SIGN_IGNORING_OPERATORS.indexOf(op) >= 0; }
   // 列出條件可用的欄位。核心欄位全部列出，mapped 依後端算好的可用欄位（Ui.glFieldAvailable）決定，攸關資料元素欄位都是已配對的欄位。
   function fields(state) {
     return Ui.FILTER_DATE_FIELDS.map(function (key) { return { id: key, label: Ui.glFieldLabel(key), type: 'date' }; })
@@ -104,9 +107,11 @@
   function delimitedList(rule, state) { return isDayOfMonth(rule.operator) || fieldType(rule, state) === 'text'; }
   // Mirrors the explicit formats in DateNormalizer. Unknown invariant-culture fallback formats
   // stay raw for the authoritative backend rather than being guessed by browser Date.parse.
+  // 案件沒有明確關掉民國年選項時，日期清單可以填民國年。讀日期與日期清單的提示都照這一處判斷。
+  function rocDatesAllowed(state) { return !state || !state.project || state.project.rocDateEnabled !== false; }
   function normalizeDate(raw, state) {
     var text = String(raw).trim();
-    var roc = !state || !state.project || state.project.rocDateEnabled !== false;
+    var roc = rocDatesAllowed(state);
     // 民國年也可能補零寫成四位數，例如 0114/06/11、0114-06-11、01140611。
     // 民國年開關打開時，0100 到 0199 當成民國年，這項判斷排在西元年之前。
     var padded = roc && (/^0(1\d{2})[-/.](\d{1,2})[-/.](\d{1,2})$/.exec(text) || /^0(1\d{2})(\d{2})(\d{2})$/.exec(text));
@@ -161,7 +166,7 @@
     var value = wire(rule, state);
     var mode = carrier(rule.operator, fieldType(rule, state));
     var fieldLabel = selected ? selected.label : rule.fieldId || rule.field ? Ui.missingConditionFieldName(state, rule, 'readback') : '尚未選擇欄位';
-    if (selected && selected.type === 'amount' && mode !== 'none' && !ignoresSign(rule.operator)) { fieldLabel += value.amountBasis === 'absolute' ? '絕對值' : '含正負號'; }
+    if (selected && selected.type === 'amount' && !ignoresSign(rule.operator)) { fieldLabel += value.amountBasis === 'absolute' ? '絕對值' : '含正負號'; }
     var text = fieldLabel + ' ' + (labels[rule.operator] || (rule.operator ? Ui.RETIRED_CONDITION_LABEL : '尚未選擇比較方式'));
     if (mode === 'value') { text += '「' + value.value + '」'; }
     if (isMonthWindow(rule.operator)) { text += ' 天'; }
@@ -214,7 +219,7 @@
     if (!tree || tree.project !== state.project || tree.generation !== state.dataGeneration || tree.accountCategory !== state.accountCategory) {
       tree = { project: state.project, generation: state.dataGeneration, accountCategory: state.accountCategory,
         open: false, categoryId: null, search: '', searchDraft: '', collapsed: {}, rows: [], cursor: null, nextCursor: null, previous: [], totalCount: null,
-        sequence: 0, pending: false, error: '', loaded: false, lastRequest: null };
+        sequence: 0, pending: false, error: '', interruption: '', loaded: false, lastRequest: null };
       view.accountTree = tree;
     }
     return tree;
@@ -251,12 +256,11 @@
         }).join('') + '</section>';
     }).join('');
     var status = tree.pending ? '正在載入科目…' : tree.loaded ?
-      (tree.rows.length ? '本頁 ' + Ui.countText(tree.rows.length) + ' 個科目；已選 ' + Ui.countText(selected.size) + ' 個。' : '目前範圍沒有符合的科目。') : '先選分類，或搜尋本案科目。';
+      (tree.rows.length ? '本頁 ' + Ui.countText(tree.rows.length) + ' 個科目，已選 ' + Ui.countText(selected.size) + ' 個' : '沒有符合的科目') : '選分類或搜尋科目';
     return '<details class="value-editor__options" data-account-tree' + (tree.open ? ' open' : '') + '><summary>從科目樹選取</summary>' +
       '<div class="value-editor__aux" data-motion-list="account-tree">' +
       Ui.searchBoxHtml('搜尋科目編號或名稱', { attributes: { 'data-account-tree-search-form': true },
         inputAttributes: { 'data-account-tree-search': true, 'data-focus-key': focusKey + '-account-search' }, maxLength: Ui.SEARCH_TEXT_MAX_LENGTH, value: tree.searchDraft }) +
-      '<p class="rule-field__hint">' + (hierarchy ? '選分類時包含下層分類的科目；' : '') + '勾選後寫入上方科目編號清單，不改變符合或排除方式。</p>' +
       '<button type="button" class="btn btn--ghost btn--tiny" data-account-tree-category="">查看全部科目</button>' + categoryRows +
       '<p data-account-tree-status data-motion-key="' + Ui.esc('acct-status-' + motionId(rule)) + '" role="status">' + status + '</p>' +
       // 每頁的科目數和明細表相同，清單放在有高度上限的框裡捲動，分頁列留在框下方看得到的位置。
@@ -269,7 +273,10 @@
         Ui.pageControlsHtml(tree.previous.length + 1, tree.totalCount, { previousAttribute: 'data-account-tree-previous',
           nextAttribute: 'data-account-tree-next', busy: tree.pending, canNext: !!tree.nextCursor }) + '</div>' : '') +
       // 錯誤訊息與重新載入按鈕用同一個元件，保留節點識別，才能沿用展開與收合的動態。
+      // 讀取被取消或被另一項作業擋下時不算失敗，在同一個位置改用一般提示，按鈕與節點識別和失敗時相同。
       (tree.error ? Ui.loadFailureHtml(tree.error, tree.lastRequest ? { 'data-account-tree-retry': true } : null,
+        { 'data-account-tree-error': true, 'data-motion-key': 'acct-error-' + motionId(rule) }) : '') +
+      (tree.interruption ? Ui.loadInterruptionHtml(tree.interruption, tree.lastRequest ? { 'data-account-tree-retry': true } : null,
         { 'data-account-tree-error': true, 'data-motion-key': 'acct-error-' + motionId(rule) }) : '') +
       '</div></details>';
   }
@@ -294,7 +301,7 @@
       else { changed(true); }
     }
     function limitMessage() {
-      return '每條科目編號清單最多 ' + Ui.TYPED_SET_MAX_VALUES + ' 個不同科目。請縮小選取範圍，或改用科目分類條件。';
+      return '每條最多 ' + Ui.TYPED_SET_MAX_VALUES + ' 個不同科目，請縮小選取範圍或改用科目分類條件。';
     }
     function setCodes(codes, checked) {
       var current = values(rule, currentState());
@@ -309,7 +316,7 @@
       var sequence = ++tree.sequence;
       var asked = currentState(), askedView = asked.view, askedStep = asked.currentStepIndex;
       tree.categoryId = payload.categoryId; tree.search = payload.search || ''; tree.cursor = payload.cursor; tree.open = true;
-      tree.pending = true; tree.error = ''; tree.rows = []; tree.nextCursor = null; tree.loaded = false;
+      tree.pending = true; tree.error = ''; tree.interruption = ''; tree.rows = []; tree.nextCursor = null; tree.loaded = false;
       if (previous) { tree.previous = previous; } else { tree.previous = []; tree.totalCount = null; }
       tree.lastRequest = { payload: payload, selection: selection, previous: previous || null };
       var request;
@@ -341,7 +348,9 @@
         redraw();
       }).catch(function (error) {
         if (!accepted()) { return; }
-        tree.pending = false; tree.error = Ui.errorText(error, '科目清單讀取失敗。') + ' 可按「重新載入」重試。';
+        // error 只放真的失敗。被取消或被另一項作業擋下時不算失敗，那一句放進 interruption，用一般提示畫出來。
+        tree.pending = false; tree.interruption = Ui.readInterruptionText(error);
+        if (!tree.interruption) { tree.error = Ui.errorText(error, '科目清單載入失敗'); }
         redraw();
       });
     }
@@ -463,7 +472,7 @@
     if (blankIncludedByDefault(type, operator) !== blankIncludedByDefault(type, rule.operator)) { rule.includeBlank = blankIncludedByDefault(type, operator); }
     rule.operator = operator;
   }
-  var delimiterHint = '可用換行、半形或全形逗號、頓號與 Tab 分隔。';
+  var delimiterHint = '可用換行、半形或全形逗號、頓號與 Tab 分隔';
   // 日期清單的純數字判斷照後端 DateNormalizer 的做法，也就是 decimal.TryParse 搭配 NumberStyles.Number，不檢查千分位位置，也不接受括號。
   function isPlainNumber(raw) {
     var text = String(raw == null ? '' : raw).trim();
@@ -522,15 +531,15 @@
   function warning(rule, state) {
     var selected = field(rule, state), value = wire(rule, state), mode = carrier(rule.operator, fieldType(rule, state));
     if (selected && selected.type === 'text' && mode === 'value' && /[\r\n]/.test(value.value)) {
-      return '目前輸入了多行，會整段當成同一個值。';
+      return '輸入了多行，整段當成同一個值。';
     }
     if (selected && selected.type === 'amount' && !ignoresSign(rule.operator) && value.amountBasis === 'absolute') {
       var inputs = mode === 'set' ? value.values : mode === 'range' ? [value.from, value.to] : [value.value];
       // 判斷是不是負數時看放大取整後的值，例如 -0.00004 放大後是 0，就不算負數。
       var moneyScale = projectMoneyScale(state);
       if (moneyScale !== null && inputs.some(function (input) { var scaled = scaledAmount(input, moneyScale); return scaled !== null && scaled < BigInt(0); })) {
-        return selected && selected.extra ? '比較基準是絕對值，但填了負數；要比較正負號請改選「含正負號」。' :
-          '金額只比較絕對值，目前填了負數。請填正數；要限定方向請另加「借貸別」條件。';
+        return selected && selected.extra ? '比較基準是絕對值但填了負數，要比較正負號請改選「含正負號」。' :
+          '金額只比較絕對值但填了負數，請改填正數，或另加「借貸別」條件限定方向。';
       }
     }
     return '';
@@ -573,10 +582,10 @@
     if (isCalendar(rule.operator)) {
       main += '<p class="rule-explanation">' + Ui.esc(calendarExplanation(rule.operator, state)) + '</p>';
     }
-    if (isTail(rule.operator)) { main += '<p class="rule-explanation">忽略正負號及小數。' + delimiterHint + '例如 -1,001.45 符合 001，1 元不符合 001。</p>'; }
-    if (isDigitContains(rule.operator)) { main += '<p class="rule-explanation">只看整數部分，忽略正負號及小數。' + delimiterHint + '例如 -12,888.45 的整數部分是 12888，包含 888，也包含 28。</p>'; }
-    if (isZeroRun(rule.operator)) { main += '<p class="rule-explanation">只看整數部分，忽略正負號及小數；整數部分為 0 的金額不符合。例如 -3,000,000.45 符合 6 個 0。</p>'; }
-    if (!selected) { main += '<p class="form-notice">此欄位目前未配對，請回第三步確認，或移除後重新加入。</p>'; }
+    if (isTail(rule.operator)) { main += '<p class="rule-explanation">忽略正負號及小數，例如 -1,001.45 符合 001，1 元不符合 001。</p>'; }
+    if (isDigitContains(rule.operator)) { main += '<p class="rule-explanation">忽略正負號及小數，例如 -12,888.45 以 12888 比對，包含 888 也包含 28。</p>'; }
+    if (isZeroRun(rule.operator)) { main += '<p class="rule-explanation">忽略正負號及小數，整數部分為 0 的金額不符合，例如 -3,000,000.45 符合 6 個 0。</p>'; }
+    if (!selected) { main += '<p class="form-notice">此欄位未配對，請回「欄位配對」補上，或移除這條條件。</p>'; }
     if (isMonthWindow(rule.operator)) {
       main += '<input type="number" data-value-key="value" min="1" max="31" aria-label="每月天數（1 到 31）" value="' + Ui.esc(rule.value || '') + '"><span>天（含當天）</span>';
     } else if (isZeroRun(rule.operator)) {
@@ -600,7 +609,6 @@
         isPerson ? '每行一個人員代號或姓名' : rule.field === 'accountNumber' ? '每行一個科目編號' : '每行一個值';
       var list = '<textarea rows="1" class="value-editor__list value-editor__values" data-value-key="values" data-values-for="' + Ui.esc(motionId(rule)) + '" aria-label="' + listHint + '" placeholder="' + listHint + '">' + Ui.esc((Array.isArray(rule.values) ? rule.values : isAffix(rule.operator) && rule.value ? [rule.value] : []).join('\n')) + '</textarea>';
       if (delimitedList(rule, state)) { list += '<p class="rule-field__hint">' + delimiterHint + '</p>'; }
-      if (isPerson) { list += '<p class="help-text">請填 GL 裡的姓名或員工代碼；姓名本身有逗號時，請改填員工代碼。</p>'; }
       if (type === 'date') {
         main += Ui.dateInputHtml({ 'data-date-input': true, 'data-focus-key': focusKey + '-date', 'aria-label': '加入日期' }) +
           '<button type="button" class="btn btn--ghost" data-date-add aria-label="加入日期">加入</button>' +
@@ -609,14 +617,15 @@
           dateChipsHtml(rule, state) + '</div>';
         extra.push('<label>貼上日期清單' + list + '</label>');
       } else { main += list; }
-      extra.push('<p class="rule-field__hint">最多 ' + Ui.TYPED_SET_MAX_VALUES + ' 個不同值，空行不列入。' + (type === 'date' ? '日期可用 2025-08-01、2025/8/1、2025.8.1 或 20250801；民國年依案件設定。純數字不當成日期。' : '保留文字前置零；金額千分位逗號不拆開。') + '</p>');
+      var dateHint = rocDatesAllowed(state) ? '日期可用 2025-08-01、2025/8/1、2025.8.1、20250801 或 114/8/1'
+        : '日期可用 2025-08-01、2025/8/1、2025.8.1 或 20250801';
+      extra.push('<p class="rule-field__hint">' + (type === 'date' ? dateHint : '最多 ' + Ui.TYPED_SET_MAX_VALUES + ' 個不同值') + '</p>');
       if (current.length) { extra.push('<button type="button" class="btn btn--ghost btn--tiny" data-values-clear data-motion-key="' + Ui.esc('values-clear-' + motionId(rule)) + '">清空所有值</button>'); }
     }
     if (type === 'amount' && selected && selected.extra && !ignoresSign(rule.operator)) {
       var basis = rule.amountBasis || 'absolute';
       extra.push('<label>金額比較基準<select data-value-key="amountBasis" aria-label="金額比較基準"><option value="absolute"' + (basis !== 'signed' ? ' selected' : '') + '>絕對值（不分借貸）</option><option value="signed"' + (basis === 'signed' ? ' selected' : '') + '>含正負號</option></select></label>');
     }
-    if (type === 'text' && mode === 'value') { main += '<p class="rule-field__hint">此比較方式只收一個值；不會將逗號或多行內容拆成多個條件。</p>'; }
     if (mode === 'set' || isDigitList(rule.operator)) { main += '<p class="rule-field__hint" data-value-count role="status">已輸入 ' + listCount(rule, state) + ' 個值，上限 ' + Ui.TYPED_SET_MAX_VALUES + '</p>'; }
     // 讓展開與收合的動態一致，提醒標上 data-collapsible 在原地收放。收起時保留原來的文字，見 bind。
     main += '<p class="form-notice form-notice--warning" data-value-warning data-collapsible role="status"' + (warning(rule, state) ? '' : ' hidden') + '>' + Ui.esc(warning(rule, state)) + '</p>';
@@ -625,9 +634,6 @@
         (type === 'date' ? '沒有日期的分錄也列入結果' : '此欄位空白的分錄也列入結果') + '</label>');
     }
     if (hasAccountTree(rule)) { main += accountTreeHtml(rule, state, focusKey); }
-    else if (rule.field === 'accountNumber' && !rule.fieldId) {
-      main += '<p class="rule-field__hint">要從科目樹選取，請將篩選方式改為「完整內容相同」。</p>';
-    }
     var activeNotes = [];
     if (canIncludeBlank && blankMatches(rule, state)) { activeNotes.push('含空白'); }
     if (type === 'amount' && rule.amountBasis === 'signed' && !ignoresSign(rule.operator)) { activeNotes.push('含正負號'); }
@@ -771,17 +777,17 @@
   }
   function problem(rule, state) {
     var selected = field(rule, state);
-    if (!selected) { return '重新選擇欄位，或回到第三步確認配對'; }
+    if (!selected) { return '重新選擇欄位，或回到「欄位配對」確認配對'; }
     var value = wire(rule, state), mode = carrier(rule.operator, selected.type);
     if (operators[selected.type].indexOf(rule.operator) < 0) { return selected.label + '需選擇比較方式'; }
     // 一定有值的欄位選「空白」一定是 0 筆，所以直接寫出原因與改法，和後端 FieldValueConditions.NeverBlankReason 用同一句。
     // 選「非空白」不會改變結果，所以不把它當成問題。
     if (rule.operator === 'isBlank' && neverBlank(rule, state)) {
-      return rule.field === 'amount' ? 'GL 中的金額不會空白，來源空白的金額已當成 0；要找 0 元的分錄，請改用「指定金額」填 0'
+      return rule.field === 'amount' ? '來源空白的金額已當成 0，請改用「指定金額」填 0'
         : 'GL 中的' + selected.label + '不會空白，請移除這條條件';
     }
     // 分錄方向無效只會出現在存檔內容損毀時，提示和其他內容損毀的條件用同一句。
-    if (rule.drCr && ['debit', 'credit'].indexOf(rule.drCr) < 0) { return '此條件內容有誤，無法儲存。請刪除此條件後重新設定。'; }
+    if (rule.drCr && ['debit', 'credit'].indexOf(rule.drCr) < 0) { return Ui.CORRUPT_CONDITION_NOTE; }
     if (isMonthWindow(rule.operator)) {
       return /^\d{1,2}$/.test(value.value.trim()) && Number(value.value) >= 1 && Number(value.value) <= 31 ? '' : '每月月初或月底天數須為 1 到 31 的整數';
     }
@@ -801,8 +807,8 @@
     var count = isDigitList(rule.operator) || mode === 'set' ? listCount(rule, state) : 0;
     if (count > Ui.TYPED_SET_MAX_VALUES) {
       // 子條件組的連接方式在畫面上只寫 AND 與 OR，所以提示也照畫面上的字寫，和後端 FieldValueConditions 用同一句。
-      return '每條最多 ' + Ui.TYPED_SET_MAX_VALUES + ' 個值。請拆成多條條件，放進子條件組，用 ' +
-        (/^(notIn|notContains|notStartsWith|notEndsWith|notContainsDigits|notEndsWithDigits)$/.test(rule.operator) ? 'AND' : 'OR') + ' 連接。';
+      return '每條最多 ' + Ui.TYPED_SET_MAX_VALUES + ' 個值，請拆成多條條件，用 ' +
+        (/^(notIn|notContains|notStartsWith|notEndsWith|notContainsDigits|notEndsWithDigits)$/.test(rule.operator) ? 'AND' : 'OR') + ' 連接';
     }
     if (mode === 'set' && !inputs.length) { return '請填 1 到 ' + Ui.TYPED_SET_MAX_VALUES + ' 個值'; }
     if (inputs.some(function (input) { return !input.trim(); })) { return selected.label + '請填好條件值'; }

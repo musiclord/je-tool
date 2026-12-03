@@ -2,6 +2,8 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using JET.Application;
 using JET.Domain;
+using JET.Infrastructure;
+using JET.Tests.Infrastructure;
 using Xunit;
 
 namespace JET.Tests.Application;
@@ -33,6 +35,33 @@ public sealed class CompletenessEligibilitySupportTests
 
         Assert.Equal(JetErrorCodes.CompletenessPrerequisiteFailed, exception.Code);
         Assert.Contains("資料驗證", exception.Message, StringComparison.Ordinal);
+    }
+
+    // 篩選、情境的儲存與改名、預篩選與匯出都從這裡取驗證結果。存下的產生時間讀不出來時，
+    // 訊息和畫面上驗證結果過期的那一句相同，不提報告。
+    [Fact]
+    public async Task RequireCurrentAsync_StoredTimeUnreadable_AsksToRerunValidationWithoutMentioningAReport()
+    {
+        using var root = new TempProjectRoot();
+        var database = new SqliteProjectDatabase(new JetProjectFolder(root.Path));
+        const string projectId = "unreadable-validation-time";
+        await database.EnsureCreatedAsync(projectId, CancellationToken.None);
+        var store = new LocalResultStore(database);
+        await store.SaveAsync(projectId, Run(CurrentValidationSummaryTestData.Create()), CancellationToken.None);
+        await using (var connection = database.CreateConnection(projectId))
+        {
+            await connection.OpenAsync();
+            await using var command = connection.CreateCommand();
+            command.CommandText = "UPDATE validation_result SET generated_utc = 'synthetic-unreadable-time';";
+            Assert.Equal(1, await command.ExecuteNonQueryAsync());
+        }
+
+        var exception = await Assert.ThrowsAsync<JetActionException>(() =>
+            CompletenessEligibilitySupport.RequireCurrentAsync(store, projectId, CancellationToken.None));
+
+        Assert.Equal(JetErrorCodes.StaleResult, exception.Code);
+        Assert.Equal("資料驗證結果已過期，請按「重新執行驗證」。", exception.Message);
+        Assert.DoesNotContain("報告", exception.Message, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -153,7 +182,7 @@ public sealed class CompletenessEligibilitySupportTests
         // 提醒的開頭寫出是哪一項檢查，不用「控制總數」這個術語。
         // 新案件確認 GL 欄位配對時一定會算出這組數字。
         // 萬一缺了，提醒和核對未通過時相同，請使用者重新確認 GL 欄位配對。
-        Assert.StartsWith("存入筆數與合計核對未通過：", eligibility.GetProperty("warning").GetString(), StringComparison.Ordinal);
+        Assert.StartsWith("確認配對存下的筆數或合計和來源不符，", eligibility.GetProperty("warning").GetString(), StringComparison.Ordinal);
     }
 
     private static JsonObject CurrentSummaryNode() =>

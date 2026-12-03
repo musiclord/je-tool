@@ -28,7 +28,6 @@
   var setActiveGroup = forward('setActiveGroup');
   var refreshAutomaticMetadata = forward('refreshAutomaticMetadata');
   var refreshConditionKeys = forward('refreshConditionKeys');
-  var exampleListHtml = forward('exampleListHtml');
   var disclosureAttributes = forward('disclosureAttributes');
   var savedFeedbackText = forward('savedFeedbackText');
   var softRefreshGate = forward('softRefreshGate');
@@ -138,7 +137,7 @@
     var wellKey = groupMotionKey(group);
     return '<div class="scenario-flat scenario-set' + (isActive ? ' scenario-set--active' : '') + '" data-motion-key="' + wellKey + '" data-group-index="' + gi + '" tabindex="0" role="group" aria-current="' + isActive + '" aria-label="第 ' + setNumber + ' 組條件">' +
       head + '<div class="scenario-flat__list" data-motion-list="rules">' +
-      (rows || '<p class="filter-group-empty" data-motion-key="empty-' + wellKey + '">從條件總覽選條件加入。</p>') + '</div></div>';
+      (rows || '<p class="filter-group-empty" data-motion-key="empty-' + wellKey + '">從條件總覽加入條件</p>') + '</div></div>';
   }
 
   // 條件組之間的連接器是一條橫線，AND、OR 的分段切換接在線上，和「第 N 組」對齊同一條左緣。
@@ -263,17 +262,7 @@
     function ruleCount(rule) { return 1 + (rule.conditions || []).reduce(function (n, child) { return n + ruleCount(child); }, 0); }
     var totalRules = draft.groups.reduce(function (n, g) { return n + g.conditions.reduce(function (sum, rule) { return sum + ruleCount(rule); }, 0); }, 0);
     var editing = typeof draft.__editingIndex === 'number';
-    // 情境範例放在條件組合上方的托盤，和左側條件總覽同一種材質：托盤放可按的鍵，紙上是組出來的條件。
-    // 托盤預設收起，按標題打開；開合狀態記在 viewState.disclosures，同一次開案內記住。
-    // Ui.FEATURES.scenarioTemplates 關著時整個情境範例托盤不畫，條件組合照常。
-    var templateTray = Ui.FEATURES.scenarioTemplates
-      ? '<details class="filter-template-tray" data-motion-key="template-tray"' + disclosureAttributes('templates') + '>' +
-          '<summary class="filter-template-tray__title">從情境範例開始</summary>' +
-          '<div class="filter-example-list" data-example-list data-motion-key="examples">' + exampleListHtml() + '</div>' +
-        '</details>'
-      : '';
-    return templateTray +
-      '<section class="rule-card scenario-builder" data-builder-title tabindex="-1" aria-label="條件組合">' +
+    return '<section class="rule-card scenario-builder" data-builder-title tabindex="-1" aria-label="條件組合">' +
       (editing ? '<div class="filter-builder-heading" data-motion-key="editing-heading"><h3 class="rule-card__title" data-bind="editing-scenario-name">編輯情境：' + Ui.esc(draft.name) + '</h3></div>' : '') +
       // 編輯情境時「編輯情境：名稱」是工作面標題，「條件組合」降一層。
       '<div class="filter-builder-heading filter-builder-heading--composition"><div>' +
@@ -285,7 +274,7 @@
         '<label class="form__row"><span class="form__label">情境名稱</span>' +
           '<input class="form__input" type="text" data-bind="scenario-name" maxlength="' + Ui.FILTER_MAX_SCENARIO_NAME_LENGTH + '" placeholder="例：摘要異常且金額偏高" value="' + Ui.esc(draft.name) + '"></label>' +
         '<label class="form__row"><span class="form__label">篩選動機說明</span>' +
-          '<textarea class="form__input" rows="2" data-bind="scenario-rationale" placeholder="說明保留這組條件的審計理由">' + Ui.esc(draft.rationale) + '</textarea></label>' +
+          '<textarea class="form__input" rows="2" data-bind="scenario-rationale">' + Ui.esc(draft.rationale) + '</textarea></label>' +
       '</section>' +
       '<p class="form-notice" data-bind="scenario-notice" data-collapsible role="alert" hidden></p>' +
       '<p class="filter-save-feedback" data-motion-key="save-feedback" data-bind="save-feedback" data-collapsible role="status"' + (savedFeedbackText(draft) ? '' : ' hidden') + '>' + savedFeedbackText(draft) + '</p>' +
@@ -343,8 +332,8 @@
       }).join('') + '</select>';
     }
     var config = rule.type === 'voucher' ? select('quantifier', [['any','至少一筆符合'],['all','全部符合'],['none','不存在符合']], rule.quantifier) +
-      '<p class="rule-field__hint">以下條件由同一筆分錄判斷，再檢查整張傳票。需要限定方向時，加入「借貸別」子條件。</p>' :
-      '<p class="rule-field__hint">把下面的條件一起判斷，比對同一筆分錄；用 AND 或 OR 連接。</p>';
+      '<p class="rule-field__hint">以下條件由同一筆分錄判斷，再檢查整張傳票。</p>' :
+      '<p class="rule-field__hint">以下條件由同一筆分錄判斷。</p>';
     var children = (rule.conditions || []).map(function (child, i) {
       // 子條件之間也是分隔線上的 AND、OR 分段切換；子條件各自選連接方式，所以每一條分隔線都是切換。
       var join = i ? '<div class="rule-join rule-join--switch rule-join--child" data-motion-key="join-' + motionKey(child, 'rule') + '">' +
@@ -456,10 +445,10 @@
   function bindCompoundRule(row, siblings, index, gi) {
     var rule = siblings[index];
     function own(selector) { return Array.from(row.querySelectorAll(selector)).filter(function (el) { return el.closest('.rule-row') === row; }); }
-    // 括號內加入、移除子條件或移除整個括號算增減條件；其他設定只確認卡片身分並更新自動名稱。
-    function changed(structural) {
+    // 括號內的設定、子條件的增減或移除整個括號之後，確認卡片身分並更新自動名稱。
+    function changed() {
       var draft = Store.getState().filter.draft;
-      refreshAutomaticMetadata(draft, !!structural);
+      refreshAutomaticMetadata(draft);
       Store.setFilterDraft(draft);
     }
     own('[data-compound-key]').forEach(function (select) { select.addEventListener('change', function () { rule[select.getAttribute('data-compound-key')] = select.value; changed(); }); });
@@ -467,7 +456,7 @@
     own('[data-compound-remove]')[0].addEventListener('click', function () {
       focusAfterRuleRemoval(siblings, index, gi, row);
       siblings.splice(index, 1);
-      changed(true);
+      changed();
     });
     own('[data-child-add]')[0].addEventListener('click', function () {
       var value = own('[data-child-kind]')[0].value;
@@ -484,14 +473,14 @@
         if (!f.extra && ['createdBy', 'approvedBy', 'accountNumber'].indexOf(f.id) >= 0) { fresh.operator = 'in'; }
         // 攸關資料元素的金額欄和核心金額一樣預設比較絕對值，create 已經帶上。
       }
-      fresh.join = 'AND'; rule.conditions.push(fresh); changed(true);
+      fresh.join = 'AND'; rule.conditions.push(fresh); changed();
     });
   }
 
   function legacyRulePolicyHtml(rule) {
     var note = '';
     if (rule.type === 'accountPair' || rule.type === 'specialAccountCategoryPair') {
-      note = '範本分類留白的科目視為 Others；未在配對檔的科目不屬於任何分類。';
+      note = '範本分類留白的科目視為 Others，未在配對檔的科目不屬於任何分類。';
     }
     return note ? '<p class="filter-rule-notes rule-field__hint">' + Ui.esc(note) + '</p>' : '';
   }
@@ -575,14 +564,14 @@
             return '<option value="' + item.value + '"' + (rule.categoryMode === item.value ? ' selected' : '') + '>' + item.label + '</option>';
           }).join('') + '</select>' +
           categoryMultiSelect('categoryIds', '指定分類') +
-          '<p class="rule-field__hint">此條件只判斷同一筆分錄的分類。範本分類留白的科目視為 Others；未在配對檔的科目不屬於任何分類。</p>';
+          '<p class="rule-field__hint">範本分類留白的科目視為 Others，未在配對檔的科目不屬於任何分類。</p>';
       case 'prescreen': {
         var hint = Ui.prescreenConditionHint(rule.prescreenKey);
         var explanationHtml = hint.text ? '<p class="rule-field__hint"' + (hint.calculation ? ' title="' + Ui.esc(hint.calculation) + '"' : '') + '>' +
           Ui.esc(hint.text) + '</p>' : '';
         // 缺期末財報準備日等前置條件時，原因寫在樣態選單上；有準備日時這裡寫出比較的日期。
         if (rule.prescreenKey === 'prepPeriodApproval' && (Store.getState().project || {}).prepStartDate) {
-          explanationHtml += '<p class="rule-field__hint">' + Ui.esc(ruleSummaryLabel(rule, 0)) + '</p>';
+          explanationHtml += '<p class="rule-field__hint">' + Ui.esc('期末財報準備日：' + (Store.getState().project || {}).prepStartDate) + '</p>';
         }
         return explanationHtml;
       }
@@ -633,11 +622,10 @@
             ['lessThanOrEqual', '小於或等於'], ['greaterThanOrEqual', '大於或等於']]) +
           '<input type="number" data-rule-bind="countFrom" min="0" step="1" aria-label="統計次數或區間下限" value="' + Ui.esc(rule.countFrom) + '">' +
           (rule.countOperator === 'between' ? '<span>至</span><input type="number" data-rule-bind="countTo" min="0" step="1" aria-label="統計區間上限" value="' + Ui.esc(rule.countTo) + '"><span>含兩個端點</span>' : '') +
-          '<p class="rule-explanation">在 GL 中依匯入後的科目或人員分組；空白欄位不列入。' +
+          '<p class="rule-explanation">在 GL 中依匯入後的科目或人員分組，空白欄位不列入。' +
           (rule.countUnit === 'vouchers'
-            ? '傳票號碼空白的分錄不算張數。科目或人員底下只有這種分錄時算 0 張，一樣會和門檻比較，例如條件是「小於或等於 2」時也會選出。' +
-              '科目或人員符合條件時，底下每一筆分錄都會選出，包括傳票號碼空白的分錄，所以結果筆數可能比填的張數多。'
-            : '同張傳票有多筆分錄時，每筆都計入。') + '</p>';
+            ? '傳票號碼空白的分錄不算張數，只有這種分錄時算 0 張。'
+            : '') + '</p>';
       }
 
       case 'revenueDebitNearQuarterEnd':
@@ -862,7 +850,7 @@
         draft.groups[gi] = fresh;
         setActiveGroup(draft, fresh);
         FilterStep.selectedRule = null;
-        refreshAutomaticMetadata(draft, true);
+        refreshAutomaticMetadata(draft);
         Store.setFilterDraft(draft);
         // 清除後這一組的「清除」不能按，焦點交給這一組。
         if (global.JetFocus && global.JetFocus.deferFirst) {
@@ -883,7 +871,7 @@
         }).concat(['.filter-workspace [data-action="add-set"]']);
         draft.groups.splice(gi, 1);
         setActiveGroup(draft, activeEditableGroup(draft));
-        refreshAutomaticMetadata(draft, true);
+        refreshAutomaticMetadata(draft);
         Store.setFilterDraft(draft);
         if (global.JetFocus && global.JetFocus.deferFirst) { global.JetFocus.deferFirst(successors); }
       });
@@ -977,14 +965,14 @@
         keepMotionKey(old, fresh);
         currentRules[ri] = fresh;
         if (FilterStep.selectedRule === old) { FilterStep.selectedRule = fresh; }
-        refreshAutomaticMetadata(draft, true);
+        refreshAutomaticMetadata(draft);
         Store.setFilterDraft(draft);
       }
       Ui.FilterValues.bind(row.querySelector('.value-editor'), currentRule, Store.getState(), function (structural) {
         if (structural) {
           // 比較方式改變可能讓卡片帶入的條件變成別的條件，例如把「非營業日之分錄」帶入的條件改成週末。
           var structuralDraft = Store.getState().filter.draft;
-          refreshAutomaticMetadata(structuralDraft, false);
+          refreshAutomaticMetadata(structuralDraft);
           Store.setFilterDraft(structuralDraft);
         }
         else { patchCurrent({}); softRefreshReadback(container); softExpirePreviewPane(container); softRefreshGate(container); }
@@ -1001,7 +989,7 @@
             var key = value.slice('prescreen:'.length);
             if (old.type === 'prescreen') {
               patchCurrent({ prescreenKey: key });
-              refreshAutomaticMetadata(Store.getState().filter.draft, false);
+              refreshAutomaticMetadata(Store.getState().filter.draft);
               Store.touch();
               return;
             }
@@ -1022,7 +1010,7 @@
         focusAfterRuleRemoval(currentRules, ri, gi, row);
         currentRules.splice(ri, 1);
         // 使用者手改過的名稱與動機有旗標保留，自動產生的文字則依剩下的條件重算。
-        refreshAutomaticMetadata(draft, true);
+        refreshAutomaticMetadata(draft);
         Store.setFilterDraft(draft);
       });
 
@@ -1061,11 +1049,11 @@
             keepMotionKey(old, fresh);
             currentRules[ri] = fresh;
             if (FilterStep.selectedRule === old) { FilterStep.selectedRule = fresh; }
-            refreshAutomaticMetadata(draft, false);
+            refreshAutomaticMetadata(draft);
             Store.setFilterDraft(draft);
           } else {
             patchCurrent({ pairMode: parts[1] });
-            refreshAutomaticMetadata(Store.getState().filter.draft, false);
+            refreshAutomaticMetadata(Store.getState().filter.draft);
             Store.touch();
           }
         });

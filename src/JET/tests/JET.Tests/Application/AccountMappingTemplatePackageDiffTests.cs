@@ -114,11 +114,21 @@ public sealed class AccountMappingTemplatePackageDiffTests
 
         private static void AssertStaticListRegion(XDocument source, XDocument result)
         {
-            NormalizeDimension(source);
-            NormalizeDimension(result);
-            RemoveRowsAtOrAfter(source, 2);
-            RemoveRowsAtOrAfter(result, 2);
+            NormalizeListAuthorizedRegions(source);
+            NormalizeListAuthorizedRegions(result);
             Assert.Equal(Canonical(source.Root!), Canonical(result.Root!));
+        }
+
+        // List 工作表允許改的地方：清單列、範圍、各欄預設的樣式，以及工作表保護。
+        private static void NormalizeListAuthorizedRegions(XDocument document)
+        {
+            NormalizeDimension(document);
+            RemoveRowsAtOrAfter(document, 2);
+            foreach (var column in document.Descendants(Spreadsheet + "col"))
+            {
+                column.SetAttributeValue("style", "__authorized_style__");
+            }
+            document.Root!.Elements(Spreadsheet + "sheetProtection").Remove();
         }
 
         private static void NormalizeAccountAuthorizedRegions(XDocument document)
@@ -168,7 +178,7 @@ public sealed class AccountMappingTemplatePackageDiffTests
             var resultCells = resultFormats.Elements(Spreadsheet + "xf").ToArray();
 
             Assert.Equal(15, sourceCells.Length);
-            Assert.Equal(17, resultCells.Length);
+            Assert.Equal(18, resultCells.Length);
             for (var index = 0; index < sourceCells.Length; index++)
             {
                 Assert.Equal(Canonical(sourceCells[index]), Canonical(resultCells[index]));
@@ -176,6 +186,7 @@ public sealed class AccountMappingTemplatePackageDiffTests
 
             AssertLockedClone(sourceCells[7], resultCells[15]);
             AssertLockedClone(sourceCells[8], resultCells[16]);
+            AssertProtectionClone(sourceCells[2], resultCells[17], locked: false);
 
             var sourceWithoutCellFormats = new XElement(sourceRoot);
             var resultWithoutCellFormats = new XElement(resultRoot);
@@ -209,14 +220,17 @@ public sealed class AccountMappingTemplatePackageDiffTests
             }
         }
 
-        private static void AssertLockedClone(XElement prototype, XElement actual)
+        private static void AssertLockedClone(XElement prototype, XElement actual) =>
+            AssertProtectionClone(prototype, actual, locked: true);
+
+        private static void AssertProtectionClone(XElement prototype, XElement actual, bool locked)
         {
             var expected = new XElement(prototype);
             expected.SetAttributeValue("applyProtection", "1");
             expected.Elements(Spreadsheet + "protection").Remove();
             expected.Add(new XElement(
                 Spreadsheet + "protection",
-                new XAttribute("locked", "1")));
+                new XAttribute("locked", locked ? "1" : "0")));
             Assert.Equal(Canonical(expected), Canonical(actual));
         }
 
@@ -309,7 +323,18 @@ public sealed class AccountMappingTemplatePackageDiffTests
                     row.Elements(Spreadsheet + "c")
                         .Select(cell => (string)cell.Attribute("r")!)
                         .ToArray());
+                // 五個都是內建分類，沿用範本原本會鎖住的樣式。
+                Assert.Equal(2U, ParseUInt(Assert.Single(row.Elements(Spreadsheet + "c")).Attribute("s")));
             }
+
+            // 各欄預設的樣式換成不鎖的版本，清單最後的空白格與其他欄照樣可以填。
+            Assert.All(
+                list.Descendants(Spreadsheet + "col"),
+                column => Assert.Equal(17U, ParseUInt(column.Attribute("style"))));
+            var listProtection = Assert.Single(list.Root.Elements(Spreadsheet + "sheetProtection"));
+            Assert.Equal("1", (string?)listProtection.Attribute("sheet"));
+            Assert.Null(listProtection.Attribute("password"));
+            Assert.Null(listProtection.Attribute("hashValue"));
         }
 
         private static string InlineText(XElement cell) =>

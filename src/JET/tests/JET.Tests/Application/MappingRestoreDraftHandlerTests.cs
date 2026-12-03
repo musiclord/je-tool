@@ -183,7 +183,7 @@ public sealed class MappingRestoreDraftHandlerTests
             var ex = await Assert.ThrowsAsync<JetActionException>(() =>
                 new OpenXmlMappingMetadataReader().ReadAsync(path, CancellationToken.None));
             Assert.Equal(JetErrorCodes.FileReadError, ex.Code);
-            Assert.Equal("無法讀取這份檔案。請改選能用 Excel 開啟的 .xlsx 工作底稿，或直接在下方選擇欄位。", ex.Message);
+            Assert.Equal("無法讀取這份檔案，請改選 .xlsx 工作底稿，或直接在下方選擇欄位。", ex.Message);
         }
         finally
         {
@@ -517,7 +517,7 @@ public sealed class MappingRestoreDraftHandlerTests
                     "mapping.restoreDraft", JsonSerializer.Serialize(new { filePath = paperPath })));
 
                 Assert.Equal(JetErrorCodes.MappingMetadataMissing, exception.Code);
-                Assert.Equal("這份檔案裡 GL 的欄位對照表沒有可帶入的欄位，無法帶入。請直接在下方選擇欄位。", exception.Message);
+                Assert.Equal("這份檔案裡 GL 的欄位對照表沒有可帶入的欄位，無法帶入，請直接在下方選擇欄位。", exception.Message);
             }
         }
         finally
@@ -642,9 +642,9 @@ public sealed class MappingRestoreDraftHandlerTests
                 "mapping.restoreDraft", JsonSerializer.Serialize(new { filePath = recordedPath })));
 
             Assert.Equal(JetErrorCodes.NoImportBatch, noGl.Code);
-            Assert.Equal("還沒有匯入 GL，無法帶入欄位配對。請先匯入 GL。", noGl.Message);
+            Assert.Equal("尚未匯入 GL，無法帶入欄位配對。", noGl.Message);
             Assert.Equal(JetErrorCodes.MappingMetadataInvalid, missing.Code);
-            Assert.Equal("檔案裡的欄位配對缺少必要欄位：GL 傳票號碼，無法帶入。請直接在下方選擇欄位。", missing.Message);
+            Assert.Equal("檔案裡的欄位配對缺少必要欄位：GL 傳票號碼，無法帶入，請直接在下方選擇欄位。", missing.Message);
         }
         finally
         {
@@ -680,7 +680,7 @@ public sealed class MappingRestoreDraftHandlerTests
                 "mapping.restoreDraft", JsonSerializer.Serialize(new { filePath = recordedPath })));
 
             Assert.Equal(JetErrorCodes.MappingMetadataInvalid, exception.Code);
-            Assert.Equal("檔案裡的欄位配對沒有借貸代碼，無法帶入。請直接在下方選擇欄位。", exception.Message);
+            Assert.Equal("檔案裡的欄位配對沒有借貸代碼，無法帶入，請直接在下方選擇欄位。", exception.Message);
         }
         finally
         {

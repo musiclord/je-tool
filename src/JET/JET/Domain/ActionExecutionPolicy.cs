@@ -1,8 +1,8 @@
 namespace JET.Domain;
 
 /// <summary>
-/// 每個 action 要不要和其他作業互斥，分類只寫在這裡。dispatcher 依這份分類決定要不要先取得共用的閘。
-/// 這個類別不依賴任何框架，所以 Bridge 可以直接引用 Domain 裡的這個類別。
+/// 每個 action 的執行分類只寫在這裡：要不要和其他作業互斥、會不會開啟目前案件的資料庫，以及事件記不記進支援日誌。
+/// dispatcher 依這份分類決定要不要先取得共用的閘。這個類別不依賴任何框架，所以 Bridge 可以直接引用 Domain 裡的這個類別。
 /// </summary>
 /// <remarks>
 /// 分類原則：
@@ -58,6 +58,7 @@ public static class ActionExecutionPolicy
         "filter.scenario.save",
         "filter.scenario.remove",
         "filter.scenario.recheck",
+        "filter.scenario.rename",
         "export.validationReports",
         "export.prescreenReport",
         "export.criteriaSelectionReport",
@@ -145,6 +146,7 @@ public static class ActionExecutionPolicy
         "filter.scenario.save",
         "filter.scenario.remove",
         "filter.scenario.recheck",
+        "filter.scenario.rename",
         "export.validationReports",
         "export.prescreenReport",
         "export.criteriaSelectionReport",
@@ -175,6 +177,16 @@ public static class ActionExecutionPolicy
         "dev.db.overview",
         "dev.db.tableData",
     };
+
+    // 事件不記進支援日誌的 action。匯出支援日誌本身不記，反覆匯出時才不會擠掉緩衝區裡較早的事件。
+    private static readonly HashSet<string> SupportLogExcludedActions = new(StringComparer.Ordinal)
+    {
+        "support.log.export",
+    };
+
+    /// <summary>這個 action 的事件是否不記進支援日誌。</summary>
+    public static bool IsExcludedFromSupportLog(string action)
+        => SupportLogExcludedActions.Contains(action);
 
     /// <summary>
     /// 這個 action 是否會開啟目前案件的資料庫。沒有列出的 action 一律當成不會開啟。

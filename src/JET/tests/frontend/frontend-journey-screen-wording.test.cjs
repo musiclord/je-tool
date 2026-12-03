@@ -1,12 +1,11 @@
 'use strict';
-// 畫面上的數量、主畫面步驟標題旁的狀態字，以及情境範例動機的情境測試。
+// 畫面上的數量與主畫面步驟標題旁的狀態字的情境測試。
 //
 // 這裡測的使用者操作：
 //   - 匯入一萬多列的 GL 後，看匯入卡寫的列數，以及來源清單上的列數與「欄名在第幾列」。
 //   - 在六個步驟之間移動，看目前步驟標題旁的狀態字，收合目前步驟後看那一列，再打開流程總覽對照。
-//   - 在第五步看兩個情境範例帶入的動機。
 // 夾具用 support/frontend-fixtures.cjs 的 usageJourneyFixture 只畫中欄的步驟，用 remapAppFixture 畫步驟文件流與流程總覽。
-// 畫面上的數量加千分位，Excel 列號這類位置不加。情境範例的動機寫要檢視什麼，不寫分錄可能是什麼。
+// 畫面上的數量加千分位，Excel 列號這類位置不加。
 // 步驟標題旁的狀態字和流程總覽用同一套。預期值一律寫死，不由被測程式算出。資料都是程式生成的合成資料。
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -46,7 +45,7 @@ test('the shared count format adds thousands separators to quantities', () => {
   assert.equal(ui.countText(null), '—', 'a missing count stays a dash');
 });
 
-test('the import card writes row counts with thousands separators and leaves the header row number as it is', () => {
+test('the import task and its source list write row counts with thousands separators and leave the header row number as it is', () => {
   const f = usageJourneyFixture('import', { redraw: true });
   f.store.setImportResult('gl', { batchId: 'gl', rowCount: 12345, columns: ['Account', 'Amount'],
     sources: [{ sourceNo: 1, fileName: '合成總帳.xlsx', sheetName: 'GL', headerRow: 1200, rowCount: 12345, importedUtc: '2026-01-01T00:00:00Z' }] });
@@ -54,25 +53,18 @@ test('the import card writes row counts with thousands separators and leaves the
   f.click('[data-task-toggle="gl"]');
   const card = f.$('[data-bind="import-card-gl"]');
   assert.ok(card !== null, 'the GL import card is drawn');
-  assert.equal(card.querySelector('.import-card__status--ok').textContent, '已匯入 12,345 列、2 欄（1 個來源）。');
+  const meta = f.$('[data-task-toggle="gl"]').closest('.import-task').querySelector('.import-task__meta').textContent;
+  assert.equal(meta, '12,345 列，2 欄，1 來源');
   assert.equal(card.querySelector('td.source-list__rows').textContent, '12,345');
   // 欄名所在的列是 Excel 列號，表示位置，所以不加千分位。
   assert.match(card.querySelector('.source-list__detail').textContent, /欄名在第 1200 列/);
-});
-
-test('the two scenario examples ask what to check instead of saying what the entries may be', () => {
-  const ui = usageJourneyFixture('filter').window.JetUi;
-  const rationale = key => ui.FILTER_SCENARIO_TEMPLATES.find(template => template.key === key).rationale;
-  assert.equal(rationale('weekendManualDescription'), '檢視週末以人工方式入帳、且摘要含特定字詞的分錄，是否為非例行的調整。');
-  assert.equal(rationale('preparationManualHoliday'),
-    '檢視財報準備日起核准、在假日以人工入帳的分錄，是否為期末的不當調整；每月 1 到 3 日的分錄不列入。');
 });
 
 // 標題旁的狀態字和流程總覽同一階段的狀態字逐字相同，「尚缺」接在狀態字後面。
 const HEADINGS = [
   { name: 'case created, standing on import', level: 1, step: 1, status: '可處理', missing: '尚缺：匯入 PBC-GL' },
   { name: 'GL imported, standing on import', level: 2, step: 1, status: '✓ 完成', missing: null },
-  { name: 'GL imported, standing on validation before mapping', level: 2, step: 3, status: '等待前置步驟', missing: '尚缺：執行資料驗證' },
+  { name: 'GL imported, standing on validation before mapping', level: 2, step: 3, status: '等待前置步驟', missing: '尚缺：按「執行驗證」' },
   { name: 'validation eligible, standing on step five without scenarios', level: 4, step: 4, status: '可處理', missing: null },
   { name: 'scenarios saved, standing on step five', level: 5, step: 4, status: '✓ 完成', missing: null }
 ];
@@ -91,6 +83,22 @@ test('the current step heading uses the overview status words instead of a separ
     assert.equal(overview.querySelectorAll('.overview-stage__status')[entry.step].textContent, entry.status, entry.name + ': same words as the overview');
     assert.doesNotMatch(f.$('[data-bind="content"]').textContent, /進行中/, entry.name + ': no in-progress label');
   }
+});
+
+// 資料驗證執行過但不能繼續時，後端給的原因是一句完整的話。標題旁照原句寫，不接在「尚缺：」後面；
+// 流程總覽同一步的提示也只寫那一句。
+test('a backend reason beside the heading and in the overview stands as its own sentence instead of following 尚缺', () => {
+  const f = remapAppFixture();
+  const reason = '合成原因：資料驗證結果已過期，請按「重新執行驗證」。';
+  buildState(f, 3);
+  const validation = validationResultData('v1');
+  validation.completenessTest = { ...validation.completenessTest, eligibility: { isEligible: false, reason } };
+  f.store.setResult('validate', validation);
+  f.store.setStepIndex(3);
+  f.app.renderContent(f.state, f.store.STEPS[3]);
+  assert.equal(f.$('.stepflow-item--current .stepflow-item__cond').textContent, reason);
+  const overview = f.dom.element(); overview.innerHTML = f.app.overviewHtml(f.state);
+  assert.equal(overview.querySelector('.overview-step-detail__attention p').textContent, reason);
 });
 
 test('the collapsed current step shows the same status words', () => {

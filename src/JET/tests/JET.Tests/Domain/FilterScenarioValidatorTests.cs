@@ -97,6 +97,20 @@ public sealed class FilterScenarioValidatorTests
         Assert.NotEmpty(FilterScenarioValidator.Validate(scenario, Ready));
     }
 
+    // 錯誤訊息把每則錯誤用「、」接成一句。名稱太長和其他錯誤同時出現時，兩則都要列出，中間不能出現「。、」。
+    [Fact]
+    public void InvalidScenario_NameTooLongAndAnEmptyGroup_ListsBothErrorsWithoutAPeriodBeforeTheSeparator()
+    {
+        var scenario = new FilterScenarioSpec(new string('名', 401), "動機", [new FilterGroupSpec(FilterJoin.And, [])]);
+
+        var exception = FilterScenarioErrorDetails.InvalidScenario(FilterScenarioValidator.Validate(scenario, Ready));
+
+        Assert.Equal(JetErrorCodes.InvalidScenario, exception.Code);
+        Assert.DoesNotContain("。、", exception.Message, StringComparison.Ordinal);
+        Assert.Contains("情境名稱不可超過 400 字", exception.Message, StringComparison.Ordinal);
+        Assert.Contains("此條件組尚未設定條件", exception.Message, StringComparison.Ordinal);
+    }
+
     /* ---- join 結合方式遇到未知值立即回報錯誤 ------------------------------ */
 
     [Fact]
@@ -110,7 +124,7 @@ public sealed class FilterScenarioValidatorTests
 
         // 只有存檔損毀或程式送錯才會出現這種錯誤。畫面只寫通用句，原句與英文代碼記在支援日誌，
         // 所以這裡鎖定通用句與程式寫死的原因代號，每一項仍分開檢查。
-        Assert.Contains("第 1 組：此條件內容有誤，無法儲存。請刪除此條件後重新設定。", errors);
+        Assert.Contains("第 1 組：此條件內容有誤，請刪除後重新設定", errors);
         Assert.Contains(new FilterScenarioCorruptReason(1, null, "group_join_invalid"), FilterScenarioCorruption.ReasonsOf(errors));
         Assert.DoesNotContain(errors, e => e.Contains("XOR", StringComparison.Ordinal));
     }
@@ -124,7 +138,7 @@ public sealed class FilterScenarioValidatorTests
 
         // 只有存檔損毀或程式送錯才會出現這種錯誤。畫面只寫通用句並指出第幾組第幾條，原句與英文代碼記在支援日誌，
         // 所以這裡鎖定通用句與程式寫死的原因代號，每一項仍分開檢查。
-        Assert.Contains("第 1 組第 1 條：此條件內容有誤，無法儲存。請刪除此條件後重新設定。", errors);
+        Assert.Contains("第 1 組第 1 條：此條件內容有誤，請刪除後重新設定", errors);
         Assert.Contains(new FilterScenarioCorruptReason(1, 1, "condition_join_invalid"), FilterScenarioCorruption.ReasonsOf(errors));
         Assert.DoesNotContain(errors, e => e.Contains("ANDD", StringComparison.Ordinal));
     }
@@ -143,8 +157,8 @@ public sealed class FilterScenarioValidatorTests
         Assert.DoesNotContain(NameRequiredError, errors);
         // 只有存檔損毀或程式送錯才會出現這種錯誤。畫面只寫通用句，原句與英文代碼記在支援日誌，
         // 所以這裡鎖定通用句與程式寫死的原因代號，每一項仍分開檢查。
-        Assert.Contains("第 1 組：此條件內容有誤，無法儲存。請刪除此條件後重新設定。", errors);
-        Assert.Contains("第 1 組第 1 條：此條件內容有誤，無法儲存。請刪除此條件後重新設定。", errors);
+        Assert.Contains("第 1 組：此條件內容有誤，請刪除後重新設定", errors);
+        Assert.Contains("第 1 組第 1 條：此條件內容有誤，請刪除後重新設定", errors);
         Assert.Contains(new FilterScenarioCorruptReason(1, null, "group_join_invalid"), FilterScenarioCorruption.ReasonsOf(errors));
         Assert.Contains(new FilterScenarioCorruptReason(1, 1, "condition_join_invalid"), FilterScenarioCorruption.ReasonsOf(errors));
     }
@@ -396,7 +410,7 @@ public sealed class FilterScenarioValidatorTests
         // 只有存檔損毀或程式送錯才會出現這種錯誤。畫面只寫通用句，原句與英文代碼記在支援日誌，
         // 所以這裡鎖定通用句與程式寫死的原因代號，每一項仍分開檢查。
         Assert.Contains(new FilterScenarioCorruptReason(1, 1, "special_pair_mode_invalid"), FilterScenarioCorruption.ReasonsOf(errors));
-        Assert.Contains("第 1 組第 1 條：此條件內容有誤，無法儲存。請刪除此條件後重新設定。", errors);
+        Assert.Contains("第 1 組第 1 條：此條件內容有誤，請刪除後重新設定", errors);
         Assert.DoesNotContain(errors, e => e.Contains("借方分類", StringComparison.Ordinal));
         Assert.DoesNotContain(errors, e => e.Contains("貸方分類", StringComparison.Ordinal));
     }
@@ -523,7 +537,7 @@ public sealed class FilterScenarioValidatorTests
 
         // 只有存檔損毀或程式送錯才會出現這種錯誤。畫面只寫通用句，原句與英文代碼記在支援日誌，
         // 所以這裡鎖定通用句與程式寫死的原因代號，每一項仍分開檢查。
-        Assert.Contains("第 1 組第 1 條：此條件內容有誤，無法儲存。請刪除此條件後重新設定。", errors);
+        Assert.Contains("第 1 組第 1 條：此條件內容有誤，請刪除後重新設定", errors);
         Assert.Contains(new FilterScenarioCorruptReason(1, 1, "category_selection_too_many"), FilterScenarioCorruption.ReasonsOf(errors));
     }
 

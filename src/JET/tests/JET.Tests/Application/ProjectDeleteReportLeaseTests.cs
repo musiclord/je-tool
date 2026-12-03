@@ -192,7 +192,7 @@ public sealed class ProjectDeleteReportLeaseTests
 
         // 刪除案件會移除整個案件資料夾。報告與底稿不是快取，所以資料夾沒刪乾淨時，要請使用者自己確認並刪除剩下的檔案。
         Assert.Equal(
-                        "案件已刪除，但案件資料夾未能完全刪除，請自行確認並刪除剩餘的檔案。",
+                        "案件已刪除，但案件資料夾未完全刪除，請自行刪除剩餘的檔案。",
             responseJson.GetProperty("message").GetString());
         Assert.DoesNotContain("reconcile", responseJson.GetRawText(), StringComparison.OrdinalIgnoreCase);
         Assert.Null(session.CurrentProjectId);

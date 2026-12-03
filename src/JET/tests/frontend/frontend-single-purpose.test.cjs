@@ -57,11 +57,17 @@ test('only additional money fields offer a signed comparison', () => {
   assert.equal(extra.window.JetUi.FilterValues.wire(extra.store.getState().filter.draft.groups[0].conditions[0], extra.store.getState()).amountBasis, 'signed');
 });
 
-// 「借方與貸方科目編號組合」是情境範例，套用後會替換整份條件。借方與貸方各是一個明確寫出方向的子條件。
-test('common account combinations use explicit side children and keep their original defaults', () => {
-  // 情境範例預設隱藏，這裡先把開關打開，托盤與範例才會畫出來。
-  const f = filterOperationFixture({ features: { scenarioTemplates: true } });
-  f.click('[data-template-key="accountNumberPair"]');
+// 借方與貸方科目編號的組合存成一個子條件組，裡面是兩個整張傳票條件。借方與貸方各由一個明確寫出方向的子條件表達，
+// 整張傳票條件本身不帶方向。這樣存下的情境重新打開編輯時，結構與預設照原樣留著，條件列也畫出兩個方向。
+test('a saved account number combination reopens with explicit side children and keeps its defaults', () => {
+  const pair = (side, account) => ({ type: 'voucher', join: 'AND', quantifier: 'any', conditions: [
+    { type: 'drCrOnly', join: 'AND', drCr: side }, { type: 'fieldValue', join: 'AND', field: 'accountNumber', operator: 'in', values: [account] }] });
+  const saved = { name: '合成科目組合', rationale: '合成動機', groups: [{ join: 'AND', matchScope: 'row', conditions: [
+    { type: 'group', join: 'AND', conditions: [pair('debit', 'A'), pair('credit', 'B')] }] }] };
+  const f = filterOperationFixture({ saved: [saved] });
+  f.click('[data-action="edit-scenario"][data-index="0"]');
+  assert.deepEqual(['0.0.0', '0.1.0'].map(path => f.$('.rule-row[data-gi="0"][data-ri="' + path + '"] [data-rule-bind="drCr"]').value),
+    ['debit', 'credit'], 'the editor draws the direction of each side');
   const rules = f.draft().groups[0].conditions[0].conditions;
   assert.deepEqual(plain(rules.map(rule => [rule.side, rule.quantifier, rule.conditions.map(child => [child.type, child.drCr, child.field])])), [
     [null, 'any', [['drCrOnly', 'debit', null], ['fieldValue', null, 'accountNumber']]],
@@ -97,14 +103,14 @@ test('the trailing-zero preset visibly excludes absolute amounts below one', () 
     'the row says amounts whose whole part is 0 do not match');
 });
 
-// 子條件組的連接方式在畫面上只寫 AND 與 OR，所以值超過上限時，提示也寫「放進子條件組，用 OR 連接」。
-test('oversized field lists explain how to split conditions into an OR subgroup', () => {
+// 子條件組的連接方式在畫面上只寫 AND 與 OR，所以值超過上限時，提示也寫「用 OR 連接」。
+test('oversized field lists say to split into several conditions joined with OR', () => {
   const f = filterOperationFixture(), values = Array.from({ length: 101 }, (_, i) => String(i));
   for (const rule of [
     { type: 'fieldValue', field: 'createdBy', operator: 'in', values },
     { type: 'fieldValue', field: 'description', operator: 'contains', values },
     { type: 'fieldValue', field: 'amount', operator: 'endsWithDigits', value: values.join(','), amountBasis: 'absolute' }
-  ]) assert.match(f.window.JetUi.FilterValues.problem(rule, f.store.getState()), /100.*拆.*子條件組.*用 OR 連接/);
+  ]) assert.match(f.window.JetUi.FilterValues.problem(rule, f.store.getState()), /100.*拆成多條條件.*用 OR 連接/);
 });
 
 test('group headings offer no same-voucher scope or anchor controls', () => {

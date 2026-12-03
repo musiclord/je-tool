@@ -68,7 +68,7 @@ public sealed class FilterSideAndMonthConditionsTests
         { type = "fieldValue", field = "accountNumber", @operator = "equals", value = "A", drCr = direction }));
         // 分錄方向的值超出允許範圍，只可能是內容損毀，所以畫面顯示通用的那一句，另外核對原因代號。
         var errors = FilterScenarioValidator.Validate(scenario, new(false, true, true));
-        Assert.Contains("第 1 組第 1 條：此條件內容有誤，無法儲存。請刪除此條件後重新設定。", errors);
+        Assert.Contains("第 1 組第 1 條：此條件內容有誤，請刪除後重新設定", errors);
         Assert.Contains(new FilterScenarioCorruptReason(1, 1, "field_value_side_invalid"), FilterScenarioCorruption.ReasonsOf(errors));
     }
 

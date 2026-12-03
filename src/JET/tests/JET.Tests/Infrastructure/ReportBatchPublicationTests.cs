@@ -90,7 +90,7 @@ public sealed class ReportBatchPublicationTests
             ProjectId, Requests("new", [5, 6, 7], [8, 9, 10]), CancellationToken.None));
 
         Assert.Equal(JetErrorCodes.FileReadError, error.Code);
-        Assert.Contains("檔案還原未完成，請先關閉報告再重試；原檔備份仍保留", error.Message, StringComparison.Ordinal);
+        Assert.Contains("檔案還原未完成，請先關閉報告再重試，原檔備份仍保留", error.Message, StringComparison.Ordinal);
         var backup = Assert.Single(Directory.GetFiles(directory, ".report-backup-*"));
         Assert.Equal(new byte[] { 1, 2 }, await File.ReadAllBytesAsync(backup));
         Assert.Equal(manifestBytes, await File.ReadAllBytesAsync(manifestPath));
@@ -153,7 +153,7 @@ public sealed class ReportBatchPublicationTests
             ProjectId, Requests("new", [5, 6, 7], [8, 9, 10]), CancellationToken.None));
 
         Assert.Equal(JetErrorCodes.FileReadError, error.Code);
-        Assert.Contains("檔案還原未完成，請先關閉報告再重試；原檔備份仍保留", error.Message, StringComparison.Ordinal);
+        Assert.Contains("檔案還原未完成，請先關閉報告再重試，原檔備份仍保留", error.Message, StringComparison.Ordinal);
         Assert.DoesNotContain("Synthetic", error.Message, StringComparison.Ordinal);
         var causes = Assert.IsType<AggregateException>(error.InnerException).InnerExceptions;
         Assert.Equal(2, causes.Count);

@@ -26,6 +26,8 @@
   var readBackHtml = forward('readBackHtml');
   var render = forward('render');
   var restoreScenarioRemovalFocus = forward('restoreScenarioRemovalFocus');
+  var closeScenarioRename = forward('closeScenarioRename');
+  var keepScenarioViewsAfterRename = forward('keepScenarioViewsAfterRename');
   // 其他檔案定義的常數只讀不改。這裡在載入時就取值，所以定義它的檔案要先載入。
   var highRiskSummaryResponseGuard = FilterStep.highRiskSummaryResponseGuard;
   var COMMON_CARD_KEY = FilterStep.COMMON_CARD_KEY;
@@ -42,11 +44,11 @@
 
   function savedFeedbackText(draft) {
     if (FilterStep.viewState.lastSavedName && draftIsBlank(draft)) {
-      return '已儲存「' + Ui.esc(FilterStep.viewState.lastSavedName) + '」。可在「已儲存情境」查看或修改。';
+      return '已儲存「' + Ui.esc(FilterStep.viewState.lastSavedName) + '」';
     }
     if (!FilterStep.viewState.savedDraftKey || typeof draft.__editingIndex !== 'number') { return ''; }
     return scenarioContentKey(toWireDraft(draft)) === FilterStep.viewState.savedDraftKey
-      ? '已儲存「' + Ui.esc(draft.name) + '」。' : '條件或說明已變更，尚未儲存。';
+      ? '已儲存「' + Ui.esc(draft.name) + '」' : '變更尚未儲存';
   }
 
   // 草稿內容的比較鍵。它和儲存時送出的內容用同一個轉換（toWireDraft），只包含條件、名稱與動機，畫面狀態不算在內。
@@ -79,14 +81,13 @@
   }
 
   function replacementWording(kind, name) {
-    if (kind === 'template') { return { effect: '套用範例「' + name + '」會換掉', verb: '套用' }; }
     var verb = kind === 'copy' ? '複製' : '編輯';
-    return { effect: verb + '「' + name + '」會換掉', verb: verb };
+    return { effect: verb + '「' + name + '」會捨棄', verb: verb };
   }
 
   FilterStep.saveDraftForReplacement = null; // bind 時接上目前畫面的儲存動作，回傳 Promise。
 
-  // 目前的情境有修改還沒儲存時，編輯或複製已存情境與套用範例前都會先詢問，
+  // 目前的情境有修改還沒儲存時，編輯或複製已存情境前都會先詢問，
   // 用的是第四步科目分類也在用的共用對話框（Ui.confirmUnsaved）。沒有修改時直接換掉。
   // 取消編輯本身就是明確放棄修改，所以不經過這裡。
   // 不儲存時修改會被換掉，所以第二顆按鈕寫「不儲存，直接…」，和科目分類在退出時的寫法相同。
@@ -99,8 +100,8 @@
       id: 'filter-pending',
       title: '篩選情境尚未儲存',
       body: edited
-        ? '情境「' + edited.name + '」的修改尚未儲存。' + wording.effect + '這些修改。'
-        : '目前的條件尚未儲存為情境。' + wording.effect + '這些條件。',
+        ? wording.effect + '情境「' + edited.name + '」尚未儲存的修改。'
+        : wording.effect + '尚未儲存的條件。',
       continueLabel: '不儲存，直接' + wording.verb,
       saveLabel: '儲存並' + wording.verb,
       // 儲存失敗或被擋下時留在原情境。原因寫在儲存按鈕上方，使用者在「已儲存情境」分頁時，同一句也會寫在這個分頁最上面。
@@ -139,9 +140,9 @@
   function scenarioRecheckSentence(data) {
     var check = data && data.filterScenarioCheck;
     var remaining = check && Array.isArray(check.problems) ? check.problems.length : 0;
-    if (!remaining) { return '已依目前規則重新檢查 ' + data.savedCount + ' 個情境，全部已更新。'; }
-    return '已依目前規則重新檢查情境：' + (data.savedCount - remaining) + ' 個已更新，' + remaining +
-      ' 個仍需修改，請見上方清單。';
+    if (!remaining) { return '已重新檢查 ' + data.savedCount + ' 個情境，全部已更新。'; }
+    return '已重新檢查情境：' + (data.savedCount - remaining) + ' 個已更新，' + remaining +
+      ' 個仍需修改。';
   }
 
   function filterCommitSnapshot(state) {
@@ -172,6 +173,53 @@
     return true;
   }
 
+  // 比較基準是某個已存情境當時的內容。那個情境只改了名稱與動機時，基準裡的名稱、動機與兩個自動產生的標記也換成新的，條件不動。
+  function renamedBaselineKey(key, renamed, nameDirty, rationaleDirty) {
+    if (!key) { return key; }
+    var baseline = JSON.parse(key);
+    baseline.name = renamed.name;
+    baseline.rationale = renamed.rationale;
+    if (baseline.editorOrigins) {
+      baseline.editorOrigins.nameIsAutomatic = !nameDirty;
+      baseline.editorOrigins.rationaleIsAutomatic = !rationaleDirty;
+    }
+    return scenarioContentKey(baseline);
+  }
+
+  // 只改名稱與動機時，清單照回應換新，其他畫面狀態都保留。正在編輯的就是這個情境時，草稿裡沒有改過的名稱或動機跟著換成新的，
+  // 比較基準也一起換，之後按「儲存變更」才不會把舊名稱寫回去。草稿裡已經改過的名稱或動機保留使用者打的內容。
+  // 草稿的名稱是自動產生的、而且已經跟著改過的條件變了時，它和存好的名稱不同，但使用者並沒有在草稿裡打過名稱。
+  // 這時就地打的名稱照樣帶進草稿並記成手打的，之後不會被自動名稱蓋回去。就地改名後仍是自動名稱時，草稿留著依自己條件算出的名稱。
+  function completeScenarioRename(snapshot, data, index, previous) {
+    if (!acceptsFilterCommit(snapshot)) { return false; }
+    var before = Store.getState().filterResultRef;
+    var draft = Store.getState().filter.draft;
+    var renamed = data.scenarios[index];
+    var patch = null;
+    if (draft.__editingSavedRef === snapshot.savedRef && typeof draft.__editingIndex === 'number') {
+      patch = { __editingSavedRef: data.scenarios };
+      if (draft.__editingIndex === index && renamed) {
+        var origins = renamed.editorOrigins;
+        var nameDirty = !(origins && origins.nameIsAutomatic === true);
+        var rationaleDirty = !(origins && origins.rationaleIsAutomatic === true);
+        if (draft.name === previous.name || (!draft.__nameDirty && nameDirty)) { patch.name = renamed.name; patch.__nameDirty = nameDirty; }
+        if (draft.rationale === previous.rationale || (!draft.__rationaleDirty && rationaleDirty)) {
+          patch.rationale = renamed.rationale; patch.__rationaleDirty = rationaleDirty;
+        }
+        FilterStep.viewState.savedDraftKey = renamedBaselineKey(FilterStep.viewState.savedDraftKey, renamed, nameDirty, rationaleDirty);
+        FilterStep.viewState.cleanDraftKey = renamedBaselineKey(FilterStep.viewState.cleanDraftKey, renamed, nameDirty, rationaleDirty);
+      }
+    }
+    if (renamed && FilterStep.viewState.lastSavedName === previous.name) { FilterStep.viewState.lastSavedName = renamed.name; }
+    keepScenarioViewsAfterRename(data.scenarios, data.resultRef, index);
+    // 第六步勾選要納入底稿的情境是照版本記的。改名只換版本，情境還是原來那幾個，所以把勾選接到新版本上。
+    if (Ui.keepExportScenarioSelection) {
+      Ui.keepExportScenarioSelection(before ? before.revision || null : null, data.resultRef ? data.resultRef.revision || null : null);
+    }
+    Store.applyFilterCommit(data, patch, false);
+    return true;
+  }
+
   function completeScenarioSave(snapshot, data, index, authored) {
     if (!acceptsFilterCommit(snapshot)) { return false; }
     var latest = Store.getState();
@@ -182,7 +230,7 @@
     if (sameDraft) {
       var saved = data.scenarios[index] || authored;
       // 請求期間使用者繼續編輯時，保留新的修改並接上這次儲存的版本。原草稿沒有變動時才清空。
-      patch = { __editingIndex: index, __editingSavedRef: data.scenarios, __templateName: false, __templateRationale: false };
+      patch = { __editingIndex: index, __editingSavedRef: data.scenarios };
       if (unchanged) {
         FilterStep.viewState.lastSavedName = saved.name;
         FilterStep.clearDraftDisclosures();
@@ -208,15 +256,34 @@
     return readBackHtml({ groups: groups || [], __preserveJoins: true });
   }
 
+  // 就地改名稱與動機的欄位，和移除的確認區放在同一個位置。標籤與輸入框沿用條件組合下方「情境名稱」「篩選動機說明」的寫法。
+  // 欄位的值取自 viewState，重畫後打到一半的內容還在。
+  function scenarioRenameHtml(i, scenario) {
+    var form = FilterStep.viewState.renameDraft || { name: '', rationale: '' };
+    var notice = FilterStep.viewState.renameNotice;
+    return '<div class="saved-scenario__rename" data-motion-key="' + Ui.esc('rename-' + scenario.name) + '" role="group" aria-label="修改情境名稱與篩選動機">' +
+        '<label class="form__row"><span class="form__label">情境名稱</span>' +
+          '<input class="form__input" type="text" data-bind="rename-name-' + i + '" maxlength="' + Ui.FILTER_MAX_SCENARIO_NAME_LENGTH + '" value="' + Ui.esc(form.name) + '"></label>' +
+        '<label class="form__row"><span class="form__label">篩選動機說明</span>' +
+          '<textarea class="form__input" rows="2" data-bind="rename-rationale-' + i + '">' + Ui.esc(form.rationale) + '</textarea></label>' +
+        (notice ? '<p class="form-notice" data-bind="rename-notice-' + i + '" role="alert">' + Ui.esc(notice) + '</p>' : '') +
+        '<div class="saved-scenario__confirm-actions">' +
+          '<button type="button" class="btn btn--ghost" data-action="cancel-rename-scenario" data-index="' + i + '">取消</button>' +
+          '<button type="button" class="btn" data-action="confirm-rename-scenario" data-index="' + i + '">儲存</button>' +
+        '</div>' +
+      '</div>';
+  }
+
   function savedScenariosHtml(state) {
     var saved = state.filter.savedScenarios;
     var items = saved.length === 0
-      ? '<p class="empty-state" data-motion-key="saved-empty">尚未儲存情境。請到「篩選與檢視」設定條件並儲存。</p>'
+      ? '<p class="empty-state" data-motion-key="saved-empty">尚未儲存情境</p>'
       : saved.map(function (s, i) {
           // 展開狀態取自 viewState，草稿編輯觸發的 bump 重繪不能把已展開的詳情收回。
           // 內容由 restoreViewState 用快取回填，有快取時不重新讀取。
           var open = !!FilterStep.viewState.openScenarios[i];
           var confirmingRemoval = FilterStep.viewState.pendingRemovalIndex === i;
+          var renaming = FilterStep.viewState.renamingIndex === i;
           // 整列標題就是開關，再點一次就收起。展開的內容放在下凹的底槽裡，和下一個情境分開。
           // 同功能的元件只留一套，所以情境的整列標題和「傳票XXX的分錄」標題用同一種開關。
           return (
@@ -232,6 +299,8 @@
                     'aria-controls="saved-actions-' + i + '" aria-label="操作：' + Ui.esc(s.name) + '">操作</button>' +
                   '<div class="jet-menu__items" id="saved-actions-' + i + '" role="menu" aria-label="操作：' + Ui.esc(s.name) + '" hidden>' +
                     '<button type="button" class="jet-menu__item" role="menuitem" tabindex="-1" data-action="edit-scenario" data-index="' + i + '">編輯</button>' +
+                    '<button type="button" class="jet-menu__item" role="menuitem" tabindex="-1" data-action="rename-scenario" data-index="' + i +
+                      '"' + (renaming ? ' hidden' : '') + '>改名稱與動機</button>' +
                     '<button type="button" class="jet-menu__item" role="menuitem" tabindex="-1" data-action="copy-scenario" data-index="' + i + '">複製</button>' +
                     '<button type="button" class="jet-menu__item" role="menuitem" tabindex="-1" data-action="remove-scenario" data-index="' + i +
                       '"' + (confirmingRemoval ? ' hidden' : '') + '>移除</button>' +
@@ -240,7 +309,7 @@
               '</div>' +
               (confirmingRemoval
                 ? '<div class="saved-scenario__confirm" data-motion-key="' + Ui.esc('confirm-' + s.name) + '" role="group" aria-label="確認移除篩選情境">' +
-                    '<p class="form-notice form-notice--warning">移除這個情境；若正在編輯它，目前的條件也會清空。</p>' +
+                    '<p class="form-notice form-notice--warning">若正在編輯這個情境，條件也會清空</p>' +
                     '<div class="saved-scenario__confirm-actions">' +
                       '<button type="button" class="btn btn--ghost" data-action="cancel-remove-scenario" ' +
                         'data-index="' + i + '">取消</button>' +
@@ -249,6 +318,7 @@
                     '</div>' +
                   '</div>'
                 : '') +
+              (renaming ? scenarioRenameHtml(i, s) : '') +
               '<div class="saved-scenario__body" id="scenario-body-' + i + '" data-bind="scenario-body-' + i + '" data-collapsible' + (open ? '' : ' hidden') + '>' +
                 // 自動產生、只是把條件再唸一次的動機不列出，因為下面已經列出條件。判斷方式見 Ui.scenarioRationaleText。
                 (Ui.scenarioRationaleText(s) ? '<p class="saved-scenario__rationale">' + Ui.esc(Ui.scenarioRationaleText(s)) + '</p>' : '') +
@@ -300,10 +370,10 @@
           '</button>' +
         '</div>' +
         Ui.reportListHtml(report ? [report] : [],
-          canExport ? '尚未產生目前版本的報告。' :
+          canExport ? '尚未產生目前版本的報告' :
             (state.filter.savedScenarios.length > 0 && !committedPopulationScope(state)
-              ? '已儲存的篩選情境尚未套用目前規則，暫時無法產生報告。'
-              : '請先完成目前版本的資料驗證並儲存至少一個篩選情境。'), { reveal: true, motion: 'criteria' }) +
+              ? '已儲存的篩選情境尚未套用目前規則，無法產生報告'
+              : '尚未完成資料驗證，或尚未儲存篩選情境'), { reveal: true, motion: 'criteria' }) +
       '</section>'
     );
   }
@@ -319,7 +389,7 @@
       return (
         '<section class="rule-card">' +
           '<h3 class="rule-card__title">高風險條件彙總</h3>' +
-          '<p class="empty-state">尚未儲存任何篩選情境；先在上方儲存情境，每個情境在彙總裡佔一欄。</p>' +
+          '<p class="empty-state">尚未儲存任何篩選情境</p>' +
         '</section>'
       );
     }
@@ -328,7 +398,7 @@
       return (
         '<section class="rule-card">' +
           '<h3 class="rule-card__title">高風險條件彙總</h3>' +
-          '<p class="empty-state">已儲存的篩選情境尚未套用目前規則，彙總暫不顯示。</p>' +
+          '<p class="empty-state">已儲存的篩選情境尚未套用目前規則，彙總暫不顯示</p>' +
         '</section>'
       );
     }
@@ -392,10 +462,13 @@
 
   // 動態 C 欄的標頭只顯示 C{p}，完整情境名稱放在 title 與螢幕報讀軟體讀得到的隱藏文字裡，
   // 名稱對照則在「符合條件摘要」。這樣即使有十個條件，「傳票符合的條件」也不必橫向捲動。
+  // 表頭文字會把代號和隱藏的名稱黏在一起，所以調整欄寬用的欄名另外寫在 data-column-label，代號和名稱之間空一格。
+  // 欄位識別用情境的位置，改情境名稱後這張表仍認得出是同一種表格，調整過的欄寬照樣套用。
   function tagColumnHeadHtml(columns) {
     return columns.map(function (c) {
-      return '<th class="preview-table__tag" title="' + Ui.esc(c.name) + '">' + Ui.esc(c.label) +
-        '<span class="visually-hidden filter-high-risk-summary-name">' + Ui.esc(c.name) + '</span></th>';
+      return '<th class="preview-table__tag" title="' + Ui.esc(c.name) + '" data-column-key="scenario-' + Ui.esc(String(c.position)) + '"' +
+        ' data-column-label="' + Ui.esc(c.label + ' ' + c.name) + '">' +
+        Ui.esc(c.label) + '<span class="visually-hidden filter-high-risk-summary-name">' + Ui.esc(c.name) + '</span></th>';
     }).join('');
   }
 
@@ -448,12 +521,15 @@
     var projectRef = currentState.project, generation = dataGeneration(currentState);
     var scenario = savedRef[index];
     if (!scenario) { return; }
+    // binding 記下這份結果屬於哪一份清單與版本。只改另一個情境的名稱時，清單與版本物件會換新，但這份結果仍然有效，
+    // 那時由 keepScenarioViewsAfterRename 把這裡換成新的清單與版本。
+    var binding = { savedRef: savedRef, resultRef: resultRef };
     var acceptResponse = scenarioResponseGuard(index).issue(function () {
       var latest = Store.getState();
       return !!latest.project && latest.project.projectId === projectId &&
         latest.project === projectRef && sameGeneration(dataGeneration(latest), generation) &&
-        latest.filter.savedScenarios === savedRef &&
-        latest.filterResultRef === resultRef &&
+        latest.filter.savedScenarios === binding.savedRef &&
+        latest.filterResultRef === binding.resultRef &&
         (hasSavedVersion || selectedPopulationScope(latest) === populationScope);
     });
 
@@ -480,16 +556,19 @@
         // 等待回應期間，如果已存清單被替換（例如儲存、移除情境或開啟案件時還原），index 對應的情境已經改變，這筆結果作廢，
         // 也不寫入剛被 syncViewState 重置的快取，以免舊定義的預覽掛到新清單的同一個位置上。
         if (!acceptResponse()) { return; }
-        if (hasSavedVersion) { FilterStep.viewState.scenarioPreviews[index] = data.scenario; }
+        if (hasSavedVersion) { data.scenario.__binding = binding; FilterStep.viewState.scenarioPreviews[index] = data.scenario; }
         fillSmoothly(previewEl, function () { renderScenarioHitPreview(previewEl, data.scenario, acceptResponse); });
       }).catch(function (error) {
-        // 舊案件或舊版本的請求失敗時，不能把錯誤混進目前案件的訊息。目前的請求失敗時，留下可重試的提示，並把錯誤交給共用訊息區。
+        // 舊案件或舊版本的請求失敗時，不能把錯誤混進目前案件的訊息。目前的請求失敗時，留下失敗原因與「重新載入」按鈕，並把錯誤交給共用訊息區。
         if (!acceptResponse()) { return; }
         // 會讓已存情境失效的上游修改都會清掉情境，這裡只剩暫時性的讀取失敗，提供重試即可。
+        // 讀取被取消或被另一項作業擋下時不算失敗，改用一般提示寫出原因。
+        var interruption = Ui.readInterruptionText(error);
         fillSmoothly(previewEl, function () {
-          previewEl.innerHTML = '<p role="status">載入失敗：' + Ui.esc(Ui.errorText(error, '請稍後重試。')) + '</p>' +
-            '<p>可按「重新載入」重試。</p>' +
-            '<button type="button" class="btn btn--ghost" data-scenario-retry>重新載入</button>';
+          previewEl.innerHTML = interruption
+            ? Ui.loadInterruptionHtml(interruption, { 'data-scenario-retry': true })
+            : '<p role="status">載入失敗：' + Ui.esc(Ui.errorText(error, '請稍後重試。')) + '</p>' +
+              '<button type="button" class="btn btn--ghost" data-scenario-retry>重新載入</button>';
         });
         previewEl.querySelector('[data-scenario-retry]').addEventListener('click', function () {
           ensureScenarioPreview(container, index);
@@ -557,7 +636,7 @@
 
     if (columns.length === 0) {
       scenariosBox.innerHTML =
-        '<p class="empty-state">尚無可用情境，請先在上方儲存篩選情境。</p>';
+        '<p class="empty-state">尚無可用情境</p>';
       return;
     }
 
@@ -572,7 +651,7 @@
     var body = Ui.findLive(container, '[data-bind="high-risk-summary-body"]');
     if (!body || body.getAttribute('data-loaded') === '1') { return; }
     if (!committedPopulationScope(Store.getState())) {
-      body.innerHTML = '<p class="empty-state">已儲存的篩選情境尚未套用目前規則，彙總暫不顯示。</p>';
+      body.innerHTML = '<p class="empty-state">已儲存的篩選情境尚未套用目前規則，彙總暫不顯示</p>';
       body.setAttribute('data-loaded', '1');
       return;
     }
@@ -603,8 +682,12 @@
         fillSmoothly(body, function () { renderHighRiskSummaryContent(body, FilterStep.viewState.highRiskSummaryData); });
       }).catch(function (error) {
         // 舊案件或舊版本的請求失敗時，結果直接作廢，畫面上也不提示。目前的請求失敗時維持未載入狀態，就地說明並附上「重新載入」，收合後再展開也會重新讀取。
+        // 讀取被取消或被另一項作業擋下時不算失敗，改用一般提示寫出原因。
         if (!acceptResponse()) { return; }
-        scenariosBox.innerHTML = Ui.loadFailureHtml('高風險條件彙總載入失敗。', { 'data-high-risk-summary-retry': true });
+        var interruption = Ui.readInterruptionText(error);
+        scenariosBox.innerHTML = interruption
+          ? Ui.loadInterruptionHtml(interruption, { 'data-high-risk-summary-retry': true })
+          : Ui.loadFailureHtml('高風險條件彙總載入失敗', { 'data-high-risk-summary-retry': true });
         var retry = scenariosBox.querySelector('[data-high-risk-summary-retry]');
         if (retry) { retry.addEventListener('click', function () { ensureHighRiskSummaryContent(container); }); }
         throw error;
@@ -612,7 +695,8 @@
     });
   }
 
-  // 傳票符合的條件包含固定傳票欄位與動態 C 欄，每頁最多 200 筆。
+  // 傳票符合的條件包含固定傳票欄位與動態 C 欄，每頁最多 200 筆。固定欄寫配對後的名稱，
+  // 傳票總額是整張傳票的借方總額，沒有配對後的名稱，照舊。
   // 彙總直接由共用分頁載入，欄位及命中判定都來自後端。
   function renderHighRiskSummaryVouchers(box, columns) {
     box.innerHTML =
@@ -621,8 +705,8 @@
       '<div class="preview-table__wrap">' +
         '<table class="preview-table">' +
           '<thead><tr>' + Ui.sortableHeadCellsHtml('query.highRiskSummaryVoucherPage', [
-            { key: 'voucherNumber', label: '傳票號碼' }, { key: 'glDate', label: '總帳日期' },
-            { key: 'createdBy', label: '傳票建立人員' }, { key: 'voucherTotal', label: '傳票總額' }]) +
+            { key: 'voucherNumber', label: Ui.glFieldReportName('voucherNumber') }, { key: 'glDate', label: Ui.glFieldReportName('glDate') },
+            { key: 'createdBy', label: Ui.glFieldReportName('createdBy') }, { key: 'voucherTotal', label: '傳票總額' }]) +
             tagColumnHeadHtml(columns) + '</tr></thead>' +
           '<tbody></tbody>' +
         '</table>' +
@@ -651,7 +735,7 @@
     });
   }
 
-  // 已存情境：編輯、複製、取消編輯、重新檢查、條件篩選報告、展開、移除與高風險條件彙總。
+  // 已存情境：編輯、改名稱與動機、複製、取消編輯、重新檢查、條件篩選報告、展開、移除與高風險條件彙總。
   function bindSavedScenarios(container) {
     function editScenario(index, copy) {
       var state = Store.getState(), saved = state.filter.savedScenarios[index];
@@ -677,9 +761,10 @@
         do { draft.name = copyBaseName + '（副本' + (copyNumber === 1 ? '' : ' ' + copyNumber) + '）'; copyNumber++; }
         while ((Store.getState().filter.savedScenarios || []).some(function (item) { return item.name === draft.name; }));
       }
-      // 改去編輯或複製情境時，收起先前按「移除」打開的確認區。
+      // 改去編輯或複製情境時，收起先前按「移除」打開的確認區與「改名稱與動機」的欄位。
       FilterStep.viewState.workspacePane = 'filter'; FilterStep.viewState.lastSavedName = null; FilterStep.viewState.savedDraftKey = null;
       FilterStep.viewState.pendingRemovalIndex = null;
+      closeScenarioRename();
       FilterStep.selectedRule = null;
       Store.setFilterDraft(draft);
       if (global.JetFocus) { global.JetFocus.defer(function () { return document.querySelector('.filter-workspace [data-builder-title]'); }); }
@@ -759,16 +844,117 @@
       });
     });
 
-    // 確認區直接在這一步裡重繪，交給 JetMotion 讓確認區有長出來與收起來的動態。
+    // 確認區與改名欄位直接在這一步裡重繪，交給 JetMotion 讓它們有長出來與收起來的動態。
     function redrawStep() {
       if (global.JetMotion) { global.JetMotion.morph(container, function () { render(container, Store.getState()); }); }
       else { render(container, Store.getState()); }
     }
 
+    // 「改名稱與動機」在那一列打開兩個欄位，只改這兩項。命中不重算，「篩選與檢視」的草稿也不換掉。
+    // 同一時間只開一個就地的問題，所以打開時收起移除的確認區，按「移除」時也收起這裡的欄位。
+    function focusRenameName(index) {
+      if (!global.JetFocus) { return; }
+      global.JetFocus.defer(function () {
+        return (FilterStep.shownContainer || container).querySelector('[data-bind="rename-name-' + index + '"]');
+      });
+    }
+
+    function cancelRename(index) {
+      closeScenarioRename();
+      redrawStep();
+      restoreScenarioRemovalFocus(container, index);
+    }
+
+    container.querySelectorAll('[data-action="rename-scenario"]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var index = Number(btn.getAttribute('data-index'));
+        var target = Store.getState().filter.savedScenarios[index];
+        if (!target) { return; }
+        FilterStep.viewState.pendingRemovalIndex = null;
+        FilterStep.viewState.renamingIndex = index;
+        FilterStep.viewState.renameDraft = { name: target.name || '', rationale: target.rationale || '' };
+        FilterStep.viewState.renameNotice = null;
+        redrawStep();
+        focusRenameName(index);
+      });
+    });
+
+    var renamingIndex = FilterStep.viewState.renamingIndex;
+    var renameName = renamingIndex === null ? null : container.querySelector('[data-bind="rename-name-' + renamingIndex + '"]');
+    var renameRationale = renamingIndex === null ? null : container.querySelector('[data-bind="rename-rationale-' + renamingIndex + '"]');
+    if (renameName && renameRationale) {
+      [renameName, renameRationale].forEach(function (input) {
+        input.addEventListener('input', function () {
+          FilterStep.viewState.renameDraft = { name: renameName.value, rationale: renameRationale.value };
+        });
+        input.addEventListener('keydown', function (event) {
+          // 輸入法還在選字時，Esc 是取消選字，不收起欄位。
+          if (event.key !== 'Escape' || event.isComposing) { return; }
+          event.preventDefault();
+          event.stopPropagation();
+          cancelRename(renamingIndex);
+        });
+      });
+    }
+
+    container.querySelectorAll('[data-action="cancel-rename-scenario"]').forEach(function (btn) {
+      btn.addEventListener('click', function () { cancelRename(Number(btn.getAttribute('data-index'))); });
+    });
+
+    container.querySelectorAll('[data-action="confirm-rename-scenario"]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var index = Number(btn.getAttribute('data-index'));
+        var renamed = false, failureShown = false;
+        // 名稱與動機都和存好的一樣時，沒有東西要存，直接收起欄位。名稱留白代表要改回自動名稱，照樣送出。
+        var unchangedTarget = Store.getState().filter.savedScenarios[index], unchangedForm = FilterStep.viewState.renameDraft;
+        if (unchangedTarget && unchangedForm && FilterStep.viewState.renamingIndex === index &&
+            String(unchangedForm.name || '').trim() === unchangedTarget.name &&
+            String(unchangedForm.rationale || '').trim() === String(unchangedTarget.rationale || '')) {
+          cancelRename(index);
+          return;
+        }
+        Ui.run('修改情境名稱與動機', function () {
+          var state = Store.getState();
+          var target = state.filter.savedScenarios[index];
+          var form = FilterStep.viewState.renameDraft;
+          if (!target || !form || FilterStep.viewState.renamingIndex !== index) { return Promise.resolve(null); }
+          var snapshot = filterCommitSnapshot(state);
+          // 只送出這一個情境的位置、畫面上的名稱，以及新的名稱與動機。名稱留白時由後端依條件補上。
+          return global.JetApi.filterScenarioRename({
+            populationScope: selectedPopulationScope(state),
+            position: index + 1,
+            expectedName: target.name,
+            name: form.name,
+            rationale: form.rationale
+          }).then(function (data) {
+            if (!completeScenarioRename(snapshot, data, index, target)) { return null; }
+            renamed = true;
+            return data;
+          }).catch(function (error) {
+            // 欄位還開著、清單也沒有換掉時，原因寫在欄位下方，欄位與打好的內容都留著，改好可以再按儲存。
+            // 等待期間這一步可能已經重畫，按下時的那一塊未必還在畫面上，所以交給整個畫面重畫。
+            if (!Ui.isCancelledOrInProgress(error) && acceptsFilterCommit(snapshot) && FilterStep.viewState.renamingIndex === index) {
+              FilterStep.viewState.renameNotice = '儲存失敗：' + Ui.errorText(error, '請稍後再試。');
+              failureShown = true;
+              Store.touch();
+            }
+            throw error;
+          });
+        }, {
+          inlineError: function () { return failureShown; },
+          completionMessage: function (data) { return data ? '已儲存情境名稱與篩選動機。' : ''; },
+          onError: function () { focusRenameName(index); }
+        }).then(function () {
+          if (renamed) { restoreScenarioRemovalFocus(container, index); }
+        });
+      });
+    });
+
     container.querySelectorAll('[data-action="remove-scenario"]').forEach(function (btn) {
       btn.addEventListener('click', function () {
         var index = Number(btn.getAttribute('data-index'));
         FilterStep.viewState.pendingRemovalIndex = index;
+        closeScenarioRename();
         redrawStep();
         if (global.JetFocus) {
           global.JetFocus.defer(function () {
@@ -844,6 +1030,9 @@
   FilterStep.acceptsFilterCommit = acceptsFilterCommit;
   FilterStep.completeScenarioListChange = completeScenarioListChange;
   FilterStep.completeScenarioSave = completeScenarioSave;
+  FilterStep.renamedBaselineKey = renamedBaselineKey;
+  FilterStep.completeScenarioRename = completeScenarioRename;
+  FilterStep.scenarioRenameHtml = scenarioRenameHtml;
   FilterStep.scenarioPillsHtml = scenarioPillsHtml;
   FilterStep.savedScenariosHtml = savedScenariosHtml;
   FilterStep.criteriaReportHtml = criteriaReportHtml;

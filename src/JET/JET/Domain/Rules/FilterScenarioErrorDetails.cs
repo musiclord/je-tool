@@ -24,7 +24,7 @@ public static partial class FilterScenarioErrorDetails
     /// <summary>驗證器回傳的清單帶有損毀條件的原因代號時一併附上，支援日誌才記得到，因為訊息裡只有通用的句子。</summary>
     public static JetActionException InvalidScenario(IReadOnlyList<string> errors) =>
         FilterScenarioCorruption.Attach(
-            new(JetErrorCodes.InvalidScenario, string.Join("；", errors)) { Details = Parse(errors) },
+            new(JetErrorCodes.InvalidScenario, string.Join("、", errors)) { Details = Parse(errors) },
             FilterScenarioCorruption.ReasonsOf(errors));
 
     /// <summary>
@@ -34,7 +34,7 @@ public static partial class FilterScenarioErrorDetails
     public static JetActionException InvalidScenario(
         IReadOnlyList<string> errors, int scenarioPosition, string? scenarioName) =>
         FilterScenarioCorruption.Attach(
-            new(JetErrorCodes.InvalidScenario, string.Join("；", errors))
+            new(JetErrorCodes.InvalidScenario, string.Join("、", errors))
             {
                 Details = Tag(Parse(errors), scenarioPosition, scenarioName)
             },

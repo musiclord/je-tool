@@ -339,7 +339,7 @@ public sealed class SqliteImportAppendTests
                 CancellationToken.None));
 
         Assert.Equal(JetErrorCodes.ColumnMismatch, ex.Code);
-        Assert.Equal("檔案「h2.csv」的欄位與其他來源不一致（來源多出：COL_8）。本次未匯入，先前匯入的資料不受影響。請先在 Excel 把欄位對齊後再匯入。", ex.Message);
+        Assert.Equal("檔案「h2.csv」的欄位與其他來源不一致（來源多出：COL_8）。本次未匯入。請先在 Excel 把欄位對齊後再匯入。", ex.Message);
         Assert.Equal(3, await env.ScalarAsync("SELECT COUNT(*) FROM pbc_gl"));
         Assert.Equal(1, await env.ScalarAsync("SELECT COUNT(*) FROM import_batch_source"));
         Assert.Equal(1, await env.ScalarAsync("SELECT COUNT(*) FROM import_batch WHERE source_file_name = 'q1.csv' AND row_count = 3"));

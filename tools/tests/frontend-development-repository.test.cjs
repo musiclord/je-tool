@@ -34,7 +34,7 @@ function scenarioLifecycleFixture() {
   function toggle(key, remove = false) {
     const draft = store.getState().filter.draft;
     api[remove ? 'removeCommonFromActiveGroup' : 'addCommonToDraft'](draft, item(key));
-    api.refreshAutomaticMetadata(draft, true); store.setFilterDraft(draft);
+    api.refreshAutomaticMetadata(draft); store.setFilterDraft(draft);
   }
   function bindRemoval(index, action = 'confirm-remove-scenario') {
     const pending = [], nodes = new Map(), actions = [];

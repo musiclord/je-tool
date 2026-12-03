@@ -17,7 +17,7 @@ namespace JET.Tests.Application;
 public sealed class FilterScenarioSaveBranchTests
 {
     private const string UnknownRdeFieldId = "rde.aaaa0000aaaa0000aaaa0000aaaa0000";
-    private const string ListOutOfDateMessage = "畫面上的情境清單與已儲存的內容不一致，本次未儲存。請重新開啟案件後再操作。";
+    private const string ListOutOfDateMessage = "情境清單與已儲存的內容不一致，請重新開啟案件。";
     private static readonly string[] WatchedTables = ["filter_scenario", "filter_hit", "result_stale_state"];
 
     private sealed record StoredScenario(int Position, string Name, string DefinitionJson, string SavedUtc);
@@ -53,7 +53,7 @@ public sealed class FilterScenarioSaveBranchTests
         Assert.Equal(expectedCount, response.GetProperty("scenarios").GetArrayLength());
         Assert.Equal(JsonValueKind.Null, response.GetProperty("resultRef").ValueKind);
         Assert.Equal(JsonValueKind.Null, response.GetProperty("staleState").ValueKind);
-        Assert.Equal("變更已儲存，但畫面上的結果狀態與報告清單沒有更新；重新開啟案件就會更新，不必重做變更。",
+        Assert.Equal("變更已儲存，但畫面上的結果狀態與報告清單沒有更新，重新開啟案件就會更新。",
             response.GetProperty("reportWarning").GetString());
         Assert.Equal(expectedCount, (await ReadScenariosAsync(host, projectId, "sqlite")).Count);
         Assert.Equal(expectedCount == 0 ? 0 : expectedCount * 2,
@@ -72,7 +72,7 @@ public sealed class FilterScenarioSaveBranchTests
         var error = await Assert.ThrowsAsync<JetActionException>(() => SaveAsync(host, null, null, Scenario("情境甲", "debit")));
 
         Assert.Equal(JetErrorCodes.CompletenessPrerequisiteFailed, error.Code);
-        Assert.Equal("目前資料尚無可用的資料驗證結果，請重新執行資料驗證。", error.Message);
+        Assert.Equal("尚無資料驗證結果，請按「執行驗證」。", error.Message);
         Assert.Empty(await ReadScenariosAsync(host, projectId, provider));
         Assert.Equal(0, await ScalarAsync(host, projectId, provider, "SELECT COUNT(*) FROM filter_hit;"));
     }
@@ -107,7 +107,7 @@ public sealed class FilterScenarioSaveBranchTests
         var error = await Assert.ThrowsAsync<JetActionException>(() => SaveAsync(host, null, null, Scenario("情境甲", "debit")));
 
         Assert.Equal(JetErrorCodes.GlMappingNotConfirmed, error.Code);
-        Assert.Equal("尚未確認 GL 欄位配對，請先到第三步按「確認配對」。", error.Message);
+        Assert.Equal("尚未確認 GL 欄位配對，請先到「欄位配對」按「確認配對」。", error.Message);
         await AssertUnchangedAsync(host, projectId, provider, before);
     }
 
@@ -389,7 +389,9 @@ public sealed class FilterScenarioSaveBranchTests
             AuthorizedPreparers = new LocalAuthorizedPreparerRepository(database),
             AccountCategories = new LocalAccountCategoryStore(database),
             // 重新檢查保存的條件時要知道有沒有國定假日清單。
-            Calendar = new LocalCalendarStore(database)
+            Calendar = new LocalCalendarStore(database),
+            // 寫入後依新的情境版本標記並讀回報告清單。
+            ReportStore = new ProjectReportStore(new JetProjectFolder(host.ProjectsRoot))
         });
         var handler = new FilterScenarioSaveHandler(new JsonFileProjectStore(new JetProjectFolder(host.ProjectsRoot)), session);
         using var payload = JsonDocument.Parse(SavePayload(null, null, Scenario("情境甲", "debit")));

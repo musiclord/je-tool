@@ -117,6 +117,22 @@ public sealed class ActionSerializationTests
         Assert.Equal(JetErrorCodes.OperationInProgress, exception.Code);
     }
 
+    // 被擋下的作業沒有開始執行。動作分派與放掉案件鎖都回共用的那一句，和畫面上「另一項作業還在進行」的寫法相同。
+    [Theory]
+    [InlineData("validate.run")]
+    [InlineData("project.releaseLock")]
+    public async Task ExecutionGateHeld_RejectedAction_SaysAnotherOperationIsStillRunning(string action)
+    {
+        using var host = new HandlerTestHost(enableDevTools: false);
+        using var held = Assert.IsAssignableFrom<IDisposable>(
+            host.Dispatcher.TryAcquireExecutionLease());
+
+        var exception = await Assert.ThrowsAsync<JetActionException>(() => host.DispatchAsync(action));
+
+        Assert.Equal(JetErrorCodes.OperationInProgress, exception.Code);
+        Assert.Equal(OperationMessages.OtherOperationRunning, exception.Message);
+    }
+
     [Fact]
     public async Task SecondExclusiveAction_WhileFirstInFlight_IsRejectedWithOperationInProgress()
     {

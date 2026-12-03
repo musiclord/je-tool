@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using DocumentFormat.OpenXml;
 using DocumentFormat.OpenXml.Packaging;
 using DocumentFormat.OpenXml.Spreadsheet;
 using JET.AuditCore;
@@ -15,6 +16,18 @@ internal sealed partial class LegacyReportWriter
     private const uint InfTemplateLastSampleRow = 111;
     private const string InfMainSheet = "INF Testing 可靠性測試";
     private const string InfAllFieldsSheet = "可靠性樣本_所有欄位";
+
+    // 主表的表格從第 49 列開始，第 49 到 52 列是表頭，欄名寫在第 51 列，樣本從第 53 列開始。
+    // 範本的 L 欄是最後一個攸關資料元素欄，M 到 S 欄是測試結果 A 到 G，T 欄是說明。
+    // 配對時勾選的攸關資料元素從 M 欄起插入，測試結果與說明欄跟著往右移。
+    private const uint InfTableFirstRow = 49;
+    private const uint InfHeaderNameRow = 51;
+    private const uint InfHeaderLastRow = 52;
+    private const uint InfFirstSampleRow = 53;
+    private const uint InfAmountColumn = 6;
+    private const uint InfGlDateColumn = 7;
+    private const uint InfLastTemplateRdeColumn = 12;
+    private const uint InfNoteColumn = 20;
 
     // INF 固定範本的 0 號樣式是新細明體 12 點、垂直置中、沒有框線與底色、不是粗體，鎖定設定用 Excel 的預設值。
     // 「可靠性樣本_所有欄位」的表頭、資料與欄樣式都以它為底；來源欄位需要數字格式時，
@@ -112,6 +125,7 @@ internal sealed partial class LegacyReportWriter
                     FieldInfoScope.Source,
                     cancellationToken).ConfigureAwait(false);
         var textColumns = InfTextColumns(targetDefinitions, glMapping);
+        var headerNames = SourceHeaderNames(columns, targetDefinitions, workbookMetadata.GlMapping);
         var templateSamples = BuildInfTemplateSamples(samples, raw, glMapping);
         var rdeValues = new Dictionary<long, IReadOnlyDictionary<string, string?>>(sampleEntryIds.Length);
         foreach (var batchEntryIds in sampleEntryIds.Chunk(PageRequest.MaxPageSize))
@@ -139,6 +153,7 @@ internal sealed partial class LegacyReportWriter
                 editor,
                 context,
                 columns,
+                headerNames,
                 samples,
                 templateSamples,
                 textColumns,
@@ -178,6 +193,7 @@ internal sealed partial class LegacyReportWriter
         DirectTemplateWorkbookEditor editor,
         InfReportContext context,
         IReadOnlyList<string> columns,
+        IReadOnlyList<string> headerNames,
         IReadOnlyList<InfSampleRow> samples,
         IReadOnlyList<InfTemplateSample> templateSamples,
         IReadOnlySet<uint> textColumns,
@@ -196,6 +212,7 @@ internal sealed partial class LegacyReportWriter
                 GlMappingKeys.ApprovedBy,
                 out var approverSource)
             && !string.IsNullOrWhiteSpace(approverSource);
+        var rdeColumns = InfRdeColumns(customFields, workbookMetadata.GlMapping.GlOptions?.RdeFields);
         editor.RewriteWorksheetPart(
             InfMainSheet,
             (part, ct) => FillInfMainWorksheet(
@@ -205,6 +222,8 @@ internal sealed partial class LegacyReportWriter
                 templateSamples,
                 textColumns,
                 approverMapped,
+                rdeColumns,
+                rdeValues,
                 ct),
             cancellationToken);
         AddStat(stats, new SheetStat(InfMainSheet, samples.Count), progress);
@@ -217,6 +236,7 @@ internal sealed partial class LegacyReportWriter
                     part,
                     editor.StylePatcher,
                     columns,
+                    headerNames,
                     samples,
                     sourceDefinitions,
                     raw,
@@ -231,9 +251,26 @@ internal sealed partial class LegacyReportWriter
         return stats;
     }
 
-    private static IReadOnlyCollection<string> InfMainMutableCells(int rowCount, bool approverMapped)
+    /// <summary>主表 L 欄後面的攸關資料元素欄。順序和欄名都和「可靠性樣本_所有欄位」相同，欄名照舊版加 _JE。</summary>
+    private static IReadOnlyList<InfRdeColumn> InfRdeColumns(
+        IReadOnlyList<GlRdeFieldMetadata> customFields,
+        IReadOnlyList<GlRdeFieldMetadata>? registryFields)
     {
-        var result = new List<string>(4 + 11 * rowCount)
+        var headers = GlRdeOutputNames.For(customFields, registryFields);
+        return customFields
+            .Select((field, index) => new InfRdeColumn(field.FieldId, headers[index], field.ValueType))
+            .ToArray();
+    }
+
+    private sealed record InfRdeColumn(string FieldId, string Header, string ValueType);
+
+    private static IReadOnlyCollection<string> InfMainMutableCells(
+        int rowCount,
+        bool approverMapped,
+        int rdeColumnCount)
+    {
+        var lastColumn = InfLastTemplateRdeColumn + (uint)rdeColumnCount;
+        var result = new List<string>(4 + rdeColumnCount + (int)(lastColumn - 1) * rowCount)
         {
             "A1",
             "A2",
@@ -243,11 +280,15 @@ internal sealed partial class LegacyReportWriter
         {
             result.Add("L51");
         }
-        for (var row = 53; row <= 52 + rowCount; row++)
+        for (var column = InfLastTemplateRdeColumn + 1; column <= lastColumn; column++)
         {
-            for (var column = 2U; column <= 12; column++)
+            result.Add(ReportSheetWriter.Reference(column, InfHeaderNameRow));
+        }
+        for (var row = InfFirstSampleRow; row < InfFirstSampleRow + (uint)rowCount; row++)
+        {
+            for (var column = 2U; column <= lastColumn; column++)
             {
-                result.Add(ReportSheetWriter.Reference(column, (uint)row));
+                result.Add(ReportSheetWriter.Reference(column, row));
             }
         }
         return result;
@@ -259,8 +300,11 @@ internal sealed partial class LegacyReportWriter
         IReadOnlyList<InfTemplateSample> samples,
         IReadOnlySet<uint> textColumns,
         bool approverMapped,
+        IReadOnlyList<InfRdeColumn> rdeColumns,
+        IReadOnlyDictionary<long, IReadOnlyDictionary<string, string?>> rdeValues,
         CancellationToken cancellationToken)
     {
+        var lastColumn = InfLastTemplateRdeColumn + (uint)rdeColumns.Count;
         cells.SetText("A1", $"公司名稱 [{context.Project.CompanyName}]");
         cells.SetText(
             "A2",
@@ -271,14 +315,20 @@ internal sealed partial class LegacyReportWriter
         {
             cells.SetText("L51", "傳票核准人員");
         }
+        for (var index = 0; index < rdeColumns.Count; index++)
+        {
+            cells.SetText(
+                ReportSheetWriter.Reference(InfLastTemplateRdeColumn + 1 + (uint)index, InfHeaderNameRow),
+                rdeColumns[index].Header);
+        }
 
         for (var index = 0; index < Math.Max(InfReportSampleSize, samples.Count); index++)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var row = (uint)index + 53;
+            var row = (uint)index + InfFirstSampleRow;
             if (index >= samples.Count)
             {
-                for (var column = 2U; column <= 12; column++)
+                for (var column = 2U; column <= lastColumn; column++)
                 {
                     cells.Clear(ReportSheetWriter.Reference(column, row));
                 }
@@ -333,8 +383,31 @@ internal sealed partial class LegacyReportWriter
                 ReportSheetWriter.Reference(12, row),
                 sample.ApprovedBy,
                 CharacterFormat(12));
+
+            var sampleRde = rdeValues[sample.EntryId];
+            for (var rdeIndex = 0; rdeIndex < rdeColumns.Count; rdeIndex++)
+            {
+                var rde = rdeColumns[rdeIndex];
+                var reference = ReportSheetWriter.Reference(InfLastTemplateRdeColumn + 1 + (uint)rdeIndex, row);
+                var value = sampleRde[rde.FieldId];
+                // 金額和 F 欄一樣寫成數值。日期和 G、H 欄一樣寫成 yyyy-MM-dd 的文字，文字照原樣寫。
+                if (value is not null && rde.ValueType == RdeFieldValueTypeNames.Amount)
+                {
+                    cells.SetNumber(reference, ParseInfRdeAmount(value));
+                }
+                else
+                {
+                    cells.SetText(reference, value);
+                }
+            }
         }
     }
+
+    // 攸關資料元素的金額已經換成不帶千分位的十進位文字，例如 -1234.5。
+    private static decimal ParseInfRdeAmount(string value) => decimal.Parse(
+        value,
+        NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint,
+        CultureInfo.InvariantCulture);
 
     private static void FillInfMainWorksheet(
         WorksheetPart part,
@@ -343,6 +416,8 @@ internal sealed partial class LegacyReportWriter
         IReadOnlyList<InfTemplateSample> samples,
         IReadOnlySet<uint> textColumns,
         bool approverMapped,
+        IReadOnlyList<InfRdeColumn> rdeColumns,
+        IReadOnlyDictionary<long, IReadOnlyDictionary<string, string?>> rdeValues,
         CancellationToken cancellationToken)
     {
         var worksheet = part.RequiredWorksheet();
@@ -382,8 +457,11 @@ internal sealed partial class LegacyReportWriter
                 }
             }
         }
+        // 樣本列都加好之後才插入攸關資料元素欄，加出來的列也會有新欄。
+        InsertInfRdeColumns(worksheet, rdeColumns);
+        var noteColumn = InfNoteColumn + (uint)rdeColumns.Count;
         if (worksheet.GetFirstChild<SheetDimension>() is { } dimension)
-            dimension.Reference = $"A1:T{52 + rowCount}";
+            dimension.Reference = "A1:" + ReportSheetWriter.Reference(noteColumn, lastSampleRow);
         // 範本裡 F51 是不換行的表頭樣式。K 欄的表頭改用 F51 的樣式，K 欄每一列的摘要改用同一列 L 欄的不換行樣式，
         // 這樣欄寬照量出來的寬度決定，Excel 不會把文字換行。
         // 這一步要在套用舊版 JET 的文字格式之前做：之後才複製樣式的話，會把已經套上的 "@" 格式蓋掉。
@@ -404,9 +482,17 @@ internal sealed partial class LegacyReportWriter
 
         var cells = new DirectTemplateCellEditor(
             worksheet,
-            InfMainMutableCells(rowCount, approverMapped),
+            InfMainMutableCells(rowCount, approverMapped, rdeColumns.Count),
             stylePatcher);
-        FillInfMainCells(cells, context, samples, textColumns, approverMapped, cancellationToken);
+        FillInfMainCells(
+            cells,
+            context,
+            samples,
+            textColumns,
+            approverMapped,
+            rdeColumns,
+            rdeValues,
+            cancellationToken);
         cells.EnsureAllAllowedCellsWereEdited();
 
         var displayWidths = MeasureInfMainColumns(
@@ -421,9 +507,269 @@ internal sealed partial class LegacyReportWriter
                 displayWidths[index]);
         }
 
-        // 固定範本的 T51 顯示時會被切掉，所以 T 欄改用 M 欄的寬度。
-        SetExactColumnWidth(worksheet, 20, 22.453125D);
+        var rdeWidths = MeasureInfRdeColumns(rdeColumns, samples, rdeValues, cancellationToken);
+        for (var index = 0; index < rdeWidths.Count; index++)
+        {
+            EnsureMinimumColumnWidth(
+                worksheet,
+                InfLastTemplateRdeColumn + 1 + (uint)index,
+                rdeWidths[index]);
+        }
+
+        // 固定範本的 T51 顯示時會被切掉，所以說明欄改用 M 欄的寬度。有攸關資料元素欄時，說明欄已經往右移。
+        SetExactColumnWidth(worksheet, noteColumn, 22.453125D);
         ExcelText.SaveWorksheet(part);
+    }
+
+    /// <summary>
+    /// 在 L 欄後面插入攸關資料元素欄。只移動第 49 列起的表格，上方的說明區不動。
+    /// 表格裡 M 欄起的格子、合併範圍與下拉選單往右移，M 欄起的欄寬定義也整段往右移，新欄照 L 欄的欄寬。
+    /// </summary>
+    private static void InsertInfRdeColumns(Worksheet worksheet, IReadOnlyList<InfRdeColumn> rdeColumns)
+    {
+        if (rdeColumns.Count == 0)
+        {
+            return;
+        }
+
+        var added = checked((uint)rdeColumns.Count);
+        var sheetData = worksheet.GetFirstChild<SheetData>()
+            ?? throw new InvalidDataException("INF template worksheet has no sheetData element.");
+        foreach (var row in sheetData.Elements<Row>())
+        {
+            var rowIndex = row.RowIndex?.Value
+                ?? throw new InvalidDataException("INF template row has no row index.");
+            if (rowIndex >= InfTableFirstRow)
+            {
+                InsertInfRdeCells(row, rowIndex, rdeColumns);
+            }
+        }
+        ShiftInfMergedCells(worksheet, added);
+        ShiftInfDataValidations(worksheet, added);
+        ShiftInfColumnDefinitions(worksheet, added);
+    }
+
+    /// <summary>
+    /// 一列裡 L 欄後面的格子往右移，空出來的位置放新欄的空白格。表頭的新格子用同一列 L 欄的樣式。
+    /// 樣本列的金額用 F 欄、日期用 G 欄、文字用 L 欄的樣式，和同一張表既有的金額、日期與文字欄一致。
+    /// </summary>
+    private static void InsertInfRdeCells(Row row, uint rowIndex, IReadOnlyList<InfRdeColumn> rdeColumns)
+    {
+        var added = (uint)rdeColumns.Count;
+        var cellsByColumn = new Dictionary<uint, Cell>();
+        foreach (var cell in row.Elements<Cell>())
+        {
+            var (_, column) = SheetUsedRange.ParseCellReference(cell.CellReference?.Value);
+            cellsByColumn[column] = cell;
+            if (column > InfLastTemplateRdeColumn)
+            {
+                cell.CellReference = ReportSheetWriter.Reference(column + added, rowIndex);
+            }
+        }
+
+        Cell Prototype(uint column) => cellsByColumn.TryGetValue(column, out var cell)
+            ? cell
+            : throw new InvalidDataException(
+                $"INF template row {rowIndex} has no cell in column {column} to copy the style from.");
+
+        var anchor = Prototype(InfLastTemplateRdeColumn);
+        Cell previous = anchor;
+        for (var index = 0; index < rdeColumns.Count; index++)
+        {
+            var prototype = rowIndex < InfFirstSampleRow
+                ? anchor
+                : rdeColumns[index].ValueType switch
+                {
+                    RdeFieldValueTypeNames.Amount => Prototype(InfAmountColumn),
+                    RdeFieldValueTypeNames.Date => Prototype(InfGlDateColumn),
+                    _ => anchor
+                };
+            var inserted = new Cell
+            {
+                CellReference = ReportSheetWriter.Reference(InfLastTemplateRdeColumn + 1 + (uint)index, rowIndex)
+            };
+            if (prototype.StyleIndex is { } style)
+            {
+                inserted.StyleIndex = style.Value;
+            }
+            previous.InsertAfterSelf(inserted);
+            previous = inserted;
+        }
+
+        // spans 記這一列有格子的欄範圍，給 Excel 讀檔時參考；右端跟著加上新欄數。
+        if (row.Spans is { } spans)
+        {
+            row.Spans = new ListValue<StringValue>(
+                spans.Items.Select(span => new StringValue(WidenInfRowSpan(span.Value, added))));
+        }
+    }
+
+    private static string? WidenInfRowSpan(string? span, uint added)
+    {
+        var colon = span?.IndexOf(':', StringComparison.Ordinal) ?? -1;
+        if (span is null
+            || colon < 0
+            || !uint.TryParse(span.AsSpan(colon + 1), NumberStyles.None, CultureInfo.InvariantCulture, out var last)
+            || last < InfLastTemplateRdeColumn)
+        {
+            return span;
+        }
+        return span[..(colon + 1)] + (last + added).ToString(CultureInfo.InvariantCulture);
+    }
+
+    /// <summary>
+    /// 表格裡 L 欄右邊的合併範圍往右移。「攸關資料元素」與「非財務類型RDE」這兩個結束在 L 欄的表頭延伸到最後一個新欄，
+    /// 新欄的第 51、52 列和 L 欄一樣各自合併。
+    /// </summary>
+    private static void ShiftInfMergedCells(Worksheet worksheet, uint added)
+    {
+        var merges = worksheet.GetFirstChild<MergeCells>()
+            ?? throw new InvalidDataException("INF template worksheet has no merged cells.");
+        foreach (var merge in merges.Elements<MergeCell>())
+        {
+            var (firstColumn, firstRow, lastColumn, lastRow) = ParseInfRange(merge.Reference?.Value);
+            if (firstRow < InfTableFirstRow)
+            {
+                continue;
+            }
+            if (firstColumn > InfLastTemplateRdeColumn)
+            {
+                merge.Reference = InfRange(firstColumn + added, firstRow, lastColumn + added, lastRow);
+            }
+            else if (lastColumn > InfLastTemplateRdeColumn)
+            {
+                throw new InvalidDataException(
+                    $"INF template merged range {merge.Reference?.Value} crosses the column L boundary.");
+            }
+            else if (lastColumn == InfLastTemplateRdeColumn && firstColumn < InfLastTemplateRdeColumn)
+            {
+                merge.Reference = InfRange(firstColumn, firstRow, lastColumn + added, lastRow);
+            }
+        }
+        for (var column = InfLastTemplateRdeColumn + 1; column <= InfLastTemplateRdeColumn + added; column++)
+        {
+            merges.Append(new MergeCell
+            {
+                Reference = InfRange(column, InfHeaderNameRow, column, InfHeaderLastRow)
+            });
+        }
+        merges.Count = (uint)merges.Elements<MergeCell>().Count();
+    }
+
+    /// <summary>測試結果的下拉選單跟著測試結果欄往右移；上方說明區的選單不動。</summary>
+    private static void ShiftInfDataValidations(Worksheet worksheet, uint added)
+    {
+        foreach (var validation in worksheet.Descendants<DataValidation>())
+        {
+            if (validation.SequenceOfReferences is not { InnerText: { } sqref } references)
+            {
+                continue;
+            }
+            references.InnerText = string.Join(' ', sqref
+                .Split(' ', StringSplitOptions.RemoveEmptyEntries)
+                .Select(range =>
+                {
+                    var (firstColumn, firstRow, lastColumn, lastRow) = ParseInfRange(range);
+                    return firstRow >= InfTableFirstRow && firstColumn > InfLastTemplateRdeColumn
+                        ? InfRange(firstColumn + added, firstRow, lastColumn + added, lastRow)
+                        : range;
+                }));
+        }
+    }
+
+    /// <summary>
+    /// M 欄起的欄寬定義往右移，最後一段仍然結束在工作表的最右邊。新欄照 L 欄的定義，之後再依內容放寬。
+    /// 範本的 L 欄必須有只涵蓋它自己的定義。
+    /// </summary>
+    private static void ShiftInfColumnDefinitions(Worksheet worksheet, uint added)
+    {
+        var columns = worksheet.GetFirstChild<Columns>()
+            ?? throw new InvalidDataException("INF template worksheet has no column definitions.");
+        Column? rdeTemplate = null;
+        foreach (var definition in columns.Elements<Column>().ToArray())
+        {
+            var min = definition.Min?.Value ?? 0U;
+            var max = definition.Max?.Value ?? 0U;
+            if (min == InfLastTemplateRdeColumn && max == InfLastTemplateRdeColumn)
+            {
+                rdeTemplate = definition;
+            }
+            else if (min <= InfLastTemplateRdeColumn && max >= InfLastTemplateRdeColumn)
+            {
+                throw new InvalidDataException("INF template column L must have its own column definition.");
+            }
+            else if (min > InfLastTemplateRdeColumn)
+            {
+                if (min + added > ExcelWorksheetConstraints.MaxColumns)
+                {
+                    definition.Remove();
+                    continue;
+                }
+                definition.Min = min + added;
+                definition.Max = Math.Min(max + added, ExcelWorksheetConstraints.MaxColumns);
+            }
+        }
+        if (rdeTemplate is null)
+        {
+            throw new InvalidDataException("INF template column L must have its own column definition.");
+        }
+
+        var previous = rdeTemplate;
+        for (var column = InfLastTemplateRdeColumn + 1; column <= InfLastTemplateRdeColumn + added; column++)
+        {
+            var inserted = (Column)rdeTemplate.CloneNode(true);
+            inserted.Min = column;
+            inserted.Max = column;
+            previous.InsertAfterSelf(inserted);
+            previous = inserted;
+        }
+    }
+
+    /// <summary>A1 或 A1:B2 寫法的範圍。</summary>
+    private static (uint FirstColumn, uint FirstRow, uint LastColumn, uint LastRow) ParseInfRange(string? range)
+    {
+        if (string.IsNullOrEmpty(range))
+        {
+            throw new InvalidDataException("INF template range has no reference.");
+        }
+        var colon = range.IndexOf(':', StringComparison.Ordinal);
+        var (firstRow, firstColumn) = SheetUsedRange.ParseCellReference(colon < 0 ? range : range[..colon]);
+        var (lastRow, lastColumn) = colon < 0
+            ? (firstRow, firstColumn)
+            : SheetUsedRange.ParseCellReference(range[(colon + 1)..]);
+        return (firstColumn, firstRow, lastColumn, lastRow);
+    }
+
+    private static string InfRange(uint firstColumn, uint firstRow, uint lastColumn, uint lastRow) =>
+        firstColumn == lastColumn && firstRow == lastRow
+            ? ReportSheetWriter.Reference(firstColumn, firstRow)
+            : ReportSheetWriter.Reference(firstColumn, firstRow) + ":" + ReportSheetWriter.Reference(lastColumn, lastRow);
+
+    private static IReadOnlyList<double> MeasureInfRdeColumns(
+        IReadOnlyList<InfRdeColumn> rdeColumns,
+        IReadOnlyList<InfTemplateSample> samples,
+        IReadOnlyDictionary<long, IReadOnlyDictionary<string, string?>> rdeValues,
+        CancellationToken cancellationToken)
+    {
+        if (rdeColumns.Count == 0)
+        {
+            return [];
+        }
+
+        var widths = new ExcelDisplayWidthTracker(rdeColumns.Select(column => column.Header).ToArray());
+        foreach (var templateSample in samples)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var values = rdeValues[templateSample.Row.EntryId];
+            widths.Observe(rdeColumns
+                .Select(column => values[column.FieldId] is { } value
+                                  && column.ValueType == RdeFieldValueTypeNames.Amount
+                    // 金額欄照 F 欄的格式顯示兩位小數。
+                    ? ParseInfRdeAmount(value).ToString("0.00", CultureInfo.InvariantCulture)
+                    : values[column.FieldId])
+                .ToArray());
+        }
+        return widths.Widths;
     }
 
     private static IReadOnlySet<uint> InfTextColumns(
@@ -602,6 +948,7 @@ internal sealed partial class LegacyReportWriter
         WorksheetPart part,
         WorkbookStylePatcher stylePatcher,
         IReadOnlyList<string> columns,
+        IReadOnlyList<string> headerNames,
         IReadOnlyList<InfSampleRow> samples,
         IReadOnlyList<FieldInfo> sourceDefinitions,
         IReadOnlyDictionary<long, string> raw,
@@ -610,8 +957,8 @@ internal sealed partial class LegacyReportWriter
         IReadOnlyDictionary<long, IReadOnlyDictionary<string, string?>> rdeValues,
         CancellationToken cancellationToken)
     {
-        // 攸關資料元素的表頭照舊版加 _JE。
-        var outputColumns = columns.Concat(GlRdeOutputNames.For(customFields, registryFields)).ToArray();
+        // 來源欄的表頭照其他報告明細的寫法，讀值與比對樣式仍用來源欄名。攸關資料元素的表頭照舊版加 _JE。
+        var outputColumns = headerNames.Concat(GlRdeOutputNames.For(customFields, registryFields)).ToArray();
         var styles = InfAllFieldsStyles(columns, sourceDefinitions, stylePatcher)
             .Concat(Enumerable.Repeat(InfAllFieldsBaseStyle, customFields.Count))
             .ToArray();

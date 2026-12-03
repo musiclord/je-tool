@@ -16,9 +16,10 @@ def insert(root,node):
   if name in order and order.index(name)>rank:root.insert(i,node);return
  root.append(node)
 # Workbook key -> path under docs/SAT. The keys are used by the print rules below.
-BOOKS={'Code review':'Code Review/Code review','Unit test Report':'Code Review/Unit test Report','版本更新紀錄':'版本更新紀錄'}
+# 版本更新紀錄.xlsx is filled in by hand in Excel and is left as it is.
+BOOKS={'Code review':'Code Review/Code review','Unit test Report':'Code Review/Unit test Report'}
 # Sheet name -> last printed column. A sheet that is not listed here stops the script, so a renamed sheet cannot print with the wrong range.
-LAST={'複核紀錄':'D','複核範圍':'F','固定值與規則':'F','測試結果':'F','核心查核邏輯':'E','測試案例':'E','程式碼涵蓋率':'D','版本更新紀錄':'C'}
+LAST={'複核紀錄':'D','複核範圍':'F','固定值與規則':'F','測試結果':'F','核心查核邏輯':'E','測試案例':'E','程式碼涵蓋率':'E'}
 # Landscape sheets. Every sheet is one page wide and as many pages tall as it needs.
 WIDE=['複核範圍','固定值與規則']
 # Sheet name -> text in column A of the heading row that repeats at the top of every printed page.

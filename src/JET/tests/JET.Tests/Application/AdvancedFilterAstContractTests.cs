@@ -46,7 +46,7 @@ public sealed class AdvancedFilterAstContractTests
         }));
 
         var errors = FilterScenarioValidator.Validate(scenario, Ready);
-        Assert.Contains("第 1 組：此條件內容有誤，無法儲存。請刪除此條件後重新設定。", errors);
+        Assert.Contains("第 1 組：此條件內容有誤，請刪除後重新設定", errors);
         Assert.Contains(FilterScenarioCorruption.ReasonsOf(errors), reason => reason.Code == expected);
     }
 

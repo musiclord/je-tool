@@ -153,7 +153,7 @@ public sealed class AuthorizedPreparerImportTests
             Assert.Equal(JetErrorCodes.InvalidPayload, error.Code);
             Assert.Equal("sourceColumn", error.Field);
             Assert.Contains("識別欄", error.Message, StringComparison.Ordinal);
-            Assert.Contains("重新匯入", error.Message, StringComparison.Ordinal);
+            Assert.Contains("請改選其他識別欄或換檔", error.Message, StringComparison.Ordinal);
             var after = await host.DispatchAsync("query.dataPreview", "{\"dataset\":\"authorizedPreparer\"}");
             Assert.Equal(before.GetProperty("rows").GetRawText(), after.GetProperty("rows").GetRawText());
             var loaded = await LoadAuthorizedStateAsync(host, projectId);

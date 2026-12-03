@@ -35,11 +35,7 @@ internal sealed record FieldInfoState(
     int MaxRenderedLength,
     bool HasObservation,
     FieldInfoOrigin Origin = FieldInfoOrigin.Source,
-    string? JetField = null)
-{
-    /// <summary>配對後改名與系統產生的欄位才是 JET 欄位；原始來源欄與 _Temp 原欄不是。</summary>
-    internal bool IsJetField => Origin is FieldInfoOrigin.Renamed or FieldInfoOrigin.Generated;
-}
+    string? JetField = null);
 
 /// <summary>
 /// 在同一次匯入的列串流裡彙總欄位定義，保存的狀態只隨欄數增加。空值不拿來判斷型態；

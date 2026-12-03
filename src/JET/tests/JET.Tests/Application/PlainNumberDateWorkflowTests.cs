@@ -79,6 +79,48 @@ public sealed class PlainNumberDateWorkflowTests
         finally { File.Delete(path); }
     }
 
+    // 資料預覽的 GL(未納入測試) 只看「總帳日期無法辨識」時，只列出總帳日期讀不成日期的分錄，總筆數也只算它們；
+    // 各原因的筆數仍描述全部未納入測試的分錄。
+    [Fact]
+    public async Task ExcludedPreview_FilteredToUnrecognizedGlDates_ListsOnlyThoseEntries()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"jet-plain-number-date-{Guid.NewGuid():N}.csv");
+        // PlainNumber 第 2 到第 4 列是純數字，第 5 列早於查核期間，第 6 列在查核期間內。
+        File.WriteAllText(path,
+            "Document,Date,Account,Name,Description,Amount,PlainNumber\n"
+            + "V1,2025-03-05,A,Synthetic,Normal,1,2025\n"
+            + "V2,2025-03-05,A,Synthetic,Normal,1,2025.12\n"
+            + "V3,2025-03-05,A,Synthetic,Normal,1,45292\n"
+            + "V4,2025-03-05,A,Synthetic,Normal,1,2023-12-31\n"
+            + "V5,2025-03-05,A,Synthetic,Normal,1,2025-03-05\n", new UTF8Encoding(false));
+        try
+        {
+            using var host = new HandlerTestHost();
+            await host.DispatchAsync("project.create", JsonSerializer.Serialize(new
+            { projectName = "Plain number dates", periodStart = "2024-01-01", periodEnd = "2025-12-31", databaseProvider = "sqlite" }));
+            await host.DispatchAsync("import.gl.fromFile", JsonSerializer.Serialize(new { filePath = path }));
+            var mapping = MappingCaseTemplateFixture.Mapping();
+            mapping["glDate"] = "PlainNumber";
+            await host.DispatchAsync("mapping.commit.gl",
+                JsonSerializer.Serialize(new { mapping, amountMode = "signed", rdeFields = Array.Empty<object>() }));
+
+            var filtered = JsonSerializer.SerializeToElement(await host.DispatchAsync("query.dataPreview",
+                JsonSerializer.Serialize(new { dataset = "glExcluded", exclusionReason = "unrecognizedGlDate" })));
+            var columns = filtered.GetProperty("columns").EnumerateArray().Select(column => column.GetString()).ToList();
+            var voucher = columns.IndexOf("voucherNumber");
+            var reason = columns.IndexOf("exclusionReason");
+            Assert.True(voucher >= 0 && reason >= 0);
+            Assert.Equal(3, filtered.GetProperty("totalCount").GetInt64());
+            var rows = filtered.GetProperty("rows").EnumerateArray().ToArray();
+            Assert.Equal(["V1", "V2", "V3"], rows.Select(row => row[voucher].GetString()));
+            Assert.All(rows, row => Assert.Equal("unrecognizedGlDate", row[reason].GetString()));
+            var stats = filtered.GetProperty("stats");
+            Assert.Equal(3, stats.GetProperty("unrecognizedGlDateCount").GetInt64());
+            Assert.Equal(1, stats.GetProperty("beforePeriodCount").GetInt64());
+        }
+        finally { File.Delete(path); }
+    }
+
     // 每一列的總帳日期都讀不成日期時，沒有任何分錄納入 GL，確認配對不儲存，並列出那些值與列號。
     [Fact]
     public async Task EveryGlDateUnrecognized_RejectsTheMappingAndListsTheValues()
