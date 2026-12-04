@@ -39,7 +39,8 @@ dotnet run --project src/JET/JET/JET.csproj -c Debug            # 啟動桌面�
   計畫完成、測試通過或工作樹可提交，都不是授權。來回修改的過程不各自提交，Git 歷史只留使用者把關過的提交（裁定 2026-11-16-12）。
 - 使用者說要提交時，提交後一併推送，不分成多次提交再一起推送。
 - 使用者說要提交推送時，這個儲存庫推送後，接著用 `tools/harness/release-copy/JetReleaseCopy.ps1` 同步發布副本，
-  再提交推送發布副本（裁定 2026-11-26-03）。
+  再提交推送發布副本（裁定 2026-11-26-03）。首次 SAT 送審期間，工具從指定提交 `d05abf29` 取產品與範本，
+  只帶入列明的送審補充。開發版之後的產品修改留給下一版。
   發布副本是交給 GD 測試環境與公司 GitHub 的 je-tool-clean，不帶 AI 工具的設定與開發紀錄；步驟見
   `tools/harness/release-copy/README.md`。不直接改發布副本的檔案，下次同步會蓋掉。
 - 禁止 `git add -A`、`git add --all`、`git add -u`、`git add .` 與 `git write-tree`；獲准 stage 時也只加入使用者確認的

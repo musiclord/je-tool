@@ -4,9 +4,11 @@
 `je-tool-clean` 資料夾。發布副本是交給 GD 測試環境與公司私有 GitHub repo 的程式庫。它不帶 AI 工具的設定、
 驗證框架與開發紀錄，也不帶這台電腦的使用者名稱、帳號與信箱。
 
-開發一律在這個儲存庫做。這個儲存庫的 `src/JET` 本身保持乾淨，內容和發布副本的 `JET/` 相同（裁定 2026-11-26-01）。
-使用者說要提交推送這個儲存庫時，一併把發布副本同步到同一個版本，再提交推送發布副本（裁定 2026-11-26-03）。
-不要直接改發布副本裡的檔案，下次同步會把它蓋掉。
+首次 SAT 送審的主要版本是 `1.0.0.0`，詳細版本是 `1.0.0+d05ab`。
+工具從送審專案的 `JET/JET/Directory.Build.props` 讀取版號，從 `manifest.json` 的 `productCommit` 取得完整來源提交，
+再取出該次提交的程式、前端、範本與合成測試。詳細版本的提交縮寫須與完整來源相符。
+SAT 文件另依 `manifest.json` 的 `satFormatCommit` 取自 2026-11-25 的定稿，再帶入首次送審的版本說明與測試紀錄。
+開發版繼續迭代。需要補充給審查人員的資料時，在這個儲存庫修改送審文件或交付設定，再用工具產生發布副本。
 
 ## 檔案
 
@@ -14,6 +16,7 @@
 |:---|:---|
 | `JetReleaseCopy.ps1` | 主程式。依序組成發布副本、掃描、建置與測試、鏡像到發布副本的資料夾，再依參數提交、加標籤與推送。 |
 | `manifest.json` | 發布副本由哪些檔案組成、送審文件的記錄人員設定在哪裡、哪些舊版範本照舊，以及發布副本本機要忽略哪些檔。 |
+| `submission-comments.json` | 依送審程式的檔名與行號列出註解原文和修改後的文字。 |
 | `root-files/` | 只放在發布副本的檔案：根目錄的說明檔、`.gitignore`、`.gitattributes`、VS Code 設定、打包腳本 `JET/Package.ps1`，以及 `docs/` 底下的說明與安全檢查資料。說明檔的相對連結以發布副本的資料夾結構為準。 |
 | `hooks/` | 裝進發布副本 `.git/hooks` 的提交與推送前檢查。`release-copy-patterns.ps1` 是主程式和檢查共用的樣式。 |
 
@@ -28,11 +31,11 @@ pwsh -NoProfile -File tools/harness/release-copy/JetReleaseCopy.ps1 -Source Work
 ```
 
 這個命令用工作樹組成發布副本並掃描，不建置、不測試，也不動發布副本的資料夾，大約半分鐘。
-改了 `manifest.json`、`root-files/` 或產品程式，想先確認沒有不該帶的東西時用它。組成的結果放在 `artifacts/release-copy/copy`。
+改了送審文件或交付設定時，可以用這個命令核對範圍。結果放在 `artifacts/release-copy/copy`。
 
 ### 提交推送時
 
-1. 照 `AGENTS.md` 的 Git 規則提交並推送這個儲存庫。工具只取這個儲存庫已提交的版本，還沒提交的修改不會進發布副本。
+1. 照 `AGENTS.md` 的 Git 規則提交並推送這個儲存庫。工具從已提交的檔案取送審補充，產品則固定取首次送審的提交。
 2. 把發布副本的提交訊息寫進 `local/` 底下的 UTF-8 文字檔，檔名自訂，例如 `local/release-message.txt`。
    訊息只寫產品的變更，不寫開發過程、AI 工具與驗證的事。
 3. 執行下面的命令。要加版本標籤時，另加 `-Tag` 與版本號，例如 `-Tag v1.0.0.0`。
@@ -50,14 +53,17 @@ pwsh -NoProfile -File tools/harness/release-copy/JetReleaseCopy.ps1 -Mirror -Com
 pwsh -NoProfile -File tools/harness/release-copy/JetReleaseCopy.ps1 -Source WorkingTree -Mirror
 ```
 
-這個命令在建置與測試通過後，把工作樹的版本鏡像到發布副本，但不提交。可以先在發布副本用 `git status` 看會有哪些變動；
+這個命令在建置與測試通過後，把首次送審版和工作樹上的送審補充寫進發布副本。可以在發布副本用 `git status` 核對變動，
 正式提交時，照上一節從已提交的版本再做一次。
+
+同步只更新發布副本的來源檔。交付執行檔時，在發布副本根目錄執行 `pwsh -NoProfile -File JET/Package.ps1` 重新封裝。
+工具會把程式發布到空目錄，核對執行檔的產品版本後，寫入 `artifacts/packages/JET-win-x64.zip`。
 
 ## 參數
 
 | 參數 | 說明 |
 |:---|:---|
-| `-Source` | 預設值 `Head` 取這個儲存庫目前提交的版本。`WorkingTree` 取工作樹，包括還沒提交的修改與還沒加入 Git 的新檔。 |
+| `-Source` | 選擇送審文件、註解清單與交付設定的來源。預設的 `Head` 從同一個提交讀取這些檔案與 `manifest.json`。`WorkingTree` 從工作樹讀取。兩種做法都依 `productCommit` 指定的完整提交取出產品程式。 |
 | `-Destination` | 發布副本的資料夾，預設是和這個儲存庫並排的 `je-tool-clean`。 |
 | `-Mirror` | 建置與測試通過後，鏡像到發布副本的資料夾。 |
 | `-SkipTests` | 只組成與掃描，不建置也不測試。不能和 `-Mirror` 一起用。 |
@@ -79,9 +85,12 @@ pwsh -NoProfile -File tools/harness/release-copy/JetReleaseCopy.ps1 -Source Work
 
 1. 組成。照 `manifest.json` 把檔案複製到 `artifacts/release-copy/copy`：`src/JET` 放到 `JET/`，`docs/SAT` 照原路徑，
    系統架構圖放到 `docs/architecture/system-architecture.png`，`data/` 只帶十份範例工作簿，`root-files/` 的內容放到根目錄。
-   兩個來源要放到同一個位置時停下。
+   `manifest.json` 的 `firstSubmissionDocuments` 列出要從 `tools/harness/sat-documents/first-submission/` 帶入的文件。
+   這些文件取代 11 月 25 日定稿裡的同名檔案。其他 SAT 附件沿用該次定稿。
+   `Format-SubmissionComments.ps1` 依清單逐段核對並替換註解。整批檔案的原文和修改結果都符合記錄的 SHA-256 雜湊值，工具才寫入副本。
+   `Format-SubmissionTests.ps1` 隨後整理合成測試的命名空間與特殊空白的寫法，保留測試資料原值。
 2. 拿掉送審活頁簿記下的存檔資料夾。Excel 每次存檔都會在活頁簿裡記下存檔時所在的資料夾，這段文字會帶出這台電腦的使用者名稱。
-   工具拿掉 `docs/SAT/` 底下活頁簿的這一段，這是它唯一改寫檔案內容的地方。
+   工具拿掉 `docs/SAT/` 底下活頁簿的這一段。
 3. 掃描。逐檔檢查下列項目，結果只寫類別與位置，不寫出找到的名稱。
    - 發布副本不帶的路徑：AI 工具的設定與指引檔，例如 `AGENTS.md`、`.claude/` 與 `.github/copilot-instructions.md`；
      這個儲存庫才有的資料夾，例如 `tools/`、`local/`、`docs/specs/` 與 `docs/history/`；建置與測試的輸出；資料庫與記錄檔。

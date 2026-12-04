@@ -9,7 +9,7 @@
 | [元件清冊](components.csv) | 從技術文件第 5.1 節的元件表匯出，保留元件名稱、版本、引用方式與授權。清冊涵蓋應用程式的直接與間接相依項目，以及隨附的前端元件。 |
 | [安全檢查摘要](security-check.json) | 保留 2026-11-24 的 NuGet 弱點、停止維護套件及前端元件評估結果。JSON 裡的檔案路徑以儲存庫根目錄為起點；`tool` 記的是在 `JET/` 資料夾執行的命令。 |
 | [程式碼複核紀錄](<../SAT/Code Review/Code review.xlsx>) | 技術文件第 11 節所列的輸入檢查、例外處理與機密資訊等複核項目。 |
-| [GitHub 安全報告](<../SAT/Github Security Reports/>) | 技術文件第 10.1 節與第 10.2 節引用的 GitHub 原始匯出報告，在 GitHub 執行掃描後匯出到這個目錄。 |
+| [GitHub 安全報告](<../SAT/Github Security Reports/>) | 技術文件第 10.2 節說明的 GitHub 原始匯出報告。目前資料夾為空，執行掃描後的匯出檔放在這個目錄。 |
 
 NuGet 摘要記錄的應用程式與測試專案均未列出已知弱點。應用程式套件未列出停止維護項目，測試專案間接引用的 `Microsoft.Testing.Extensions.Telemetry 2.5.2` 則標示為停止維護。查詢範圍為專案的 NuGet 套件，發布檔內含的 .NET runtime 未列入該次查詢。[安全檢查摘要](security-check.json)
 

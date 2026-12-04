@@ -17,6 +17,19 @@
     { "from": "data/WorkingPaper.xlsx", "to": "data/WorkingPaper.xlsx" },
     { "from": "tools/harness/release-copy/root-files", "to": "" }
   ],
+  "productCommit": "d05abf29f367fca73703af2fb79142d4e13ebb8e",
+  "satFormatCommit": "a941d9c59db80cf38b7fc2b1cfdd78d0dbf68366",
+  "firstSubmissionDocuments": [
+    "Technical Document.docx",
+    "Design Principle.docx",
+    "Code Review/Code review rule.docx",
+    "Code Review/Unit test rule.docx",
+    "Code Review/Code review.xlsx",
+    "Code Review/Unit test Report.xlsx",
+    "Workflow.xlsx",
+    "版本更新紀錄.xlsx",
+    "程式修訂紀錄/git_code_changes_log.txt"
+  ],
   "documentProperties": "tools/harness/sat-documents/source/document-properties.json",
   "satDocuments": "docs/SAT/",
   "removeSavedFolderPath": [ "docs/SAT/" ],

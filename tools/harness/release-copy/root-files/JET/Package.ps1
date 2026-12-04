@@ -32,6 +32,16 @@ try {
             throw "Published file is missing: $relativePath"
         }
     }
+    $settings = [xml][IO.File]::ReadAllText((Join-Path $PSScriptRoot 'JET/Directory.Build.props'))
+    $expectedVersion = [string]$settings.Project.PropertyGroup.InformationalVersion
+    $expectedFileVersion = [string]$settings.Project.PropertyGroup.FileVersion
+    $executable = [Diagnostics.FileVersionInfo]::GetVersionInfo((Join-Path $publishPath 'JET.exe'))
+    if ($executable.ProductVersion -cne $expectedVersion) {
+        throw "Published JET.exe has product version '$($executable.ProductVersion)'. Expected '$expectedVersion'."
+    }
+    if ($executable.FileVersion -cne $expectedFileVersion) {
+        throw "Published JET.exe has file version '$($executable.FileVersion)'. Expected '$expectedFileVersion'."
+    }
 
     $stagedArchive = Join-Path $stagingPath $archiveName
     [IO.Compression.ZipFile]::CreateFromDirectory($publishPath, $stagedArchive)

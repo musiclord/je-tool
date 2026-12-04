@@ -4,6 +4,10 @@
 產生命令與執行環境寫在 [`tools/harness/sat-documents/README.md`](../../tools/harness/sat-documents/README.md)，歷次修改與目前的差距記在
 [首次 SAT 文件製作計畫](../../docs/history/specs/2026-11-06-sat-initial-documents-plan.md)。這裡只寫標準是什麼、哪些能寫、哪些不能寫。
 
+首次送審保留 2026-11-25 提交 `a941d9c` 的 Office 格式與人工修改，程式及測試數字以 `d05abf29` 為準。
+後續補充以 `tools/harness/sat-documents/first-submission/` 為來源。首次送審標示完整版本與來源提交，
+省略佔位文字並說明原因，優先於以下通則。
+
 ## 標準是公司的 SAT 文件目錄
 
 使用者 2026-11-10 提供公司的 SAT 文件目錄，並要求以它作為滿足標準。這個目錄放在使用者電腦上、儲存庫以外的位置，

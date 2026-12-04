@@ -1,0 +1,14 @@
+<Project>
+  <Import Project="../Directory.Build.props" />
+  <PropertyGroup>
+    <!-- 主要版本用於首次發布，詳細版本附上來源提交的縮寫。 -->
+    <Version>1.0.0.0</Version>
+    <AssemblyVersion>1.0.0.0</AssemblyVersion>
+    <FileVersion>1.0.0.0</FileVersion>
+    <InformationalVersion>1.0.0+d05ab</InformationalVersion>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <!-- 發布副本有自己的 Git 歷史。偵錯符號不連到另一份原始碼，正式封裝使用相對於專案的來源名稱。 -->
+    <EnableSourceLink>false</EnableSourceLink>
+    <PathMap Condition="'$(Configuration)' == 'Release'">$(MSBuildProjectDirectory.Replace(',', ',,').Replace('=', '=='))=/_/JET</PathMap>
+  </PropertyGroup>
+</Project>

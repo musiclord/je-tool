@@ -4,6 +4,13 @@
 哪些內容可以寫、文件該用什麼角度寫，見 [SAT 文件的製作與交接](../../../.agents/harness/sat-documents.md)。
 文件的架構、版面與樣式以公司 2026-11-23 的更新版範本為準：Technical Document 共 17 節，章節對照也在那份文件。
 
+首次送審的主要版本為 `1.0.0.0`，詳細版本為 `1.0.0+d05ab`。原始碼提交識別碼為 `d05abf29f367fca73703af2fb79142d4e13ebb8e`。功能、測試結果與涵蓋率都以該版的紀錄為準，量測日期為 2026-11-24。
+Word 和 Excel 採用 2026-11-25 最後一筆提交 `a941d9c` 中的 Office 原檔，保留當天的版面和人工修改。「測試案例」工作表依測試項目列出輸入條件、預期結果、案例數與結果。
+補充首次送審的版本及說明後，定稿保存在本目錄的 `first-submission/`。
+後續修改保留定稿中的人工編排、文件記錄人員與原有分類標籤，不以開發版來源整份重建。
+正式發布日期與儲存庫設定尚無定案紀錄，文件說明原因，未填入推估值。
+開發版的文件仍由下列來源產生。組成首次送審副本時，依[發布副本說明](../release-copy/README.md)取用定稿。
+
 ## 來源與成品
 
 | 成品（在 docs/SAT 底下） | 來源 | 產生腳本 |
@@ -140,7 +147,7 @@ Copy-Item -LiteralPath 'tools/harness/sat-documents/Build-Workbooks.mjs', 'tools
 
 ## 提交紀錄
 
-對部門來說，JET 1.0.0.0 是儲存庫的第一筆 commit，所以 git_code_changes_log.txt 只記一筆，commit message 寫「首次提交：JET 1.0.0.0」，照 `git log` 的樣子寫 commit、Author、Date 三行。commit 與 Date 照公司更新版範本寫 `XXX` 與 `yyyy-MM-dd`；範本的 Author 是人員姓名，不抄進儲存庫，寫待填寫。
+首次送審的 `git_code_changes_log.txt` 記載送審的主要版本、詳細版本與原始碼提交識別碼。部門儲存庫的正式提交日期與人員以該儲存庫的實際紀錄為準。
 開發期間在個人儲存庫的 commit 不列進這份紀錄。首次 commit 完成後，在部門儲存庫執行下面的命令，用輸出取代檔案內容：
 
 ```powershell

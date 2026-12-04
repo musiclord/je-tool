@@ -7,8 +7,8 @@
     工具照 manifest.json 在 artifacts/release-copy/copy 組成發布副本，依序做下列事情；任何一步沒通過就停下，
     不動發布副本的資料夾。
 
-    1. 組成：Source 是 Head 時取這個儲存庫目前提交的版本；是 WorkingTree 時取工作樹，包括還沒提交的修改與還沒加入 Git 的新檔。
-    2. 拿掉送審活頁簿記下的存檔資料夾路徑。Excel 每次存檔都會寫回這一段，這是唯一改動檔案內容的地方。
+    1. 組成：依產品版本取出程式與範本，依 manifest.json 的 satFormatCommit 取出 SAT 文件。Source 選擇送審補充與交付設定的來源。
+    2. 拿掉送審活頁簿記下的存檔資料夾路徑。Excel 每次存檔都會寫回這一段。
     3. 掃描：發布副本不帶的路徑；AI 工具與驗證框架的名稱、開發紀錄的寫法與看不見的字元；這台電腦的使用者名稱、
        電腦名稱、使用者資料夾、Git 姓名與信箱、GitHub 帳號與 Office 使用者名稱；Office、PNG 與 PDF 的檔案屬性；
        說明檔的相對連結。舊版範本照 manifest.json 的檔案雜湊列為例外。結果只寫類別與位置，不寫出找到的名稱。
@@ -21,7 +21,7 @@
 
     整段執行期間拿 tools/verify.ps1 的共享鎖。鎖正被別的驗證使用時立刻停下，加上 WaitSeconds 可以等它結束。
 .PARAMETER Source
-    Head（預設）或 WorkingTree。
+    送審補充取自目前提交 Head（預設），或取自工作樹 WorkingTree。
 .PARAMETER Destination
     發布副本的資料夾。
 .PARAMETER Mirror
@@ -125,6 +125,19 @@ function ConvertTo-ReleasePath {
     $Path.Replace('\', '/')
 }
 
+function Get-WorkbookSheetNames {
+    param([string] $Path)
+    $zip = [IO.Compression.ZipFile]::OpenRead($Path)
+    try {
+        $stream = $zip.GetEntry('xl/workbook.xml').Open()
+        try {
+            $book = [xml]::new()
+            $book.Load($stream)
+            foreach ($sheet in $book.DocumentElement.sheets.sheet) { $sheet.GetAttribute('name') }
+        } finally { $stream.Dispose() }
+    } finally { $zip.Dispose() }
+}
+
 # ---- 參數與路徑 ----
 
 if ($SkipTests -and $Mirror) { throw '鏡像前一定要建置與測試，SkipTests 不能和 Mirror 一起用。' }
@@ -137,7 +150,6 @@ $toolRoot = $PSScriptRoot
 $repoRoot = [IO.Path]::GetFullPath((Invoke-Git $toolRoot @('rev-parse', '--show-toplevel')).Output.Trim())
 if (-not $Destination) { $Destination = Join-Path (Split-Path $repoRoot -Parent) 'je-tool-clean' }
 $Destination = [IO.Path]::GetFullPath($Destination)
-$manifest = Get-Content -LiteralPath (Join-Path $toolRoot 'manifest.json') -Raw -Encoding utf8 | ConvertFrom-Json
 $lanes = Get-Content -LiteralPath (Join-Path $toolRoot '../lanes.json') -Raw -Encoding utf8 | ConvertFrom-Json
 $maximumWait = [int]$lanes.limits.maximumWaitSeconds
 if ($WaitSeconds -lt 0 -or $WaitSeconds -gt $maximumWait) { throw "WaitSeconds 要在 0 到 $maximumWait 秒之間。" }
@@ -156,6 +168,8 @@ if ($Mirror) {
     }
     $branch = (Invoke-Git $Destination @('symbolic-ref', '--short', 'HEAD') -AllowFailure).Output.Trim()
     if ($branch -ne 'main') { throw "發布副本目前不在 main 分支（現在是「$branch」），切回 main 再同步。" }
+    $destinationWasClean = -not (Invoke-Git $Destination @('status', '--porcelain', '--untracked-files=all')).Output
+    $destinationHead = (Invoke-Git $Destination @('rev-parse', '--verify', 'HEAD') -AllowFailure).Output
 }
 if ($CommitMessageFile) {
     $messagePath = [IO.Path]::GetFullPath($CommitMessageFile)
@@ -196,19 +210,23 @@ try {
     }
 
     $sourceCommit = (Invoke-Git $repoRoot @('rev-parse', 'HEAD')).Output.Trim()
-    $dirtyCount = @((Invoke-Git $repoRoot @('status', '--porcelain')).Output -split "`n" | Where-Object { $_.Trim() }).Count
-    if ($Source -eq 'Head') {
-        Write-Host "來源：這個儲存庫的提交 $($sourceCommit.Substring(0, 12))$(if ($dirtyCount) { "（工作樹另有 $dirtyCount 項未提交的修改，這次不帶）" })"
-    } else {
-        Write-Host "來源：這個儲存庫的工作樹（以提交 $($sourceCommit.Substring(0, 12)) 為底，另有 $dirtyCount 項未提交的修改）"
-    }
-
     # ---- 1. 組成 ----
 
-    $fromPaths = @($manifest.copies | ForEach-Object { $_.from }) + @($manifest.documentProperties)
+    $manifest = if ($Source -eq 'Head') {
+        (Invoke-Git $repoRoot @('show', "${sourceCommit}:tools/harness/release-copy/manifest.json")).Output | ConvertFrom-Json
+    } else {
+        Get-Content -LiteralPath (Join-Path $toolRoot 'manifest.json') -Raw -Encoding utf8 | ConvertFrom-Json
+    }
+    $rootFiles = 'tools/harness/release-copy/root-files'
+    $supplements = 'tools/harness/sat-documents/first-submission'
+    $formatTests = 'tools/harness/release-copy/Format-SubmissionTests.ps1'
+    $formatComments = 'tools/harness/release-copy/Format-SubmissionComments.ps1'
+    $fromPaths = @($rootFiles, $manifest.documentProperties, $formatTests, $formatComments,
+        'tools/harness/release-copy/submission-comments.json')
+    $fromPaths += @($manifest.firstSubmissionDocuments | ForEach-Object { "$supplements/$_" })
+    $archive = Join-Path $workRoot 'source.zip'
     if ($Source -eq 'Head') {
-        $archive = Join-Path $workRoot 'source.zip'
-        [void](Invoke-Git $repoRoot (@('archive', '--format=zip', '-0', '-o', $archive, 'HEAD', '--') + $fromPaths))
+        [void](Invoke-Git $repoRoot (@('archive', '--format=zip', '-0', '-o', $archive, $sourceCommit, '--') + $fromPaths))
         [IO.Compression.ZipFile]::ExtractToDirectory($archive, $sourceRoot)
         Remove-Item -LiteralPath $archive -Force
     } else {
@@ -222,6 +240,31 @@ try {
         }
     }
 
+    $versionSettings = [xml][IO.File]::ReadAllText((Join-Path $sourceRoot "$rootFiles/JET/JET/Directory.Build.props"))
+    $productVersion = [string]$versionSettings.Project.PropertyGroup.InformationalVersion
+    $fileVersion = [string]$versionSettings.Project.PropertyGroup.FileVersion
+    $productCommit = [string]$manifest.productCommit
+    if ($productCommit -cnotmatch '^[0-9a-f]{40}$') {
+        throw '首次送審的產品來源必須是完整的提交識別碼。'
+    }
+    if ($productVersion -cnotmatch '^\d+\.\d+\.\d+\+(?<commit>[0-9a-f]+)$' -or
+        -not $productCommit.StartsWith($Matches.commit, [StringComparison]::Ordinal)) {
+        throw '首次送審的詳細版本必須附上產品來源提交的縮寫。'
+    }
+    $satFolder = $manifest.satDocuments.TrimEnd('/')
+    $productPaths = @($manifest.copies | Where-Object { $_.from -notin $rootFiles, $satFolder } | ForEach-Object { $_.from })
+    [void](Invoke-Git $repoRoot (@('-c', 'core.autocrlf=false', '-c', 'core.eol=lf',
+                'archive', '--format=zip', '-0', '-o', $archive, $productCommit, '--') + $productPaths))
+    [IO.Compression.ZipFile]::ExtractToDirectory($archive, $sourceRoot)
+    Remove-Item -LiteralPath $archive -Force
+    [void](Invoke-Git $repoRoot @('-c', 'core.autocrlf=false', '-c', 'core.eol=lf',
+                'archive', '--format=zip', '-0', '-o', $archive, $manifest.satFormatCommit, '--', $satFolder))
+    [IO.Compression.ZipFile]::ExtractToDirectory($archive, $sourceRoot)
+    Remove-Item -LiteralPath $archive -Force
+    Write-Host "送審產品：$productVersion；SAT 文件格式：$($manifest.satFormatCommit)；送審補充：$Source"
+
+    & (Join-Path $sourceRoot $formatComments) -SourceRoot (Join-Path $sourceRoot 'src/JET')
+    & (Join-Path $sourceRoot $formatTests) -TestRoot (Join-Path $sourceRoot 'src/JET/tests')
     $release = [ordered]@{}
     foreach ($entry in $manifest.copies) {
         $from = Join-Path $sourceRoot $entry.from
@@ -238,8 +281,24 @@ try {
         foreach ($pair in $pairs) {
             $target = ConvertTo-ReleasePath $pair[1]
             if ($release.Contains($target)) { throw "兩個來源都要放到發布副本的 $target。" }
+            if ($entry.from -eq $rootFiles -and $target.StartsWith('JET/', [StringComparison]::OrdinalIgnoreCase) -and
+                $target -notin 'JET/Package.ps1', 'JET/JET/Directory.Build.props') {
+                throw "送審專案的檔案應取自產品版本：$target"
+            }
             $release[$target] = $pair[0]
         }
+    }
+    foreach ($relative in $manifest.firstSubmissionDocuments) {
+        $target = "$satFolder/$relative"
+        if (-not $release.Contains($target)) { throw "首次送審版裡找不到要補充的文件：$target" }
+        $supplement = Join-Path $sourceRoot "$supplements/$relative"
+        if ($relative.EndsWith('.xlsx')) {
+            $originalSheets = (Get-WorkbookSheetNames $release[$target]) -join "`0"
+            if ($originalSheets -cne ((Get-WorkbookSheetNames $supplement) -join "`0")) {
+                throw "送審工作表的名稱或順序與 SAT 定稿不同：$relative"
+            }
+        }
+        $release[$target] = $supplement
     }
     foreach ($target in $release.Keys) {
         $to = Join-Path $copyRoot $target
@@ -508,6 +567,14 @@ try {
 
         # 和驗證框架的建置一樣加 --disable-build-servers，編譯伺服器不會在建置結束後留在背景。
         Invoke-Logged '建置方案' 'dotnet' @('build', 'JET/JET.slnx', '--configuration', 'Debug', '--disable-build-servers') $copyRoot (Join-Path $logRoot 'build.log')
+        $application = Join-Path $copyRoot 'JET/JET/bin/Debug/net10.0-windows/JET.dll'
+        $builtVersion = [Diagnostics.FileVersionInfo]::GetVersionInfo($application)
+        if ($builtVersion.ProductVersion -cne $productVersion) {
+            throw "建置出的 JET 產品版本與送審版本 $productVersion 不符。"
+        }
+        if ($builtVersion.FileVersion -cne $fileVersion) {
+            throw "建置出的 JET 主要版本與送審版本 $fileVersion 不符。"
+        }
         $testHost = Join-Path $copyRoot 'JET/tests/JET.Tests/bin/Debug/net10.0-windows/JET.Tests.exe'
         Invoke-Logged 'C# 測試' $testHost $testArguments.ToArray() $copyRoot (Join-Path $logRoot 'backend-tests.log') -RemoveEnvironment $isolated
         Invoke-Logged '前端測試' 'node' @('--test', '--test-concurrency=4', 'JET/tests/frontend/') $copyRoot (Join-Path $logRoot 'frontend-tests.log') -RemoveEnvironment $isolated
@@ -520,6 +587,10 @@ try {
 
     # ---- 5. 鏡像 ----
     # 發布副本是儲存庫的根目錄、和這個儲存庫不重疊、在 main 分支，開頭已經確認過。
+    if ((Invoke-Git $Destination @('rev-parse', '--verify', 'HEAD') -AllowFailure).Output -ne $destinationHead -or
+        ($destinationWasClean -and (Invoke-Git $Destination @('status', '--porcelain', '--untracked-files=all')).Output)) {
+        throw '建置期間發布副本的內容有變動。請確認工作樹後再同步。'
+    }
 
     # 提交身分和這個儲存庫提交時用的相同。
     $identityName = (Invoke-Git $repoRoot @('config', 'user.name')).Output.Trim()
@@ -555,10 +626,14 @@ try {
     $visible = @(Split-NulList (Invoke-Git $Destination @('ls-files', '-z', '--cached', '--others', '--exclude-standard')).Output)
     $tracked = [Collections.Generic.HashSet[string]]::new([string[]]@(Split-NulList (Invoke-Git $Destination @('ls-files', '-z')).Output), [StringComparer]::Ordinal)
     $removed = [Collections.Generic.List[string]]::new()
+    $deletedCount = 0
     foreach ($relative in ($visible | Select-Object -Unique)) {
         if ($release.Contains($relative)) { continue }
         $path = Join-Path $Destination $relative
-        if (Test-Path -LiteralPath $path -PathType Leaf) { Remove-Item -LiteralPath $path -Force }
+        if (Test-Path -LiteralPath $path -PathType Leaf) {
+            Remove-Item -LiteralPath $path -Force
+            $deletedCount++
+        }
         $removed.Add($relative)
         $parent = Split-Path $path -Parent
         while ($parent -and $parent.Length -gt $Destination.Length -and (Test-Path -LiteralPath $parent) -and
@@ -582,7 +657,7 @@ try {
         Copy-Item -LiteralPath $from -Destination $to -Force
     }
     $changes = @((Invoke-Git $Destination @('status', '--porcelain', '--untracked-files=all')).Output -split "`n" | Where-Object { $_.Trim() }).Count
-    Write-Host "鏡像到發布副本：新增 $addedCount 個、更新 $updatedCount 個、刪除 $($removed.Count) 個檔；Git 看到 $changes 項變動"
+    Write-Host "鏡像到發布副本：新增 $addedCount 個、更新 $updatedCount 個、刪除 $deletedCount 個檔；Git 看到 $changes 項變動"
 
     if (-not $CommitMessageFile) {
         Write-Host '沒有加 CommitMessageFile，發布副本沒有提交。'

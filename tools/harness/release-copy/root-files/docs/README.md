@@ -1,6 +1,6 @@
 # JET SAT 文件入口
 
-技術文件第 6、7、9 節所寫的 `..\architecture` 對應本目錄下的架構文件。安全檢查資料整理於 `security/`。GitHub 的原始安全報告在 GitHub 執行掃描後匯出，依技術文件第 10 節放在 `SAT/Github Security Reports/`。
+技術文件第 6、7、9 節所寫的 `..\architecture` 對應本目錄下的架構文件。首次送審的安全檢查資料整理於 `security/`，正式儲存庫的 GitHub 原始掃描報告未隨附。
 
 | 技術文件章節 | 對應文件 |
 |---|---|
@@ -8,7 +8,7 @@
 | 第 6、7、9 節的架構、圖表與資料設計 | [架構與資料設計](architecture/README.md) |
 | 第 8 節的開發規範 | [Design Principle](<SAT/Design Principle.docx>) |
 | 第 11 節的程式碼複核 | [Code Review](<SAT/Code Review/>) |
-| 第 12 節的自動化測試 | [Unit test Report](<SAT/Code Review/Unit test Report.xlsx>)、[Unit test rule](<SAT/Code Review/Unit test rule.docx>) |
+| 第 12 節的自動化測試 | [單元測試規則](<SAT/Code Review/Unit test rule.docx>)、[單元測試報告](<SAT/Code Review/Unit test Report.xlsx>) |
 | 第 13、14 節的部署與維運流程 | [Workflow](SAT/Workflow.xlsx) |
 | 第 15 節的程式修訂紀錄 | [首次提交紀錄](SAT/程式修訂紀錄/git_code_changes_log.txt) |
 | 第 16 節的版本紀錄 | [版本更新紀錄](SAT/版本更新紀錄.xlsx) |

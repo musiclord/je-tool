@@ -246,7 +246,7 @@ try {
 ## 發布副本
 
 `tools/harness/release-copy/JetReleaseCopy.ps1` 從這個儲存庫產生發布副本 je-tool-clean，也就是交給 GD 測試環境與公司 GitHub
-的程式庫。使用者說要提交推送時，這個儲存庫推送後用它同步發布副本，再提交推送發布副本。它在 `artifacts/release-copy/`
+的程式庫。首次送審的程式與範本固定取自 `d05abf29`，同步時另帶入該次送審的文件補充。工具在 `artifacts/release-copy/`
 組成發布副本、掃描，再建置並執行 C# 與前端測試，通過後才寫進 je-tool-clean。這些建置與測試檢查的是發布副本，
 不留收據，也不能代替這個儲存庫的 `Public`。參數、每一步做什麼，以及 GD 測試環境怎麼取得程式，見
 [`harness/release-copy/README.md`](harness/release-copy/README.md)。
