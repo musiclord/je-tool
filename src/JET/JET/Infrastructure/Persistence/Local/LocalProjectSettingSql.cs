@@ -123,7 +123,7 @@ internal static class LocalProjectSettingSql
         command.AddWithValue("@value", value);
         if (await command.ExecuteNonQueryAsync(cancellationToken) != 1)
         {
-            // 建好的案件資料庫一定有這一列；沒有時交易在釋放時回復。
+            // 建好的案件資料庫一定有這一列。沒有時交易在釋放時回復。
             throw LocalEngineErrors.DatabaseCorrupt();
         }
     }

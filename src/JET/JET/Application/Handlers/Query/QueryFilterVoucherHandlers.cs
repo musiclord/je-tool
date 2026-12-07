@@ -115,7 +115,7 @@ public sealed class FilterVoucherQueryService(IFilterVoucherRepository repositor
         var catalog = ResultPageSorting.FilterVoucher;
         var pageRequest = new PageRequest(key, PageRequestReader.ReadPageSize(payload),
             detail ? null : PageRequestReader.ReadSort(payload, catalog), detail ? null : PageRequestReader.ReadSearch(payload, catalog), IncludeTotalCount: key is null);
-        // 只用「未預期借貸組合」一個條件時，Criteria Selection 摘要與工作底稿都以整張傳票計算；
+        // 只用「未預期借貸組合」一個條件時，Criteria Selection 摘要與工作底稿都以整張傳票計算。
         // 這裡的符合分錄數與展開分錄用同一個判斷，畫面才不會和報告不同。
         var wholeVoucher = JetAuditProgram.UsesLegacyWholeVoucherRows(spec);
         var page = savedScenario is null

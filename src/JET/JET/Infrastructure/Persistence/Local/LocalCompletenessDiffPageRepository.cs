@@ -6,7 +6,7 @@ namespace JET.Infrastructure;
 
 /// <summary>
 /// 分頁讀出完整性測試有差異的科目。用的是 <see cref="ValidationProcedures.CompletenessDiffCte"/>，
-/// 只列 <c>tb_s &lt;&gt; gl_s</c> 的科目；排序、搜尋與換頁見 <see cref="CompletenessAccountPageQuery"/>。
+/// 只列 <c>tb_s &lt;&gt; gl_s</c> 的科目。排序、搜尋與換頁見 <see cref="CompletenessAccountPageQuery"/>。
 /// 正式輸出讀完整份清單時改用 <see cref="ICompletenessDiffStreamRepository"/>，一個查詢讀完，彙總只算一次。
 /// </summary>
 public sealed class LocalCompletenessDiffPageRepository(ILocalProjectDatabase database)

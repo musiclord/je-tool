@@ -298,7 +298,7 @@ public sealed class PrescreenProgramTests
             ResultId: "run",
             GeneratedUtc: new DateTimeOffset(2025, 12, 31, 0, 0, 0, TimeSpan.Zero),
             PrepStartDate: prepStartDate,
-            // 沒有核准日或建立人員時，可用欄位清單不含這兩欄。
+            // 沒有核准日或建立人員時，可用欄位清單不列入缺少的那一欄。
             AvailableGlFields: JetFieldCatalog.GlFields
                 .Select(static field => field.SemanticIdentity)
                 .Where(field => (hasApprovalDate || field != JetFieldCatalog.GlApprovalDate)

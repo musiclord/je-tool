@@ -15,7 +15,7 @@ internal static partial class CommittedOperationLog
     /// <summary>產生報告時的提醒。</summary>
     internal const string ReportAppendFailedWarning = "檔案已產生，但這次產生的檔案沒有寫入操作紀錄。";
 
-    /// <summary>寫入成功回傳 null；失敗回傳提醒句，由呼叫端放進回應的 warnings。</summary>
+    /// <summary>寫入成功回傳 null。失敗回傳提醒句，由呼叫端放進回應的 warnings。</summary>
     public static async Task<string?> AppendAsync(
         IProjectOperationLog operationLog, string projectId, ProjectOperationEvent operationEvent, ILogger? logger,
         string failedWarning = AppendFailedWarning)
@@ -53,7 +53,7 @@ internal static partial class CommittedOperationLog
             false => null
         };
 
-    /// <summary>把提醒接在既有提醒後面；沒有提醒時原樣回傳。</summary>
+    /// <summary>把提醒接在既有提醒後面。沒有提醒時原樣回傳。</summary>
     public static IReadOnlyList<string> WithWarning(IReadOnlyList<string> warnings, string? warning) =>
         warning is null ? warnings : [.. warnings, warning];
 

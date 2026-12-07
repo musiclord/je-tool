@@ -16,9 +16,11 @@ namespace JET.Tests.Application;
 /// - 範本列出的科目是 GL 與 TB 的聯集：repo 讀回的清單要包含只在 GL、只在 TB 與兩邊都有的科目，並依科目編號升冪排列。只在 GL 的科目不帶 GL 的名稱，B 欄寫「Not in TB」。
 /// - 下拉選單：writer 寫出的檔案讀回後，C4 的 DataValidation 是 list 型、開啟 inCellDropdown，清單裡有五個內建分類。A、B 欄已填，C 欄留空。
 /// - 往返：產生範本、填好 C 欄後，再經 import.accountMapping.fromFile 匯入，account_mapping 要寫入正確的分類。
-/// - handler 端到端：GL 與 TB 已確認配對時寫出範本檔，rowCount 要等於獨立重算的 diff 列數。
+/// - handler 端到端：GL 與 TB 已確認配對時寫出範本檔，rowCount 要等於完整性測試逐科目比對的 CTE 列出的科目數。
 ///
-/// 預期結果一律用獨立的參數化 SQL 重算（DemoProjectPipeline.QueryScalarAsync），或用 ClosedXML 讀回檔案核對。
+/// 預期結果用帶參數的 SQL 重新計算（DemoProjectPipeline.QueryScalarAsync）、用 ClosedXML 讀回檔案，或直接寫死預期值來核對。
+/// 科目數的重算沿用產品的 ValidationProcedures.CompletenessDiffCte，範本查詢也建立在同一份 CTE 上，
+/// 所以這裡確認的是範本列數和完整性測試的科目數一致，不是另寫一套條件。小型資料另用寫死的 3 個科目核對。
 /// 測試資料用 InlineWorkbookProject 建的自含小型資料，或 DemoProjectPipeline 的固定示範資料。
 /// </summary>
 public sealed class AccountMappingTemplateExportTests
@@ -72,7 +74,7 @@ public sealed class AccountMappingTemplateExportTests
         // 共有 1101 取 TB 的名稱「現金」，不取 GL 的「現金_GL」。
         Assert.Equal("現金", rows.Single(r => r.AccountNumber == "1101").AccountName);
 
-        // 獨立重算：diff 的列數是 3，等於 GL 與 TB 合起來不重複的 account_number 個數。
+        // 用完整性測試的 CTE 重算：diff 的列數是 3，等於 GL 與 TB 合起來不重複的 account_number 個數。
         var diffCount = await DemoProjectPipeline.QueryScalarAsync(
             host, projectId, ValidationProcedures.CompletenessDiffCte(SqliteDialect.Instance) + "\nSELECT COUNT(*) FROM diff;",
             ("@periodStart", "2025-01-01"), ("@periodEnd", "2025-12-31"));
@@ -692,7 +694,7 @@ public sealed class AccountMappingTemplateExportTests
         }
     }
 
-    // ================= handler 端到端：寫檔並確認 rowCount 等於獨立重算的 diff 列數 =================
+    // ================= handler 端到端：寫檔並確認 rowCount 等於完整性測試 CTE 的 diff 列數 =================
 
     [Fact]
     public async Task ExportAccountMappingTemplate_Demo_WritesFile_RowCountMatchesDiff()
@@ -714,7 +716,7 @@ public sealed class AccountMappingTemplateExportTests
         Assert.False(data.TryGetProperty("outputPath", out _));
         Assert.True(File.Exists(outputPath), "handler 應把報告寫到目前案件資料夾");
 
-            // rowCount 要等於獨立重算的本期 diff 列數，也就是 GL 與 TB 合起來的科目數。
+            // rowCount 要等於用完整性測試 CTE 重算的本期 diff 列數，也就是 GL 與 TB 合起來的科目數。
             var diffCount = await DemoProjectPipeline.QueryScalarAsync(
                 host, ctx.ProjectId, ValidationProcedures.CompletenessDiffCte(SqliteDialect.Instance) + "\nSELECT COUNT(*) FROM diff;",
                 ("@periodStart", "2025-01-01"), ("@periodEnd", "2025-12-31"));

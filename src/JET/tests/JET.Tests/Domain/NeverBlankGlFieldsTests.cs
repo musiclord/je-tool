@@ -125,7 +125,7 @@ public sealed class NeverBlankGlFieldsTests
             Context(mapping, ApprovalDateModeNames.Mapped)));
     }
 
-    // 「非空白」與「空白也列入」在一定有值的欄位上不改變結果，已存的情境照樣能用。
+    // 「非空白」與「空白也列入」在一定有值的欄位上不改變結果，已儲存情境照樣能用。
     [Theory]
     [InlineData(JetFieldCatalog.GlAmount)]
     [InlineData(JetFieldCatalog.GlDate)]

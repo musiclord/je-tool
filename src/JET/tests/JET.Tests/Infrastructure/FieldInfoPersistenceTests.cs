@@ -6,7 +6,7 @@ using Xunit;
 namespace JET.Tests.Infrastructure;
 
 /// <summary>
-/// 與舊版等價的欄位定義寫進本地資料庫、再讀回來的結果。
+/// 核對與舊版等價的欄位定義寫進本地資料庫、再讀回來的結果。
 /// 預期值由小型資料集手算。讀取器怎麼從儲存格得出這些欄位資訊，另由讀取器的測試驗證。
 /// </summary>
 public sealed class FieldInfoPersistenceTests
@@ -333,7 +333,7 @@ public sealed class FieldInfoPersistenceTests
     }
 
     /// <summary>
-    /// 來源列只能列舉一次，第二次列舉就丟出例外；欄位定義要在 staging writer 寫入來源列的
+    /// 來源列只能列舉一次，第二次列舉就丟出例外。欄位定義要在 staging writer 寫入來源列的
     /// 同一個 await foreach 裡一起彙總 observation。
     /// </summary>
     private sealed class ThrowOnSecondEnumerationRows(IReadOnlyList<StagingRow> rows)

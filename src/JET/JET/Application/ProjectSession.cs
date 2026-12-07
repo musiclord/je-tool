@@ -32,7 +32,7 @@ public sealed class ProjectSession : IProjectSessionPublisher
         }
     }
 
-    /// <summary>目前案件的快照；沒有作用中案件時為 null。只由 <see cref="Enter(string, ProjectRepositories)"/> 發布。</summary>
+    /// <summary>目前案件的快照。沒有作用中案件時為 null。只由 <see cref="Enter(string, ProjectRepositories)"/> 發布。</summary>
     internal ActiveProject? Current
     {
         get
@@ -60,7 +60,7 @@ public sealed class ProjectSession : IProjectSessionPublisher
         Enter(projectId, repositories);
 
     /// <summary>
-    /// 只有目前案件仍是 <paramref name="expectedProjectId"/> 時才清除並回傳 true；已經換成別的案件時不動，回傳 false。
+    /// 只有目前案件仍是 <paramref name="expectedProjectId"/> 時才清除並回傳 true。已經換成別的案件時不動，回傳 false。
     /// 這樣比較晚才執行的放鎖或刪除，不會把這段期間已經切換過去的新案件清掉。
     /// </summary>
     public bool Leave(string expectedProjectId)

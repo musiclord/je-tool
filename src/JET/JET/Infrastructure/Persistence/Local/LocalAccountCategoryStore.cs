@@ -76,7 +76,7 @@ public sealed class LocalAccountCategoryStore(ILocalProjectDatabase database) : 
 
     /// <summary>
     /// 在呼叫端的交易裡把案件的科目分類整份換成 <paramref name="replacement"/>，版本加一，並重寫上下層對照表。
-    /// 分類設定儲存與科目配對匯入新增分類都走這裡；要不要清除下游結果由呼叫端決定。
+    /// 分類設定儲存與科目配對匯入新增分類都走這裡。要不要清除下游結果由呼叫端決定。
     /// </summary>
     internal static async Task<AccountCategorySnapshot> ReplaceWithinAsync(
         System.Data.Common.DbConnection connection,
@@ -180,7 +180,7 @@ public sealed class LocalAccountCategoryStore(ILocalProjectDatabase database) : 
             }
         }
 
-        // 已存篩選情境不會阻擋分類刪除：分類設定的修改會在同一交易內清掉全部情境（上游修改清除下游）。
+        // 已儲存情境不會阻擋分類刪除：分類設定的修改會在同一交易內清掉全部情境（上游修改清除下游）。
     }
 
     private static void EnsureRevision(int expected, int actual)
@@ -206,7 +206,7 @@ internal static class AccountCategoryStoreSupport
         categories.FirstOrDefault(item => string.Equals(item.CategoryId, categoryId, StringComparison.Ordinal))?.Label
         ?? "要刪除的分類";
 
-    /// <summary>只有仍被科目配對使用的分類會擋下刪除。已存篩選情境會隨分類修改一併清除，所以不算在擋下刪除的原因裡。</summary>
+    /// <summary>只有仍被科目配對使用的分類會擋下刪除。已儲存情境會隨分類修改一併清除，所以不算在擋下刪除的原因裡。</summary>
     internal static string InUseMessage(string categoryId, IReadOnlyList<AccountCategory> categories) =>
         $"科目分類「{DisplayLabel(categoryId, categories)}」仍有科目使用，請先把這些科目改到其他分類。";
 }

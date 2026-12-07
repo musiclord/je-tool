@@ -441,7 +441,7 @@ public sealed class ImportAndMappingHandlersTests
             Assert.Equal(5, glImport.GetProperty("rowCount").GetInt32());
             Assert.Equal(7, glImport.GetProperty("columns").GetArrayLength());
 
-            // 尚未匯入 TB 就先確認配對時，應回報 no_import_batch
+            // 尚未匯入 TB 就先確認 TB 配對時，應回報 no_import_batch
             var noBatch = await Assert.ThrowsAsync<JetActionException>(
                 () => host.DispatchAsync(
                     "mapping.commit.tb",

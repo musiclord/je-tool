@@ -5,7 +5,7 @@ namespace JET.Infrastructure;
 
 /// <summary>
 /// 分頁讀出借貸不平的傳票，分頁用 keyset 方式：用上一頁最後一筆的排序鍵接下一頁。
-/// 先依 voucher_number 彙總，留下 SUM(amount_scaled) 不是 0 的傳票，包成子查詢；
+/// 先依 voucher_number 彙總，留下 SUM(amount_scaled) 不是 0 的傳票，包成子查詢。
 /// 排序、搜尋與換頁條件由 <c>KeysetPaging.Plan</c> 依 <c>ResultPageSorting.VoucherBalance</c> 組出，套在子查詢外層，
 /// 沒有指定排序時依 voucher_number 升冪。LIMIT 的寫法取自 <see cref="ISqlDialect"/>。
 /// </summary>

@@ -7,9 +7,9 @@ namespace JET.Application;
 
 /// <summary>
 /// import.accountMapping.fromFile：匯入科目配對檔。
-/// 格式固定三欄：科目代號、科目名稱、標準化分類。匯入時直接轉成正式資料，不必另外確認配對；
+/// 格式固定三欄：科目代號、科目名稱、標準化分類。匯入時直接轉成正式資料，不必另外確認配對。
 /// 匯入暫存表 pbc_account_mapping 與正式資料表 account_mapping 由 store 在同一個交易裡寫入。
-/// 科目配對是整份替換的設定檔，只能整份取代；mode 不是 replace 就回 unsupported_mode。
+/// 科目配對是整份替換的設定檔，只能整份取代。mode 不是 replace 就回 unsupported_mode。
 /// </summary>
 public sealed partial class ImportAccountMappingFromFileHandler : IApplicationActionHandler
 {
@@ -128,7 +128,7 @@ public sealed partial class ImportAccountMappingFromFileHandler : IApplicationAc
             hasRevenue = result.State.HasRevenue,
             hasCounterpart = result.State.HasCounterpart,
             blankCategoryCount = result.State.BlankCategoryCount,
-            // 匯入後案件的科目分類，和 project.load 的 accountCategory 同一個形狀；匯入檔帶來新的分類名稱時已經包含新增的自訂分類。
+            // 匯入後案件的科目分類，和 project.load 的 accountCategory 同一個形狀。匯入檔帶來新的分類名稱時已經包含新增的自訂分類。
             accountCategory = new
             {
                 revision = result.Import.Categories.Revision,

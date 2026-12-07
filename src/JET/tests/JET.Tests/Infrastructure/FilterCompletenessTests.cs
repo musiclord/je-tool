@@ -351,7 +351,7 @@ public sealed class FilterCompletenessTests
         await Check("""{"type":"fieldValue","field":"approvalDate","operator":"dayOfMonthNotIn","values":["1","01"]}""", ["A|1"]);
         await Check("""{"type":"fieldValue","field":"approvalDate","operator":"dayOfMonthNotIn","values":["1"],"includeBlank":true}""", ["A|1", "A|2"]);
         await Check("""{"type":"fieldValue","field":"glDate","operator":"dayOfMonthIn","values":["28","31"]}""", []);
-        // 包含任一文字可以接受多個關鍵字。不包含任何文字是它的反面，摘要空白的 A|2 預設不列入。
+        // 包含任一文字可以接受多個關鍵字。不包含任何文字是它的反面，摘要是空白的 A|2 預設不列入。
         await Check("""{"type":"fieldValue","field":"description","operator":"contains","values":["START","nothing"]}""", ["A|1"]);
         await Check("""{"type":"fieldValue","field":"description","operator":"notContains","values":["start","LITERAL"]}""", []);
         await Check("""{"type":"fieldValue","field":"description","operator":"notContains","value":"literal"}""", ["A|1"]);
@@ -483,7 +483,7 @@ public sealed class FilterCompletenessTests
     public void InvalidConditions_ExplainWhatMustBeCorrected(string rule) =>
         Assert.NotEmpty(FilterScenarioValidator.Validate(Scenario(rule), new(false, true, false, HasAnyAccountCategory: true) { MoneyScale = 100 }));
 
-    // 核心金額照舊版的數字條件一律只比較絕對值，
+    // 核心金額照舊版的做法，數字條件一律只比較絕對值，
     // 所以 amountBasis 只接受 absolute，沒有帶或帶 signed 都當成內容損毀。畫面送出時一律會帶上 absolute。
     [Theory]
     [InlineData("""{"type":"fieldValue","field":"amount","operator":"greaterThan","value":"10"}""", "field_value_amount_basis_missing")]

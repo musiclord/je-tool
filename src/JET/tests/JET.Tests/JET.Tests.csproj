@@ -8,7 +8,8 @@
     <IsTestProject>true</IsTestProject>
     <OutputType>Exe</OutputType>
     <UseMicrosoftTestingPlatformRunner>true</UseMicrosoftTestingPlatformRunner>
-    <!-- CancellationToken.None 是測試的固定輸入，部分案例專門驗證取消行為。 -->
+    <!-- xUnit1051 要求呼叫可取消的方法時傳入測試框架提供的 CancellationToken。
+         測試刻意傳入 CancellationToken.None 當固定輸入，部分案例專門驗證取消行為，所以只關掉這一條，其他分析警告照常檢查。 -->
     <NoWarn>$(NoWarn);xUnit1051</NoWarn>
     <Configurations>Debug;Release</Configurations>
     <EnableWindowsTargeting Condition="'$(OS)' != 'Windows_NT'">true</EnableWindowsTargeting>

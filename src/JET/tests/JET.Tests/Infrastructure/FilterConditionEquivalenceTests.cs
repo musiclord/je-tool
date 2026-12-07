@@ -45,10 +45,10 @@ public sealed class FilterConditionEquivalenceTests
     {
         var expected = TrailingZeroHits[digits];
         var replacement = $$"""{"type":"fieldValue","field":"amount","operator":"endsWithDigits","values":["{{new string('0', digits)}}"],"amountBasis":"absolute"}""";
-        // 以子條件組排除主單位整數為零的金額。
+        // 以子條件組排除整數部分為零的金額。
         if (digits == 1)
             replacement = $$"""{"type":"group","combinator":"AND","conditions":[{{replacement}},{"type":"fieldValue","field":"amount","operator":"greaterThanOrEqual","value":"1","amountBasis":"absolute"}]}""";
-        // 每一種寫法都要命中上面的固定答案。
+        // 改寫後的條件仍要命中上面的固定答案。
         var actual = await Hits(fixture, replacement);
         Assert.True(expected.SequenceEqual(actual), $"固定答案：{string.Join(", ", expected)}；改寫結果：{string.Join(", ", actual)}");
     }

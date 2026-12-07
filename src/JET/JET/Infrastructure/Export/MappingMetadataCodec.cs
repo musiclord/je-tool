@@ -7,7 +7,7 @@ namespace JET.Infrastructure;
 
 /// <summary>
 /// 把已確認的 GL 與 TB 欄位配對編成 JSON，以及從 JSON 讀回來。寫出報告的程式、寫出底稿的程式與讀回 Excel 的程式共用這一份。
-/// 辨識標記、版本號與存放的儲存格位置定義在 Domain 的 <see cref="MappingMetadataFormat"/>；寫出與讀回都只接受目前的第 2 版。
+/// 辨識標記、版本號與存放的儲存格位置定義在 Domain 的 <see cref="MappingMetadataFormat"/>。寫出與讀回都只接受目前的第 2 版。
 /// </summary>
 internal static class MappingMetadataCodec
 {
@@ -88,8 +88,8 @@ internal static class MappingMetadataCodec
 
     /// <summary>
     /// 六份正式報表共用的隱藏工作表 JET_Metadata（<see cref="ReportWorkbookMetadataCodec"/> 寫出）裡的確認配對。
-    /// 外層另有期間、過帳狀態政策與科目分類版本，這裡只取 mapping；各資料集多出的來源批次與確認時間不讀。
-    /// 匯出時 TB 還沒確認配對的話 tb 是 null；JET 匯出的六種檔案都能帶入配對。
+    /// 外層另有期間、過帳狀態政策與科目分類版本，這裡只取 mapping。各資料集多出的來源批次與確認時間不讀。
+    /// 匯出時 TB 還沒確認配對的話 tb 是 null。JET 匯出的六種檔案都能帶入配對。
     /// </summary>
     public static MappingDraftMetadata DecodeReportWorkbook(string json)
     {

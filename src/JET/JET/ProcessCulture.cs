@@ -16,7 +16,7 @@ internal static class ProcessCulture
         CultureInfo.DefaultThreadCurrentCulture = culture;
     }
 
-    /// <summary>已經是西元曆，或這個地區沒有西元曆可選時原樣回傳；否則回傳只換掉日曆的複本，不改動傳入的文化。</summary>
+    /// <summary>已經是西元曆，或這個地區沒有西元曆可選時原樣回傳。否則回傳只換掉日曆的複本，不改動傳入的文化。</summary>
     internal static CultureInfo WithGregorianCalendar(CultureInfo culture)
     {
         if (culture.DateTimeFormat.Calendar is GregorianCalendar)

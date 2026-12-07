@@ -6,7 +6,7 @@ namespace JET.Infrastructure;
 /// 匯出報告、底稿與工作檔時，檔案寫不進去的兩種情形：所在磁碟已滿，以及沒有寫入權限。
 /// 這兩種情形重新下載 JET 也沒有用，所以轉成寫明是哪裡、原因與使用者接下來能做什麼的訊息，不說成範本無法讀取或填入。
 /// 案件資料夾裡的輸出檔、案件位置裡的報告鎖檔，以及 Windows 暫存資料夾裡的暫存檔，各用各的句子，
-/// 呼叫端依例外來自哪一種檔案選用。磁碟已滿依 Windows 的錯誤碼判斷；其他例外不轉。
+/// 呼叫端依例外來自哪一種檔案選用。磁碟已滿依 Windows 的錯誤碼判斷。其他例外不轉。
 /// </summary>
 internal static class ExportFileWriteErrors
 {
@@ -31,7 +31,7 @@ internal static class ExportFileWriteErrors
         Translate(exception, CaseLocationDiskFull, CaseLocationNoWriteAccess);
 
     /// <summary>
-    /// 例外來自寫出程式放在 Windows 暫存資料夾裡的暫存檔時使用；判斷方式和 <see cref="TryTranslate"/> 相同，句子改寫暫存資料夾。
+    /// 例外來自寫出程式放在 Windows 暫存資料夾裡的暫存檔時使用。判斷方式和 <see cref="TryTranslate"/> 相同，句子改寫暫存資料夾。
     /// </summary>
     internal static JetActionException? TryTranslateTemporaryFolder(Exception exception) =>
         Translate(exception, TemporaryFolderDiskFull, TemporaryFolderNoWriteAccess);

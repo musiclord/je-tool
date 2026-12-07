@@ -33,14 +33,14 @@ public static class SupportFailureDiagnostics
         }
         catch (Exception markError) when (markError is NotSupportedException or ArgumentException)
         {
-            // 少數例外的 Data 是唯讀；記不下階段不影響原本的例外。
+            // 少數例外的 Data 是唯讀。記不下階段不影響原本的例外。
         }
 
         return false;
     }
 
     /// <summary>
-    /// 合併整條例外鏈的附註。Stages 由外到內排列；同一個欄位以最內層的值為準。
+    /// 合併整條例外鏈的附註。Stages 由外到內排列。同一個欄位以最內層的值為準。
     /// </summary>
     public static SupportFailureContext? Find(Exception error)
     {
@@ -80,7 +80,7 @@ public sealed record SupportFailureContext(
     IReadOnlyDictionary<string, object?> Fields);
 
 /// <summary>
-/// 一次操作目前做到哪一步。dispatcher 每次操作開始時建立一份紀錄；handler 與它呼叫的元件進入主要步驟時呼叫
+/// 一次操作目前做到哪一步。dispatcher 每次操作開始時建立一份紀錄。handler 與它呼叫的元件進入主要步驟時呼叫
 /// <see cref="Enter"/>。操作失敗或取消時，dispatcher 把最後進入的步驟記到例外上，成為支援日誌的 failure_stage。
 /// 紀錄跟著這次操作的非同步流程走，同時進行的其他操作看不到。不經 dispatcher 的呼叫沒有紀錄，這時呼叫 Enter 什麼都不做。
 /// </summary>
@@ -88,7 +88,7 @@ public static class SupportOperationStage
 {
     private static readonly AsyncLocal<Recorder?> CurrentRecorder = new();
 
-    /// <summary>目前這次操作的紀錄；不經 dispatcher 的呼叫沒有紀錄，是 null。</summary>
+    /// <summary>目前這次操作的紀錄。不經 dispatcher 的呼叫沒有紀錄，是 null。</summary>
     public static Recorder? Current => CurrentRecorder.Value;
 
     public static void Enter(string stage)
@@ -99,7 +99,7 @@ public static class SupportOperationStage
         }
     }
 
-    /// <summary>dispatcher 在一次操作開始時呼叫；回傳的紀錄在操作結束時讀出最後進入的步驟。</summary>
+    /// <summary>dispatcher 在一次操作開始時呼叫。回傳的紀錄在操作結束時讀出最後進入的步驟。</summary>
     public static Recorder Begin()
     {
         var recorder = new Recorder();

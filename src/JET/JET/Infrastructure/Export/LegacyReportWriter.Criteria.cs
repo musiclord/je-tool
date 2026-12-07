@@ -9,12 +9,12 @@ namespace JET.Infrastructure;
 
 internal sealed partial class LegacyReportWriter
 {
-    /// <summary>條件篩選報告的情境列從第 5 列起，一個已存情境一列，列數就是已存情境上限。</summary>
+    /// <summary>條件篩選報告的情境列從第 5 列起，一個已儲存情境一列，列數就是已儲存情境的上限。</summary>
     private const int CriteriaFirstScenarioRow = 5;
 
     /// <summary>
     /// 「#Criteria Select」工作表最後一欄的欄名與值：照舊版 JET 的 Final_TAG，
-    /// 符合條件的分錄寫「Y」，同一張傳票的其他分錄留白；欄名照用。
+    /// 符合條件的分錄寫「Y」，同一張傳票的其他分錄留白。欄名照用。
     /// </summary>
     internal const string CriteriaMatchedColumnName = "Final_TAG";
 
@@ -143,7 +143,7 @@ internal sealed partial class LegacyReportWriter
 
     /// <summary>
     /// 一批一批交出這個情境的整張傳票分錄。第一次取批時用一個查詢讀完整個情境，命中傳票只算一次，
-    /// 結果依傳票號碼、同一張傳票照原本的列順序寫進暫存檔；之後每批從暫存檔接著讀，不再查資料庫。
+    /// 結果依傳票號碼、同一張傳票照原本的列順序寫進暫存檔。之後每批從暫存檔接著讀，不再查資料庫。
     /// </summary>
     private async Task<PageResult<CriteriaVoucherRow>> ReadCriteriaVoucherRowsAsync(
         CriteriaSelectionReportContext context,

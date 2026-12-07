@@ -84,7 +84,7 @@ public sealed class JetFieldCatalogTests
                 "amount", JetFieldValueKind.Amount, "amount_scaled", false, "傳票金額_JE", true),
             Slot("drCrDebitCode", "借方代碼", 16, false, ["side", "flag"], true, false,
                 "amount", JetFieldValueKind.Amount, "amount_scaled", false, "傳票金額_JE", true),
-            // 貸方代碼；GL 金額方式是 side 與 flag 時會用到。
+            // 貸方代碼在 GL 金額方式是 side 或 flag 時必填。
             Slot("drCrCreditCode", "貸方代碼", 17, false, ["side", "flag"], true, false,
                 "amount", JetFieldValueKind.Amount, "amount_scaled", false, "傳票金額_JE", true),
             // 過帳碼_JE 照舊版列為過帳狀態的輸出欄名。

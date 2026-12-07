@@ -7,7 +7,7 @@ namespace JET.Tests.Architecture;
 /// </summary>
 public sealed class MappingMetadataMirrorTests
 {
-    // 核對第三步有 restore-mapping-from-report 入口並呼叫 mappingRestoreDraft；畫面程式沒有 restore-mapping-draft 入口與 bindRestoreMappingDraft。
+    // 核對第三步的 mapping-step.js 有 restore-mapping-from-report 入口並呼叫 mappingRestoreDraft，而且沒有 restore-mapping-draft 入口與 bindRestoreMappingDraft。
     // 入口的行為由前端測試的「bringing a mapping from a report」核對。
     [Fact]
     public void RestoreUi_IsTheReportEntryOnTheMappingStep_AndTheWithdrawnEntryStaysAway()

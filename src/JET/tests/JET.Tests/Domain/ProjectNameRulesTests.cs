@@ -5,7 +5,7 @@ namespace JET.Tests.Domain;
 
 /// <summary>
 /// 案件名稱與 projectId 的字元規則（ProjectNameRules），同時用來防止路徑穿越（path traversal）。
-/// 允許的字元白名單必須涵蓋舊版 32 碼十六進位 GUID，讓既有案件無須遷移即可沿用。
+/// 允許的字元白名單必須涵蓋較早案件使用的 32 碼十六進位 GUID，讓既有案件無須遷移即可沿用。
 /// </summary>
 public sealed class ProjectNameRulesTests
 {
@@ -14,7 +14,7 @@ public sealed class ProjectNameRulesTests
     [InlineData("Audit Case (2025)")]
     [InlineData("查核案 （甲）")]
     [InlineData("案件_2025-Q1")]
-    [InlineData("a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6")] // 舊版 32 碼十六進位 GUID 仍須合法（無須遷移）
+    [InlineData("a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6")] // 較早案件使用的 32 碼十六進位 GUID 仍須合法（無須遷移）
     public void IsValid_AcceptsLegalNamesAndLegacyGuids(string name)
         => Assert.True(ProjectNameRules.IsValid(name));
 

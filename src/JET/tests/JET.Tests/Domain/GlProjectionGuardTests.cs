@@ -5,7 +5,7 @@ namespace JET.Tests.Domain;
 
 /// <summary>
 /// GL 借貸總額全為 0 的判定（Domain 純函式）。GL 沒有分錄時不在檢查範圍，有分錄且借方與貸方總額都是 0 才算退化，
-/// 任一側不是 0 就算正常。對應的情境是借貸金額欄配到傳票總額，逐列淨額一定是 0。
+/// 任一側不是 0 就算正常。對應的情境是借貸金額欄誤配到傳票總額，逐列淨額一定是 0。
 /// </summary>
 public sealed class GlProjectionGuardTests
 {

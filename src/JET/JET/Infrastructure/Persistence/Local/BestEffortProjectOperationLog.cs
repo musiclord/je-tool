@@ -7,7 +7,7 @@ namespace JET.Infrastructure;
 /// 本機案件的操作紀錄包裝。本機案件寫入操作紀錄失敗時不會阻擋主要作業：
 /// 重新匯入、重新配對與匯出報告的主要資料已經提交，紀錄表損壞也照常回報成功，
 /// 失敗只記一筆不含訊息、路徑或 SQL 的支援日誌事件。取消照常往外丟。
-/// 寫不進操作紀錄時回報成功並提醒：TryAppendAsync 回 false，重新匯入與重新配對據此附提醒；
+/// 寫不進操作紀錄時回報成功並提醒：TryAppendAsync 回 false，重新匯入與重新配對據此附提醒。
 /// 確認配對前讀不到紀錄表時 TryRequiresMappingRecommitAuditAsync 回 null，重新配對同樣附提醒。
 /// </summary>
 public sealed class BestEffortProjectOperationLog(IProjectOperationLog inner, ILogger logger) : IProjectOperationLog
@@ -44,7 +44,7 @@ public sealed class BestEffortProjectOperationLog(IProjectOperationLog inner, IL
         CancellationToken cancellationToken) =>
         await TryRequiresMappingRecommitAuditAsync(projectId, dataset, cancellationToken) ?? false;
 
-    /// <summary>讀取失敗時記一筆支援日誌後回 null，表示無法判斷；呼叫端不寫紀錄，照樣提醒。</summary>
+    /// <summary>讀取失敗時記一筆支援日誌後回 null，表示無法判斷。呼叫端不寫紀錄，照樣提醒。</summary>
     public async Task<bool?> TryRequiresMappingRecommitAuditAsync(
         string projectId,
         string dataset,

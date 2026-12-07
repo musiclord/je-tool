@@ -7,7 +7,8 @@ namespace JET.Tests.Architecture;
 /// <summary>
 /// 檢查條件中文標籤在前後端是否一致（比照 <see cref="SupportedActionsParityTests"/> 的做法）：Domain 的
 /// <see cref="FilterConditionLabels"/> 為正本，前端 <c>ui-core.js</c> 的標籤常數必須與之逐鍵相等。
-/// 如果標籤只改了一邊，Criteria summary 與前端藍色 read-back 就會出現落差，這裡逐鍵比對兩邊，不一致時測試就會失敗。
+/// 標籤只改了一邊時，條件篩選報告與工作底稿裡的條件文字會和第五步畫面上的條件讀回不一致。
+/// 這裡逐鍵比對兩邊，不一致時測試就會失敗。
 /// <c>PRESCREEN_RULES</c> 採雙向比對，因此新增 row-tag 鍵卻漏掉前端（如 <c>nonAuthorizedPreparer</c>）時會立即失敗。
 /// </summary>
 public sealed class FilterConditionLabelMirrorTests
@@ -25,7 +26,7 @@ public sealed class FilterConditionLabelMirrorTests
     [Fact]
     public void PrescreenKeyOptions_MirrorDomainLabels_Bidirectional()
     {
-        // PRESCREEN_RULES 的標籤串接 11 與 6 的門檻常數，只抓字面值的正則會把文字截斷，所以從 JS 自己的常數求出完整文字；
+        // PRESCREEN_RULES 的標籤由 FrontendConstantTextReader 讀取，標籤串接 PRESCREEN_DEFAULTS 的整數常數時，也從 JS 自己的常數求出完整文字。
         // Domain 只作另一側比對，全部鍵逐一核對。
         // 一條規則只有一個定義，前端只有一份 PRESCREEN_RULES。
         var frontend = FrontendConstantTextReader.ValueLabels(ReadUiCore(), "PRESCREEN_RULES");

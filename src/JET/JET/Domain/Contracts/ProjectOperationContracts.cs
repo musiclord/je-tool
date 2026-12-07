@@ -98,8 +98,8 @@ public interface IProjectOperationLog
     }
 
     /// <summary>
-    /// Internal lifecycle check only: true when the latest data.reimport for this dataset is newer than
-    /// its latest mapping.recommit. This is not a wire query or user-facing audit browser.
+    /// 比較同一份資料最近一次重新匯入與重新確認配對的紀錄。
+    /// 重新匯入較晚時回傳 true，表示這次確認配對要記一筆重新配對。
     /// </summary>
     Task<bool> RequiresMappingRecommitAuditAsync(
         string projectId,

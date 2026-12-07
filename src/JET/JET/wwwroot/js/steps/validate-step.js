@@ -61,7 +61,7 @@
     return sections.length === 1 ? sections[0] : { kind: 'sections', sections: sections };
   }
 
-  // 預篩選命中的第一頁快取，以 resultId + '|' + prescreenKey 為鍵；完整明細仍由使用者以 keyset 逐頁載入。
+  // 預篩選命中的第一頁快取，以 resultId + '|' + prescreenKey 為鍵。完整明細仍由使用者以 keyset 逐頁載入。
   // 每次新的 run 都有新的 resultId，所以不會用到舊的快取，而是重新抓取。
   var prescreenPreviewCache = {};
   var detailPreviewProject = null;
@@ -367,7 +367,7 @@
   // 分頁數字欄靠右，和 detailHtml 的 numeric 對齊。
   function amountColumn(cell) { return { cell: cell, className: 'preview-table__amount' }; }
 
-  // 「核准日不在期間」的明細多一欄傳票核准日，接在總帳日期後面，使用者才看得出核准日落在哪一天；其他類別不顯示這一欄。
+  // 「核准日不在期間」的明細多一欄傳票核准日，接在總帳日期後面，使用者才看得出核准日落在哪一天。其他類別不顯示這一欄。
   function showsApprovalDate(category) { return category === 'approvalDateNotInPeriod'; }
 
   // 讀不成日期的傳票核准日在 GL 裡也是空的，所以後端另外帶來源那一格的原文，這一格寫「無法辨識：」加上原文，和真的空白分開。
@@ -800,7 +800,7 @@
     }
   ];
 
-  // RuleCatalog 的兩條 Aggregate 規則是第四步主要呈現的內容，其餘 RowTag 規則畫成可展開的逐筆輔助訊號。
+  // RuleCatalog 的兩條 Aggregate 規則是第四步主要呈現的內容，其餘逐筆標記分錄的 RowTag 規則放在可展開的「篩選結果」區。
   // 這裡只決定呈現順序，不另外計算，也不改變命中集合。
   var PRESCREEN_AGGREGATE_ITEMS = PRESCREEN_ITEMS.slice(4, 6);
   var PRESCREEN_SIGNAL_ITEMS = PRESCREEN_ITEMS.slice(0, 4).concat(PRESCREEN_ITEMS.slice(6));
@@ -1083,7 +1083,7 @@
   function mappingDifferenceRowsHtml(info) {
     if (!info) { return ''; }
     var view = mappingDifferenceView(info);
-    // 兩份清單只留名稱與筆數，免得說明太多。
+    // 兩份清單只留名稱與科目數，免得說明太多。
     return ['mappingOnly', 'unmapped'].map(function (kind) {
       var count = view.counts[kind];
       return '<li>' +
@@ -1896,7 +1896,7 @@
         Ui.run('匯入科目配對範本', function () {
           return importAccountMappingSource({ filePath: pick.filePath, fileName: pick.fileName, sheetName: pick.sheetName })
             .then(function (data) {
-              // 匯入失敗時留著選擇，使用者可以改選工作表再試；成功後收起來。
+              // 匯入失敗時保留這次的選擇，讓使用者改選工作表再試，匯入成功後才收起來。
               if (accountSheetPick === pick) { accountSheetPick = null; Store.touch(); }
               return data;
             });

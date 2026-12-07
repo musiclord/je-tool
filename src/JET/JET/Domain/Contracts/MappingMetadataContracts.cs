@@ -98,7 +98,7 @@ public sealed record GlRdeFieldMetadata(
 
 /// <summary>
 /// GL mapping v2 的投影設定。過帳狀態、核准日、人工與自動分錄、RDE 與往下填補的欄位，
-/// 都由這一份 options 驗證、投影並保存，免得 provider 或 metadata reader 各自解讀。
+/// 都由這一份 options 驗證、投影並儲存，免得 provider 或 metadata reader 各自解讀。
 /// </summary>
 public sealed record GlMappingOptions(
     string ApprovalDateMode,
@@ -113,7 +113,7 @@ public sealed record GlMappingOptions(
     public IReadOnlyList<string> FillDownFields { get; init; } = [];
 
     /// <summary>
-    /// 確認配對時往下填補了幾格。這個數字由投影算出並跟著配對保存，重開案件後，第三步摘要與報告的配對資訊才寫得出來。
+    /// 確認配對時往下填補了幾格。這個數字由投影算出並跟著配對儲存，重開案件後，第三步摘要與報告的配對資訊才寫得出來。
     /// 請求不帶這個數字，配對沒有這個數字時是 0。
     /// </summary>
     public long FillDownCount { get; init; }
@@ -261,7 +261,7 @@ public static class GlMappingOptionsRules
     /// 往下填補的欄位只能是有來源欄的 GL 非字面值欄位，而且不能重複。回傳的清單照欄位目錄的順序排好。
     /// 借方與貸方代碼是字面值而非來源欄，傳票文件項次自動編號與「與總帳日期相同」的核准日則沒有來源欄，所以這些都不能填補。
     /// 填補是針對來源欄做的，配到同一個來源欄的其他欄位實際上也會被填補，所以依來源欄成組一起列入，
-    /// 回應、保存與摘要才寫得出所有被填補的欄位。
+    /// 回應、儲存與摘要才寫得出所有被填補的欄位。
     /// </summary>
     public static IReadOnlyList<string> NormalizeFillDownFields(
         IReadOnlyDictionary<string, string> mapping,

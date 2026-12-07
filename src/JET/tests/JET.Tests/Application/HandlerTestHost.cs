@@ -34,7 +34,7 @@ internal sealed class HandlerTestHost : IDisposable
         _projectsRoot = projectsRootPath ?? _root.Path;
         _diagnostic = enableDevTools ? new RingBufferLoggerProvider(capacity: 10_000) : null;
         DiagnosticLogDirectory = withDiagnosticLogFile ? Path.Combine(_root.Path, "logs") : null;
-        // 每個 host 預設有唯一的 principal，各測試的身分互不相同；需要兩個 host 用同一個身分的測試，要明確傳入同一個 principalName。
+        // 每個 host 預設有唯一的 principal，各測試的身分互不相同。需要兩個 host 用同一個身分的測試，要明確傳入同一個 principalName。
         Principal = principalName ?? $"test-principal-{Guid.NewGuid():N}";
         MonitorOptions = operationMonitorOptions ?? QuietMonitorOptions;
         _runtime =AppCompositionRoot.CreateRuntime(
@@ -90,7 +90,7 @@ internal sealed class HandlerTestHost : IDisposable
 
     public IReadOnlyList<(string EventName, object Payload)> PublishedEvents => _events.Published;
 
-    /// <summary>手寫的 recording stub；host 邊界不使用 mock framework。</summary>
+    /// <summary>手寫的 recording stub，因為 host 邊界不使用 mock framework。</summary>
     private sealed class RecordingEventPublisher : IJetEventPublisher
     {
         public List<(string EventName, object Payload)> Published { get; } = [];
@@ -151,13 +151,13 @@ internal sealed class HandlerTestHost : IDisposable
 
         public Task RevealInExplorerAsync(string path, CancellationToken cancellationToken)
         {
-            // 測試環境不開啟檔案總管；host.openFolder 的委派驗證改由 recording stub 處理。
+            // 測試環境不開啟檔案總管，host.openFolder 的委派另由 recording stub 驗證。
             return Task.CompletedTask;
         }
 
         public void RequestExit()
         {
-            // 測試環境沒有視窗可關閉；host.exitApp 的呼叫驗證改由 recording stub 處理。
+            // 測試環境沒有視窗可關閉，host.exitApp 的呼叫另由 recording stub 驗證。
         }
     }
 }

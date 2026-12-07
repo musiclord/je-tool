@@ -5,9 +5,9 @@ namespace JET.Tests.Architecture;
 
 public sealed class LegacyFormCatalogTests
 {
-    // 舊目錄放在測試夾具，只供等價測試與對照使用；
-    // 正式程式與後端都不解讀目錄代號。規則和舊表相同，只有 G、H、I、J、T 的名稱與說明有 7 處
-    // 寫成「總帳日期」與「GL」。
+    // 舊版篩選條件的目錄（A 到 U 共 21 項）只放在測試夾具，給對照舊版的測試使用。
+    // 正式的前端與後端程式都不讀這份目錄的代號。
+    // 目錄裡的規則照舊版，G、H、I、J、T 的名稱與說明共有 7 處用語改成「總帳日期」與「GL」。
     internal static JsonObject ReadCatalog()
     {
         var root = new DirectoryInfo(AppContext.BaseDirectory);

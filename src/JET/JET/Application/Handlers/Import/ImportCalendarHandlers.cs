@@ -7,7 +7,7 @@ namespace JET.Application;
 
 /// <summary>
 /// import.holiday 與 import.makeupDay 的共同流程。
-/// Payload 是 `{ dates: ["yyyy-MM-dd", …] }`。每次匯入整份取代同一種日期：先清掉原本的，再寫入這一批；重複的日期只存一次。
+/// Payload 是 `{ dates: ["yyyy-MM-dd", …] }`。每次匯入整份取代同一種日期：先清掉原本的，再寫入這一批。重複的日期只存一次。
 /// </summary>
 public abstract class ImportCalendarHandler : IApplicationActionHandler
 {
@@ -64,7 +64,7 @@ public abstract class ImportCalendarHandler : IApplicationActionHandler
         var updated = document with { CalendarImported = true };
         if (document.CalendarImported != true)
         {
-            // 日期清單已經整份取代並提交。接著把 CalendarImported 記成 true，這一步不理會呼叫端的取消要求；
+            // 日期清單已經整份取代並提交。接著把 CalendarImported 記成 true，這一步不理會呼叫端的取消要求，
             // 否則匯入零筆的清單已經生效，案件卻會因為取消而一直停在「從未匯入」。存檔失敗時例外照樣往外丟，重新匯入一次會得到相同的結果。
             await _projectStore.SaveAsync(updated, CancellationToken.None);
         }
@@ -203,7 +203,7 @@ public abstract class ImportCalendarFromFileHandler : IApplicationActionHandler
         var updated = document with { CalendarImported = true };
         if (document.CalendarImported != true)
         {
-            // 檔案已經整份轉成日期清單，取代也已提交；和 ImportCalendarHandler 一樣，記下 CalendarImported 時不理會呼叫端的取消要求。
+            // 檔案已經整份轉成日期清單，取代也已提交。和 ImportCalendarHandler 一樣，記下 CalendarImported 時不理會呼叫端的取消要求。
             await _projectStore.SaveAsync(updated, CancellationToken.None);
         }
     }
@@ -243,8 +243,8 @@ public sealed class ImportMakeupDayFromFileHandler : ImportCalendarFromFileHandl
 
 /// <summary>
 /// calendar.setNonWorkingDays：設定這個案件一週哪幾天是休息日，用 .NET DayOfWeek 的數字，週日是 0、週六是 6，
-/// 預設週六與週日。設定記在案件資料庫，同時寫進設定檔，作業以資料庫為準；它會影響週末過帳、週末核准兩條預篩選規則與週末的篩選條件。
-/// Payload 是 `{ days: [int, …] }`；值要在 0 到 6 之間，否則回 invalid_payload。
+/// 預設週六與週日。設定記在案件資料庫，同時寫進設定檔，作業以資料庫為準。它會影響週末過帳、週末核准兩條預篩選規則與週末的篩選條件。
+/// Payload 是 `{ days: [int, …] }`。值要在 0 到 6 之間，否則回 invalid_payload。
 /// </summary>
 public sealed class CalendarSetNonWorkingDaysHandler : IApplicationActionHandler
 {

@@ -86,7 +86,7 @@ public sealed class HighRiskSummaryScenariosTests
     [Fact]
     public async Task LazyMaterialize_WhenResultEmptyButScenariosExist_BackfillsThenCounts()
     {
-        // 惰性補算：情境定義留在 filter_scenario，但 filter_hit 已清空（模擬重投影後尚未重跑 filter.commit），
+        // 惰性補算：情境定義留在 filter_scenario，但 filter_hit 已清空（模擬開案時規則升版、結果還沒重算的狀態），
         // 呼叫 highRiskSummaryScenarios 時，要先重用 materializer 補算，再回傳摘要。
         using var host = new HandlerTestHost();
         var ctx = await DemoProjectPipeline.SetupAsync(host);
@@ -115,7 +115,7 @@ public sealed class HighRiskSummaryScenariosTests
     }
 
     // 第五步的分錄筆數要和過往底稿相同。只用「未預期借貸組合」一個條件時，預覽、
-    // 已存情境摘要與傳票清單都用整張命中傳票的分錄數（和 Criteria Selection 摘要同一個判斷）。其他情境維持直接符合的分錄數。
+    // 已儲存情境摘要與傳票清單都用整張命中傳票的分錄數（和條件篩選報告的摘要同一個判斷）。其他情境維持直接符合的分錄數。
     // 獨立答案：傳票清單逐張列出的期間內全部分錄加總，走的是另一條 GROUP BY 查詢。
     [Fact]
     public async Task UnexpectedAccountPairAlone_ScreensCountWholeVoucherRows_OtherScenariosKeepDirectRows()

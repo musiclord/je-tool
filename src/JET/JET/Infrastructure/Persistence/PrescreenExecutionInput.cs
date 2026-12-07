@@ -24,7 +24,7 @@ internal sealed record PrescreenExecutionInput(
     /// <summary>「分錄金額中有連續 0 的尾數」的 0 的個數，照請求帶入。</summary>
     internal required int ZerosThreshold { get; init; }
 
-    /// <summary>預篩選計數用的條件環境；尾零規則讀這裡的 0 的個數。</summary>
+    /// <summary>預篩選計數用的條件環境。尾零規則讀這裡的 0 的個數。</summary>
     internal FilterConditionContext FilterContext() =>
         new(MoneyScale, PrepStartDate, PeriodStart, PeriodEnd, NonWorkingDays, GlPopulationScope.AuditPeriod)
         {

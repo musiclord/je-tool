@@ -32,7 +32,7 @@ internal enum WorkingPaperScenarioTagScope
     HitVoucherRows
 }
 
-/// <summary>Application 已驗證並選入底稿的情境 metadata。它取自案件已存的情境，個數與順序也和已存情境相同。</summary>
+/// <summary>Application 已驗證並選入底稿的情境 metadata。它取自案件已儲存的情境，個數與順序也和已儲存情境相同。</summary>
 internal sealed record WorkingPaperScenarioSelection(
     int Position,
     string Name,

@@ -9,8 +9,8 @@ using JET.Domain;
 namespace JET.Infrastructure;
 
 /// <summary>
-/// 用一個查詢讀完正式工作底稿 step4 的資料。查詢先從已保存的 filter_hit 找出不重複的傳票號碼與情境位置，
-/// 再只對命中的傳票彙總它在 GL 的全部分錄；傳票號碼是 NULL 的命中分錄各自輸出一列。
+/// 用一個查詢讀完正式工作底稿 step4 的資料。查詢先從已儲存的 filter_hit 找出不重複的傳票號碼與情境位置，
+/// 再只對命中的傳票彙總它在 GL 的全部分錄。傳票號碼是 NULL 的命中分錄各自輸出一列。
 /// 結果由一個只能往前讀的 reader 逐列輸出，不像畫面那樣每 200 列一頁、每一頁都重新掃過整個 GL。
 /// </summary>
 internal static class WorkingPaperHighRiskVoucherStreamReader

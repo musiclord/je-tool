@@ -5,7 +5,7 @@ namespace JET.Application;
 
 /// <summary>
 /// 第五步情境名稱與篩選動機留白時，依條件補上的文字。名稱或動機留白也能儲存，
-/// 由系統依條件產生；畫面上自動帶入的文字和這裡產生的文字必須相同，所以這裡逐字照前端
+/// 由系統依條件產生。畫面上自動帶入的文字和這裡產生的文字必須相同，所以這裡逐字照前端
 /// filter-step-sources.js 的 <c>automaticMetadata</c>、<c>commonScenarioRationale</c> 與 <c>uniqueAutomaticName</c> 寫，
 /// 兩邊共用 tests/JET.Tests/Fixtures/filter-scenario-automatic-metadata.json 的固定答案。
 /// </summary>
@@ -16,8 +16,8 @@ internal static class FilterScenarioAutomaticMetadata
         ["檢視符合以下條件的分錄：", "依已設定的條件組合篩選分錄，檢視"];
 
     /// <summary>
-    /// 名稱或動機留白時補上自動文字，有填的欄位原樣保留。<paramref name="otherNames"/> 是清單上其他已存情境的名稱，
-    /// 自動名稱撞名時照前端附上數字；編輯中的情境不和自己比。
+    /// 名稱或動機留白時補上自動文字，有填的欄位原樣保留。<paramref name="otherNames"/> 是清單上其他已儲存情境的名稱，
+    /// 自動名稱撞名時照前端附上數字。編輯中的情境不和自己比。
     /// </summary>
     internal static (string Name, string Rationale) Resolve(
         JsonElement scenario,
@@ -89,7 +89,7 @@ internal static class FilterScenarioAutomaticMetadata
         return (name, rationale);
     }
 
-    // 有卡片時依卡片順序每張一行，有評估說明的寫評估說明，其餘寫卡片名稱；自訂條件每條一行「自訂：」加條件說明。
+    // 有卡片時依卡片順序每張一行，有評估說明的寫評估說明，其餘寫卡片名稱。自訂條件每條一行「自訂：」加條件說明。
     private static string CommonRationale(
         IReadOnlyList<(JsonElement Rule, string? Card)> rules,
         FilterScenarioMetadataContext context)
@@ -189,7 +189,7 @@ internal sealed record FilterScenarioMetadataContext(
     string PeriodEnd,
     int? ZerosThreshold = null)
 {
-    /// <summary>GL 中每一筆都有值的欄位；自動名稱與動機裡這些欄位的條件不寫空白怎麼處理，和畫面上自動帶入的文字相同。</summary>
+    /// <summary>GL 中每一筆都有值的欄位。自動名稱與動機裡這些欄位的條件不寫空白怎麼處理，和畫面上自動帶入的文字相同。</summary>
     internal IReadOnlyList<string>? NeverBlankGlFields { get; init; }
 
     internal static FilterScenarioMetadataContext Create(
@@ -218,7 +218,7 @@ internal sealed record FilterScenarioMetadataContext(
 
 /// <summary>
 /// 常用篩選條件十張卡片的代號、卡片名稱與評估說明，逐字鏡像前端 ui-core.js 的 <c>FILTER_COMMON_CONDITIONS</c>，
-/// 順序也相同；自動動機依這個順序列卡片。兩邊是否一致由 FilterCommonConditionsMirrorTests 檢查。
+/// 順序也相同。自動動機依這個順序列卡片。兩邊是否一致由 FilterCommonConditionsMirrorTests 檢查。
 /// </summary>
 internal static class FilterCommonConditions
 {

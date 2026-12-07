@@ -9,7 +9,7 @@ namespace JET.Infrastructure;
 /// <remarks>
 /// 使用規則：
 /// <list type="bullet">
-/// <item><see cref="AppendAsync"/> 的 <c>values</c> 要照建立寫入器時給的欄位清單順序排；清單沒列的欄位與自動編號由實作補上。</item>
+/// <item><see cref="AppendAsync"/> 的 <c>values</c> 要照建立寫入器時給的欄位清單順序排。清單沒列的欄位與自動編號由實作補上。</item>
 /// <item><see cref="AppendAsync"/> 回來時已經把那一次的 <c>values</c> 用完，呼叫端可以在 await 之後重用同一個陣列。</item>
 /// <item>呼叫 <see cref="CompleteAsync"/> 之後，同一個交易裡接下來的命令讀得到寫入的列。
 ///   呼叫端要等讀匯入暫存表的 reader 迴圈結束後才呼叫，而且要在 commit 之前。</item>
@@ -24,6 +24,6 @@ public interface IBulkRowWriter : IAsyncDisposable
     /// </summary>
     Task AppendAsync(object?[] values, CancellationToken cancellationToken);
 
-    /// <summary>結束寫入。之後同一個交易裡的命令讀得到寫入的列；要在 reader 關閉之後、commit 之前呼叫。</summary>
+    /// <summary>結束寫入。之後同一個交易裡的命令讀得到寫入的列。要在 reader 關閉之後、commit 之前呼叫。</summary>
     Task CompleteAsync(CancellationToken cancellationToken);
 }

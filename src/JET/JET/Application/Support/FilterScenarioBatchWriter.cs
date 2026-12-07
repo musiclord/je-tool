@@ -22,11 +22,11 @@ internal sealed record FilterScenarioStores(
     IReportStore ReportStore);
 
 /// <summary>
-/// 第五步一次只存、刪或改名一個情境，重新檢查則一次檢查全部已存情境。只改名稱與動機時不經過下面的整批寫回，
+/// 第五步一次只存、刪或改名一個情境，重新檢查則一次檢查全部已儲存情境。只改名稱與動機時不經過下面的整批寫回，
 /// 只更新那一個情境的定義列，存好的結果都不動。
-/// 後端是已存情境的唯一來源：畫面只送正在處理的那一個，其他情境由這裡從資料庫讀出、照原樣寫回，
+/// 後端是已儲存情境的唯一來源：畫面只送正在處理的那一個，其他情境由這裡從資料庫讀出、照原樣寫回，
 /// 不經畫面重組，也不用儲存規則重新檢查。寫回的內容由 <see cref="FilterScenarioRuleUpgrade.PlanWrite"/> 決定：
-/// 平常儲存只算這一個情境的結果、移除只刪這一個的結果，其他情境存好的結果不重算；有不合格的情境時只寫定義、
+/// 平常儲存只算這一個情境的結果、移除只刪這一個的結果，其他情境存好的結果不重算。有不合格的情境時只寫定義、
 /// 清掉結果，高風險條件彙總、報告與第六步維持鎖住。
 /// </summary>
 internal static class FilterScenarioBatchWriter
@@ -104,7 +104,7 @@ internal static class FilterScenarioBatchWriter
     }
 
     /// <summary>
-    /// 儲存一個情境。<c>position</c> 為 null 表示新增情境或「另存為新情境」，加在清單最後；有值時取代清單上那一個，
+    /// 儲存一個情境。<c>position</c> 為 null 表示新增情境或「另存為新情境」，加在清單最後。有值時取代清單上那一個，
     /// 而且 <c>expectedName</c> 必須是資料庫那一筆的名稱，否則不寫入。只用儲存規則檢查這一個。
     /// </summary>
     internal static Change PlanSave(
@@ -151,7 +151,7 @@ internal static class FilterScenarioBatchWriter
             throw FilterScenarioErrorDetails.ForScenario(exception, target, ShownName(scenarioElement));
         }
 
-        // 名稱或動機留白時依條件補上自動文字；撞名時和第五步畫面一樣附上數字，編輯中的情境不和自己比。
+        // 名稱或動機留白時依條件補上自動文字。撞名時和第五步畫面一樣附上數字，編輯中的情境不和自己比。
         var (persistName, persistRationale) = FilterScenarioAutomaticMetadata.Resolve(
             scenarioElement,
             canonical.Spec,
@@ -197,7 +197,7 @@ internal static class FilterScenarioBatchWriter
         return new Change(batch, target, FilterScenarioWriteMode.KeepOthersVerbatim);
     }
 
-    /// <summary>移除清單上的一個情境；其他情境不重新檢查、不改內容。</summary>
+    /// <summary>移除清單上的一個情境。其他情境不重新檢查、不改內容。</summary>
     internal static Change PlanRemove(IReadOnlyList<SavedFilterScenario> saved, JsonElement payload)
     {
         var position = ReadPosition(payload, required: true)!.Value;
@@ -311,7 +311,7 @@ internal static class FilterScenarioBatchWriter
     /// <summary>
     /// 只改清單上一個情境的名稱與篩選動機。條件、篩選範圍與規則版本照原樣寫回，所以不重算命中；
     /// 名稱或動機留白時和儲存一樣依條件補上，撞名與名稱長度也用儲存的規則檢查。
-    /// 名稱與動機都和原本相同時回 null，不寫入，保存時間也不變。
+    /// 名稱與動機都和原本相同時回 null，不寫入，儲存時間也不變。
     /// </summary>
     internal static (int Position, SavedFilterScenario? Renamed) PlanRename(
         Prepared prepared,
@@ -571,7 +571,7 @@ internal static class FilterScenarioBatchWriter
         return position;
     }
 
-    /// <summary>畫面上這個情境目前的名稱；比對時不修剪空白，必須與資料庫那一筆完全相同。</summary>
+    /// <summary>畫面上這個情境目前的名稱。比對時不修剪空白，必須與資料庫那一筆完全相同。</summary>
     private static string ReadExpectedName(JsonElement payload) =>
         payload.TryGetProperty("expectedName", out var property) && property.ValueKind == JsonValueKind.String
             ? property.GetString()!

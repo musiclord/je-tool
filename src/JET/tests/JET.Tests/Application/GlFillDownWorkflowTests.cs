@@ -9,7 +9,7 @@ namespace JET.Tests.Application;
 /// <summary>
 /// 「往下填補空白」的固定答案。這個功能在第三步確認配對時執行：
 /// 使用者勾選已配對的 GL 欄位後，確認配對時會把那些欄位來源欄的空白補成上一列的值，PBC-GL 保持原樣，
-/// 配對確認的回應寫出填了幾格。勾選跟著配對保存，重開案件時會帶回來。要改選擇只需重新確認配對，照既有的失效規則處理。
+/// 配對確認的回應寫出填了幾格。勾選跟著配對一起儲存，重開案件時會帶回來。要改選擇只需重新確認配對，照既有的失效規則處理。
 /// 合成資料是傳票號碼與傳票日期只寫在每張傳票第一列的總帳，另配一個攸關資料元素欄，確認第二遍投影也照同一份填補。
 /// </summary>
 public sealed class GlFillDownWorkflowTests
@@ -153,7 +153,7 @@ public sealed class GlFillDownWorkflowTests
             Strings(loaded.GetProperty("mapping").GetProperty("gl").GetProperty("fillDownFields")));
     }
 
-    // 填了幾格會跟著已確認的配對保存，重開案件時第三步摘要看得到。取消勾選並重新確認後是 0，這個數字同樣隨配對保存。
+    // 填了幾格會跟著已確認的配對一起儲存，重開案件時第三步摘要看得到。取消勾選並重新確認後是 0，這個數字同樣隨配對儲存。
     [Theory]
     [InlineData("sqlite")]
     public async Task FillDown_CountIsSavedWithTheConfirmedMapping(string provider)

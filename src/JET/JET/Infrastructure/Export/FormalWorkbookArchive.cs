@@ -25,7 +25,7 @@ internal enum FormalWorkbookLayout
 
 /// <summary>
 /// 正式輸出檔的壓縮檔。工作表內容寫出時直接壓縮進輸出檔，資料列寫出後就不留在記憶體，
-/// 明細有幾百萬列也一樣；樣式表、workbook、摘要頁這些小的修改，則留在暫存的小活頁簿裡用 OpenXML SDK 改，
+/// 明細有幾百萬列也一樣。樣式表、workbook、摘要頁這些小的修改，則留在暫存的小活頁簿裡用 OpenXML SDK 改，
 /// 寫完後再把小活頁簿其餘的項目逐一複製進輸出檔。
 /// OpenXML SDK 開啟可寫的活頁簿時，會把每個改過的項目整份未壓縮地留在記憶體，等關閉時才壓縮寫出，
 /// 單一項目超過 2 GB 還會失敗，所以大量資料不經過它。
@@ -187,7 +187,7 @@ internal sealed class FormalWorkbookArchive : IDisposable
                     continue;
                 }
 
-                // 範本裡的圖片本來就沒有壓縮，壓縮後大小等於原始大小；這些項目照原樣不壓縮。
+                // 範本裡的圖片本來就沒有壓縮，壓縮後大小等於原始大小。這些項目照原樣不壓縮。
                 var level = entry.CompressedLength == entry.Length
                     ? CompressionLevel.NoCompression
                     : CompressionLevel.Optimal;
@@ -219,7 +219,7 @@ internal sealed class FormalWorkbookArchive : IDisposable
             }
         }
 
-        // 小活頁簿裡找不到的工作表，表示寫出後又被移除，或是項目名稱對不上；照樣收尾會留下沒有人引用的工作表。
+        // 小活頁簿裡找不到的工作表，表示寫出後又被移除，或是項目名稱對不上。照樣收尾會留下沒有人引用的工作表。
         var orphaned = _writtenEntries.Where(name => !skipped.Contains(name)).Order(StringComparer.Ordinal).ToArray();
         if (orphaned.Length > 0)
         {
@@ -547,7 +547,7 @@ internal sealed class FormalWorkbookArchive : IDisposable
         }
     }
 
-    /// <summary>寫進壓縮檔一個項目的串流；關閉時通知壓縮檔可以開始寫下一個項目。</summary>
+    /// <summary>寫進壓縮檔一個項目的串流。關閉時通知壓縮檔可以開始寫下一個項目。</summary>
     private sealed class EntryContentStream(Stream inner, Action closed) : Stream
     {
         private bool _disposed;

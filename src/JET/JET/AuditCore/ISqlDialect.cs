@@ -1,7 +1,7 @@
 namespace JET.AuditCore;
 
 /// <summary>
-/// 由資料庫引擎決定寫法的 SQL 片段：週末判定、不分大小寫包含、轉大寫、主單位整數商、參數命名等。
+/// 由資料庫引擎決定寫法的 SQL 片段：週末判定、不分大小寫包含、轉大寫、整數商、參數命名等。
 /// 實作只有 SQLite 一種。
 /// </summary>
 public interface ISqlDialect
@@ -17,7 +17,7 @@ public interface ISqlDialect
     string ContainsIgnoreCase(string columnExpr, string parameterName);
 
     /// <summary>
-    /// 把 expr 轉成大寫，作為不分大小寫比較與分組的鍵；條件值在 .NET 端用 <c>ToUpperInvariant()</c> 轉換。
+    /// 把 expr 轉成大寫，作為不分大小寫比較與分組的鍵。條件值在 .NET 端用 <c>ToUpperInvariant()</c> 轉換。
     /// SQLite 的連線把 <c>upper</c> 換成同一個 .NET 轉換。
     /// </summary>
     string Upper(string expr);

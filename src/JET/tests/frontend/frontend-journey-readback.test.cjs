@@ -1,13 +1,14 @@
 'use strict';
-// 把已存情境的條件讀回成句子的情境測試。
+// 把已儲存情境的條件讀回成句子的情境測試。
 //
-// 使用者重開案件，到第五步「已儲存情境」看每個已存情境的條件句子。已存情境可能含組內 AND 與 OR 混用、
-// 已不存在的欄位、已不在欄位配對中的攸關資料元素欄位，以及已停用的預篩選條件。重開時這些都要照樣讀得懂，
-// 而且讀回時不能改動已存的條件。這個檔只測讀回。
+// 使用者重開案件，到第五步「已儲存情境」分頁看每個情境的條件句子。這些情境可能含文字值清單（textSet）、
+// 組內 AND 與 OR 混用、攸關資料元素條件（typed）、已不存在的欄位、已不在欄位配對中的攸關資料元素欄位，
+// 以及已停用的預篩選條件。前三種現在的畫面已經做不出來，但重開時這些都要照樣讀得懂，而且讀回時不能改動已存的條件。
+// 舊式條件也要能編輯，編輯的部分在 frontend-journey-filter-saved.test.cjs，這個檔只測讀回。
 //
 // 預期句子寫死在 tests/JET.Tests/Fixtures/filter-readback-sentences.json，前後端共用同一份。
 //   - 後端：tests/JET.Tests/Application/FilterReadbackSentenceTests.cs 用 FilterConditionRenderer.Render 核對。
-//   - 前端：這個檔用正式的第五步畫面畫出已存情境清單，讀畫面上的句子核對。frontend-workflow.test.cjs 的讀回迴圈也讀同一份。
+//   - 前端：這個檔用正式的第五步畫面畫出已儲存情境清單，讀畫面上的句子核對。frontend-workflow.test.cjs 的讀回迴圈也讀同一份。
 // 預期句子是前後端一致的契約，所以逐字寫死、逐字比對，不由程式算出。
 //
 // 條件無法套用時的原因句子，以及儲存、移除與重新檢查，都不在這裡檢查。
@@ -20,7 +21,7 @@ const { plain, usageJourneyFixture } = require('./support/frontend-fixtures.cjs'
 
 const entries = JSON.parse(fs.readFileSync(path.join(__dirname, '../JET.Tests/Fixtures/filter-readback-sentences.json'), 'utf8'));
 
-// 畫出第五步，回傳每張已存情境卡片裡的條件句子，句首的「篩選條件：」已經拿掉。
+// 畫出第五步，回傳每張已儲存情境卡片裡的條件句子，句首的「篩選條件：」已經拿掉。
 function savedReadbacks(f) {
   f.draw('filter');
   return f.dom.content.querySelectorAll('.saved-scenario').map(card => {
@@ -41,7 +42,7 @@ function reopenedCase(rdeFields, scenarios, neverBlankGlFields) {
 
 for (const entry of entries) {
   test('readback: a reopened saved scenario reads back the shared literal sentence without changing it: ' + entry.id, () => {
-    // 已存情境由後端讀回，不帶前端的 __preserveJoins 等暫存鍵。名稱與說明是合成的。
+    // 已儲存情境由後端讀回，不帶前端的 __preserveJoins 等暫存鍵。名稱與說明是合成的。
     const scenario = { name: '合成-' + entry.id, rationale: '合成讀回', ...plain(entry.scenario) };
     const f = reopenedCase(entry.rdeFields, [scenario], entry.neverBlankGlFields);
     const before = plain(f.state.filter.savedScenarios);

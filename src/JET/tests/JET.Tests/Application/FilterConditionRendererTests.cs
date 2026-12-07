@@ -5,13 +5,12 @@ using Xunit;
 namespace JET.Tests.Application;
 
 /// <summary>
-/// 測試 <see cref="FilterConditionRenderer"/> 把條件 AST 轉成中文布林式文字的結果。
+/// 測試 <see cref="FilterConditionRenderer"/> 把條件 AST 寫成中文條件說明的結果。
 ///
-/// 預期值以前端 <c>filter-step-rules.js</c> 的 <c>readBackHtml</c> 與
-/// <c>ruleSummaryLabel(rule, 0)</c> 為準，逐一手算成字面斷言，確保產生的文字與前端
-/// <c>.scenario-readback__expr</c> 的讀回結果完全一致。標籤（週末過帳、假日過帳等）來自 Domain 的
-/// FilterConditionLabels（與前端對應，另有 FilterConditionLabelMirrorTests 負責檢查），這裡不重測標籤內容，
-/// 只驗證布林結構：組內組合器、組間運算子、內層括號、非營業日括號的讀回與空組過濾。
+/// 預期值照前端 <c>filter-step-rules.js</c> 的 <c>readBackHtml</c> 與 <c>ruleSummaryLabel(rule, 0)</c>
+/// 的寫法逐項手算，寫死在斷言裡。後端產生的文字要和前端條件讀回區塊（<c>.scenario-readback__expr</c>）的結構相同。
+/// 標籤（週末過帳、假日過帳等）來自 Domain 的 FilterConditionLabels（與前端對應，另有 FilterConditionLabelMirrorTests 負責檢查），
+/// 這裡不重測標籤內容，只驗證條件之間的結構：組內與組間的連接、內層括號、非營業日括號的讀回與空組過濾。
 ///
 /// 測試案例用決策表設計，以條件組數、組內規則數與有沒有非營業日為維度，每個測試是一個代表情境。
 /// 多數案例的 join 用大寫 AND 或 OR，和前端送出的值一致。讀回時 join 不分大小寫，也會去掉前後空白，另有案例專門核對這一點。
@@ -242,9 +241,9 @@ public sealed class FilterConditionRendererTests
         Assert.Equal("（傳票摘要 包含任一文字「調整」；空白不列入 且 金額絕對值 大於或等於「1000000」；空白不列入） 且 僅借方", result);
     }
 
-    // ---- 已存情境裡兩條預篩選自成一組的非營業日條件：照一般條件組讀回 ----
+    // ---- 已儲存情境裡兩條預篩選自成一組的非營業日條件：照一般條件組讀回 ----
     // 非營業日條件是組內的子條件組，讀回只在括號這一層辨識「週末過帳 或 假日過帳」。
-    // 已保存的情境不轉換，舊形狀照條件樹讀回，與重開後畫面顯示的兩條預篩選一致。
+    // 已儲存的情境不轉換，舊形狀照條件樹讀回，與重開後畫面顯示的兩條預篩選一致。
 
     [Fact]
     public void OldPresetOnlyGroup_WithLeadingEmptyGroup_RendersOrdinaryOrGroup()
@@ -441,7 +440,7 @@ public sealed class FilterConditionRendererTests
     public void ManualAndCombinator_SameShapeGroup_RendersAsNormalGroup()
     {
         // 使用者從自訂面板手動加入兩條預篩選（週末與假日）並以 AND 組合時，語意是「週末 且 假日」，
-        // 絕不可誤標為語意相反的「非營業日（週末或假日）」。保存當下的讀回文字顯示的就是「且」式。
+        // 絕不可誤標為語意相反的「非營業日（週末或假日）」。儲存當下的讀回文字顯示的就是「且」式。
         var result = Render(new
         {
             groups = new[] { new { join = "OR", conditions = new object[]
@@ -458,7 +457,7 @@ public sealed class FilterConditionRendererTests
     public void ManualOrCombinator_SingleSameShapeGroup_RendersAsNormalGroup()
     {
         // 使用者手動用「或」組成的同形組（單組情境）：送出時 toWireDraft 把 group join 收斂成 "OR"，也就是 scenarioJoin 的預設值。
-        // 保存當下的讀回把它當成一般可編輯組，寫成「預篩選：週末過帳 或 預篩選：假日過帳」，沒有預設區塊，FilterConditionRenderer 也照同樣的方式讀回。
+        // 儲存當下的讀回把它當成一般可編輯組，寫成「預篩選：週末過帳 或 預篩選：假日過帳」，沒有預設區塊，FilterConditionRenderer 也照同樣的方式讀回。
         var result = Render(new
         {
             groups = new[] { new { join = "OR", conditions = new object[]

@@ -4,7 +4,7 @@ using JET.Domain;
 
 namespace JET.Infrastructure;
 
-/// <summary>TB 必填文字欄整欄空白時提醒，不阻擋確認；欄位清單取自正式欄位目錄。</summary>
+/// <summary>TB 必填文字欄整欄空白時提醒，不阻擋確認。欄位清單取自正式欄位目錄。</summary>
 internal static class TbMappedColumnAudit
 {
     private static readonly (string FieldKey, string TargetColumn, string FriendlyName)[] RequiredTextColumns =

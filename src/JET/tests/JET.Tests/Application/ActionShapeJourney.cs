@@ -233,7 +233,7 @@ internal static class ActionShapeJourney
             var tbMapping = JsonSerializer.Deserialize<Dictionary<string, string>>(
                 demo.GetProperty("tb").GetProperty("mapping").GetRawText())!;
             var tbCsvPath = Track(TrialBalanceCsv(tbPath, tbMapping[TbMappingKeys.DebitAmount], tbMapping[TbMappingKeys.CreditAmount]));
-            // 使用者誤選一份報表格式的文字檔（整份只有一欄）：檢查與預覽都附上提醒，使用者沒有把它加入待匯入清單。
+            // 使用者誤選一份報表格式的文字檔（整份只有一欄）：檢查與預覽都附上提醒，使用者最後沒有匯入它。
             var reportLayoutPath = Track(Path.Combine(Path.GetTempPath(), $"jet-shape-report-{Guid.NewGuid():N}.txt"));
             File.WriteAllText(reportLayoutPath, "合成報表\n第一行\n第二行\n", new UTF8Encoding(false));
             await Send("import.inspectFile", new { filePath = reportLayoutPath });
@@ -598,7 +598,7 @@ internal static class ActionShapeJourney
             };
             await PreviewAsync(voucherDraft);
             await SaveAsync(voucherDraft, null);
-            // 條件本身沒有 join 的情境：後端存檔時 join 有給才留，所以已存情境裡可能有沒有 join 的條件。
+            // 條件本身沒有 join 的情境：後端存檔時 join 有給才留，所以已儲存情境裡可能有沒有 join 的條件。
             // filter-step-saved.js 的 editScenario 重開這種情境時照原樣送回存下的條件。名稱與動機算是使用者給的。
             var noJoinDraft = Scenario("借現金、貸非現金", "借方為現金，而整張傳票沒有貸方現金的分錄。", new JsonArray
             {
@@ -663,7 +663,7 @@ internal static class ActionShapeJourney
             var rechecked = await Send("filter.scenario.recheck", new { populationScope = Scope });
             var revision = rechecked.GetProperty("resultRef").GetProperty("revision").GetString()!;
             await PagedAsync("query.filterHitsPage", new JsonObject { ["scenarioPosition"] = 1 }, "voucherNumber", "SHAPE");
-            // 用到攸關資料元素的情境，命中明細會多出那個欄位。多種條件的情境（第 6 個）搜尋 SHAPE，命中列的攸關金額有空白。
+            // 用到攸關資料元素的情境，命中明細會多出那個欄位。舊式條件的情境（第 6 個）搜尋 SHAPE，命中列的攸關金額有空白。
             await Send("query.filterHitsPage", new
             {
                 scenarioPosition = 4, cursor = (string?)null, pageSize = 200, sort = (object?)null, search = (string?)null,
@@ -701,7 +701,7 @@ internal static class ActionShapeJourney
             });
 
             // 匯出後回頭修改上游資料。上游修改會清除下游：
-            // 已匯出的報告標成過期，已存情境全部清掉（AuditDependencyPolicy）。之後每個修改的回應都帶已匯出報告的狀態。
+            // 已匯出的報告標成過期，已儲存情境全部清掉（AuditDependencyPolicy）。之後每個修改的回應都帶已匯出報告的狀態。
             await Send("calendar.setNonWorkingDays", new { days = new[] { 0 } });
             // 這一段的再匯入，來源檔都用 Excel 的開檔方式占住。後端照樣匯入，回應會多一則檔案正被開著的提醒，
             // 契約才錄得到 warnings 與 openElsewhereWarnings 有內容時的形狀。
@@ -767,7 +767,7 @@ internal static class ActionShapeJourney
             // 欄位配對改了，驗證結果也跟著失效，所以這裡重跑資料驗證（原始總帳沒有差異），再存情境。
             var revalidated = await Send("validate.run");
             // 情境已被上游修改清掉，這時仍能匯出底稿，第三步與第四步留空。
-            // export-step.js 沒有已存情境時，送 null 的篩選版本與空的情境清單。
+            // export-step.js 沒有已儲存情境時，送 null 的篩選版本與空的情境清單。
             await Send("export.workingPaperStream", new
             {
                 validationResultId = revalidated.GetProperty("resultRef").GetProperty("resultId").GetString(),
@@ -926,7 +926,7 @@ internal static class ActionShapeJourney
         }
 
         // filter-vouchers.js 的傳票清單：換頁、點表頭排序與輸入號碼查看都帶第一頁的 queryRevision，游標和排序綁在一起。
-        // 展開傳票讀分錄時也帶 queryRevision。voucherRequest 是草稿（scenario）或已存情境（位置與版本）。
+        // 展開傳票讀分錄時也帶 queryRevision。voucherRequest 是草稿（scenario）或已儲存情境（位置與版本）。
         async Task VoucherPagesAsync(JsonObject voucherRequest)
         {
             JsonObject With(params (string Key, JsonNode? Value)[] fields)
@@ -1054,7 +1054,7 @@ internal static class ActionShapeJourney
     }
 
     /// <summary>
-    /// 畫面修改已存情境後送出的形狀（filter-step.js 的 projectWireScenario）：名稱、動機、有條件的組、編輯來源與來源標記。
+    /// 畫面修改已儲存情境後送出的形狀（filter-step.js 的 projectWireScenario）：名稱、動機、有條件的組、編輯來源與來源標記。
     /// </summary>
     private static JsonObject EditedScenarioWire(JsonElement summary)
     {

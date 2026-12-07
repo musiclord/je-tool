@@ -5,7 +5,7 @@ using Xunit;
 namespace JET.Tests.Application;
 
 /// <summary>
-/// 非營業日卡片有兩種已保存的形狀：存成獨立條件組，以及存成組內子條件組。
+/// 非營業日卡片有兩種已儲存的形狀：存成獨立條件組，以及存成組內子條件組。
 /// 這裡確認這兩種形狀都能儲存、重開、預覽與重新儲存，而且命中相同。符合原因照一般條件寫「第 N 組條件 M」。
 /// 現行的非營業日另外排除補班日，但本測試不把這兩種形狀的 AST 換成現行寫法。
 /// 兩種形狀的 source 是讀回時不認得的來源代碼，當成使用者手寫，名稱與動機本來就有，照樣能存回。
@@ -75,7 +75,7 @@ public sealed class FilterNonBusinessDayWorkflowTests
         var oldPage = await host.DispatchAsync("query.filterVoucherPage", JsonSerializer.Serialize(new { scenario = OldShape }));
         var newPage = await host.DispatchAsync("query.filterVoucherPage", JsonSerializer.Serialize(new { scenario = NewShape }));
         Assert.Equal("僅借方 且 （預篩選：週末過帳 或 預篩選：假日過帳）", oldPage.GetProperty("conditionText").GetString());
-        // 這種已保存的寫法不排除補班日，所以命中不變，條件文字用的名稱也不會宣稱排除了補班日。
+        // 這種已儲存的寫法不排除補班日，所以命中不變，條件文字用的名稱也不會宣稱排除了補班日。
         Assert.Equal("僅借方 且 （週末過帳 或 假日過帳）", newPage.GetProperty("conditionText").GetString());
 
         var voucher = newPage.GetProperty("rows")[0].GetProperty("voucherNumber").GetString();

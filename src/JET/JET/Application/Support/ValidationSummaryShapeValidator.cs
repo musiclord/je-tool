@@ -6,7 +6,7 @@ using JET.Domain;
 namespace JET.Application;
 
 /// <summary>
-/// 檢查已儲存的驗證結果摘要與預篩選結果摘要是不是目前版本的形狀；重新載入案件、後續步驟讀取結果與產生正式報表都用這裡檢查。
+/// 檢查已儲存的驗證結果摘要與預篩選結果摘要是不是目前版本的形狀。重新載入案件、後續步驟讀取結果與產生正式報表都用這裡檢查。
 /// logicVersion 只說明摘要自稱是哪個版本。這裡另外檢查欄位有沒有缺、有沒有重複、型別對不對，
 /// 以及不能同時成立的欄位有沒有互相矛盾。不合格時直接拒絕，不會用 0、false 或空陣列湊出目前版本的結果。
 /// </summary>
@@ -397,7 +397,7 @@ internal static class ValidationSummaryShapeValidator
         RequireNonNegativeLong(value, "blankAccountNumberCount");
         RequireNonNegativeLong(value, "blankVoucherNumberCount");
         RequireNonNegativeLong(value, "blankDescriptionCount");
-        // 「核准日不在期間」能檢查時是筆數、原因是 null；傳票核准日不可用時筆數是 null，原因寫缺什麼。
+        // 「核准日不在期間」能檢查時是筆數、原因是 null。傳票核准日不可用時筆數是 null，原因寫缺什麼。
         var approvalDateNotInPeriodNaReason = Property(value, "approvalDateNotInPeriodNaReason");
         if (approvalDateNotInPeriodNaReason.ValueKind == JsonValueKind.Null)
         {

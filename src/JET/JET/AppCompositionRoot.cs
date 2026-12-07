@@ -10,7 +10,7 @@ namespace JET;
 /// <summary>
 /// 程式啟動時建立各層物件並把它們接在一起的地方。這裡建立案件設定檔的存取、SQLite 案件資料庫、整組 repository、
 /// 日誌、全部的 action handler 與 <see cref="ActionDispatcher"/>，再包成 <see cref="JetApplicationRuntime"/> 交給視窗。
-/// 這些物件只在這個類別建立；視窗只呼叫 <c>CreateRuntime</c>。
+/// 這些物件只在這個類別建立。視窗只呼叫 <c>CreateRuntime</c>。
 /// </summary>
 public static partial class AppCompositionRoot
 {
@@ -34,9 +34,9 @@ public static partial class AppCompositionRoot
     }
 
     /// <summary>
-    /// 測試可以指定暫存的案件根目錄與開發工具開關；開關預設開啟，測試才涵蓋得到 dev.db.* 這些 action。
-    /// 測試還可以多交一個觀察 SQL 語句的物件，用來量資料庫的工作量；它排在監看模組之外，不影響監看模組的紀錄。
-    /// 呼叫端也可以包裝每個 action handler，並交給 runtime 一段啟動後在背景執行的工作；桌面程式本身兩者都不用。
+    /// 測試可以指定暫存的案件根目錄與開發工具開關。開關預設開啟，測試才涵蓋得到 dev.db.* 這些 action。
+    /// 測試還可以多交一個觀察 SQL 語句的物件，用來量資料庫的工作量。它排在監看模組之外，不影響監看模組的紀錄。
+    /// 呼叫端也可以包裝每個 action handler，並交給 runtime 一段啟動後在背景執行的工作。桌面程式本身兩者都不用。
     /// </summary>
     public static JetApplicationRuntime CreateRuntime(
         IHostShell hostShell,
@@ -90,7 +90,7 @@ public static partial class AppCompositionRoot
         var diagnostic = enableDevTools
             ? diagnosticLoggerProvider ?? new RingBufferLoggerProvider(DiagnosticLogCapacity)
             : null;
-        // 診斷日誌的檔案輸出只給開發用，和 ring buffer 同時收日誌；程式結束後可以直接讀這份 NDJSON 格式的執行紀錄。
+        // 診斷日誌的檔案輸出只給開發用，和 ring buffer 同時收日誌。程式結束後可以直接讀這份 NDJSON 格式的執行紀錄。
         // 只有啟用開發工具而且指定了目錄才建立。Release 不建立這份沒有去識別的檔案，只有上面去識別過的支援日誌。
         var diagnosticFile = diagnostic is not null && diagnosticLogDirectory is not null
             ? new NdjsonFileLoggerProvider(diagnosticLogDirectory)
@@ -382,7 +382,7 @@ public static partial class AppCompositionRoot
             ["summary_after_ms"] = options.SummaryAfter.TotalMilliseconds,
         };
 
-    /// <summary>每條 SQL 語句先讓額外的觀察者看過，再照常交給監看模組；語句的紀錄仍由監看模組負責。</summary>
+    /// <summary>每條 SQL 語句先讓額外的觀察者看過，再照常交給監看模組。語句的紀錄仍由監看模組負責。</summary>
     private sealed class AdditionalSqlStatementObserver(
         ISqlStatementObserver monitor,
         ISqlStatementObserver additional) : ISqlStatementObserver
@@ -435,7 +435,7 @@ public static partial class AppCompositionRoot
                 return;
             }
 
-            // 照建立的相反順序釋放：後列出的先釋放，所以本機檔案鎖會在 logger 之前釋放。
+            // 照列出的相反順序釋放：後列出的先釋放，所以本機檔案鎖會在 logger 之前釋放。
             for (var index = resources.Length - 1; index >= 0; index--)
             {
                 resources[index].Dispose();

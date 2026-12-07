@@ -17,12 +17,12 @@ internal sealed partial class LegacyReportWriter
 
     private const string PrescreenApprovalDateNotMappedMessage = "沒有設定傳票核准日欄位";
 
-    // 舊版原句在欄位名稱外加了括號；報告裡的欄位名稱照原樣寫、不加符號，所以這句只拿掉括號，其他字照舊版。
+    // 舊版原句在欄位名稱外加了括號。報告裡的欄位名稱照原樣寫、不加符號，所以這句只拿掉括號，其他字照舊版。
     private const string PrescreenPreparerNotMappedMessage =
         "因於資料欄未配對時未配對編制人員欄位，故此預篩選程序未執行";
 
     /// <summary>
-    /// 「財報準備日起核准」只因傳票核准日不可用而不能執行時，第四步存下的原因句；
+    /// 「財報準備日起核准」只因傳票核准日不可用而不能執行時，第四步存下的原因句。
     /// 和這句相同時照舊版寫「沒有設定傳票核准日欄位」，其他原因（例如期末財報準備日留空）照 JET 寫出原因。
     /// </summary>
     private static readonly string ApprovalDateUnavailableReason = JetRuleRequirements.PrescreenSentences(
@@ -229,7 +229,7 @@ internal sealed partial class LegacyReportWriter
             {
                 var worksheet = part.RequiredWorksheet();
                 // 摘要頁照範本的列：第 8 到 13 列是六項預先篩選程序，第 14 列是空白摘要。
-                // 每一列只寫狀態、結果、傳票數量與分錄筆數；程序名稱是範本印好的文字，說明只補第 8 列的日期與第 11 列的位數。
+                // 每一列只寫狀態、結果、傳票數量與分錄筆數。程序名稱是範本印好的文字，說明只補第 8 列的日期與第 11 列的位數。
                 var allowed = new List<string>
                 {
                     "E1", "E2", "E4", "E5", "C8", "C11"
@@ -375,7 +375,7 @@ internal sealed partial class LegacyReportWriter
         cells.SetText($"F{row}", "N/A");
     }
 
-    // 舊版有明細工作表時寫「符合預篩選條件之明細項請詳 [Rn] 工作表」；空白摘要是舊版另外加的規則，句子多「新增」兩個字。
+    // 舊版有明細工作表時寫「符合預篩選條件之明細項請詳 [Rn] 工作表」。空白摘要是舊版另外加的規則，句子多「新增」兩個字。
     private static string DetailSheetResultText(PrescreenReportDetailKind? kind, string sheetName) =>
         kind == PrescreenReportDetailKind.BlankDescription
             ? $"符合新增預篩選條件之明細項請詳 [{sheetName}] 工作表"
@@ -406,7 +406,7 @@ internal sealed partial class LegacyReportWriter
         var raw = cell.CellValue?.Text;
         if (cell.DataType?.Value == CellValues.SharedString && !string.IsNullOrWhiteSpace(raw))
         {
-            // 共用字串格的值是共用字串表的編號；不是編號、活頁簿沒有共用字串表或編號超出範圍，都是範本內容有問題。
+            // 共用字串格的值是共用字串表的編號。不是編號、活頁簿沒有共用字串表或編號超出範圍，都是範本內容有問題。
             var workbookPart = worksheetPart.GetParentParts()
                 .OfType<WorkbookPart>()
                 .Single();
@@ -441,7 +441,7 @@ internal sealed partial class LegacyReportWriter
         }
 
         // 每一條規則的明細都用一個查詢讀完全部 entry_id，再分批取回原始欄位。
-        // 列出整張命中傳票的規則（未預期借貸組合）這樣只算一次命中傳票；讀出的分錄與順序和畫面逐頁讀完相同。
+        // 列出整張命中傳票的規則（未預期借貸組合）這樣只算一次命中傳票。讀出的分錄與順序和畫面逐頁讀完相同。
         var entryIds = new BufferedEntryIds(ct => prescreenHitEntries.StreamEntryIdsAsync(
             context.ProjectId,
             ruleKey,

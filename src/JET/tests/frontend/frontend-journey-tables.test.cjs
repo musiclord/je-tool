@@ -13,7 +13,7 @@
 //   也會在換頁途中收合面板，資料又在這時更新。
 //   也會把視窗縮窄再拉寬，期間自己收合或展開，以及用鍵盤操作「其他資料」選單。
 //
-// 斷言原則是固定的畫面用字逐字比對，其他畫面文字只比對意思。
+// 斷言原則是只有定案的畫面用字逐字比對，其他畫面文字只比對意思。
 // 預期值一律寫字面值，例如明細每頁 200 筆，不讀正式常數。action payload 精確比對。
 // 全部用合成資料。訊息面板的句子、後端回傳的原因句子，以及第五步的儲存、移除、重新檢查流程，不在這個檔測試。
 // 測試程序的記憶體與時間上限見 support/resource-guard.cjs。
@@ -739,7 +739,7 @@ test('switching the preview dataset replaces the old table with a named loading 
   assert.equal(f.body().getAttribute('aria-busy'), null);
 });
 
-// 前端不顯示資料裡存的英文值。GL 與未納入測試的分錄兩頁的借貸欄，和結果表格一樣寫「借」「貸」。
+// 前端不露出系統用詞。GL 與未納入測試的分錄兩頁的借貸欄不顯示存下的 DEBIT、CREDIT，和結果表格一樣寫「借」「貸」。
 test('the GL preview shows debit and credit as 借 and 貸 instead of the stored English values', async () => {
   const f = await previewOpened();
   f.request('queryDataPreview').resolve({ columns: ['voucherNumber'], rows: [['FIRST']], totalCount: 1 }); await settle();

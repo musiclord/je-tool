@@ -17,7 +17,7 @@ public sealed class FilterHitMaterializerCancellationTests
     [Fact]
     public async Task MaterializeAsync_CancelledAfterClear_RollsBackOriginalHitSet()
     {
-        // 狀態轉換：從舊命中開始，在交易內執行 DELETE 後收到取消，必須 rollback，留下的是原本那一筆舊命中，內容也不變。
+        // 狀態轉換：從舊命中開始，在交易內執行 DELETE 後收到取消。這時必須 rollback，留下原本那一筆舊命中，內容也不變。
         using var root = new TempProjectRoot();
         var folder = new JetProjectFolder(root.Path);
         ILocalProjectDatabase database = new SqliteProjectDatabase(folder);

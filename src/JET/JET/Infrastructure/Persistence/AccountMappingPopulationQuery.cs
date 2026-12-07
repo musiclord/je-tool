@@ -9,7 +9,7 @@ namespace JET.Infrastructure;
 /// </summary>
 internal static class AccountMappingPopulationQuery
 {
-    /// <param name="prefix">資料表名稱前的限定詞；SQLite 使用空字串。</param>
+    /// <param name="prefix">資料表名稱前的限定詞。SQLite 使用空字串。</param>
     /// <param name="dialect">空白名稱與空白科目編號的判定照它的寫法。</param>
     /// <param name="useTbAccountNames">
     /// 畫面上的科目配對清單、「配對檔未列的科目」與資料預覽的科目配對用預設值：先取 TB 的名稱，TB 沒有名稱時取 GL 的名稱。

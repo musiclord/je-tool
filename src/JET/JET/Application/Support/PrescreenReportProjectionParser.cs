@@ -4,8 +4,8 @@ using JET.Domain;
 namespace JET.Application;
 
 /// <summary>
-/// 把 prescreen_result 裡保存的預篩選結果摘要 JSON，轉成寫報告的程式要用的 <see cref="PrescreenReportProjection"/>。
-/// JSON 欄位名稱只在 Application 解讀；轉出來的物件只有摘要內容，不帶整份 GL 資料列。
+/// 把 prescreen_result 裡儲存的預篩選結果摘要 JSON，轉成寫報告的程式要用的 <see cref="PrescreenReportProjection"/>。
+/// JSON 欄位名稱只在 Application 解讀。轉出來的物件只有摘要內容，不帶整份 GL 資料列。
 /// </summary>
 internal static class PrescreenReportProjectionParser
 {
@@ -36,7 +36,7 @@ internal static class PrescreenReportProjectionParser
                 root,
                 "trailingZeros",
                 itemCount: RuleCount(root, "trailingZeros", "count")),
-            // 這裡讀的是完整人數。摘要頁照舊版原句不寫人數。預篩選結果一定帶這個數字，不適用時是 null，這裡會讀成 0。
+            // 項目數取分錄編製者的完整人數，摘要頁照舊版原句不會寫出這個數字。預篩選結果一定帶這個欄位，不適用時值是 null，這裡讀成 0。
             PreparerSummary: Rule(
                 root,
                 "preparerSummary",
@@ -61,7 +61,7 @@ internal static class PrescreenReportProjectionParser
         }
     }
 
-    /// <summary>預篩選的回應一定會寫下這次用的 0 的個數。讀不到或超出範圍表示保存的結果不完整，這時直接丟出例外。</summary>
+    /// <summary>預篩選的回應一定會寫下這次用的 0 的個數。讀不到或超出範圍表示儲存的結果不完整，這時直接丟出例外。</summary>
     private static int ReadZerosThreshold(JsonElement root)
     {
         var zeros = RuleCount(root, "trailingZeros", "zerosThreshold");

@@ -143,7 +143,7 @@ public sealed class QueryDataPreviewHandlerTests
             data.GetProperty("columns").EnumerateArray().Select(column => column.GetString()).ToList());
         Assert.Equal(0, data.GetProperty("rows").GetArrayLength());
         Assert.Equal(0, data.GetProperty("totalCount").GetInt64());
-        // 日期不符分成三種原因，加上過帳狀態，計數共四個。
+        // 日期不符的各種原因與過帳狀態各有自己的計數，沒有資料時都是 0。
         var stats = data.GetProperty("stats");
         Assert.Equal(0, stats.GetProperty("blankGlDateCount").GetInt64());
         Assert.Equal(0, stats.GetProperty("beforePeriodCount").GetInt64());
@@ -282,8 +282,8 @@ public sealed class QueryDataPreviewHandlerTests
         Assert.Equal("JV-200", firstRow[0].GetString());
         // 資料預覽依配對列欄位：過帳狀態是選填欄位，接在核心八欄後面。
         Assert.Equal("VOID", firstRow[8].GetString());
-        // 日期不符分成三種原因，JV-200 的總帳日期在 2024 年查核期間之後，所以原因是 afterPeriod。
-        // 加上過帳狀態，計數共四個。
+        // JV-200 的總帳日期在 2024 年查核期間之後，所以原因是 afterPeriod。
+        // 日期不符的各種原因與過帳狀態各自計數。
         Assert.Equal("afterPeriod", firstRow[9].GetString());
         var stats = excluded.GetProperty("stats");
         Assert.Equal(0, stats.GetProperty("blankGlDateCount").GetInt64());
@@ -293,10 +293,10 @@ public sealed class QueryDataPreviewHandlerTests
     }
 
     /// <summary>
-    /// GL(未納入測試) 的「日期不符」分成總帳日期空白、早於查核期間、晚於查核期間三種原因，
+    /// GL(未納入測試) 的「日期不符」分成總帳日期空白、總帳日期無法辨識、早於查核期間、晚於查核期間四種原因，
     /// 各自計數，資料預覽可以只看其中一種。這個分法不影響 GL 範圍與驗證結果。
     /// 預期值：查核期間 2025-01-01 到 2025-12-31，下列 12 列逐列手算原因。日期先於過帳狀態判斷，
-    /// 所以日期不符又是草稿的列算日期原因。四種原因的筆數刻意各不相同（1、2、3、4），計數放錯欄位就會失敗。
+    /// 所以日期不符又是草稿的列算日期原因。這些列都沒有無法辨識的日期，其他三種日期原因與過帳狀態的筆數刻意各不相同（1、2、3、4），計數放錯欄位就會失敗。
     /// </summary>
     [Theory]
     [InlineData("sqlite")]
@@ -371,7 +371,7 @@ public sealed class QueryDataPreviewHandlerTests
                 .Select(row => (row[0].GetString(), row[9].GetString())));
         AssertExclusionReasonCounts(excluded.GetProperty("stats"));
 
-        // 只看一種原因：總筆數是這種原因的筆數，四種計數仍描述全部未納入測試的分錄。
+        // 只看一種原因：總筆數是這種原因的筆數，五個計數仍描述全部未納入測試的分錄。
         foreach (var (reason, documents) in new (string, string?[])[]
         {
             ("blankGlDate", new string?[] { "JV-03" }),
@@ -402,7 +402,7 @@ public sealed class QueryDataPreviewHandlerTests
             """{ "dataset": "glExcluded", "exclusionReason": "postingStatus", "limit": 3, "offset": 3 }""");
         Assert.Equal(new string?[] { "JV-12" }, VoucherNumbers(secondPage));
 
-        // 原因只能是四種之一，也只適用於 GL(未納入測試)，所以 period 和用在 gl 上的原因都會被拒絕。
+        // 原因只能是五種之一，也只適用於 GL(未納入測試)，所以 period 和用在 gl 上的原因都會被拒絕。
         foreach (var payload in new[]
         {
             """{ "dataset": "glExcluded", "exclusionReason": "period" }""",
@@ -415,7 +415,7 @@ public sealed class QueryDataPreviewHandlerTests
             Assert.Equal("preview_exclusion_reason_invalid", JetPayloadRejection.CheckOf(rejected));
         }
 
-        // 驗證結果不變：驗證摘要的日期不符仍是三種原因的合計。
+        // 驗證結果不變：驗證摘要的日期不符仍是各種日期原因的合計。
         var validation = await host.DispatchAsync("validate.run");
         var excludedSummary = validation.GetProperty("populationSummary").GetProperty("excluded");
         Assert.Equal(10, excludedSummary.GetProperty("rowCount").GetInt64());

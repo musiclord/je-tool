@@ -184,7 +184,7 @@ public sealed class ImportAuthorizedPreparerHandlerTests
             Assert.Equal(JsonValueKind.Object, state.ValueKind);
             Assert.Equal(3, state.GetProperty("rowCount").GetInt32());
 
-            // 授權清單只存姓名集合、不進 import_batch，因此不儲存 fileName 與 importedUtc。
+            // 授權清單不寫 import_batch，因此不儲存 fileName 與 importedUtc。
             Assert.False(state.TryGetProperty("fileName", out _));
             Assert.False(state.TryGetProperty("importedUtc", out _));
         }

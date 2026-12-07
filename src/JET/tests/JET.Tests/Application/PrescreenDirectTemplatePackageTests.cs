@@ -1083,7 +1083,7 @@ public sealed class PrescreenDirectTemplatePackageTests
 
     // 摘要頁 D 欄照舊版的原句。傳票核准日沒有配對時寫「沒有設定傳票核准日欄位」，
     // 已執行但沒有命中時寫「沒有符合預篩選條件之明細項」，有明細頁時寫「請詳 [Rn] 工作表」，空白摘要那一列寫「新增預篩選條件」。
-    // 沒有命中或不適用時，E、F 欄寫 N/A；其他不適用的原因仍寫成「N/A（原因）」。
+    // 沒有命中或不適用時，E、F 欄寫 N/A。其他不適用的原因在 D 欄仍寫成「N/A（原因）」。
     [Fact]
     public async Task Summary_DColumnUsesLegacySentencesForEachOutcome()
     {

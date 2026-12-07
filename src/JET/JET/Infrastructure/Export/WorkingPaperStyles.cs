@@ -13,7 +13,7 @@ namespace JET.Infrastructure;
 /// numFmts、fonts、fills、borders、cellStyleXfs、cellXfs，OpenXML SDK 的 Stylesheet 類別會檢查這個順序。
 /// fills 另有 Excel 的慣例：索引 0 必須是 PatternType.None，索引 1 必須是 Gray125，自訂的底色從索引 2 開始，
 /// 否則 Excel 會判定檔案損壞並嘗試修復。這份樣式表只放兩張封面、step5 與各資料工作表會用到的樣式，
-/// 不預先加入用不到的；需要新樣式時在這裡增加，並更新索引常數。
+/// 不預先加入用不到的。需要新樣式時在這裡增加，並更新索引常數。
 /// </summary>
 internal static class WorkingPaperStyles
 {

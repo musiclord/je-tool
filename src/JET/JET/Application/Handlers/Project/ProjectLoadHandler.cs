@@ -52,7 +52,7 @@ public sealed class ProjectLoadHandler : IApplicationActionHandler
         }
 
         // 依 project.json 的資料庫種類選定這個案件的資料庫組。不支援的種類在取鎖之前回 unsupported_provider，
-        // 不留下鎖，也不動案件資料夾；之後的讀取、取鎖與 session 都只用這一組。
+        // 不留下鎖，也不動案件資料夾。之後的讀取、取鎖與 session 都只用這一組。
         var repositories = _repositoryCatalog.For(document.DatabaseProvider);
 
         var lockService = repositories.LockService;
@@ -72,7 +72,7 @@ public sealed class ProjectLoadHandler : IApplicationActionHandler
 
         try
         {
-            // 載入時完整檢查一次建表與版本；之後同一程序內的讀寫只確認檔案仍在。
+            // 載入時完整檢查一次建表與版本。之後同一程序內的讀寫只確認檔案仍在。
             // 程式開著時用舊的備份覆蓋已關閉的案件，這裡會重新檢查版本，可以升版的就升版，無法升版的就拒絕。
             // 開案不建立新的資料庫：本機案件的資料庫不見或沒有內容時，比照無法開啟的案件回報。
             SupportOperationStage.Enter("database_open");
@@ -114,7 +114,7 @@ public sealed class ProjectLoadHandler : IApplicationActionHandler
             var authorizedPreparerState = await repositories.AuthorizedPreparers.FindStateAsync(document.ProjectId, cancellationToken);
             var glMapping = await repositories.MappingStates.FindAsync(document.ProjectId, DatasetKind.Gl, cancellationToken);
             var tbMapping = await repositories.MappingStates.FindAsync(document.ProjectId, DatasetKind.Tb, cancellationToken);
-            // 重新匯入後還沒重新確認時，帶回上次確認的配對讓畫面當草稿；有效配對存在時不需要它。
+            // 重新匯入後還沒重新確認時，帶回上次確認的配對讓畫面當草稿。有效配對存在時不需要它。
             var glPrevious = glMapping is null && glBatch is not null
                 ? await repositories.MappingStates.FindPreviousAsync(document.ProjectId, DatasetKind.Gl, cancellationToken)
                 : null;
@@ -135,7 +135,7 @@ public sealed class ProjectLoadHandler : IApplicationActionHandler
             var savedScenarios = await repositories.FilterScenarios.ListAsync(document.ProjectId, cancellationToken);
 
             // 篩選規則更新後，先用目前規則逐一檢查已儲存情境，全部仍然有效才整批改用新規則。
-            // 條件定義與名稱不變，只更新規則版本與篩選範圍欄位，並換新保存時間；舊的命中在同一個交易裡清除。
+            // 條件定義與名稱不變，只更新規則版本與篩選範圍欄位，並換新儲存時間。舊的命中在同一個交易裡清除。
             // 下面依新 revision 標記過期的步驟，就會把依舊規則產生的報告與底稿標成過期。
             // 改版寫在記下上次開啟時間之前，之後載入失敗時改版仍然保留，再做一次的結果相同。
             SupportOperationStage.Enter("scenario_check");
@@ -204,13 +204,13 @@ public sealed class ProjectLoadHandler : IApplicationActionHandler
                         rdeFields = glOptions!.RdeFields,
                         // 確認配對時往下填補空白的欄位，重開案件帶回摘要與草稿。
                         fillDownFields = glOptions!.FillDownFields,
-                        // 確認配對時填了幾格隨配對保存，第三步摘要列出來。
+                        // 確認配對時填了幾格隨配對一起儲存，第三步摘要列出來。
                         fillDownCount = glOptions!.FillDownCount,
-                        // 由 GL 借方平均算出的尾數 0 的個數；第四步卡片與第五步預設都讀這裡。
+                        // 由 GL 借方平均算出的尾數 0 的個數。第四步卡片與第五步預設都讀這裡。
                         zerosThreshold = TrailingZeroThreshold.FromCommittedGl(glMapping, document.MoneyScale),
-                        // 第五步依這份清單停用用到未配對欄位的入口；和驗證器、第四步讀同一份欄位目錄的答案。
+                        // 第五步依這份清單停用用到未配對欄位的入口，和驗證器、第四步讀同一份欄位目錄的答案。
                         availableGlFields = JetFieldCatalog.AvailableGlFields(glMapping.Mapping, glOptions),
-                        // GL 中每一筆都有值的欄位；第五步不替它們提供「空白」的比較方式，和條件檢查讀同一份欄位目錄的答案。
+                        // GL 中每一筆都有值的欄位。第五步不替它們提供「空白」的比較方式，和條件檢查讀同一份欄位目錄的答案。
                         neverBlankGlFields = JetFieldCatalog.NeverBlankGlFields(glMapping.Mapping, glOptions),
                         // 確認配對時存下的日期提醒，和那次確認配對的回應相同；第三步摘要照樣列出。
                         dateNotices = glDateNotices,
@@ -225,7 +225,7 @@ public sealed class ProjectLoadHandler : IApplicationActionHandler
                         committedUtc = tbMapping.CommittedUtc
                     }
                 },
-                // 只在 mapping 對應的一側是 null 時才可能有值；不是有效配對，畫面只拿來預填草稿。
+                // 只在 mapping 對應的一側是 null 時才可能有值。不是有效配對，畫面只拿來預填草稿。
                 previousMapping = new
                 {
                     gl = PreviousGlMappingShape(glPrevious),
@@ -262,7 +262,7 @@ public sealed class ProjectLoadHandler : IApplicationActionHandler
                         hasCounterpart = accountMappingState.HasCounterpart,
                         blankCategoryCount = accountMappingState.BlankCategoryCount
                     },
-                    // 授權集合與識別欄位一起恢復，不保存來源檔的私人路徑。
+                    // 授權集合與識別欄位一起恢復，不儲存來源檔的私人路徑。
                     authorizedPreparer = authorizedPreparerState is null ? null : (object)new
                     {
                         rowCount = authorizedPreparerState.RowCount,
@@ -307,7 +307,7 @@ public sealed class ProjectLoadHandler : IApplicationActionHandler
                 },
                 reports = reports.Select(ReportExportSupport.ReportWire).ToArray(),
                 settingsRestored,
-                // 第四步抽樣筆數的預設值與上限，以及第五步預填的摘要關鍵字；畫面照這裡顯示，不另存一份。
+                // 第四步抽樣筆數的預設值與上限，以及第五步預填的摘要關鍵字。畫面照這裡顯示，不另存一份。
                 infSampling = new
                 {
                     defaultSampleSize = InfSampling.DefaultSampleSize,
@@ -317,7 +317,7 @@ public sealed class ProjectLoadHandler : IApplicationActionHandler
             };
 
             // 回應物件完全建好之後，才做兩件外面看得到的事：存下上次開啟時間，以及進入 session。
-            // SaveAsync 成功就算記下了這次開啟；之後的步驟不再理會呼叫端的取消要求，
+            // SaveAsync 成功就算記下了這次開啟。之後的步驟不再理會呼叫端的取消要求，
             // 以免時間已經記下，卻因為後面那些失敗也不影響結果的工作被取消，而回報載入失敗。
             var openedDocument = document with { LastOpenedUtc = DateTimeOffset.UtcNow };
             SupportOperationStage.Enter("metadata_save");
@@ -347,8 +347,8 @@ public sealed class ProjectLoadHandler : IApplicationActionHandler
             }
             catch (Exception releaseError)
             {
-                // 放鎖失敗時不往外丟，保留原本載入案件或存上次開啟時間時的例外。案件鎖沒放掉時，下次開案可能顯示已被開啟，
-                // 支援日誌另記一筆。
+                // 放鎖失敗時不往外丟出，保留原本載入案件或儲存上次開啟時間時發生的例外。
+                // 案件鎖沒有放掉時，下次開案可能顯示案件已被開啟，所以支援日誌另外記一筆。
                 if (_logger is not null) SupportStepDiagnostics.StepFailed(_logger, "lock_release", releaseError);
             }
 

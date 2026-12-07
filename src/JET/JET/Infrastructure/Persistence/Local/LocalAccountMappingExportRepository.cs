@@ -4,11 +4,13 @@ using JET.Domain;
 namespace JET.Infrastructure;
 
 /// <summary>
-/// 讀出 <c>account_mapping</c> 的每一列，供工作底稿的「自動化工具-科目配對資訊」工作表（第 15 張）使用。
+/// <see cref="FetchAllAsync"/> 讀出 <c>account_mapping</c> 的每一列，供工作底稿的「自動化工具-科目配對資訊」工作表使用。
 /// 每個科目另帶一個「GL 有、TB 沒有」的旗標：科目編號出現在 <see cref="ValidationProcedures.CompletenessDiffCte"/>
 /// 裡 not_in_tb = 1 的列時為真。這個旗標只用這一份 CTE 判斷，沒有另外寫一套條件。
-/// 科目數不多（實務上幾百個），所以不分頁，一次全部讀進來，依 account_number 升冪排序。
 /// SQLite 把旗標回成整數，用 GetInt64 讀。
+/// <see cref="FetchTemplateRowsAsync"/> 用 <see cref="AccountMappingPopulationQuery"/> 讀出 GL 與 TB 出現過的可配對科目，
+/// 供科目配對範本使用，不讀 <c>account_mapping</c>。
+/// 科目數不多（實務上幾百個），所以兩個方法都不分頁，一次全部讀進來，依 account_number 升冪排序。
 /// </summary>
 public sealed class LocalAccountMappingExportRepository(ILocalProjectDatabase database)
     : IAccountMappingExportRepository

@@ -61,7 +61,7 @@ public sealed class SqliteRepositoryTests
         Assert.DoesNotContain("報告", error.Message, StringComparison.Ordinal);
     }
 
-    // 已存篩選情境的儲存時間、排列位置或編號讀不出來時，回報資料庫損壞。
+    // 已儲存情境的儲存時間、排列位置或編號讀不出來時，回報資料庫損壞。
     [Theory]
     [InlineData("UPDATE filter_scenario SET saved_utc = 'broken';")]
     [InlineData("UPDATE filter_scenario SET position = 2147483648;")]
@@ -335,7 +335,7 @@ public sealed class SqliteRepositoryTests
         // 只有建案會建立案件資料庫，讀寫前的檢查不順便建表，所以照建案的做法先建表。
         await db.EnsureCreatedAsync(projectId, CancellationToken.None);
 
-        // 建立批次 A（gl，3 列），投影出 target 資料，並保存 GL 的配對
+        // 建立批次 A（gl，3 列），投影出 target 資料，並儲存 GL 的配對
         var batchA = (await importRepo.ReplaceBatchAsync(
             projectId, DatasetKind.Gl, [new ImportSourceInput(Source("a.xlsx"),
             ["doc", "date", "acc", "name", "desc", "debit", "credit"],
@@ -567,7 +567,7 @@ public sealed class SqliteRepositoryTests
             CancellationToken.None);
         Assert.Empty(result.Errors);
 
-        // 先確認沒有傳票號碼的列確實寫成 voucher_number IS NULL。下面的編號斷言要有 NULL 才有意義，所以 schema 不允許 NULL 時，這一步就會先失敗。
+        // 先確認沒有傳票號碼的列確實寫成 voucher_number IS NULL。gl 的 voucher_number 允許 NULL，下面的編號斷言要有這些 NULL 列才有意義。
         Assert.Equal(3, await ScalarAsync(db, projectId,
             "SELECT COUNT(*) FROM gl WHERE voucher_number IS NULL"));
 

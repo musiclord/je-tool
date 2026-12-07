@@ -12,7 +12,7 @@ namespace JET.AuditCore;
 /// </summary>
 internal static class ProjectionFailureText
 {
-    // 每組最多列出幾個不同的值，以及每個值最多列出幾個列號。超過時改寫總數，避免錯誤區比資料本身還長。
+    // 每組最多列出幾個不同的值，以及每個值最多列出幾個列號。超過時改為寫出總數，避免錯誤區比資料本身還長。
     internal const int MaxValuesPerGroup = 10;
     internal const int MaxRowsPerValue = 10;
     // 超過文字上限的值可能整段很長，所以只顯示前 50 字再加「…」，分組時仍用完整的值。

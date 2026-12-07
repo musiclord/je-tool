@@ -7,7 +7,7 @@ namespace JET.Tests.Application;
 
 /// <summary>
 /// 直接呼叫報告寫出器的測試共用的材料。
-/// 測試和正式 handler 一樣，先把保存的摘要算成計畫、備好工作簿中繼資料，再呼叫唯一的正式入口。
+/// 測試和正式 handler 一樣，先把已儲存的摘要算成計畫、備好工作簿中繼資料，再呼叫唯一的正式入口。
 /// </summary>
 internal static class ReportWriterTestSupport
 {
@@ -80,7 +80,7 @@ internal static class ReportWriterTestSupport
             prepPeriodApproval = new { status = "na", naReason = "尚未配對核准日", count = 0L },
             suspiciousKeywords = new { status = "V", count = 0L },
             unexpectedAccountPair = new { status = "na", naReason = "尚未完成科目配對", count = 0L },
-            // 保存的預篩選結果要記下那次用的 0 的個數，報告讀的就是這裡。最小摘要帶 6。
+            // 儲存的預篩選結果要記下那次用的 0 的個數，報告讀的就是這裡。最小摘要帶 6。
             trailingZeros = new { status = "V", count = 0L, zerosThreshold = 6 },
             preparerSummary = new { status = "V", naReason = (string?)null, totalPreparerCount = 0L, preparers = Array.Empty<object>() },
             rareAccounts = new { status = "V", distinctAccountCount = 0L, accounts = Array.Empty<object>() },

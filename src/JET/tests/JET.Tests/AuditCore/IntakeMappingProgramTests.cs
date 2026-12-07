@@ -593,7 +593,7 @@ public sealed class IntakeMappingProgramTests
             projection.Complete(4, "authorized.xlsx"));
     }
 
-    // 文字欄長度上限：科目編號與人員識別值 450 字、科目名稱 400 字、假日名稱 256 字；剛好等於上限照常保存，超過就整批不儲存。
+    // 文字欄長度上限：科目編號與人員識別值 450 字、科目名稱 400 字、假日名稱 256 字；剛好等於上限照常儲存，超過就整批不儲存。
     [Fact]
     public void AccountMappingProjection_TextOverStorageLimit_FailsWithRowNumbers()
     {
@@ -727,7 +727,7 @@ public sealed class IntakeMappingProgramTests
 
         Assert.Same(document, plan.Document);
         Assert.Equal(ProjectDocument.DefaultMoneyScale, plan.Document.MoneyScale);
-        // 存進案件的 SampleSeed 就是實際使用的種子。
+        // 建案時記下的 SampleSeed 就是抽樣實際使用的種子，建案計畫不改動它。
         Assert.Equal(31, plan.Document.SampleSeed);
         Assert.Equal(JetAuditProgram.CurrentInfSamplingAlgorithmVersion, plan.Document.SampleSeedVersion);
     }

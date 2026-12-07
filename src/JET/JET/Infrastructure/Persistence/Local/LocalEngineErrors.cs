@@ -5,7 +5,7 @@ using System.Text.Json;
 namespace JET.Infrastructure;
 
 /// <summary>
-/// 把 SQLite 的錯誤轉成 JET 的錯誤碼與訊息，程式裡只有這一處做這件事。只轉這裡列出的 SQLite result code；
+/// 把 SQLite 的錯誤轉成 JET 的錯誤碼與訊息，程式裡只有這一處做這件事。只轉這裡列出的 SQLite result code。
 /// 認不得的例外不轉，仍由 dispatcher 回 bridge_error。
 /// </summary>
 public static class LocalEngineErrors
@@ -25,7 +25,7 @@ public static class LocalEngineErrors
     /// <summary>SQLITE_IOERR_NOMEM 是讀寫時配置不到記憶體。它雖然屬於 IOERR，這裡仍當成記憶體不足處理。</summary>
     private const int SqliteIoErrorNoMemory = SqliteIoError | (12 << 8);
 
-    /// <summary>從這個例外一路往 InnerException 找 SQLite 的例外並轉換；找不到或認不得時回 null。</summary>
+    /// <summary>從這個例外一路往 InnerException 找 SQLite 的例外並轉換。找不到或認不得時回 null。</summary>
     public static JetActionException? TryTranslate(Exception exception)
     {
         for (var current = exception; current is not null; current = current.InnerException)
@@ -116,7 +116,7 @@ public static class LocalEngineErrors
         {
             if (document.RootElement.ValueKind != JsonValueKind.Object)
                 throw new FormatException("Stored row is not a JSON object.");
-            // 原始列是欄名對值的物件；只讀欄名和字串，不把每一列重新寫出來檢查。
+            // 原始列是欄名對值的物件。只讀欄名和字串，不把每一列重新寫出來檢查。
             foreach (var property in document.RootElement.EnumerateObject())
             {
                 _ = property.Name;
@@ -131,7 +131,7 @@ public static class LocalEngineErrors
         }
     });
 
-    // 唯讀時已經開著的連線不會變成可寫，所以下一步是取消唯讀後重新開啟案件；離開案件時 JET 會關閉這些連線。
+    // 唯讀時已經開著的連線不會變成可寫，所以下一步是取消唯讀後重新開啟案件。離開案件時 JET 會關閉這些連線。
     private static JetActionException DatabaseReadOnly() => new(
         JetErrorCodes.DatabaseReadOnly,
         "案件資料庫是唯讀的，請取消案件資料夾與檔案的唯讀後重新開啟案件。");

@@ -189,7 +189,7 @@ test('step navigation switches on press and the release does not switch again', 
 });
 
 // 小筆電（視窗寬度不到 1536px）上，目前步驟上方的已完成步驟收成一列「已完成的步驟」，後面寫各步驟名稱；
-// 點這一列在原地展開成一步一列，再點一次或按 Enter 收起。寬視窗上每個已完成的步驟各占一列，上方只有一步完成時也不收成一列。
+// 點這一列在原地展開成一步一列，再點一次或按 Enter 收起。上方只有一步完成時不收成一列。寬視窗上每個已完成的步驟各占一列。
 // 視窗跨過斷點時流程跟著重畫。
 test('on a laptop the finished steps above the current one fold into one row that opens in place', async () => {
   const doneRows = f => f.middle.querySelectorAll('.stepflow-item--done[data-step-nav]').map(row => row.getAttribute('data-step-index'));
@@ -407,7 +407,7 @@ test('running validation shows the backend GL entry count, no population summary
   // 說明只比對意思：寫出這些分錄沒有納入本次測試。
   const blank = desc('總帳日期空白');
   assert.match(blank, /未納入/);
-  // 說明只寫這一項在檢查什麼，不寫它在各份報告裡的名稱與發布方式。
+  // 說明不寫這一項在各份報告裡的名稱與發布方式。
   assert.equal(f.body().textContent.includes('ValidationReport 與 INF 報表中稱為'), false);
   assert.equal(f.body().textContent.includes('INF Report 只會發布'), false);
   // 驗證後按鈕改成「重新執行驗證」，報告清單列出兩份報告。INF 的名稱由報告清單共用的對照顯示，這裡只比對意思，確認名稱含「抽樣」。
@@ -634,7 +634,7 @@ test('when the backend says the data cannot continue, matching control totals do
   assert.equal(f.pending('prescreenRun').length, 0);
 });
 
-// 資料驗證執行過但結果已過期，又有一個已存情境不能套用目前規則，也還沒有底稿紀錄。左側目錄上鎖的兩步用滑鼠提示寫出要做的事：
+// 資料驗證執行過但結果已過期，又有一個已儲存情境不能套用目前規則，也還沒有底稿紀錄。左側目錄上鎖的兩步用滑鼠提示寫出要做的事：
 // 後端給的原因是一句完整的話，照原句寫；其他要先完成的事才接在「需先完成：」後面。這裡只核對按鈕名稱與要做的事有出現、
 // 句子沒有被接成清單的一項，不逐字比對整段提示。
 test('locked steps in the directory keep the backend reason as its own sentence and list only the other items after 需先完成', async () => {

@@ -13,7 +13,8 @@ namespace JET.Infrastructure;
 /// JET 寫了什麼。它不核對檔案內容，也不阻擋案件載入。使用者在 JET 之外改了檔案時，<see cref="ListAsync"/> 只在
 /// <see cref="Report.FileState"/> 回報狀態。
 ///
-/// JET 預設使用者可信，所以這裡不核對檔案內容，也不在載入案件時拒絕。reports.json 讀不出來時改名保留，以空的清單繼續。
+/// JET 預設使用者可信，所以這裡不另外記錄寫入過程，不把報告檔移到隔離區，也不用 SHA-256 核對內容。
+/// reports.json 讀不出來時改名保留，以空的清單繼續。
 /// 工作底稿每次匯出寫新版本檔，其餘報告覆蓋同名檔。
 /// </summary>
 public sealed class ProjectReportStore : IReportStore, IReportPublishingStore
@@ -199,7 +200,7 @@ public sealed class ProjectReportStore : IReportStore, IReportPublishingStore
         string projectId,
         CancellationToken cancellationToken)
     {
-        // 刪案只需要排除其他報告寫入；這裡不讀也不改任何案件內檔案。
+        // 刪案只需要排除其他報告寫入。這裡不讀也不改任何案件內檔案。
         var paths = GetProjectPaths(projectId);
         return await AcquireLeaseAsync(paths, cancellationToken).ConfigureAwait(false);
     }
@@ -269,7 +270,7 @@ public sealed class ProjectReportStore : IReportStore, IReportPublishingStore
                 staged.Add(new StagedReport(stagePath, finalPath, report));
             }
 
-            // 所有暫存檔都完整寫出後才通知「即將發布」，再逐一改名；取消只會發生在改名之前。
+            // 所有暫存檔都完整寫出後才通知「即將發布」，再逐一改名。取消只會發生在改名之前。
             SupportOperationStage.Enter("report_publish");
             if (publishingReport is not null)
             {
@@ -281,7 +282,7 @@ public sealed class ProjectReportStore : IReportStore, IReportPublishingStore
             }
 
             cancellationToken.ThrowIfCancellationRequested();
-            // 產生工作簿可能耗時；被使用者放回的舊檔在任何正式改名前重新納回清單。
+            // 產生工作簿可能耗時。被使用者放回的舊檔在任何正式改名前重新納回清單。
             retained = RetainWithinCapacity(paths, originalRetained, requests.Count);
             var published = new List<Report>(staged.Count);
             var changes = new List<PublicationChange>(staged.Count);
@@ -325,7 +326,7 @@ public sealed class ProjectReportStore : IReportStore, IReportPublishingStore
                             innerException: exception);
                     }
 
-                    // 改名成功後立即登記；後續讀時間或發布索引失敗也必須還原這一份。
+                    // 改名成功後立即登記。後續讀時間或發布索引失敗也必須還原這一份。
                     changes.Add(new PublicationChange(item.FinalPath, backupPath));
                     var lastWriteUtc = new DateTimeOffset(File.GetLastWriteTimeUtc(item.FinalPath), TimeSpan.Zero);
                     published.Add(item.Report with { LastWriteUtc = lastWriteUtc, FullPath = item.FinalPath });
@@ -340,14 +341,14 @@ public sealed class ProjectReportStore : IReportStore, IReportPublishingStore
                     .Where(report => !publishedNames.Contains(report.RelativeFileName))
                     .Concat(published)
                     .ToArray();
-                // 發布階段不再接受取消；索引成功後才算完成，失敗則連同報告檔一起還原。
+                // 發布階段不再接受取消。索引成功後才算完成，失敗則連同報告檔一起還原。
                 SupportOperationStage.Enter("report_manifest_write");
                 await PublishManifestAsync(paths, after, CancellationToken.None).ConfigureAwait(false);
                 return Array.AsReadOnly(published.ToArray());
             }
             catch (Exception exception)
             {
-                // 程式例外也不能留下半批檔案；先恢復檔案，再決定是否轉成操作訊息。
+                // 程式例外也不能留下半批檔案。先恢復檔案，再決定是否轉成操作訊息。
                 var restoreFailures = RestorePublishedFiles(changes, preserveBackups);
                 if (restoreFailures.Count > 0)
                 {
@@ -360,7 +361,7 @@ public sealed class ProjectReportStore : IReportStore, IReportPublishingStore
                 }
 
                 if (exception is not IOException and not UnauthorizedAccessException) throw;
-                // 備份同名舊檔與寫報告清單索引都要再占空間；磁碟已滿時關閉 Excel 或取消唯讀都沒有用。
+                // 備份同名舊檔與寫報告清單索引都要再占空間。磁碟已滿時關閉 Excel 或取消唯讀都沒有用。
                 if (ExportFileWriteErrors.IsDiskFull(exception)) throw ExportFileWriteErrors.DiskFull(exception);
                 throw new JetActionException(
                     JetErrorCodes.FileReadError,
@@ -702,12 +703,12 @@ public sealed class ProjectReportStore : IReportStore, IReportPublishingStore
             || !IsFileNameInFolder(projectDirectory, entry.RelativeFileName)
             || entry.Bytes < 0)
         {
-            // 讀不懂的舊紀錄與屬於工作檔的帳戶對應範本都不列出；檔案本身還在資料夾裡。
+            // 讀不懂的舊紀錄與屬於工作檔的帳戶對應範本都不列出。檔案本身還在資料夾裡。
             // 檔名不能當成案件資料夾裡的一個檔案時也算讀不懂，否則之後每個用到路徑的地方都會丟例外，連開案都失敗。
             return null;
         }
 
-        // 欄名 sourceRefs、createdUtc 不讀回；只有這兩個欄名的紀錄，和其他讀不懂的紀錄一樣不列出。
+        // 欄名 sourceRefs、createdUtc 不讀回。時間只記在 createdUtc、沒有 generatedUtc 的紀錄，和其他讀不懂的紀錄一樣不列出。
         var generatedUtc = entry.GeneratedUtc;
         if (generatedUtc is null)
         {

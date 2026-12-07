@@ -117,7 +117,7 @@ public sealed class LocalAccountMappingRepository(ILocalProjectDatabase database
             await insertBatch.ExecuteNonQueryAsync(cancellationToken);
         }
 
-        // 一邊讀來源一邊寫匯入暫存表，同時把每一列交給 projection 整理；同一個科目編號出現多次時，後面的列蓋掉前面的列。
+        // 一邊讀來源一邊寫匯入暫存表，同時把每一列交給 projection 整理。同一個科目編號出現多次時，後面的列蓋掉前面的列。
         var rowCount = 0;
 
         await using (var insertRow = connection.CreateCommand())

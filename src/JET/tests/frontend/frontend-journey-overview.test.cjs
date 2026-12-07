@@ -11,7 +11,7 @@
 // 總覽用共用的焦點圈限。焦點圈限與 Escape 由 frontend-workflow.test.cjs 的「overview opened from the header button…」
 // 與「overview Escape and Tab use the shared document trap…」涵蓋，本檔不重複測試。
 //
-// 只有固定的畫面用字逐字比對，其他畫面文字只比對意思，也就是關鍵詞、項目與順序。
+// 只有定案的畫面用字逐字比對，其他畫面文字只比對意思，也就是關鍵詞、項目與順序。
 // 預期值都寫死在測試裡，不讀正式程式的常數。總覽不送後端請求，所以「沒有送出請求」用 f.requests 精確比對為空。
 // 比對兩個假 DOM 節點一律用 assert.ok(a === b)，因為 assert.equal 失敗時會序列化整棵有循環參照的假 DOM。
 const { test } = require('node:test');

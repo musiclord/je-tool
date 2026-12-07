@@ -3,7 +3,7 @@ using JET.Domain;
 namespace JET.AuditCore;
 
 /// <summary>
-/// 規劃預篩選報告時的輸入。規則是不是 N/A，只看已保存的預篩選摘要裡的原因。
+/// 規劃預篩選報告時的輸入。規則是不是 N/A，只看已儲存的預篩選摘要裡的原因。
 /// 資料庫查回的筆數、工作表名稱與 OpenXML 版面都不放進這份輸入。
 /// </summary>
 internal sealed record PrescreenReportRequest(
@@ -93,7 +93,7 @@ public static partial class JetAuditProgram
 {
     private const long PrescreenDetailExclusiveMaximumRows = 10_000;
 
-    /// <summary>依已保存摘要的 N/A 原因定下每類明細是否適用；這一步不查資料庫。</summary>
+    /// <summary>依已儲存摘要的 N/A 原因定下每類明細是否適用。這一步不查資料庫。</summary>
     internal static PrescreenReportPlan Plan(PrescreenReportRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);

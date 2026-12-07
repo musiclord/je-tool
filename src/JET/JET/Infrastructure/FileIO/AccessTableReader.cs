@@ -133,7 +133,7 @@ public sealed class AccessTableReader : ITabularFileReader
         try
         {
             var result = operation();
-            // ExecuteReader 可能在取消後才回傳；此時尚未交給呼叫端的 reader 也必須釋放。
+            // ExecuteReader 可能在取消後才回傳。此時尚未交給呼叫端的 reader 也必須釋放。
             if (ct.IsCancellationRequested && result is IDisposable disposable) disposable.Dispose();
             ct.ThrowIfCancellationRequested();
             return result;
@@ -169,7 +169,7 @@ public sealed class AccessTableReader : ITabularFileReader
         catch (DbException exception) { ct.ThrowIfCancellationRequested(); throw Failure(exception); }
     }
 
-    // ACE 的取消是盡力而為；呼叫前後仍檢查 token，不能把使用者取消誤報為檔案損壞。
+    // ACE 的取消是盡力而為。呼叫前後仍檢查 token，不能把使用者取消誤報為檔案損壞。
     private static CancellationTokenRegistration CancelCommandOnRequest(DbCommand command, CancellationToken ct) =>
         ct.Register(static state =>
         {

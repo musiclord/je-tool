@@ -19,11 +19,11 @@ public static class EncodingDetector
 
     static EncodingDetector()
     {
-        // Big5（code page 950）需要 CodePages provider；RegisterProvider 可重複呼叫。
+        // Big5（code page 950）需要 CodePages provider。RegisterProvider 可重複呼叫。
         Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
     }
 
-    /// <summary>把匯入參數 encoding 換成編碼。只接受 utf-8、big5 與 utf-16，其他值回 invalid_payload；null 時自動偵測。</summary>
+    /// <summary>把匯入參數 encoding 換成編碼。只接受 utf-8、big5 與 utf-16，其他值回 invalid_payload。null 時自動偵測。</summary>
     public static Encoding Resolve(string? encodingName, string filePath)
     {
         return encodingName?.ToLowerInvariant() switch
@@ -57,7 +57,7 @@ public static class EncodingDetector
         return "big5";
     }
 
-    /// <summary>訊息裡的編碼寫一般常見的寫法，和匯入清單的選項相同；不是這三種時原樣寫出。</summary>
+    /// <summary>訊息裡的編碼寫一般常見的寫法，和匯入清單的選項相同。不是這三種時原樣寫出。</summary>
     public static string DisplayNameOf(string wireName) => wireName switch
     {
         "utf-8" => "UTF-8",
@@ -131,7 +131,7 @@ public static class EncodingDetector
         }
     }
 
-    // 只用來選大端或小端；檔案打不開時照小端，打不開的原因由讀取端照常回報。
+    // 只用來選大端或小端。檔案打不開時照小端，打不開的原因由讀取端照常回報。
     private static bool StartsWithBigEndianBom(string filePath)
     {
         try

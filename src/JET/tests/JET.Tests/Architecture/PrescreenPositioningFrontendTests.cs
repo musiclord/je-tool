@@ -8,7 +8,7 @@ namespace JET.Tests.Architecture;
 /// 檢查預篩選定位說明的前後端一致性：文字以後端為準，前端存的同一段文字要和後端逐字相同。
 /// 畫面上看得到的說明由 AuditCore 的 renderer 產生。有預篩選結果時前端用回應裡的 positioning，
 /// 同一份文字的前端鏡像只給還沒有預篩選結果的畫面用（例如流程總覽、第四步卡片與匯出面）。
-/// 兩條彙總排在逐筆輔助訊號與可選報告之前，由前端測試核對。
+/// 兩條彙總排在逐筆列出符合條件分錄的規則與可選擇是否產生的預篩選報告之前，這個順序由前端測試核對。
 /// </summary>
 public sealed class PrescreenPositioningFrontendTests
 {

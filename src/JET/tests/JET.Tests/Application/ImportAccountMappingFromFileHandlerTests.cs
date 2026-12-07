@@ -9,7 +9,7 @@ namespace JET.Tests.Application;
 /// <summary>
 /// import.accountMapping.fromFile 黑箱測試：
 /// 匯入時直接投影、只支援整份取代、分類欄裡的新名稱會新增成自訂分類，並解鎖未預期借貸組合。
-/// 預期值來自示範科目配對推得的規格，以及獨立的參數化 SQL 重算。
+/// 預期值來自示範科目配對推得的規格，以及另外寫的 SQL 重算。
 /// </summary>
 public sealed class ImportAccountMappingFromFileHandlerTests
 {

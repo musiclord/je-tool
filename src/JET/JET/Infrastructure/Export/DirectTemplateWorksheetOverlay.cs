@@ -64,7 +64,7 @@ internal sealed class DirectTemplateWorksheetOverlayWriter : IDisposable
     private bool _disposed;
 
     /// <param name="createTemplateCopy">
-    /// 建立放範本副本的暫存檔；沒有指定時用 <see cref="CreateTemporaryWorksheetStream"/>。
+    /// 建立放範本副本的暫存檔。沒有指定時用 <see cref="CreateTemporaryWorksheetStream"/>。
     /// 測試從這裡留住副本，核對寫入器釋放或建構失敗之後副本已經關閉。
     /// </param>
     internal DirectTemplateWorksheetOverlayWriter(
@@ -191,7 +191,7 @@ internal sealed class DirectTemplateWorksheetOverlayWriter : IDisposable
     }
 
     /// <summary>
-    /// 寫一列產生端建立的列。明細大多落在範本列之後，而且每一格都由產生端決定；這種列直接寫出，
+    /// 寫一列產生端建立的列。明細大多落在範本列之後，而且每一格都由產生端決定。這種列直接寫出，
     /// 不先轉成文字再解析成 XML 物件，寫出的內容和 <see cref="WriteRow(XElement)"/> 相同。
     /// 範本在同一列有內容、有格子不歸產生端，或樣式要和範本合併卻沒有帶樣式時，先轉成 XML 物件，
     /// 照 <see cref="WriteRow(XElement)"/> 的方式和範本合併。
@@ -413,7 +413,7 @@ internal sealed class DirectTemplateWorksheetOverlayWriter : IDisposable
     }
 
     /// <summary>
-    /// 範本欄的預設樣式決定沒有寫值的格子能不能編輯；受保護的底稿要讓這些格子保持可填。
+    /// 範本欄的預設樣式決定沒有寫值的格子能不能編輯。受保護的底稿要讓這些格子保持可填。
     /// 沒有設定時原樣保留。
     /// </summary>
     private XElement MapColumnStyles(XElement columns)
@@ -652,7 +652,7 @@ internal sealed class DirectTemplateWorksheetOverlayWriter : IDisposable
         }
     }
 
-    // 產生端為換行的內容指定了列高時，蓋過範本同一列的高度；產生端沒有指定時，保留範本原本的列高。
+    // 產生端為換行的內容指定了列高時，蓋過範本同一列的高度。產生端沒有指定時，保留範本原本的列高。
     private static void CopyCustomRowHeight(XElement target, XElement source)
     {
         if ((string?)source.Attribute("customHeight") is not ("1" or "true")

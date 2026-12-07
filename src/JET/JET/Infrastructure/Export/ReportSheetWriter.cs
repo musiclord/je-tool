@@ -44,9 +44,9 @@ internal sealed record ReportSheetOptions(
     ReportPageSetup? PageSetup = null);
 
 /// <summary>
-/// 六份報告共用的工作表寫出工具：由上往下一列一列寫，寫過的列不能回頭改。
+/// 資料驗證報告、資料可靠性抽樣清單、預篩選報告與條件篩選報告共用的工作表寫出工具。內容由上往下一列一列寫，寫過的列不能回頭改。
 /// XML 經 <see cref="FormalWorkbookArchive.OpenWorksheetWriter"/> 寫出，寫法和 Excel 存檔時相同。
-/// 工作表開頭的 dimension 寫在所有列之前，寫出後不能回頭改，所以呼叫端開頁時就要說出這一頁會寫出的格子範圍；
+/// 工作表開頭的 dimension 寫在所有列之前，寫出後不能回頭改，所以呼叫端開頁時就要說出這一頁會寫出的格子範圍。
 /// 寫出的格子落在範圍外，或關閉時寫出的範圍和宣告的不同，都是程式算錯了範圍，丟出 <see cref="InvalidOperationException"/>。
 /// </summary>
 internal sealed class ReportSheetWriter : IDisposable
@@ -256,7 +256,7 @@ internal sealed class ReportSheetWriter : IDisposable
     }
 
     /// <summary>
-    /// 資料超過範本列數時延伸範本的資料驗證範圍。sqref 以空白分隔多個範圍；先讀出每個範圍的結束列，
+    /// 資料超過範本列數時延伸範本的資料驗證範圍。sqref 以空白分隔多個範圍。先讀出每個範圍的結束列，
     /// 只把結束列等於範本最後一列的範圍延伸到 <paramref name="lastRow"/>，其他範圍照原樣。
     /// </summary>
     public static string ExtendSqref(string sqref, uint templateLastRow, uint lastRow) =>

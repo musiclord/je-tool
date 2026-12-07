@@ -253,7 +253,7 @@ public sealed class FilterCommitHandler : IApplicationActionHandler
             validationContext),
             saved);
 
-        // 情境定義與命中的 entry_id 由資料庫實作在同一個交易裡整批寫入；
+        // 情境定義與命中的 entry_id 由資料庫實作在同一個交易裡整批寫入。
         // 交易提交成功後才會推進步驟。
         SupportOperationStage.Enter("filter_facts");
         var facts = await repositories.FilterFacts.ExecuteAsync(
@@ -278,7 +278,7 @@ public sealed class FilterCommitHandler : IApplicationActionHandler
             scenarios = saved.Select(FilterScenarioSummaryRenderer.Render).ToArray(),
             resultRef = new
             {
-                // 整批的版本和逐一儲存相同，見 FilterScenarioRevision；沒有情境時沿用保存時間。
+                // 整批的版本和逐一儲存相同，見 FilterScenarioRevision。沒有情境時沿用儲存時間。
                 revision = saved.Count == 0 ? generatedUtc : FilterScenarioRevision.Of(saved),
                 generatedUtc,
                 logicVersion = RuleLogicVersions.Filter,
@@ -328,7 +328,7 @@ internal static class FilterValidationContextFactory
         {
             AvailableGlFields = JetFieldCatalog.AvailableGlFields(glMapping.Mapping, glMapping.GlOptions),
             NeverBlankGlFields = JetFieldCatalog.NeverBlankGlFields(glMapping.Mapping, glMapping.GlOptions),
-            // 正式的六個入口都帶入案件有沒有國定假日清單與補班日清單；null 只供沒有案件資料的獨立測試。
+            // 正式的六個入口都帶入案件有沒有國定假日清單與補班日清單。null 只供沒有案件資料的獨立測試。
             HasHolidayCalendar = calendarLists?.HasHolidays,
             HasMakeupCalendar = calendarLists?.HasMakeupDays,
             CategoryIds = categorySnapshot is null

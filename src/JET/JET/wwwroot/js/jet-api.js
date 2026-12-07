@@ -126,7 +126,7 @@
       ? message.error.message
       : '發生非預期的錯誤，請再試一次。';
 
-    // 把後端回傳的錯誤碼掛到 Error 物件上，讓 Ui.run 區分不同情境（例如 operation_in_progress 顯示「請稍候」）。
+    // 把後端回傳的錯誤碼掛到 Error 物件上，讓 Ui.run 區分不同情境，例如 operation_in_progress 時改寫成另一項作業還在進行的提醒。
     var err = new Error(detail);
     err.code = message.error && message.error.code ? message.error.code : null;
     err.correlationId = typeof message.correlationId === 'string' ? message.correlationId : null;

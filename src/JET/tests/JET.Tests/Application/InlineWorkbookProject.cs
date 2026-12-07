@@ -297,7 +297,7 @@ internal sealed class InlineGlWorkbookBuilder
 /// <summary>
 /// 測試內自含的小型 TB 工作簿，欄位是科目代號、科目名稱與變動金額，以 direct 變動模式 commit。
 /// 和 GL 一起宣告，讓完整性測試（存入筆數與合計核對、Not-in-TB）造出對得上或刻意對不上的小型資料。
-/// 欄名固定：科目代號對應 accountNumber，科目名稱對應 accountName，變動金額對應 amount。變動金額只有一欄，用正負號表示方向。
+/// 欄名固定：科目代號對應 accountNumber，科目名稱對應 accountName，變動金額對應 changeAmount。變動金額只有一欄，用正負號表示方向。
 /// </summary>
 internal sealed class InlineTbWorkbookBuilder
 {

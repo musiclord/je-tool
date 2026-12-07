@@ -320,7 +320,7 @@ test('the contract wrapper hands back the not-ready sentence of jet-api.js as it
 
 test('full app fixture runs init() through the real jet-api.js and boot stops at the local case list', async () => {
   const f = await support.bootFullApp([{ projectId: '合成甲案', clientName: '合成客戶甲', databaseProvider: 'sqlite' }]);
-  // 啟動時只讀本機案件清單。
+  // 啟動時依序送出連線檢查、目前使用者與本機案件清單的請求，不讀線上案件清單。
   assert.deepEqual(f.posted.slice(0, 3).map(request => request.action), ['system.ping', 'system.whoAmI', 'project.listLocal']);
   assert.equal(f.sent('project.listLocal').length, 1, 'the first list read is the local one');
   assert.equal(f.sent('project.listOnline').length, 0);

@@ -156,7 +156,7 @@ internal static class FieldInfoOriginStorage
     };
 }
 
-/// <summary>讀出 GL 或 TB 最新一個匯入批次的欄位定義；欄位型態沿用舊版 JET 的分類 <see cref="LegacyFieldKind"/>。</summary>
+/// <summary>讀出 GL 或 TB 最新一個匯入批次的欄位定義。欄位型態沿用舊版 JET 的分類 <see cref="LegacyFieldKind"/>。</summary>
 internal sealed class LocalFieldInfoFactsPort(ILocalProjectDatabase database)
     : IFieldInfoFactsPort
 {

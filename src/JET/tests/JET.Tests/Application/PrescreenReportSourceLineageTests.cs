@@ -352,7 +352,7 @@ public sealed class PrescreenReportSourceLineageTests
             RareAccounts: new("V", null, 0),
             BlankDescription: notApplicable)
         {
-            // 0 的個數照舊版由 GL 算出，投影帶那次預篩選的個數；這裡的尾零規則不執行，帶 6 只為了組出完整的投影。
+            // 0 的個數照舊版由 GL 算出，投影帶的是那次預篩選用的個數。這裡不執行尾數 0 的規則，帶 6 只是為了組出完整的投影。
             ZerosThreshold = 6
         };
     }

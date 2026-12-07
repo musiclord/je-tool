@@ -42,7 +42,7 @@ internal static class ProcessingLogFile
     }
 
     /// <summary>
-    /// 把幾筆紀錄依序加在檔案最後；檔案還不存在時先寫開頭的說明。案件資料夾不存在或是連結時不寫，
+    /// 把幾筆紀錄依序加在檔案最後。檔案還不存在時先寫開頭的說明。案件資料夾不存在或是連結時不寫，
     /// 不會在別處建立檔案，也不會把已刪除的案件資料夾建回來。寫不進去時丟出例外，由呼叫端保留這幾筆、下次再寫。
     /// </summary>
     internal static async Task AppendAsync(

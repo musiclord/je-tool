@@ -38,7 +38,7 @@ internal sealed partial class WorkingPaperWriter
 
     /// <summary>
     /// 受保護工作表裡要鎖定的資料區，欄與起始列照舊版 JET 鎖定的儲存格。
-    /// 程式寫的格子從 <see cref="FirstRow"/> 起往下都算；範本原有的格子只算到 <see cref="LastTemplateRow"/>，
+    /// 程式寫的格子從 <see cref="FirstRow"/> 起往下都算。範本原有的格子只算到 <see cref="LastTemplateRow"/>，
     /// 資料沒寫到的範本空白列維持可填。資料列在這幾欄裡沒有值的格子，寫出時補成空白格一起鎖定。
     /// 續頁照同一個範圍鎖定，其他格子和第一頁一樣可以填。
     /// </summary>
@@ -107,7 +107,7 @@ internal sealed partial class WorkingPaperWriter
         /// <summary>
         /// 開啟一張工作表來寫，並記下它。工作表一張寫完才開下一張，所以只要記最後開的那一張。
         /// </summary>
-        /// <param name="lockedArea">受保護工作表裡程式寫入的資料區；其他格子保持可填。</param>
+        /// <param name="lockedArea">受保護工作表裡程式寫入的資料區。其他格子保持可填。</param>
         /// <param name="keptTemplateCells">這次不寫、照範本原字保留的固定格。</param>
         internal SheetWriter OpenSheet(
             string name,
@@ -121,7 +121,7 @@ internal sealed partial class WorkingPaperWriter
         }
 
         /// <summary>
-        /// 放掉最後開啟的工作表。正常寫完的工作表已經關閉，這裡不會再做事；
+        /// 放掉最後開啟的工作表。正常寫完的工作表已經關閉，這裡不會再做事。
         /// 開啟之後、交到負責釋放它的程式手上之前就失敗的工作表，例如寫表頭的固定列時失敗，只有這裡放得掉。
         /// </summary>
         internal void ReleaseLastOpenedSheet() => _lastOpenedSheet?.Dispose();
@@ -368,7 +368,7 @@ internal sealed partial class WorkingPaperWriter
         }
 
         /// <summary>
-        /// 範本工作表的預設欄寬；續頁補上的欄設定沿用這個寬度，和第一頁沒有另外設定寬度的欄一樣寬。
+        /// 範本工作表的預設欄寬。續頁補上的欄設定沿用這個寬度，和第一頁沒有另外設定寬度的欄一樣寬。
         /// 範本沒有寫這個值時回傳 null，只有一頁的工作表用不到它。
         /// </summary>
         private static double? ReadTemplateDefaultColumnWidth(
@@ -394,7 +394,7 @@ internal sealed partial class WorkingPaperWriter
             return null;
         }
 
-        /// <summary>範本工作表各欄的預設樣式；續頁照這些樣式補欄設定，沒寫值的格子才會和第一頁同一欄一樣對齊。</summary>
+        /// <summary>範本工作表各欄的預設樣式。續頁照這些樣式補欄設定，沒寫值的格子才會和第一頁同一欄一樣對齊。</summary>
         private static IReadOnlyList<(uint Min, uint Max, uint Style)> ReadTemplateColumnStyles(
             WorksheetPart part,
             CancellationToken cancellationToken)

@@ -177,8 +177,7 @@ public sealed class GlExcludedPopulationProjectionProviderTests
             Assert.Equal(900, await ScalarAsync(
                 connection,
                 $"SELECT COUNT(*) FROM {target} WHERE is_excluded = 0;"));
-            // 日期不符分成總帳日期空白、早於查核期間與晚於查核期間三種原因。
-            // 這 40 筆是 20 筆總帳日期空白與 20 筆晚於查核期間，沒有早於查核期間的。
+            // 40 筆日期不符是 20 筆總帳日期空白與 20 筆晚於查核期間，沒有早於查核期間的。
             Assert.Equal(20, await ScalarAsync(
                 connection,
                 $"SELECT COUNT(*) FROM {target} WHERE exclusion_reason = 'blank_gl_date';"));
@@ -308,7 +307,7 @@ public sealed class GlExcludedPopulationProjectionProviderTests
             Assert.Equal(900, await ScalarAsync(
                 connection,
                 $"SELECT COUNT(*) FROM {target} WHERE is_excluded = 0;"));
-            // 日期不符的三種原因合計 40 筆。
+            // 總帳日期空白、早於查核期間與晚於查核期間合計 40 筆。
             Assert.Equal(40, await ScalarAsync(
                 connection,
                 $"SELECT COUNT(*) FROM {target} WHERE exclusion_reason IN ('blank_gl_date', 'before_period', 'after_period');"));

@@ -48,7 +48,7 @@ public enum BlankRecordCategory
 /// </summary>
 public interface ICompletenessAccountPageRepository
 {
-    /// <summary>periodStart 與 periodEnd 界定完整性 GL 彙總要納入的本期分錄，和完整性差異查詢用的期間相同。</summary>
+    /// <summary>periodStart 與 periodEnd 是查核期間，SQL 不用這兩個值重新判斷期間。GL 彙總只取納入測試的分錄，依據是整理分錄時存好的 <c>is_excluded</c>。</summary>
     Task<PageResult<CompletenessDiffAccount>> GetPageAsync(
         string projectId, int moneyScale, string periodStart, string periodEnd, PageRequest request, CancellationToken cancellationToken);
 }
@@ -64,12 +64,13 @@ public interface IAccountMappingBlankPageRepository
 }
 
 /// <summary>
-/// 完整性全科目差異的 keyset 分頁，只列差異不等於 0 的科目。排序鍵是唯一且有索引的 account_number，升冪排列。
+/// 完整性全科目差異的 keyset 分頁，只列差異不等於 0 的科目。科目編號可能空白，所以穩定鍵是依固定順序編的序號 page_row。
+/// 這個順序把科目編號空白的列排在最前，試算表那一列在總帳那一列之前，其餘依科目編號升冪。
 /// 游標條件寫成展開的布林運算式，沒有使用元組比較。
 /// </summary>
 public interface ICompletenessDiffPageRepository
 {
-    /// <summary>periodStart 與 periodEnd 界定完整性 GL 彙總要納入的本期分錄，和完整性差異查詢用的期間相同。</summary>
+    /// <summary>periodStart 與 periodEnd 是查核期間，SQL 不用這兩個值重新判斷期間。GL 彙總只取納入測試的分錄，依據是整理分錄時存好的 <c>is_excluded</c>。</summary>
     Task<PageResult<CompletenessDiffAccount>> GetPageAsync(
         string projectId, int moneyScale, string periodStart, string periodEnd, PageRequest request, CancellationToken cancellationToken);
 }
@@ -80,13 +81,13 @@ public interface ICompletenessDiffPageRepository
 /// </summary>
 public interface IVoucherBalancePageRepository
 {
-    /// <summary>periodStart 與 periodEnd 界定借貸不平測試要納入的本期分錄，範圍和 validate.run 計數時相同。</summary>
+    /// <summary>periodStart 與 periodEnd 是查核期間，SQL 不用這兩個值重新判斷期間。借貸不平測試只看納入測試的分錄，依據是整理分錄時存好的 <c>is_excluded</c>。範圍和 validate.run 計數時相同。</summary>
     Task<PageResult<UnbalancedVoucher>> GetPageAsync(
         string projectId, int moneyScale, string periodStart, string periodEnd, PageRequest request, CancellationToken cancellationToken);
 }
 
 /// <summary>
-/// 已存篩選情境命中（filter_hit）行層明細的 keyset 分頁。排序鍵是 entry_id，升冪排列。
+/// 已儲存情境的命中（filter_hit）行層明細的 keyset 分頁。排序鍵是 entry_id，升冪排列。
 /// 游標條件寫成展開的布林運算式 <c>AND g.entry_id &gt; @cursor</c>，@cursor 綁成 long，第一頁省略這個條件。
 /// filter_hit 依 scenario_id 接上 filter_scenario 取得位置，主鍵 (scenario_id, entry_id) 涵蓋這個查詢的索引搜尋。
 /// 某個位置在 filter_scenario 有定義、但 filter_hit 還沒有任何列時，由 Application handler 先用

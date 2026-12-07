@@ -61,7 +61,7 @@ public sealed class ResultInvalidationProjectionAndFilterTests
 
         Assert.Equal(0, await DemoProjectPipeline.QueryScalarAsync(
             host, context.ProjectId, "SELECT COUNT(*) FROM filter_hit;"));
-        // 上游修改會清除下游：科目配對匯入也清掉已存情境。
+        // 上游修改會清除下游：科目配對匯入也清掉已儲存情境。
         Assert.Equal(0, await DemoProjectPipeline.QueryScalarAsync(
             host, context.ProjectId, "SELECT COUNT(*) FROM filter_scenario;"));
     }
@@ -70,7 +70,7 @@ public sealed class ResultInvalidationProjectionAndFilterTests
     /// 清除結果與改寫上游資料必須在同一筆交易內完成，失敗時一起回復，
     /// 所以不會出現「資料已更新或清除，舊結果卻還在」或「舊結果已清除，資料卻沒換」的中間狀態。
     /// 這裡讓科目配對重新匯入時因為非法分類而投影失敗，應回傳 projection_failed，
-    /// 原有的 account_mapping（100 列）與 prescreen 結果都要完整保留。
+    /// 原有的 account_mapping（示範 TB 每個科目一列）與 prescreen 結果都要完整保留。
     /// </summary>
     [Fact]
     public async Task FailedAccountMappingReimport_RollsBackResultClearAndKeepsOldData()
@@ -78,7 +78,7 @@ public sealed class ResultInvalidationProjectionAndFilterTests
         using var host = new HandlerTestHost();
         var context = await DemoProjectPipeline.SetupAsync(host, importAccountMapping: false);
 
-        // 先成功匯入科目配對，讓 account_mapping 有 100 列，再執行預篩選並確認結果已儲存。
+        // 先成功匯入科目配對，讓 account_mapping 裡示範 TB 的每個科目各有一列，再執行預篩選並確認結果已儲存。
         var goodFile = await DemoProjectPipeline.DispatchDemoFixtureAsync(
             "demo.exportAccountMappingFile");
         await host.DispatchAsync("import.accountMapping.fromFile", JsonSerializer.Serialize(new

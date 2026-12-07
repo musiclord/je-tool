@@ -8,7 +8,7 @@ namespace JET.Tests.Application;
 
 /// <summary>
 /// 開案時判斷已儲存情境能否改用目前規則的純函式。只有整批都符合目前規則、版本是較舊的已知格式、
-/// 且篩選範圍是查核期間時才改版；其餘情況整批不動。
+/// 且篩選範圍是查核期間時才改版。其餘情況整批不動。
 /// </summary>
 public sealed class FilterScenarioRuleUpgradeTests
 {
@@ -60,7 +60,7 @@ public sealed class FilterScenarioRuleUpgradeTests
     public void CurrentBatch_IsRevalidatedOnLoad()
     {
         // 開案也要逐一檢查，沒有「已是目前版本就不驗證」的捷徑。
-        // 不合格的目前版本情境，開案就列在待修正清單；合格的目前版本仍回 Current，那部分由 CurrentValidBatch_StaysCurrentWithoutNewVersions 核對。
+        // 不合格的目前版本情境，開案就列在待修正清單。合格的目前版本仍回 Current，這部分由 CurrentValidBatch_StaysCurrentWithoutNewVersions 核對。
         var result = Evaluate(Saved(1, Definition(RuleLogicVersions.Filter, rule: UnknownRdeRule)));
 
         Assert.Equal(FilterScenarioUpgradeStatus.NeedsEdit, result.Status);
@@ -87,8 +87,8 @@ public sealed class FilterScenarioRuleUpgradeTests
         Assert.NotEmpty(problem.Messages);
     }
 
-    // 已存情境對金額選了「空白」：金額來源空白時存成 0，這種條件一定是 0 筆。開案時用正式的檢查環境列出來，
-    // 原因會寫出改法。同一批裡對金額選「非空白」的情境不會改變結果，所以不列出來。
+    // 已儲存情境對金額選了「空白」：金額來源空白時存成 0，這種條件一定是 0 筆。開案時用正式的檢查環境列出來，
+    // 原因要寫出該改用什麼。同一批裡對金額選「非空白」的情境不會改變結果，所以不列出來。
     [Fact]
     public void SavedBlankAmountCondition_IsListedOnLoadWithWhatToUseInstead()
     {
@@ -203,7 +203,7 @@ public sealed class FilterScenarioRuleUpgradeTests
         Assert.NotEmpty(problem.Messages);
     }
 
-    // 每個情境各自儲存，保存時間本來就不同，所以不算整批不一致。
+    // 每個情境各自儲存，儲存時間本來就不同，所以不算整批不一致。
     // 這批情境和其他合格的舊版本情境一樣，整批改用目前規則，情境編號不變。
     [Fact]
     public void MixedSavedTimes_AreUpgradedLikeAnyOtherBatch()
@@ -230,7 +230,7 @@ public sealed class FilterScenarioRuleUpgradeTests
     }
 
     // 讀不出來的情境列成這個情境的一筆問題，使用者才能把待修正的情境一個一個刪掉，
-    // 整批也不會變成沒有清單的 Inconsistent。保存時間與位置的結構問題仍算 Inconsistent。
+    // 整批也不會變成沒有清單的 Inconsistent。儲存時間與位置的結構問題仍算 Inconsistent。
     // 預期的訊息常數、位置與名稱都寫死，整批照舊不動，所以 Scenarios 是 null。
     [Theory]
     [InlineData("[]")]

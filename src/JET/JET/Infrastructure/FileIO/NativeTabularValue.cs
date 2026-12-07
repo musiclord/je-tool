@@ -16,7 +16,7 @@ internal static class NativeTabularValue
     internal static (string Text, LegacyFieldKind Kind, int? DecimalPlaces) Read(object value, bool timeOnly = false,
         string? columnName = null)
     {
-        // 文字去頭尾空白（.NET Trim 的字元集合），和 .csv 與 .xlsx 讀取器相同；只含空白的值變成空字串，由呼叫端當成空白略過。
+        // 文字去頭尾空白（.NET Trim 的字元集合），和 .csv 與 .xlsx 讀取器相同。只含空白的值變成空字串，由呼叫端當成空白略過。
         if (value is string text) return (text.Trim(), LegacyFieldKind.Text, null);
         if (value is DateTime date)
         {

@@ -6,7 +6,7 @@ namespace JET.Tests.Application;
 
 /// <summary>
 /// project.saveProgress 的契約測試。
-/// 依規格，currentStep 是 0 到 5 的步驟索引，共 6 步，儲存後由 project.load 與 project.listLocal 讀回。
+/// currentStep 是 0 到 5 的步驟索引，共 6 步，儲存後由 project.load 與 project.listLocal 讀回。
 /// </summary>
 public sealed class ProjectSaveProgressHandlerTests
 {

@@ -5,7 +5,7 @@ namespace JET.Infrastructure;
 
 /// <summary>
 /// 匯出預篩選報告前，替 AuditCore 的 <see cref="PrescreenReportPlan"/> 查每一種明細的命中筆數。
-/// 筆數由 <see cref="IPrescreenPageRepository"/> 用集合式 SQL 計算；
+/// 筆數由 <see cref="IPrescreenPageRepository"/> 用集合式 SQL 計算。
 /// 不適用的明細不查，這裡也不讀任何明細列。
 /// </summary>
 internal sealed class PrescreenReportPlanningFactsPort(IPrescreenPageRepository pages)

@@ -135,7 +135,7 @@ public sealed class FilterNestedVoucherWorkflowTests
         Assert.Equal(2, changed.GetProperty("scenario").GetProperty("count").GetInt64());
     }
 
-    // 分錄列的狀態要寫「整張傳票條件成立」還是「符合條件的分錄」，由後端依情境的條件種類給旗標，畫面不從說明文字推測。
+    // 分錄列的狀態要寫「整張傳票條件成立」還是「符合條件的分錄」，由後端依情境的條件類型給旗標，畫面不從說明文字推測。
     [Fact]
     public async Task VoucherRows_VoucherConditionOnly_IsTrueOnlyWhenEveryConditionIsAVoucherCondition()
     {

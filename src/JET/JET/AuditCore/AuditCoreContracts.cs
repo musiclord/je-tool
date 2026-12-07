@@ -27,7 +27,7 @@ public sealed record AuditProjectSnapshot(
     AccountCategoryLabels? CategoryLabels = null,
     bool HasTbImport = false)
 {
-    /// <summary>規則需求表判斷前置條件用的事實；第四步的資料驗證與預篩選都從這裡讀。</summary>
+    /// <summary>規則需求表判斷前置條件用的事實。第四步的資料驗證與預篩選都從這裡讀。</summary>
     internal JetRuleFacts RuleFacts() => new(
         AvailableGlFields: AvailableGlFields,
         HasPrepStartDate: PrepStartDate is not null,

@@ -31,7 +31,7 @@ public sealed class JsonFileProjectStore(JetProjectFolder folder) : IProjectStor
         }
 
         // 新案件先在同一個根目錄下建一個名稱不重複的暫存資料夾，把 project.json 完整寫好，
-        // 再把暫存資料夾改名成正式的案件資料夾；改名成功的那一刻案件才算存在。
+        // 再把暫存資料夾改名成正式的案件資料夾。改名成功的那一刻案件才算存在。
         // 寫入被取消或讀寫失敗時只清掉暫存資料夾，不會留下寫到一半的正式資料夾，讓同名案件之後永遠建不起來。
         // 兩個建案同時用同一個名稱時，只有一方改名成功。
         Directory.CreateDirectory(folder.RootPath);
@@ -152,7 +152,7 @@ public sealed class JsonFileProjectStore(JetProjectFolder folder) : IProjectStor
     /// <summary>
     /// 案件清單上本機案件的資料庫狀態：資料庫檔不見或是 0 位元組時回原因句，其餘回 null。
     /// 建案中的標記還在時是上一次建案中斷，開案時會把初始化做完，照常列出。
-    /// 只看檔案在不在與大小，不開資料庫；檔案裡沒有資料表的情形在開案時檢查。
+    /// 只看檔案在不在與大小，不開資料庫。檔案裡沒有資料表的情形在開案時檢查。
     /// </summary>
     private string? LocalDatabaseProblem(string projectId, string databaseProvider)
     {
@@ -173,11 +173,11 @@ public sealed class JsonFileProjectStore(JetProjectFolder folder) : IProjectStor
 
     public Task DeleteAsync(string projectId, CancellationToken cancellationToken)
     {
-        // GetProjectDirectory 已驗證 id 格式並擋 path traversal；資料庫（jet.db）在資料夾內一併刪除。
+        // GetProjectDirectory 已驗證 id 格式並擋 path traversal。資料庫（jet.db）在資料夾內一併刪除。
         var directory = folder.GetProjectDirectory(projectId);
         if (Directory.Exists(directory))
         {
-            // Directory.Delete 刪不掉唯讀檔，先取消設定檔的唯讀；刪除失敗時，還在的設定檔設回唯讀。
+            // Directory.Delete 刪不掉唯讀檔，先取消設定檔的唯讀。刪除失敗時，還在的設定檔設回唯讀。
             var projectJsonPath = folder.GetProjectJsonPath(projectId);
             if (File.Exists(projectJsonPath))
             {
@@ -244,7 +244,7 @@ public sealed class JsonFileProjectStore(JetProjectFolder folder) : IProjectStor
         File.Exists(Path.Combine(folder.GetProjectDirectory(projectId), RetiredDuckDbDatabaseFileName));
 
     /// <summary>
-    /// 這一欄是不是資料庫種類。欄名讀不出字來時（例如不成對的代理字元）不是要找的那一欄，繼續看下一欄；
+    /// 這一欄是不是資料庫種類。欄名讀不出字來時（例如不成對的代理字元）不是要找的那一欄，繼續看下一欄。
     /// 不然排在前面的壞欄名會讓後面讀得出來的種類也被放棄，結果跟著欄位順序變。
     /// </summary>
     private static bool IsDatabaseProviderName(JsonProperty property)
@@ -259,7 +259,7 @@ public sealed class JsonFileProjectStore(JetProjectFolder folder) : IProjectStor
         }
     }
 
-    /// <summary>從設定檔原文讀出記錄的資料庫種類；設定檔不在、整份讀不通或沒有記錄時回 null。</summary>
+    /// <summary>從設定檔原文讀出記錄的資料庫種類。設定檔不在、整份讀不通或沒有記錄時回 null。</summary>
     private async Task<string?> ReadRecordedDatabaseProviderAsync(string projectId, CancellationToken cancellationToken)
     {
         var path = folder.GetProjectJsonPath(projectId);
@@ -319,7 +319,7 @@ public sealed class JsonFileProjectStore(JetProjectFolder folder) : IProjectStor
             {
                 if (File.Exists(destinationPath))
                 {
-                    // 唯讀的檔案換不掉，先取消唯讀；換好或換不成，都在 finally 設回唯讀。
+                    // 唯讀的檔案換不掉，先取消唯讀。換好或換不成，都在 finally 設回唯讀。
                     ClearReadOnly(destinationPath);
                     File.Replace(temporaryPath, destinationPath, destinationBackupFileName: null);
                 }
@@ -415,7 +415,7 @@ public sealed class JsonFileProjectStore(JetProjectFolder folder) : IProjectStor
     internal static SemaphoreSlim GateFor(string path) =>
         FileGates.GetOrAdd(Path.GetFullPath(path), static _ => new SemaphoreSlim(1, 1));
 
-    /// <summary>其他程式短暫開著或正在換檔時，等一下再試；超過次數才把例外交給呼叫端。</summary>
+    /// <summary>其他程式短暫開著或正在換檔時，等一下再試。超過次數才把例外交給呼叫端。</summary>
     private static async Task<T> RetryTransientAsync<T>(Func<Task<T>> operation, CancellationToken cancellationToken)
     {
         for (var attempt = 1; ; attempt++)
@@ -547,7 +547,7 @@ public sealed class JsonFileProjectStore(JetProjectFolder folder) : IProjectStor
 
                 // 清單、開案與刪案都必須指向實際讀取的資料夾，不讓複本沿用原案的識別碼。
                 // 金額倍率缺少或無效時不補預設值，避免改變已存資料的金額。
-                // Windows 的同一資料夾不因請求使用不同大小寫而變成另一個案件；仍回傳設定中的正式識別碼。
+                // Windows 的同一資料夾不因請求使用不同大小寫而變成另一個案件，回傳的仍是設定中的正式識別碼。
                 if (!string.Equals(document.ProjectId, projectId, StringComparison.OrdinalIgnoreCase)
                     || document.MoneyScale <= 0
                     || !HasJsonProperty(json, "moneyScale"))

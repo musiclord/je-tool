@@ -4,7 +4,7 @@ namespace JET.Infrastructure;
 
 /// <summary>
 /// 一次操作的監看紀錄：經過的步驟、SQL 的筆數與時間、要求取消的時間，以及定時紀錄與匯出進度的節流狀態。
-/// 操作本身的執行緒、SQL 語句與監看模組的計時器都會寫入；計數用 Interlocked，清單用鎖保護。
+/// 操作本身的執行緒、SQL 語句與監看模組的計時器都會寫入。計數用 Interlocked，清單用鎖保護。
 /// </summary>
 internal sealed class OperationWatch : IDisposable
 {
@@ -12,7 +12,7 @@ internal sealed class OperationWatch : IDisposable
     private const int HeadStages = 4;
     private const int TailStages = 28;
 
-    /// <summary>步驟路徑的長度上限；支援日誌收這個欄位的上限比它大，路徑不會在半途被截斷。</summary>
+    /// <summary>步驟路徑的長度上限。支援日誌收這個欄位的上限比它大，路徑不會在半途被截斷。</summary>
     internal const int MaxStagePathLength = 1000;
 
     private const int MaxSqlTexts = 64;
@@ -60,7 +60,7 @@ internal sealed class OperationWatch : IDisposable
 
     internal TimeSpan StartCpu { get; }
 
-    /// <summary>計時器上一次記 action.still_running 的時間與當時的處理器時間；還沒記過時是 0。</summary>
+    /// <summary>計時器上一次記 action.still_running 的時間與當時的處理器時間。還沒記過時是 0。</summary>
     internal long LastHeartbeatTimestamp;
 
     internal TimeSpan LastHeartbeatCpu;
@@ -82,7 +82,7 @@ internal sealed class OperationWatch : IDisposable
 
     internal long LongestStatementTicks => Interlocked.Read(ref _longestStatementTicks);
 
-    /// <summary>要求取消的時間；沒有要求過時是 0。</summary>
+    /// <summary>要求取消的時間。沒有要求過時是 0。</summary>
     internal long CancelRequestedTimestamp => Interlocked.Read(ref _cancelRequestedTimestamp);
 
     internal int StagesEntered => Volatile.Read(ref _stagesEntered);
@@ -112,7 +112,7 @@ internal sealed class OperationWatch : IDisposable
 
     /// <summary>
     /// 取消回呼依登記的相反順序執行，這筆在操作開始時登記，排在最後。操作若在取消的執行緒上直接結束，
-    /// 結束時回呼可能還沒輪到就被移除；所以計時器每次檢查與操作結束時，再看一次是否已經要求取消。
+    /// 結束時回呼可能還沒輪到就被移除，所以計時器每次檢查與操作結束時，再看一次是否已經要求取消。
     /// </summary>
     internal void ObserveCancellation()
     {
@@ -203,7 +203,7 @@ internal sealed class OperationWatch : IDisposable
     /// <summary>
     /// 步驟路徑：每個步驟後面接開始的時間點，例如 report_plan@0ms &gt; report_write@1203ms。
     /// 步驟太多或路徑超過 <see cref="MaxStagePathLength"/> 時，保留最前面與最後面的步驟，
-    /// 中間寫成 (+N stages omitted)；最後一個步驟一定留著，看得出操作最後停在哪裡。
+    /// 中間寫成 (+N stages omitted)。最後一個步驟一定留著，看得出操作最後停在哪裡。
     /// </summary>
     internal string StagePath()
     {
@@ -251,7 +251,7 @@ internal sealed class OperationWatch : IDisposable
             ? string.Join(" > ", head.Append($"(+{omitted} stages omitted)").Concat(tail))
             : string.Join(" > ", head.Concat(tail));
 
-    /// <summary>花在 SQLite 裡最久的幾種語句，依合計時間排序；只寫進診斷日誌。</summary>
+    /// <summary>花在 SQLite 裡最久的幾種語句，依合計時間排序。只寫進診斷日誌。</summary>
     internal string TopSql(int count, Func<long, long> toMilliseconds, Func<string, string> shorten)
     {
         lock (_gate)

@@ -68,7 +68,7 @@ public sealed class FilterHitsPageTests
     [Fact]
     public async Task LazyMaterialize_WhenResultEmptyButScenarioExists_BackfillsThenReturns()
     {
-        // 延遲補算：情境定義留在 filter_scenario，但 filter_hit 已清空（模擬重投影後尚未重跑），
+        // 惰性補算：情境定義留在 filter_scenario，但 filter_hit 已清空（模擬開案時規則升版、結果還沒重算的狀態），
         // 呼叫 filterHitsPage 取頁前應重用 materializer 補算後再回傳，且筆數仍等於獨立重算結果。
         using var host = new HandlerTestHost();
         var ctx = await DemoProjectPipeline.SetupAsync(host);

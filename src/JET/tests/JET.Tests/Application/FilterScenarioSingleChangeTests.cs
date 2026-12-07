@@ -13,7 +13,7 @@ namespace JET.Tests.Application;
 /// 錯誤也只會屬於正在編輯的情境。全部改好或刪掉之前，高風險條件彙總、報告與第六步照樣鎖住。
 /// </summary>
 /// <remarks>
-/// 每個操作都透過「照畫面送法」的輔助方法送出。輔助方法記住畫面上的已存清單（開案與每次回應的 <c>scenarios</c>），
+/// 每個操作都透過「照畫面送法」的輔助方法送出。輔助方法記住畫面上的已儲存情境清單（開案與每次回應的 <c>scenarios</c>），
 /// 照畫面的送法組請求，所以測試失敗時重現的是使用者在畫面上會遇到的錯誤。
 /// </remarks>
 public sealed class FilterScenarioSingleChangeTests
@@ -101,7 +101,7 @@ public sealed class FilterScenarioSingleChangeTests
             .GetProperty("validationResult").GetProperty("resultRef").GetProperty("resultId").GetString();
         await host.DispatchAsync("export.criteriaSelectionReport", JsonSerializer.Serialize(new { validationResultId, revision }));
         Assert.False(Assert.Single(CriteriaReports(await LoadAsync(host, context.ProjectId))).GetProperty("stale").GetBoolean());
-        // 情境的規則版本、保存時間與資料版本都沒變，只是條件用的攸關資料元素欄位已不在配對裡，模擬其他資料改變後不再合格。
+        // 情境的規則版本、儲存時間與資料版本都沒變，只是條件用的攸關資料元素欄位已不在配對裡，模擬其他資料改變後不再合格。
         await RewriteDefinitionAsync(host, context.ProjectId, provider, 2, definition =>
             definition["groups"]![0]!["conditions"]!.AsArray().Insert(0, JsonNode.Parse(
                 "{\"join\":\"AND\",\"type\":\"fieldValue\",\"fieldId\":\"" + UnknownRdeFieldId + "\",\"operator\":\"isBlank\"}")));
@@ -219,7 +219,7 @@ public sealed class FilterScenarioSingleChangeTests
         Assert.Equal(2, check.GetProperty("recalculatedCount").GetInt32());
         Assert.Equal(2, response.GetProperty("position").GetInt32());
         var stored = await ReadScenariosAsync(host, projectId, provider);
-        // revision 依順序把每個情境的「情境編號@保存時間」用分號接起來。
+        // revision 依順序把每個情境的「情境編號@儲存時間」用分號接起來。
         // 情境由 filter.commit 建立，編號就是位置。
         Assert.Equal(
             string.Join(";", stored.Select(row => row.Position + "@" + row.SavedUtc)),
@@ -569,7 +569,7 @@ public sealed class FilterScenarioSingleChangeTests
             "UPDATE filter_scenario SET saved_utc = @savedUtc WHERE position = 2;",
             ("@savedUtc", "2026-01-01T00:00:00.0000000+00:00"));
         var loaded = await LoadAsync(host, context.ProjectId);
-        // 每個情境各自儲存，保存時間本來就會不同，所以不算不一致。下一次儲存也只換掉存的那一個情境的時間。
+        // 每個情境各自儲存，儲存時間本來就會不同，所以不算不一致。下一次儲存也只換掉存的那一個情境的時間。
         Assert.Equal("current", loaded.GetProperty("filterScenarioCheck").GetProperty("status").GetString());
         var screen = new Screen();
         screen.Show(loaded.GetProperty("filterScenarios"));
@@ -798,7 +798,7 @@ public sealed class FilterScenarioSingleChangeTests
     private static Task<long> StaleFlagAsync(HandlerTestHost host, string projectId, string provider) =>
         ScalarAsync(host, projectId, provider, "SELECT filter_stale FROM result_stale_state WHERE singleton=1;");
 
-    /// <summary>畫面上目前的已存清單：開案時取得，每次成功回應後換成回應的 <c>scenarios</c>。</summary>
+    /// <summary>畫面上目前的已儲存情境清單：開案時取得，每次成功回應後換成回應的 <c>scenarios</c>。</summary>
     private sealed class Screen
     {
         public List<JsonElement> Saved { get; } = [];
@@ -881,7 +881,7 @@ public sealed class FilterScenarioSingleChangeTests
         groups = new[] { new { join = "AND", conditions = new[] { new { join = "AND", type = "drCrOnly", drCr } } } }
     };
 
-    /// <summary>照前端 toWireScenario 的欄位規則，把畫面上的已存情境組成送出的形狀。</summary>
+    /// <summary>照前端 toWireScenario 的欄位規則，把畫面上的已儲存情境組成送出的形狀。</summary>
     private static JsonObject Wire(JsonElement summary)
     {
         var wire = new JsonObject

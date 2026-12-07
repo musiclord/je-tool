@@ -15,7 +15,7 @@ public sealed record ProjectionResult(
     /// <summary>依完整來源算出的分組計數與數量有上限的樣本。沒有提供時改用 Errors 呈現。</summary>
     internal IReadOnlyList<ProjectionErrorGroupSummary>? ErrorGroups { get; init; }
 
-    /// <summary>GL 投影時記下的控制總數，只算納入測試的分錄；TB 投影及失敗結果維持 null。</summary>
+    /// <summary>GL 投影時記下的控制總數，只算納入測試的分錄。TB 投影及失敗結果維持 null。</summary>
     public GlTotals? GlTotals { get; init; }
 
     /// <summary>

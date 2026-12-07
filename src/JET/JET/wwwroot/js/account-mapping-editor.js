@@ -316,7 +316,7 @@
         // 存檔後如果讀不回科目配對摘要，回應就不帶摘要欄位。這時保留畫面上原本的摘要與比對用的批次，
         // 只套用失效的結果並顯示提醒。
         if (data.batchId) {
-          // setter 會同步重繪，所以先把 key 對齊新批次，這樣分類設定改名時也不會丟掉尚未儲存的選擇。
+          // setter 會同步重繪，重繪時 current() 用 key 判斷要不要重建 model。所以先把 key 對齊新批次，model 才不會被重建，後面還沒送出的批次與尚未儲存的改動都不會丟掉。
           m.key = key(Object.assign({}, Store.getState(), { importState:
             Object.assign({}, Store.getState().importState, { accountMapping: data }) }));
           Store.setAccountMappingState(data);

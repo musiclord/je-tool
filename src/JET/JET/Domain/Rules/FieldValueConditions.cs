@@ -110,7 +110,7 @@ public static class FieldValueConditions
         int.TryParse(raw?.Trim(), System.Globalization.NumberStyles.None,
             System.Globalization.CultureInfo.InvariantCulture, out zeros)
         && zeros is >= TrailingZeroThreshold.MinCustomDigits and <= TrailingZeroThreshold.MaxCustomDigits;
-    /// <summary>String-carried lists share the editor delimiters. Structured values preserve literal punctuation.</summary>
+    /// <summary>文字清單依編輯器的分隔符號拆開。直接傳入陣列時，各項文字保留原來的標點。</summary>
     public static IReadOnlyList<string> SplitInputList(string? value) => (value ?? "")
         .Split([',', '，', '、', '\t', '\r', '\n'], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
 
@@ -179,7 +179,7 @@ public static partial class FilterScenarioValidator
     private static void ValidateFieldValue(FilterConditionSpec rule, string label,
         FilterValidationContext context, List<string> errors, bool fieldUnavailable)
     {
-        // 分錄方向與核心金額不接受「含正負號」，讀到時當成無法讀取的內容，已儲存情境裡的這種寫法也不會讀回。
+        // 欄位值條件不接受分錄方向，核心金額也不接受「含正負號」。讀到這兩種寫法時當成無法讀取的內容，已儲存情境裡的這兩種寫法也不會讀回。
         // 攸關資料元素的金額欄位則可以選含正負號。
         if (rule.DrCr is not null)
             FilterScenarioCorruption.Add(errors, label, "field_value_side_invalid");
@@ -200,7 +200,7 @@ public static partial class FilterScenarioValidator
             errors.Add($"{label}：此欄位不適用此比較方式");
             return;
         }
-        // 在一定有值的欄位上，「非空白」與「空白也列入」不會改變結果，已存的情境照樣能用。只有「空白」一定是 0 筆，所以要請使用者修改。
+        // 在一定有值的欄位上，「非空白」與「空白也列入」不會改變結果，已儲存的情境照樣能用。只有「空白」一定是 0 筆，所以要請使用者修改。
         if (rule.TypedOperator == "isBlank" && FieldValueConditions.IsNeverBlank(rule, context.NeverBlankGlFields))
         {
             errors.Add($"{label}：{FieldValueConditions.NeverBlankReason(rule.Field!)}");

@@ -386,7 +386,7 @@ public static class FilterScenarioPayloadParser
     }
 
     /// <summary>
-    /// 讀連接詞 join：AND 與 OR 不分大小寫；沒有這個屬性、是 null 或空白時當成 AND，讓省略這個欄位的條件照 AND 連接。
+    /// 讀連接詞 join：AND 與 OR 不分大小寫。沒有這個屬性、是 null 或空白時當成 AND，讓省略這個欄位的條件照 AND 連接。
     /// 其他值不在這裡丟錯誤：已儲存的 JSON 在重算結果與查詢時還會由這裡重新解析，而且不再經過驗證，所以解析要能容忍。
     /// 認不得的值放在 UnknownJoin 原樣帶回，由 Domain 的驗證回 invalid_scenario。
     /// </summary>
@@ -442,10 +442,10 @@ public static class FilterScenarioPayloadParser
     }
 
     /// <summary>
-    /// 讀只接受固定幾個代號的屬性，例如 type 與 categoryMode。代號照原始 JSON 的寫法保存，供讀回文字使用。
-    /// 不是空白的值在這裡不去掉前後空白：如果執行時把前後多了空白的代號當成標準寫法接受，保存的卻是原始寫法，
+    /// 讀只接受固定幾個代號的屬性，例如 type 與 categoryMode。代號照原始 JSON 的寫法儲存，供讀回文字使用。
+    /// 不是空白的值在這裡不去掉前後空白：如果執行時把前後多了空白的代號當成標準寫法接受，儲存的卻是原始寫法，
     /// 讀回文字與重新解析時就可能顯示成另一個意思。
-    /// 沒有這個屬性、不是字串、是 null 或全是空白時回 null，由呼叫端套用預設值；
+    /// 沒有這個屬性、不是字串、是 null 或全是空白時回 null，由呼叫端套用預設值。
     /// 其他不是標準寫法的值原樣交給後面的 switch 或 Domain 的驗證，在那裡回錯誤。
     /// </summary>
     private static string? ReadClosedToken(JsonElement element, string name)
@@ -461,7 +461,7 @@ public static class FilterScenarioPayloadParser
         return null;
     }
 
-    /// <summary>帶「第 N 組第 M 條」位置的原因；細節帶組號條號，儲存時標在那一條條件下方。</summary>
+    /// <summary>帶「第 N 組第 M 條」位置的原因。細節帶組號條號，儲存時標在那一條條件下方。</summary>
     private static JetActionException Positioned(string label, string reason)
     {
         var message = $"{label}：{reason}";

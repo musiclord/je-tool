@@ -10,7 +10,7 @@ namespace JET
         internal static GlobalExceptionFallbackLog? FallbackLog { get; private set; }
 
         /// <summary>
-        ///  The main entry point for the application.
+        /// JET 的啟動進入點。
         /// </summary>
         [STAThread]
         static void Main()
@@ -39,8 +39,8 @@ namespace JET
                 eventArgs.SetObserved();
             };
 
-            // To customize application configuration such as set high DPI settings or default font,
-            // see https://aka.ms/applicationconfiguration.
+            // 套用 Windows Forms 的應用程式設定後，再啟動主視窗。
+            // Windows Forms 設定說明見 https://aka.ms/applicationconfiguration
             ApplicationConfiguration.Initialize();
             System.Windows.Forms.Application.Run(createMainForm());
         }

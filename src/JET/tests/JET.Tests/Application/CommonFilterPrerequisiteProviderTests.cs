@@ -146,7 +146,7 @@ public sealed class CommonFilterPrerequisiteProviderTests
             Assert.Equal(ReadyCases[index].ExpectedRows, RowIdentities(page.GetProperty("rows")));
         }
 
-        // 上游修改會清除下游，所以實際重新配對時，已存情境會一起清掉，不會留著情境只提示缺欄。
+        // 上游修改會清除下游，所以實際重新配對時，已儲存情境會一起清掉，不會留著情境只提示缺欄。
         // 缺少建立人員時，重新儲存需要這一欄的情境仍要指出缺欄。補回配對並重新儲存後才有命中。
         var withoutPreparer = completeMapping.Mapping
             .Where(pair => pair.Key != GlMappingKeys.CreatedBy)

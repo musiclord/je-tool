@@ -11,14 +11,14 @@ internal enum ProcessingLogTarget
     Tb
 }
 
-/// <summary>處理紀錄的一筆：寫進哪一份、步驟名稱，以及內容的每一行；標題列的時間與人員由寫檔時加上。</summary>
+/// <summary>處理紀錄的一筆：寫進哪一份、步驟名稱，以及內容的每一行。標題列的時間與人員由寫檔時加上。</summary>
 internal sealed record ProcessingLogEntry(ProcessingLogTarget Target, string Title, IReadOnlyList<string> Lines);
 
 /// <summary>匯出時寫完的一張工作表：報告種類、工作表名稱、資料列數，以及標了符合條件的列數（只有條件篩選報告的明細表有）。</summary>
 internal sealed record ProcessingLogSheet(string ReportKind, string SheetName, long Rows, long? MarkedRows);
 
 /// <summary>
-/// 一個已存情境在畫面打開時讀到的條件文字、資料庫條件式與兩個筆數；讀不到時只有位置，其他是 null。
+/// 一個已儲存情境在畫面打開時讀到的條件文字、資料庫條件式與兩個筆數。讀不到時只有位置，其他是 null。
 /// </summary>
 internal sealed record ProcessingLogScenarioDetail(
     int Position,
@@ -46,7 +46,7 @@ internal static class ProcessingLogEntries
         ["export.workingPaperStream"] = "匯出工作底稿",
     };
 
-    /// <summary>會寫進處理紀錄的操作：都是改動案件資料或產生檔案的操作；查詢、開案與刪除不寫。</summary>
+    /// <summary>會寫進處理紀錄的操作：都是改動案件資料或產生檔案的操作。查詢、開案與刪除不寫。</summary>
     internal static bool Handles(string action) => action switch
     {
         "project.create" or "project.update"
@@ -63,7 +63,7 @@ internal static class ProcessingLogEntries
     };
 
     /// <summary>
-    /// 要另外讀條件文字與筆數的情境位置：儲存一個情境時是那一個，整批儲存與重新檢查時是全部；結果沒有算好時不讀。
+    /// 要另外讀條件文字與筆數的情境位置：儲存一個情境時是那一個，整批儲存與重新檢查時是全部。結果沒有算好時不讀。
     /// </summary>
     internal static IReadOnlyList<int> ScenarioPositionsToRead(string action, JsonElement result)
     {
@@ -159,7 +159,7 @@ internal static class ProcessingLogEntries
         var append = string.Equals(Text(payload, "mode"), "append", StringComparison.Ordinal);
         var lines = new List<string> { append ? "匯入方式：加在原有資料之後" : "匯入方式：取代原有資料" };
 
-        // 回應列出這一批的全部來源；追加時這次匯入的來源排在最後，和 payload 的來源一一對應。
+        // 回應列出這一批的全部來源。追加時這次匯入的來源排在最後，和 payload 的來源一一對應。
         var requested = Array(payload, "sources") is { } list
             ? list.EnumerateArray().ToArray()
             : [payload];
@@ -544,7 +544,7 @@ internal static class ProcessingLogEntries
                     .ToList();
             }
 
-            // 只列有資料列的工作表與條件篩選報告的明細表；固定格式的說明頁與摘要頁沒有資料列。
+            // 只列有資料列的工作表與條件篩選報告的明細表。固定格式的說明頁與摘要頁沒有資料列。
             var listed = written.Where(static sheet => sheet.Rows > 0 || sheet.MarkedRows is not null).ToArray();
             if (listed.Length == 0)
             {
@@ -707,7 +707,7 @@ internal static class ProcessingLogEntries
             return null;
         }
 
-        // 回應裡保留了兩側代碼，說明句要寫出來；配對清單上只列來源欄，所以代碼另外放回。
+        // 回應裡保留了兩側代碼，說明句要寫出來。配對清單上只列來源欄，所以代碼另外放回。
         var full = new Dictionary<string, string>(mapping, StringComparer.Ordinal);
         foreach (var (key, value) in StringMap(result, "mapping", includeLiterals: true))
         {
@@ -725,7 +725,7 @@ internal static class ProcessingLogEntries
         return new GlMappingSpec(full, amountMode) { Options = options };
     }
 
-    /// <summary>底稿「自動化工具-檔案欄位資訊」裡系統產生欄位的說明句；配對沒有這一欄時是 null。</summary>
+    /// <summary>底稿「自動化工具-檔案欄位資訊」裡系統產生欄位的說明句。配對沒有這一欄時是 null。</summary>
     private static string? GeneratedSentence(string jetField, GlMappingSpec spec) =>
         FieldInfoProjector.WithCurrentDescriptions([Probe(jetField)], spec)[0].Description;
 

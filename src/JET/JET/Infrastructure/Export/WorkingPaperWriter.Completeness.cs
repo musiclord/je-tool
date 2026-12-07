@@ -337,7 +337,7 @@ internal sealed partial class WorkingPaperWriter
     /// 「step1-3 完整性測試之差異說明」只在有差異金額不為 0 的科目時寫出，內容是 A1 到 A4 共同表頭、Step1-3 程序固定文字、
     /// 結論、第 16 列欄標，以及差異不為 0 的科目。B 科目編號、C 名稱與 D 差異金額由程式寫入，E 原因、F 調節與 G 調節後差異留空。
     /// 差異科目用一個查詢依序讀完，各科目的彙總只算一次。
-    /// 要不要寫出這張表由底稿計畫決定；沒有底稿計畫時，共用的續頁寫法先讀第一列，沒有差異科目就不建立、也不註冊這張工作表。
+    /// 要不要寫出這張表由底稿計畫決定。沒有底稿計畫時，共用的續頁寫法先讀第一列，沒有差異科目就不建立、也不註冊這張工作表。
     /// </summary>
     private async Task EmitCompletenessDifferenceAsync(
         WorkingPaperWriteSession session, List<SheetStat> stats,
@@ -445,7 +445,8 @@ internal sealed partial class WorkingPaperWriter
     }
 
     /// <summary>
-    /// 四張 step1 工作表共用的 A1 到 A4 表頭，依序寫入公司名、測試期間、財報準備開始日，以及各表傳入的斜體說明。
+    /// 四張 step1 工作表共用的 A1 到 A4 表頭，依序寫入公司名稱、測試資料期間、期末財報準備日，
+    /// 以及各表傳入、說明這張工作表記錄什麼的一句話。
     /// A3 照舊版 JET 只取 <see cref="WorkingPaperContext.PrepStartDate"/>，缺值時寫 N/A，不改用 PeriodEnd 代替。
     /// </summary>
     private static void WriteCommonHeader(

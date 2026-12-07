@@ -2,7 +2,7 @@
 
 JET 是 Windows 桌面審計工具，使用 C#、.NET 10、WinForms 與 WebView2，案件資料保存在 SQLite。前端畫面、前端元件的授權檔與 Excel 範本隨程式發布。
 
-首次 SAT 送審的主要版本為 `1.0.0.0`，詳細版本為 `1.0.0+d05ab`。建置後可在 `JET.exe` 的檔案內容中選取「詳細資料」，
+首次發布的主要版本為 `1.0.0.0`，詳細版本為 `1.0.0+d05ab`。建置後可在 `JET.exe` 的檔案內容中選取「詳細資料」，
 核對「檔案版本」及「產品版本」。完整來源提交記在 SAT 程式修訂紀錄。正式交付使用 Release 組態產生的發布檔。
 
 | 路徑 | 內容 |
@@ -11,7 +11,7 @@ JET 是 Windows 桌面審計工具，使用 C#、.NET 10、WinForms 與 WebView2
 | `JET/JET/` | 主程式、前端資產、範本與發布設定。 |
 | `JET/tests/JET.Tests/` | C# 測試、合成資料與固定答案。 |
 | `JET/tests/frontend/` | Node.js 前端測試。 |
-| `docs/SAT/` | 送審文件。 |
+| `docs/SAT/` | SAT 文件。 |
 | `docs/architecture/` | SAT 對應的系統架構圖、技術設計圖表索引與資料流程。 |
 | `docs/security/` | 元件清冊、安全檢查摘要與佐證索引。 |
 | `data/` | 參考工作簿。 |
@@ -66,8 +66,8 @@ pwsh -NoProfile -File JET/Package.ps1
 
 腳本會發布到新建的暫存目錄，檢查主程式、首頁與範本後壓縮，輸出 `artifacts/packages/JET-win-x64.zip`。再次執行會更新同名 ZIP，可用 `-OutputDirectory` 指定其他輸出資料夾。VS Code 的 `package` 工作會執行同一個腳本。
 
-## 範本與送審文件
+## 範本與 SAT 文件
 
-`JET/JET/Templates/` 的八份 Excel 範本隨程式發布。`data/` 的十份工作簿是業務範例，供對照參考；其中 `INFReport.xlsx` 與 `WorkingPaper.xlsx` 的程式隨附版本另做過安全清理，內容和 `data/` 的版本不同。
+`JET/JET/Templates/` 的八份 Excel 範本隨程式發布。`data/` 的十份工作簿是業務範例，供對照參考；其中 `INFReport.xlsx` 與 `WorkingPaper.xlsx` 隨程式發布的版本和 `data/` 的版本內容不同，以 `JET/JET/Templates/` 的版本為準。
 
-送審文件與佐證的對應關係見 [SAT 文件入口](docs/README.md)，技術文件中的方案內命令以 `JET/` 為工作目錄。
+SAT 文件與佐證的對應關係見 [SAT 文件入口](docs/README.md)，技術文件中的方案內命令以 `JET/` 為工作目錄。

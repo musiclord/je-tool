@@ -91,7 +91,7 @@ public sealed class JetApplicationRuntime : IDisposable
         finally
         {
             // 請求如果沒有在等待時限內自己結束，runtime 可以先讓視窗關閉，
-            // 但不能先釋放本機鎖的 handle 與 logger。要等進行中的請求全部結束，才釋放 runtime 擁有的資源；
+            // 但不能先釋放本機鎖的 handle 與 logger。要等進行中的請求全部結束，才釋放 runtime 擁有的資源。
             // 否則還在寫入的作業會和另一個 JET 程序同時持有同一個案件。
             if (requestsDrained.IsCompleted)
             {

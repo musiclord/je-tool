@@ -9,7 +9,7 @@ namespace JET.Tests.Infrastructure;
 
 /// <summary>
 /// Validation repo 的診斷日誌測試。日誌記錄 SQL、參數值、rows_affected 與 duration，同一個交易共用一個 id。
-/// 預期值來自規格：有 TB mapping 時，ExecuteAsync 在單一交易內依序執行 stats、completeness（count 與 reader）、
+/// 預期值來自規格：有 TB mapping 時，ExecuteAsync 在單一交易內執行 stats、completeness（count 與 reader）、
 /// unbalanced count、unbalanced detail、INF 抽樣、null count、source-quality count、null detail、
 /// 存入筆數與合計核對的控制總數、amount distribution 與同號多日期計數，共 12 條 SQL。沒有 TB mapping 時只略過
 /// 逐科目比對的兩條，保留其餘 10 條。INF 是 INSERT，rows_affected 代表抽出的列數。
@@ -87,7 +87,7 @@ public sealed class ValidationRunLoggingTests
         var insert = sql.Single(e => e.Fields["sql"]!.ToString()!.Contains($"INSERT INTO {schemaPrefix}inf_sample"));
         Assert.Equal(3, Convert.ToInt32(insert.Fields["rows_affected"]));
 
-        // 空值紀錄的 SELECT 會綁定查核期間，所以 parameters 含有 2025-01-01。使用者設定的值都以參數綁定。
+        // 資料缺漏輔助檢視的 SELECT 會綁定查核期間，所以 parameters 含有 2025-01-01。使用者設定的值都以參數綁定。
         Assert.Contains(sql, e => e.Fields["parameters"]!.ToString()!.Contains("2025-01-01"));
 
         // 金額級距是一條參數化的 SQL，只讀 GL，用 set-based 的 GROUP BY CASE 計算。

@@ -41,7 +41,7 @@ internal sealed class ManualAutoListedCodeAudit
         }
     }
 
-    /// <summary>每一列投影成功後呼叫；對到一次之後就不再比對。</summary>
+    /// <summary>每一列投影成功後呼叫。對到一次之後就不再比對。</summary>
     public void Observe(StagingRow row)
     {
         if (_sourceColumn is null || _matched)

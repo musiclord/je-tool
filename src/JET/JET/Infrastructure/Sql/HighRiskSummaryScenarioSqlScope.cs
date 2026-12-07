@@ -4,8 +4,8 @@ using JET.Domain;
 namespace JET.Infrastructure;
 
 /// <summary>
-/// 高風險條件彙總的可選情境範圍。null 代表 UI 所需的全情境查詢；非 null 時只允許
-/// 已存情境上限以內的位置。SQL 只串接由索引產生的參數名，位置值一律綁定。
+/// 高風險條件彙總的可選情境範圍。null 代表 UI 所需的全情境查詢。非 null 時只允許
+/// 已儲存情境上限以內的位置。SQL 只串接由索引產生的參數名，位置值一律綁定。
 /// </summary>
 internal sealed class HighRiskSummaryScenarioSqlScope
 {

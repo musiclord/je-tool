@@ -68,8 +68,9 @@ public sealed class GlExcludedPopulationTests
     }
 
     /// <summary>
-    /// 日期不符分成三種原因。同一組產生的列逐列比對獨立算出的原因：
-    /// 產生的總帳日期涵蓋空白、查核起日前一天、整個期間與迄日之後四天。
+    /// 用和 <see cref="Classify_BoundedRowsMatchIndependentPartitionOracle"/> 相同的方式產生分錄列，
+    /// 逐列比對 Classify 給的原因和測試自己算出的原因。
+    /// 產生的總帳日期涵蓋空白、查核起日前一天、整個期間與迄日之後的四天，不含無法辨識的日期。
     /// </summary>
     [Property(Replay = "20260815,105", MaxTest = 256)]
     public bool Classify_BoundedRowsMatchIndependentReasonOracle(
@@ -168,7 +169,7 @@ public sealed class GlExcludedPopulationTests
 
         Assert.Equal(GlExcludedPopulationDisposition.ExcludedByPeriod, result.Disposition);
         Assert.True(result.IsExcluded);
-        // 日期不符分成三種原因，早於查核期間另記。
+        // 這一列算在日期不符，存下的原因是早於查核期間。
         Assert.Equal("before_period", result.StorageReason);
     }
 
@@ -182,7 +183,7 @@ public sealed class GlExcludedPopulationTests
             policy: Policy(["posted"]));
 
         Assert.Equal(GlExcludedPopulationDisposition.ExcludedByPeriod, result.Disposition);
-        // 日期不符分成三種原因，總帳日期空白另記。
+        // 這一列算在日期不符，存下的原因是總帳日期空白。
         Assert.Equal(GlExcludedPopulation.BlankGlDateStorageReason, result.StorageReason);
     }
 
@@ -270,7 +271,7 @@ public sealed class GlExcludedPopulationTests
         Assert.Equal(
             GlExcludedPopulationDisposition.ExcludedByPeriod,
             outsidePeriod.Disposition);
-        // 日期不符分成三種原因，晚於查核期間另記。
+        // 這一列算在日期不符，存下的原因是晚於查核期間。
         Assert.Equal(GlExcludedPopulation.AfterPeriodStorageReason, outsidePeriod.StorageReason);
     }
 

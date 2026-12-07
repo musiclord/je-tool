@@ -66,9 +66,9 @@ internal sealed record SchemaTableEntry(
 /// 內容全部寫在 <see cref="All"/> 這一張表裡，新增資料表時加一列即可，不必在各處加判斷。
 /// 實體表要照 Infrastructure 的 SchemaSql 逐一登錄。漏登錄時，拿 sqlite_master 比對這份登錄的測試會失敗。
 ///
-/// 完整性的計算、差異與明細，以及查核期間內與期間外的分錄，都是查詢時才算出來的結果，
-/// 沒有存成資料表，所以不在這份登錄裡。
-/// 它們由 ValidationProcedures 的 CTE 算出，或在查詢時依查核期間切分。
+/// 完整性的計算、差異與明細是查詢時才算出來的結果，沒有存成資料表，所以不在這份登錄裡。
+/// 它們由 ValidationProcedures 的 CTE 算出。
+/// 查核期間內與期間外的分錄也沒有另建資料表，整理分錄時已在 <c>gl</c> 的 <c>is_excluded</c> 記下每筆分錄是否納入測試。
 /// </summary>
 internal static class JetSchemaCatalog
 {

@@ -53,7 +53,7 @@ public sealed class RuleLogicVersionsTests
     [InlineData("filter-2026-10-08-v19")]
     public void IsCurrent_OlderFilterLogicVersion_ReturnsFalse(string logicVersion)
     {
-        // 用較舊版本保存的情境不算目前版本，所以舊的篩選結果不能沿用。開案時，如果整批情境都仍符合目前規則，會改成目前版本再重算。
+        // 用較舊版本儲存的情境不算目前版本，所以舊的篩選結果不能沿用。開案時，如果整批情境都仍符合目前規則，會改成目前版本再重算。
         // 只要有一個情境不符合，整批都維持舊版本，查詢與匯出也會繼續擋下。
         var definitionJson = JsonSerializer.Serialize(new
         {

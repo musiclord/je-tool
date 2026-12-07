@@ -56,7 +56,7 @@ public sealed class PagedTableFrontendTests
             Collect(seen, match.Groups["action"].Value, Regex.Matches(match.Groups["body"].Value, @"'(?<key>\w+)'").Select(m => m.Groups["key"].Value));
         }
 
-        // 矩陣（query.highRiskSummaryRowPage）沒有分錄明細頁，不在清單內；其餘有固定表頭的查詢逐項列出。
+        // 高風險條件彙總的分錄明細分頁 query.highRiskSummaryRowPage 在畫面上沒有表格，所以不在清單內；畫面上有可排序表頭的查詢逐項列出。
         var expectedActions = new[]
         {
             "query.completenessDiffPage", "query.voucherBalancePage", "query.blankRecordsPage",

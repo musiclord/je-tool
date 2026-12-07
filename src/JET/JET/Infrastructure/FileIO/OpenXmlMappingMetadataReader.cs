@@ -6,7 +6,7 @@ using JET.Domain;
 namespace JET.Infrastructure;
 
 /// <summary>
-/// 唯讀擷取檔案裡要帶入第三步的欄位配對。六份正式報表都有隱藏工作表 JET_Metadata，先讀它；
+/// 唯讀擷取檔案裡要帶入第三步的欄位配對。六份正式報表都有隱藏工作表 JET_Metadata，先讀它。
 /// 沒有時讀「自動化工具-檔案欄位資訊」F1:H1（驗證報告與工作底稿另寫的同一份配對）。
 /// 兩種隱藏紀錄都沒有時，例如舊版的底稿，改讀同一張工作表看得見的 A 到 E 欄，交給 handler 推得草稿；
 /// 隱藏紀錄存在但格式不對時，整份都不帶入，也不改讀看得見的欄位。
@@ -90,7 +90,7 @@ public sealed class OpenXmlMappingMetadataReader : IMappingMetadataReader
         }
         catch (Exception ex) when (SourceFileErrors.IsInUse(ex) || ex is UnauthorizedAccessException)
         {
-            // 被其他程式獨占或沒有權限時，和其他匯入用同一句；Excel 一般開著的檔照樣讀得到。
+            // 被其他程式獨占或沒有權限時，和其他匯入用同一句。Excel 一般開著的檔照樣讀得到。
             throw SourceFileErrors.CannotOpen(filePath, ex);
         }
         catch (Exception ex) when (ex is IOException
@@ -239,7 +239,7 @@ public sealed class OpenXmlMappingMetadataReader : IMappingMetadataReader
         string.Equals(value?.Trim(), title, StringComparison.Ordinal);
 
     /// <summary>
-    /// 一次讀出 A 到 E 欄的文字，依列號排序；沒有寫出的列與儲存格當成空白。儲存格沒有寫參照時，照出現順序推列號與欄號。
+    /// 一次讀出 A 到 E 欄的文字，依列號排序。沒有寫出的列與儲存格當成空白。儲存格沒有寫參照時，照出現順序推列號與欄號。
     /// </summary>
     private static SortedDictionary<int, string?[]> ReadColumnsAToE(
         WorkbookPart workbookPart,
@@ -355,7 +355,7 @@ public sealed class OpenXmlMappingMetadataReader : IMappingMetadataReader
             return raw;
         }
 
-        // 共用字串格的值是共用字串表的編號，從 0 起算。找不到對應的文字時，這一格原本的內容已經讀不到；
+        // 共用字串格的值是共用字串表的編號，從 0 起算。找不到對應的文字時，這一格原本的內容已經讀不到。
         // 當成空白會讓隱藏紀錄看起來不存在，或讓對照表少了欄名，所以停下來指出是哪一格。
         SharedStringItem? item = null;
         if (int.TryParse(raw, NumberStyles.None, CultureInfo.InvariantCulture, out var index))

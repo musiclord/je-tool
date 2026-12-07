@@ -43,7 +43,7 @@ public enum DateProblemKind
 public readonly record struct DateProblem(DateProblemKind Kind, int MarkStart, int MarkLength);
 
 /// <summary>
-/// 日期字串正規化的唯一實作。這是純函式，不依賴特定資料庫，輸出一律是 "yyyy-MM-dd"。
+/// 日期字串正規化以這裡的實作為準。這是純函式，不依賴特定資料庫，輸出一律是 "yyyy-MM-dd"。
 /// 判定順序固定：先看補零成四位數的民國年，再看 ISO 格式，接著看明確寫出四位數西元年的
 /// yyyy-M-d、yyyy/M/d、yyyy.M.d、yyyyMMdd（年份 0001 到 9999），然後看三位數民國年 1xx-M-D、1xx/M/D、1xx.M.D、1xxMMdd。
 /// 兩種民國年的寫法都要開啟民國年選項才會判定。之後純數字、短年份三段式與年份在後的寫法一律拒絕。

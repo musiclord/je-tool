@@ -4,7 +4,7 @@ namespace JET.Infrastructure;
 
 /// <summary>
 /// 案件資料夾的位置：根目錄下每個案件一個資料夾，資料夾名就是 projectId，裡面放 project.json 與 jet.db。
-/// 根目錄只在 composition root 決定，再傳進來；正式預設為 %USERPROFILE%\JET，
+/// 根目錄只在 composition root 決定，再傳進來。正式預設為 %USERPROFILE%\JET，
 /// 開發環境與可攜（portable）環境可以用環境變數 JET_PROJECTS_ROOT 改到別的位置。
 /// </summary>
 public sealed class JetProjectFolder(string rootPath) : IProjectExportLocator
@@ -50,7 +50,7 @@ public sealed class JetProjectFolder(string rootPath) : IProjectExportLocator
 
     /// <summary>
     /// 案件鎖檔的位置：放在案件根目錄、案件資料夾旁邊，檔名是用途前綴加案件資料夾名。
-    /// 同一個根目錄裡資料夾名不會重複，鎖檔名也就不會重複；案件名稱不能含「.」，所以鎖檔也不會和案件資料夾同名。
+    /// 同一個根目錄裡資料夾名不會重複，鎖檔名也就不會重複。案件名稱不能含「.」，所以鎖檔也不會和案件資料夾同名。
     /// 鎖檔放在案件資料夾外，持鎖時仍能刪掉整個案件資料夾。
     /// <paramref name="normalizedRootPath"/> 與 <paramref name="projectDirectory"/> 由呼叫端正規化並確認後者是前者的直接子資料夾。
     /// </summary>

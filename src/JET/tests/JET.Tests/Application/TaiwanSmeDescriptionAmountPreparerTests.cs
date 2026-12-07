@@ -37,7 +37,7 @@ public sealed class TaiwanSmeDescriptionAmountPreparerTests
         }, databaseProvider: provider, validateForDownstream: true);
 
         var validation = await host.DispatchAsync("validate.run");
-        // 摘要空白：K09 與只含全形空白的 K11，共 4 列。
+        // 空白摘要：K09 與只含全形空白的 K11，共 4 列。
         Assert.Equal(4, validation.GetProperty("blankRecordsTest").GetProperty("blankDescriptionCount").GetInt64());
         var prescreen = await host.DispatchAsync("prescreen.run");
         // 預設的 24 個字詞包含 ADJ、調整、迴轉、沖銷、重分類，但沒有更正、補登、暫估，所以命中 K01、K02、K03、K04、K10，共 10 列。

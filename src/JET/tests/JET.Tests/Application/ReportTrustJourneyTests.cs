@@ -153,7 +153,7 @@ public sealed class ReportTrustJourneyTests
             "import.accountMapping.fromFile",
             JsonSerializer.Serialize(new { filePath = templatePath }));
 
-        // 再匯出報告：範本檔和紀錄不符時，匯出照常完成，也不改動使用者存回的範本檔。
+        // 再匯出報告。範本檔已經被使用者改過，匯出仍照常完成，也不改動使用者存回的範本檔。
         await host.DispatchAsync("export.validationReports", JsonSerializer.Serialize(new { resultId }));
         Assert.Equal(filledTemplate, await File.ReadAllBytesAsync(templatePath));
 

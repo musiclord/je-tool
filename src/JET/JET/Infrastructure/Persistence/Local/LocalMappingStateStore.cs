@@ -183,7 +183,8 @@ public sealed class LocalMappingStateStore(ILocalProjectDatabase database) : IMa
             return committed;
         }
 
-        // 目前已確認的 GL 配對和控制總數在同一個交易寫下，一起讀出；0 的個數由這裡算。
+        // 目前已確認的 GL 配對和控制總數在同一個交易寫下，這裡一起讀出。
+        // TrailingZeroThreshold 用這份控制總數算出預篩選「分錄金額中有連續 0 的尾數」要比對幾個 0。
         await using var totals = connection.CreateCommand();
         totals.CommandText = MappingStateSerialization.GlTotalsQuery("gl_control_total");
         await using var totalsReader = await totals.ExecuteReaderAsync(cancellationToken);
@@ -346,7 +347,7 @@ internal static class MappingStateSerialization
             reader.GetInt64(5));
     }
 
-    // 目前版本只寫入第 2 版。其他版本是較早版本的 JET 保存的配對，不照當時的語意讀取，一律回報成較早版本的案件。
+    // 目前版本只寫入第 2 版。其他版本是較早版本的 JET 儲存的配對，不照當時的語意讀取，一律回報成較早版本的案件。
     private static void EnsureReadableVersion(int formatVersion)
     {
         if (formatVersion != MappingMetadataFormat.CurrentVersion)

@@ -9,7 +9,7 @@ using Xunit;
 namespace JET.Tests.Application;
 
 /// <summary>
-/// 核對各處理器對 GL 欄位可用性的固定答案。第五步不能用 GL 沒有配對的欄位，用到這種欄位的已存情境會列進待修正清單。
+/// 核對各處理器對 GL 欄位可用性的固定答案。第五步不能用 GL 沒有配對的欄位，用到這種欄位的已儲存情境會列進待修正清單。
 /// 傳票文件項次自動編號，以及傳票核准日選「與總帳日期相同」，都算已配對。第四步與第五步對同一條規則給同一個原因。
 /// 缺傳票核准日的配對時，週末與假日兩張卡照常顯示總帳日期那一側，並說明只檢查了總帳日期。
 /// 傳票核准日不可用時，第四步資料驗證的「核准日不在期間」無法執行並寫出原因。
@@ -111,7 +111,7 @@ public sealed class GlFieldAvailabilityWorkflowTests
             } }
         }));
 
-        // 已存情境的條件用到沒有配對的傳票建立人員：畫面存不出這種情境，所以直接改資料庫模擬。
+        // 已儲存情境的條件用到沒有配對的傳票建立人員：畫面存不出這種情境，所以直接改資料庫模擬。
         var definitionJson = await TextAsync(host, projectId, provider,
             "SELECT definition_json FROM filter_scenario WHERE position = 1;");
         var definition = JsonNode.Parse(definitionJson)!.AsObject();

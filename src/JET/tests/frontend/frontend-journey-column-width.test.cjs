@@ -443,7 +443,7 @@ test('a long voucher entry summary opens in place without reloading the voucher,
 // 第五步高風險條件彙總的「傳票符合的條件」
 // ---------------------------------------------------------------------------
 
-// 已存情境換成甲、乙兩個，打開高風險條件彙總並切到「傳票符合的條件」。C 欄的表頭只寫 C1、C2，
+// 已儲存情境換成甲、乙兩個，打開高風險條件彙總並切到「傳票符合的條件」。C 欄的表頭只寫 C1、C2，
 // 完整的情境名稱放在滑鼠提示與給輔助技術讀的隱藏文字裡。
 function highRiskSummaryJourney() {
   const f = F.usageJourneyFixture('filter', { redraw: true });

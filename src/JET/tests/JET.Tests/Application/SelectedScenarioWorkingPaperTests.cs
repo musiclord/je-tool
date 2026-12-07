@@ -21,7 +21,7 @@ public sealed class SelectedScenarioWorkingPaperTests
     [InlineData("sqlite")]
     public async Task WorkingPaper_RemapClearsScenarios_ThenOnlyResavedValidScenarioExports(string provider)
     {
-        // 上游修改會清除下游：重新配對會清掉全部已存情境，不會出現「保留下來但缺來源的未選情境」。
+        // 上游修改會清除下游：重新配對會清掉全部已儲存情境，不會出現「保留下來但缺來源的未選情境」。
         // 這裡驗證重新配對後情境清空、缺欄情境無法重新儲存、
         // 只重新儲存有效情境即可匯出，且之後再改資料，已產出的底稿仍標示過期。
         using var host = new HandlerTestHost();

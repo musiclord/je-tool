@@ -219,7 +219,7 @@
   --motion-fade: 150ms;     /* 淡入：出現的字、窗格、選單與對話框 */
   --motion-fade-out: 120ms; /* 淡出：比淡入再快一點，要拿掉的東西很快就消失 */
   --ease-press: cubic-bezier(0.2, 0.9, 0.3, 1);   /* 按下時鼓起：很快到位，不回彈 */
-  /* 玻璃的彈簧：bounce 0.15。放開時按鍵帶一點點回彈回到原本的大小（macOS 27 的按下回彈，Apple 說一點點就夠）。 */
+  /* 玻璃的彈簧，bounce 0.15：按鍵放開時帶一點回彈再回到原來的大小，選單長出來與對話框浮現也用這條曲線。 */
   --ease-glass: linear(0, 0.0017 0.67%, 0.0066 1.33%, 0.0245 2.67%, 0.0516 4%, 0.0953 5.67%, 0.1359 7%, 0.1916 8.67%,
     0.4185 15%, 0.5199 18%, 0.5722 19.67%, 0.6211 21.33%, 0.7002 24.33%, 0.7675 27.33%, 0.7999 29%, 0.829 30.67%,
     0.8779 34%, 0.9158 37.33%, 0.9469 41%, 0.9723 45.33%, 0.9894 50%, 1.0001 55.33%, 1.0049 60.67%, 1.0063 67%, 1);
@@ -232,7 +232,7 @@
 }
 
 /* 切換視圖只靠 hidden 屬性：JS 用 hidden 切換 picker、app-body 與 dev-panel，
-   元件樣式的 display（例如 .app-body 的 grid）不能蓋過瀏覽器內建的 [hidden] 規則，
+   頁面自己寫的 display（例如 .app-body 的 flex）不能蓋過瀏覽器內建的 [hidden] 規則，
    否則兩個視圖會同時出現、互相擠壓 100vh，案件清單被裁切，訊息欄露出來。 */
 [hidden] {
   display: none !important;
@@ -270,7 +270,7 @@ button, input, select, textarea {
 }
 
 /* ---- 頂部：一條橫跨整個視窗的標題列 -----------------------------------------------------------------
-   頂部是一條橫跨整個視窗的標題列，各區塊才有一致性，不會彼此割裂；流程欄、中欄與資料預覽都從它下面開始：
+   頂部是一條橫跨整個視窗的標題列，各區塊才有一致性，不會彼此割裂。標題列的排法如下：
    - 左邊是標誌、名稱與目前帳號，三者對齊同一條左緣。
    - 開啟案件且視窗夠寬時只有一列：案件摘要是這一頁的標題，從中欄的左緣排到操作組前面；右邊是操作組。
    - 案件清單畫面或視窗不夠寬時，第一列是標誌與操作組；開啟案件後，案件摘要在第二列，和標誌同一條左緣。
@@ -278,8 +278,8 @@ button, input, select, textarea {
    上緣藏在標題列下面。靜止時透出底下各欄的明暗，內容捲上來時從它下面經過，只剩柔和的色塊；內容在下面時影子加深。
    玻璃是 .app-shell__glass 這一整片，兩列時也不會在案件摘要那裡斷開；標誌、案件摘要與操作組是貼在上面的字。
    它是 index.html 裡一個 aria-hidden 的空元素，沒有畫在 .app-shell::before，因為 WebView2 維護無障礙樹時，掛著虛擬元素的元素
-   只要樣式一改，就會把底下整棵子樹重送一遍。.app-shell 包著整個畫面，捲動時 data-under-chrome 一切換，
-   欄位配對畫面每次會卡 100 毫秒以上，所以大型版面容器都不掛虛擬元素。 */
+   只要樣式一改，就會把底下整棵子樹重送一遍。.app-shell 包著整個畫面，玻璃若畫在它的虛擬元素上，捲動時 data-under-chrome 一切換，
+   欄位配對畫面每次都會卡 100 毫秒以上，所以大型版面容器都不掛虛擬元素。 */
 .app-shell__glass {
   position: absolute;
   z-index: 30;
@@ -2220,7 +2220,7 @@ select.map-grid__select,
   flex: 0 0 auto;
 }
 
-/* 小而清楚的警示徽章：用 CSS 寫出來的字元，不用 emoji，和畫面上的 ✓、+ 字元一致。 */
+/* 小而清楚的警示徽章：「!」用 CSS 寫出來，不用 emoji，和畫面上的 ✓ 一樣是文字字元。 */
 .field-error::before,
 .form-notice::before {
   content: "!";
@@ -3343,8 +3343,8 @@ dl.kv-list .kv-list__row:last-child {
 }
 
 /* ---- 進階條件篩選（第五步）------------------------------------------------
-   先在選取區塊（.condition-picker）挑條件，再到下方「建立篩選情境」彙總區（.scenario-builder）
-   設定數值並保存。選取與調整之間留較大的間距，看得出是兩個階段。
+   先在選取區塊（.condition-picker）挑條件，再到「條件組合」區塊（.scenario-builder）
+   設定數值並儲存。選取與調整之間留較大的間距，看得出是兩個階段。
    外框用 1px 細線，只有選取狀態使用重點色。 */
 
 /* 選取區塊外殼：常用篩選條件、欄位條件與預篩選共用同一組基本樣式，差異只寫在修飾 class 裡。
@@ -3529,7 +3529,7 @@ dl.kv-list .kv-list__row:last-child {
   border-radius: var(--radius-control);
 }
 
-/* 一條條件是一句話：對象、比較方式與值，右邊一顆「×」。每列都是同一種形狀。 */
+/* 條件列的基本樣式是三欄的格線，列與列之間一條細線。第五步的條件列在 .filter-workspace 裡另外排成上面是條件名稱與「移除」，下面是控制項。 */
 .rule-row {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
@@ -4824,7 +4824,7 @@ body.is-resizing-preview {
   -webkit-user-select: none;
 }
 
-/* 標題列：左邊是 eyebrow 小標，右邊是收合鈕，收合鈕是單色的純文字按鈕。 */
+/* 標題列：左邊是 eyebrow 小標，右邊是收合鈕。收合鈕是單色、沒有底色與外框的文字按鈕，字後面接一個朝右的細箭頭。 */
 .data-preview__head {
   display: flex;
   flex: none;
@@ -5334,7 +5334,7 @@ body.is-resizing-preview .data-preview {
   color: var(--color-disabled); /* 空值「—」 */
 }
 
-/* ---- 流程總覽（modal overlay）：補充用的視窗，只供檢視，除了導覽到其他步驟之外不會改變流程狀態。它是浮動層，有 12px 圓角、細框與浮動陰影。 */
+/* ---- 流程總覽（modal overlay）：補充用的視窗，只供檢視，不會改變流程狀態。它是浮動層，有 12px 圓角、細框與浮動陰影。 */
 
 /* 標題列「總覽」：和其他頂列按鈕同樣是 32px 的次要按鈕，前面加 6 點點陣圖示（第 5 點重點色）。 */
 .overview-btn {
@@ -5587,7 +5587,7 @@ body.is-resizing-preview .data-preview {
 .overview-stage--locked .overview-stage__status,
 .overview-stage--locked .overview-stage__name { color: var(--color-placeholder); }
 
-/* 所選階段的執行紀錄：六個階段共用這一塊，接在階段格子下方的淺灰區，沒有另外包框。這裡只呈現所選階段的完成狀態，和主畫面目前停在哪一步無關。 */
+/* 所選階段的執行紀錄：六個階段共用這一塊，接在階段格子下方的淺灰區，沒有另外包框。這裡寫所選階段的執行結果與尚待完成的事，主畫面目前停在哪一步只標在階段格子上。 */
 .overview-step-detail {
   min-width: 0;
   margin: 0 clamp(16px, 2.4vw, 24px) var(--space-5);
@@ -5823,8 +5823,8 @@ body.is-resizing-preview .data-preview {
 }
 
 /* ---- 流程總覽：「分錄分析」裡的圖表（BI）------------------------------------------
-   圖表由程式內附的 ECharts 5.5.0 以 SVG 繪製，字體同樣只讀程式內附的
-   Noto 字型。外觀維持平面、單色與 1px 細線，顏色只用來表達意義。 */
+   圖表由程式內附的 ECharts 5.5.0 以 SVG 繪製，字體和整個介面一樣用程式內附的
+   Instrument Sans 與 Noto Sans TC。外觀維持平面、單色與 1px 細線，顏色只用來表達意義。 */
 .overview__bi {
   min-width: 0;
   max-width: 100%;
@@ -6159,7 +6159,7 @@ body.is-resizing-preview .data-preview {
   }
 }
 
-/* 「不適用」是獨立的一種狀態，表示缺少必要欄位而無法執行，外觀不能和結果為 0 的情形一樣。 */
+/* 無法執行（--na）是獨立的一種狀態，表示缺少所需的資料或設定而沒有結果，外觀不能和結果為 0 的情形一樣。 */
 .overview-bi__message--na {
   background: var(--color-surface);
   border-style: dashed;
@@ -6825,7 +6825,7 @@ button.category-tree__toggle:focus-visible { outline: 2px solid var(--color-acce
 .data-preview__body .data-preview__table tbody td.is-cell-expanded,
 .preview-table tbody td.is-cell-expanded .voucher-table__clip,
 .preview-table tbody td.is-cell-expanded .filter-match-reason { white-space: normal; overflow-wrap: anywhere; text-overflow: clip; }
-/* 第五步：條件選單、本次篩選與已保存結果各有固定位置。 */
+/* 第五步：條件選單、本次篩選與已儲存情境各有固定位置。 */
 .filter-workspace { --filter-accent: var(--color-ink); --filter-border: var(--color-border); color: var(--color-ink); container: filter-workspace / inline-size; }
 .filter-workspace [hidden] { display: none !important; }
 .filter-workspace .panel__hint { margin-bottom: 16px; }
@@ -7151,7 +7151,7 @@ button.category-tree__toggle:focus-visible { outline: 2px solid var(--color-acce
    組內兩條條件之間是一條分隔線，AND、OR 寫在線上、靠左和條件標題對齊；
    第一條分隔線上的切換有可報讀的名稱，後面分隔線上的字不給螢幕報讀。
    子條件組往內縮，左側一條括號線。選取的組仍是藍框加「已選取」。 */
-/* 上下的間距用外距、不用 row-gap：「組內條件」那一列和條件會增減，用格線間距的話收不掉，收完拿掉時會一次跳 8px；
+/* 上下的間距用外距、不用 row-gap：格線間距在列收起時收不掉，收完拿掉時會一次跳 8px；
    外距由 app.js 的 JetMotion 跟著收放。 */
 .filter-workspace .scenario-set {
   display: grid;
@@ -8004,7 +8004,7 @@ button.category-tree__toggle:focus-visible { outline: 2px solid var(--color-acce
 
 /* ---- 會新增東西的按鈕 ---------------------------------------------------------------------------
    「加入」「新增條件組」「新增分類」「新增案件」：和其他次要按鈕同樣是白底深字的按鍵，名稱前一個灰色加號，
-   滑鼠移上時加號轉深；中間工作區只有主要按鈕用強調色。
+   滑鼠移上時加號轉深。中間工作區不到處用強調色，所以這些按鈕不用淡藍底藍字。
    標記上一律同時有 btn--ghost，按鍵的材質與按下的回饋和其他白色按鍵相同。
    樣式掛在 .btn--add 上，不掛在 data-action：JetMotion 收起或淡掉的舊複本會拿掉 data-action，
    掛在屬性上時複本會露出原形，例如切換第五步頁籤時的「新增條件組」。 */

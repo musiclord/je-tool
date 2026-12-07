@@ -111,7 +111,7 @@ public sealed class FilterScenarioValidatorTests
         Assert.Contains("此條件組尚未設定條件", exception.Message, StringComparison.Ordinal);
     }
 
-    /* ---- join 結合方式遇到未知值立即回報錯誤 ------------------------------ */
+    /* ---- join 結合方式遇到未知值時明確回報錯誤 ---------------------------- */
 
     [Fact]
     public void Validate_GroupUnknownJoin_ReturnsError()
@@ -767,7 +767,7 @@ public sealed class FilterScenarioValidatorTests
         Assert.NotEmpty(FilterScenarioValidator.Validate(Scenario(rules: rule), Ready));
     }
 
-    // 邊界檢查：季末視窗天數須介於 1 到 92（0 與 93 拒絕、1 與 92 接受、缺漏拒絕），前置已匯入科目配對。
+    // 邊界檢查：季末視窗天數須介於 1 到 92（0 與 93 拒絕、1 與 92 接受、缺漏拒絕），這些案例都已匯入科目配對。
     [Theory]
     [InlineData(0, false)]
     [InlineData(1, true)]
@@ -824,7 +824,7 @@ public sealed class FilterScenarioValidatorTests
     [InlineData(false)]
     public void Validate_TrailingDigits_PatternRules(bool expectValid, params string[] patterns)
     {
-        // 尾數樣式的邊界表用 endsWithDigits 欄位條件執行。
+        // 尾數樣態的邊界表用 endsWithDigits 欄位條件執行。
         var rule = JET.Application.FilterScenarioPayloadParser.Parse(System.Text.Json.JsonSerializer.SerializeToElement(new
         {
             name = "Synthetic tail", rationale = "Fixed boundary table", groups = new[] { new { conditions = new[] {

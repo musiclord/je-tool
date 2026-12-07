@@ -8,7 +8,7 @@ namespace JET.Application;
 
 /// <summary>
 /// import.gl.fromFile 與 import.tb.fromFile 的共同流程。
-/// payload 只帶一個 filePath，或一份至少有一個來源的 sources；資料量可能很大，所以 payload 不帶資料列。
+/// payload 只帶一個 filePath，或一份至少有一個來源的 sources。資料量可能很大，所以 payload 不帶資料列。
 /// reader 邊讀檔邊把資料列寫進資料庫，全部來源都在同一個資料庫交易裡。
 /// </summary>
 public abstract class ImportFromFileHandler : IApplicationActionHandler

@@ -2,19 +2,19 @@
 require('./support/resource-guard.cjs');
 // 第五步組條件的情境測試。
 //
-// 「第五步常用篩選條件的卡片」：使用者在四種科目配對狀態下看常用篩選條件的卡片與欄位的常用查法，
+// 常用篩選條件的卡片：使用者在五種科目配對狀態下看常用篩選條件的卡片與欄位的常用查法，
 // 加入「貸方為收入但借方非一般對方科目」那張卡看說明。卡片列在「常用篩選條件」分頁，
 // 常用查法掛在欄位條件分頁的各欄位底下，收在按「加入」打開的選單裡，
 // 使用者用滑鼠或鍵盤選一項。另在「預篩選」分頁逐一加入每一條預篩選規則，
 // 看前置不足的停用原因，並從分頁加入「未預期借貸組合」後查看傳票數量與分錄筆數。
-// 「第五步自訂條件與條件組」：使用者在欄位條件分頁從各家族各加一條、組成兩組，看組內條件的組合方式，
+// 自訂條件與條件組：使用者在欄位條件分頁從每個入口各加一條、組成兩組，看組內條件的組合方式，
 // 移除一條，用「加入到」的組號換加入的組，切換 AND 與 OR 並加整張傳票條件，加借貸科目組合並切換五種查找方式，
 // 在分類清單勾選分類，最後預覽，預覽的錯誤標在條件列上。另有兩段看科目樹的讀取晚到：科目還沒讀回來就把條件換成沒有科目樹的比較方式，
 // 或換到第四步（這一段用整個 JET 畫面的夾具 bootFullApp）。
 //
 // 每個測試都執行正式的 state.js、ui-core.js、filter-values.js、filter-vouchers.js 與第五步的五個檔案（steps/filter-step-*.js 與 filter-step.js），
-// 在假 DOM 上畫出第五步並用點擊與選單操作；合成資料只控制邊界。
-// 第五步的儲存、另存、移除與重新檢查在 frontend-journey-filter-saved.test.cjs，這個檔不寫那些流程的斷言。
+// 在假 DOM 上畫出第五步，再用點擊與選單操作。合成資料只用來設定案件狀態與假後端的回應。
+// 第五步的儲存、另存、移除與重新檢查由 frontend-journey-filter-saved.test.cjs 測試，這個檔不寫那些流程的斷言。
 //
 // 斷言時，固定的用字逐字比對，其他文字只比對意思。預期值都直接寫死在測試裡，不由被測程式算出。
 // 送出的 payload 要精確比對，而且不能帶 `__` 開頭的鍵。
@@ -1100,7 +1100,7 @@ test('fields that always have a value offer no blank choice, no include-blank bo
   assert.match(summary(4), /；空白不列入$/);
 });
 
-// 已存的情境可能有對金額選「空白」的條件，但畫面不提供這個選項。這種條件一定是 0 筆，畫面照樣顯示選的是哪一項，
+// 已儲存的情境可能有對金額選「空白」的條件，但畫面不提供這個選項。這種條件一定是 0 筆，畫面照樣顯示選的是哪一項，
 // 並寫出原因與改法。選「非空白」不會改變結果，所以不提示。
 test('a saved blank choice on a field that always has a value stays visible and says what to do instead', () => {
   const blankRule = (field, operator) => ({ type: 'fieldValue', join: 'AND', field, operator, includeBlank: false, ...(field === 'amount' ? { amountBasis: 'absolute' } : {}) });
@@ -1163,7 +1163,7 @@ test('excluding text values counts blank entries by default and the auditor can 
   assert.deepEqual(plain([rule(2).operator, rule(2).includeBlank, sent(2)]), ['notEquals', false, false]);
 });
 
-// 科目分類不顯示上下層級，新案件的分類都是平的一層。分類都是平的時，科目分類條件的分類清單
+// 第四步的分類設定不顯示上下層級，所以新案件的分類都是平的一層。分類都是平的時，科目分類條件的分類清單
 // 不畫展開鈕的空位，從科目樹選取時不寫「包含下層分類」。案件已有分類設上層時，兩處仍畫出展開鈕、寫出包含下層分類。
 // 開關關著，兩種情形都沒有「選取依據」。
 test('with flat categories the category list leaves no chevron slots and the account tree does not mention subcategories', () => {

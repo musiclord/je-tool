@@ -1,6 +1,6 @@
 /*
-  第五步：進階條件篩選的已存情境、高風險條件彙總與條件篩選報告。
-  負責已存清單的儲存、重新檢查與移除流程，展開後的命中預覽，以及高風險條件彙總與條件篩選報告的匯出。命中與排序都交給後端分頁處理。
+  第五步：進階條件篩選的已儲存情境、高風險條件彙總與條件篩選報告。
+  負責已儲存的情境清單的儲存、重新檢查與移除流程，展開後的命中預覽，以及高風險條件彙總與條件篩選報告的匯出。命中與排序都交給後端分頁處理。
   第五步分成五個檔案，說明見 filter-step.js 開頭；各檔把自己的函式掛在 JetUi.FilterStep，其他檔案透過它呼叫。
 */
 (function (global) {
@@ -51,7 +51,11 @@
       ? '已儲存「' + Ui.esc(draft.name) + '」' : '變更尚未儲存';
   }
 
-  // 草稿內容的比較鍵。它和儲存時送出的內容用同一個轉換（toWireDraft），只包含條件、名稱與動機，畫面狀態不算在內。
+  // 草稿內容的比較鍵。它和儲存時送出的內容用同一個轉換（toWireDraft），
+  // 所以只比較會送到後端的條件、名稱、動機、來源代碼與編輯來源（editorOrigins）。
+  // 雙底線開頭的畫面專用鍵本身不會放進比較鍵。轉換時會讀其中幾個鍵來決定送出的內容，
+  // 例如 __nameDirty 與 __rationaleDirty 會影響編輯來源裡的 nameIsAutomatic 與 rationaleIsAutomatic。
+  // 所以這些鍵改變時，比較鍵也會跟著改變。
   function draftContentKey(draft) {
     return scenarioContentKey(toWireDraft(draft));
   }
@@ -87,7 +91,7 @@
 
   FilterStep.saveDraftForReplacement = null; // bind 時接上目前畫面的儲存動作，回傳 Promise。
 
-  // 目前的情境有修改還沒儲存時，編輯或複製已存情境前都會先詢問，
+  // 目前的情境有修改還沒儲存時，編輯或複製已儲存情境前都會先詢問，
   // 用的是第四步科目分類也在用的共用對話框（Ui.confirmUnsaved）。沒有修改時直接換掉。
   // 取消編輯本身就是明確放棄修改，所以不經過這裡。
   // 不儲存時修改會被換掉，所以第二顆按鈕寫「不儲存，直接…」，和科目分類在退出時的寫法相同。
@@ -173,7 +177,7 @@
     return true;
   }
 
-  // 比較基準是某個已存情境當時的內容。那個情境只改了名稱與動機時，基準裡的名稱、動機與兩個自動產生的標記也換成新的，條件不動。
+  // 比較基準是某個已儲存情境當時的內容。那個情境只改了名稱與動機時，基準裡的名稱、動機與兩個自動產生的標記也換成新的，條件不動。
   function renamedBaselineKey(key, renamed, nameDirty, rationaleDirty) {
     if (!key) { return key; }
     var baseline = JSON.parse(key);
@@ -382,7 +386,7 @@
      這裡不做業務判斷，只把後端回傳的 matchedPositions 對應成 C 欄的 ✓ 或空白，再組成表格。
      查詢、樞紐、計算與 SQL 都在後端的三個 action（highRiskSummaryScenarios、VoucherPage、RowPage）。 */
 
-  // 產生彙總的摺疊外殼，展開時才由 bind() 的 toggle 延遲載入內容。還沒有已存情境時不顯示展開按鈕，直接呈現空狀態說明。
+  // 產生彙總的摺疊外殼，展開時才由 bind() 的 toggle 延遲載入內容。還沒有已儲存情境時不顯示展開按鈕，直接呈現空狀態說明。
   function highRiskSummaryHtml(state) {
     var saved = state.filter.savedScenarios;
     if (saved.length === 0) {
@@ -434,8 +438,8 @@
       });
   }
 
-  // 情境摘要表（step3 交叉參考）列出每個 C 欄的表頭代號、情境名稱、傳票命中數與分錄筆數。分錄筆數用後端的 summaryRowCount，
-  // 計算方式和條件篩選報告的摘要相同。只用「未預期借貸組合」一個條件時，這個數字是整張傳票的分錄數。
+  // 情境摘要表列出每個 C 欄的表頭代號、情境名稱、傳票命中數與分錄筆數，表頭代號和工作底稿 step3 工作表的情境代號相同。
+  // 分錄筆數用後端的 summaryRowCount，計算方式和條件篩選報告的摘要相同。只用「未預期借貸組合」一個條件時，這個數字是整張傳票的分錄數。
   function scenarioSummaryTableHtml(columns) {
     var rows = columns.map(function (c) {
       var s = c.summary;
@@ -483,9 +487,9 @@
     });
   }
 
-  // 已存情境展開後的傳票清單。s 帶著符合的傳票數、分錄筆數與 query.filterVoucherPage 的第一頁。
+  // 已儲存情境展開後的傳票清單。s 帶著符合的傳票數、分錄筆數與 query.filterVoucherPage 的第一頁。
   // 後端一律回傳傳票清單。
-  // stillCurrent 是讀回這份結果時用的回應檢查。案件、底層資料、已存清單與版本都沒變，也沒有重新讀取過，這份結果才算還在使用。
+  // stillCurrent 是讀回這份結果時用的回應檢查。案件、底層資料、已儲存的情境清單與版本都沒變，也沒有重新讀取過，這份結果才算還在使用。
   // 清單之後的換頁與展開分錄都沿用它，從快取畫回來時不必再提供。
   function renderScenarioHitPreview(previewEl, s, stillCurrent) {
     previewEl.innerHTML = Ui.FilterVouchers.summary(s);
@@ -493,7 +497,7 @@
     Ui.FilterVouchers.mount(previewEl.querySelector('.filter-voucher-host'), s, stillCurrent);
   }
 
-  // 確保展開中的已存情境詳情有命中預覽。優先用 viewState 的快取，bump 重繪後不重新讀取。已存定義只在
+  // 確保展開中的已儲存情境詳情有命中預覽。優先用 viewState 的快取，bump 重繪後不重新讀取。已儲存的定義只在
   // commit 時改變，所以草稿編輯期間保留快取是安全的。沒有快取時才讀取，並寫入快取。
   // 有可用的已儲存版本時，直接讀儲存情境時存好的結果，傳票頁的第一頁會另外帶回符合的傳票數與分錄筆數，所以不必再即時預覽。
   // 還沒有可用的已儲存版本時（例如有情境還不能套用目前規則），用 filter.preview 依目前範圍即時計算。
@@ -535,7 +539,7 @@
 
     previewEl.textContent = '載入中…';
     Ui.runBackground('預覽已儲存情境', function () {
-      // savedScenarios 在儲存時已經用 toWireScenario 去掉多餘的欄位，這裡再轉換一次，確保送出的格式一致。
+      // savedScenarios 是後端回傳的情境摘要，還多帶了 populationScope 與 savedUtc 等欄位。這裡用 toWireScenario 轉成送出用的格式，和草稿送出時一致。
       var request = hasSavedVersion ? { scenarioPosition: scenarioPosition, scenarioRevision: resultRef.revision, populationScope: populationScope }
         : { scenario: toWireScenario(scenario), populationScope: populationScope };
       function firstPage() {
@@ -553,7 +557,7 @@
             });
           });
       return load.then(function (data) {
-        // 等待回應期間，如果已存清單被替換（例如儲存、移除情境或開啟案件時還原），index 對應的情境已經改變，這筆結果作廢，
+        // 等待回應期間，如果已儲存的情境清單被替換（例如儲存、移除情境或開啟案件時還原），index 對應的情境已經改變，這筆結果作廢，
         // 也不寫入剛被 syncViewState 重置的快取，以免舊定義的預覽掛到新清單的同一個位置上。
         if (!acceptResponse()) { return; }
         if (hasSavedVersion) { data.scenario.__binding = binding; FilterStep.viewState.scenarioPreviews[index] = data.scenario; }
@@ -561,7 +565,7 @@
       }).catch(function (error) {
         // 舊案件或舊版本的請求失敗時，不能把錯誤混進目前案件的訊息。目前的請求失敗時，留下失敗原因與「重新載入」按鈕，並把錯誤交給共用訊息區。
         if (!acceptResponse()) { return; }
-        // 會讓已存情境失效的上游修改都會清掉情境，這裡只剩暫時性的讀取失敗，提供重試即可。
+        // 會讓已儲存情境失效的上游修改都會清掉情境，這裡只剩暫時性的讀取失敗，提供重試即可。
         // 讀取被取消或被另一項作業擋下時不算失敗，改用一般提示寫出原因。
         var interruption = Ui.readInterruptionText(error);
         fillSmoothly(previewEl, function () {
@@ -645,8 +649,9 @@
     body.setAttribute('data-loaded', '1');
   }
 
-  // 確保展開中的彙總有內容。優先用 viewState 的摘要快取，因為草稿編輯不影響已存情境的命中，重繪後保留快取是安全的，
-  // savedScenarios 被替換時則由 syncViewState 重置。沒有快取時才送出 queryHighRiskSummaryScenarios，並把結果寫入快取。
+  // 確保展開中的彙總有內容。優先用 viewState 的摘要快取，因為草稿編輯不影響已儲存情境的命中，重繪後保留快取是安全的。
+  // 已儲存的情境清單、結果版本或底層資料改變時，這份快取由 syncViewState 清掉。只改情境名稱與動機時，由 keepScenarioViewsAfterRename 清掉。
+  // 沒有快取時才送出 queryHighRiskSummaryScenarios，並把結果寫入快取。
   function ensureHighRiskSummaryContent(container) {
     var body = Ui.findLive(container, '[data-bind="high-risk-summary-body"]');
     if (!body || body.getAttribute('data-loaded') === '1') { return; }
@@ -735,7 +740,7 @@
     });
   }
 
-  // 已存情境：編輯、改名稱與動機、複製、取消編輯、重新檢查、條件篩選報告、展開、移除與高風險條件彙總。
+  // 已儲存情境：編輯、改名稱與動機、複製、取消編輯、重新檢查、條件篩選報告、展開、移除與高風險條件彙總。
   function bindSavedScenarios(container) {
     function editScenario(index, copy) {
       var state = Store.getState(), saved = state.filter.savedScenarios[index];

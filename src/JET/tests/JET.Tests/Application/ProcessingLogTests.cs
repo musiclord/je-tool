@@ -33,7 +33,7 @@ public sealed partial class ProcessingLogTests(ITestOutputHelper testOutput)
             scenario = KeywordScenario("調整情境", "調整"),
         }));
         var revision = saved.GetProperty("resultRef").GetProperty("revision").GetString()!;
-        // 畫面開啟已存情境時，讀的是這裡回傳的條件文字與資料庫條件式，處理紀錄要寫一樣的內容。
+        // 畫面開啟已儲存情境時，讀的是這裡回傳的條件文字與資料庫條件式，處理紀錄要寫一樣的內容。
         var screen = await host.DispatchAsync("query.filterVoucherPage", JsonSerializer.Serialize(new
         {
             scenarioPosition = 1,

@@ -6,9 +6,10 @@ namespace JET.Tests.Application;
 
 /// <summary>
 /// 測試底稿 step1-2 使用的完整編製人員彙總查詢（<see cref="IPreparerSummaryExportRepository.FetchAllAsync"/>）。
-/// 查詢邏輯與預篩選的編製人員彙總 SQL 相同，但因為 step1-2 需要完整名單，所以不加 LIMIT 50。
-/// 預期值由獨立的參數化 SQL 重新計算（<see cref="DemoProjectPipeline.QueryScalarAsync"/>），
-/// 並核對每位編製者的筆數與名單總數。
+/// 人員的分組方式，以及只看納入測試分錄的條件，都和預篩選的依分錄編製者彙總相同。
+/// 差別在於不加 LIMIT 50，因為 step1-2 需要完整名單。另外照舊版再依人工傳票旗標分列，同一位人員的列排在一起。
+/// 預期值另外用 SQL 重新計算（<see cref="DemoProjectPipeline.QueryScalarAsync"/>）。
+/// 測試核對名單的列數，以及每位編製人員依人工旗標分列的筆數、借方合計與貸方合計。
 /// 測試直接建立 SQLite 的 repository 呼叫這個查詢，不經過 action handler。
 /// </summary>
 public sealed class PreparerSummaryExportTests

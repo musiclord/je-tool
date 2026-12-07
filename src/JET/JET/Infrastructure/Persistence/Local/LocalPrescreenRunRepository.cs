@@ -12,7 +12,7 @@ namespace JET.Infrastructure;
 /// SELECT COUNT(*), COUNT(DISTINCT voucher_number) FROM gl g WHERE 加上各自的條件，
 /// 一次取得命中的分錄數與不重複的傳票數。
 /// 編製者彙總與罕用科目是彙總查詢，各自最多回 50 列。每條逐筆規則的條件都從 <see cref="PrescreenRulePredicates"/> 取，和第五步同一個方法。
-/// 每一句計數與彙總的 SELECT 都經 <see cref="DiagnosticDb"/> 的擴充方法執行；記錄層級開到 Debug 時（開發用），診斷日誌會記下完整的 SQL 與參數。
+/// 每一句計數與彙總的 SELECT 都經 <see cref="DiagnosticDb"/> 的擴充方法執行。記錄層級開到 Debug 時（開發用），診斷日誌會記下完整的 SQL 與參數。
 /// </summary>
 public sealed class LocalPrescreenRunRepository(ILocalProjectDatabase database, ILogger<LocalPrescreenRunRepository>? logger = null)
     : IPrescreenFactsPort
@@ -45,7 +45,7 @@ public sealed class LocalPrescreenRunRepository(ILocalProjectDatabase database, 
         await using var connection = database.CreateConnection(projectId);
         await connection.OpenAsync(cancellationToken);
         var filterContext = input.FilterContext();
-        // 每條規則的述詞都從同一張對應表取；第五步「預篩選」條件與傳票明細也是同一個方法。
+        // 每條規則的述詞都從同一張對應表取，第五步「預篩選」條件與傳票明細也用同一個方法。
         // 計數和第四步明細、預篩選報告列出同一批分錄：未預期借貸組合算整張命中傳票，其他規則算直接命中的列。
         string Rule(string key, FilterSqlParameterPlanBuilder cmd) =>
             LocalPrescreenPageRepository.HitRowsPredicate(
@@ -80,7 +80,7 @@ public sealed class LocalPrescreenRunRepository(ILocalProjectDatabase database, 
             ? await ReadPreparersAsync(connection, input, cancellationToken)
             : [];
 
-        // 期間分錄總筆數不需要配對編製人員欄位就算得出來，所以一律查；
+        // 期間分錄總筆數不需要配對編製人員欄位就算得出來，所以一律查。
         // 相異編製人員數只在編製者彙總適用時回傳，不適用時回 0。
         var (observedPreparerCount, totalEntries) =
             await ReadPreparerPopulationAsync(connection, input, cancellationToken);

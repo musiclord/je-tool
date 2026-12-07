@@ -65,12 +65,12 @@
      用簽章猜的話，卡片的簽章會和使用者自訂的同型別條件重疊，例如手動加入的同型別關鍵字條件會讓特定摘要卡被當成已選；
      移除時只刪第一條同簽章的 rule，也可能刪到使用者自己加的條件。自訂條件不帶標記，就不會被當成卡片帶入的條件。
      __commonCard 只給畫面使用，鍵名以雙底線開頭，表示它是內部用途、不屬於送往後端的格式，絕不可以送進後端。
-     所有送出的地方一律經過 toWireScenario() 深拷貝並遞迴剝除；有卡片標記或已存 source:'common' 時，
+     所有送出的地方一律經過 toWireScenario() 或 toWireDraft() 深拷貝並遞迴剝除；有卡片標記或已存 source:'common' 時，
      另外在根層送 source:'common'，groups 裡每條 rule 都不含只給畫面用的鍵。
      ============================================================================ */
 
   // rule 的身分標記鍵，標示這條 rule 是哪張卡帶進來的，值是卡片代號（FILTER_COMMON_CONDITIONS 的 key）。
-  // 它只給畫面使用，絕不送到後端，由 toWireScenario 剝除；定義成常數，讓打標記、偵測與剝除三處共用同一個鍵名。
+  // 它只給畫面使用，送出前由 projectWireScenario 依雙底線前綴剝除，絕不送到後端。定義成常數，讓打標記、偵測與記錄編輯來源的程式共用同一個鍵名。
   var COMMON_CARD_KEY = '__commonCard';
 
   // 案件檔記錄「條件來自常用篩選條件」的來源代碼（wire scenario.source），和後端 FilterScenarioSources.Common 的值相同。
@@ -84,7 +84,7 @@
     });
   }
 
-  // 送往後端的 source 只在這裡推導。草稿看有沒有卡片標記；project.load 讀回的已存情境摘要已經沒有標記，所以沿用存下的 source。
+  // 送往後端的 source 只在這裡推導。草稿看有沒有卡片標記；project.load 讀回的已儲存情境摘要已經沒有標記，所以沿用存下的 source。
   // 來源代碼不是 common 的情境，一律當成使用者自訂的情境（見 filter-step-saved 的 editScenario）。
   function scenarioSource(scenario) {
     return hasCommonMarker(scenario) || (scenario.source === COMMON_SOURCE && !scenario.__restoredOrigins) ? COMMON_SOURCE : null;
@@ -172,7 +172,7 @@
   }
 
   // 取消卡片：只從作用中的組移除這張卡的 rule，其他組裡同一張卡的條件不動。作用中的組變空也不丟掉，
-  // 因為使用者正在編輯它；空組要到 toWireScenario 送出時才略過。這裡只刪帶這張卡標記的 rule，
+  // 因為使用者正在編輯它；空組要到送出時才由 projectWireScenario 略過。這裡只刪帶這張卡標記的 rule，
   // 使用者手動加入的同型別條件沒有標記，一定不會被刪到。
   function removeCommonFromActiveGroup(draft, item) {
     var active = activeEditableGroup(draft);
@@ -182,7 +182,7 @@
   }
 
   // 作用中（active）群組用只給畫面用的標記 __active，表示上方面板新增的條件要放進哪一組。任何時候最多只有一個
-  // 群組帶 __active；toWireScenario 會把 group 重建成 {join, matchScope, conditions}，所以這個鍵不會送出去。
+  // 群組帶 __active；projectWireScenario 會把 group 重建成 {join, matchScope, conditions}，所以這個鍵不會送出去。
   // 取得作用中的條件組：優先找帶有 __active 的組，沒有就退回最後一組，都沒有時回傳 null。
   function activeEditableGroup(draft) {
     var groups = draft.groups || [];
@@ -216,7 +216,7 @@
     return lines.join('\n');
   }
 
-  // 判斷卡片帶入的條件是否還是那張卡：比對卡片規格裡決定條件種類的鍵，也就是型別、預篩選鍵、欄位與比較方式；
+  // 判斷卡片帶入的條件是否還是那張卡：比對卡片規格裡決定條件類型的鍵，也就是型別、預篩選鍵、欄位與比較方式；
   // 規格是子條件組時，再逐條比對子條件的種類。天數、清單、尾數這些使用者要填的值不列入比對。
   // 固定資產與費用的兩種借貸組合型別都算同一張卡。
   var COMMON_PAIR_TYPES = ['specialAccountCategoryPair', 'accountPair'];
@@ -236,7 +236,7 @@
     return true;
   }
 
-  // 卡片認得的條件種類：卡片的規格，加上 FILTER_COMMON_PRESETS 的 legacyOverrides 列出的寫法；
+  // 卡片認得的條件類型：卡片的規格，加上 FILTER_COMMON_PRESETS 的 legacyOverrides 列出的寫法；
   // 已儲存情境用這些寫法時也認得是這張卡，重新按卡片時加入的是卡片的規格。
   function commonRuleKinds(card) {
     var specs = commonRuleSpecs(card).slice(0, 1);
@@ -275,7 +275,7 @@
   // 草稿條件改變後，都在這裡重新整理命名：先確認卡片帶入的條件仍是原卡，再依目前條件重算自動名稱與動機。
   // 這個函式直接修改傳入的 draft。
   // 名稱與動機都可以手改。使用者把欄位改成非空值後，草稿根層會記下 __nameDirty 或 __rationaleDirty
-  // （雙底線開頭、只給畫面用的鍵；toWireScenario 只挑 name、rationale 與 groups，所以不會送出去），
+  // （雙底線開頭、只給畫面用的鍵；projectWireScenario 不送這兩個鍵，只把它們換成編輯來源裡的 nameIsAutomatic 與 rationaleIsAutomatic），
   // 之後自動命名就不再覆寫那一欄。欄位清空時重設旗標，改回由自動命名接手。
   function refreshAutomaticMetadata(draft) {
     reconcileCommonIdentity(draft);

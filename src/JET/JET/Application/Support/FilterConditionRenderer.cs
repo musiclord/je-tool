@@ -5,7 +5,7 @@ namespace JET.Application;
 
 /// <summary>
 /// 把已儲存篩選情境的條件樹寫成中文的條件說明，例如「A 且（B 或 C）」。輸入是前端送出的原始條件 JSON，
-/// 輸出的文字和前端藍色的條件讀回區相同（filter-step-rules.js <c>readBackHtml</c> 的 <c>.scenario-readback__expr</c> 文字內容）。
+/// 輸出的文字和前端的條件讀回區相同（filter-step-rules.js <c>readBackHtml</c> 的 <c>.scenario-readback__expr</c> 文字內容）。
 /// 條件篩選報告摘要的「條件內容」就是這裡的輸出，由 <see cref="ExportCriteriaSelectionReportHandler"/> 計算，
 /// 經 <see cref="CriteriaSelectionReportContext.ScenarioConditionLogic"/> 傳給寫報告的程式。
 ///
@@ -13,8 +13,8 @@ namespace JET.Application;
 /// <see cref="FilterScenarioSpec"/>，也要讀回「已停用的條件」，所以只有讀原始 JSON 才能和前端寫得一樣。
 /// 讀 JSON 的程式和 <see cref="FilterScenarioPayloadParser"/> 一樣放在 Application；中文標籤只定義在 Domain 的 <see cref="FilterConditionLabels"/>，前端另有一份相同的文字，由測試核對兩邊一致。
 ///
-/// 已存情境裡的子條件組照條件樹原樣描述：只含一條排除補班日日期條件的讀回「非營業日」，
-/// 兩條預篩選組成的讀回「（週末過帳 或 假日過帳）」；這個類別只影響顯示文字。
+/// 已儲存情境裡，子條件組只有一條「總帳日期 在非營業日」的欄位值條件，而且不限借貸、不含空白值時，讀回寫成「非營業日」。
+/// 由兩條預篩選組成的子條件組照條件樹原樣寫成「（週末過帳 或 假日過帳）」，不改寫成非營業日。這個類別只影響顯示文字。
 ///
 /// 欄位名稱照原樣寫，不加任何符號，值用「」。畫面與文件（底稿與報告，<c>forDocument</c>）的寫法只差在統計條件：
 /// 畫面上的條件讀回、滑鼠提示與情境的自動名稱用「」包住欄位名稱，底稿與報告不加符號，欄位名稱前後各留一個半形空白。
@@ -25,17 +25,17 @@ public static class FilterConditionRenderer
 
     /// <summary>
     /// <paramref name="categoryLabels"/> 是目前案件科目分類的 categoryId 與顯示名稱的對照，
-    /// 科目配對條件讀回所選的分類時使用。省略時只認得內建分類的預設名稱，認不得的分類寫「已刪除的分類，請重新選擇」；
+    /// 科目配對條件讀回所選的分類時使用。省略時只認得內建分類的預設名稱，認不得的分類寫「已刪除的分類，請重新選擇」。
     /// 正式報表一律傳入案件的科目分類，才會反映使用者改過的顯示名稱。
     /// <paramref name="rdeFieldLabels"/> 是已確認配對裡攸關資料元素欄位的 fieldId 與顯示名稱的對照，
     /// 欄位值條件讀回時使用。用的是目前的名稱，所以欄位只改了名稱時會顯示新名稱；
     /// 省略或欄位已不存在時寫「已不在欄位配對中的攸關資料元素欄位」，不印 fieldId。
     /// <paramref name="accountCategories"/> 帶完整分類用途與階層，才能列出實際納入分類。省略時不猜分類範圍。
     /// <paramref name="preparationDate"/> 是目前案件的期末財報準備日，只用在讀回的說明文字，不存進條件。
-    /// <paramref name="zerosThreshold"/> 是「分錄金額中有連續 0 的尾數」由 GL 算出的 0 的個數，條件寫成「金額尾數連續 N 個 0」；
-    /// 省略時寫規則名稱。上游修改會清掉已存情境，所以已存情境讀回時用目前的個數就是儲存時的個數。
+    /// <paramref name="zerosThreshold"/> 是「分錄金額中有連續 0 的尾數」由 GL 算出的 0 的個數，條件寫成「金額尾數連續 N 個 0」。
+    /// 省略時寫規則名稱。上游修改會清掉已儲存情境，所以讀回已儲存情境時，目前的個數就是儲存時的個數。
     /// <paramref name="forDocument"/> 為真時是底稿與報告用的寫法：統計條件的欄位名稱不用「」包住，前後各留一個半形空白。
-    /// <paramref name="neverBlankGlFields"/> 是 GL 中每一筆都有值的欄位；這些欄位的欄位值條件不寫空白怎麼處理。
+    /// <paramref name="neverBlankGlFields"/> 是 GL 中每一筆都有值的欄位。這些欄位的欄位值條件不寫空白怎麼處理。
     /// 省略時不知道案件的配對，每一條都照條件裡存的設定寫。
     /// </summary>
     public static string Render(
@@ -64,7 +64,7 @@ public static class FilterConditionRenderer
                 var rendered = GroupExpression(g, categoryLabels, rdeFieldLabels, accountCategories, preparationDate, periodStart, periodEnd, compact, forDocument, zerosThreshold, neverBlankGlFields);
                 return rendered.AtomCount > 1 && !rendered.IsExactLeftFold
                     ? "（" + rendered.Text + "）"
-                    : rendered.Text; // 組內同時有「且」和「或」時，文字已經逐條加好括號；只有一種連接詞而且不只一條時，外面加一層括號
+                    : rendered.Text; // 組內同時有「且」和「或」時，文字已經逐條加好括號。只有一種連接詞而且不只一條時，外面加一層括號
             }).ToArray();
             if (HasMixedEffectiveConditionJoins(ne))
             {
@@ -78,7 +78,7 @@ public static class FilterConditionRenderer
         return expr;
     }
 
-    /// <summary>已確認的 GL 配對下，GL 中每一筆都有值的欄位；還沒有配對時是 null，讀回照條件裡存的設定寫。</summary>
+    /// <summary>已確認的 GL 配對下，GL 中每一筆都有值的欄位。還沒有配對時是 null，讀回照條件裡存的設定寫。</summary>
     internal static IReadOnlyList<string>? NeverBlankGlFields(CommittedMapping? glMapping) =>
         glMapping is null ? null : JetFieldCatalog.NeverBlankGlFields(glMapping.Mapping, glMapping.GlOptions);
 
@@ -95,7 +95,7 @@ public static class FilterConditionRenderer
         ConditionAtom(rule, categoryLabels, rdeFieldLabels, accountCategories, preparationDate, periodStart, periodEnd, compact,
             forDocument: false, zerosThreshold: zerosThreshold, neverBlankGlFields: neverBlankGlFields);
 
-    /// <summary>欄位值條件選的欄位名稱，等同前端 <c>FilterValues.field(rule).label</c>；欄位不在可選清單時是 null。</summary>
+    /// <summary>欄位值條件選的欄位名稱，等同前端 <c>FilterValues.field(rule).label</c>。欄位不在可選清單時是 null。</summary>
     internal static string? FieldValueFieldLabel(JsonElement rule, IReadOnlyDictionary<string, string>? rdeFieldLabels)
     {
         var fieldId = Str(rule, "fieldId");
@@ -231,7 +231,7 @@ public static class FilterConditionRenderer
         return keys.SetEquals([PrescreenRuleKeys.WeekendPosting, PrescreenRuleKeys.HolidayPosting]);
     }
 
-    // 只含一條排除補班日日期條件的子條件組，讀回「非營業日」。
+    // 子條件組只有一條「總帳日期 在非營業日」的欄位值條件，而且不限借貸、不含空白值時，讀回「非營業日」。
     private static bool IsNonBusinessDayBracket(JsonElement rule)
     {
         if (Str(rule, "type") != "group") return false;
@@ -243,7 +243,7 @@ public static class FilterConditionRenderer
             && Str(child, "drCr").Length == 0 && Str(child, "includeBlank") != "true";
     }
 
-    // ---- 單一條件的文字（等同前端 ruleSummaryLabel(rule, 0)；index 傳 0 表示前面不加 (AND) 或 (OR)）----
+    // ---- 單一條件的文字（等同前端 ruleSummaryLabel(rule, 0)。index 傳 0 表示前面不加 (AND) 或 (OR)）----
 
     private static string ConditionAtom(
         JsonElement r,
@@ -364,7 +364,7 @@ public static class FilterConditionRenderer
     {
         var fieldId = Str(rule, "fieldId");
         var glKey = Str(rule, "field");
-        // 欄位已不存在時寫替代的說明文字，後面不接金額比較基準；前端 FilterValues.summary 的寫法相同。
+        // 欄位已不存在時寫替代的說明文字，後面不接金額比較基準。前端 FilterValues.summary 的寫法相同。
         var fieldKnown = fieldId.Length == 0
             ? glKey == "amount" || FilterConditionLabels.GlFields.ContainsKey(glKey)
             : labels is not null && labels.ContainsKey(fieldId);
@@ -388,7 +388,7 @@ public static class FilterConditionRenderer
         // 空白預設不列入，與 GlRulePredicates.FieldValue 的預設一致。
         var includeBlank = rule.TryGetProperty("includeBlank", out var blank) && blank.ValueKind == JsonValueKind.True;
         // 精簡讀回（自動名稱與動機用）只寫「空白也符合」，不寫預設的「空白不列入」，和前端 FilterValues.summary 的 compact 相同。
-        // GL 中每一筆都有值的欄位沒有空白可列入或不列入，不寫這一句；前端 FilterValues.summary 的寫法相同。
+        // GL 中每一筆都有值的欄位沒有空白可列入或不列入，不寫這一句。前端 FilterValues.summary 的寫法相同。
         var neverBlank = fieldId.Length == 0 && neverBlankGlFields is not null && neverBlankGlFields.Contains(glKey, StringComparer.Ordinal);
         var blankText = op is "isBlank" or "isNotBlank" || neverBlank ? "" : includeBlank ? "；空白也符合" : compact ? "" : "；空白不列入";
         var unit = FieldValueConditions.IsMonthWindow(op) ? " 天" : FieldValueConditions.IsZeroRun(op) ? "個 0" : "";
@@ -412,7 +412,7 @@ public static class FilterConditionRenderer
     }
 
     /// <summary>
-    /// 借方或貸方其中一側所選分類的讀回：帶 ID 陣列時逐一換成科目分類的顯示名稱，照使用者選取的順序串接；
+    /// 借方或貸方其中一側所選分類的讀回：帶 ID 陣列時逐一換成科目分類的顯示名稱，照使用者選取的順序串接。
     /// 分隔字元定義在 Domain 的 <see cref="FilterConditionLabels.CategoryListSeparator"/>。
     /// 沒有陣列或陣列為空時讀回空字串。
     /// </summary>
@@ -506,7 +506,7 @@ public static class FilterConditionRenderer
     private static string FrequencyFieldName(string name, bool forDocument) =>
         forDocument ? " " + name + " " : "「" + name + "」";
 
-    /// <summary>GL 欄位的名稱：認得的欄位寫讀回用的名稱；認不得的寫 <see cref="FilterConditionLabels.MissingGlField"/>。</summary>
+    /// <summary>GL 欄位的名稱：認得的欄位寫讀回用的名稱。認不得的寫 <see cref="FilterConditionLabels.MissingGlField"/>。</summary>
     private static string GlFieldName(string key) =>
         FilterConditionLabels.GlFields.ContainsKey(key)
             ? FilterConditionLabels.GlFieldReadback(key)

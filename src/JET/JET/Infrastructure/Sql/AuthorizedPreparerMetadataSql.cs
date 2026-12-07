@@ -62,7 +62,7 @@ internal static class AuthorizedPreparerMetadataSql
     internal static async Task<long?> CountMatchedAsync(DbConnection connection, DbTransaction? transaction,
         IProviderSqlDialect dialect, CancellationToken ct, string prefix = "")
     {
-        // 只讀目前已確認的配對；重新匯入後保留的上一份草稿不能讓比對顯示為已完成。
+        // 只讀目前已確認的配對。重新匯入後保留的上一份草稿不能讓比對顯示為已完成。
         await using (var mappingCommand = connection.CreateCommand())
         {
             mappingCommand.Transaction = transaction;

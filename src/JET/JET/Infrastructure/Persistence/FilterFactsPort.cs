@@ -21,7 +21,8 @@ internal sealed class FilterFactsPort(
         return plan.Request.ActionName switch
         {
             "filter.preview" => await PreviewAsync(plan, cancellationToken),
-            // 一次處理一個情境的三個動作也是整批發布定義與命中，執行方式與 filter.commit 相同。
+            // 儲存、移除與重新檢查情境的三個動作和 filter.commit 一樣交給 CommitAsync。
+            // 計畫標明只存一個情境時，只換掉那個情境的定義與結果，其他時候整批寫入所有情境的定義與命中。
             "filter.commit" or "filter.scenario.save" or "filter.scenario.remove" or "filter.scenario.recheck"
                 => await CommitAsync(plan, cancellationToken),
             _ => throw new InvalidOperationException(

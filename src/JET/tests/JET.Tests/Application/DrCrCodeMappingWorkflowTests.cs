@@ -142,7 +142,7 @@ public sealed class DrCrCodeMappingWorkflowTests
         });
         try
         {
-            // 只有一側代碼的舊草稿也能讀回。這裡確認讀回的內容完整、不會保存也不會投影，而且不要求補上不存在的貸方代碼。
+            // 只有一側代碼的舊草稿也能讀回。這裡確認讀回的內容完整、不會儲存也不會投影，而且不要求補上不存在的貸方代碼。
             var restored = await fixture.Host.DispatchAsync("mapping.restoreDraft", JsonSerializer.Serialize(new { filePath = path }));
             Assert.Equal("D", restored.GetProperty("gl").GetProperty("mapping").GetProperty("drCrDebitCode").GetString());
             if (hasCredit)

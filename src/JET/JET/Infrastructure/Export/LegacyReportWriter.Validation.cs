@@ -424,7 +424,7 @@ internal sealed partial class LegacyReportWriter
                 var firstRow = new List<Cell>();
                 if (mappingMetadata is not null)
                 {
-                    // 隱藏的配對資料用 0 號樣式，不能沿用看得見的表頭那種自動換行的樣式；
+                    // 隱藏的配對資料用 0 號樣式，不能沿用看得見的表頭那種自動換行的樣式。
                     // 不然很長的 JSON 會把第 1 列撐高。
                     firstRow.Add(sheet.VerbatimTextCell(1, 6, MappingMetadataFormat.Marker, 0));
                     firstRow.Add(sheet.NumberCell(1, 7, MappingMetadataFormat.CurrentVersion, 0));
@@ -561,8 +561,8 @@ internal sealed partial class LegacyReportWriter
         differences.Complete();
         if (differences.RowCount == 0)
         {
-            // 保存的驗證結果說有差異科目，但目前的資料查不到任何一列，表示來源資料在驗證之後變了，問題不在範本。
-            // 錯誤碼和 MissingRawGlSource 一樣用 StaleResult；如果丟 InvalidDataException，
+            // 儲存的驗證結果說有差異科目，但目前的資料查不到任何一列，表示來源資料在驗證之後變了，問題不在範本。
+            // 錯誤碼和 MissingRawGlSource 一樣用 StaleResult。如果丟 InvalidDataException，
             // 填範本的外層會把它回報成無法填入內附的範本。
             throw new JetActionException(
                 JetErrorCodes.StaleResult,
@@ -742,7 +742,7 @@ internal sealed partial class LegacyReportWriter
 
     /// <summary>
     /// 舊版 JET 先解鎖整張表，只鎖差異科目的 B 到 D 欄。範本各欄的預設樣式沒有寫保護設定，
-    /// 工作表保護後等於鎖定；這裡換成不鎖定的版本，沒有寫值的格子才可以填。
+    /// 工作表保護後等於鎖定。這裡換成不鎖定的版本，沒有寫值的格子才可以填。
     /// </summary>
     private static void UnlockCompletenessDiffColumns(
         DirectTemplateWorkbookEditor editor,
@@ -823,7 +823,7 @@ internal sealed partial class LegacyReportWriter
             return;
         }
 
-        // 一類的全部明細用一個查詢讀完 entry_id，再分批取回原始欄位；讀出的分錄與順序和畫面逐頁讀完相同。
+        // 一類的全部明細用一個查詢讀完 entry_id，再分批取回原始欄位。讀出的分錄與順序和畫面逐頁讀完相同。
         var entryIds = new BufferedEntryIds(ct => blankRecords.StreamEntryIdsAsync(
             context.ProjectId, category, context.PeriodStart, context.PeriodEnd, ct));
         await EmitRawPagedSheetsAsync(
@@ -1057,7 +1057,7 @@ internal sealed partial class LegacyReportWriter
     }
 
     /// <summary>
-    /// 全科目表用一個查詢依序讀完，各科目的 GL 與 TB 彙總只算一次；逐頁讀的每一頁都要重算全部科目，科目多時匯出很慢。
+    /// 全科目表用一個查詢依序讀完，各科目的 GL 與 TB 彙總只算一次。逐頁讀的每一頁都要重算全部科目，科目多時匯出很慢。
     /// 讀出的科目與順序和逐頁讀完相同。
     /// </summary>
     private IAsyncEnumerable<CompletenessDiffAccount> StreamCompletenessAccounts(

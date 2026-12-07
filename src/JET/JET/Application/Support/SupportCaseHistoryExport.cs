@@ -6,7 +6,7 @@ namespace JET.Application;
 
 /// <summary>
 /// 指定案件的支援日誌匯出：讀整份案件紀錄，再補上這個程序寫不進紀錄的事件。
-/// 紀錄讀兩次，第一次算出匯出檔開頭的摘要，第二次逐行寫出；兩次都只讀開啟當下的內容。
+/// 紀錄讀兩次，第一次算出匯出檔開頭的摘要，第二次逐行寫出。兩次都只讀開啟當下的內容。
 /// 摘要寫出紀錄從哪裡開始、無法讀取的行、寫入時記下的缺口、沒有記到正常離開案件的程序，
 /// 以及這個程序還沒寫進紀錄的事件數。
 /// </summary>
@@ -161,7 +161,7 @@ internal sealed class SupportCaseHistoryExport
         [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         yield return header;
-        // 第一次讀取之後寫入器可能剛好把保留的事件補寫進去；這次讀到的序號再排除一次，同一筆不會出現兩次。
+        // 第一次讀取之後寫入器可能剛好把保留的事件補寫進去。這次讀到的序號再排除一次，同一筆不會出現兩次。
         var saved = new HashSet<long>();
         if (_reader is not null)
         {

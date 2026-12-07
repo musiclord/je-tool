@@ -13,7 +13,7 @@ public sealed record CurrentPrincipal(string Name)
     /// </summary>
     public string ShortName => Name[(Name.LastIndexOf('\\') + 1)..];
 
-    /// <summary>使用者全名最多幾個字；超過時不截斷，改用帳號短名，避免寫出殘缺的名字。</summary>
+    /// <summary>使用者全名最多幾個字。超過時不截斷，改用帳號短名，避免寫出殘缺的名字。</summary>
     private const int MaxUserFullNameLength = 256;
 
     /// <summary>

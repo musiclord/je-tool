@@ -161,7 +161,7 @@ for (const situation of ['none', 'stale', 'current', 'unticked']) test('the busy
   assert.equal(f.state().busyLabel, label);
 });
 
-// 上游修改清掉已存情境後，第六步不再顯示上一次匯出的工作表與資料列數。
+// 上游修改清掉已儲存情境後，第六步不再顯示上一次匯出的工作表與資料列數。
 // 重新儲存情境以後也不顯示，因為那張表描述的是舊版本的匯出。
 test('the sheet table of the last export goes away once an upstream change clears the scenarios', async () => {
   const f = await openExport();
@@ -178,7 +178,7 @@ test('the sheet table of the last export goes away once an upstream change clear
 });
 
 // 第六步要先補跑預篩選時，和第四步的「執行預篩選」一樣，先詢問還沒儲存的科目分類。
-// 選「留在這裡」時什麼都不送，選擇繼續才執行預篩選。選「儲存並繼續」時，儲存會清掉已存情境，匯出就此停止。
+// 選「留在這裡」時什麼都不送，選擇繼續才執行預篩選。選「儲存並繼續」時，儲存會清掉已儲存情境，匯出就此停止。
 for (const choice of ['stay', 'continue', 'save']) test('unsaved account categories are asked about before the export runs the prescreen (' + choice + ')', async () => {
   const f = await openExport({ prescreen: null });
   const editor = f.window.JetUi.accountMappingEditor, calls = [];

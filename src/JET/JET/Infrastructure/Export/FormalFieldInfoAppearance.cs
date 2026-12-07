@@ -12,7 +12,7 @@ internal static class FormalFieldInfoAppearance
 {
     internal const double HeaderFontSize = 12D;
 
-    /// <summary>欄位名稱欄的寬度上限；「由系統產生」的長說明超過時換行，不把整欄撐到一百多個字元。</summary>
+    /// <summary>欄位名稱欄的寬度上限。「由系統產生」的長說明超過時換行，不把整欄撐到一百多個字元。</summary>
     internal const double NameColumnMaxWidth = 40D;
 
     internal static readonly WorkbookStylePatch TbHeader = new(
@@ -27,7 +27,7 @@ internal static class FormalFieldInfoAppearance
         Bold: true,
         FillForegroundArgb: "FFE6E600");
 
-    /// <summary>欄位名稱超過上限時要換成幾行；不超過時是 1。</summary>
+    /// <summary>欄位名稱超過上限時要換成幾行。不超過時是 1。</summary>
     internal static int NameLineCount(string? name, double nameColumnWidth) =>
         ExcelDisplayWidth.WrappedLineCount(name, nameColumnWidth);
 }

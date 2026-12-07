@@ -7,7 +7,8 @@ namespace JET.Tests.Application;
 
 public sealed class CaseHandoverPreparedByTests
 {
-    // 報告的「Prepared by」欄位寫案件存下的建案者，不寫目前的 Windows 帳號。
+    // 報告原有的「Prepared by」欄位寫案件存下的建案者，不寫目前的 Windows 帳號。
+    // 工作底稿範本沒有這個欄位，JET 也不替底稿加上，所以底稿只核對有匯出。
     [Theory]
     [InlineData("sqlite")]
     public async Task AnotherAccountExports_ReportsKeepCreatorAndCaseIdentityIsUnchanged(string provider)

@@ -5,7 +5,7 @@ using Xunit;
 namespace JET.Tests.Architecture;
 
 /// <summary>
-/// 已存情境上限只定義在 <see cref="FilterScenarioLimits.MaxSavedScenarios"/>。底稿 step4 符合高風險條件傳票與 step4-1 符合高風險條件傳票明細把位置換成位元的 SQL、
+/// 已儲存情境上限只定義在 <see cref="FilterScenarioLimits.MaxSavedScenarios"/>。底稿 step4 符合高風險條件傳票與 step4-1 符合高風險條件傳票明細把位置換成位元的 SQL、
 /// 解回位置的方法、高風險條件彙總與暫存檔的範圍檢查、條件篩選報告的列範圍，以及「最多可儲存」的句子都引用它，不各自寫 10。
 /// </summary>
 public sealed class ScenarioLimitOwnershipTests

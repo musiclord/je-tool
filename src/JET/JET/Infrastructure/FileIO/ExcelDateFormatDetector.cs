@@ -10,7 +10,7 @@ public enum ExcelNumberKind
 
 /// <summary>
 /// 判斷 Excel 的數字格式是日期還是時間。
-/// 內建格式的 id 照 ECMA-376 §18.8.30 的表寫死在程式裡。自訂格式碼則逐字找日期與時間的記號；
+/// 內建格式的 id 照 ECMA-376 §18.8.30 的表寫死在程式裡。自訂格式碼則逐字找日期與時間的記號。
 /// 引號裡的文字、中括號裡的條件、顏色與地區設定、反斜線後面的字元，以及 _ 與 * 後面的填充字元都不算記號。
 /// 這個類別不保存狀態。讀取器解析 styles.xml 之後，用它建立樣式索引對應 <see cref="ExcelNumberKind"/> 的對照表。
 /// </summary>
@@ -37,7 +37,7 @@ public static class ExcelDateFormatDetector
     }
 
     /// <summary>
-    /// 內建格式 32 到 35、52、53、55、56 在繁體中文版 Excel 只顯示時間，例如「13時30分」；日文版與韓文版的同一個編號有幾個是日期。
+    /// 內建格式 32 到 35、52、53、55、56 在繁體中文版 Excel 只顯示時間，例如「13時30分」。日文版與韓文版的同一個編號有幾個是日期。
     /// 檔案只記編號，讀的時候分不出是哪一種，所以 <see cref="Classify"/> 仍算日期。
     /// </summary>
     public static bool IsTimeInTraditionalChinese(int numFmtId) => numFmtId is >= 32 and <= 35 or 52 or 53 or 55 or 56;
@@ -96,7 +96,7 @@ public static class ExcelDateFormatDetector
                 case '\\':
                 case '_':
                 case '*':
-                    // 反斜線是跳脫，_ 與 * 是對齊與填充；它們後面的那個字元是一般文字，跳過不看。
+                    // 反斜線是跳脫，_ 與 * 是對齊與填充。它們後面的那個字元是一般文字，跳過不看。
                     i++;
                     continue;
             }

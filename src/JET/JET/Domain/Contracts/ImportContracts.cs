@@ -48,7 +48,7 @@ public sealed record StagingRow(
 /// FilePath 只在這次讀檔時使用。FileName 是只取最後一段的檔名，可以存進資料庫並顯示在畫面上。
 /// SheetName、EncodingName 與 Delimiter 記錄呼叫時指定的值，null 表示交給偵測流程判定。
 /// HeaderRow 是使用者指定的「欄名在第幾列」（從 1 起算），沒有指定或指定第 1 列時是 null。
-/// 它和其他選項一樣跟著來源保存，匯入回應與重開案件時都會帶回去，使用者才看得出這份來源是怎麼讀的。
+/// 它和其他選項一樣跟著來源儲存，匯入回應與重開案件時都會帶回去，使用者才看得出這份來源是怎麼讀的。
 /// </summary>
 public sealed record ImportSourceDescriptor(
     string FilePath,
@@ -308,8 +308,11 @@ public interface IProjectDatabaseInitializer
     Task EnsureCreatedAsync(string projectId, ProtectedProjectSettings settings, CancellationToken cancellationToken);
 
     /// <summary>
-    /// 開啟既有案件時呼叫。資料庫一定要已經建好而且是現行版本，這個方法不會建立新的資料庫。
-    /// 實作沒有覆寫時，預設呼叫 <see cref="EnsureCreatedAsync(string, CancellationToken)"/>。
+    /// 檢查既有案件的資料庫，但不傳入案件設定。開案時呼叫的是另一個傳入 settingsIfCreating 的多載。
+    /// SQLite 的實作要求資料庫已經建好而且是現行版本，不會建立新的資料庫。
+    /// 例外是上一次建案在建好資料庫之前就中斷，這時 SQLite 的實作會在這裡建好資料表，但不寫入案件設定。
+    /// 要一併寫入案件設定時，改用傳入 settingsIfCreating 的多載。
+    /// 實作沒有覆寫這個方法時，預設呼叫 <see cref="EnsureCreatedAsync(string, CancellationToken)"/>，資料庫不存在就直接建立。
     /// </summary>
     Task EnsureExistingAsync(string projectId, CancellationToken cancellationToken) =>
         EnsureCreatedAsync(projectId, cancellationToken);

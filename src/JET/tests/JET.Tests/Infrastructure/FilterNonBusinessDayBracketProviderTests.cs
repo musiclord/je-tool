@@ -29,7 +29,7 @@ public sealed class FilterNonBusinessDayBracketProviderTests
           {"join":"OR","type":"prescreen","prescreenKey":"holidayPosting"}]}
         """;
 
-    // 已存情境裡較早的寫法：非營業日卡片自成一組，組的 join 固定是 AND，兩條預篩選的 join 都是 OR，排在所有條件組之後。
+    // 已儲存情境裡較早的寫法：非營業日卡片自成一組，組的 join 固定是 AND，兩條預篩選的 join 都是 OR，排在所有條件組之後。
     private const string OldPresetGroup = """
         {"join":"AND","conditions":[
           {"join":"OR","type":"prescreen","prescreenKey":"weekendPosting"},

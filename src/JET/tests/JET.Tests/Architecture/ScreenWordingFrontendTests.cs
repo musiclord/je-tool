@@ -31,7 +31,7 @@ public sealed class ScreenWordingFrontendTests
     public void CommonSourceTab_UsesThePlainCommonTitle()
     {
         // 第五步工作區把卡片區塊的標頭整個藏起來，使用者實際看到的是左側分頁鈕。
-        // 左側分頁鈕只寫「常用篩選條件」，前端程式裡也不出現其他名稱的縮寫。
+        // 左側分頁鈕只寫「常用篩選條件」。前端程式不出現「從範例開始」，也不出現特定團隊的名稱縮寫，因為 JET 給所有使用者使用。
         var filter = ProductSources.FilterStepFrontend();
 
         Assert.Contains("sourceButton('common', '常用篩選條件')", filter, StringComparison.Ordinal);

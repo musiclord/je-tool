@@ -61,7 +61,7 @@
       tb: null,
       accountMapping: null,    // { batchId, rowCount, fileName, importedUtc, hasAnyCategory, hasRevenue, hasCounterpart }
       // 匯入與 project.load 都含有效人數、原始列數、空白與重複數及 GL 比對人數。
-      // 名單沒有保存原始統計時，這些統計是 null；matchedPreparerCount 為 null 表示 GL 尚未確認建立人員配對。
+      // 名單沒有儲存原始統計時，這些統計是 null；matchedPreparerCount 為 null 表示 GL 尚未確認建立人員配對。
       authorizedPreparer: null,
       calendar: null           // { holidayCount, makeupDayCount, calendarImported, nonWorkingDays, nonWorkingDaysConfigured }
     },
@@ -226,7 +226,7 @@
   }
 
   // 來源資料換過之後，草稿只留下新資料還有的來源欄，拿掉的欄位記在 droppedFields，配對畫面依它請使用者重新選。
-  // 借方與貸方代碼是字面值，來源欄改變不影響它們。人工與自動或過帳狀態的來源欄被拿掉時，
+  // 借方與貸方代碼是字面值，來源欄改變不影響它們。人工與自動分錄欄位或過帳狀態欄位的來源欄被拿掉時，
   // 對應的代碼設定也一起清掉，結果和使用者自己取消那個欄位一樣。
   function reconcileDraftWithColumns(kind, columns) {
     var available = Object.create(null);
@@ -299,7 +299,7 @@
     bump();
   }
 
-  // 判斷第五步有沒有會被上游修改清掉的設定，也就是已存情境，或已加入條件的草稿。上游畫面的提醒、
+  // 判斷第五步有沒有會被上游修改清掉的設定，也就是已儲存情境，或已加入條件的草稿。上游畫面的提醒、
   // 清除後的訊息與科目分類對話框都用這個判斷，只有草稿時也要提醒。
   function hasFilterWork(filter) {
     return !!filter && ((filter.savedScenarios || []).length > 0 || ((filter.draft && filter.draft.groups) || []).length > 0);
@@ -320,7 +320,7 @@
       state.validationOutput = { reports: null, template: null };
     }
     if (clearPrescreen) { state.results.prescreen = null; }
-    // 只有命中失效時清掉預覽；已存情境是否一起清除，由後端的 filterScenarios 決定。
+    // 只有命中失效時清掉預覽。已儲存情境是否一起清除，由後端的 filterScenarios 決定。
     // WorkingPaper 會記錄 filterDataRevision，所以只重算部分情境時，不必假裝整個案件都更新過。
     if (clearFilter) {
       state.filter.preview = null;
@@ -338,7 +338,7 @@
       state.filterScenarioCheck = null;
       filterDraftRev++;
       // 使用者必須回第五步重做，所以訊息用「需要注意」這一級。
-      if (hadScenarios) { Store.addMessage('前面步驟的資料已更改，已存的篩選情境已清除，請重新設定。', 'warn'); }
+      if (hadScenarios) { Store.addMessage('前面步驟的資料已更改，已儲存的篩選情境已清除，請重新設定。', 'warn'); }
     }
   }
 
@@ -594,7 +594,7 @@
     },
 
     // 執行完成時只清掉自己那一項的過期旗標，對應後端的 ResultStaleStateSql.ClearResultWithinAsync 與 ClearFilterWithinAsync。
-    // 執行的回應本身就是保存下來的結果摘要，裡面沒有 staleState；開案時才由 setStaleState 套用後端讀回的旗標。
+    // 執行的回應本身就是後端儲存的結果摘要，裡面沒有 staleState；開案時才由 setStaleState 套用後端讀回的旗標。
     setResult: function (kind, summary) {
       state.results[kind] = summary || null;
       if (summary) { state.staleState[kind === 'validate' ? 'validation' : kind] = false; }
@@ -672,7 +672,7 @@
     },
 
     setFilterDraft: function (draft) {
-      // 同一份草稿改了條件才提示「條件已變更」；換成新草稿（新增情境、取消編輯、編輯已存情境）
+      // 同一份草稿改了條件才提示「條件已變更」。換成新草稿（新增情境、取消編輯、編輯已儲存情境）
       // 時重新開始，不沿用上一份草稿的預覽狀態。
       var sameDraft = !!draft && draft === state.filter.draft;
       state.filter.draft = draft || { name: '', rationale: '', groups: [] };
@@ -717,7 +717,7 @@
       bump();
     },
 
-    // 成功保存或移除後，一次更新清單、結果與編輯狀態，避免重繪時看到彼此不一致的版本。
+    // 成功儲存或移除後，一次更新清單、結果與編輯狀態，避免重繪時看到彼此不一致的版本。
     applyFilterCommit: function (data, draftPatch, clearDraft) {
       state.filter.savedScenarios = data.scenarios || [];
       state.filterResultRef = state.filter.savedScenarios.length ? data.resultRef || null : null;

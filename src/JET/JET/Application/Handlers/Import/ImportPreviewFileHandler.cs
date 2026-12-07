@@ -7,7 +7,7 @@ namespace JET.Application;
 /// import.previewFile：匯入前預覽一個來源的前幾列。
 /// 不需要先開啟案件，只會讀取檔案，不會留下任何變更。回傳正規化後的標頭，以及最多 limit 列的原始內容，
 /// 讓匯入精靈判斷這份檔案有沒有標頭列。讀檔與正規化的做法和 import.inspectFile、正式匯入相同。
-/// 文字檔可以帶 encoding 與 delimiter，所以檢視失敗後改選編碼重試也走這個 action；只讀到一欄時回 notices。
+/// 文字檔可以帶 encoding 與 delimiter，所以檢視失敗後改選編碼重試也走這個 action。只讀到一欄時回 notices。
 /// 讀到的列裡有公式、卻沒有存計算結果的儲存格時，notices 也多一則提醒。
 /// 失敗時附上匯入診斷：階段、格式、編碼、分隔符。
 /// </summary>
@@ -70,7 +70,7 @@ public sealed class ImportPreviewFileHandler(ITabularFileReader reader) : IAppli
                         rows.Add(ProjectRow(row, cols));
                         if (rows.Count >= limit)
                         {
-                            break; // 讀滿 limit 列就停；迭代器釋放後，reader 不再往下讀檔。
+                            break; // 讀滿 limit 列就停。迭代器釋放後，reader 不再往下讀檔。
                         }
                     }
                 }

@@ -105,7 +105,7 @@ internal sealed class DirectTemplateWorkbookEditor
 
     /// <summary>
     /// 把允許改寫的既有工作表交給 <paramref name="rewrite"/> 直接重寫。只給範本裡本來就是空白、
-    /// 沒有任何列的工作表使用；工作表裡已經有列時丟出例外。這個方法不新增工作表，也不改 workbook 與 styles part。
+    /// 沒有任何列的工作表使用。工作表裡已經有列時丟出例外。這個方法不新增工作表，也不改 workbook 與 styles part。
     /// </summary>
     internal void RewriteEmptyWorksheet(
         string worksheetName,
@@ -155,7 +155,7 @@ internal sealed class DirectTemplateWorkbookEditor
     }
 
     /// <summary>
-    /// 移除一張允許改寫的既有工作表，連同它的 part 與關聯；活頁簿記錄的作用中分頁位置與只屬於單一工作表的定義名稱跟著調整。
+    /// 移除一張允許改寫的既有工作表，連同它的 part 與關聯。活頁簿記錄的作用中分頁位置與只屬於單一工作表的定義名稱跟著調整。
     /// 用在某張工作表依條件不需要輸出的時候。
     /// </summary>
     internal void RemoveWorksheet(
@@ -198,8 +198,8 @@ internal sealed class DirectTemplateWorkbookEditor
     }
 
     /// <summary>
-    /// 帶 localSheetId 的定義名稱只屬於一張工作表，例如篩選範圍 _xlnm._FilterDatabase；localSheetId 是那張工作表在活頁簿裡的位置，從 0 起算。
-    /// 屬於被移除工作表的名稱一起拿掉；排在它後面的工作表往前移一位，名稱的 localSheetId 跟著減 1。不屬於單一工作表的名稱不動。
+    /// 帶 localSheetId 的定義名稱只屬於一張工作表，例如篩選範圍 _xlnm._FilterDatabase。localSheetId 是那張工作表在活頁簿裡的位置，從 0 起算。
+    /// 屬於被移除工作表的名稱一起拿掉。排在它後面的工作表往前移一位，名稱的 localSheetId 跟著減 1。不屬於單一工作表的名稱不動。
     /// </summary>
     private void AdjustLocalDefinedNames(uint removedIndex)
     {
@@ -241,7 +241,7 @@ internal sealed class DirectTemplateWorkbookEditor
 
     /// <summary>
     /// 資料超過一張工作表時，把一張允許改寫的範本工作表完整複製一份，加在同一份活頁簿裡當續頁。
-    /// 工作表的 XML 與它原有的關聯都照範本；呼叫端之後只能用
+    /// 工作表的 XML 與它原有的關聯都照範本。呼叫端之後只能用
     /// <see cref="DirectTemplateStreamingSheetWriter"/> 重寫複本的資料列。
     /// </summary>
     internal WorksheetPart AppendWorksheetClone(
@@ -296,7 +296,7 @@ internal sealed class DirectTemplateWorkbookEditor
     }
 
     /// <summary>
-    /// 目前開啟的活頁簿。只用來在同一份活頁簿裡新增資料工作表；
+    /// 目前開啟的活頁簿。只用來在同一份活頁簿裡新增資料工作表。
     /// 要改範本既有的工作表，仍然要用上面那些受允許清單限制的方法。
     /// </summary>
     internal SpreadsheetDocument Document => _document;
@@ -464,7 +464,7 @@ internal sealed class DirectTemplateCellEditor
 
     /// <summary>
     /// 修改允許清單裡某一欄的樣式：欄的預設樣式與這一欄既有儲存格的樣式，都依 <paramref name="patch"/> 換成新樣式。
-    /// 欄寬與儲存格的內容不變。範本必須有只涵蓋這一欄的 col 定義；沒有，或那個定義涵蓋多欄時，丟出例外。
+    /// 欄寬與儲存格的內容不變。範本必須有只涵蓋這一欄的 col 定義。沒有，或那個定義涵蓋多欄時，丟出例外。
     /// </summary>
     internal void PatchColumn(uint column, WorkbookStylePatch patch)
     {
@@ -510,7 +510,7 @@ internal sealed class DirectTemplateCellEditor
 
     /// <summary>
     /// 替整張工作表加上不設密碼的保護，屬性和串流寫出的保護頁相同。範本已經有保護時保留原本的設定。
-    /// 保護元素照 OpenXML 的順序接在 sheetCalcPr 之後；範本沒有 sheetCalcPr 時接在 sheetData 之後。
+    /// 保護元素照 OpenXML 的順序接在 sheetCalcPr 之後。範本沒有 sheetCalcPr 時接在 sheetData 之後。
     /// </summary>
     internal void ProtectSheet()
     {
@@ -627,7 +627,7 @@ internal sealed record DirectTemplateWorksheetRewritePlan(
     IReadOnlySet<uint>? AutoFitColumns = null,
     bool MapsWholeColumnSpans = false);
 
-/// <param name="Part">正在改寫的工作表；資料列的文字超過 Excel 每格上限而截斷時，截斷格數記在這裡。</param>
+/// <param name="Part">正在改寫的工作表。資料列的文字超過 Excel 每格上限而截斷時，截斷格數記在這裡。</param>
 internal sealed record DirectTemplateWorksheetPrototype(
     IReadOnlyDictionary<uint, uint> OriginalColumnStyles,
     IReadOnlyDictionary<uint, uint> ColumnStyles,
@@ -635,7 +635,7 @@ internal sealed record DirectTemplateWorksheetPrototype(
     WorksheetPart Part);
 
 /// <summary>
-/// 由上往下重寫一張工作表。原本的 XML 先複製到關閉時自動刪除的暫存檔，再一邊讀一邊寫回去；暫存檔不是 xlsx 檔。
+/// 由上往下重寫一張工作表。原本的 XML 先複製到關閉時自動刪除的暫存檔，再一邊讀一邊寫回去。暫存檔不是 xlsx 檔。
 /// 除了計畫裡指定要換文字的固定儲存格，固定列與計畫沒有要改的頂層元素都逐個照抄，不把整張工作表載入記憶體。
 /// </summary>
 internal static class DirectTemplateWorksheetRewriter
@@ -1037,7 +1037,7 @@ internal static class DirectTemplateWorksheetRewriter
         reader.Read();
     }
 
-    /// <summary>寫出一列；失敗時記下第一個含 XML 不允許字元的儲存格，工作表順序由外層 <see cref="Rewrite"/> 補上。</summary>
+    /// <summary>寫出一列。失敗時記下第一個含 XML 不允許字元的儲存格，工作表順序由外層 <see cref="Rewrite"/> 補上。</summary>
     private static void WriteRow(XElement row, XmlWriter writer)
     {
         try

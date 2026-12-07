@@ -82,7 +82,7 @@ internal sealed partial class WorkingPaperWriter
 
     /// <summary>
     /// 「自動化工具-檔案欄位資訊」：內容只用 AuditCore 算好的那一份配對後欄位資訊，這裡不自己推算。
-    /// TB 的欄位列完後空兩列，再接 GL；GL 的起始列號隨 TB 的列數變動。
+    /// TB 的欄位列完後空兩列，再接 GL。GL 的起始列號隨 TB 的列數變動。
     /// </summary>
     private async Task EmitFieldInfoSheetAsync(
         WorkingPaperWriteSession session, List<SheetStat> stats,
@@ -151,8 +151,8 @@ internal sealed partial class WorkingPaperWriter
         }
         sheet.SetColumnWidth(6, 8, 2, hidden: true);
 
-        // 第一列只放隱藏的配對資料（F 到 H 欄）。A1 不寫舊版的版本字樣 V.2019，也不套藍底紅字的版本列外觀；
-        // 其餘各列的列號和舊版相同。
+        // 第一列只放隱藏的配對資料（F 到 H 欄）。A1 不寫舊版的版本字樣 V.2019，也不套藍底紅字的版本列外觀。
+        // 第一列照樣保留，所以後面各列的列號不會往上移。讀回配對的程式固定從 F1 到 H1 這三格讀取配對資料。
         var firstRow = new List<Cell>();
         if (metadata is not null)
         {
@@ -516,7 +516,7 @@ internal sealed partial class WorkingPaperWriter
     {
         var mappings = await accountMapping.FetchAllAsync(
             context.ProjectId, context.PeriodStart, context.PeriodEnd, cancellationToken);
-        // 正式組裝時有 _accountMappingStateStore，用有沒有科目配對的匯入紀錄判斷來源存不存在；
+        // 正式組裝時有 _accountMappingStateStore，用有沒有科目配對的匯入紀錄判斷來源存不存在，
         // 所以匯入成功但一列都沒有時，仍然套用舊版 JET 的表頭外觀與自動調整欄寬。
         // 用公開建構子建立時沒有這個 store，改用列數是否大於 0 判斷。
         var sourceExists = _accountMappingStateStore is null

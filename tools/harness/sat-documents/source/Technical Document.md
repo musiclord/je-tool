@@ -99,8 +99,8 @@ JET 為 Windows 桌面應用程式，使用者依下表的六個步驟操作。
 | 項目 | 內容 |
 |---|---|
 | 程式語言版本 | C# 14。 |
-| 應用框架、.NET runtime 與版本 | .NET 10（net10.0-windows）與 WinForms。發布檔內含 .NET 10 runtime，GD 環境無須另行安裝 .NET。 |
-| WebView2 SDK 與 Runtime 版本及部署方式 | SDK 為 Microsoft.Web.WebView2 1.0.4258.31。Runtime 採用 GD 環境已安裝的 WebView2 Runtime（Windows 11 內建）。 |
+| 應用框架、.NET runtime 與版本 | .NET 10（net10.0-windows）與 WinForms。發布檔內含 .NET 10 runtime，使用者電腦無須另行安裝 .NET。 |
+| WebView2 SDK 與 Runtime 版本及部署方式 | SDK 為 Microsoft.Web.WebView2 1.0.4258.31。Runtime 採用使用者電腦已安裝的 WebView2 Runtime（Windows 11 內建）。 |
 | 前端語言、框架與建置工具 | 前端以 HTML、CSS 與 JavaScript 撰寫，未使用前端框架；圖表採用 Apache ECharts。前端無建置步驟，JET/wwwroot 的檔案於建置與發布時複製至輸出的資料夾。 |
 | 資料庫產品、版本及存取套件 | SQLite 3.53.4，經 Microsoft.Data.Sqlite 10.0.15 與 SQLitePCLRaw.bundle_e_sqlite3 3.0.5 存取。每個案件一個資料庫檔。 |
 | XLSX、XLS、CSV 讀寫套件及版本 | 以 DocumentFormat.OpenXml 3.5.1 讀取 .xlsx 與 .xlsm，並寫入報告與工作底稿；以 ExcelDataReader 3.9.0 讀取 .xls。文字檔（.csv 與 .txt）以 .NET 內建的功能讀取。ClosedXML 0.105.1 僅用於寫入 Debug 組態的示範資料檔。 |
@@ -197,7 +197,7 @@ JET 為 Windows 桌面應用程式，使用者依下表的六個步驟操作。
 |---|---|
 | 工具與範圍 | 工具：.NET 10 SDK 的 NuGet 套件弱點查詢（dotnet package list），查詢命令見本節最後。<br>範圍：JET 直接與間接引用的 NuGet 套件，不含發布檔內含的 .NET runtime。<br>資料來源：nuget.org 提供的公開弱點資料。<br>查詢結果：2026-11-24 查詢，未發現已知弱點。<br>前端元件：依各元件原廠的弱點公告核對。 |
 | 檢查項目 | 弱點：查詢結果見上一項。<br>授權：逐一核對直接與間接引用的元件，各元件的結果見第 5.1 節。<br>停止維護元件：將查詢命令的 --vulnerable 改為 --deprecated，2026-11-24 查詢，所有套件均未標示停止維護。 |
-| 已處置的發現事項 | 無。GHSA-2m69-gcr7-jv3q（CVE-2025-6965）影響 SQLite 3.50.2 以前的版本；JET 1.0.0.0 使用的 SQLitePCLRaw.bundle_e_sqlite3 3.0.5 內含 SQLite 3.53.4，不在影響範圍。 |
+| 已處置的發現事項 | 無。GHSA-2m69-gcr7-jv3q（CVE-2025-6965）影響早於 3.50.2 的 SQLite 版本。JET 1.0.0.0 使用的 SQLitePCLRaw.bundle_e_sqlite3 3.0.5 引用 SQLite 3.53.4，不在影響範圍。 |
 | 其他發現事項 | 弱點：前端的 Apache ECharts 5.5.0 有已知弱點 CVE-2026-45249，影響 6.1.0 以前的版本。<br>影響條件：Lines series 搭配 tooltip、未自訂 tooltip 的 formatter，且資料項目設有 name 時，name 內的 HTML 可能於 tooltip 中執行。<br>JET 的使用方式：圖表只使用長條圖、折線圖與散布圖，每個 tooltip 皆自訂 formatter，並將顯示的文字轉為純文字。<br>處置：不符合影響條件，故未處置。 |
 | 誤判 | 無誤判的發現事項。 |
 | 處理責任 | 開發人員負責查詢與處置弱點，規則見 Design Principle.docx 第 8 節。複核與例外核准的責任：待填寫。 |
@@ -254,11 +254,11 @@ dotnet package list --project JET/JET.csproj `
 | 架構說明 | 理由 | 取捨 |
 |---|---|---|
 | 篩選、彙總與比對由 SQLite 以 SQL 對整張資料表執行 | 前端與後端的記憶體只保留摘要與分頁的明細，無須載入完整的 GL。 | 每次查詢與翻頁皆須存取資料庫。 |
-| 前端採網頁技術，由 WebView2 載入 | GD 環境已有 WebView2 Runtime，無須另行安裝；畫面可使用 HTML 與 CSS 排版。 | 前端與後端只能透過 WebView2 傳送 JSON 訊息；每種請求的欄位須於前端與對應的 handler 保持一致。 |
+| 前端採網頁技術，由 WebView2 載入 | 使用者電腦已有 WebView2 Runtime，無須另行安裝；畫面可使用 HTML 與 CSS 排版。 | 前端與後端只能透過 WebView2 傳送 JSON 訊息；每種請求的欄位須於前端與對應的 handler 保持一致。 |
 | 單機執行，每個案件一個資料夾與資料庫檔 | 無須資料庫伺服器；案件以資料夾為單位複製與搬移。 | 案件只能在本機使用；同一案件同一時間只能由一個 JET 開啟。 |
 | 查核邏輯集中於 AuditCore 與 Domain | 畫面、報告與工作底稿使用同一份判定，便於人工複核。 | 其他模組須引用 AuditCore 的定義，不得自行撰寫；前端須向後端取得金額與查核結果。 |
 | 金額以 Int64 儲存 | SQL 的加總與比對以整數計算，不產生浮點誤差。 | 精度固定為小數第 4 位。 |
-| 發布為 self-contained single-file，即 .NET runtime 與 JET 的程式合併為單一執行檔 JET.exe | GD 環境無須安裝 .NET runtime，部署只須複製發布資料夾。 | 發布檔較大；.NET runtime 的安全更新須重新發布 JET。 |
+| 發布為 self-contained single-file，即 .NET runtime 與 JET 的程式合併為單一執行檔 JET.exe | 使用者電腦無須安裝 .NET runtime，部署只須複製發布資料夾。 | 發布檔較大；.NET runtime 的安全更新須重新發布 JET。 |
 | 請求於背景執行緒執行，變更案件資料的作業同一時間只執行一項 | UI 不因長時間作業而停止回應；避免兩項作業同時改寫同一案件。 | 作業完成或取消前，其他變更案件資料的請求立即回覆 operation_in_progress。 |
 
 ## 7. Diagrams & Technical Design
@@ -281,7 +281,7 @@ dotnet package list --project JET/JET.csproj `
 | 項目 | 內容 |
 |---|---|
 | 資料流程 | 匯入：FileIO 讀取來源檔，將每一列的原始值寫入案件資料庫的來源資料表。<br>欄位配對：依確認的欄位配對產生標準化的 GL 與 TB。<br>資料驗證、預篩選與進階條件篩選：AuditCore 產生 SQL 條件，於 SQLite 執行後寫入結果資料表。<br>匯出：Export 讀取結果，依範本輸出至案件資料夾。<br>日誌與處理紀錄：ActionDispatcher 通知作業的開始、結束與結果，SQLite 連線通知 SQL statement 的執行，進度事件帶出匯出進度；操作監看據以寫入支援日誌，處理紀錄據以寫入 GL 與 TB 處理紀錄。 |
-| 信任邊界 | JET 與 WebView2 的處理程序於使用者登入 GD 環境的 Windows 工作階段內執行，前端與後端於同一台電腦內傳送 JSON 訊息。外部服務見第 4 節。 |
+| 信任邊界 | JET 與 WebView2 的處理程序於使用者登入的 Windows 工作階段內執行，前端與後端於同一台電腦內傳送 JSON 訊息。外部服務見第 4 節。 |
 | 外部輸入 | 使用者選取的來源檔、前端送出的請求與 Windows 回傳的使用者全名；控制見第 10.1 節。 |
 
 ## 8. Source Code Structure & Development Standards
@@ -346,7 +346,7 @@ dotnet package list --project JET/JET.csproj `
 
 | 項目 | 現行控制 |
 |---|---|
-| 身分驗證與授權 | 登入：JET 未另設登入機制。JET 為單機執行的桌面應用程式，不提供網路服務；使用者須先以 Windows 帳號登入 GD 環境才能執行 JET，身分由 Windows 驗證。<br>使用者識別：建案者與案件鎖的持有人取自目前登入的 Windows 帳號。<br>授權：案件資料夾的存取由 Windows 檔案權限控管。 |
+| 身分驗證與授權 | 登入：JET 未另設登入機制。JET 為單機執行的桌面應用程式，不提供網路服務；使用者須先以 Windows 帳號登入使用者電腦才能執行 JET，身分由 Windows 驗證。<br>使用者識別：建案者與案件鎖的持有人取自目前登入的 Windows 帳號。<br>授權：案件資料夾的存取由 Windows 檔案權限控管。 |
 | 資料保護 | 處理範圍：案件資料於本機處理。<br>案件設定：查核期間、金額存放倍率等建立案件時決定的設定不可修改，資料庫以 trigger 拒絕變更，見第 9 節。<br>輸出檔：暫存檔、檔名與不覆寫工作底稿的規則見 Design Principle.docx 第 4.4 節。 |
 | 輸入檢查 | SQL：參數化與 allowlist 的規則見 Design Principle.docx 第 4.4 節；allowlist 指程式內預先列出的允許值。<br>案件名稱：只允許文字、數字、半形空白、底線、連字號與括號，最長 100 字，不得為 Windows 保留的裝置名稱。<br>檔案路徑：報告與工作底稿的完整路徑須位於案件資料夾內；案件根資料夾與案件資料夾的路徑不得含 reparse point，即符號連結等指向其他位置的檔案系統連結。<br>來源檔：副檔名限 .xlsx、.xlsm、.xls、.csv、.txt、.mdb、.accdb；以唯讀方式開啟，且不執行檔案內的巨集。<br>日期：payload 的日期須為 yyyy-MM-dd；建立案件時，查核起始日與查核截止日的年份須為 1900 至 2100 年，起始日不晚於截止日。<br>數量：抽樣筆數 1 至 1,048,524 筆；每項清單條件最多 100 個值；每個案件最多 10 個篩選情境。<br>文字長度：見第 9 節。<br>未通過時：請求不執行，回覆錯誤碼與錯誤訊息。<br>分頁：每頁最多 200 筆；未指定、0 或負數時以預設筆數查詢，超過 200 筆時以 200 筆查詢。<br>使用者全名：Windows 回傳的值去除前後空白後為空字串、含控制字元或超過 256 個字元時，建案者記為帳號短名。 |
 | 機密管理 | JET 不使用密碼、金鑰、token 或含密碼的連線字串。 |
@@ -434,7 +434,7 @@ node --test --test-concurrency=4 tests/frontend/
 | Pipeline 階段與各環境的部署順序 | 見 Workflow.xlsx。 |
 | 發布前檢查 | 自動化測試全數通過後產生發布檔；第三方元件的弱點查詢見第 5.2 節。 |
 | 核准 | 待填寫 |
-| 先決條件 | 見第 2 節的使用假設。無安裝程序，發布資料夾複製至 GD 環境的電腦後執行 JET.exe。 |
+| 先決條件 | 見第 2 節的使用假設。無安裝程序，發布資料夾複製至使用者電腦後執行 JET.exe。 |
 | 移轉順序 | 1.0.0.0 為首次發布，無須移轉。後續版本開啟較早建立的案件時，補上新增的資料表與欄位，見第 9 節。 |
 | 復原 | 以上一版的發布資料夾取代現行的發布資料夾。1.0.0.0 為首次發布，無上一版。 |
 | 部署後確認 | 以一般權限的 Windows 帳號執行 JET，建立案件並完成六個步驟。 |

@@ -12,14 +12,14 @@ internal static class UserFullNameLookup
 {
     /// <summary>
     /// 在背景開始查詢。網域電腦連不到網域控制站時 Windows 可能要等一陣子才回應，
-    /// 所以不在介面執行緒上查；建案時只等有限的時間。
+    /// 所以不在介面執行緒上查。建案時只等有限的時間。
     /// </summary>
     public static Task<string?> Start(string qualifiedAccount) =>
         Task.Run(() => Read(qualifiedAccount, ReadFullName));
 
     /// <summary>
     /// 把「網域\帳號」組成 WinNT://網域/帳號,user，交給 <paramref name="readFullName"/> 取全名。
-    /// 帳號缺網域或缺名稱時不查；查詢丟出任何例外都回傳 null。
+    /// 帳號缺網域或缺名稱時不查。查詢丟出任何例外都回傳 null。
     /// </summary>
     internal static string? Read(string qualifiedAccount, Func<string, string?> readFullName)
     {

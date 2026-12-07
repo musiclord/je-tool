@@ -9,7 +9,7 @@ namespace JET.Infrastructure;
 
 /// <summary>
 /// 確認 TB 配對時，把匯入暫存表 <c>pbc_tb</c> 的每一列轉寫進 <c>tb</c>，以下稱投影。
-/// 診斷日誌（開發用）：只執行一次的清除與查詢經 <see cref="DiagnosticDb"/> 記錄，交易的開始與結束也記一筆；
+/// 診斷日誌（開發用）：只執行一次的清除與查詢經 <see cref="DiagnosticDb"/> 記錄，交易的開始與結束也記一筆。
 /// 逐列的 INSERT 不一筆一筆記，改在投影結束後記一筆 projection.milestone。
 /// </summary>
 public sealed class LocalTbRepository(ILocalProjectDatabase database, ILogger<LocalTbRepository>? logger = null)
@@ -51,7 +51,7 @@ public sealed class LocalTbRepository(ILocalProjectDatabase database, ILogger<Lo
             await clear.ExecuteNonQueryLoggedAsync(_log, _provider, cancellationToken);
         }
 
-        // 重新投影會改寫 tb，已有的規則結果跟著失效，在同一個交易裡清除；投影失敗 rollback 時，這次清除也一起回復。
+        // 重新投影會改寫 tb，已有的規則結果跟著失效，在同一個交易裡清除。投影失敗 rollback 時，這次清除也一起回復。
         await ResultReset.ClearWithinAsync(
             connection,
             transaction,
@@ -108,7 +108,7 @@ public sealed class LocalTbRepository(ILocalProjectDatabase database, ILogger<Lo
                     continue;
                 }
 
-                // 值照 TargetColumns 的順序放，每一列都要給 batch_id；null 由寫入器轉成 NULL。
+                // 值照 TargetColumns 的順序放，每一列都要給 batch_id。null 由寫入器轉成 NULL。
                 await insert.AppendAsync(
                     [batchId, rowNumber, projected!.AccountNumber, projected.AccountName, projected.ChangeAmountScaled],
                     cancellationToken);

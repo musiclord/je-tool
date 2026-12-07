@@ -36,7 +36,7 @@ public sealed class IndependentWorkingPaperWorkflowTests
         await host.DispatchAsync("filter.commit", scenarios);
         await host.DispatchAsync("calendar.setNonWorkingDays", """{"days":[6]}""");
         var loaded = await host.DispatchAsync("project.load", JsonSerializer.Serialize(new { projectId = setup.ProjectId }));
-        // 上游修改會清除下游，所以行事曆修改會清掉已存情境，篩選回到從未執行的狀態，
+        // 上游修改會清除下游，所以行事曆修改會清掉已儲存情境，篩選回到從未執行的狀態，
         // 重新儲存後就可以直接匯出底稿。
         Assert.False(loaded.GetProperty("staleState").GetProperty("filter").GetBoolean());
         Assert.Empty(loaded.GetProperty("filterScenarios").EnumerateArray());

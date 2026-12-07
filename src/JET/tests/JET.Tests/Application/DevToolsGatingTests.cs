@@ -103,7 +103,7 @@ public sealed class DevToolsGatingTests
 
         await host.DispatchAsync("system.ping");
 
-        // enableDevTools 為 false 時使用 NullLoggerFactory，不註冊檔案 sink，所以不會產生任何 .ndjson 檔。
+        // enableDevTools 為 false 時不建立診斷日誌，也不註冊檔案 sink，所以不會產生任何 .ndjson 檔。
         var dir = host.DiagnosticLogDirectory!;
         Assert.True(!Directory.Exists(dir) || Directory.GetFiles(dir, "jet-dev-*.ndjson").Length == 0);
     }

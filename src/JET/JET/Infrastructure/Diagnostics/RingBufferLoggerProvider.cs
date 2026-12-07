@@ -28,7 +28,7 @@ public sealed class RingBufferLoggerProvider : ILoggerProvider, ISupportExternal
 
     public void Dispose()
     {
-        // 緩衝區只在記憶體裡，沒有要釋放的外部資源；程式結束就清空。
+        // 緩衝區只在記憶體裡，沒有要釋放的外部資源。程式結束就清空。
     }
 }
 
@@ -38,7 +38,7 @@ internal sealed class RingBufferLogger(string category, BoundedRingBuffer<Diagno
 {
     public IDisposable? BeginScope<TState>(TState state) where TState : notnull => owner.ScopeProvider.Push(state);
 
-    public bool IsEnabled(LogLevel logLevel) => true; // 每個層級都收；這個 provider 只在啟用開發者工具時註冊，Release 組建不註冊。
+    public bool IsEnabled(LogLevel logLevel) => true; // 每個層級都收。這個 provider 只在啟用開發者工具時註冊，Release 組建不註冊。
 
     public void Log<TState>(
         LogLevel logLevel,

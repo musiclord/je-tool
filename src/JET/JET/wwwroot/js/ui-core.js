@@ -11,7 +11,7 @@
 
   // 畫面功能開關。categoryHierarchy 是科目分類的上下層級與進階設定：第四步分類設定的「進階設定」（分類用途、上層分類）
   // 與第五步科目分類條件的「選取依據」。開關關著時，分類設定只填名稱，和舊版 JET 的科目配對一樣。
-  // 開關只影響畫面，前端程式、後端與資料都不變。分類樹的縮排與展開箭頭，以及科目樹與條件讀回裡的「包含下層分類」，
+  // 開關只決定畫面要不要畫出這些設定，相關的前端程式、後端與資料都保留。分類樹的縮排與展開箭頭，以及科目樹與條件讀回裡的「包含下層分類」，
   // 是依案件資料決定，和這個開關無關：有分類設了上層才會出現，所以開關關著時，新案件看不到它們。
   var FEATURES = { categoryHierarchy: false };
 
@@ -241,7 +241,7 @@
   // 每張卡都可以複選。選取時把規格轉成規則併入草稿，並在每條規則加上 __commonCard 身分標記，
   // 這個標記只給畫面用，送往後端前會拿掉。取消選取時移除帶這個標記的規則，送出時由標記推導出 source:'common'。
   // 名稱與動機可以沿用自動值、自己修改或留白，留白時後端會補上同樣的自動文字。後端對應的是 FilterCommonConditions，兩邊的文字逐字相同。
-  // 已存情境由 project.load 回傳 canonical source，重新儲存時不能遺失。
+  // 已儲存情境的 source 由 project.load 讀回，重新儲存時要沿用，不能遺失。
   // 這裡不引入任何新的後端型別或述詞，十張卡全部重用既有的 type 與 preset。
   var FILTER_COMMON_CONDITIONS = [
     { key: 'revenueDebitNearQuarterEnd', defaultRationale: "期末前 X天內收入科目有迴轉分錄，表示收入認列過程中可能存在不適當的調整或更正(案件團隊須提供天數)", kind: 'type', ref: 'revenueDebitNearQuarterEnd', label: '在該季度前 X 天借記收入的會計分錄' },
@@ -433,7 +433,7 @@
   // 讀回文字以後端 renderer 的輸出為準，前端讀回只沿用同一個分隔字元，其他呈現方式都跟著後端。
   var FILTER_CATEGORY_LIST_SEPARATOR = '、';
 
-  // 每個案件可保存的篩選情境數，和後端 FilterScenarioLimits.MaxSavedScenarios 相同，以後端為準。
+  // 每個案件可儲存的篩選情境數，和後端 FilterScenarioLimits.MaxSavedScenarios 相同，以後端為準。
   var FILTER_MAX_SAVED_SCENARIOS = 10;
   // 情境名稱的長度上限，和後端 FilterScenarioLimits.MaxNameLength 相同，輸入框直接用它限制字數。
   var FILTER_MAX_SCENARIO_NAME_LENGTH = 400;
@@ -1028,7 +1028,7 @@
   /* ---- 案件層契約鏡像的讀取輔助（純讀取，不重算任何結果） -------------- */
 
   // 目前案件的科目分類。project.load 還沒回傳時先用內建的五類，讓畫面有可以顯示的初始值。
-  // 這只是顯示用的備用值，保存與判斷一律以後端科目分類的 revision 為準。
+  // 這只是顯示用的備用值，儲存與判斷一律以後端科目分類的 revision 為準。
   function accountCategories(state) {
     var snapshot = state && state.accountCategory;
     var categories = snapshot && Array.isArray(snapshot.categories) ? snapshot.categories : [];
@@ -1091,7 +1091,7 @@
   }
 
   // 選的分類都沒有下層時，「包含下層分類」與「僅分類本身」選到的分類相同，條件讀回不必寫選取依據與實際納入的分類。
-  // 分類都是平的一層時，讀回只寫分類。「相同分類用途」會納入同用途的其他分類，所以一律寫出選取依據與實際納入的分類。
+  // 分類都是平的一層時，這兩種選取依據的讀回就和舊版一樣只寫分類。「相同分類用途」會納入同用途的其他分類，所以一律寫出選取依據與實際納入的分類。
   // 後端 FilterConditionRenderer.CategorySelectionMatters 用的是同一個規則。
   function categorySelectionMatters(state, ids, mode) {
     if (mode !== 'subtree' && mode !== 'node') { return true; }
@@ -2509,7 +2509,7 @@
     loadProjects();
   }
 
-  // 頁首的「回首頁」：比照 exitApp，先保存目前的步驟位置再切回案件清單；保存失敗時仍然可以切回。
+  // 頁首的「回首頁」：比照 exitApp，先儲存目前的步驟位置再切回案件清單。儲存失敗時仍然可以切回。
   function backToPickerFromHeader() {
     var state = Store.getState();
     if (state.busy) {
@@ -2766,11 +2766,11 @@
         options: glMappingOptionsFrom(data.mapping.gl),
         availableGlFields: data.mapping.gl.availableGlFields || null,
         neverBlankGlFields: data.mapping.gl.neverBlankGlFields || null,
-        // 確認配對時往下填補了幾格，跟著配對保存，重開案件後第三步摘要照樣列出。
+        // 確認配對時往下填補了幾格，跟著配對一起儲存，重開案件後第三步摘要照樣列出。
         fillDownCount: data.mapping.gl.fillDownCount || 0,
         // 由 GL 借方平均算出的尾數 0 的個數。
         zerosThreshold: data.mapping.gl.zerosThreshold || null,
-        // 確認配對時的日期提醒跟著配對保存，重開案件後第三步摘要照樣列出。
+        // 確認配對時的日期提醒跟著配對一起儲存，重開案件後第三步摘要照樣列出。
         dateNotices: Array.isArray(data.mapping.gl.dateNotices) ? data.mapping.gl.dateNotices : [],
         projectedRowCount: null
       });
@@ -2808,7 +2808,7 @@
       Store.setMappingCommitted('tb', null);
     }
 
-    // 重新開啟案件時還原規則執行結果與已保存的情境，照原樣回放後端的 validationResult、prescreenResult 與 filterScenarios。
+    // 重新開啟案件時還原規則執行結果與已儲存情境，照原樣回放後端的 validationResult、prescreenResult 與 filterScenarios。
     Store.setResult('validate', data.validationResult || null);
     Store.setResult('prescreen', data.prescreenResult || null);
     Store.setSavedScenarios(data.filterScenarios || []);
@@ -2821,16 +2821,16 @@
 
     Store.setView('workflow');
 
-    // 有 options.stayOnCurrentStep 時，建立或開啟案件只套用後端狀態並停在目前步驟，不自動推進到匯入。
+    // 有 options.stayOnCurrentStep 時只套用後端狀態並停在目前步驟，不跳到上次儲存的位置。
     if (options && options.stayOnCurrentStep) {
       return;
     }
 
-    // 回到上次保存的位置。0 也是合法的位置，代表建立案件那一步。
+    // 回到上次儲存的位置。0 也是合法的位置，代表建立案件那一步。
     var saved = typeof data.project.currentStep === 'number' ? data.project.currentStep : 1;
     var stepIndex = Math.min(Math.max(saved, 0), Store.STEPS.length - 1);
 
-    // 保存的位置如果超出進入條件允許的範圍，例如資料已被清除，就退回最近可以進入的步驟。
+    // 儲存的位置如果超出進入條件允許的範圍，例如資料已被清除，就退回最近可以進入的步驟。
     while (stepIndex > 0 && !isStepReachable(Store.getState(), stepIndex)) {
       stepIndex--;
     }
@@ -2936,7 +2936,7 @@
       }).map(function (item) { return item.report; });
   }
 
-  // 報告清單與流程總覽共用的檔案大小格式：以 1,000,000 位元組為 1 MB，固定兩位小數。
+  // 報告清單與流程總覽共用的檔案大小格式：1 MB 是 1,000,000 bytes，固定寫兩位小數。
   function fileSizeMbText(value) {
     var bytes = Number(value);
     return value == null || !isFinite(bytes) || bytes < 0 ? '大小未知'

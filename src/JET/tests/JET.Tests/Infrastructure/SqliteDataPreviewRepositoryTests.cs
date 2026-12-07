@@ -143,7 +143,7 @@ public sealed class SqliteDataPreviewRepositoryTests
         Assert.Equal(
             ["JV-200", "1", null, "5200", "一般費用", "期外", "10", "DEBIT", "POSTED", "blankGlDate"],
             row);
-        // 核對總帳日期空白、早於查核期間、晚於查核期間與過帳狀態不符這四種未納入原因的筆數。
+        // 未納入原因共有五種，這裡核對其中總帳日期空白、早於查核期間、晚於查核期間與過帳狀態不符這四種的筆數。
         var excludedStats = Assert.IsType<GlExcludedPreviewStats>(excluded.Stats);
         Assert.Equal(1, excludedStats.BlankGlDateCount);
         Assert.Equal(0, excludedStats.BeforePeriodCount);
@@ -170,7 +170,7 @@ public sealed class SqliteDataPreviewRepositoryTests
         Assert.Equal(9, result.Columns.Count);
         Assert.Empty(result.Rows);
         Assert.Equal(0, result.TotalCount);
-        // 資料集是空的時候，總帳日期空白、早於查核期間、晚於查核期間與過帳狀態不符這四種未納入原因的筆數都是 0。
+        // 資料集是空的時候，未納入原因的筆數都是 0，這裡核對其中總帳日期空白、早於查核期間、晚於查核期間與過帳狀態不符這四種。
         var stats = Assert.IsType<GlExcludedPreviewStats>(result.Stats);
         Assert.Equal(0, stats.BlankGlDateCount);
         Assert.Equal(0, stats.BeforePeriodCount);
@@ -222,7 +222,7 @@ public sealed class SqliteDataPreviewRepositoryTests
         Assert.Contains("PBC-GL", actualCanonical);
         Assert.Contains("VALIDATION_OVERVIEW", actualCanonical);
 
-        // Hidden 的表一張都不能出現，例如 gl_control_total、message_log、schema_info 與 *_raw_row 暫存表。
+        // Hidden 的表一張都不能出現，例如 gl_control_total、message_log、schema_info，以及科目配對與授權編製人員匯入原貌的暫存表。
         Assert.DoesNotContain("GL_CONTROL_TOTAL", actualCanonical);
         Assert.DoesNotContain("MESSAGE_LOG", actualCanonical);
         Assert.DoesNotContain("SCHEMA_INFO", actualCanonical);
@@ -254,7 +254,7 @@ public sealed class SqliteDataPreviewRepositoryTests
             limit: 50,
             CancellationToken.None);
 
-        // GL 這一列依序是 CanonicalName、實體名稱、分層、用途與可瀏覽標記，和 catalog 的宣告一致。
+        // GL 這一列依序是 CanonicalName、實體名稱、分層、曝光程度與可瀏覽標記，和 catalog 的宣告一致。
         // 同一張表也存放 GL(未納入測試) 的資料。
         var gl = result.Rows.Single(r => r[0] == "GL、GL(未納入測試)");
         Assert.Equal(["GL、GL(未納入測試)", "gl", "Staging", "DataView", "是"], gl);

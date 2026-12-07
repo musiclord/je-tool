@@ -16,7 +16,7 @@ internal sealed partial class GlRulePredicates(
     ISqlDialect dialect,
     Func<FilterConditionContext, string, string> populationScopePredicate)
 {
-    /// <summary>期末後核准（prep_period_approval）：核准日 ≥ 期末財報準備日。</summary>
+    /// <summary>財報準備日起核准（prep_period_approval）：核准日 ≥ 期末財報準備日。</summary>
     public string PrepPeriodApproval(FilterSqlParameterPlanBuilder command, string prepStartDate)
     {
         var p = NextParam(command, prepStartDate);
@@ -274,7 +274,7 @@ internal sealed partial class GlRulePredicates(
     public string BlankDescription() => BlankText("g.description");
 
     /// <summary>非授權編製人員（non_authorized_preparer）：created_by 非空白且不在授權清單。
-    /// 比對人員識別值時去掉頭尾空白、不分大小寫，人員清單和「編製與核准同一人」也用同一套規則。
+    /// 比對人員識別值時去掉頭尾空白、不分大小寫，人員清單和「編製人員與核准人員相同」也用同一套規則。
     /// 條件開頭先用 EXISTS 確認授權清單有資料。清單是空的時候，NOT IN 空清單會變成全部命中，
     /// 所以清單是空的就讓整個條件不成立、沒有命中，和 prescreen.run 回報 na 的結果一致。
     /// 即使驗證器或 handler 的前置檢查被跳過，這個條件也不會誤命中。</summary>
@@ -359,7 +359,7 @@ internal sealed partial class GlRulePredicates(
     }
 
     /// <summary>
-    /// 收入之人工分錄（manual_revenue_entry）：科目分類是 Revenue，而且 is_manual = 1。
+    /// 收入之人工分錄（條件類型 manualRevenueEntry）：科目分類是 Revenue，而且 is_manual = 1。
     /// 來源沒有提供人工旗標時 is_manual 是 NULL，和 manualAuto 一樣永遠不會符合。使用前要先匯入科目配對。
     /// </summary>
     public string ManualRevenueEntry(FilterSqlParameterPlanBuilder command, string schemaPrefix = "")
@@ -385,8 +385,10 @@ internal sealed partial class GlRulePredicates(
         + $"{categoryAlias}.category_id = {mappingAlias}.category_id";
 
     /// <summary>
-    /// 特定金額尾數（trailing_digits）：把金額主單位整數（捨去小數）的末 k 位和使用者指定的 k 位樣態逐字比對，
+    /// 整數尾數比對：把金額整數部分（捨去小數）的末 k 位和使用者指定的 k 位樣態逐字比對，
     /// 任一組樣態相等就命中。小數位、顯示補零、scale 與格式化結果都不納入比對。
+    /// 欄位值比較的「整數尾數符合」與「整數尾數不符合」都用這個方法，常用篩選條件「特定金額尾數」加入的就是前者。
+    /// <see cref="ZeroRun"/> 也呼叫這個方法。
     ///
     /// 用整數運算表達：
     ///   整數化金額 intAmount = ABS(amount_scaled) / scale，用整數除法捨去小數。
@@ -417,7 +419,7 @@ internal sealed partial class GlRulePredicates(
 
                 var modulus = NextParam(command, tenK);
                 var tail = NextParam(command, long.Parse(trimmed, System.Globalization.CultureInfo.InvariantCulture));
-                // 整數化金額是捨去小數後的主單位整數。
+                // 整數化金額是金額絕對值捨去小數後的整數部分。
                 var intAmount = dialect.IntegerQuotient($"ABS({amountColumn})", scale);
                 var tailMatch = $"{intAmount} % {modulus} = {tail}";
 
@@ -473,7 +475,7 @@ internal sealed partial class GlRulePredicates(
     }
 
     /// <summary>
-    /// 編製與核准同一人（preparer_equals_approver）：created_by 與 approved_by 都不是空白，
+    /// 編製人員與核准人員相同（條件類型 preparerEqualsApprover）：created_by 與 approved_by 都不是空白，
     /// 而且去掉頭尾空白、不分大小寫比對後相等。createdBy 或 approvedBy 沒有配對時，對應欄位是 NULL，所以不會有任何命中。
     /// </summary>
     public string PreparerEqualsApprover() =>

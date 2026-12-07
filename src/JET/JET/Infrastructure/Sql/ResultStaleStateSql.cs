@@ -48,7 +48,7 @@ internal static class ResultStaleStateSql
 
         if (impact.InvalidateFilterScenarioDefinitions)
         {
-            // 同一交易會刪掉全部情境與命中，沒有可重跑的篩選；回到「從未執行」，與 filter.commit 空清單一致。
+            // 同一交易會刪掉全部情境與命中，沒有可重跑的篩選，所以標記回到「從未執行」，與 filter.commit 空清單一致。
             statements.Add($"UPDATE {schemaPrefix}result_stale_state SET filter_stale = 0 WHERE singleton = 1;");
         }
         else if (impact.InvalidateFilterHits)

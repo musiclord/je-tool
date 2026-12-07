@@ -3,7 +3,7 @@ using System.Diagnostics;
 
 namespace JET.Infrastructure;
 
-/// <summary>SQLite 命令在執行前向監看模組登記；回傳的紀錄跟著這條語句，直到執行完、讀取器關閉或出錯。</summary>
+/// <summary>SQLite 命令在執行前向監看模組登記。回傳的紀錄跟著這條語句，直到執行完、讀取器關閉或出錯。</summary>
 public interface ISqlStatementObserver
 {
     SqlStatementWatch? Begin(DbCommand command);
@@ -18,7 +18,7 @@ public enum SqlStep
 
 /// <summary>
 /// 一條語句的監看紀錄：開始時間、目前是否在 SQLite 裡、累計花在 SQLite 裡的時間與讀到的列數。
-/// 執行語句的執行緒寫入，監看模組的計時器只讀取；這裡的方法都不往外丟例外。
+/// 執行語句的執行緒寫入，監看模組的計時器只讀取。這裡的方法都不往外丟例外。
 /// </summary>
 public sealed class SqlStatementWatch
 {
@@ -59,7 +59,7 @@ public sealed class SqlStatementWatch
 
     internal long RowsRead => Interlocked.Read(ref _rowsRead);
 
-    /// <summary>目前這次進入 SQLite 的開始時間；不在 SQLite 裡時是 0。</summary>
+    /// <summary>目前這次進入 SQLite 的開始時間。不在 SQLite 裡時是 0。</summary>
     internal long CallStartedTimestamp => Interlocked.Read(ref _callStartedTimestamp);
 
     /// <summary>計時器上一次記「還在跑」的時間，用來控制重複記錄的間隔。</summary>
@@ -68,7 +68,7 @@ public sealed class SqlStatementWatch
     /// <summary>這條語句曾經被記成跑太久。</summary>
     internal int SlowLogged;
 
-    /// <summary>計時器記「還在跑」時一併取得的參數值；語句跑完才變慢的，在完成時取得。</summary>
+    /// <summary>計時器記「還在跑」時一併取得的參數值。語句跑完才變慢的，在完成時取得。</summary>
     internal IReadOnlyList<KeyValuePair<string, object?>>? CapturedParameters;
 
     internal void CallStarted(SqlStep step)
@@ -101,7 +101,7 @@ public sealed class SqlStatementWatch
         Operation?.AddRowRead();
     }
 
-    /// <summary>語句執行完或讀取器關閉；已經記過完成或失敗的不再記。</summary>
+    /// <summary>語句執行完或讀取器關閉。已經記過完成或失敗的不再記。</summary>
     internal void Completed()
     {
         if (Interlocked.Exchange(ref _finished, 1) == 0)
@@ -110,7 +110,7 @@ public sealed class SqlStatementWatch
         }
     }
 
-    /// <summary>語句出錯或被取消；已經記過完成或失敗的不再記。回傳 false，讓呼叫端放在 exception filter 裡也不攔下例外。</summary>
+    /// <summary>語句出錯或被取消。已經記過完成或失敗的不再記。回傳 false，讓呼叫端放在 exception filter 裡也不攔下例外。</summary>
     internal bool Failed(Exception exception, bool cancellationRequested)
     {
         if (Interlocked.Exchange(ref _finished, 1) == 0)

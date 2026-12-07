@@ -57,7 +57,7 @@ internal sealed class LocalSchemaReadiness
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            // 資料庫已經建好；標記刪不掉時，下次開案再確認一次。
+            // 資料庫已經建好。標記刪不掉時，下次開案再確認一次。
         }
     }
 

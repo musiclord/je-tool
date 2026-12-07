@@ -2,7 +2,7 @@ using JET.Domain;
 
 namespace JET.Infrastructure;
 
-/// <summary>驗證結果與預篩選結果的本機存放；兩種結果各寫一張表，表名由 <see cref="ResultTables"/> 決定。</summary>
+/// <summary>驗證結果與預篩選結果的本機存放。兩種結果各寫一張表，表名由 <see cref="ResultTables"/> 決定。</summary>
 public sealed class LocalResultStore(ILocalProjectDatabase database) : IResultStore
 {
     public async Task SaveAsync(string projectId, ResultRecord record, CancellationToken cancellationToken)
@@ -22,7 +22,7 @@ public sealed class LocalResultStore(ILocalProjectDatabase database) : IResultSt
         System.Data.Common.DbTransaction transaction, ResultRecord record, CancellationToken cancellationToken)
     {
         // 重算成功後才在同一交易清除日期讀不出來的舊結果，避免壞時間文字一直排在新結果前面。
-        // 有效舊結果與報告來源紀錄都保留；交易失敗時清理和新結果一起回復。
+        // 有效舊結果與報告來源紀錄都保留。交易失敗時清理和新結果一起回復。
         var unreadableIds = new List<string>();
         await using (var find = connection.CreateCommand())
         {
@@ -76,7 +76,7 @@ public sealed class LocalResultStore(ILocalProjectDatabase database) : IResultSt
         await connection.OpenAsync(cancellationToken);
 
         await using var command = connection.CreateCommand();
-        // generated_utc 記到 100 奈秒，兩次執行幾乎不可能同時；真的同時就再比 result_id，
+        // generated_utc 記到 100 奈秒，兩次執行幾乎不可能同時。真的同時就再比 result_id，
         // 每次都選到同一筆。
         command.CommandText =
             $"""

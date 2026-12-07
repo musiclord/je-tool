@@ -399,7 +399,7 @@ public sealed class FilterHitPerScenarioTests
         })
     };
 
-    /// <summary>金額絕對值大於或等於 0 而且是薪資或租金科目：同一張傳票的對方分錄只符合第一條，用來核對參考分錄的說明。</summary>
+    /// <summary>情境條件是金額的絕對值不小於 0，而且科目是薪資或租金科目。同一張傳票的對方分錄只符合第一條，用來核對參考分錄的說明。</summary>
     private static JsonObject AndScenario(string name) => Scenario(name,
         new JsonObject { ["type"] = "fieldValue", ["field"] = "amount", ["operator"] = "greaterThanOrEqual", ["value"] = "0", ["amountBasis"] = "absolute" },
         Account("6101", "6111"));

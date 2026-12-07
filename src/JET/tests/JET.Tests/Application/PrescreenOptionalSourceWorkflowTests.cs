@@ -47,7 +47,7 @@ public sealed class PrescreenOptionalSourceWorkflowTests
         Assert.Equal(JsonValueKind.Null, prescreen.GetProperty("preparerSummary").GetProperty("naReason").ValueKind);
         Assert.Equal(1, prescreen.GetProperty("preparerSummary").GetProperty("totalPreparerCount").GetInt64());
         loaded = await host.DispatchAsync("project.load", JsonSerializer.Serialize(new { projectId = id }));
-        // 上游修改會清除下游：重新配對會清掉已存情境。
+        // 上游修改會清除下游：重新配對會清掉已儲存情境。
         Assert.Empty(loaded.GetProperty("filterScenarios").EnumerateArray());
         {
             var preview = await host.DispatchAsync("filter.preview", JsonSerializer.Serialize(new { scenario = OptionalScenario() }));

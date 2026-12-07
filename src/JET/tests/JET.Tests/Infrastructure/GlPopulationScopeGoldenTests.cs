@@ -25,11 +25,11 @@ public abstract class GlPopulationScopeGoldenTests
     ///      如果 counterpart 子查詢繞過「只看納入測試的分錄」，這張傳票就會讓測試失敗。
     ///      未預期借貸組合照舊版 R3 的寫法，另外要求同一張傳票在 GL 中有金額大於 0 的分錄。
     ///      C01 的正金額列都沒有納入測試，所以它不命中未預期借貸組合，藉此確認正金額子查詢也只看納入測試的分錄。
-    /// F01 與 F02：同一科目各有一筆，F01 納入測試、F02 在期外，另有一筆狀態排除。用 maxEntries=1 確認頻率子查詢的範圍。
+    /// F01 與 F02：同一科目各有一筆，F01 納入測試、F02 在期外，另有一筆狀態排除。用分錄筆數小於或等於 1 的條件確認頻率子查詢的範圍。
     /// N01：gl_date 是 NULL，固定不會成為查核期間內納入測試的分錄。
     /// ZP、ZN、ZSUB 是 1,000.99、-1,000.99、0.99，Z6 與 Z6N 是 1,000,000.1234 與 999,999.9999，
-    /// 用來確認主單位整數的尾零與固定六個 0 的邊界，次單位與零值不算。
-    /// DIG 與 SHORT 是 -12,345.67 與 45.67，確認 trailingDigits 先取主單位整數，位數不足 k 位時不匹配。
+    /// 用來確認金額整數部分的尾零與固定六個 0 的邊界，只有小數的金額與零值不算。
+    /// DIG 與 SHORT 是 -12,345.67 與 45.67，確認 trailingDigits 先取金額的整數部分，位數不足 k 位時不匹配。
     /// T1 有一列納入測試的命中列，另有期外、NULL 與狀態排除的伴隨列。T2 有一列納入測試的伴隨列，唯一的命中列在期外。
     /// 這兩張傳票用來確認高風險條件彙總的外層、命中結果與 voucherTotal 都套用相同的範圍。
     /// </summary>
@@ -317,7 +317,7 @@ public abstract class GlPopulationScopeGoldenTests
     [Fact]
     public async Task EndsWithZeroDigits_DecimalAndNegativeAmounts_UsesMajorUnitInteger()
     {
-        // 照舊版取主單位整數。±1,000.99 的主單位整數都是 1,000，所以命中 3 個尾零，0.99 與零值不命中。
+        // 照舊版取金額的整數部分。±1,000.99 的整數部分都是 1,000，所以命中 3 個尾零，0.99 與零值不命中。
         // 條件寫成同一個子條件組裡的「整數尾數符合 000」與「大於或等於 1」。
         var rule = Parsed("""{"type":"group","conditions":[{"type":"fieldValue","field":"amount","operator":"endsWithDigits","values":["000"],"amountBasis":"absolute"},{"type":"fieldValue","field":"amount","operator":"greaterThanOrEqual","value":"1","amountBasis":"absolute"}]}""");
 
@@ -343,7 +343,7 @@ public abstract class GlPopulationScopeGoldenTests
     [Fact]
     public async Task TrailingDigits_DecimalAndNegativeAmount_UsesMajorUnitIntegerAndLengthGuard()
     {
-        // 照舊版取主單位整數的末 3 位：-12,345.67 取 345，45.67 因主單位只有兩位而不匹配。
+        // 照舊版取金額整數部分的末 3 位：-12,345.67 取 345，45.67 因整數部分只有兩位而不匹配。
         // 條件用「金額」的「整數尾數符合」。
         var rule = Parsed("""{"type":"fieldValue","field":"amount","operator":"endsWithDigits","values":["345"],"amountBasis":"absolute"}""");
 

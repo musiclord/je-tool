@@ -14,7 +14,7 @@ public static class GlProjectionGuard
 {
     /// <summary>
     /// GL 有分錄，但借方總額與貸方總額都是 0，表示金額欄很可能配錯。
-    /// GL 沒有分錄（projectedRowCount == 0）時不在這個檢查的範圍，由 GL 投影另外回報 <see cref="EmptyGlMessage"/>。
+    /// GL 沒有分錄（projectedRowCount == 0）時不在這個檢查的範圍，由 GL 投影另外回報錯誤，例如 <see cref="EmptyGlMessage"/>。
     /// </summary>
     public static bool IsDegenerateAmountPopulation(
         long projectedRowCount,

@@ -94,8 +94,8 @@ internal static partial class GuiScenarios
 
         // 匯出後回頭修改上游資料（docs/history/specs/2026-10-15-motion-and-verification-plan.md「Gui 改到另一個桌面」第 3 點）。
         // 每一步清掉什麼照 AuditDependencyPolicy：科目配對與行事曆只讓預篩選與篩選失效，資料驗證保留；
-        // GL 與 TB 的匯入讓資料驗證也失效，並清掉科目配對。裁定 2026-10-07-03：上游修改一併清除已存的篩選情境。
-        const string cleared = "state.messages.some(m=>m.text==='前面步驟的資料已更改，已存的篩選情境已清除，請重新設定。')";
+        // GL 與 TB 的匯入讓資料驗證也失效，並清掉科目配對。裁定 2026-10-07-03：上游修改一併清除已儲存的篩選情境。
+        const string cleared = "state.messages.some(m=>m.text==='前面步驟的資料已更改，已儲存的篩選情境已清除，請重新設定。')";
         const string papersStale = "state.reports.filter(a=>a.kind==='workingPaper').every(a=>a.stale)";
         outcome.RecordStage("upstream_account_mapping_and_calendar_keep_validation");
         await Click("[data-bind=step-nav] [data-step-index='3']");

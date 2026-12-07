@@ -454,7 +454,7 @@ public sealed class ProjectReportStoreTests
         Assert.Equal(3, listed.Count);
     }
 
-    // 報告清單不讀 sourceRefs 與 createdUtc 這兩個欄名。這裡一筆用 JET 寫出的欄名，另一筆只有這兩個欄名，確認後者不會列出。
+    // 報告清單不讀 sourceRefs 與 createdUtc 這兩個欄名。這裡一筆用 JET 寫出的 sourceRef 與 generatedUtc，另一筆改用這兩個欄名，確認後者不會列出。
     [Fact]
     public async Task ListAsync_Manifest_IgnoresSha256AccountMappingAndOldFieldNameEntries()
     {

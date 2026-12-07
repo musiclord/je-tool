@@ -16,8 +16,8 @@ namespace JET.Infrastructure;
 /// 以及診斷用的步驟紀錄 <see cref="SupportOperationStage"/> 進入步驟時；審計邏輯不呼叫它。記錄的內容：
 /// <list type="bullet">
 /// <item>操作跑太久時定時記一筆目前的步驟、SQL 用掉的時間，以及程式用掉的處理器時間與記憶體。</item>
-/// <item>SQL 在 SQLite 裡跑太久（還在跑或已跑完）、被取消或出錯時各記一筆；慢查詢在診斷日誌另附執行計畫。</item>
-/// <item>匯出報表的進度變化；每寫完一張工作表，記下那張表的資料列數與標了符合條件的列數。</item>
+/// <item>SQL 在 SQLite 裡跑太久（還在跑或已跑完）、被取消或出錯時各記一筆。慢查詢在診斷日誌另附執行計畫。</item>
+/// <item>匯出報表的進度變化。每寫完一張工作表，記下那張表的資料列數與標了符合條件的列數。</item>
 /// <item>操作結束時的摘要：經過的步驟、SQL 筆數、讀取列數、要求取消到真正停下的時間，以及最花時間的語句。</item>
 /// </list>
 /// SQL 文字、參數值與執行計畫只寫進診斷日誌；支援日誌依它自己的允許清單只收時間、筆數與程式代號。
@@ -68,7 +68,7 @@ public sealed class OperationMonitor : IOperationMonitor, ISqlStatementObserver,
         try
         {
             var operation = new OperationWatch(this, action, _current.Value);
-            // 先登記取消，再讓計時器與 SQL 看得到這次操作；登記失敗時不留下沒人結束的操作。
+            // 先登記取消，再讓計時器與 SQL 看得到這次操作。登記失敗時不留下沒人結束的操作。
             operation.WatchCancellation(cancellationToken);
             SupportOperationStage.Current?.Observe(operation.StageEntered);
             _current.Value = operation;
@@ -94,7 +94,7 @@ public sealed class OperationMonitor : IOperationMonitor, ISqlStatementObserver,
             var phase = Read(payload, "phase")?.ToString();
             var sheetName = Read(payload, "sheetName")?.ToString();
             var sheetsCompleted = Convert.ToInt64(Read(payload, "sheetsCompleted") ?? 0L);
-            // 剛寫完一張工作表時，進度另帶那張表的資料列數與標了符合條件的列數；這一筆一定記。
+            // 剛寫完一張工作表時，進度另帶那張表的資料列數與標了符合條件的列數。這一筆一定記。
             var sheetRows = Read(payload, "completedSheetRows") is { } rows ? Convert.ToInt64(rows) : (long?)null;
             var markedRows = Read(payload, "completedSheetMarkedRows") is { } marked ? Convert.ToInt64(marked) : (long?)null;
             var throttle = _current.Value?.ExportProgress ?? _unownedExportProgress;
@@ -290,7 +290,7 @@ public sealed class OperationMonitor : IOperationMonitor, ISqlStatementObserver,
 
     private System.Threading.Timer CreateTimer()
     {
-        // 計時器不帶建立當下的日誌 scope；每一筆紀錄改用該操作或語句開始時的 scope。
+        // 計時器不帶建立當下的日誌 scope。每一筆紀錄改用該操作或語句開始時的 scope。
         AsyncFlowControl? suppressed = ExecutionContext.IsFlowSuppressed() ? null : ExecutionContext.SuppressFlow();
         try
         {
@@ -328,7 +328,7 @@ public sealed class OperationMonitor : IOperationMonitor, ISqlStatementObserver,
         }
         catch (Exception)
         {
-            // 監看模組出錯不影響操作本身；下一次檢查照常進行。
+            // 監看模組出錯不影響操作本身。下一次檢查照常進行。
         }
         finally
         {
@@ -417,7 +417,7 @@ public sealed class OperationMonitor : IOperationMonitor, ISqlStatementObserver,
             fields);
     }
 
-    /// <summary>這次操作目前正在 SQLite 裡的語句已經待了多久；沒有時是 0。</summary>
+    /// <summary>這次操作目前正在 SQLite 裡的語句已經待了多久。沒有時是 0。</summary>
     private long ActiveCallTicks(OperationWatch operation, long now, out string? step)
     {
         step = null;
@@ -493,7 +493,7 @@ public sealed class OperationMonitor : IOperationMonitor, ISqlStatementObserver,
     }
 
     /// <summary>
-    /// 在診斷日誌附上慢查詢的執行計畫。只處理單一的 SELECT 或 WITH 查詢，同一段 SQL 只做一次；
+    /// 在診斷日誌附上慢查詢的執行計畫。只處理單一的 SELECT 或 WITH 查詢，同一段 SQL 只做一次。
     /// 另開一條唯讀、不進連線池的連線執行 EXPLAIN QUERY PLAN，不經過正在執行的連線，也不實際執行查詢。
     /// </summary>
     private void RequestPlan(SqlStatementWatch statement)
@@ -685,7 +685,7 @@ public sealed class OperationMonitor : IOperationMonitor, ISqlStatementObserver,
         }
     }
 
-    /// <summary>給 logger 的欄位清單；診斷日誌與支援日誌都從這裡逐一讀出欄位。</summary>
+    /// <summary>給 logger 的欄位清單。診斷日誌與支援日誌都從這裡逐一讀出欄位。</summary>
     private sealed class LogState(string message, LogFields fields) : IReadOnlyList<KeyValuePair<string, object?>>
     {
         private readonly KeyValuePair<string, object?>[] _items = [.. fields];

@@ -1,6 +1,6 @@
 namespace JET.Infrastructure;
 
-/// <summary>容量固定且可供多執行緒使用；滿載時覆寫最舊項目，快照依舊到新排序。</summary>
+/// <summary>容量固定且可供多執行緒使用。滿載時覆寫最舊項目，快照依舊到新排序。</summary>
 internal sealed class BoundedRingBuffer<T>(int capacity)
 {
     private readonly T[] _items = new T[Math.Max(1, capacity)];

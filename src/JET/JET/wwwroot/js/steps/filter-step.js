@@ -7,7 +7,7 @@
 
   第五步的程式分成五個檔案，index.html 依序載入：
   filter-step-view.js（檢視狀態與資料世代）、filter-step-sources.js（條件來源的挑選）、filter-step-rules.js（條件列與摘要文字）、
-  filter-step-saved.js（已存情境、高風險條件彙總與條件篩選報告），以及本檔（送出形狀、送出前檢查、畫面組裝與事件綁定的順序）。
+  filter-step-saved.js（已儲存情境、高風險條件彙總與條件篩選報告），以及本檔（送出形狀、送出前檢查、畫面組裝與事件綁定的順序）。
   各檔把自己的最外層函式與常數掛在 JetUi.FilterStep，其他檔案透過它轉呼叫；共用的檢視狀態也放在那裡。
 */
 (function (global) {
@@ -62,13 +62,13 @@
   var draftResponseGuard = FilterStep.draftResponseGuard;
   var COMMON_CARD_KEY = FilterStep.COMMON_CARD_KEY;
 
-  // 把情境轉成送給後端的形狀，送往後端的情境與草稿都經過這裡。它把一個情境（草稿或已儲存）深拷貝成 filter.preview 與
-  // filter.scenario.save 要的結構 { source?:'common', name, rationale, groups }，並遞迴剝除每條 rule 裡 __commonCard 這類畫面專用的鍵。
+  // 把已儲存的情境轉成送給後端的形狀。編輯中的草稿改走 toWireDraft，兩者都由下面的 projectWireScenario 實際轉換。
+  // projectWireScenario 把情境深拷貝成 filter.preview 與 filter.scenario.save 要的結構 { source?:'common', name, rationale, groups, editorOrigins? }，並遞迴剝除每條 rule 裡 __commonCard 這類畫面專用的鍵。
   // 一定要深拷貝，只淺取 groups 的話，送出的物件仍會指向帶標記的 rule。這裡明確剝除畫面專用的標記，不假設後端會忽略多餘的欄位。
   function toWireScenario(s) { return projectWireScenario(s, false); }
 
-  // isDraft 為真表示是編輯器的草稿，只有草稿才依名稱與動機的旗標產生命名來源。已儲存但沒有命名來源的情境照原樣送回，
-  // 所以儲存或移除其他情境時，它不會被記成系統產生的，名稱與動機也保留原文。
+  // isDraft 為真表示是編輯器的草稿，只有草稿才依名稱與動機的旗標產生命名來源。已儲存但沒有命名來源的情境照原樣送出，
+  // 不會被記成系統產生的，名稱與動機也保留原文。
   function projectWireScenario(s, isDraft) {
     // 條件組照畫面上的順序原樣送出。
     var ordered = s.groups || [];
@@ -171,7 +171,7 @@
   }
 
   function render(container, state) {
-    syncViewState(state); // 案件切換或已存清單替換時先同步檢視狀態，避免後續產生 HTML 讀到舊的 viewState
+    syncViewState(state); // 案件切換或已儲存的情境清單替換時先同步檢視狀態，避免後續產生 HTML 讀到舊的 viewState
     FilterStep.shownContainer = container;
 
     if (!state.project) {
@@ -623,7 +623,7 @@
     var SAVE_NOT_SENT = { notSent: true };
 
     // 回傳儲存作業的 Promise，讓「儲存並編輯」這類對話框等儲存結束再決定要不要繼續。
-    // 只送這一個情境，儲存情境才不會卡住：其他已存情境由後端照資料庫原樣保留，
+    // 只送這一個情境，儲存情境才不會卡住：其他已儲存情境由後端照資料庫原樣保留，
     // 開案時無法套用目前規則的情境不會擋住這次儲存。
     function saveScenario(asCopy) {
       syncSuggestedMetadata(container);
@@ -637,7 +637,7 @@
         var current = commitState.filter;
         var populationScope = selectedPopulationScope(commitState);
 
-        // 草稿經過同一個轉換：深拷貝並剝除 __commonCard，同時保留標準寫法的 source:'common'。
+        // 草稿經過同一個轉換：深拷貝並剝除 __commonCard，條件來自常用篩選條件時照樣帶上 source:'common'。
         var editingIndex = asCopy ? null : current.draft.__editingIndex;
         var authored = toWireDraft(current.draft);
         if (asCopy) {

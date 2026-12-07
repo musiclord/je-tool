@@ -146,7 +146,7 @@ public sealed class JetApplicationRuntimeTests
             await disposeTask.WaitAsync(TimeSpan.FromSeconds(5));
         }
 
-        // 即使連 cancellation callback 都卡住，也不能超過測試注入的 100ms 期限。
+        // 即使連 cancellation callback 都卡住，Dispose 也要在測試注入的 100ms 期限到了就返回，不被卡住的 callback 拖住。
         Assert.Same(disposeTask, completedWithinLimit);
         Assert.InRange(stopwatch.Elapsed, TimeSpan.FromMilliseconds(80), TimeSpan.FromSeconds(2));
         Assert.Equal(1, resource.DisposeCount);

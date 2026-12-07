@@ -45,11 +45,11 @@
 
   // 匯入時正被 Excel 等程式開著的來源檔，後端另外列出的提醒（openElsewhereWarnings），依匯入項目記下：
   // gl、tb、authorizedPreparer、holiday、makeupDay。畫面把它放在那一項的卡片裡，使用者不必打開訊息面板
-  // 就看得到；訊息面板也另記一則當紀錄。同一項再匯入成功時換成這次的提醒，
-  // 移除清單或換案件時清掉。它和 justImported 一樣只是這個檔案裡的畫面狀態，不放進 state.js，也不會保存下來。
+  // 就看得到。訊息面板也另記一則當紀錄。同一項再匯入成功時換成這次的提醒，
+  // 移除清單或換案件時清掉。它和 justImported 一樣只是這個檔案裡的畫面狀態，不放進 state.js，也不會儲存下來。
   var openElsewhere = {};
 
-  // 任務清單各列就地展開的狀態。它和 wizard、justImported 一樣只是這個檔案裡的畫面狀態，不放進 state.js，也不會保存下來。
+  // 任務清單各列就地展開的狀態。它和 wizard、justImported 一樣只是這個檔案裡的畫面狀態，不放進 state.js，也不會儲存下來。
   // key 對應 gl、tb、authorizedPreparer 與 calendar 四列。按動作按鈕切換，展開後在那一列下方嵌入原本卡片的完整畫面。
   var expanded = { gl: false, tb: false, authorizedPreparer: false, calendar: false };
 
@@ -155,7 +155,7 @@
   }
 
   // GL 與 TB 的任務列。關鍵數字一律讀 importState 的 rowCount、columns.length 與 sources.length，
-  // 前端不自己計算或推測，Ui.countText 也只負責加千分位。這一列的資料由這一列的按鈕展開。
+  // 前端不自己計算或推測，Ui.countText 也只負責加千分位。按這一列的按鈕，會在原地展開這個資料集的匯入卡片。
   function datasetTask(kind, name, info) {
     var meta = info
       ? Ui.countText(info.rowCount) + ' 列，' + Ui.countText(info.columns.length) + ' 欄，' +
@@ -186,7 +186,7 @@
     }, authorizedPreparerCard(info));
   }
 
-  // 國定假日與補班日這一列（選用）。完成狀態只看後端保存的標記：成功匯入過（即使是零筆），
+  // 國定假日與補班日這一列（選用）。完成狀態只看後端儲存的標記：成功匯入過（即使是零筆），
   // 或曾經儲存每週休息日設定。數量只用在摘要，不能用來反推流程狀態。
   function calendarTask(calendar) {
     var completed = !!(calendar && (calendar.calendarImported || calendar.nonWorkingDaysConfigured));

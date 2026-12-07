@@ -124,7 +124,7 @@ public sealed class WorkingPaperWriterCoverAndReferenceSheetTests
         Assert.Contains("A1:R1", postClosingEntries.MergedRanges.Select(r => r.RangeAddress.ToString()));
     }
 
-    // ================= 自動化工具-檔案欄位資訊，寫配對後的欄位名稱 =================
+    // ================= 自動化工具-檔案欄位資訊，寫配對前後的欄位對照 =================
 
     [Fact]
     public async Task FieldInfo_TypedPath_UsesCanonicalProjectionAndDynamicTwoRowGap()

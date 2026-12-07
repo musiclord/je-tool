@@ -10,7 +10,7 @@ namespace JET.Infrastructure;
 ///   request.EncodingName 有值時改用指定的編碼。
 /// - 分隔符：由 CsvDialectDetector 取檔案開頭的文字，統計各候選分隔符在引號外出現的次數來判定。
 ///   request.Delimiter 有值時改用指定的分隔符。
-/// - 解析：用 <see cref="CsvRecordReader"/> 的一般 CSV 讀法。欄位開頭的引號才是引號，中間的引號是一般字元；
+/// - 解析：用 <see cref="CsvRecordReader"/> 的一般 CSV 讀法。欄位開頭的引號才是引號，中間的引號是一般字元。
 ///   引號沒有成對時失敗，並寫出第幾列。每個值都讀成字串，確認配對時才解析成金額或日期。
 /// - 標頭：先略過 request.LeadingRowsToSkip 筆記錄，也就是使用者指定的「欄名在第幾列」，空白列也算；再略過空白列。
 ///   第一個有內容的列是標頭，和 Excel 讀取器相同。標頭由這裡讀出後交給 TabularHeaderNormalizer 正規化，

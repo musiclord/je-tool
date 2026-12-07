@@ -96,7 +96,7 @@ public static partial class JetAuditProgram
         Array.AsReadOnly(Array.Empty<ValidationReportDetailPlan>());
 
     /// <summary>
-    /// 記下已保存的資料驗證筆數。這一步不查詢資料庫，也不重新計算資料驗證結果。
+    /// 記下已儲存的資料驗證筆數。這一步不查詢資料庫，也不重新計算資料驗證結果。
     /// </summary>
     internal static ValidationReportPlan Plan(ValidationReportRequest request)
     {
@@ -113,8 +113,8 @@ public static partial class JetAuditProgram
     }
 
     /// <summary>
-    /// 依已保存的筆數與查回的明細列數，決定每類明細要怎麼寫。
-    /// 資料缺漏輔助檢視的四個類別是 1 到 10,000 筆寫明細，超過只寫摘要；
+    /// 依已儲存的筆數與查回的明細列數，決定每類明細要怎麼寫。
+    /// 資料缺漏輔助檢視的四個類別是 1 到 10,000 筆寫明細，超過只寫摘要。
     /// 借貸不平的 GL 明細是 1 到 9,999 列寫明細，10,000 列以上只寫摘要。
     /// </summary>
     internal static ValidationReportPlan Finalize(

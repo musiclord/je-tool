@@ -46,7 +46,7 @@ public sealed class QueryHighRiskSummaryScenariosHandler(
             revision = FilterPopulationScopeParser.RequireCurrentRevision(scenarios);
         }
         await repositories.FilterHitMaterializeService.EnsureQueryCurrentAsync(projectId, dataRevision, revision.Revision, cancellationToken);
-        // 只用「未預期借貸組合」一個條件的情境，Criteria Selection 摘要以整張命中傳票計算分錄筆數；
+        // 只用「未預期借貸組合」一個條件的情境，Criteria Selection 摘要以整張命中傳票計算分錄筆數。
         // 畫面的 summaryRowCount 用同一個判斷，rowHitCount 仍是直接符合的分錄數。
         var wholeVoucherPositions = scenarios
             .Where(s =>

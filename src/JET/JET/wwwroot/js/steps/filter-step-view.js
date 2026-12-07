@@ -1,7 +1,7 @@
 /*
   第五步：進階條件篩選的檢視狀態與資料世代。
   管理純檢視狀態（頁籤、摺疊、選取中的條件）、重繪動態用的識別、篩選範圍與欄位錯誤提示，
-  並在案件、已存清單、資料或結果版本改變時重新對齊檢視狀態。這些狀態只放在畫面上，不寫進草稿，也不送往後端。
+  並在案件、已儲存的情境清單、資料或結果版本改變時重新對齊檢視狀態。這些狀態只放在畫面上，不寫進草稿，也不送往後端。
   第五步分成五個檔案，說明見 filter-step.js 開頭；各檔把自己的函式掛在 JetUi.FilterStep，其他檔案透過它呼叫。
 */
 (function (global) {
@@ -142,17 +142,17 @@
   /* ============================================================================
      檢視狀態只存在模組內，不會寫入 draft，也不會送到後端。
      草稿每次有結構變更都會經過 setFilterDraft，再由 bump 全部重繪。如果展開狀態只存在 DOM，使用者每加一條
-     條件，挑選區就會收回，已存情境詳情也會收合，並丟掉已載入的預覽，每改一次都要重新打開。所以把這些
+     條件，挑選區就會收回，已儲存情境詳情也會收合，並丟掉已載入的預覽，每改一次都要重新打開。所以把這些
      純檢視狀態放在重繪之外。放在模組層而不放進 Store，是比照匯入精靈「模組區域狀態」的慣例
      （見 state.js 的 touch() 註解），Store 不需要知道單一步驟的展開細節。生命週期由本模組在每次
      render 時用 syncViewState 自行對齊。
-       openScenarios：已存情境詳情的展開狀態對照表（以 index 對應 true）。
-       scenarioPreviews：已存情境命中預覽的快取（以 index 對應第一頁傳票與符合的傳票數、分錄筆數），
-                         只有在已儲存版本可用時才快取。草稿編輯不會影響已存情境的命中（已存定義只在 commit 時變更），
+       openScenarios：已儲存情境詳情的展開狀態對照表（以 index 對應 true）。
+       scenarioPreviews：已儲存情境命中預覽的快取（以 index 對應第一頁傳票與符合的傳票數、分錄筆數），
+                         只有在已儲存版本可用時才快取。草稿編輯不會影響已儲存情境的命中（已儲存的定義只在 commit 時變更），
                          因此跨草稿編輯保留快取是安全的。
        highRiskSummaryOpen 與 highRiskSummaryData：高風險條件彙總的展開狀態，以及情境摘要（highRiskSummaryScenarios）快取。
        renamingIndex、renameDraft 與 renameNotice：正在就地改名稱與動機的情境位置、欄位裡打到一半的內容，以及儲存失敗的原因。
-                      放在這裡，重畫時才不會丟掉打到一半的內容。已存清單被替換時收起。
+                      放在這裡，重畫時才不會丟掉打到一半的內容。已儲存的情境清單被替換時收起。
        cleanDraftKey：換成目前這份草稿後第一次畫好時的內容。之後內容不同才算有尚未儲存的修改。
                       換草稿時清成 null，下一次 bind 在自動名稱與卡片身分收斂後補記。
        ruleErrors：後端回報且對應得到條件列的錯誤，每一則記錄是哪一條條件、原因，以及那條條件送出時的內容。
@@ -160,11 +160,11 @@
                    這兩項會跟著草稿走，換成另一份草稿就清掉。畫到畫面上與各自收起的時機見 filter-step.js。
      重置時機（依影響範圍由大到小分為四種訊號）：
        1. 案件切換或同案重新載入（project 參照改變）：全部重置。
-       2. 已存清單被替換（savedScenarios 參照改變，發生在 commit 成功、移除情境、開啟案件時還原或 resetWorkflow 時）：
+       2. 已儲存的情境清單被替換（savedScenarios 參照改變，發生在 commit 成功、移除情境、開啟案件時還原或 resetWorkflow 時）：
           重置詳情與彙總，因為 index 對應與命中結果都可能已經改變。
-       3. 已保存的 resultRef 換版（revision 或 scope 改變）：只作廢資料快取，保留展開狀態。
-       4. 底層資料世代變動（GL、科目配對、分類、授權清單與行事曆的匯入狀態，加上後端回報命中失效的次數）：
-          只作廢資料快取。已存定義沒有變，展開狀態也保留，但命中是用舊資料算的，所以由 restore 就地重新讀取。
+       3. 已儲存結果的 resultRef 換版（revision 或 scope 改變）：只作廢資料快取，保留展開狀態。
+       4. 底層資料世代變動（GL、科目配對、授權編製人員清單與行事曆的匯入狀態，已確認的 GL 欄位配對與科目分類，以及後端回報命中失效的次數）：
+          只作廢資料快取。已儲存的定義沒有變，展開狀態也保留，但命中是用舊資料算的，所以由 restore 就地重新讀取。
           哪些上游修改會讓命中失效由後端回應的失效清單決定，TB 與 GL 的處理方式相同，
           前端收到後遞增 filterResultGeneration，就會觸發這個訊號。
      ============================================================================ */
@@ -228,7 +228,7 @@
     scenarioResponseGuards = {};
   }
 
-  // 底層資料世代追蹤 GL、科目配對、分類、授權名單與行事曆的匯入狀態，再加上後端回報命中失效的次數。
+  // 底層資料世代追蹤 GL、科目配對、授權編製人員清單與行事曆的匯入狀態，已確認的 GL 欄位配對與科目分類，再加上後端回報命中失效的次數。
   // 上游修改（包括 TB）要不要作廢命中，由後端回應的失效清單決定，前端不自己判斷。草稿編輯完全不會動到這些參照。
   function dataGeneration(state) {
     var imp = state.importState;
@@ -287,7 +287,7 @@
       FilterStep.viewState.highRiskSummaryData = null;
       FilterStep.viewState.pendingRemovalIndex = null;
       closeScenarioRename();
-      // 儲存情境 A 之後的「已儲存」提示，只在 A 仍是已存情境時顯示。上游修改清掉情境，或 A 被刪除後，這個提示就收起。
+      // 儲存情境 A 之後的「已儲存」提示，只在 A 仍是已儲存情境時顯示。上游修改清掉情境，或 A 被刪除後，這個提示就收起。
       if (FilterStep.viewState.lastSavedName && !state.filter.savedScenarios.some(function (scenario) { return scenario.name === FilterStep.viewState.lastSavedName; })) {
         FilterStep.viewState.lastSavedName = null;
       }
@@ -417,7 +417,7 @@
   }
 
   // bump 全部重繪後，回填已展開的延遲載入面板內容。hidden 狀態與按鈕文字已在產生 HTML 時還原，這裡只補上內容。
-  // 已存情境詳情與彙總優先用 viewState 快取回填，沒有快取才重新讀取，見 ensureScenarioPreview 與 ensureHighRiskSummaryContent。
+  // 已儲存情境詳情與彙總優先用 viewState 快取回填，沒有快取才重新讀取，見 ensureScenarioPreview 與 ensureHighRiskSummaryContent。
   function restoreViewState(container) {
     var draftPreview = Store.getState().filter.preview;
     if (draftPreview && draftPreview.voucherPage) {
@@ -435,7 +435,7 @@
     if (FilterStep.viewState.highRiskSummaryOpen) { ensureHighRiskSummaryContent(container); }
   }
 
-  // 移除情境後，焦點回到看得見的情境標題按鈕，不停在已收起的操作選單上。原本那一列消失後，焦點移到同一位置的下一列，
+  // 移除或取消移除情境後，焦點回到看得見的情境標題按鈕，不停在已收起的操作選單上。原本那一列消失後，焦點移到同一位置的下一列，
   // 移除的是最後一列時就回到前一列。清單清空時回到清單標題，避免焦點落回 document body。
   function restoreScenarioRemovalFocus(container, index) {
     function target() {

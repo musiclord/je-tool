@@ -8,7 +8,7 @@ internal sealed partial class LegacyReportWriter
     /// <summary>
     /// 條件篩選報告一個情境的整張傳票分錄。第一次取批時用一個查詢依序讀完，每筆的 entry_id 與是否符合條件
     /// 寫到關閉時自動刪除的暫存檔，之後每批從暫存檔接著讀。查詢讀完、連線關閉後才讀原始欄位與攸關資料元素，
-    /// 不會同時開著兩條查詢；每筆只存 9 個位元組，大案件也不必把整個情境的分錄放進記憶體。
+    /// 不會同時開著兩條查詢。每筆只存 9 個位元組，大案件也不必把整個情境的分錄放進記憶體。
     /// 批次的游標是下一筆在暫存檔裡的序號，只能依序往前讀。
     /// </summary>
     private sealed class CriteriaVoucherRowSpool : IDisposable

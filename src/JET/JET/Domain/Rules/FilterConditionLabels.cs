@@ -4,13 +4,13 @@ namespace JET.Domain;
 /// 進階條件篩選的「條件中文標籤」只定義在這裡。前端 <c>ui-core.js</c> 的標籤常數照這張表寫，
 /// <c>FilterConditionLabelMirrorTests</c> 用正規表示式讀 JS 檔，核對兩邊一致。
 ///
-/// CriteriaSelection summary 的「條件內容」由
-/// <see cref="JET.Application.FilterConditionRenderer"/> 寫成中文布林式，結構和前端藍色的讀回文字相同。
-/// 兩邊如果各有一份標籤就會不一致，所以標籤只放在 Domain 這一份，前端由測試核對。這裡只放
+/// 條件篩選報告摘要的「條件內容」由 <see cref="JET.Application.FilterConditionRenderer"/>
+/// 寫成用「且」「或」與括號串起來的中文條件說明，文字和前端的條件讀回相同。
+/// 前後端各自定義標籤時，改了一邊容易漏改另一邊，所以標籤以 Domain 這一份為正本。這裡只放
 /// 每個鍵的中文標籤與兩端共用的固定片語。括號、AND 與 OR 的組合，以及各型別的動態句型，都由 renderer 處理。
 ///
-/// 這個類別涵蓋條件型別的顯示名稱，以及產生條件文字時會用到的對照表：預篩選鍵、科目配對模式、
-/// 特殊科目配對模式、可篩選的 GL 邏輯欄與非營業日子條件組的名稱。
+/// 這個類別涵蓋條件型別的顯示名稱，以及產生條件文字時會用到的對照表與固定片語，例如預篩選鍵、科目配對模式、
+/// 科目分類模式、特殊科目配對模式、可篩選的 GL 邏輯欄、非營業日的子條件組讀回時的名稱，以及認不得的條件或欄位的固定說法。
 /// <see cref="PrescreenKeys"/> 與 <see cref="PrescreenRuleKeys.FilterableKeys"/> 都由
 /// <see cref="PrescreenRuleDefinitions"/> 衍生，所以鍵的集合一定相同。新增逐筆規則時，只要在登錄裡給中文標籤即可。
 /// </summary>
@@ -95,7 +95,7 @@ public static class FilterConditionLabels
                 static field => field.MappingSlots.Single(static slot => slot.IncludeInFieldInfo).Label,
                 StringComparer.Ordinal);
 
-    /// <summary>已儲存情境裡，非營業日卡片加入的子條件組讀回這個名稱（對應前端 <c>FILTER_COMMON_ATOM_LABELS.nonBusinessDay</c>）。</summary>
+    /// <summary>已儲存情境裡，只有一條「總帳日期 在非營業日」條件的子條件組讀回這個名稱（對應前端 <c>FILTER_COMMON_ATOM_LABELS.nonBusinessDay</c>）。</summary>
     public const string NonBusinessDayAtom = "非營業日";
 
     /// <summary>

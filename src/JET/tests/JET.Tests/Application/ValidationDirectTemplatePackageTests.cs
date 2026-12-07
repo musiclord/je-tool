@@ -1120,7 +1120,7 @@ public sealed class ValidationDirectTemplatePackageTests
             Assert.True(column.CustomWidth?.Value == true);
             Assert.InRange(column.Width?.Value ?? 0, 1, 255);
         });
-        // 欄位名稱欄的寬度上限是 40，「由系統產生」的長說明超過時換行。
+        // 欄位名稱欄的寬度上限是 40，比上限長的欄位名稱會換行。
         // 300 個全形字約 600 字寬，扣掉留白後每行約 33 字寬，換成 19 行，10 點字每行 15 點。
         Assert.Equal(40d, visibleColumns[0].Width?.Value);
         var longNameRow = worksheet.GetFirstChild<SheetData>()!.Elements<Row>()
@@ -1552,8 +1552,8 @@ public sealed class ValidationDirectTemplatePackageTests
             "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
         var expectedDeltas = new Dictionary<string, int>(StringComparer.Ordinal)
         {
-            // 封閉的 ExportDatabase 原始頁樣式附加在後面。欄位資訊頁另加一組無框線的一般、粗體與換行基本樣式，
-            // 以及 TB、GL 共用的表頭樣式。驗證報告裡的這一頁跟著所在報告，不加藍底版本列，
+            // ExportDatabase 原始頁固定的那一組樣式附加在後面。欄位資訊頁另加一組無框線的一般、粗體與換行基本樣式，
+            // 以及和工作底稿共用的 TB 表頭與 GL 表頭樣式。驗證報告裡的這一頁跟著所在報告，不加藍底版本列，
             // 所以不為它新增字型或填色。
             ["numFmts"] = 30,
             ["fonts"] = 13,

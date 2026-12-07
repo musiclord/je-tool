@@ -120,7 +120,8 @@
       var built = year + '-' + padded[2].padStart(2, '0') + '-' + padded[3].padStart(2, '0');
       return iso(day(year, Number(padded[2]), Number(padded[3]))) === built ? built : text;
     }
-    // 四位數年份在前的寫法，不論用 -、/、. 哪一種分隔符號，都照寫出來的年份讀，年份範圍是 0001 到 9999。民國年同樣接受這三種符號。
+    // 四位數年份在前的寫法接受 -、/、. 三種分隔符號與八碼連續數字，都照寫出來的年份讀，年份範圍是 0001 到 9999。
+    // 民國年開關打開時，三位數民國年同樣接受這三種符號與七碼連續數字。
     var match = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/.exec(text) || /^(\d{4})(\d{2})(\d{2})$/.exec(text);
     if (!match && roc) {
       match = /^(1\d{2})[-/.](\d{1,2})[-/.](\d{1,2})$/.exec(text) || /^(1\d{2})(\d{2})(\d{2})$/.exec(text);
@@ -453,7 +454,7 @@
   function blankIncludedByDefault(type, operator) {
     return type === 'text' && ['notEquals', 'notContains', 'notStartsWith', 'notEndsWith', 'notIn'].indexOf(operator) >= 0;
   }
-  // 回傳單一值那一格在各比較方式下裝的內容，可能是每月天數、0 的個數或逗號分隔的數字串，其餘是日期、金額或文字本身。
+  // 回傳單一值那一格在各比較方式下裝的是哪一種內容，可能是每月天數、0 的個數或逗號分隔的數字串，其餘是日期、金額或文字本身。
   // 用不到單一值的比較方式回傳空字串。
   function valueContent(operator, type) {
     if (isMonthWindow(operator)) { return 'monthDays'; }
@@ -791,7 +792,7 @@
     if (isMonthWindow(rule.operator)) {
       return /^\d{1,2}$/.test(value.value.trim()) && Number(value.value) >= 1 && Number(value.value) <= 31 ? '' : '每月月初或月底天數須為 1 到 31 的整數';
     }
-    // 範圍與提示句都和後端 FieldValueConditions.TryParseZeroRun 相同。
+    // 範圍和後端 FieldValueConditions.TryParseZeroRun 相同，提示句也和後端檢查失敗時寫的那一句相同。
     if (isZeroRun(rule.operator)) {
       return /^\d{1,2}$/.test(value.value.trim()) && Number(value.value) >= 1 && Number(value.value) <= Ui.TAIL_DIGITS_MAX ? ''
         : '連續 0 的個數須為 1 到 ' + Ui.TAIL_DIGITS_MAX + ' 的整數';
@@ -806,7 +807,7 @@
     // 個數由 listCount 計算，文字照 wire() 送出的原文計數，金額清單照放大取整後的值計數。
     var count = isDigitList(rule.operator) || mode === 'set' ? listCount(rule, state) : 0;
     if (count > Ui.TYPED_SET_MAX_VALUES) {
-      // 子條件組的連接方式在畫面上只寫 AND 與 OR，所以提示也照畫面上的字寫，和後端 FieldValueConditions 用同一句。
+      // 子條件組的連接方式在畫面上只寫 AND 與 OR，所以提示也照畫面上的字寫，和後端 FieldValueConditions.FieldValueListLimitReason 用同一句。
       return '每條最多 ' + Ui.TYPED_SET_MAX_VALUES + ' 個值，請拆成多條條件，用 ' +
         (/^(notIn|notContains|notStartsWith|notEndsWith|notContainsDigits|notEndsWithDigits)$/.test(rule.operator) ? 'AND' : 'OR') + ' 連接';
     }

@@ -11,11 +11,11 @@ namespace JET.Infrastructure;
 /// 紀錄放在案件資料夾內，每個案件一個檔，只記啟動代號與版本，一直保留到刪除案件為止。
 /// <list type="bullet">
 /// <item>事件由背景寫入器依序附加，使用者的操作不等磁碟。每次附加都以只允許別人讀取的方式開檔，
-/// 兩個 JET 程式碰到同一案件時輪流寫入；檔案被占用時稍候重試。</item>
+/// 兩個 JET 程式碰到同一案件時輪流寫入。檔案被占用時稍候重試。</item>
 /// <item>紀錄資料夾只在持有案件鎖時由 <see cref="Prepare"/> 建立，寫入器本身不建立任何資料夾，
-/// 別的程式刪除案件時不會把案件資料夾建回來。還沒在這個程序開啟的案件只附加到已經存在的紀錄檔；
-/// 沒有紀錄檔時事件先保留，例如還沒有紀錄檔的案件第一次載入時的開始事件，開啟案件之後依原順序補寫。</item>
-/// <item>寫不進去時不影響使用者的操作。事件先保留，下次寫入、匯出前或程式結束時依原順序補寫；
+/// 別的程式刪除案件時不會把案件資料夾建回來。還沒在這個程序開啟的案件只附加到已經存在的紀錄檔。
+/// 沒有紀錄檔時事件先保留，例如較早版本的 JET 建立的案件第一次載入時的開始事件，開啟案件之後依原順序補寫。</item>
+/// <item>寫不進去時不影響使用者的操作。事件先保留，下次寫入、匯出前或程式結束時依原順序補寫。
 /// 超過保留上限才放棄最舊的，補寫時先寫一筆缺口紀錄寫明放棄幾筆與原因。刪除案件時保留的事件一起放棄。</item>
 /// <item>檔尾若有沒寫完的行，下一次附加先補換行，那一行在匯出時算成無法讀取。</item>
 /// </list>
@@ -34,7 +34,7 @@ public sealed class SupportCaseHistoryStore : ISupportCaseHistory, IDisposable
     private static readonly TimeSpan[] SharingRetryDelays =
         [.. new[] { 10, 20, 40, 80, 160, 320, 640 }.Select(milliseconds => TimeSpan.FromMilliseconds(milliseconds))];
 
-    // 刪除案件、匯出與程式結束等寫入器時的上限；寫入器卡在重試時也不讓它們無限期等待。
+    // 刪除案件、匯出與程式結束等寫入器時的上限。寫入器卡在重試時也不讓它們無限期等待。
     private static readonly TimeSpan WaitLimit = TimeSpan.FromSeconds(10);
 
     private readonly JetProjectFolder _folder;
@@ -118,7 +118,7 @@ public sealed class SupportCaseHistoryStore : ISupportCaseHistory, IDisposable
             return;
         }
 
-        // 程式正常結束時把排隊中與先前寫不進去的事件寫完，例如離開案件那一筆；寫入器卡住時最多等上限時間。
+        // 程式正常結束時把排隊中與先前寫不進去的事件寫完，例如離開案件那一筆。寫入器卡住時最多等上限時間。
         _queue.Writer.TryComplete();
         try
         {
@@ -126,7 +126,7 @@ public sealed class SupportCaseHistoryStore : ISupportCaseHistory, IDisposable
         }
         catch (Exception)
         {
-            // 寫入器不會丟出例外；這裡只防止程式結束時被紀錄卡住。
+            // 寫入器不會丟出例外。這裡只防止程式結束時被紀錄卡住。
         }
     }
 
@@ -144,7 +144,7 @@ public sealed class SupportCaseHistoryStore : ISupportCaseHistory, IDisposable
         }
         catch (TimeoutException)
         {
-            // 寫入器還在重試時不再等；刪除或匯出照常進行，沒寫進去的事件仍保留著。
+            // 寫入器還在重試時不再等。刪除或匯出照常進行，沒寫進去的事件仍保留著。
         }
     }
 
@@ -221,7 +221,7 @@ public sealed class SupportCaseHistoryStore : ISupportCaseHistory, IDisposable
 
     private async Task ProcessAsync(List<WorkItem> items)
     {
-        // 同一批裡依案件分組附加，案件內維持原順序；遇到準備、刪除或等候的指令前，先寫完它之前的事件。
+        // 同一批裡依案件分組附加，案件內維持原順序。遇到準備、刪除或等候的指令前，先寫完它之前的事件。
         var pending = new Dictionary<string, List<SupportDiagnosticLogEntry>>(StringComparer.OrdinalIgnoreCase);
         foreach (var item in items)
         {
@@ -339,7 +339,7 @@ public sealed class SupportCaseHistoryStore : ISupportCaseHistory, IDisposable
         {
             if (IsLinked(Path.GetDirectoryName(directory)!) || IsLinked(directory))
             {
-                // 支援日誌不寫進連結到其他位置的案件資料夾，與匯出的規則相同；保留的事件也不再補寫。
+                // 支援日誌不寫進連結到其他位置的案件資料夾，與匯出的規則相同。保留的事件也不再補寫。
                 state.Unsaved.Clear();
                 state.Dropped = 0;
                 return;
@@ -373,7 +373,7 @@ public sealed class SupportCaseHistoryStore : ISupportCaseHistory, IDisposable
                 state.Dropped += overflow;
             }
 
-            // 還沒在這個程序開啟的案件沒有紀錄檔時不算寫入失敗，例如沒有紀錄檔的案件在載入前或載入失敗時。這些事件保留到開啟案件之後再寫。
+            // 還沒在這個程序開啟的案件沒有紀錄檔時不算寫入失敗，例如較早版本的 JET 建立的案件在載入前或載入失敗時。這些事件保留到開啟案件之後再寫。
             if (state.Prepared || exception is not (DirectoryNotFoundException or FileNotFoundException))
             {
                 state.LastFailure = state.PrepareFailure ?? exception;
@@ -463,7 +463,7 @@ public sealed class SupportCaseHistoryStore : ISupportCaseHistory, IDisposable
             "case support history starts here",
             new Dictionary<string, object?>(StringComparer.Ordinal)
             {
-                // case_created：案件在這個程序建立；no_earlier_record：之前沒有保存的紀錄，例如案件是較早版本的 JET 建立的，或紀錄檔被刪除。
+                // case_created：案件在這個程序建立。no_earlier_record：之前沒有留下紀錄，例如案件是較早版本的 JET 建立的，或紀錄檔被刪除。
                 ["history_start"] = createdNow ? "case_created" : "no_earlier_record",
             });
 
@@ -531,7 +531,7 @@ public sealed class SupportCaseHistoryStore : ISupportCaseHistory, IDisposable
         /// <summary>這個程序開過這個案件，之後寫不進去都算缺口。</summary>
         public bool Prepared { get; set; }
 
-        /// <summary>案件已刪除，不再寫入；重新建立同名案件時由 Prepare 清除。</summary>
+        /// <summary>案件已刪除，不再寫入。重新建立同名案件時由 Prepare 清除。</summary>
         public bool Forgotten { get; set; }
 
         public bool CreatedNow { get; set; }
@@ -564,7 +564,7 @@ public sealed class SupportCaseHistoryStore : ISupportCaseHistory, IDisposable
             var length = stream.Length;
             var complete = 0L;
             var block = new byte[ScanBlock];
-            // 從檔尾往前找最後一個換行；之後的內容是還沒寫完的行。
+            // 從檔尾往前找最後一個換行。之後的內容是還沒寫完的行。
             for (var end = length; end > 0 && complete == 0;)
             {
                 var start = Math.Max(0, end - ScanBlock);
@@ -596,7 +596,7 @@ public sealed class SupportCaseHistoryStore : ISupportCaseHistory, IDisposable
             }
         }
 
-        // 允許 JET 同時附加與刪除案件；讀取只看開啟當下的長度。
+        // 允許 JET 同時附加與刪除案件。讀取只看開啟當下的長度。
         private static FileStream OpenRead(string path, int bufferSize) =>
             new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, bufferSize,
                 FileOptions.SequentialScan);

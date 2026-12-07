@@ -97,7 +97,7 @@ internal sealed class ProjectCreateFactsPort(
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            // 建案已經完成，標記刪不掉不影響結果；下次開案確認資料庫已經建好後會再刪一次。
+            // 建案已經完成，標記刪不掉不影響結果。下次開案確認資料庫已經建好後會再刪一次。
         }
     }
 

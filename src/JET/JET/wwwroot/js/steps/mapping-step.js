@@ -6,9 +6,10 @@
     未匯入：顯示警示，提示使用者先匯入資料。
     草稿：顯示編輯表格，以及預覽與確認配對按鈕。
     已提交：顯示收合摘要卡（包含模式、標準化列數、提交時間與欄位對應清單），
-            畫面上只有「資料預覽」與「重新配對」兩個動作，沒有編輯表格。
+            卡片底部只有「資料預覽」與「重新配對」兩個動作，沒有編輯表格。
+            GL 的日期提醒裡，處理方式是列入 GL(未納入測試) 的那一則，另有一個打開那份資料的「資料預覽」按鈕。
     草稿偏離：顯示編輯表格、「配對已修改」提示，以及重新確認配對與取消變更按鈕。
-    來源變更失效：顯示草稿與「來源資料已變更，原配對已失效」橫幅。
+    來源變更失效：顯示草稿，以及說明來源資料已變更、請檢查配對後再確認的橫幅。
 */
 (function (global) {
   'use strict';
@@ -229,7 +230,7 @@
     profile.comparisonError = null;
     profile.comparisonInterruption = null;
     // 畫面最多列出 50 個來源值，政策裡其餘的代碼分批補做比對，每次送出的個數不超過後端上限（VALUE_PROFILE_MAX_VALUES）。
-    // 這種比對不會重新讀取來源資料，每次傳送的上限也不會變成能保存的代碼數上限。
+    // 這種比對不會重新讀取來源資料，每次傳送的上限也不會變成能儲存的代碼數上限。
     var anchors = (profile.values || []).map(function (item) { return item.value; });
     var values = anchors.concat(missing.slice(0, Math.max(1, Ui.VALUE_PROFILE_MAX_VALUES - anchors.length)));
     global.JetApi.mappingValueProfile({ dataset: 'gl', sourceColumn: column,
@@ -563,9 +564,10 @@
 
   // 「由底稿匯入欄位」：從 JET 匯出的工作底稿或其他有配對紀錄的 JET 報告帶入當時的欄位配對，填成草稿，使用者按確認配對才儲存。
   // 舊版的工作底稿由後端讀取欄位對照表推得草稿，回應的形狀相同，所以畫面不必知道配對是從哪裡讀到的。
-  // 這個功能也能用在其他案件，包括刪除後重建的案件。GL 匯入後才有來源欄可以比對，所以沒有 GL 匯入時不顯示。
-  // 按鈕與結果放在配對區上方的托盤：上面是一排按鈕與一句說明，失敗原因用托盤裡的琥珀色提示呈現，
-  // 下面一張白紙寫帶入的檔名與欄數，並逐項列出要重新選擇的欄位。GL 與 TB 卡片頂端不再重複列出這些欄位。
+  // 也可以帶入另一個案件匯出的底稿，例如刪除案件後重建時，帶入原本那個案件的底稿。GL 匯入後才有來源欄可以比對，
+  // 所以還沒匯入 GL 時，整個「由底稿匯入欄位」托盤都不畫出來。
+  // 按鈕與結果放在配對區上方的托盤：上面是「由底稿匯入欄位」按鈕與一句說明，失敗原因用托盤裡的琥珀色提示呈現，
+  // 下面一張白紙寫帶入的檔名與欄數，並逐項列出要重新選擇的欄位。GL 與 TB 卡片頂端不重複列出這些欄位。
   function restoreFromReportHtml(state) {
     if (!state.importState.gl) { return ''; }
     var projectId = state.project ? state.project.projectId : null;
@@ -623,7 +625,7 @@
     }).length;
   }
 
-  // 把後端列在 unmatchedFields 的欄位轉成托盤「請重新選擇」用的格式。鍵是配對位置的照原樣使用，其餘的都當成攸關資料元素。
+  // 把後端列在 unmatchedFields 的欄位轉成托盤「請重新選擇」用的格式。鍵對得上 JET 欄位的項目沿用原本的鍵，其餘項目都當成攸關資料元素。
   function droppedFromReport(unmatched, kind) {
     var fields = kind === 'gl' ? Ui.GL_FIELDS : Ui.TB_FIELDS;
     return (unmatched || []).filter(function (item) { return item.dataset === kind; }).map(function (item) {
@@ -1309,7 +1311,7 @@
     if (committed.projectedRowCount != null) {
       facts.push('共 ' + Ui.countText(committed.projectedRowCount) + ' 筆');
     }
-    // 確認配對時往下填補的格數會跟著配對保存，所以重開案件也列得出來。沒有填補時不列。
+    // 確認配對時往下填補的格數會跟著配對一起儲存，所以重開案件也列得出來。沒有填補時不列。
     if (committed.fillDownCount) {
       facts.push('往下填補 ' + Ui.countText(committed.fillDownCount) + ' 格空白');
     }

@@ -8,7 +8,7 @@ namespace JET.Infrastructure;
 
 /// <summary>
 /// 用集合式 SQL 執行四項資料驗證。規則一律在資料庫裡算，不可以把整份資料讀進記憶體再用 LINQ 算。
-/// 完整性測試用 LEFT JOIN 加 UNION ALL 做出 FULL OUTER JOIN 的結果；SQLite 3.39 起才有 FULL OUTER JOIN，這裡不依賴它。
+/// 完整性測試用 LEFT JOIN 加 UNION ALL 做出 FULL OUTER JOIN 的結果。SQLite 3.39 起才有 FULL OUTER JOIN，這裡不依賴它。
 /// 診斷日誌（開發用）：每一句 SELECT 與 INSERT 經 <see cref="DiagnosticDb"/> 記錄，交易的開始與結束也記一筆。
 /// </summary>
 public sealed class LocalValidationRunRepository(ILocalProjectDatabase database, ILogger<LocalValidationRunRepository>? logger = null)
@@ -120,7 +120,7 @@ public sealed class LocalValidationRunRepository(ILocalProjectDatabase database,
 
     /// <summary>
     /// 讀出投影時寫進 gl_control_total 的數字，這張表只有一列。筆數與合計是否相符，由 AuditCore 在
-    /// Finalize 時拿這些數字和目前 GL 的數字比對後判定；Infrastructure 不做審計判斷。
+    /// Finalize 時拿這些數字和目前 GL 的數字比對後判定。Infrastructure 不做審計判斷。
     /// </summary>
     private async Task<ValidationControlTotalsFacts?> ReadControlTotalsAsync(
         DbConnection connection,
@@ -196,7 +196,7 @@ public sealed class LocalValidationRunRepository(ILocalProjectDatabase database,
 
     /// <summary>
     /// 納入測試的分錄依金額絕對值分成幾個級距，算出各級距的筆數。分級的 CASE 與各級距的門檻由 AuditCore 提供，
-    /// 門檻是放大成整數的金額；這裡只執行那一句帶參數的 GROUP BY CASE。
+    /// 門檻是放大成整數的金額。這裡只執行那一句帶參數的 GROUP BY CASE。
     /// </summary>
     private async Task<IReadOnlyList<ValidationAmountBinCount>> ReadAmountDistributionAsync(
         DbConnection connection,
@@ -290,7 +290,7 @@ public sealed class LocalValidationRunRepository(ILocalProjectDatabase database,
     {
         await using var command = connection.CreateCommand();
         command.Transaction = transaction;
-        // 四類的判斷條件都取自 BlankRecordsCategoryPredicate，計數、明細與分頁用同一份；期外日期用 approval_date 判斷。
+        // 四類的判斷條件都取自 BlankRecordsCategoryPredicate，計數、明細與分頁用同一份。期外日期用 approval_date 判斷。
         // 四類都只看納入測試的分錄。
         // 日期在投影時已經正規化成 yyyy-MM-dd 字串，所以文字比大小就是日期先後。
         var columns = string.Join(",\n                ",
@@ -356,7 +356,7 @@ public sealed class LocalValidationRunRepository(ILocalProjectDatabase database,
     {
         await using var command = connection.CreateCommand();
         command.Transaction = transaction;
-        // 四類的旗標與 WHERE 都取自 BlankRecordsCategoryPredicate，而且都只看納入測試的分錄；這次沒有檢查的類別一律不成立。
+        // 四類的旗標與 WHERE 都取自 BlankRecordsCategoryPredicate，而且都只看納入測試的分錄。這次沒有檢查的類別一律不成立。
         var flags = string.Join(",\n                   ",
             BlankRecordsCategoryPredicate.All.Select(c =>
                 $"CASE WHEN {BlankRecordsCategoryPredicate.ScopedWhenChecked(c, database.Dialect, approvalDateAvailable)} THEN 1 ELSE 0 END"));

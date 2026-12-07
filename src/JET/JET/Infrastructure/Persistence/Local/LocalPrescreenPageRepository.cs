@@ -6,7 +6,7 @@ namespace JET.Infrastructure;
 /// <summary>
 /// 分頁讀出預篩選規則命中的分錄（SQLite）。規則的 WHERE 條件和 filter.preview 用同一個 <see cref="GlFilterWhereBuilder"/> 組出。
 /// 第四步明細與預篩選報告的明細、摘要筆數都從這裡取，列出哪些分錄由 <see cref="HitRowsPredicate"/> 決定。
-/// 列出整張命中傳票的規則，分頁的每一頁都會重算全部命中傳票；報告讀完整份明細時改用
+/// 列出整張命中傳票的規則，分頁的每一頁都會重算全部命中傳票。報告讀完整份明細時改用
 /// <see cref="IPrescreenHitEntryStreamRepository"/> 一個查詢讀完，讀出的分錄與順序和逐頁讀完相同。
 /// </summary>
 public sealed class LocalPrescreenPageRepository(ILocalProjectDatabase database)

@@ -19,7 +19,7 @@ public static class TypedFieldOperatorSets
     public static bool IsSetOperator(string op) => op is In or NotIn;
 }
 
-/// <summary>金額欄位的欄位值條件一定要填 <c>amountBasis</c>，值只能是這裡的兩個。</summary>
+/// <summary>金額欄位的 typed 條件與欄位值條件一定要填 <c>amountBasis</c>，值只能是這裡的兩個。</summary>
 public static class TypedAmountBasisNames
 {
     public const string Signed = "signed";
@@ -29,7 +29,7 @@ public static class TypedAmountBasisNames
 }
 
 /// <summary>
-/// 欄位值條件比較值的正規化規則只寫在這裡。Domain 的檢查與 AuditCore 組 SQL 都用它，兩邊才不會各算各的。
+/// typed 條件與欄位值條件比較值的正規化規則只寫在這裡。Domain 的檢查與 AuditCore 組 SQL 都用它，兩邊才不會各算各的。
 /// 文字：去掉頭尾空白、不分大小寫，和 SQL 那一側用的 UPPER(TRIM(...)) 相同。正規化後不能是空字串。
 /// 日期：依案件的日期選項，用 GL 同一個 <see cref="DateNormalizer"/> 解析。
 /// 金額：用 <see cref="MoneyScaling"/> 以 invariant culture 解析成 decimal，再依案件的 MoneyScale 放大成整數。
@@ -48,7 +48,7 @@ internal static class TypedFieldOperandRules
 
     internal static bool TryNormalizeDate(string? raw, DateParseOptions options, out string isoDate)
     {
-        // GL may represent a blank date as null; a comparison operand still requires an actual date.
+        // GL 的空白日期可以存成 null。條件裡用來比較的日期必須能解析。
         if (DateNormalizer.TryNormalize(raw, options, out var normalized) && normalized is not null)
         {
             isoDate = normalized;

@@ -534,8 +534,8 @@ public sealed class LocalImportRepository(ILocalProjectDatabase database, ILogge
     }
 
     /// <summary>
-    /// 檢查兩邊的欄名是不是同一組。順序可以不同，欄位順序以第一個來源為準；有多出或缺少的欄名就回 column_mismatch。
-    /// 追加時比的是已匯入的資料，一次匯入多個來源時比的是第一個來源；兩種情況共用同一句訊息。
+    /// 檢查兩邊的欄名是不是同一組。順序可以不同，欄位順序以第一個來源為準。有多出或缺少的欄名就回 column_mismatch。
+    /// 追加時比的是已匯入的資料，一次匯入多個來源時比的是第一個來源。兩種情況共用同一句訊息。
     /// </summary>
     internal static void EnsureColumnSetsMatch(
         string sourceFileName,

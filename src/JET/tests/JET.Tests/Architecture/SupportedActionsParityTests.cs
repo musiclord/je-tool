@@ -8,11 +8,12 @@ namespace JET.Tests.Architecture;
 /// <summary>
 /// 檢查前後端 action 清單是否一致：前端 <c>jet-api.js</c> 的
 /// <c>SUPPORTED_ACTIONS</c> 必須涵蓋後端 dispatcher 的 <c>RegisteredActions</c>。
-/// action 改名或新增只改一邊時，前端會拿到 unknown action 的 bridge_error；
+/// action 改名或新增只改一邊時，前端會拿到 unknown action 的 bridge_error。
 /// 這個測試比對兩邊的清單，讓不一致在測試時就失敗。
-/// 後端以 enableDevTools:true 組裝。dev.* 只在 Debug 註冊，但前端清單仍包含 dev.*，Release 由 system.ping 的
-/// devToolsEnabled 把面板藏起來，不從清單移除。五個 demo facade method 也同樣留在前端清單，
-/// 但 Release 組裝時不註冊它們的 handler，所以 Release 只出現在前端清單的 action 必須剛好是這五項。
+/// 這裡以 enableDevTools:true 組裝後端，所以 dev.* 一律註冊。桌面程式只在 Debug 組建打開這個開關。前端清單仍包含 dev.*，
+/// Release 組建由 system.ping 的 devToolsEnabled 把面板藏起來，不從清單移除。
+/// 載入示範案件與匯出示範檔的五個 action（project.loadDemo 與四個 demo.export*）也留在前端清單，
+/// 但後端只在 Debug 組建註冊它們的 handler。所以 Release 組建時，只出現在前端清單的 action 必須剛好是這五個。
 /// </summary>
 public sealed class SupportedActionsParityTests
 {

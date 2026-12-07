@@ -70,7 +70,7 @@ internal static class FilterVoucherPageReader
 
     /// <summary>
     /// 已儲存情境的傳票頁：命中讀 filter_hit，符合第幾組第幾條讀 filter_hit_condition，都以情境編號
-    /// <paramref name="scenarioId"/> 取出；只看命中傳票裡的分錄，聚合與分頁和草稿相同。
+    /// <paramref name="scenarioId"/> 取出。只看命中傳票裡的分錄，聚合與分頁和草稿相同。
     /// </summary>
     internal static async Task<FilterVoucherPage> ReadSavedAsync(DbConnection connection, ISqlDialect dialect, string prefix,
         int scenarioId, FilterScenarioSpec scenario, FilterConditionContext context, string? voucherNumber, PageRequest request,
@@ -158,7 +158,7 @@ internal static class FilterVoucherPageReader
             throw new JetActionException(JetErrorCodes.InvalidPayload, "無法接續上一頁，請重新預覽。");
         command.AddWithValue("@document", voucherNumber);
         command.AddWithValue("@afterId", afterId);
-        // 明細只看 @document 這一張傳票，「這張傳票有命中的分錄」直接比對 @document，整個查詢只判斷一次；
+        // 明細只看 @document 這一張傳票，「這張傳票有命中的分錄」直接比對 @document，整個查詢只判斷一次。
         // 若比對外層每一列的傳票號碼，每一列都要重掃整張傳票，大傳票的工作量會隨分錄數平方成長。
         command.CommandText = cte + "SELECT e.entry_id,e.voucher_number,e.line_item,e.gl_date,e.approval_date,"
             + "e.account_number,e.account_name,e.description,e.amount_scaled,e.dr_cr,e.is_hit"

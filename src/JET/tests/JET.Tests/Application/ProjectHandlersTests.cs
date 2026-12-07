@@ -340,7 +340,7 @@ public sealed class ProjectHandlersTests
     {
         using var host = new HandlerTestHost();
 
-        // 建立案件，畫面預設的選項就是 sqlite。
+        // 建立案件時和畫面一樣不送 databaseProvider，案件一律建成 sqlite。
         var created = await host.DispatchAsync("project.create", CreatePayload);
         Assert.True(created.GetProperty("ok").GetBoolean());
         var projectId = created.GetProperty("projectId").GetString()!;

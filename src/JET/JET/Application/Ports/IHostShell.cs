@@ -30,7 +30,7 @@ public interface IHostShell
 }
 
 /// <summary>
-/// 可以指定起始資料夾的檔案對話框。這個介面是 internal，前端送來的 payload 沒有辦法指定起始資料夾；
+/// 可以指定起始資料夾的檔案對話框。這個介面是 internal，前端送來的 payload 沒有辦法指定起始資料夾。
 /// 起始資料夾由 Application 依目前開啟的案件決定。
 /// </summary>
 internal interface IProjectAwareHostShell : IHostShell

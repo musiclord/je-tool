@@ -143,7 +143,7 @@
     </div>
 
     <!-- 流程總覽是按標題列「總覽」按鈕開啟的補充視窗（modal overlay）。
-         它只供檢視，除了導航之外不改變流程狀態，資料全部讀自現有的 state（見 app.js 的 renderOverview）。
+         它只供檢視，不改變流程狀態，資料全部讀自現有的 state（見 app.js 的 renderOverview）。
          背景遮罩不算控制項，所以沒有 data-action，點擊關閉由 app.js 的 bindOverviewDialog 依 class 綁定。卡片內的 ✕ 與內容由 app.js 在開啟時填入。
          是否顯示由只屬於畫面的 state.overviewOpen 決定，app.js 依它切換 [hidden]。 -->
     <div class="overview-modal" hidden>

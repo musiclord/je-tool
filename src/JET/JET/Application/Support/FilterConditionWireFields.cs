@@ -3,7 +3,7 @@ using System.Text.Json;
 namespace JET.Application;
 
 /// <summary>
-/// 已存條件的格式只在這裡決定。後端儲存時，每條條件只留下它的類型用得到的欄位；其他已存的情境要到下一次儲存時才整理。
+/// 已儲存條件的格式只在這裡決定。後端儲存時，每條條件只留下它的類型用得到的欄位，其他已儲存的情境要到下一次儲存時才整理。
 /// 前端送出的格式不受影響。
 /// 儲存一個情境時，每一條條件只保留 type、join 和下表列出的屬性，情境層與條件組層原樣保留。
 /// </summary>
@@ -11,7 +11,7 @@ internal static class FilterConditionWireFields
 {
     /// <summary>
     /// 每種條件類型除了 type、join 之外用得到的屬性。來源是解析、驗證、編譯、讀回文字、
-    /// 底稿說明與前端讀取的位置；FilterConditionWireFieldsTests 核對整理前後這些結果完全相同，並核對表上的類型和解析器一一對應。
+    /// 底稿說明與前端讀取的位置。FilterConditionWireFieldsTests 核對整理前後這些結果完全相同，並核對表上的類型和解析器一一對應。
     /// </summary>
     internal static readonly IReadOnlyDictionary<string, IReadOnlyList<string>> UsedByType =
         new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal)

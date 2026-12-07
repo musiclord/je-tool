@@ -61,8 +61,8 @@ namespace JET
         }
 
         /// <summary>
-        /// 視窗外觀屬於 host chrome。designer 檔不手動修改，所以在這裡改掉預設的 800×450，
-        /// 因為前端的三欄版面至少需要約 1000px 寬。
+        /// 視窗外觀屬於 host chrome，designer 檔不手動修改，所以改在這裡設定。
+        /// 前端的三欄版面至少需要約 1000px 寬，所以這裡改掉預設的 800×450。
         /// </summary>
         private void ConfigureWindowChrome()
         {
@@ -208,14 +208,14 @@ namespace JET
         /// 等 WebView2 的事件處理常式返回之後，在 UI 訊息迴圈的下一輪才開啟對話框，避免重入造成崩潰。
         ///
         /// WebView2 不支援在它的事件處理常式裡同步開啟強制回應的對話框或巢狀訊息迴圈，例如
-        /// <c>OpenFileDialog.ShowDialog</c>；bridge 就是從 <c>WebMessageReceived</c> 這個事件處理常式進來的。
+        /// <c>OpenFileDialog.ShowDialog</c>。bridge 就是從 <c>WebMessageReceived</c> 這個事件處理常式進來的。
         /// 這麼做會造成重入，瀏覽器程序以 <c>0x80000003</c> 崩潰，整個程式直接關閉，也看不到 .NET 例外。
-        /// WebView2 文件「Threading model」的 Reentrancy 一節寫明「請把工作排到事件處理常式完成之後再執行」；
+        /// WebView2 文件「Threading model」的 Reentrancy 一節寫明「請把工作排到事件處理常式完成之後再執行」。
         /// WebView2Feedback 的 #2946、#4648、#3028 是同一種崩潰的回報。
         ///
         /// 作法是用 <see cref="System.Windows.Forms.Control.BeginInvoke(Delegate)"/> 把對話框排進 UI 訊息迴圈的下一輪。
         /// bridge 端 <c>await</c> 這個還沒完成的 Task 時，<c>WebMessageReceived</c> 會先返回，原生回呼也跟著結束，
-        /// 排進去的對話框才在最外層執行，不再是重入；結果經 Task 傳回。效果和官方範例的
+        /// 排進去的對話框才在最外層執行，不再是重入。結果經 Task 傳回。效果和官方範例的
         /// <c>SynchronizationContext.Current.Post</c> 相同，但 <c>BeginInvoke</c> 不需要 <c>SynchronizationContext.Current</c>
         /// 有值，從任何執行緒都能轉回 UI 執行緒，也和本檔 <see cref="RequestExit"/> 延後執行的作法一致。
         /// </summary>
@@ -407,7 +407,7 @@ namespace JET
             }
             catch (Exception)
             {
-                // WebView 已經拆除或初始化失敗時，只能由 host 直接關閉；真正 Close 之前仍要先取得共用的閘。
+                // WebView 已經拆除或初始化失敗時，只能由 host 直接關閉。真正 Close 之前仍要先取得共用的閘。
                 RequestExit();
             }
             finally
@@ -516,7 +516,7 @@ namespace JET
             {
                 _webViewUnusable = true;
                 var requestsStopped = _dispatcher.CancellationRegistry.CancelAll();
-                // Leave the WebView callback before showing a native dialog; do not reload into an orphan session.
+                // 等 WebView2 的回呼結束後，再顯示錯誤訊息並關閉視窗。
                 BeginInvoke(new Action(async () =>
                 {
                     if (IsDisposed || Disposing) return;
@@ -536,7 +536,7 @@ namespace JET
                     "JET 畫面暫時沒有回應，持續無法操作時請重新開啟 JET，並確認最近一次操作的結果。",
                     "JET 畫面暫時沒有回應", MessageBoxButtons.OK, MessageBoxIcon.Warning)));
             }
-            // GPU and subframe failures can recover automatically; they do not end the application's session.
+            // WebView2 可以自行恢復圖形處理程序與子框架的異常，這兩種情形會保留目前的工作階段。
         }
 
         private static string GetDefaultWebViewUserDataFolder() =>

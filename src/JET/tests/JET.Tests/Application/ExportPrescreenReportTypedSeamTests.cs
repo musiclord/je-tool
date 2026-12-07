@@ -170,7 +170,7 @@ public sealed class ExportPrescreenReportTypedSeamTests
                     naReason = "尚未完成科目配對",
                     count = 0L
                 },
-                // 保存的預篩選結果要記下那次用的 0 的個數，報告從這裡讀取。這則測試不核對個數，帶 6 即可。
+                // 儲存的預篩選結果要記下那次用的 0 的個數，報告從這裡讀取。這則測試不核對個數，帶 6 即可。
                 trailingZeros = new { status = "V", count = 10_000L, zerosThreshold = 6 },
                 preparerSummary = new
                 {
@@ -492,7 +492,7 @@ public sealed class ExportPrescreenReportTypedSeamTests
             CancellationToken cancellationToken) =>
             throw new NotSupportedException();
 
-        // 正式匯出會重新判定索引；替身套用相同的 predicate。
+        // 正式匯出會重新判定索引，替身也套用相同的 predicate。
         public Task<int> MarkStaleAsync(
             string projectId,
             Func<Report, bool> predicate,

@@ -9,8 +9,8 @@ using Xunit;
 namespace JET.Tests.Application;
 
 /// <summary>
-/// 第五步情境無法執行時的原因句。
-/// 損毀的條件在開案時只寫一次「條件內容無法讀取」，儲存時標在那一條條件上，原句與英文代碼只寫進支援日誌。
+/// 這組測試逐字核對第五步篩選情境需要修改、無法儲存或無法重新計算時回報的原因句。
+/// 條件內容損毀時，開案只寫一次「條件內容無法讀取」，儲存時則標在那一條條件上。是哪一種損毀，只用英文原因代號寫進支援日誌。
 /// 條件用到的欄位已不存在時寫「此條件使用的欄位已不存在」。科目分類寫第四步分類設定裡目前的名稱。
 /// 預期句子一律寫死，不由被測程式算出。所有資料都是合成值。
 /// </summary>
@@ -28,7 +28,7 @@ public sealed class FilterScenarioReasonTextTests
         using var host = new HandlerTestHost();
         var context = await DemoProjectPipeline.SetupAsync(host, databaseProvider: provider);
         await CommitTwoAsync(host);
-        // 第 1 組的結合方式與第 2 條的借貸限定都損毀；第 3 條是使用者看得懂的已停用條件。
+        // 第 1 組的結合方式與第 2 條的借貸限定都損毀，第 3 條是使用者看得懂的已停用條件。
         await RewriteDefinitionAsync(host, context.ProjectId, provider, 1, definition =>
         {
             definition["logicVersion"] = OlderVersion;

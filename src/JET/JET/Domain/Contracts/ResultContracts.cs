@@ -56,9 +56,9 @@ public interface IResultStaleStateStore
 }
 
 /// <summary>
-/// 已保存的篩選情境定義，存在 filter_scenario，最多 10 個。
+/// 已儲存的篩選情境定義，存在 filter_scenario，最多 10 個。
 /// DefinitionJson 是情境的 JSON，包含 name、rationale 與 groups，重開案件時原樣送回畫面。
-/// 儲存情境時，這個情境的每條條件只留下這種類型用得到的欄位，這份欄位清單寫在 FilterConditionWireFields；
+/// 儲存情境時，這個情境的每條條件只留下這種類型用得到的欄位，這份欄位清單寫在 FilterConditionWireFields。
 /// 情境層與條件組層照原內容保留，其他情境存下的內容不動。
 /// Position 是畫面上的順序，從 1 起算。<see cref="ScenarioId"/> 是這個情境固定不變的編號，結果依它存放，
 /// 移除別的情境時也不會改變。沒有指定時等於 Position，所以一次寫入整批的新清單就是 1 到 n。
@@ -83,7 +83,7 @@ public interface IFilterScenarioStore
 
     /// <summary>
     /// 移除一個情境。同一個交易裡刪掉它的定義與結果，後面的情境在畫面上的順序往前補。
-    /// 其他情境的定義、保存時間與結果都保持原樣，也不重新計算，結果過期旗標同樣不變。
+    /// 其他情境的定義、儲存時間與結果都保持原樣，也不重新計算，結果過期旗標同樣不變。
     /// </summary>
     Task RemoveAsync(
         string projectId,
@@ -91,7 +91,7 @@ public interface IFilterScenarioStore
         CancellationToken cancellationToken);
 
     /// <summary>
-    /// 只改一個情境的名稱、動機、定義與保存時間，依 <see cref="SavedFilterScenario.ScenarioId"/> 找到那一筆。
+    /// 只改一個情境的名稱、動機、定義與儲存時間，依 <see cref="SavedFilterScenario.ScenarioId"/> 找到那一筆。
     /// 條件沒有改變，所以存好的結果、其他情境與結果過期旗標都不動。
     /// </summary>
     Task RenameAsync(

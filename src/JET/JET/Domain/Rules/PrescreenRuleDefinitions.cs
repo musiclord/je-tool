@@ -49,7 +49,7 @@ public static class PrescreenRuleDefinitions
     private static readonly JetRulePrerequisite AuthorizedPreparer = new(JetRulePrerequisiteKind.AuthorizedPreparer);
     private static readonly JetRulePrerequisite HolidayCalendar = new(JetRulePrerequisiteKind.HolidayCalendar);
 
-    /// <summary>十二條規則，依目錄順序；第四步卡片、流程總覽與報告都照這個順序列出。</summary>
+    /// <summary>十二條規則，依目錄順序。第四步卡片、流程總覽與報告都照這個順序列出。</summary>
     public static IReadOnlyList<PrescreenRuleDefinition> All { get; } =
     [
         RowTag(PrescreenRuleKeys.PrepPeriodApproval, "prep_period_approval", "期末財報準備日起核准之分錄", "財報準備日起核准", "R1",

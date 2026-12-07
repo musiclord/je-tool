@@ -126,7 +126,7 @@ public sealed class DemoHandlersTests
         }));
         Assert.Equal(DemoDataFactory.TbAccountCount, tbCommit.GetProperty("projectedRowCount").GetInt32());
 
-        // 5. 投影後整份 GL 的 scaled 淨額為 0，這是示範傳票逐張平衡的端到端佐證。
+        // 5. 投影後整份 GL 的 scaled 淨額為 0，確認示範資料經過匯入與投影後，借方與貸方總額仍然相抵。
         var db = new SqliteProjectDatabase(new JetProjectFolder(host.ProjectsRoot));
         await using (var connection = db.CreateConnection(projectId))
         {

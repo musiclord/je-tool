@@ -130,8 +130,8 @@ internal static class GlExcludedPopulation
     }
 
     /// <summary>
-    /// 檢查「有沒有配對過帳狀態欄位」和「有沒有提供過帳狀態設定」是否一致，並整理出可以直接保存、逐列分類用的設定。
-    /// 接受的值先去掉頭尾空白並丟掉空字串，再不分大小寫去掉重複；重複的值保留第一次出現的寫法與順序。
+    /// 檢查「有沒有配對過帳狀態欄位」和「有沒有提供過帳狀態設定」是否一致，並整理出可以直接儲存、逐列分類用的設定。
+    /// 接受的值先去掉頭尾空白並丟掉空字串，再不分大小寫去掉重複。重複的值保留第一次出現的寫法與順序。
     /// </summary>
     internal static GlPostingStatusPolicy? NormalizePolicy(
         bool postingStatusMapped,
@@ -210,7 +210,7 @@ internal static class GlExcludedPopulation
 
     /// <summary>
     /// 傳入的過帳狀態設定已經由 <see cref="NormalizePolicy"/> 整理過，這裡不再整理一次。
-    /// 每次呼叫仍會建立一個 <see cref="GlExcludedPopulationMatcher"/>；要逐列分類時改用
+    /// 每次呼叫仍會建立一個 <see cref="GlExcludedPopulationMatcher"/>。要逐列分類時改用
     /// <see cref="ClassifyWithMatcher"/>，重用同一個。
     /// </summary>
     internal static GlExcludedPopulationClassification ClassifyNormalized(

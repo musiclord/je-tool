@@ -191,7 +191,7 @@ internal sealed partial class GlFilterWhereBuilder(
                 return predicates.ManualRevenueEntry(parameters, schemaPrefix);
 
             case FilterConditionType.PreparerEqualsApprover:
-                // 編製與核准同一人要求 created_by 與 approved_by 都不是空白，而且兩者相等。
+                // 編製人員與核准人員相同要求 created_by 與 approved_by 都不是空白，而且兩者相等。
                 return predicates.PreparerEqualsApprover();
 
             default:

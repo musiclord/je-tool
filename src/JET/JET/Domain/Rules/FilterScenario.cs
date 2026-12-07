@@ -44,13 +44,13 @@ public static class FilterScenarioLimits
     /// </summary>
     public const int MaxCategoryIdsPerSide = 100;
 
-    /// <summary>欄位值條件每條值清單的上限：符合清單、包含任一文字、開頭或結尾符合與尾數，每條要有 1 到 100 個值。</summary>
+    /// <summary>攸關資料元素條件與欄位值條件裡，可以填多個值的比較方式每條要有 1 到 100 個值。</summary>
     public const int MaxTypedInValuesPerRule = 100;
 
     public const int MaxCompiledParameters = 2_000;
 
     /// <summary>
-    /// 每個案件可保存的篩選情境上限，filter.commit 的 handler 與 AuditCore 的規劃共用這個值。
+    /// 每個案件可儲存的篩選情境上限，filter.commit 的 handler 與 AuditCore 的規劃共用這個值。
     /// 前端 ui-core.js 的 FILTER_MAX_SAVED_SCENARIOS 是同一個值的副本，只用來在畫面上先提示，由架構測試確認兩邊一致。
     /// </summary>
     public const int MaxSavedScenarios = 10;
@@ -86,7 +86,7 @@ public static class AccountPairModes
 
 /// <summary>
 /// 特殊科目類別配對（specialAccountCategoryPair）的三種模式。每個模式同時指定借方類別 A、貸方類別 B，
-/// 以及兩者要「存在」還是「不存在」。它和 AccountPairModes 以其中一側為準的模式是不同的條件，見 GlRulePredicates。
+/// 以及兩者要「存在」還是「不存在」。這組模式刻意和 AccountPairModes 分開，兩者是不同的條件，見 GlRulePredicates。
 /// </summary>
 public static class SpecialAccountCategoryPairModes
 {
@@ -145,10 +145,10 @@ public sealed record FilterConditionSpec(
     internal IReadOnlyList<string> EffectiveCreditCategoryIds =>
         AccountPairCategorySelection.Canonicalize(CreditCategoryIds);
 
-    /// <summary>欄位值條件選的攸關資料元素欄位身分（`rde.&lt;32 lowercase hex&gt;`）。核心 GL 欄位改用 Field。</summary>
+    /// <summary>攸關資料元素條件與欄位值條件所選的攸關資料元素欄位身分（`rde.&lt;32 lowercase hex&gt;`）。欄位值條件選核心 GL 欄位時改用 Field。</summary>
     public string? FieldId { get; init; }
 
-    /// <summary>欄位值條件的比較方式代號（各欄位種類能用的見 <see cref="FieldValueConditions.Operators"/>）。</summary>
+    /// <summary>攸關資料元素條件與欄位值條件的比較方式代號（各欄位種類能用的見 <see cref="TypedFieldOperatorSets"/> 與 <see cref="FieldValueConditions.Operators"/>）。</summary>
     public string? TypedOperator { get; init; }
 
     /// <summary>單一比較值 `value` 的原始 wire 字串。null 表示 wire 沒有帶這個值。</summary>
@@ -163,7 +163,7 @@ public sealed record FilterConditionSpec(
     /// <summary>值清單 `values`。null 表示 wire 沒有帶陣列，空陣列由驗證擋下。</summary>
     public IReadOnlyList<string>? TypedValues { get; init; }
 
-    /// <summary>金額欄位的欄位值條件必填的 `amountBasis` 原始 wire 字串。其他欄位的條件不能帶它。</summary>
+    /// <summary>金額欄位的條件必填的 `amountBasis` 原始 wire 字串。其他欄位的條件不能帶它。</summary>
     public string? AmountBasis { get; init; }
 
     // 空白值的處理方式。null 表示情境存檔時沒有這個欄位，比對時當成不含空白。
@@ -291,7 +291,7 @@ public sealed record FilterValidationContext(
         AccountCategoryBuiltIns.All.Select(static category => category.CategoryId).ToArray();
 
     /// <summary>
-    /// 目前案件已確認配對的攸關資料元素欄位，欄位值條件只能選這裡的欄位。預設是空集合，這時任何用到攸關資料元素欄位的
+    /// 目前案件已確認配對的攸關資料元素欄位。條件要用攸關資料元素欄位時只能選這裡的欄位。預設是空集合，這時任何用到攸關資料元素欄位的
     /// 條件，都會因為欄位不存在而被擋下，避免誤放行。
     /// </summary>
     public IReadOnlyList<GlRdeFieldMetadata> RdeFields { get; init; } = [];
@@ -755,7 +755,7 @@ public static partial class FilterScenarioValidator
 
     private static string DateFormatReason(string? value) => $"日期「{value}」無法辨識，請以 2026-12-31 的格式輸入";
 
-    /// <summary>金額不是數字時的原因。解析情境時讀到的金額不是數字，也用這一句。</summary>
+    /// <summary>條件裡的金額比較值不是數字時的原因。</summary>
     internal static string AmountFormatReason(string? value) => $"金額「{value}」不是數字";
 
     internal static string ValueCountReason(int max) => $"請填 1 到 {max} 個值";

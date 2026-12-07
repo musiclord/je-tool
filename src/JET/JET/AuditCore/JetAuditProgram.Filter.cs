@@ -12,7 +12,7 @@ internal sealed record CanonicalFilterDocument(
     FilterScenarioSpec Spec);
 
 /// <summary>
-/// Application 交來的輸入，用於 <c>filter.preview</c>、<c>filter.commit</c> 或一次處理一個情境的動作。
+/// Application 交來的輸入，用於 <c>filter.preview</c>、<c>filter.commit</c>，以及儲存、移除與重新檢查情境的動作。
 /// 一次能帶的情境數量有上限。
 /// </summary>
 internal sealed record FilterRequest(
@@ -75,7 +75,7 @@ public static partial class JetAuditProgram
     private const int MaxFilterScenarios = FilterScenarioLimits.MaxSavedScenarios;
 
     /// <summary>
-    /// 一次只存、刪或重新檢查一個情境的三個動作。它們仍然整批發布，但每一份情境都已由 Application 逐筆檢查過，
+    /// 儲存、移除與重新檢查情境的三個動作。每一份情境都已由 Application 逐筆檢查過，
     /// 所以這裡只做不套儲存規則的安全檢查。正在編輯的那一份已經用儲存規則檢查過，其他情境照資料庫裡的原樣保留，
     /// 也不套用儲存規則。這三個動作一定要帶 definitions。
     /// </summary>
@@ -148,7 +148,7 @@ public static partial class JetAuditProgram
             // filter.commit 的 handler 逐份解析情境時，每解析一份，就把到目前為止解析好的情境交給 Plan 檢查一次。這時還沒有 definitions，
             // 所以這時只做檢查，還不建立發布項目。最後要執行的那一次一定會帶 definitions，即使是空陣列也會帶，
             // 這時才把每份 definition 和它的 Spec 配成一個發布項目。
-            // 一次處理一個情境的三個動作沒有這段逐份檢查的過程，所以一定要帶 definitions。
+            // 儲存、移除與重新檢查情境的三個動作沒有這段逐份檢查的過程，所以一定要帶 definitions。
             if (definitions is null)
             {
                 if (ReviewedBatchActions.Contains(request.ActionName))

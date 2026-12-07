@@ -43,7 +43,7 @@ internal sealed class QuotedLineBreakTally
         }
     }
 
-    /// <summary>有這種資料時寫一筆支援日誌並回傳提醒句；沒有時回 null。</summary>
+    /// <summary>有這種資料時寫一筆支援日誌並回傳提醒句。沒有時回 null。</summary>
     public string? Warning(string fileName, int sourceNo, ILogger? logger)
     {
         if (Count == 0)

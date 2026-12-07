@@ -601,7 +601,7 @@ public sealed class ActionContractTests(DemoProjectFixture fixture) : IClassFixt
         var mapping = JsonShape.Obj(data, "mapping");
         var glMapping = JsonShape.Obj(mapping, "gl");
         // availableGlFields：前端依後端算好的可用欄位停用第五步的入口。
-        // fillDownFields 與 fillDownCount：確認配對時往下填補空白的欄位與格數，跟著配對保存，重開案件後第三步摘要也列得出來。
+        // fillDownFields 與 fillDownCount：確認配對時往下填補空白的欄位與格數，跟著配對一起儲存，重開案件後第三步摘要也列得出來。
         JsonShape.HasExactKeys(
             glMapping,
             "mapping", "amountMode", "approvalDateMode", "postingStatusPolicy",
@@ -974,7 +974,7 @@ public sealed class ActionContractTests(DemoProjectFixture fixture) : IClassFixt
     [Fact]
     public async Task ExportAccountMappingTemplate_ResponseShape_IsLocked()
     {
-        // 範本是工作檔，所以回應只帶完整路徑讓前端顯示，不帶報告物件，也不會列進報告清單。
+        // 範本是工作檔，所以回應帶完整路徑讓前端顯示，不帶報告物件，也不會列進報告清單。
         using var host = new HandlerTestHost();
         await DemoProjectPipeline.SetupAsync(host);
         var validation = await host.DispatchAsync("validate.run");

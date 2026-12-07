@@ -31,8 +31,8 @@ public static class ProjectMetadataRules
             throw new JetActionException(JetErrorCodes.InvalidPayload, PeriodStartAfterEnd, "periodStart");
     }
 
-    // 查核期間建案後不能修改，所以年份明顯打錯時在建案當下就擋下來。這個範圍和來源資料寬鬆解析日期時，
-    // 以及 Excel 日期型儲存格接受的年份相同。
+    // 查核期間建案後不能修改，所以年份明顯打錯時在建案當下就擋下來。這個範圍和來源資料寬鬆解析日期時接受的年份相同，
+    // 確認配對後提醒年份異常的日期也用同一個範圍。
     private static bool IsSupportedPeriodYear(string date)
         => DateOnly.ParseExact(date, "yyyy-MM-dd", CultureInfo.InvariantCulture).Year is >= 1900 and <= 2100;
 

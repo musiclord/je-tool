@@ -109,7 +109,7 @@ internal sealed class ExportProgressUpdate(
     [JsonIgnore]
     public long? CompletedSheetRows { get; init; }
 
-    /// <summary>剛寫完的那張工作表有幾列標了符合條件；沒有符合標記欄的工作表是 null。</summary>
+    /// <summary>剛寫完的那張工作表有幾列標了符合條件。沒有符合標記欄的工作表是 null。</summary>
     [JsonIgnore]
     public long? CompletedSheetMarkedRows { get; init; }
 }

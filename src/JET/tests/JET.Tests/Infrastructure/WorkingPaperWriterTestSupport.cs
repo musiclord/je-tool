@@ -15,17 +15,17 @@ namespace JET.Tests.Infrastructure;
 
 /// <summary>
 /// 匯出底稿 SAX 寫出器測試共用的組裝、合成資料與讀回工具。
-/// 寫出器把底稿寫到 MemoryStream，再用 ClosedXML 讀回來斷言。測試端可以用 ClosedXML，寫出器本身不用。
+/// 測試讓寫出器把底稿寫到 MemoryStream，再用 ClosedXML 讀回來斷言。測試端可以用 ClosedXML，寫出器本身不用。
 ///
 /// 預期值的來源：
 ///   - 封面與固定文字：測試裡寫死的儲存格內容、合併範圍與表名。
-///   - step1 系列的資料列：另外用參數化 SQL 重新計算（DemoProjectPipeline.QueryScalarAsync），
+///   - step1 系列的資料列：另外用 SQL 重新計算（DemoProjectPipeline.QueryScalarAsync），
 ///     不只確認有資料，還核對數值與對象，例如科目差異、名單筆數與差異不為 0 的科目。
 ///
 /// 測試用的 GL 以 InlineWorkbookProject 自行建立，金額用旗標模式：借方旗標 1 是借方、0 是貸方，
 /// amount_scaled 依旗標取 |金額| 的正負號。借貸平衡與否、完整性差異是否為 0 都可以控制，
 /// 用來確認 step1-1 的例外表與 step1-3 這些條件表會不會出現。
-/// 寫出器直接注入真的 SQLite repository，做法和 PreparerSummaryExportTests 直接建立 repository 相同。
+/// 測試直接建立真的 SQLite repository 注入寫出器，做法和 PreparerSummaryExportTests 直接建立 repository 相同。
 /// </summary>
 internal static class WorkingPaperWriterTestSupport
 {

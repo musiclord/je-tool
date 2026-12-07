@@ -8,7 +8,7 @@ namespace JET.Infrastructure;
 
 /// <summary>
 /// 資料預覽（query.dataPreview）用的唯讀查詢。一次最多回 200 列，不會回整份資料。
-/// 筆數、最小值與最大值都用集合式 SQL 在資料庫裡算；金額的顯示值由 C# 的 decimal 從放大成整數的金額換算，結果精確。
+/// 筆數、最小值與最大值都用集合式 SQL 在資料庫裡算。金額的顯示值由 C# 的 decimal 從放大成整數的金額換算，結果精確。
 /// </summary>
 public sealed class LocalDataPreviewRepository(ILocalProjectDatabase database) : IDataPreviewRepository
 {
@@ -80,7 +80,7 @@ public sealed class LocalDataPreviewRepository(ILocalProjectDatabase database) :
     private static DataPreviewResult SchemaOverviewPreview() =>
         DataPreviewSchemaOverview.Build(SchemaOverviewColumns);
 
-    /// <summary>已匯入的國定假日與補班日，依日期升冪；這一頁沒有概況統計。</summary>
+    /// <summary>已匯入的國定假日與補班日，依日期升冪。這一頁沒有概況統計。</summary>
     private static async Task<DataPreviewResult> CalendarPreviewAsync(
         DbConnection connection,
         int limit,
@@ -126,7 +126,7 @@ public sealed class LocalDataPreviewRepository(ILocalProjectDatabase database) :
     }
 
     /// <summary>
-    /// 已存科目配對的預覽，一次只讀一頁。直接讀存好的科目配對，不重新解讀當初匯入的檔案；
+    /// 已存科目配對的預覽，一次只讀一頁。直接讀存好的科目配對，不重新解讀當初匯入的檔案。
     /// 沒有存名稱的科目，名稱照全科目表的取法顯示。
     /// </summary>
     private Task<DataPreviewResult> AccountMappingsPreviewAsync(
@@ -172,7 +172,7 @@ public sealed class LocalDataPreviewRepository(ILocalProjectDatabase database) :
     }
 
     /// <summary>
-    /// PBC-GL 與 PBC-TB 的預覽。columns 是這份資料最新一個批次的正規化欄名，和欄位配對下拉選單裡的完全相同；
+    /// PBC-GL 與 PBC-TB 的預覽。columns 是這份資料最新一個批次的正規化欄名，和欄位配對下拉選單裡的完全相同。
     /// rows 從匯入暫存表的 row_json 依 row_number 讀出一頁，某一列沒有的欄位回 null。
     /// </summary>
     private static async Task<DataPreviewResult> StagingPreviewAsync(
@@ -309,7 +309,7 @@ public sealed class LocalDataPreviewRepository(ILocalProjectDatabase database) :
         long? totalCount = null;
         GlExcludedPreviewStats? stats = null;
 
-        // 只在第一頁計算總數與五種原因的筆數；換頁沿用第一頁的數字。
+        // 只在第一頁計算總數與五種原因的筆數。換頁沿用第一頁的數字。
         // 只看一種原因時總數是那種原因的筆數，五種筆數仍描述全部未納入測試的分錄。
         if (offset == 0)
         {

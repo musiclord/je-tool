@@ -75,14 +75,14 @@
         preview.countsWholeVoucherRows ? WHOLE_VOUCHER_ROWS_NOTE : '參考分錄不計入分錄筆數') + '</div>' +
       '<div class="filter-voucher-host"></div>';
   }
-  // 給 app.js 的 JetMotion 比對用的識別。識別跟著同一份預覽結果走，不依位置決定，因為草稿預覽與各個已存情境的清單可能同時在畫面上，各自要有一組識別。
+  // 給 app.js 的 JetMotion 比對用的識別。識別跟著同一份預覽結果走，不依位置決定，因為草稿預覽與各個已儲存情境的清單可能同時在畫面上，各自要有一組識別。
   var motionIds = new WeakMap();
   var motionSerial = 0;
   function motionId(preview) {
     if (!motionIds.has(preview)) { motionSerial += 1; motionIds.set(preview, 'vouchers-' + motionSerial); }
     return motionIds.get(preview);
   }
-  // stillCurrent 由呼叫端提供，用來判斷這份預覽結果是否仍是畫面上正在用的那一份。換了案件、已存清單、版本或條件之後就不是了，
+  // stillCurrent 由呼叫端提供，用來判斷這份預覽結果是否仍是畫面上正在用的那一份。換了案件、已儲存的情境清單、版本或條件之後就不是了，
   // 這時才回來的換頁與分錄讀取結果一律丟掉。同一份結果重畫時不必再提供，會沿用第一次掛上時給的函式。
   function mount(host, preview, stillCurrent) {
     if (!host || !preview || !preview.voucherPage) { return; }

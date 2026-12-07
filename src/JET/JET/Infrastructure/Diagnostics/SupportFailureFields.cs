@@ -5,13 +5,13 @@ namespace JET.Infrastructure;
 
 /// <summary>
 /// 失敗事件的通用欄位：各層記下的階段（failure_stage）與去識別位置，以及檔案錯誤的分類與 Windows 錯誤碼。
-/// 位置欄位只收白名單內的鍵；值只能是數字、布林或程式代號，不收檔名、欄名或資料值。
+/// 位置欄位只收白名單內的鍵。值只能是數字、布林或程式代號，不收檔名、欄名或資料值。
 /// </summary>
 internal static partial class SupportFailureFields
 {
     private static readonly HashSet<string> AllowedContextFields = new(StringComparer.Ordinal)
     {
-        // 報告與底稿：寫入或發布失敗的是哪一種報告；發布失敗時，同名正式檔是否被其他程式開著、是否唯讀。
+        // 報告與底稿：寫入或發布失敗的是哪一種報告。發布失敗時，同名正式檔是否被其他程式開著、是否唯讀。
         "report_kind",
         "final_in_use",
         "final_read_only",

@@ -1476,7 +1476,7 @@ internal sealed partial class WorkingPaperWriter
 
     /// <summary>
     /// step3 與 step4 共用的前三列表頭：A1 公司名稱、A2 財務報表期間、A3 副標題「證實測試 - 會計分錄及其他調整」。
-    /// step1 系列用的是 <see cref="WriteCommonHeader"/>，內容是測試資料期間與財報準備開始日；
+    /// step1 系列用的是 <see cref="WriteCommonHeader"/>，內容是測試資料期間與期末財報準備日。
     /// 兩組表頭的內容不同，所以分開寫。
     /// </summary>
     private static void WriteSubstantiveHeader(SheetWriter sheet, WorkingPaperContext context)
@@ -1547,8 +1547,8 @@ internal sealed partial class WorkingPaperWriter
 
     /// <summary>
     /// step2 的一列資料。A 欄是呼叫端給的樣本序號，B 傳票號碼，C 科目編號，D 科目名稱，
-    /// E 借貸代號，沒有時留白，規則見 InfSampleDisplayValues；F 是借方減貸方的帶號金額，G 總帳日期，H 核准日，
-    /// I 編製人員，J 分錄來源，取 GL 整理後的值；K 摘要，L 核准人員。M 到 S 欄的結果 A 到 G 與 T 欄的說明留給使用者填寫。
+    /// E 借貸代號，沒有時留白，規則見 InfSampleDisplayValues。F 是借方減貸方的帶號金額，G 總帳日期，H 核准日，
+    /// I 編製人員，J 是 GL 整理後的分錄來源，K 摘要，L 核准人員。M 到 S 欄的結果 A 到 G 與 T 欄的說明留給使用者填寫。
     /// U 欄起是所選情境用到的攸關資料元素欄，同一個欄位只出現一次，順序照已確認配對裡的欄位順序。
     /// </summary>
     private static IReadOnlyList<WorkingPaperDisplayCell> ProjectInfSample(

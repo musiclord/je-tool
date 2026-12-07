@@ -21,7 +21,7 @@ internal static class FilterHitInsertSql
         + $"WHERE {populationPredicateSql} AND ({scenarioPredicateSql});";
 
     /// <summary>
-    /// 一條條件在命中傳票裡符合的分錄。只看這個情境已寫入的命中傳票；同一張傳票裡沒命中的分錄也可能符合其中幾條，
+    /// 一條條件在命中傳票裡符合的分錄。只看這個情境已寫入的命中傳票。同一張傳票裡沒命中的分錄也可能符合其中幾條，
     /// 檢視時照樣寫出這一筆符合的分錄條件或整張傳票條件。
     /// </summary>
     public static string BuildCondition(
@@ -33,7 +33,7 @@ internal static class FilterHitInsertSql
         + $"WHERE {populationPredicateSql} AND {HitVoucherRows.InOneSavedScenarioHitVouchers("g", tablePrefix)} "
         + $"AND ({conditionPredicateSql});";
 
-    /// <summary>刪掉一個情境的結果；先刪符合第幾組第幾條，再刪命中。</summary>
+    /// <summary>刪掉一個情境的結果。先刪符合第幾組第幾條，再刪命中。</summary>
     public static IReadOnlyList<string> DeleteOne(string tablePrefix) =>
     [
         $"DELETE FROM {tablePrefix}filter_hit_condition WHERE scenario_id = @scenarioId;",
@@ -48,7 +48,7 @@ internal static class FilterHitInsertSql
     ];
 
     /// <summary>
-    /// 在呼叫端的交易裡寫入一個情境的命中與符合第幾組第幾條。<paramref name="createCommand"/> 依資料庫建立命令；
+    /// 在呼叫端的交易裡寫入一個情境的命中與符合第幾組第幾條。<paramref name="createCommand"/> 依資料庫建立命令。
     /// <paramref name="schemaPrefix"/> 是條件述詞用的表名前綴。
     /// </summary>
     public static async Task InsertOneAsync(

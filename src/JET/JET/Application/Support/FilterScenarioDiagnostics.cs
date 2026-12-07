@@ -36,7 +36,7 @@ internal static partial class FilterScenarioDiagnostics
         int? condition_no,
         string compile_check);
 
-    /// <summary>記下待修正清單裡各情境的損毀原因，用在開案與一次處理一個情境的回應。</summary>
+    /// <summary>記下待修正清單裡各情境的損毀原因，用在開案，以及儲存、移除與重新檢查情境的回應。</summary>
     internal static void LogProblems(ILogger? logger, string action, IEnumerable<FilterScenarioUpgradeProblem> problems)
     {
         if (logger is null)

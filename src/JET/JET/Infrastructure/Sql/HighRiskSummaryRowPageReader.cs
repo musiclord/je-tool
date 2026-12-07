@@ -138,7 +138,7 @@ internal static class HighRiskSummaryRowPageReader
                     positions[entryId] = list;
                 }
 
-                list.Add(pos); // 查詢已依 entry_id 與 position 排序，讀到的位置是遞增的；同一組 entry_id 與 position 只有一列
+                list.Add(pos); // 查詢已依 entry_id 與 position 排序，讀到的位置是遞增的。同一組 entry_id 與 position 只有一列
             }
         }
 

@@ -6,7 +6,7 @@ namespace JET.Tests.Architecture;
 
 /// <summary>
 /// 報告範本固定的數量只定義一次：INF 樣本數在 AuditCore 一個常數，第四步驗證與 INF 報告都引用它，範本的樣本列數也要相符；
-/// 條件篩選報告的情境列從第 5 列起，列數就是已存情境上限。
+/// 條件篩選報告的情境列從第 5 列起，列數就是已儲存情境上限。
 /// </summary>
 public sealed class ReportTemplateConstantOwnershipTests
 {

@@ -19,7 +19,7 @@ public sealed class TaiwanSmePopulationAndCompletenessTests
         using var host = new HandlerTestHost();
         await InlineWorkbookProject.SetupAsync(host, b => b
             .WithColumns("傳票號碼", "傳票項次", "傳票日期", "科目代號", "科目名稱", "摘要", "金額", "借方旗標")
-            // P1：上年度最後一天，期外；摘要空白。
+            // P1：上年度最後一天，期外；摘要是空白。
             .AddRow("P1", "1", "2024-12-31", "1102", "銀行存款", null, 3000, 1)
             .AddRow("P1", "2", "2024-12-31", "4111", "銷貨收入", null, 3000, 0)
             // P2、P3：查核期間第一天與最後一天，兩端都包含。
@@ -27,13 +27,13 @@ public sealed class TaiwanSmePopulationAndCompletenessTests
             .AddRow("P2", "2", "2025-01-01", "2171", "應付費用", "期初調整", 1000, 0)
             .AddRow("P3", "1", "2025-12-31", "6112", "租金支出", "年底調整", 2000, 1)
             .AddRow("P3", "2", "2025-12-31", "2171", "應付費用", "年底調整", 2000, 0)
-            // P4：次年度第一天，期外；借貸不平且摘要空白。
+            // P4：次年度第一天，期外；借貸不平且摘要是空白。
             .AddRow("P4", "1", "2026-01-01", "6112", "租金支出", null, 500, 1)
             .AddRow("P4", "2", "2026-01-01", "2171", "應付費用", null, 400, 0)
             // P5：總帳日期空白，無法判斷期間；借貸不平且摘要含「調整」。
             .AddRow("P5", "1", null, "6112", "租金支出", "補登調整", 700, 1)
             .AddRow("P5", "2", null, "2171", "應付費用", "補登調整", 600, 0)
-            // P6：期中一般分錄，第二列摘要空白。
+            // P6：期中一般分錄，第二列的摘要是空白。
             .AddRow("P6", "1", "2025-06-30", "1101", "現金", "零用金撥補", 300, 1)
             .AddRow("P6", "2", "2025-06-30", "1102", "銀行存款", null, 300, 0),
             databaseProvider: provider, validateForDownstream: true);
@@ -53,7 +53,7 @@ public sealed class TaiwanSmePopulationAndCompletenessTests
         Assert.Equal(2, validation.GetProperty("sourceQuality").GetProperty("findingCount").GetInt64());
         // P4、P5 不平，但都不在 GL，所以不平傳票為 0 張。
         Assert.Equal(0, validation.GetProperty("voucherBalanceTest").GetProperty("unbalancedVoucherCount").GetInt64());
-        // GL 內摘要空白的只有 P6 第 2 列，P1、P4 的空白摘要在期外，所以不計入。
+        // GL 內摘要是空白的只有 P6 第 2 列，P1、P4 的空白摘要在期外，所以不計入。
         Assert.Equal(1, validation.GetProperty("blankRecordsTest").GetProperty("blankDescriptionCount").GetInt64());
 
         var gl = await host.DispatchAsync("query.dataPreview", """{"dataset":"gl"}""");

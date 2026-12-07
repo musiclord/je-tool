@@ -9,7 +9,7 @@ namespace JET.Application;
 /// 每列是一張命中的傳票，有 voucherNumber、glDate、createdBy、voucherTotal 與 matchedPositions。
 /// matchedPositions 是這張傳票命中的情境位置，從 1 起算、由小到大、不重複。
 /// voucherTotal 是這張傳票的借方總額，由 SUM(debit_amount_scaled) 除以 moneyScale 得到。
-/// 沒有指定 sort 時依 voucher_number 由小到大排列，傳票號碼是 NULL 的分錄不列入。下一頁從上一頁最後一筆的排序鍵接著讀（keyset 分頁）；
+/// 沒有指定 sort 時依 voucher_number 由小到大排列，傳票號碼是 NULL 的分錄不列入。下一頁從上一頁最後一筆的排序鍵接著讀（keyset 分頁）。
 /// cursor 的內容前端不解讀，照原樣帶回。pageSize 預設 200，最多也是 200。
 ///
 /// 和 query.filterHitsPage 一樣，讀第一頁時只有在存下的命中結果已經過期，才重算全部已儲存情境；

@@ -43,7 +43,7 @@ public static class WorkingPaperSheetCatalog
 /// <summary>
 /// 寫出工作底稿（WorkingPaper）所需的案件層資料。封面與各表表頭的公司名稱與測試期間取自這裡，
 /// 金額顯示時用 <see cref="MoneyScale"/> 把 scaled 整數換算成顯示值。step1 的四張工作表在表頭寫出期末財報準備日（<see cref="PrepStartDate"/>）。
-/// 正式底稿固定輸出完整的方法學工作表，使用者只選擇要納入哪些已存情境。
+/// 正式底稿固定輸出完整的方法學工作表，使用者只選擇要納入哪些已儲存情境。
 /// 驗證結果與篩選結果的參照必須先由 handler 確認是目前有效的版本再傳入，writer 不會自行挑選「最新」的一份。
 /// <see cref="SampleSeed"/> 是這份驗證結果抽樣時實際用的隨機種子，取自驗證結果，寫在 Step 2 的 A4。
 /// 這是只裝資料的 Domain 型別，和任何框架都無關。
@@ -122,14 +122,17 @@ public static class PreparerSummaryDisplay
 }
 
 /// <summary>
-/// 完整的全編製人員彙總查詢，供匯出底稿 step1-2 使用。分組方式和預篩選的編製者彙總相同，但不限 50 列，
+/// 完整的全編製人員彙總查詢，供匯出底稿 step1-2 使用。人員的分組方式和預篩選的編製者彙總相同，但不限 50 列，
 /// 因為 step1-2 要列出每一位編製人員。不同的 created_by 數量有限，大約是人員數加上自動拋轉傳票的類型，
 /// 一般在數十到數百之間，所以不分頁，一次回傳完整清單。
 /// 查詢結果的列型別和介面一起放在 Domain，實作放在 Infrastructure。
 /// </summary>
 public interface IPreparerSummaryExportRepository
 {
-    /// <summary>periodStart 與 periodEnd 界定編製人員彙總要納入的本期分錄，範圍和 prescreen.run 的編製者彙總相同。</summary>
+    /// <summary>
+    /// 編製人員彙總只算納入測試的分錄，範圍和 prescreen.run 的編製者彙總相同。
+    /// 依據是整理分錄時存好的 <c>is_excluded</c>，所以 SQL 不用 periodStart 與 periodEnd 重新判斷期間。
+    /// </summary>
     Task<IReadOnlyList<PreparerSummaryExportRow>> FetchAllAsync(
         string projectId,
         string periodStart,

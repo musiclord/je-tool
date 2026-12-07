@@ -75,7 +75,7 @@ public sealed class FilterCommitCancellationTests
                 AccountMappings = new EmptyAccountMappingStore(),
                 AuthorizedPreparers = new EmptyAuthorizedPreparerStore(),
                 AccountCategories = new BuiltInAccountCategoryStore(),
-                // 保存條件前要知道有沒有國定假日清單，替身資料庫組因此帶空的行事曆。
+                // 儲存條件前要知道有沒有國定假日清單，替身資料庫組因此帶空的行事曆。
                 Calendar = new EmptyCalendarStore(),
                 Results = new EligibleValidationResultStore(),
             });

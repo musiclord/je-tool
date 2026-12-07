@@ -74,13 +74,17 @@
      「第 N 組」對齊同一條左緣。
      一組只用一種連接方式，組內第一條分隔線是這一組的切換鍵，後面的分隔線只寫同一個字；要混用就再開新組，
      組內也可以用「子條件組」再組合一層。
-     為了讓第一次使用的人看得懂，條件組沒有條件時會寫出提示，條件也會用行內布林式讀回；
-     名稱與動機依條件自動帶入，留白時由後端補上同一段文字。
-     AST 只有兩層。空群組在 toWireScenario 送出時略過，所以條件建到一半時送出也不會回報錯誤。
+     為了讓第一次使用的人看得懂，條件組沒有條件時會寫出提示。條件會讀回成一句用「且」「或」連接的篩選條件。
+     名稱與動機依條件自動帶入，使用者留白時由後端補上同一段文字。
+     情境的 AST 只有條件組與條件兩層，子條件組與整張傳票條件是放在條件這一層、底下再帶子條件的複合條件。
+     projectWireScenario 送出前會略過沒有條件的條件組，所以畫面上留著還沒放條件的空組時，預覽或儲存不會因為空組被後端退回。
+     條件本身還沒填完時，scenarioGate 會在預覽或儲存前列出缺的項目，不送出請求。
      ============================================================================ */
 
-  // 已儲存的情境裡可能有只含一條排除補班日日期條件的括號，讀回時寫成「非營業日」；非營業日卡片則直接加入那一條條件。
-  // 這種括號和週末或假日的括號都能照樣讀回，括號裡的條件內容不會被改寫。
+  // 已儲存情境裡，子條件組只有一條不限借貸、也沒有勾選空白列入結果的「總帳日期 在非營業日」條件時，讀回寫成「非營業日」。
+  // 非營業日卡片則直接加入那一條條件，不包成子條件組。
+  // 週末過帳與假日過帳兩條預篩選用「或」連接成的子條件組，讀回寫成「（週末過帳 或 假日過帳）」。
+  // 兩種子條件組裡的條件都照原樣保留，不會被改寫。
   function isNonBusinessDayBracket(rule) {
     var children = rule && rule.type === 'group' ? rule.conditions || [] : [];
     return children.length === 1 && children[0].type === 'fieldValue' && children[0].field === 'glDate' &&
@@ -233,7 +237,9 @@
     if (ne.length === 1) {
       exprHtml = groupReadBackExpressionHtml(ne[0], compact);
     } else if (ne.length >= 2) {
-      // 已存的組間連接記在後面那一組上；空組略過時，連接算在下一個留下來的組，和 toWireScenario 略過空組的做法相同。
+      // 重開的已儲存情境帶有 __preserveJoins 時，讀回保留各組原本的連接方式，兩組之間的連接取後面那一組的 join。
+      // 中間的空組被略過時改取下一個有條件的組的 join，和 projectWireScenario 略過空組後送出的結果相同。
+      // 其他草稿的組間連接一律用 scenarioJoin。
       var sop = draft.__preserveJoins ? effectiveConditionJoin(ne[1]) : scenarioJoin(draft);
       var parts = ne.map(function (g) {
         var inner = groupReadBackExpressionHtml(g, compact);
@@ -884,8 +890,8 @@
     });
 
     // 組內的 AND、OR 分段切換，每組一個，把 data-gi 指定的那一組裡每條 rule 的 join 設成選中的值。
-    // 已儲存情境裡「非營業日之分錄」卡片留下的子條件組，和其他條件一樣跟著這一組的設定；
-    // 括號內「週末或假日」之間的連接由子條件自己的 join 決定，這裡不會改到。
+    // 子條件組和其他條件一樣跟著這一組的設定，已儲存情境裡的非營業日括號與「週末或假日」括號也一樣。
+    // 括號內子條件之間的連接由子條件自己的 join 決定，這裡不會改到。
     container.querySelectorAll('[data-set-combinator]').forEach(function (radio) {
       radio.addEventListener('change', function () {
         if (!radio.checked) { return; }
@@ -1060,9 +1066,9 @@
       }
       row.querySelectorAll('[data-rule-bind]').forEach(function (control) {
         var key = control.getAttribute('data-rule-bind');
-        // 值的編輯聽 input 事件，輸入時馬上更新：patchFilterCondition 只改資料、不重建面板，焦點才不會跑掉，
-        // 同時馬上更新「篩選條件：」那段讀回；用 change 的話要等下次重繪才會更新。另外把預覽面板換成已失效的空狀態，
-        // 免得讀回已經是新值，預覽卻還停在舊的命中數。
+        // 值的編輯聽 input 事件，輸入時馬上更新。patchFilterCondition 只改資料、不重建面板，焦點才不會跑掉。
+        // 接著由 softRefreshReadback 馬上更新「篩選條件：」後面的條件式，用 change 的話要等下次重繪才會更新。
+        // 另外把預覽面板換成已失效的空狀態，免得讀回已經是新值，預覽卻還停在舊的命中數。
         control.addEventListener('input', function () {
           var patch = {};
           patch[key] = control.value;

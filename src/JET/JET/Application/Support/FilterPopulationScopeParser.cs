@@ -3,7 +3,7 @@ using JET.Domain;
 
 namespace JET.Application;
 
-/// <param name="Revision">整批情境的版本，見 <see cref="FilterScenarioRevision"/>；任何一個情境存或移除都會改變。</param>
+/// <param name="Revision">整批情境的版本，見 <see cref="FilterScenarioRevision"/>。任何一個情境存或移除都會改變。</param>
 /// <param name="GeneratedUtc">最近一次儲存情境的時間，畫面寫成篩選結果的產生時間。</param>
 internal sealed record CurrentFilterRevision(
     string Revision,
@@ -12,9 +12,9 @@ internal sealed record CurrentFilterRevision(
     string GeneratedUtc);
 
 /// <summary>
-/// 已存情境的版本。每個情境的版本是「情境編號@保存時間」，整批的版本依畫面順序用分號接起來；
+/// 已儲存情境的版本。每個情境的版本是「情境編號@儲存時間」，整批的版本依畫面順序用分號接起來。
 /// 存、改或移除任何一個情境，整批的版本就不同。檢視一個情境的傳票時只核對這個情境自己那一段，
-/// 存或移除別的情境不會讓正在看的頁面過期；移除前面的情境時，後面的情境換了位置，那一段跟著不同。
+/// 存或移除別的情境不會讓正在看的頁面過期。移除前面的情境時，後面的情境換了位置，那一段跟著不同。
 /// 上游修改清掉全部情境，所有版本都失效。
 /// </summary>
 internal static class FilterScenarioRevision
@@ -32,7 +32,7 @@ internal static class FilterScenarioRevision
         scenario.SavedUtc.ToUniversalTime().ToString("O", System.Globalization.CultureInfo.InvariantCulture);
 
     /// <summary>
-    /// 畫面持有的版本是不是目前這個情境的版本：整批版本看 <paramref name="position"/> 那一段；
+    /// 畫面持有的版本是不是目前這個情境的版本：整批版本看 <paramref name="position"/> 那一段。
     /// 只有一段時就是這個情境自己的版本，例如傳票頁回應的 <c>scenarioRevision</c>。
     /// </summary>
     internal static bool Covers(string? revision, int position, SavedFilterScenario current)
@@ -50,7 +50,7 @@ internal static class FilterScenarioRevision
 
 /// <summary>
 /// 篩選範圍 populationScope 只在這裡解讀：前端送來的 payload 與已儲存情境的 definition 都由這裡讀，同一批情境共用一個範圍。
-/// payload 裡認不得的值回 invalid_payload；已儲存的內容損壞，或同一批情境的範圍不一致，回 stale_result。
+/// payload 裡認不得的值回 invalid_payload。已儲存的內容損壞，或同一批情境的範圍不一致，回 stale_result。
 /// </summary>
 internal static class FilterPopulationScopeParser
 {
@@ -142,7 +142,7 @@ internal static class FilterPopulationScopeParser
     }
 
     /// <summary>
-    /// 沒有任何已存情境時的原因；上游修改清除全部情境後最常遇到。畫面把錯誤代碼 no_saved_scenario 當成前置條件不足，
+    /// 沒有任何已儲存情境時的原因，最常出現在上游修改清除全部情境之後。畫面把錯誤代碼 no_saved_scenario 當成前置條件不足，
     /// 寫成「〈作業名稱〉尚無法執行：〈原因〉。」
     /// </summary>
     internal const string NoSavedScenarios =
@@ -166,7 +166,7 @@ internal static class FilterPopulationScopeParser
                 FilterScenarioRuleMessages.NotYetUpgraded);
         }
 
-        // 每個情境各自儲存，保存時間本來就不同；位置要是 1 到 n 且不重複，情境編號也不能重複。
+        // 每個情境各自儲存，儲存時間本來就不同。位置要是 1 到 n 且不重複，情境編號也不能重複。
         var positions = scenarios.Select(scenario => scenario.Position).ToHashSet();
         if (positions.Count != scenarios.Count
             || positions.Any(position => position < 1 || position > scenarios.Count)

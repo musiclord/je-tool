@@ -15,7 +15,7 @@ public static partial class JetAuditProgram
     public static IReadOnlyList<ProcedureDefinition> Procedures { get; } = BuildProgram();
 
     /// <summary>
-    /// 讀回已保存的預篩選摘要：結果照原樣，只補上目前的預篩選定位說明。
+    /// 讀回已儲存的預篩選摘要：結果照原樣，只補上目前的預篩選定位說明。
     /// </summary>
     internal static System.Text.Json.JsonElement RenderPrescreenSummary(string summaryJson) =>
         PrescreenProcedures.RenderSummary(summaryJson);

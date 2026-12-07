@@ -48,7 +48,7 @@ public sealed class ReportRevisionStateTests
         Assert.InRange(new FileInfo(path).Length, 1, 10_000_000);
         var bytes = File.ReadAllBytes(path);
         await host.DispatchAsync("import.holiday", """{"dates":["2025-06-01"]}""");
-        // 上游修改會清除下游：行事曆修改會清掉已存情境，沒有舊版本可以惰性重算。
+        // 上游修改會清除下游：行事曆修改會清掉已儲存情境，沒有舊版本可以惰性重算。
         // 這裡驗證情境清掉、重新儲存同一情境後，舊報告仍標成先前版本且檔案不被改寫。
         var cleared = await host.DispatchAsync("project.load", JsonSerializer.Serialize(new { projectId = prepared.Id }));
         Assert.Empty(cleared.GetProperty("filterScenarios").EnumerateArray());
@@ -73,7 +73,7 @@ public sealed class ReportRevisionStateTests
         { validationResultId = prepared.ValidationResultId, revision = prepared.Revision }));
         await host.DispatchAsync("import.holiday", """{"dates":["2025-06-01"]}""");
         var prescreen = await host.DispatchAsync("prescreen.run");
-        // 上游修改會清除下游：行事曆修改清掉已存情境，舊版本不能再惰性重算，
+        // 上游修改會清除下游：行事曆修改清掉已儲存情境，舊版本不能再惰性重算，
         // 所以重新儲存同一情境，再用新版本匯出。
         var resaved = await host.DispatchAsync("filter.commit", """{"scenarios":[{"name":"合成借方","rationale":"固定答案","groups":[{"conditions":[{"type":"drCrOnly","drCr":"debit"}]}]}]}""");
         var revision = resaved.GetProperty("resultRef").GetProperty("revision").GetString();

@@ -7,7 +7,7 @@ namespace JET.Application;
 
 /// <summary>
 /// support.log.export：匯出去識別的支援日誌，Release 與 Debug 組建都能用。指定 projectId 時寫到那個案件的資料夾，
-/// 案件載入失敗、還沒有開啟中的案件時也能匯出；內容是這個案件歷次開啟累積的整份紀錄，
+/// 案件載入失敗、還沒有開啟中的案件時也能匯出。內容是這個案件歷次開啟累積的整份紀錄，
 /// 加上這個程序還沒寫進紀錄的事件。另外帶 correlationId 時，只寫出那一次操作的事件。
 /// 省略 projectId 時是一般工具：匯出目前保留的全部去識別紀錄，寫到 JET 的日誌資料夾
 /// （<c>%LOCALAPPDATA%\JET\logs\</c>），不需要先開案件。
@@ -121,9 +121,9 @@ public sealed class SupportLogExportHandler(
 
 /// <summary>
 /// dev.log.exportFile：把完整的診斷日誌寫成一個 .txt 檔，內容是 NDJSON，每行一筆，不必手動複製。
-/// 優先讀診斷日誌檔，它保有這次啟動以來的全部紀錄；記憶體裡的日誌緩衝區容量固定，滿了會擠掉舊紀錄。
+/// 優先讀診斷日誌檔，它保有這次啟動以來的全部紀錄。記憶體裡的日誌緩衝區容量固定，滿了會擠掉舊紀錄。
 /// 日誌檔不存在或讀不了時，改用記憶體緩衝區目前的內容，回應的 source 寫出用的是哪一個來源。
-/// 只輸出屬於指定案件的行；payload 另帶 correlationId 時，同一次操作的行也一併輸出，
+/// 只輸出屬於指定案件的行。payload 另帶 correlationId 時，同一次操作的行也一併輸出，
 /// 因為在案件清單載入或刪除失敗時案件還沒開啟，那次 action 的紀錄沒有 projectId。
 /// 檔案只寫到指定的既有案件資料夾，不接受任意路徑，也沒有其他備用的位置。只在 Debug 組建註冊。
 /// 第一行是 dev.snapshot：這份日誌出自哪個版本與組建、用了哪個來源與篩選條件、程式何時啟動、在什麼環境執行，
@@ -287,8 +287,8 @@ public sealed class DevLogExportFileHandler(
     }
 
     /// <summary>
-    /// 屬於這個案件的行一定收；另外收 correlationId 相同的行。在案件清單載入或刪除失敗時案件還沒開啟，
-    /// 那次 action 的紀錄只有 correlationId、沒有 projectId；不收的話，最需要診斷的那次失敗反而不在檔案裡。
+    /// 屬於這個案件的行一定收。另外收 correlationId 相同的行。在案件清單載入或刪除失敗時案件還沒開啟，
+    /// 那次 action 的紀錄只有 correlationId、沒有 projectId。不收的話，最需要診斷的那次失敗反而不在檔案裡。
     /// </summary>
     private static bool MatchesSelection(string line, string projectId, string? correlationId)
     {
@@ -348,7 +348,7 @@ internal static class ProjectLogFileWriter
         CancellationToken cancellationToken)
     {
         // 診斷匯出必須能處理尚未成功載入的案件。只透過既有定位器檢查 projectId 與目的地，
-        // 不讀取 project.json，也不讓其中保存的 id 改變輸出位置或繞過連結目錄檢查。
+        // 不讀取 project.json，也不讓其中儲存的 id 改變輸出位置或繞過連結目錄檢查。
         var projectDirectory = Path.GetFullPath(projectLocator.GetProjectDirectory(projectId));
         if (!Directory.Exists(projectDirectory))
         {
@@ -375,7 +375,7 @@ internal static class ProjectLogFileWriter
     }
 
     /// <summary>
-    /// 不屬於任何案件的日誌（例如全部支援紀錄）寫到 JET 的日誌資料夾；資料夾不存在時建立，檔名規則與案件資料夾相同。
+    /// 不屬於任何案件的日誌（例如全部支援紀錄）寫到 JET 的日誌資料夾。資料夾不存在時建立，檔名規則與案件資料夾相同。
     /// </summary>
     public static async Task<string> WriteToDirectoryAsync(
         string directory,

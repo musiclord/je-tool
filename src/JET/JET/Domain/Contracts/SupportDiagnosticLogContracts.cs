@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 namespace JET.Domain;
 
 /// <summary>
-/// Release 組建可以匯出的去識別支援事件。InternalProjectId 只在程序內篩選時使用，不會被序列化。其餘欄位
+/// Release 組建也能匯出的去識別支援事件。InternalProjectId 只在程序內篩選時使用，不會被序列化。其餘欄位
 /// 在 provider 寫入 buffer 前就必須完成 allowlist 篩選與長度限制，匯出端不能再碰到原始例外或 SQL state。
 /// </summary>
 public sealed record SupportDiagnosticLogEntry(
@@ -17,10 +17,10 @@ public sealed record SupportDiagnosticLogEntry(
     IReadOnlyDictionary<string, object?> Fields,
     string? Exception)
 {
-    /// <summary>程式這次啟動的隨機代號，用來分辨同一案件的不同次開啟；不含電腦或帳號資訊。</summary>
+    /// <summary>程式這次啟動的隨機代號，用來分辨同一案件的不同次開啟。不含電腦或帳號資訊。</summary>
     public string? ProcessInstance { get; init; }
 
-    /// <summary>同一次啟動內的事件順序，從 1 起算；跳號表示中間有事件沒有保留。</summary>
+    /// <summary>同一次啟動內的事件順序，從 1 起算。跳號表示中間有事件沒有保留。</summary>
     public long Sequence { get; init; }
 }
 

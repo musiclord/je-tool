@@ -19,7 +19,7 @@ internal enum AuditMutation
 
 /// <summary>
 /// 上游 mutation 對衍生審計資料的確切影響。上游修改時會清除下游的結果。
-/// 凡是會讓篩選命中過期的修改，也會一併清掉所有已存的篩選情境定義，不留下需要逐一修正的舊情境。
+/// 凡是會讓篩選命中過期的修改，也會一併清掉所有已儲存情境的定義，不留下需要逐一修正的舊情境。
 /// GL control total 是明列出來的保留例外，避免呼叫端圖方便擴大清除範圍。
 /// </summary>
 internal sealed record AuditDependencyImpact(

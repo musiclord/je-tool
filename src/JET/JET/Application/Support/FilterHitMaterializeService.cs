@@ -11,7 +11,7 @@ public sealed record FilterHitMaterializationSnapshot(
 /// <summary>把已儲存篩選情境命中的分錄寫進 filter_hit 與 filter_hit_condition。這裡把情境的 definition JSON 解析成
 /// <see cref="FilterScenarioSpec"/>、檢查能不能套用目前規則，再交給 <see cref="IFilterHitMaterializer"/> 寫入。
 /// 平常儲存情境時已經存下結果，這裡只在結果標成過期時重算：查詢高風險條件彙總與傳票重算全案，底稿只重算所選情境。
-/// 解析放在 Application；<see cref="IFilterHitMaterializer"/> 只收 Domain 的型別，Infrastructure 就不必依賴 Application。</summary>
+/// 解析放在 Application。<see cref="IFilterHitMaterializer"/> 只收 Domain 的型別，Infrastructure 就不必依賴 Application。</summary>
 public sealed class FilterHitMaterializeService(
     IFilterHitMaterializer materializer,
     IProjectStore projectStore,
@@ -130,8 +130,8 @@ public sealed class FilterHitMaterializeService(
             materializable.Add(new MaterializableScenario(saved.Position, spec) { ScenarioId = saved.ScenarioId });
         }
 
-        // 欄位值條件能選的攸關資料元素欄位，是已確認的 GL 配對裡的欄位。
-        // 沒有配對或配對裡沒有這類欄位時是空集合；用到這類欄位的條件在編譯成 SQL 之前就回錯誤，不會編出錯誤的 SQL。
+        // 攸關資料元素條件（typed）與欄位值條件能選的攸關資料元素欄位，都來自已確認的 GL 配對。
+        // 沒有配對或配對裡沒有這類欄位時是空集合。用到這類欄位的條件在編譯成 SQL 之前就回錯誤，不會編出錯誤的 SQL。
         var glMapping = await mappingStore.FindAsync(projectId, DatasetKind.Gl, cancellationToken);
         var accountMapping = accountMappingStore is null ? null
             : await accountMappingStore.FindStateAsync(projectId, cancellationToken);
@@ -150,7 +150,7 @@ public sealed class FilterHitMaterializeService(
         {
             var errors = FilterScenarioValidator.Validate(scenario.Spec, validationContext, forSave: false);
             if (errors.Count == 0) { continue; }
-            // 一句寫完情境、原因與下一步；損毀的條件照待修正清單只寫一次「條件內容無法讀取」。
+            // 一句寫完情境、原因與下一步。損毀的條件照待修正清單只寫一次「條件內容無法讀取」。
             throw FilterScenarioCorruption.Attach(
                 FilterScenarioErrorDetails.InvalidScenario(
                     [FilterScenarioRuleMessages.CannotRecalculate(scenario.Position, FilterScenarioRuleUpgrade.ListReasons(errors))]),
@@ -197,7 +197,7 @@ public sealed class FilterHitMaterializeService(
                 OperationMessages.OtherOperationRunning);
 
         // 查詢在取得閘之前可能已經讀過一次資料，並記下當時的 projectId。這段期間 project.releaseLock 可能先取得同一把閘，
-        // 放掉案件鎖並離開 session。所以取得閘之後要先再確認這個案件仍是目前案件；否則另一個 JET 已經開啟這個案件之後，
+        // 放掉案件鎖並離開 session。所以取得閘之後要先再確認這個案件仍是目前案件，否則另一個 JET 已經開啟這個案件之後，
         // 這個舊的查詢還會對它寫入。持有閘的期間，放鎖與載入案件都改不了 session。
         RequireActiveProject(projectId);
         var isStale = (await staleStore.ReadAsync(projectId, cancellationToken)).Filter;

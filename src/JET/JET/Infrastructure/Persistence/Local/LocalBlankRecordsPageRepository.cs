@@ -4,7 +4,7 @@ using JET.Domain;
 namespace JET.Infrastructure;
 
 /// <summary>
-/// 分頁讀出空值與期外日期的紀錄。要讀哪一類由 <see cref="BlankRecordCategory"/> 決定，每一類對應一段固定的 WHERE 條件；
+/// 分頁讀出空值與期外日期的紀錄。要讀哪一類由 <see cref="BlankRecordCategory"/> 決定，每一類對應一段固定的 WHERE 條件。
 /// 判斷空白時用方言的去空白寫法。
 /// 排序與換頁條件由 <c>KeysetPaging.Plan</c> 依 <c>ResultPageSorting.BlankRecords</c> 組出：沒有指定排序時依 entry_id 升冪，
 /// 指定排序時依排序欄再依 entry_id。LIMIT 的寫法取自 <see cref="ISqlDialect"/>。
@@ -27,7 +27,7 @@ public sealed class LocalBlankRecordsPageRepository(ILocalProjectDatabase databa
 
         await using var command = connection.CreateCommand();
         BindPeriod(command, category, periodStart, periodEnd);
-        // 條件和分頁查詢用同一段；排序用分頁查詢沒有指定排序時的穩定鍵，所以讀出的分錄與順序和逐頁讀完相同。
+        // 條件和分頁查詢用同一段。排序用分頁查詢沒有指定排序時的穩定鍵，所以讀出的分錄與順序和逐頁讀完相同。
         command.CommandText =
             "SELECT entry_id FROM gl " +
             "WHERE " + BlankRecordsCategoryPredicate.Scoped(category, database.Dialect) + " " +
@@ -157,7 +157,7 @@ public sealed class LocalBlankRecordsPageRepository(ILocalProjectDatabase databa
             };
     }
 
-    // 只有「核准日不在期間」的條件用到查核期間；分頁與整份讀完共用。
+    // 只有「核准日不在期間」的條件用到查核期間。分頁查詢與整份讀完都用這個方法綁定期間。
     private static void BindPeriod(
         System.Data.Common.DbCommand command,
         BlankRecordCategory category,

@@ -108,7 +108,7 @@ public sealed class MappingRestoreDraftHandler(
         }
 
         // 攸關資料元素欄位的 fieldId 由後端產生。要把既有的 fieldId 帶回一份已經失效的配對，只能經過 mapping.restoreDraft。
-        // 這裡依目前案件與目前的 GL 匯入批次，記下可以沿用的完整欄位定義；呼叫端不能自己編 fieldId。
+        // 這裡依目前案件與目前的 GL 匯入批次，記下可以沿用的完整欄位定義。呼叫端不能自己編 fieldId。
         restoreAuthorizations.Authorize(projectId, glBatch.BatchId, glOptions.RdeFields);
 
         return new
@@ -301,7 +301,7 @@ public sealed class MappingCommitGlHandler : IApplicationActionHandler
             projectId,
             DatasetKind.Gl,
             cancellationToken);
-        // 已有確認的配對就要記重新配對；沒有時讀紀錄表判斷，本機案件讀不到時是 null（無法判斷）。
+        // 已有確認的配對就要記重新配對。沒有時讀紀錄表判斷，本機案件讀不到時是 null（無法判斷）。
         var recordsRecommit = existingMapping is not null
             ? true
             : await repositories.ProjectOperationLog.TryRequiresMappingRecommitAuditAsync(projectId, "gl", cancellationToken);
@@ -379,11 +379,11 @@ public sealed class MappingCommitGlHandler : IApplicationActionHandler
             repositories.FilterScenarios, repositories.ReportStore, plan.Effects, _logger);
         // 不會擋住確認的提醒，例如必填欄整欄空白、可能配錯欄。前端在確認成功後一併顯示，大多數時候是空陣列。
         var warnings = CommittedOperationLog.WithWarning(result.Projection.Warnings, operationLogWarning);
-        // 第五步依這份清單停用用到未配對欄位的入口；和驗證器、第四步讀同一份欄位目錄的答案。
+        // 第五步依這份清單停用用到未配對欄位的入口，和驗證器、第四步讀同一份欄位目錄的答案。
         var availableGlFields = JetFieldCatalog.AvailableGlFields(result.Spec.Mapping, result.Spec.Options);
-        // GL 中每一筆都有值的欄位；第五步不替它們提供「空白」的比較方式。
+        // GL 中每一筆都有值的欄位。第五步不替它們提供「空白」的比較方式。
         var neverBlankGlFields = JetFieldCatalog.NeverBlankGlFields(result.Spec.Mapping, result.Spec.Options);
-        // 用這次確認配對轉入 GL 時算出的控制總數，決定尾數 0 的個數；畫面不用重開案件就能更新第四步卡片與第五步的預設。
+        // 用這次確認配對轉入 GL 時算出的控制總數，決定尾數 0 的個數。畫面不用重開案件就能更新第四步卡片與第五步的預設。
         int? zerosThreshold = result.Projection.GlTotals is { } glTotals
             ? TrailingZeroThreshold.FromGlTotals(glTotals, document.MoneyScale)
             : null;
@@ -432,7 +432,7 @@ public sealed class MappingCommitGlHandler : IApplicationActionHandler
             approvalDateMode = result.Spec.Options.ApprovalDateMode,
             manualAutoPolicy = result.Spec.Options.ManualAutoPolicy,
             rdeFields = result.Spec.Options.RdeFields,
-            // 往下填補的欄位照欄位目錄順序回傳；fillDownCount 是這次確認配對時，把空白補成上一列值的格數。
+            // 往下填補的欄位照欄位目錄順序回傳。fillDownCount 是這次確認配對時，把空白補成上一列值的格數。
             fillDownFields = result.Spec.Options.FillDownFields,
             availableGlFields,
             neverBlankGlFields,
@@ -656,7 +656,7 @@ public sealed class MappingRestoreDraftAuthorizationStore
                     || !canonicalFields.TryGetValue(fieldId, out var field)
                     || authorized != field)
                 {
-                    // fieldId 只能沿用目前案件已有的欄位，或 mapping.restoreDraft 對目前匯入批次驗證過、定義完全相同的欄位；新欄位不要帶 fieldId。
+                    // fieldId 只能沿用目前案件已有的欄位，或 mapping.restoreDraft 對目前匯入批次驗證過、定義完全相同的欄位。新欄位不要帶 fieldId。
                     throw JetPayloadRejection.Create(JetErrorCodes.InvalidPayload, "rde_field_id_not_authorized");
                 }
             }
@@ -682,7 +682,7 @@ public sealed class MappingRestoreDraftAuthorizationStore
 
 /// <summary>
 /// 從 mapping.commit.gl 的 payload 讀出 GL 配對的進階設定：傳票核准日的配對方式、過帳狀態的取捨、人工與自動分錄的判斷、
-/// 攸關資料元素欄位，以及往下填補的欄位。這裡只檢查 JSON 的形狀；正規化與跨欄位的驗證由 AuditCore 與 Domain 執行。
+/// 攸關資料元素欄位，以及往下填補的欄位。這裡只檢查 JSON 的形狀。正規化與跨欄位的驗證由 AuditCore 與 Domain 執行。
 /// </summary>
 internal static class MappingCommitGlPayloadReader
 {
@@ -864,7 +864,7 @@ internal static class MappingCommitGlPayloadReader
         return element.GetString() ?? string.Empty;
     }
 
-    // 照畫面的正常操作送不出這些資料，出現時只會是程式送錯資料或存檔損毀，使用者在畫面上沒辦法修正。
+    // 照畫面的正常操作送不出這些資料，出現時只會是程式送錯資料或存檔損毀，使用者在畫面上沒辦法修正，
     // 所以畫面只顯示非預期錯誤那一句，檢查代號記進支援日誌供查原因。path 是程式寫死的 payload 位置，不含使用者資料。
     private static JetActionException Invalid(string check) =>
         JetPayloadRejection.Create(JetErrorCodes.InvalidPayload, check);

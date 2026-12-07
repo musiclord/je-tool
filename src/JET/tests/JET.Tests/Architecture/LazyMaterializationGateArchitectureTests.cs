@@ -3,7 +3,7 @@ using Xunit;
 namespace JET.Tests.Architecture;
 
 /// <summary>
-/// 可同時執行的查詢在結果是空的時候才補算。只讀的部分照常同時執行，補算前要先取得和 dispatcher 共用的
+/// 可同時執行的查詢只在篩選結果標成過期時才補算。只讀的部分照常同時執行，補算前要先取得和 dispatcher 共用的
 /// 非阻塞獨占閘門 ActionExecutionGate，取不到時回傳 operation_in_progress。
 /// </summary>
 public sealed class LazyMaterializationGateArchitectureTests

@@ -213,7 +213,7 @@ public sealed class PublicationCatalogReadTests
     private sealed class TestProjectStore(ProjectDocument project) : IProjectStore
     {
         public Task CreateAsync(ProjectDocument document, CancellationToken cancellationToken) => throw new NotSupportedException();
-        // 替身由原本的正常清單組出清單項目，產品介面不另外提供相容用的實作。
+        // 這個測試替身的 ListEntriesAsync 由 ListAsync 的結果換算而來，產品介面本身沒有提供這種相容實作。
         public Task<IReadOnlyList<ProjectStoreEntry>> ListEntriesAsync(CancellationToken cancellationToken) =>
             ProjectStoreTestEntries.FromAsync(ListAsync(cancellationToken));
 

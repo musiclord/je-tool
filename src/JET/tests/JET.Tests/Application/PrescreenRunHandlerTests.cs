@@ -10,8 +10,8 @@ namespace JET.Tests.Application;
 
 /// <summary>
 /// prescreen.run 黑箱測試。能固定的預期值取自 DemoDataFactory 的種子常數
-/// （摘要關鍵字、期末後核准、零尾數門檻、週末過帳、摘要空白等），這些規則的命中數一律引用常數。
-/// 其餘規則則斷言 handler 的計數等於另外用參數化 SQL 重新計算的筆數。
+/// （摘要特定描述、財報準備日起核准、分錄金額中有連續 0 的尾數、週末過帳、空白摘要等），這些規則的命中數一律引用常數。
+/// 其餘規則則斷言 handler 的計數等於另外用 SQL 重新計算的筆數。
 /// </summary>
 public sealed class PrescreenRunHandlerTests(DemoProjectFixture fixture) : IClassFixture<DemoProjectFixture>
 {
@@ -85,7 +85,7 @@ public sealed class PrescreenRunHandlerTests(DemoProjectFixture fixture) : IClas
     {
         var data = await fixture.Host.DispatchAsync("prescreen.run");
 
-        // scale 10000：先向零取得主單位整數，再檢查 10 的 N 次方倍數，N 是由範例資料獨立算出的 0 的個數。
+        // scale 10000：先向零取整得到金額的整數部分，再檢查它是不是 10 的 N 次方倍數，N 是由範例資料獨立算出的 0 的個數。
         // 小數部分不參與舊版的尾數 0 判斷，整數部分是 0 的金額也排除，範圍固定是查核期間內的 GL。範例的一般分錄沒有整數部分是一萬倍數的金額，
         // 所以選到的都是 30 筆種子分錄，這裡只驗證 handler 與獨立 SQL 的結果一致。
         var modulus = (long)Math.Pow(10, DemoTrailingZeroDigits());
@@ -375,7 +375,7 @@ public sealed class PrescreenRunHandlerTests(DemoProjectFixture fixture) : IClas
     {
         var data = await fixture.Host.DispatchAsync("prescreen.run");
 
-        // descNull 種子每張的借方行摘要空白，共 BlankDescriptionVouchers 列，一般分錄的摘要都不是空白。
+        // 空白摘要種子每張只有借方行的摘要是空白，共 BlankDescriptionVouchers 列，一般分錄的摘要都不是空白。
         Assert.Equal(DemoDataFactory.BlankDescriptionVouchers, data.GetProperty("blankDescription").GetProperty("count").GetInt64());
     }
 
@@ -524,7 +524,7 @@ public sealed class PrescreenRunHandlerTests(DemoProjectFixture fixture) : IClas
         var factsPort = new RecordingPrescreenFactsPort(
             new LocalPrescreenRunRepository(database));
         // handler 從作用中案件的資料庫組取 repository，把這些物件放進 SQLite 資料庫組後再進入 session。
-        // 預篩選要讀科目分類設定，取原因裡的分類名稱，所以資料庫組一併放進分類設定；沒放時處理器讀分類設定會遇到空參考。
+        // 預篩選要讀科目分類設定，才能取得原因裡的分類名稱，所以資料庫組一併放進分類設定。沒有放的話，處理器讀分類設定時會遇到空參考。
         var session = new ProjectSession();
         session.Enter(
             fixture.ProjectId,

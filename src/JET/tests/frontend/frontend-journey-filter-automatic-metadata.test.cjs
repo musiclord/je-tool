@@ -8,7 +8,8 @@ require('./support/resource-guard.cjs');
 //   - 後端：tests/JET.Tests/Application/FilterScenarioAutomaticMetadataTests.cs 在留白儲存後讀回名稱與動機；
 //   - 前端：這個檔用正式的第五步畫面編輯已儲存情境，按下儲存後讀取送出的名稱與動機。
 // 預期文字照第五步現行的自動帶入規則逐字寫成固定值，測試時不用程式重新計算。所有測試資料都是程式產生的合成資料。
-// 夾具也涵蓋同一組裡混用「且」與「或」的兩種情況：只有這一組，以及旁邊另有一組。
+// 夾具也涵蓋舊式文字條件的關鍵字，以及同一組裡混用「且」與「或」的兩種情況：只有這一組，以及旁邊另有一組。
+// 文字條件那一則的關鍵字有重複，前端讀回與送出時用同一種寫法。
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');

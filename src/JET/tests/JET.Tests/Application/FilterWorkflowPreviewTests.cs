@@ -39,7 +39,7 @@ public sealed class FilterWorkflowPreviewTests
         var withoutOrigins = JsonSerializer.SerializeToElement(new { name = "空白摘要", rationale = "Synthetic", source = "common", groups = scenario.GetProperty("groups") });
         var withPreview = await host.DispatchAsync("filter.preview", JsonSerializer.Serialize(new { scenario }));
         var withoutPreview = await host.DispatchAsync("filter.preview", JsonSerializer.Serialize(new { scenario = withoutOrigins }));
-        // Demo 的期間內摘要空白固定為 18 筆，編輯來源不得參與命中判定。
+        // Demo 的期間內空白摘要固定為 18 筆，編輯來源不得參與命中判定。
         Assert.Equal(18, withPreview.GetProperty("scenario").GetProperty("count").GetInt64());
         Assert.Equal(18, withoutPreview.GetProperty("scenario").GetProperty("count").GetInt64());
         await host.DispatchAsync("project.releaseLock");
@@ -61,7 +61,7 @@ public sealed class FilterWorkflowPreviewTests
         var saved = await host.DispatchAsync("filter.commit", JsonSerializer.Serialize(new { scenarios = new[] { scenario } }));
         Assert.Equal(scenario.GetProperty("editorOrigins").GetRawText(), saved.GetProperty("scenarios")[0].GetProperty("editorOrigins").GetRawText());
         // 空白名稱不會讓儲存失敗，而這裡需要一次失敗的儲存，所以改用不存在的欄位，
-        // 再核對失敗的儲存沒有覆蓋已存情境。
+        // 再核對失敗的儲存沒有覆蓋已儲存情境。
         var invalid = JsonDocument.Parse("""{"name":"","groups":[{"conditions":[{"type":"fieldValue","field":"no_such_field","operator":"contains","values":["x"]}]}]}""").RootElement;
         var failedSave = await Assert.ThrowsAsync<JetActionException>(() => host.DispatchAsync("filter.commit",
             JsonSerializer.Serialize(new { scenarios = new[] { invalid } })));

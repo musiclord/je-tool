@@ -146,7 +146,7 @@ public sealed class PrescreenRulePeriodTests
     /// <summary>
     /// 建立手算用的 GL 資料，共四列、兩張傳票。
     /// A 的兩列同時命中期末後核准、關鍵字、六位連續零，以及週末與假日過帳。
-    /// B 的兩列命中週末核准，只有第一列摘要空白。兩張傳票的核准日都是假日。
+    /// B 的兩列命中週末核准，只有第一列的摘要是空白。兩張傳票的核准日都是假日。
     /// 所有建立人員與科目的使用次數都不超過 11。第四步的規則清單沒有兩條較少使用規則，所以這裡不核對它們。
     /// </summary>
     private static void BuildFourRowGl(InlineGlWorkbookBuilder builder)
@@ -222,7 +222,7 @@ public sealed class PrescreenRulePeriodTests
         }
 
         // 第四步與第五步對同一條規則要給同一個不適用原因，句子要寫出缺什麼、到哪裡補。
-        // 預期值直接用規則需求表裡的句子。
+        // 預期值寫的是規則需求表裡的句子。
         AssertNotApplicable(
             rules["unexpectedAccountPair"],
             "科目配對中尚無任何科目設定分類，請先在第四步設定。");

@@ -238,7 +238,7 @@ public sealed class MappingMetadataCodecTests
     [Fact]
     public void OptionsJson_RoundTripsFillDownFields_AndReadsOldJsonAsEmpty()
     {
-        // 案件裡保存的 options_json 走另一個入口，同樣帶著往下填補的欄位，舊 JSON 沒有這一項時是空清單。
+        // 案件裡儲存的 options_json 走另一個入口，同樣帶著往下填補的欄位，舊 JSON 沒有這一項時是空清單。
         var mapping = AllGlMappings();
         var json = GlMappingOptionsJsonCodec.Encode(
             FullGlOptions() with { FillDownFields = [GlMappingKeys.VoucherNumber] },
@@ -254,7 +254,7 @@ public sealed class MappingMetadataCodecTests
     [Fact]
     public void FillDownCount_IsSavedInOptionsJsonAndWrittenIntoReports_AndOldJsonReadsZero()
     {
-        // 填了幾格會跟著配對保存，報告的配對資訊也會寫出來。JSON 沒有這一項時讀成 0。
+        // 填了幾格會跟著配對儲存，報告的配對資訊也會寫出來。JSON 沒有這一項時讀成 0。
         var mapping = AllGlMappings();
         var options = FullGlOptions() with { FillDownCount = 6 };
         var json = GlMappingOptionsJsonCodec.Encode(options, mapping);

@@ -139,7 +139,7 @@ public sealed class CrossDatabaseConsistencyTests
             await FilterPredicateProviderFixture.CreateLocalAsync(provider, PreCenturyApprovalSeed),
             ApprovalWeekendRule, "weekend", PreCenturyWeekendHits);
 
-    // 文字欄有長度上限。超過上限時回報該列的錯誤，整批都不寫入。剛好等於上限時則完整保存。
+    // 文字欄有長度上限。超過上限時回報該列的錯誤，整批都不寫入。剛好等於上限時則完整儲存。
     // 各欄的上限是傳票號碼與科目編號 450 字，項次、科目名稱、來源模組、編製者與核准者 400 字，
     // 摘要不限長度。
     [Theory]

@@ -42,7 +42,7 @@ public sealed class AccountMappingEditorRepository : IAccountMappingEditorReposi
 
     /// <summary>
     /// 資料預覽的已儲存科目配對，一次只讀一頁，分類照存好的值。
-    /// 名稱欄先顯示已儲存的名稱；沒有存名稱時照全科目表的取法，先取 TB 的名稱，TB 沒有名稱時取 GL 的名稱，兩邊都沒有才留白。
+    /// 名稱欄先顯示已儲存的名稱。沒有存名稱時照全科目表的取法，先取 TB 的名稱，TB 沒有名稱時取 GL 的名稱，兩邊都沒有才留白。
     /// </summary>
     internal static async Task<DataPreviewResult> PreviewSavedAsync(DbConnection connection, ISqlDialect dialect,
         string prefix, int limit, CancellationToken cancellationToken, int offset = 0)
@@ -121,7 +121,7 @@ public sealed class AccountMappingEditorRepository : IAccountMappingEditorReposi
         var time = DateTimeOffset.UtcNow.ToString("O");
         var accounts = new Dictionary<string, string?>(StringComparer.Ordinal);
         var roles = new Dictionary<string, string>(StringComparer.Ordinal);
-        // 這次要改的科目最多 500 個，全部當成參數用一句查詢查完；不可以每個科目各查一次，那樣每次都要重新彙總整份 GL 與 TB。
+        // 這次要改的科目最多 500 個，全部當成參數用一句查詢查完。不可以每個科目各查一次，那樣每次都要重新彙總整份 GL 與 TB。
         // 存下的名稱和科目配對範本匯回時相同：範本只寫 TB 的名稱，所以這裡也只取 TB 的名稱，TB 沒有名稱或科目只在 GL 時不存名稱，
         // 底稿對這種科目和範本一樣寫「Not in TB」。畫面清單顯示的 GL 名稱不存進來。已儲存的名稱有內容時保留，
         // 使用者在上傳的檔案寫的名稱不因為在畫面改分類而消失。

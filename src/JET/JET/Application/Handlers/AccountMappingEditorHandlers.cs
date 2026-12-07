@@ -35,7 +35,7 @@ public sealed class QueryAccountMappingPageHandler(
 public sealed class AccountMappingSaveHandler(
     ProjectSession session, ILogger? logger = null) : IApplicationActionHandler
 {
-    // 這句提醒的寫法和讀不回結果狀態時的提醒相同。
+    // 這句提醒的句型和讀不回結果狀態時的提醒相同。
     internal const string SummaryUnavailableWarning =
         "變更已儲存，但畫面上的科目配對摘要沒有更新，重新開啟案件就會更新。";
 

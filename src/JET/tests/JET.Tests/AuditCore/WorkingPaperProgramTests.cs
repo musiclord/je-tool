@@ -96,7 +96,7 @@ public sealed class WorkingPaperProgramTests
                 {
                     [1] = (2, 1),
                     [2] = (3, 0)
-                    // 寫出程式把沒有的選取筆數當成 0。
+                    // 位置 3 有選取，但這裡沒有給它的筆數，照寫出程式的規則把缺少的筆數當成 0。
                 }));
 
         Assert.Equal(

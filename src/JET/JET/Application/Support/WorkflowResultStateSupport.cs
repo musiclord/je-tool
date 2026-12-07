@@ -17,7 +17,7 @@ namespace JET.Application;
 internal static partial class WorkflowResultStateSupport
 {
     /// <summary>
-    /// 案件資料變更後依失效政策作廢的結果。FilterScenarios 表示已存篩選情境也一併清除
+    /// 案件資料變更後依失效政策作廢的結果。FilterScenarios 表示已儲存情境也一併清除
     /// （上游修改清除下游），JSON 名稱為 filterScenarios。
     /// </summary>
     internal sealed record Invalidation(bool Validation, bool Prescreen, bool Filter, bool FilterScenarios, bool AccountMapping);
@@ -72,9 +72,9 @@ internal static partial class WorkflowResultStateSupport
     };
 
     /// <summary>
-    /// 把資料庫記的過期旗標，和讀到的驗證結果、預篩選結果與已存情境合起來，決定哪些結果能當成目前的結果。
+    /// 把資料庫記的過期旗標，和讀到的驗證結果、預篩選結果與已儲存情境合起來，決定哪些結果能當成目前的結果。
     /// 驗證或預篩選結果讀不出產生時間，或不能用時，不當成目前的結果，對應的旗標標成過期。
-    /// 已存情境的版本對不上，或呼叫端剛做完的逐筆檢查發現有情境要修改時，篩選結果不給版本，篩選旗標標成過期。
+    /// 已儲存情境的版本對不上，或呼叫端剛做完的逐筆檢查發現有情境要修改時，篩選結果不給版本，篩選旗標標成過期。
     /// 情境要修改這個結論只放進回應，不寫回資料庫，因為資料庫的篩選旗標表示存好的命中要不要重算。
     /// 如果把它寫回去，修好最後一個要修改的情境時，其他情境存好的命中就不能照留，只能全部重算。
     /// </summary>

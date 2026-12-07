@@ -8,7 +8,7 @@ namespace JET.Infrastructure;
 /// <summary>
 /// <see cref="ILocalProjectDatabase"/> 的 SQLite 實作：建立每個案件 jet.db 的連線，負責建表，並在開案時核對結構。
 /// 每個案件一個資料庫檔，一個檔案裡只有一個案件的資料，所以資料表沒有 project_id 欄。
-/// 傳入監看模組時，這裡建立的每條連線都把語句的執行通知它；監看模組只記錄，不改變語句的執行與結果。
+/// 傳入監看模組時，這裡建立的每條連線都把語句的執行通知它。監看模組只記錄，不改變語句的執行與結果。
 /// </summary>
 public sealed class SqliteProjectDatabase(JetProjectFolder folder, ISqlStatementObserver? statementObserver = null)
     : ILocalProjectDatabase
@@ -17,8 +17,8 @@ public sealed class SqliteProjectDatabase(JetProjectFolder folder, ISqlStatement
     /// 案件資料庫的現行結構。新資料庫在一個交易裡執行這段；已有資料表的資料庫開啟時和它比對，缺少的索引與觸發條件補上。
     /// 在這裡新增表或欄位時，要登記在 <see cref="CurrentSchema"/> 的新增清單，欄位另附 ALTER TABLE，
     /// 已經建立的案件開啟時才會補上。每一句都要能在已有資料的案件上重複執行而不改變資料。
-    /// 匯入暫存表的 row_number 是同一個批次裡只增不減的排序鍵，INF 抽樣以它為準；
-    /// source_row_number 是來源檔裡實際的列號，錯誤訊息用它指出是哪一列；source_no 對應 import_batch_source。
+    /// 匯入暫存表的 row_number 是同一個批次裡只增不減的排序鍵，INF 抽樣以它為準。
+    /// source_row_number 是來源檔裡實際的列號，錯誤訊息用它指出是哪一列。source_no 對應 import_batch_source。
     /// </summary>
     private const string SchemaSql =
         """
@@ -415,7 +415,7 @@ public sealed class SqliteProjectDatabase(JetProjectFolder folder, ISqlStatement
     private const string CaseConnectionSettings = "PRAGMA cache_size=-262144;";
 
     /// <summary>
-    /// 整個程序裡 SQLite 記憶體的合計上限：1 GiB。這個上限是程序共用的一個值，不分連線；
+    /// 整個程序裡 SQLite 記憶體的合計上限：1 GiB。這個上限是程序共用的一個值，不分連線。
     /// 用量接近時 SQLite 先釋放各連線快取裡的頁面，盡量不超過，但寧可略為超過，也不讓配置失敗，
     /// 所以操作不會因為這個上限出錯。會讓配置直接失敗的硬上限不設。
     /// </summary>
@@ -435,7 +435,7 @@ public sealed class SqliteProjectDatabase(JetProjectFolder folder, ISqlStatement
         }
     }
 
-    /// <summary>這個案件的資料庫檔路徑；案件資料夾不存在時先建立，開啟讀寫連線時才能建檔。</summary>
+    /// <summary>這個案件的資料庫檔路徑。案件資料夾不存在時先建立，開啟讀寫連線時才能建檔。</summary>
     private string PrepareDatabasePath(string projectId)
     {
         var databasePath = folder.GetDatabasePath(projectId);
@@ -504,8 +504,8 @@ public sealed class SqliteProjectDatabase(JetProjectFolder folder, ISqlStatement
 
     /// <summary>
     /// 確認 GL 配對時投影用的連線：暫存寫進暫存檔，頁面快取 16 MiB。
-    /// 投影在同一個交易裡逐列寫入、建索引，再用一句 UPDATE 補分錄序號；SQLite 為了能單獨撤銷這句 UPDATE，
-    /// 會記下它改過的頁面。暫存放在記憶體時，這份紀錄與建索引的排序都整份留在記憶體，GL 越大用得越多；
+    /// 投影在同一個交易裡逐列寫入、建索引，再用一句 UPDATE 補分錄序號。SQLite 為了能單獨撤銷這句 UPDATE，
+    /// 會記下它改過的頁面。暫存放在記憶體時，這份紀錄與建索引的排序都整份留在記憶體，GL 越大用得越多。
     /// 寫進暫存檔時，超過一定大小的部分寫到磁碟。16 MiB 的快取讓逐列寫入與建索引少讀幾次磁碟。
     /// </summary>
     public Task<DbConnection> OpenGlProjectionConnectionAsync(string projectId, CancellationToken cancellationToken) =>
@@ -513,7 +513,7 @@ public sealed class SqliteProjectDatabase(JetProjectFolder folder, ISqlStatement
 
     /// <summary>
     /// 開一條不進連線池的讀寫連線，開啟後立刻套用 <paramref name="settings"/>。
-    /// SQLite 的這類設定跟著連線走，連線池放回連線時不會重設；這條連線用完就關，
+    /// SQLite 的這類設定跟著連線走，連線池放回連線時不會重設。這條連線用完就關，
     /// 設定不會留給之後剛好拿到同一條連線的動作。一般案件連線開啟時的快取設定不套用在這裡，
     /// 其餘和 <see cref="CreateConnection"/> 相同，SQL 函式照樣註冊。
     /// </summary>
@@ -588,7 +588,10 @@ public sealed class SqliteProjectDatabase(JetProjectFolder folder, ISqlStatement
             cancellationToken);
     }
 
-    /// <summary>開案時呼叫：一律重新核對結構，不建立新的資料庫；建案中斷留下的案件在這裡把初始化做完。</summary>
+    /// <summary>
+    /// 這個多載不傳入案件設定，開案時呼叫的是下一個傳入 settingsIfCreating 的多載。每次呼叫都重新核對結構，不建立新的資料庫。
+    /// 建案中斷留下的案件在這裡建好資料表，但不寫入案件設定。
+    /// </summary>
     public Task EnsureExistingAsync(string projectId, CancellationToken cancellationToken) =>
         _readiness.EnsureExistingAsync(
             GetDatabasePath(projectId),
@@ -597,7 +600,7 @@ public sealed class SqliteProjectDatabase(JetProjectFolder folder, ISqlStatement
             cancellationToken);
 
     /// <summary>
-    /// 開案時呼叫，和不傳設定的多載相同；建案中斷留下的案件在這裡把初始化做完時，才向呼叫端取得案件設定並寫入。
+    /// 開案時呼叫，行為和不傳設定的多載相同。建案中斷留下的案件在這裡把初始化做完時，才向呼叫端取得案件設定並寫入。
     /// </summary>
     public Task EnsureExistingAsync(
         string projectId,
@@ -634,7 +637,7 @@ public sealed class SqliteProjectDatabase(JetProjectFolder folder, ISqlStatement
         }
         else if (LocalSchemaReadiness.IsEmptyFile(databasePath))
         {
-            // 建立時遇到 0 位元組的檔案，只會是建案中斷留下的；連同記錄檔刪掉再建。
+            // 建立時遇到 0 位元組的檔案，只會是建案中斷留下的，所以連同記錄檔刪掉再建。
             DeleteDatabaseFiles(projectId);
         }
 
@@ -646,7 +649,7 @@ public sealed class SqliteProjectDatabase(JetProjectFolder folder, ISqlStatement
         var requiresCompletion = existing && await _projectSchema.CheckAsync(connection, cancellationToken);
         if (!existing && !allowCreate)
         {
-            // 有檔案但沒有任何資料表，同樣是沒有內容；在任何寫入之前回報，檔案保持原狀。
+            // 開案與讀寫時找不到 schema_info 表，同樣當成資料庫沒有內容，在任何寫入之前回報，檔案保持原狀。
             throw LocalSchemaReadiness.EmptyDatabase(projectId);
         }
 
@@ -756,7 +759,7 @@ public sealed class SqliteProjectDatabase(JetProjectFolder folder, ISqlStatement
 
     /// <summary>
     /// 清掉這個案件的連線池：閒置的連線立刻關閉，使用中的連線用完後關閉。只清這個案件，
-    /// 不中斷其他案件的 SQLite 工作；不開啟連線，也不建立資料夾或檔案。
+    /// 不中斷其他案件的 SQLite 工作。不開啟連線，也不建立資料夾或檔案。
     /// </summary>
     private static void ClearPool(string databasePath)
     {
@@ -764,7 +767,7 @@ public sealed class SqliteProjectDatabase(JetProjectFolder folder, ISqlStatement
         SqliteConnection.ClearPool(connection);
     }
 
-    /// <summary>資料庫裡是否已經有 schema_info；只讀取，不建立任何資料表。</summary>
+    /// <summary>資料庫裡是否已經有 schema_info。只讀取，不建立任何資料表。</summary>
     private static async Task<bool> HasSchemaInfoAsync(DbConnection connection, CancellationToken cancellationToken)
     {
         await using var exists = connection.CreateCommand();

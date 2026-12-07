@@ -23,7 +23,7 @@ function remapAppFixture() {
 }
 
 // 時間顯示成當地的年月日時分，例如「2026/10/02 12:57」。
-// 執行環境的 ICU 在日期與時間之間放的是窄空白（U+2009），所以用 \s 比對。因為時區會變，這裡只比對格式，不比對固定的時刻。
+// 執行環境的 ICU 在日期與時間之間可能放一般空白以外的空白字元，所以用 \s 比對任何一種空白。因為時區會變，這裡只比對格式，不比對固定的時刻。
 const LOCAL_TIME = /\d{4}\/\d{2}\/\d{2}\s\d{2}:\d{2}/;
 
 function paper(id, { stale = false, validationResultId = 'v1', scenarioRevision = 'r1', generatedUtc = '2026-01-01T00:00:00Z' } = {}) {

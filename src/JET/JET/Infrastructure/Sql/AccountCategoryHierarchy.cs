@@ -3,7 +3,7 @@ using JET.Domain;
 
 namespace JET.Infrastructure;
 
-/// <summary>科目分類樹的祖先與子孫對照表 account_category_path；每次儲存分類樹時整份改寫。</summary>
+/// <summary>科目分類樹的祖先與子孫對照表 account_category_path。每次儲存分類樹時整份改寫。</summary>
 internal static class AccountCategoryHierarchy
 {
     internal static async Task SavePathsAsync(DbConnection connection, DbTransaction transaction,

@@ -9,10 +9,10 @@ namespace JET.Infrastructure;
 /// 處理紀錄模組：操作成功完成後，把這次處理 GL 或 TB 的經過寫給使用者看，寫法參考舊版的歷程紀錄。
 /// 它只接在兩個地方：dispatcher 在操作成功後交來的輸入與回應，以及畫面收到的匯出進度；審計邏輯不呼叫它。
 /// <list type="bullet">
-/// <item>哪些操作要寫、每一筆寫什麼，由 <see cref="ProcessingLogEntries"/> 決定；查詢、開案與失敗的操作不寫。</item>
-/// <item>情境的條件文字、資料庫條件式與兩個筆數，讀的是畫面打開已存情境時用的同一個查詢，所以紀錄和畫面一字不差。</item>
-/// <item>匯出時每寫完一張工作表，記下那張表的資料列數；條件篩選報告的明細表另記標了 Y 的列數。</item>
-/// <item>寫不進檔案時操作照常完成：這幾筆先留在記憶體，下一次寫同一份紀錄時依原順序補上；失敗記一筆支援日誌。</item>
+/// <item>哪些操作要寫、每一筆寫什麼，由 <see cref="ProcessingLogEntries"/> 決定。查詢、開案與失敗的操作不寫。</item>
+/// <item>情境的條件文字、資料庫條件式與兩個筆數，讀的是畫面打開已儲存情境時用的同一個查詢，所以紀錄和畫面一字不差。</item>
+/// <item>匯出時每寫完一張工作表，記下那張表的資料列數。條件篩選報告的明細表另記標了 Y 的列數。</item>
+/// <item>寫不進檔案時操作照常完成：這幾筆先留在記憶體，下一次寫同一份紀錄時依原順序補上。失敗記一筆支援日誌。</item>
 /// </list>
 /// 執行人員和建案者用同一個方法取得：Windows 帳號的使用者全名，取不到時用帳號短名。
 /// 紀錄模組本身出錯時會把例外吞掉，不會往外丟。
@@ -38,9 +38,9 @@ public sealed partial class ProcessingLogRecorder : IProcessingLog
 
     /// <param name="folder">案件資料夾的位置。</param>
     /// <param name="operatorName">取得執行人員的名稱。</param>
-    /// <param name="readAction">執行一個只讀的 action，用來讀情境的條件文字與筆數；和畫面送出的是同一個 action。</param>
+    /// <param name="readAction">執行一個只讀的 action，用來讀情境的條件文字與筆數，和畫面送出的是同一個 action。</param>
     /// <param name="logger">寫不進檔案時記一筆支援日誌。</param>
-    /// <param name="clock">紀錄的時間；測試可以換掉。</param>
+    /// <param name="clock">取得紀錄時間的來源，測試時可以換掉。</param>
     public ProcessingLogRecorder(
         JetProjectFolder folder,
         Func<CancellationToken, Task<string>> operatorName,
@@ -142,7 +142,7 @@ public sealed partial class ProcessingLogRecorder : IProcessingLog
     }
 
     /// <summary>
-    /// 情境存好之後，照畫面打開已存情境的方式讀第一頁：條件文字、資料庫條件式、符合條件的傳票數量與分錄筆數。
+    /// 情境存好之後，照畫面打開已儲存情境的方式讀第一頁：條件文字、資料庫條件式、符合條件的傳票數量與分錄筆數。
     /// 讀不到的情境只記位置，紀錄裡寫明沒有讀到，請使用者在第五步確認。
     /// </summary>
     private async Task<IReadOnlyList<ProcessingLogScenarioDetail>> ReadScenariosAsync(string action, JsonElement result)
@@ -199,7 +199,7 @@ public sealed partial class ProcessingLogRecorder : IProcessingLog
         }
     }
 
-    /// <summary>先補上之前寫不進去的幾筆，再寫這次的；寫不進去時全部留著，下次依原順序再寫。</summary>
+    /// <summary>先補上之前寫不進去的幾筆，再寫這次的。寫不進去時全部留著，下次依原順序再寫。</summary>
     private async Task WriteAsync(string projectId, ProcessingLogTarget target, IReadOnlyList<string> texts, DateTimeOffset localTime)
     {
         var key = projectId + "\n" + target;

@@ -6,7 +6,7 @@ using Xunit;
 namespace JET.Tests.Application;
 
 /// <summary>
-/// 測試 filter.commit 寫入的命中結果。filter.commit 保存情境後，
+/// 測試 filter.commit 寫入的命中結果。filter.commit 儲存情境後，
 /// 必須把每個情境命中的 entry_id 寫入 filter_hit，筆數要等於獨立 SQL 重算的結果。
 /// 任何一次重新投影（GL re-commit）都會讓這張表和同一組失效的結果一起清空。
 ///

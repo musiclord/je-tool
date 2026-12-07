@@ -63,7 +63,7 @@ public sealed class LocalFilterHitRepository(ILocalProjectDatabase database, ILo
         await using var command = connection.CreateCommand();
         var plan = _whereBuilder.BuildPlan(scenario, context);
         plan.BindParametersTo(command);
-        // 條件組出的 WHERE 只用到子查詢裡的別名 g；外層用另一個別名 whole_row 數出這些傳票的全部分錄。
+        // 條件組出的 WHERE 只用到子查詢裡的別名 g。外層用另一個別名 whole_row 數出這些傳票的全部分錄。
         command.CommandText = "SELECT COUNT(*) FROM gl whole_row "
             + $"WHERE {GlPopulationScopeSql.Predicate(context, "whole_row")} AND "
             + HitVoucherRows.InVouchersWithHit("whole_row", string.Empty, GlPopulationScopeSql.Predicate(context, "g"), plan.Sql) + ";";

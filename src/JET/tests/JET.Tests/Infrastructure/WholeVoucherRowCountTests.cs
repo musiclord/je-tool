@@ -8,7 +8,7 @@ namespace JET.Tests.Infrastructure;
 /// <summary>
 /// 只用「未預期借貸組合」一個條件時，Criteria Selection 摘要與工作底稿以整張命中傳票計算分錄筆數
 /// （<see cref="JetAuditProgram.UsesLegacyWholeVoucherRows"/>）。第五步分開顯示
-/// 「符合條件的傳票數量」與「符合條件的分錄筆數」，數字要和過往底稿相同。這裡核對預覽、傳票清單與已存情境摘要
+/// 「符合條件的傳票數量」與「符合條件的分錄筆數」，數字要和過往底稿相同。這裡核對預覽、傳票清單與已儲存情境摘要
 /// 三條查詢，確認它們和報告寫出整張傳票列的查詢、畫面的分頁查詢算的是同一個集合。預期值由下面的合成資料直接數出：
 ///
 ///   PAIR：兩列收入貸方、三列營業成本借方，另有一列無效分錄。直接符合的是 2 列，整張傳票的有效分錄是 5 列。
@@ -76,7 +76,7 @@ public sealed class WholeVoucherRowCountTests
         Assert.Equal([("NONE", 1L, 2L), ("PAIR", 2L, 5L)],
             direct.Vouchers.Select(row => (row.VoucherNumber, row.HitRowCount, row.TotalRowCount)).OrderBy(row => row.VoucherNumber));
 
-        // 已存情境：命中結果表只記直接符合的 3 列。摘要的整張傳票分錄數，和報告寫出的整張傳票列一樣是 7。
+        // 已儲存情境：命中結果表只記直接符合的 3 列。摘要的整張傳票分錄數，和報告寫出的整張傳票列一樣是 7。
         await ExecuteAsync(database, projectId,
             "INSERT INTO filter_scenario (scenario_id, position, name, rationale, definition_json, saved_utc) "
             + "VALUES (1, 1, 'synthetic', 'synthetic', '{}', '2026-10-31T00:00:00Z');");

@@ -15,7 +15,7 @@ public sealed class ResultInvalidationNonWorkingDaysTests
 {
     /// <summary>
     /// 非工作日設定真的改變時，能觀察到的狀態必須和重新匯入行事曆時一致。
-    /// 預期驗證結果保留、預篩選結果失效、已存情境被清掉，重新儲存情境後惰性補算出的命中是空的。
+    /// 預期驗證結果保留、預篩選結果失效、已儲存情境被清掉，重新儲存情境後惰性補算出的命中是空的。
     /// </summary>
     [Theory]
     [InlineData("sqlite")]
@@ -47,7 +47,7 @@ public sealed class ResultInvalidationNonWorkingDaysTests
 
         Assert.NotEqual(JsonValueKind.Null, LatestResultKind(loaded, "validate"));
         Assert.Equal(JsonValueKind.Null, LatestResultKind(loaded, "prescreen"));
-        // 上游修改會清除下游：改非工作日會清掉已存情境，重新儲存後命中才依新設定計算。
+        // 上游修改會清除下游：改非工作日會清掉已儲存情境，重新儲存後命中才依新設定計算。
         Assert.Empty(loaded.GetProperty("filterScenarios").EnumerateArray());
         await CommitWeekendScenarioAsync(reopened);
 

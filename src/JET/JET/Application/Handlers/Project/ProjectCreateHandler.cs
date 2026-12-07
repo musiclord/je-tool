@@ -49,7 +49,7 @@ public sealed class ProjectCreateHandler : IApplicationActionHandler
         var repositories = _repositoryCatalog.For(databaseProvider);
         var projectCreateFactsPort = repositories.ProjectCreateFacts;
 
-        // projectName 選填。有值時先驗證名稱、確認沒有重複，再拿它當 projectId 與資料夾名稱；
+        // projectName 選填。有值時先驗證名稱、確認沒有重複，再拿它當 projectId 與資料夾名稱。
         // 沒有值時用 GUID 當 projectId，這是不經畫面、由程式直接建立案件時的做法。
         var projectNameRaw = PayloadReader.GetOptionalString(payload, "projectName");
         // 畫面送來的 projectName 是空白時回錯誤，請使用者當場改正；完全沒帶 projectName 的呼叫才用 GUID。
@@ -159,7 +159,7 @@ public sealed class ProjectCreateHandler : IApplicationActionHandler
         {
             var result = JetAuditProgram.Finalize(plan, facts);
             document = result.Document;
-            // 回應物件要在進入 session 之前建好；這一行之後不再做任何可能失敗的回應組裝工作。
+            // 回應物件要在進入 session 之前建好。這一行之後不再做任何可能失敗的回應組裝工作。
             var response = new { projectId = document.ProjectId, ok = true,
                 warnings = ProjectMetadataRules.GetWarnings(periodStart, periodEnd, prepStartDate) };
             // 新的案件建好之後、進入 session 之前，才離開目前還開著的另一個案件，放掉它的案件鎖並關閉它的資料庫。
@@ -169,9 +169,9 @@ public sealed class ProjectCreateHandler : IApplicationActionHandler
                 await _sessionDeparture.LeaveOtherProjectAsync(document.ProjectId);
             }
             _session.Enter(document.ProjectId, repositories);
-            // finalize 與 session 都完成後才結算建案；結算不理會請求取消，只做一次。
+            // finalize 與 session 都完成後才結算建案。結算不理會請求取消，只做一次。
             await projectCreateFactsPort.CompleteAsync(facts, CancellationToken.None);
-            // 建案確定之後才建立支援紀錄資料夾並記下這次開啟；之前失敗時，回復刪除案件資料夾不受紀錄檔影響。
+            // 建案確定之後才建立支援紀錄資料夾並記下這次開啟。之前失敗時，回復刪除案件資料夾不受紀錄檔影響。
             SupportCaseDiagnostics.CaseOpened(
                 _supportHistory, _logger, document.ProjectId, document.DatabaseProvider, createdNow: true);
             return response;

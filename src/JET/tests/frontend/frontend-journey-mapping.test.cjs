@@ -20,7 +20,7 @@ require('./support/resource-guard.cjs');
 // 它載入正式的 state.js、ui-core.js、steps/mapping-step.js 與 app.js，Store 每次通知都走正式的重繪判斷，
 // 事件在假 DOM 上冒泡，setTimeout 收進佇列由測試執行。後端請求記在 f.requests，由測試 resolve 或 reject。
 //
-// 斷言依案例逐字核對或比對意思，預期值使用固定文字，
+// 斷言時，只有用字已定案的文字逐字比對，其他文字只比對意思。預期值都寫死，不由被測程式算出。
 // 送出的 payload 精確比對，而且不得帶 `__` 開頭的鍵。訊息面板的句子在本檔最後另外核對。
 //
 // 第三步只要寫入會改變衍生畫面，就一律重繪。借方代碼與攸關資料元素名稱是例外，輸入時就地更新衍生畫面，
@@ -2154,8 +2154,8 @@ test('mapping: fields sharing one source column are ticked, unticked and sent to
   assert.equal(f.need('[data-fill-down-field="glDate"]').checked, false);
 });
 
-// 填補格數隨配對保存，重開案件時第三步摘要照樣列出填了幾格。
-// 後端保存格數由 GlFillDownWorkflowTests 核對。
+// 填補格數和配對一起儲存，重開案件時第三步摘要照樣列出填了幾格。
+// 後端儲存的格數由 GlFillDownWorkflowTests 核對。
 test('mapping: a reopened case lists how many blank cells the confirmed mapping filled', () => {
   const f = journey();
   f.window.JetUi.applyLoadedProject({ project: { projectId: 'filled', currentStep: 2 },

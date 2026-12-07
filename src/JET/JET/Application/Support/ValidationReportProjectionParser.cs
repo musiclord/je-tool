@@ -4,8 +4,8 @@ using JET.Domain;
 namespace JET.Application;
 
 /// <summary>
-/// 把 validation_result 裡保存的驗證結果摘要 JSON，轉成寫報告的程式要用的 <see cref="ValidationReportProjection"/>。
-/// JSON 欄位名稱只在 Application 解讀；轉出來的物件只有摘要內容，不帶整份 GL 與 TB 資料列。
+/// 把 validation_result 裡儲存的驗證結果摘要 JSON，轉成寫報告的程式要用的 <see cref="ValidationReportProjection"/>。
+/// JSON 欄位名稱只在 Application 解讀。轉出來的物件只有摘要內容，不帶整份 GL 與 TB 資料列。
 /// </summary>
 internal static class ValidationReportProjectionParser
 {
@@ -38,7 +38,7 @@ internal static class ValidationReportProjectionParser
                 BlankAccountNumberCount: GetLong(blankRecords, "blankAccountNumberCount"),
                 BlankVoucherNumberCount: GetLong(blankRecords, "blankVoucherNumberCount"),
                 BlankDescriptionCount: GetLong(blankRecords, "blankDescriptionCount"),
-                // 形狀檢查已確認筆數與原因恰好一個有值；筆數是 null 就是傳票核准日不可用。
+                // 形狀檢查已確認筆數與原因恰好一個有值。筆數是 null 就是傳票核准日不可用。
                 ApprovalDateNotInPeriodCount: blankRecords.GetProperty("approvalDateNotInPeriodCount").ValueKind == JsonValueKind.Null
                     ? null
                     : GetLong(blankRecords, "approvalDateNotInPeriodCount"),

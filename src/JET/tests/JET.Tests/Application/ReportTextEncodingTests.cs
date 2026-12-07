@@ -115,7 +115,7 @@ public sealed class ReportTextEncodingTests
         var templatePath = export.GetProperty("filePath").GetString()!;
         var filledPath = Path.Combine(host.ProjectsRoot, "synthetic-filled.xlsx");
 
-        // 使用者在 Excel 填好 C 欄另存；這裡用 ClosedXML 代替 Excel 存檔。
+        // 使用者會在 Excel 填好 C 欄後另存。這裡用 ClosedXML 代替 Excel 存檔。
         using (var workbook = new XLWorkbook(templatePath))
         {
             var sheet = workbook.Worksheet("AccountMapping");

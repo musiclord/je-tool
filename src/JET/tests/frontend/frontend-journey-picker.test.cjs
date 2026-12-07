@@ -247,7 +247,7 @@ test('when the window cannot close after leaving the case, the auditor is back o
 });
 
 // 使用者開著 JET 切到 Excel 等其他程式時，視窗不在前景，玻璃改成不透明（app.css 的 html.window-inactive），回到 JET 時恢復。
-// 依照 Apple 人機介面指引的「Windows」一節，不在作用中的視窗不使用 vibrancy。
+// 這個做法依照 Apple 人機介面指引對視窗的建議，不在作用中的視窗不使用 vibrancy。
 test('switching to another program flattens the glass, coming back restores it, and nothing is sent', async () => {
   const f = await boot([LOCAL_A]);
   const root = f.dom.document.documentElement;

@@ -31,7 +31,7 @@ internal sealed class InfSampleDisplayValues
         _directionFilledDown = glMapping.GlOptions?.FillDownFields.Contains(GlMappingKeys.DrCr) == true;
     }
 
-    /// <summary>回傳這一列的借貸代號與分錄來源；raw 是同一列的 PBC-GL 原樣。</summary>
+    /// <summary>回傳這一列的借貸代號與分錄來源。raw 是同一列的 PBC-GL 原樣。</summary>
     public (string? Direction, string? SourceModule) For(JsonElement raw, InfSampleRow sample)
     {
         ArgumentNullException.ThrowIfNull(sample);

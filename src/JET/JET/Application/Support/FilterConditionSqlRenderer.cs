@@ -65,7 +65,7 @@ internal static partial class FilterConditionSqlRenderer
             if (Regex.IsMatch(sql, $@"\b{table}\b", RegexOptions.CultureInvariant)) notes.Add(note);
         }
 
-        // 攸關資料元素在查詢裡只有欄位代號，科目類別只有分類代號；各補一行說明它是哪一欄、哪個分類。
+        // 攸關資料元素在查詢裡只有欄位代號，科目類別只有分類代號。各補一行說明它是哪一欄、哪個分類。
         var parameters = condition.Parameters.ToDictionary(parameter => parameter.Name, parameter => parameter.Value, StringComparer.Ordinal);
         foreach (var fieldId in RdeFieldParameter().Matches(sql)
                      .Select(match => parameters.GetValueOrDefault(match.Groups["parameter"].Value) as string)
@@ -91,7 +91,7 @@ internal static partial class FilterConditionSqlRenderer
 
     /// <summary>
     /// 把用 AND、OR 連接的條件各放一行，縮排跟著括號深度，多個條件的情境才讀得出哪幾條是一組。只改空白，不動其他文字。
-    /// CASE 到 END 之間是同一個條件的判斷：每個 WHEN 與 ELSE 各放一行，空白怎麼處理那一行因此單獨看得到；
+    /// CASE 到 END 之間是同一個條件的判斷：每個 WHEN 與 ELSE 各放一行，空白怎麼處理那一行因此單獨看得到。
     /// 裡面的 AND、OR 不再拆。BETWEEN 後面的 AND 屬於同一個比較，也不拆。
     /// </summary>
     private static string BreakAtJoins(string sql)

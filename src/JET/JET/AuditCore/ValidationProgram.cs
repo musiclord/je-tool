@@ -124,7 +124,7 @@ internal static class ValidationAmountDistributionCatalog
     }
 
     /// <summary>
-    /// 產生級距互不重疊的 CASE 運算式。lt1k 只收絕對值嚴格小於 1k 的金額，其餘有限級距都包含本級的上界，
+    /// 產生級距互不重疊的 CASE 運算式。lt1k 收絕對值嚴格小於 1k 的非零金額，其餘有限級距都包含本級的上界，
     /// gt10M 收絕對值嚴格大於 10M 的金額。呼叫端要把這個片段同時放進 SELECT 與 GROUP BY。
     /// </summary>
     internal static string CaseExpression(string amountSql) =>

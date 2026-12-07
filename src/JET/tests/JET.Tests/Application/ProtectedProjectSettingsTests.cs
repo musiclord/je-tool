@@ -138,8 +138,8 @@ public sealed class ProtectedProjectSettingsTests
     }
 
     // 建案在設定檔發布之後、資料庫建好之前中斷時，使用者沒有拿到這個案件。開案照建案的做法把資料庫建完：
-    // 種子重新產生，建案者取開案的 Windows 身分，金額存放倍率與民國年選項用建案的預設值，不採用設定檔裡的這些值；
-    // 查核期間與期末財報準備日是建案時填的，照設定檔。之後照常以資料庫為準。
+    // 種子重新產生，建案者取開案的 Windows 身分，金額存放倍率與民國年選項用建案的預設值，不採用設定檔裡的這些值。
+    // 查核期間與期末財報準備日是建案時填的，所以照設定檔。之後照常以資料庫為準。
     [Fact]
     public async Task InterruptedCreate_RecordsNewCaseValuesInsteadOfTheSettingsFile()
     {

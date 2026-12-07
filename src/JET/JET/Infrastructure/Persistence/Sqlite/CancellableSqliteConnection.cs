@@ -46,13 +46,13 @@ internal sealed class CancellableSqliteConnection(
 
 /// <summary>
 /// 執行期間把取消接到 <c>sqlite3_interrupt</c>：SQLite 在最近的檢查點中止目前語句，交易內被中斷的寫入由 SQLite
-/// 整筆回復；中斷錯誤轉成 <see cref="OperationCanceledException"/>，回報成取消。
+/// 整筆回復。中斷錯誤轉成 <see cref="OperationCanceledException"/>，回報成取消。
 /// 取消只在執行呼叫期間登記，呼叫返回前解除，
 /// 不會中斷之後在同一條連線上執行的其他語句。
 /// </summary>
 /// <remarks>
 /// 非同步的執行與讀取會通知 <paramref name="statementObserver"/>：開始、每次進出 SQLite、讀到幾列、完成或失敗。
-/// 通知只記錄，例外照原樣往外丟；沒有監看模組時直接略過。
+/// 通知只記錄，例外照原樣往外丟。沒有監看模組時直接略過。
 /// </remarks>
 internal sealed class CancellableSqliteCommand(ISqlStatementObserver? statementObserver) : SqliteCommand
 {
@@ -71,7 +71,7 @@ internal sealed class CancellableSqliteCommand(ISqlStatementObserver? statementO
         CommandBehavior behavior,
         CancellationToken cancellationToken)
     {
-        // 直接拿 SqliteDataReader 的呼叫端自己逐列讀，讀取不經過這裡；語句在讀取器交出時就算完成。
+        // 直接拿 SqliteDataReader 的呼叫端自己逐列讀，讀取不經過這裡。語句在讀取器交出時就算完成。
         var statement = SqlStatementObservation.Begin(statementObserver, this);
         var reader = ExecuteReaderCore(behavior, statement, cancellationToken);
         statement?.Completed();

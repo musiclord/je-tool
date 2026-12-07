@@ -29,7 +29,7 @@ internal static partial class GuiScenarios
                 await Click("[data-action=save-scenario]");
         }
         const string notice = "!!document.querySelector('[data-bind=downstream-reset-notice]')";
-        const string clearedOnce = "state.messages.filter(m=>m.text==='前面步驟的資料已更改，已存的篩選情境已清除，請重新設定。').length";
+        const string clearedOnce = "state.messages.filter(m=>m.text==='前面步驟的資料已更改，已儲存的篩選情境已清除，請重新設定。').length";
         const string currentPaperForFirst = "!!window.JetUi.findCurrentReport(state,'workingPaper',{validationResultId:state.results.validate.resultRef.resultId,scenarioRevision:state.filterResultRef.revision,scenarioPositions:[1]})";
 
         ResizeFilterWindow(1250, 950);

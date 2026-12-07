@@ -3,7 +3,7 @@ namespace JET.Domain;
 public enum ImportFailureStage { Options, Header, Rows, CellConversion, Progress, DatabaseWrite }
 public enum ImportRollbackState { NotStarted, Succeeded, Failed }
 
-/// <summary>只保存位置和解析設定；不得加入檔名、欄名、原始值或例外訊息。</summary>
+/// <summary>只保存位置和解析設定。不得加入檔名、欄名、原始值或例外訊息。</summary>
 public sealed record ImportFailureContext(
     ImportFailureStage Stage,
     int? SourceNo = null,

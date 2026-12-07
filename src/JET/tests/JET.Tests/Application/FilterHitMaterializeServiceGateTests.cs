@@ -440,7 +440,7 @@ public sealed class FilterHitMaterializeServiceGateTests
 
     // 第五步不論比較方式，都要求條件用到的欄位已經配對，而情境的「借方」條件需要金額。
     // 這組測試檢查的是並行鎖，所以替身提供只配對金額的 GL 配對，讓情境通過驗證。
-    // 正式流程重新配對 GL 會清掉已存情境，不會有沒有 GL 配對卻有情境的案件。
+    // 正式流程重新配對 GL 會清掉已儲存情境，不會有沒有 GL 配對卻有情境的案件。
     private sealed class AmountMappedGlStore : IMappingStateStore
     {
         public Task SaveAsync(

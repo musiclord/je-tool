@@ -203,7 +203,7 @@ public sealed class AccountPairCategorySelectionCompilationTests
             "借貸組合多選",
             "編譯契約",
             [new FilterGroupSpec(FilterJoin.And, [rule])]);
-        // 篩選範圍的參數與本測試無關，排除後參數索引就是分類綁定的順序。
+        // GL 範圍的參數與本測試無關，排除後參數索引就是分類綁定的順序。
         return builder.BuildPlan(
             scenario,
             Context,

@@ -11,8 +11,9 @@ namespace JET.Tests.Application;
 /// </summary>
 public sealed class DemoDataFactoryTests
 {
-    // 第五步欄位條件的「較少使用的科目」「編製分錄較少的人員」加入時預設 11 筆以下（前端 ui-core.js 的 PRESCREEN_DEFAULTS）。
-    // 第四步照舊版沒有同樣門檻的兩條規則，所以後端沒有這個常數，但範例資料仍照這個預設安排較少使用的人員與科目。
+    // 第五步欄位條件的常用查法「較少使用的科目」「編製分錄較少的人員」加入時預設 11 筆以下（前端 ui-core.js 的 PRESCREEN_DEFAULTS）。
+    // 第四步照舊版只列出依筆數排序的編製人員與科目彙總，不用 11 筆的門檻，所以後端沒有這個常數。
+    // 範例資料仍照這個預設，安排編製分錄較少的人員與較少使用的科目。
     private const int FilterRareAccountAndPreparerDefaultMaxEntries = 11;
 
     [Fact]
@@ -162,7 +163,7 @@ public sealed class DemoDataFactoryTests
             !string.IsNullOrWhiteSpace(r.Description) &&
             keywords.Any(k => r.Description.ToUpperInvariant().Contains(k.ToUpperInvariant())));
 
-        // 兩個 +1 都來自期外對照組：OOP-2 的借方摘要空白，OOP-1 的借方含關鍵字。這裡數的是原始資料，沒有先限定期間。
+        // 兩個 +1 都來自期外對照組的兩張傳票：第一張的借方摘要含關鍵字，第二張的借方摘要是空白。這裡數的是原始資料，沒有先限定期間。
         Assert.Equal(DemoDataFactory.BlankDescriptionVouchers + 1, blankCount);
         Assert.Equal(DemoDataFactory.SuspiciousKeywordVouchers + 1, keywordCount);
     }

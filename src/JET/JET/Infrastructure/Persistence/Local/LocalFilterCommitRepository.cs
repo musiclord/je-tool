@@ -8,7 +8,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 namespace JET.Infrastructure;
 
 /// <summary>
-/// 把篩選情境的定義與命中結果寫進資料庫。整批儲存在同一個交易裡取代全部情境的定義與結果；
+/// 把篩選情境的定義與命中結果寫進資料庫。整批儲存在同一個交易裡取代全部情境的定義與結果。
 /// 儲存一個情境只換掉這個情境的定義與結果。任何一個命令失敗或呼叫端取消時，交易在釋放時 rollback。
 /// </summary>
 public sealed class LocalFilterCommitRepository(

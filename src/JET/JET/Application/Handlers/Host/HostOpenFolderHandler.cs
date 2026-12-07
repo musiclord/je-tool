@@ -5,7 +5,7 @@ namespace JET.Application;
 
 /// <summary>
 /// host.openFolder：在檔案總管顯示目前案件的一份正式報告，或案件資料夾。
-/// payload 只收 reportId，或值為 projectFolder 的 target，兩者擇一；不接受任意的檔案路徑。
+/// payload 只收 reportId，或值為 projectFolder 的 target，兩者擇一。不接受任意的檔案路徑。
 /// </summary>
 public sealed class HostOpenFolderHandler(
     IHostShell hostShell,

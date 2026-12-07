@@ -78,7 +78,7 @@ public sealed class ProjectMetadataUpdateTests
         var before = await LoadAsync(host, projectId);
         Assert.Equal(4, await PreviewCountAsync(host));
         var updated = await UpdateAsync(host, new { prepStartDate = "2025-11-01" });
-        // 上游修改會清除下游：改財報準備日會清掉已存情境，篩選回到從未執行的狀態，
+        // 上游修改會清除下游：改財報準備日會清掉已儲存情境，篩選回到從未執行的狀態，
         // 所以篩選不會標成待重跑。
         AssertStale(updated.GetProperty("staleState"), false, true, false);
         Assert.True(updated.GetProperty("invalidatedResults").GetProperty("filterScenarios").GetBoolean());
@@ -105,7 +105,7 @@ public sealed class ProjectMetadataUpdateTests
         Assert.Equal(JsonValueKind.Null, updated.GetProperty("project").GetProperty("prepStartDate").ValueKind);
         Assert.Equal("", updated.GetProperty("project").GetProperty("projectCode").GetString());
         var loaded = await LoadAsync(host, projectId);
-        // 上游修改會清除下游：清除財報準備日會清掉已存情境。
+        // 上游修改會清除下游：清除財報準備日會清掉已儲存情境。
         Assert.Empty(loaded.GetProperty("filterScenarios").EnumerateArray());
         var error = await Assert.ThrowsAsync<JetActionException>(() => PreviewCountAsync(host));
         Assert.Equal(JetErrorCodes.InvalidScenario, error.Code);

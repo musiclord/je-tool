@@ -214,7 +214,7 @@ test('a failed save of the case details marks the preparation date only when the
     f.click('[data-action="edit-project-metadata"]');
     let form = namedForm(f.$('[data-bind="project-update-form"]'));
     // 修改表單的標籤一樣不寫「（選填）」。「客戶名稱」與「案件編號」逐字比對，
-    // 「期末財報準備日」只比對意思，列數與順序也一樣精確比對。
+    // 「期末財報準備日」只比對意思，列數與順序則精確比對。
     const updateLabels = form.querySelectorAll('.form__row').map(labelText);
     assert.equal(updateLabels.length, 3);
     assert.deepEqual(updateLabels.slice(0, 2), ['客戶名稱', '案件編號']);
@@ -514,7 +514,7 @@ test('saving the same non-working days in another order or with repeats keeps re
 // =====================================================================================================
 // 訊息面板的句子
 // 前面的測試刻意不檢查訊息面板，訊息面板的句子集中在這一段檢查。
-// 訊息面板的句子逐字比對，只有失敗訊息裡的作業名稱例外。後端提醒與原因一律用合成字串。
+// 訊息面板的句子逐字比對。例外是耗時只比對格式，以及失敗訊息裡的作業名稱只確認有提到哪項作業。後端提醒與原因一律用合成字串。
 // =====================================================================================================
 
 const ELAPSED = /耗時(?: \d+\.\d 秒|不到 0\.1 秒|\d+ 分 \d+ 秒)/.source;

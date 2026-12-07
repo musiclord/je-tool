@@ -12,7 +12,7 @@ internal sealed partial class LegacyReportWriter
 {
     private const int InfReportSampleSize = InfSampling.DefaultSampleSize;
 
-    // INF 固定範本的樣本列從第 53 列到第 111 列，剛好放預設的 59 筆樣本；樣本更多時照第 111 列往下加列。
+    // INF 固定範本的樣本列從第 53 列到第 111 列，剛好放預設的 59 筆樣本。樣本更多時照第 111 列往下加列。
     private const uint InfTemplateLastSampleRow = 111;
     private const string InfMainSheet = "INF Testing 可靠性測試";
     private const string InfAllFieldsSheet = "可靠性樣本_所有欄位";
@@ -30,7 +30,7 @@ internal sealed partial class LegacyReportWriter
     private const uint InfNoteColumn = 20;
 
     // INF 固定範本的 0 號樣式是新細明體 12 點、垂直置中、沒有框線與底色、不是粗體，鎖定設定用 Excel 的預設值。
-    // 「可靠性樣本_所有欄位」的表頭、資料與欄樣式都以它為底；來源欄位需要數字格式時，
+    // 「可靠性樣本_所有欄位」的表頭、資料與欄樣式都以它為底。來源欄位需要數字格式時，
     // 只在樣式表最後面追加一個只差數字格式的新樣式。
     private const uint InfAllFieldsBaseStyle = 0;
 
@@ -88,7 +88,7 @@ internal sealed partial class LegacyReportWriter
             throw MissingRawGlSource();
         }
 
-        // 原始欄位與攸關資料元素一次最多讀一批；樣本比一批多時分批讀完再合起來。
+        // 原始欄位與攸關資料元素一次最多讀一批。樣本比一批多時分批讀完再合起來。
         var sampleEntryIds = samples.Select(row => row.EntryId).ToArray();
         var raw = new Dictionary<long, string>(sampleEntryIds.Length);
         foreach (var batchEntryIds in sampleEntryIds.Chunk(PageRequest.MaxPageSize))
@@ -206,7 +206,7 @@ internal sealed partial class LegacyReportWriter
         Action<WorkingPaperProgress>? progress)
     {
         var stats = new List<SheetStat>(2);
-        // 舊版只在配對了傳票核准人員時把 L51 改成「傳票核准人員」；
+        // 舊版只在配對了傳票核准人員時把 L51 改成「傳票核准人員」。
         // 沒配對時保留範本原字。
         var approverMapped = workbookMetadata.GlMapping.Mapping.TryGetValue(
                 GlMappingKeys.ApprovedBy,
@@ -435,7 +435,7 @@ internal sealed partial class LegacyReportWriter
                 var column = new string(cell.CellReference!.Value!.TakeWhile(char.IsLetter).ToArray());
                 cell.CellReference = column + rowIndex.ToString(CultureInfo.InvariantCulture);
                 cell.RemoveAllChildren();
-                // A 欄寫序號；其他欄是只留範本樣式的空白格，沒有值就不寫儲存格型別。
+                // A 欄寫序號。其他欄是只留範本樣式的空白格，沒有值就不寫儲存格型別。
                 if (column == "A")
                 {
                     ExcelText.SetVerbatimText(cell, $"{rowIndex - 52}.", part);
@@ -465,7 +465,7 @@ internal sealed partial class LegacyReportWriter
         // 範本裡 F51 是不換行的表頭樣式。K 欄的表頭改用 F51 的樣式，K 欄每一列的摘要改用同一列 L 欄的不換行樣式，
         // 這樣欄寬照量出來的寬度決定，Excel 不會把文字換行。
         // 這一步要在套用舊版 JET 的文字格式之前做：之後才複製樣式的話，會把已經套上的 "@" 格式蓋掉。
-        // 每一列都要查兩個格子；這張表的格子先依位置整理一次，不必每一列都把整張表再找一遍。
+        // 每一列都要查兩個格子。這張表的格子先依位置整理一次，不必每一列都把整張表再找一遍。
         var cellsByReference = worksheet.Descendants<Cell>()
             .Where(cell => cell.CellReference?.Value is not null)
             .ToDictionary(

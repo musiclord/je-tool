@@ -12,7 +12,7 @@ namespace JET.Application;
 
 /// <summary>
 /// 支援日誌 action.start 的輸入結構：只寫程式定義的欄位名稱、值的型別與陣列筆數，陣列只描述第一項。
-/// 名稱不像程式欄位時寫成「?」。只有 <see cref="CodeValues"/> 列出的欄位、而且值是該欄位認得的代碼時才照記；
+/// 名稱不像程式欄位時寫成「?」。只有 <see cref="CodeValues"/> 列出的欄位、而且值是該欄位認得的代碼時才照記。
 /// 欄位配對物件底下、檔名、路徑、欄名、搜尋字與條件值一律只記型別，案件代號連欄位名稱都不記。
 /// </summary>
 public static partial class SupportPayloadShape
@@ -23,7 +23,7 @@ public static partial class SupportPayloadShape
     // 值是程式代碼的請求欄位與各欄位認得的代碼。欄位依 tests/JET.Tests/Fixtures/action-shapes.json 的請求欄位挑選，
     // 代碼取自解析這些欄位的程式。表外的值只記型別：前端錯誤送來的未知值，以及 C# 接受任意文字的 scenario.source、
     // semanticRole 與案件載入的 databaseProvider，都不照記。同名欄位在不同 action 意思不同時，合併各處的代碼。
-    // field 只放 JET 欄位代號。自訂欄位另外用 fieldId，不列在這份清單。
+    // field 只放 JET 欄位代號。攸關資料元素欄位另外用 fieldId，不列在這份清單。
     private static readonly Dictionary<string, HashSet<string>> CodeValues = new(StringComparer.Ordinal)
     {
         // 條件篩選情境，見 FilterScenarioPayloadParser 與 FilterScenario 的驗證。
@@ -80,7 +80,7 @@ public static partial class SupportPayloadShape
     // 欄位配對的值是來源檔的欄名與借貸代碼，整個物件底下只記型別。
     private static readonly HashSet<string> DataMapKeys = new(StringComparer.Ordinal) { "mapping" };
 
-    // 支援日誌不留案件識別，案件代號連欄位名稱都不記；匯出時由選定的案件篩選事件。
+    // 支援日誌不留案件識別，案件代號連欄位名稱都不記。匯出時由選定的案件篩選事件。
     private static readonly HashSet<string> CaseReferenceKeys = new(StringComparer.OrdinalIgnoreCase) { "projectId" };
 
     public static string Describe(JsonElement payload)
@@ -183,8 +183,8 @@ public static partial class SupportPayloadShape
 
 /// <summary>
 /// 支援日誌 action.end 的結果版本：從回應取出批次、執行、報告與條件的版本代號、筆數和狀態，最多往下四層。
-/// 回應可以是 C# 物件或 JSON（例如驗證結果）。只取白名單內的名稱：版本代號與狀態必須像程式代號；
-/// 筆數取名稱以 Count 結尾的整數，以及白名單內的計數。清單一般只記筆數；情境、匯入來源與預篩選規則
+/// 回應可以是 C# 物件或 JSON（例如驗證結果）。只取白名單內的名稱：版本代號與狀態必須像程式代號。
+/// 筆數取名稱以 Count 結尾的整數，以及白名單內的計數。清單一般只記筆數。情境、匯入來源與預篩選規則
 /// 依各自的代號逐項記筆數，例如 scenarios[2].voucherHitCount。檔名、路徑、案件名稱、金額與資料內容一律不取。
 /// 版本代號排在前面，超過長度上限時先截掉後面的筆數與狀態。
 /// </summary>
@@ -210,8 +210,8 @@ public static partial class SupportResultRefs
         "staleState.validation", "staleState.prescreen", "staleState.filter",
     };
 
-    // 計數：只取整數，不取金額。名稱以 Count 結尾的整數另由 CountNamePattern 辨識；這裡列出名稱不以 Count 結尾的計數，
-    // 例如預篩選規則的命中分錄與命中傳票、規則期間內納入測試的分錄筆數，以及資料可靠性抽樣的筆數。
+    // 計數：只取整數，不取金額。名稱以 Count 結尾的整數另由 CountNamePattern 辨識。這裡列出名稱不以 Count 結尾的計數，
+    // 例如預篩選規則的命中分錄與命中傳票、全期命中統計用的查核期間 GL 分錄筆數，以及資料可靠性抽樣的筆數。
     private static readonly HashSet<string> CountKeys = new(StringComparer.Ordinal)
     {
         "count", "bytes", "hitLines", "hitVouchers", "population", "sampleSize", "requestedSampleSize",
@@ -320,7 +320,7 @@ public static partial class SupportResultRefs
         }
     }
 
-    /// <summary>逐項記清單裡的筆數，每一項用自己的代號標示；代號不是整數或程式代號的項目略過。</summary>
+    /// <summary>逐項記清單裡的筆數，每一項用自己的代號標示。代號不是整數或程式代號的項目略過。</summary>
     private static void CollectKeyedItemCounts(object list, string path, string keyName, List<string> others)
     {
         foreach (var item in Items(list).Take(MaxKeyedItems))
@@ -444,8 +444,9 @@ public static partial class SupportResultRefs
 }
 
 /// <summary>
-/// 操作中不影響結果的附帶步驟失敗：資料已保存後更新不了案件步驟、刪案後清不掉資料夾、開案失敗後放不掉案件鎖。
-/// 畫面照原本規則回應；支援日誌記下步驟代號與例外的型別、位置。
+/// 記錄操作中不影響結果的附帶步驟失敗，例如資料已儲存後更新不了案件步驟、刪案後清不掉資料夾、開案失敗後放不掉案件鎖，
+/// 以及案件資料庫收尾失敗。
+/// 畫面照原本規則回應。支援日誌記下步驟代號與例外的型別、位置。
 /// </summary>
 internal static partial class SupportStepDiagnostics
 {
@@ -491,7 +492,7 @@ internal static partial class SupportCaseDiagnostics
         }
         catch (Exception)
         {
-            // 呼叫端已經完成建案或載入；日誌寫不出來不能讓它回復。
+            // 呼叫端已經完成建案或載入。日誌寫不出來不能讓它回復。
         }
     }
 

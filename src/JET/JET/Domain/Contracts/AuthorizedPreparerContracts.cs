@@ -36,7 +36,7 @@ public sealed record AuthorizedPreparerImportResult(
 
 /// <summary>
 /// 授權編製人員清單的目前狀態，供 project.load 重開案件時顯示已匯入的筆數。
-/// 清單另外保存匯入統計，沒有匯入統計時這些欄位是 null。還沒確認 GL 建立人員配對時，比對數是 null。
+/// 清單另外儲存匯入統計，沒有匯入統計時這些欄位是 null。還沒確認 GL 建立人員配對時，比對數是 null。
 /// 名單為空時整個狀態是 null，所以有這個物件時 RowCount 一定大於 0。
 /// </summary>
 public sealed record AuthorizedPreparerState(long RowCount)
@@ -54,7 +54,7 @@ public sealed record AuthorizedPreparerState(long RowCount)
 /// </summary>
 public interface IAuthorizedPreparerStore
 {
-    /// <summary>移除授權清單與相依結果；保留 GL、TB、驗證及情境定義。</summary>
+    /// <summary>移除授權清單與相依結果。保留 GL、TB、驗證及情境定義。</summary>
     Task ClearAsync(string projectId, CancellationToken cancellationToken);
 
     /// <summary>

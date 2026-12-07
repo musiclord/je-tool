@@ -7,7 +7,7 @@
 //   - 開案時按「取消作業」。產生工作底稿途中取消，分成取消成功、動作剛好做完與取消失敗三種情形。
 //   - 長作業成功與失敗後在訊息面板看到的句子，以及後端錯誤沒有附原因的情形。另外直接用 Ui.run 走過「完成後重新整理」的規則。
 //   - 開案載入完成、還在讀訊息紀錄時的取消鈕，按下取消時動作剛好做完，以及選授權編製人員清單時連續兩個可以取消的請求。
-//   - 第五步按「重新檢查並儲存情境」時畫面重畫，展開的已存情境在背景再預覽一次，取消鈕仍然對準正在進行的作業。
+//   - 第五步按「重新檢查並儲存情境」時畫面重畫，展開的已儲存情境在背景再預覽一次，取消鈕仍然對準正在進行的作業。
 //   - 各處的操作被取消，或後端回覆另一項作業還在進行。涵蓋案件清單上的開案、重新整理、刪除與輸出支援日誌，建立與修改案件，
 //     確認配對，匯入清單重讀來源與重新檢視，授權編製人員清單的來源檔預覽，驗證報告與科目配對範本，以及第五步儲存情境。
 //   - 按「開始匯入」後看匯入中的橫幅、收起的按鈕與進度，匯入失敗後按鈕會回來。
@@ -27,7 +27,7 @@
 //   複製紀錄的測試用支援模組裡為它準備的 messagePanelFixture。
 //
 // 斷言依案例逐字核對或只比對意思。預期值都寫成固定文字，action payload 用 deepEqual 精確比對。
-// 產品裡的作業名稱只比對意思，測試自己傳入的合成作業名稱則逐字核對。
+// 產品裡的作業名稱多數只比對意思，測試自己傳入的合成作業名稱則逐字核對。
 // 每個測試的上限是 30 秒，有請求永遠等不到回應時，測試直接失敗，不會一直等下去。
 // 「忙碌中再按」的測試也不等待被擋下的作業，只確認它立刻結束。
 const nodeTest = require('node:test');
@@ -134,7 +134,7 @@ test('opening the case folder cannot be cancelled, so no cancel button appears w
   assert.equal(f.state().busy, false);
 });
 
-// 驗證已完成並保存後，在產生報告時被取消。
+// 驗證已完成並儲存結果後，在產生報告時被取消。
 // 訊息只寫「已取消」與耗時，不另外說已完成的部分仍保留。驗證結果照樣留著，之後的科目配對檔也不會產生。
 test('cancelling while the validation reports are produced keeps the finished validation', async () => {
   const f = await openCaseAtValidation();
@@ -271,7 +271,7 @@ test('cancelling records the operation and its progress at that moment, a finish
     text: '產生工作底稿已取消（耗時 4.3 秒，最後進度：工作底稿正在寫入「合成表」，已完成 1 張工作表、寫入 1,500 列）。', level: 'info' });
   assert.equal(f.state().operationFailure, null, 'cancelling is not a failure notice');
 
-  // 按下取消時，目前的動作剛好做完。這次沒有進度，所以訊息不寫當時進度。
+  // 按下取消時，目前的動作剛好做完。這時的訊息說明動作已完成，不寫當時進度。
   done = running();
   f.click('[data-action="cancel-operation"]');
   f.reply('operation.cancel', { requested: false }); await flush();

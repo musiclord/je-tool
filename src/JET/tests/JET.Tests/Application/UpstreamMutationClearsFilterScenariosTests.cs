@@ -8,7 +8,7 @@ using Xunit;
 namespace JET.Tests.Application;
 
 /// <summary>
-/// 上游修改會清除下游：會讓篩選結果過期的上游修改，要在同一筆交易內清掉全部已存篩選情境與命中，
+/// 上游修改會清除下游：會讓篩選結果過期的上游修改，要在同一筆交易內清掉全部已儲存情境與命中，
 /// 回應以 <c>invalidatedResults.filterScenarios</c> 告知畫面；試算表與總帳的修改使用同一條規則。
 /// </summary>
 public sealed class UpstreamMutationClearsFilterScenariosTests
@@ -177,7 +177,7 @@ public sealed class UpstreamMutationClearsFilterScenariosTests
         Assert.Single(loaded.GetProperty("filterScenarios").EnumerateArray());
     }
 
-    // 上方的清除案例只用取代匯入。附加匯入走同一條規則：清除已存情境，也清除科目配對。
+    // 上方的清除案例只用取代匯入。附加匯入走同一條規則：清除已儲存情境，也清除科目配對。
     // 附加要求欄名和既有資料相同，所以照 PrepareAsync 的 GL 欄名與 InlineTbWorkbookBuilder 的 TB 欄名另寫一列合成資料。
     [Theory]
     [InlineData("sqlite", "gl")]

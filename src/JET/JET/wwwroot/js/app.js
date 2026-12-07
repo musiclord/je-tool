@@ -1323,7 +1323,7 @@
       composition.target = null;
     }
 
-    // 比對 view、步驟、contentVersion、操作失敗的 id 與展開或收合狀態，只有資料更新、操作失敗或切換收合時才重建。
+    // 比對 view、步驟、contentVersion、操作失敗的 id 與展開或收合狀態，只有換畫面或步驟、資料更新、操作失敗或切換收合時才重建。
     // 單純的訊息或 busy 變動不會重建，這樣展開中的步驟已綁定的事件與輸入焦點才能保住。
     // 使用者身分晚到時，由上方的 refreshCreateIdentity 只更新建立案件步驟的「目前帳號」提示，不能清掉已輸入的案件資料。
     var failure = state.operationFailure;
@@ -2302,7 +2302,7 @@
         }, function (error) {
           if (!error || error.code !== 'invalid_payload') { throw error; }
           // 後端已在回覆錯誤前記錄 action.error，這裡不用 addMessage 另外記一筆，也避免遞迴。
-          // 只略過確定無法接受的格式，不把 I/O、忙碌或傳輸失敗當成已保存。
+          // 只略過確定無法接受的格式，不把 I/O、忙碌或傳輸失敗當成已經寫入。
           pendingMessageWrites.shift();
           return drain();
         });
@@ -3077,8 +3077,11 @@
   }
 
   var Motion = (function () {
-    // 舊複本只留下樣式用得到的 data- 屬性，其餘拿掉，程式與測試才找不到它。樣式要用的識別優先掛在 class 上。
-    // app.css 用到這裡沒留下的屬性時，架構測試 AppearanceFrontendTests 會失敗，避免複本因為少了屬性而失去原本的樣式。
+    // 舊複本只留下 KEEP_ON_LEAVING 列出、給動態程式與部分樣式使用的 data- 屬性。
+    // 其他 data- 屬性與 DROP_ON_LEAVING 列出的 id、aria-controls 這類識別都拿掉，程式用這些屬性找元素時就不會找到複本。
+    // 留下來的屬性仍然選得到複本，所以要排除複本的地方另外檢查 [data-motion-leaving]，例如 findLiveElement。
+    // app.css 的 data- 屬性選擇器用到複本會拿掉的屬性時，架構測試 AppearanceFrontendTests 會失敗。
+    // 這時把樣式改掛在 class 上，或把屬性加進 KEEP_ON_LEAVING，複本在動態期間才不會失去原本的樣式。動態本身的開關這類例外列在那個測試裡。
     var KEEP_ON_LEAVING = /^data-(?:motion$|motion-key$|common-card$|step-index$|child-|period-end-days$)/;
     var DROP_ON_LEAVING = ['id', 'name', 'for', 'form', 'aria-controls', 'aria-describedby', 'aria-labelledby',
       'aria-owns', 'aria-activedescendant', 'aria-live', 'tabindex'];
@@ -4756,7 +4759,7 @@
 
     // JetApi action 常在 Ui.run 的 factory 裡接 .then()，所以改由真正送出 request 的地方通知，
     // 取消鈕才不會因為最外層的 promise 已經沒有 requestId 而消失。
-    // 背景讀取也可能送出清單裡的動作，例如已存情境沒有可用版本時用 filter.preview 預覽。
+    // 背景讀取也可能送出清單裡的動作，例如已儲存情境沒有可用版本時用 filter.preview 預覽。
     // 這些請求不是正在進行的作業，所以不讓取消鈕改成對準它們。
     if (global.JetApi && typeof global.JetApi.onRequestStarted === 'function') {
       global.JetApi.onRequestStarted(function (request) {

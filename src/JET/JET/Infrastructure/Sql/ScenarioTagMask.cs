@@ -3,7 +3,7 @@ using JET.Domain;
 namespace JET.Infrastructure;
 
 /// <summary>
-/// 底稿 step4 符合高風險條件傳票與 step4-1 符合高風險條件傳票明細把已存情境位置換成位元遮罩的唯一寫法：位置 n 對應位元 n-1，位置上限是
+/// 底稿 step4 符合高風險條件傳票與 step4-1 符合高風險條件傳票明細把已儲存情境的位置換成位元遮罩的唯一寫法：位置 n 對應位元 n-1，位置上限是
 /// <see cref="FilterScenarioLimits.MaxSavedScenarios"/>。
 /// </summary>
 internal static class ScenarioTagMask
@@ -20,7 +20,7 @@ internal static class ScenarioTagMask
         return $"SUM(CASE {positionExpression} {cases} ELSE 0 END)";
     }
 
-    /// <summary>遮罩解回遞增的位置清單；0 回空清單。</summary>
+    /// <summary>把遮罩解回遞增的位置清單，遮罩是 0 時回空清單。</summary>
     internal static IReadOnlyList<int> DecodePositions(long tagMask)
     {
         if (tagMask == 0)

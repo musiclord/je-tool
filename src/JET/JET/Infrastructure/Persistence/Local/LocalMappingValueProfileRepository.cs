@@ -17,7 +17,7 @@ public sealed class LocalMappingValueProfileRepository(ILocalProjectDatabase dat
     private const long MissingValuePart = 1;
 
     // 取這一列這一欄的原始值，沒有這一欄時是 NULL。row_json 由欄名對值的字典寫成，同一列的欄名不會重複，
-    // 所以取第一個名稱相符的欄位，和展開全部欄位再挑出這一欄得到同一個值；找到就停，不必比對其餘欄位。
+    // 所以取第一個名稱相符的欄位，和展開全部欄位再挑出這一欄得到同一個值。找到就停，不必比對其餘欄位。
     private const string SourceValue =
         "(SELECT CAST(j.value AS TEXT) FROM json_each(r.row_json) AS j WHERE j.key = @sourceColumn)";
 
@@ -64,7 +64,7 @@ public sealed class LocalMappingValueProfileRepository(ILocalProjectDatabase dat
     /// 每組的次數是組內各值次數的和，代表值仍是組內去空白後最小的值。
     /// 值概況用去空白後的值算比對鍵；核對用沒有去空白的原始值算，和使用者填的值一樣交給比對鍵處理空白。
     /// 往下填補只複製來源裡已有的值，不影響值存不存在，所以勾了往下填補時，核對仍從沒有填補的原始值取不重複的值。
-    /// 兩部分放進同一個結果，第一欄分辨是哪一部分；值概況依次數由多到少、次數相同時依 BINARY 順序排列，
+    /// 兩部分放進同一個結果，第一欄分辨是哪一部分。值概況依次數由多到少、次數相同時依 BINARY 順序排列，
     /// 查無的值依請求的順序排列。
     /// </summary>
     internal static string SourceValueSql(bool fillDown, bool profile, bool check)

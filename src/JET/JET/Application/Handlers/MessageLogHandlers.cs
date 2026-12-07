@@ -41,7 +41,7 @@ public sealed class LogAppendHandler(ProjectSession session) : IApplicationActio
     }
 }
 
-/// <summary>log.recent：讀回最近存下的訊息，從新到舊排列；前端在 project.load 之後用它還原訊息面板的歷史。</summary>
+/// <summary>log.recent：讀回最近存下的訊息，從新到舊排列。前端在 project.load 之後用它還原訊息面板的歷史。</summary>
 public sealed class LogRecentHandler(ProjectSession session) : IApplicationActionHandler
 {
     public string Action => "log.recent";

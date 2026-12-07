@@ -4,7 +4,7 @@ using JET.Domain;
 namespace JET.Infrastructure;
 
 /// <summary>
-/// 已存篩選情境的 SQLite 實作。整批取代在同一交易清掉舊結果與舊定義再寫入；
+/// 已儲存情境的 SQLite 實作。整批取代在同一交易清掉舊結果與舊定義再寫入。
 /// 移除一個情境只刪它自己的定義與結果，後面的情境順序往前補。只改名稱與動機時，只更新那一個情境的定義列。
 /// </summary>
 public sealed class LocalFilterScenarioStore(ILocalProjectDatabase database) : IFilterScenarioStore

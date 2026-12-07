@@ -23,7 +23,7 @@ public static partial class AppCompositionRoot
         ProjectSession Session,
         ActionExecutionGate ActionExecutionGate);
 
-    /// <summary>組出資料庫組與選組用的 catalog；正式組裝與測試都經過這裡。</summary>
+    /// <summary>組出資料庫組與選組用的 catalog。正式組裝與測試都經過這裡。</summary>
     internal static ProjectRepositoryCatalog CreateProjectRepositoryCatalog(
         ProjectRepositoryAssembly assembly,
         SqliteProjectDatabase sqliteDatabase) =>
@@ -225,7 +225,7 @@ public static partial class AppCompositionRoot
             scenarioCounts);
 
     /// <summary>
-    /// 底稿寫出程式只接一個查詢讀完的讀取介面，不接畫面的分頁查詢；兩種介面由同一個資料庫類別實作，
+    /// 底稿寫出程式只接一個查詢讀完的讀取介面，不接畫面的分頁查詢。兩種介面由同一個資料庫類別實作，
     /// 這裡把寫出程式要的那一種明確交給它。
     /// </summary>
     private static WorkingPaperWriter CreateWorkingPaperWriter(

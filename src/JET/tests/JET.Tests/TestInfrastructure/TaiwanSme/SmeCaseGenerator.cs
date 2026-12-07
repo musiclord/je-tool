@@ -7,7 +7,7 @@ internal sealed record SmeCase(IReadOnlyList<SmeAccount> Accounts, IReadOnlyList
 }
 
 /// <summary>
-/// 合成台灣中小型製造業一整年的總帳。日常交易依上班日產生，月結與申報依實務日期入帳；
+/// 合成台灣中小型製造業一整年的總帳。日常交易依上班日產生，月結與申報依實務日期入帳。
 /// 另外安排一組會命中預篩選與篩選條件的樣態，例如月底系統入帳落在假日、主辦會計自行核准、
 /// 總經理在春節借支、離職人員帳號仍在入帳、修繕費轉列設備、年底調整分錄等。
 /// 金額與名稱全部虛構，固定種子讓每次重建的案件逐筆相同。
@@ -154,7 +154,7 @@ internal sealed class SmeCaseGenerator
 
     private DateOnly ApprovalFor(string createdBy, DateOnly post, int maxLag)
     {
-        // 7 月 12 日（週六）主辦會計整批核准；10 月 10 日國慶日核准前兩天的費用傳票。
+        // 7 月 12 日（週六）主辦會計整批核准前三天的費用傳票，10 月 10 日國慶日核准前兩天的費用傳票。
         if (createdBy == SmePeople.ExpenseClerk && post >= D(7, 9) && post <= D(7, 11))
         {
             return D(7, 12);
@@ -1279,7 +1279,7 @@ internal sealed class SmeCaseGenerator
         }
     }
 
-    /// <summary>離職會計的帳號不在授權名單，三月用這個帳號把應付帳款轉列其他收入。</summary>
+    /// <summary>離職會計的帳號不在授權名單，三月有人用這個帳號把應付帳款轉列其他收入。</summary>
     private void FormerEmployeeEntries()
     {
         (DateOnly Day, decimal Amount, string Vendor)[] entries =

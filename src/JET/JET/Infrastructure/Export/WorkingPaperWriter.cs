@@ -25,9 +25,11 @@ namespace JET.Infrastructure;
 ///   寫出程式可以用任意順序呼叫 WriteRow 與 AddMerge，SheetWriter 會先寫完整個 sheetData，關閉後才寫 mergeCells。
 ///
 /// step1 系列資料表的共用部分：
-///   <see cref="WriteCommonHeader"/> 寫 A1-A4，依序是公司、期間、財報準備日與斜體說明，四張表都有。
+///   <see cref="WriteCommonHeader"/> 寫 A1 到 A4，依序是公司名稱、測試資料期間、期末財報準備日，
+///   以及各表傳入、說明這張工作表記錄什麼的一句話。四張表都有。
 ///   step1-1（條件例外表）與 step1-3（完整性差異條件表）結構不同，各自寫出。
-///   完整性差異科目數為零時，底稿計畫不寫 step1-3，這張工作表也不註冊；每張表寫不寫都看底稿計畫。
+///   有完整性差異科目，而且這次驗證能做逐科目比對時，底稿計畫才寫 step1-3。否則不寫，這張工作表也不註冊。
+///   每張表寫不寫都看底稿計畫。
 ///
 /// step2、step3、step4 與 step4-1：可靠性測試與高風險條件彙總的工作表。
 ///   step2 可靠性測試的樣本用一個查詢讀完，照舊版範本以借貸代號與帶號金額寫入各欄。
@@ -35,8 +37,8 @@ namespace JET.Infrastructure;
 ///   step3、step4 與 step4-1 的情境欄由本次所選情境決定：step4 用全部所選 position，
 ///   step4-1 只用所選情境中有分錄直接命中（rowHitCount>0）的 position。
 ///   先用所選情境算出欄的清單（<see cref="TagColumnSet"/>），再逐列看那一列的 matchedPositions 有沒有某個 position，
-///   有就寫 Y；不依欄號另外寫判斷。
-///   step4 用一次只往前讀的查詢取回全部符合的傳票與各傳票符合的情境位置；
+///   有就寫 Y，不依欄號另外寫判斷。
+///   step4 用一次只往前讀的查詢取回全部符合的傳票與各傳票符合的情境位置。
 ///   step4-1 走 prepared session，只往前讀一次。
 /// </summary>
 internal sealed partial class WorkingPaperWriter(
@@ -167,7 +169,7 @@ internal sealed partial class WorkingPaperWriter(
     /// <summary>
     /// 把整份底稿寫進已經開啟的範本活頁簿。不論寫完、失敗或取消，結束前都放掉最後開啟的工作表。
     /// </summary>
-    // 測試直接呼叫它，核對失敗或取消之後工作表已經放掉；正式程式只由匯出呼叫。
+    // 測試直接呼叫它，核對失敗或取消之後工作表已經放掉。正式程式只由匯出呼叫。
     internal async Task<IReadOnlyList<SheetStat>> FillTemplateAsync(
         DirectTemplateWorkbookEditor editor,
         WorkingPaperContext context,
@@ -429,7 +431,7 @@ internal sealed partial class WorkingPaperWriter(
         return cells;
     }
 
-    /// <summary>寫出結論列，在同一次 WriteRow 同時輸出 A 欄「結論：」標籤與 B 欄結論文字，避免重複 RowIndex。</summary>
+    /// <summary>寫出結論列，用同一次 WriteFixedRow 寫出 A 欄「結論：」標籤與 B 欄結論文字，同一個列號才不會寫兩次。</summary>
     private static void WriteConclusionRow(SheetWriter sheet, uint row, string text) =>
         sheet.WriteFixedRow(row,
         [
@@ -579,14 +581,14 @@ internal sealed partial class WorkingPaperWriter(
     }
 
     /// <summary>
-    /// 單張工作表的串流寫出程式，用 SAX 寫出，包住 OpenXmlPartWriter 並處理元素順序：
-    /// 建立時開 worksheet 與 sheetData，之後只往前寫。WriteRow 與 WriteFixedRow 會立刻寫出一列。
+    /// 單張工作表的串流寫出程式，用 SAX 寫出，包住 OpenXmlPartWriter 並處理元素順序。
+    /// 建立時開 worksheet，寫第一列之前先寫出欄寬等版面設定，再開 sheetData，之後只往前寫。WriteRow 與 WriteFixedRow 會立刻寫出一列。
     /// AddMerge 先收集合併範圍，這些範圍只屬於版面，數量有上限。<see cref="CloseAndSummarize"/> 先關 sheetData，
     /// 再寫 mergeCells（schema 要求在 sheetData 之後），最後關 worksheet。沒有呼叫它就釋放時，只放掉資源、不補結尾。
     /// 資料列計入 RowsWritten，固定文字與表頭列不計，和 SheetStat 的算法相同。
     /// 資料表的寫出程式一邊讀一邊逐列呼叫 WriteRow，不整批載入。
     /// </summary>
-    // 測試直接建立它，核對寫入失敗時的附註；正式程式只在這個類別裡使用。
+    // 測試直接建立它，核對寫入失敗時的附註。正式程式只在這個類別裡使用。
     internal sealed class SheetWriter : IDisposable
     {
         private readonly string _name;
@@ -810,7 +812,7 @@ internal sealed partial class WorkingPaperWriter(
         }
 
         /// <summary>
-        /// 範本的下拉選單照原本的選項寫出；結束列等於範本最後一列的範圍延伸到這張表的最後一列。
+        /// 範本的下拉選單照原本的選項寫出。結束列等於範本最後一列的範圍延伸到這張表的最後一列。
         /// 資料沒有超過範本列數時照範本原樣。
         /// </summary>
         public void ExtendTemplateValidations(uint templateLastRow, uint lastRow)
@@ -867,7 +869,7 @@ internal sealed partial class WorkingPaperWriter(
             return cell;
         }
 
-        /// <summary>建立數值儲存格，以整數或小數字面寫入，顯示格式交給 StyleIndex 對應的 numFmt；供資料表金額欄使用。</summary>
+        /// <summary>建立數值儲存格，以整數或小數字面寫入，顯示格式交給 StyleIndex 對應的 numFmt。供不經過暫存檔、直接寫出的數值使用，例如欄位資訊的文字長度與 step3 的傳票數。</summary>
         public Cell NumberCell(uint rowIndex, uint column, decimal value, uint style = WorkingPaperStyles.Default)
         {
             return new Cell
@@ -880,8 +882,8 @@ internal sealed partial class WorkingPaperWriter(
         }
 
         /// <summary>
-        /// 寫入已經驗證過、用不變文化寫成的有限數值文字。只給超出 Decimal 範圍、但仍要寫成 Excel 數值儲存格的值使用；
-        /// 一般金額用 decimal 的多載。
+        /// 寫入已經驗證過、用不變文化寫成的有限數值文字。從暫存檔讀回的金額、數量、日期序列值與時間都用它寫成數值儲存格，
+        /// 超出 Decimal 範圍的數值也能照原樣寫出。不經過暫存檔、直接寫出的數值用 <see cref="NumberCell"/>。
         /// </summary>
         public Cell NumberLiteralCell(
             uint rowIndex,
@@ -969,7 +971,7 @@ internal sealed partial class WorkingPaperWriter(
 
         /// <summary>
         /// 舊版鎖定整個資料區，連沒有值的格子也鎖。資料列在鎖定欄裡缺的格子補成空白格，
-        /// 樣式和其他寫入的格子一樣經過鎖定判斷；例如 step4 只用到幾個條件時，其餘條件欄也照舊版鎖住。
+        /// 樣式和其他寫入的格子一樣經過鎖定判斷，例如 step4 只用到幾個條件時，其餘條件欄也照舊版鎖住。
         /// 續頁的表頭範圍沒有範本格，也用這個方法補成鎖定的空白格。
         /// </summary>
         private IReadOnlyList<Cell> FillLockedArea(uint rowIndex, IReadOnlyList<Cell> cells)
@@ -1013,7 +1015,7 @@ internal sealed partial class WorkingPaperWriter(
         {
             if (_lockedHeaderRows is { } header)
             {
-                // 表頭範圍裡沒寫到的列，在寫後面的列之前先補一列鎖定的空白格；同一列只補一次。
+                // 表頭範圍裡沒寫到的列，在寫後面的列之前先補一列鎖定的空白格。同一列只補一次。
                 while (_nextLockedHeaderRow <= header.Last && _nextLockedHeaderRow < rowIndex)
                 {
                     var blankRow = _nextLockedHeaderRow++;

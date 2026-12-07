@@ -29,7 +29,7 @@ internal static class HitVoucherRows
         + $"WHERE {HasVoucherNumber("g")} AND {populationPredicate} AND ({hitPredicate}))";
 
     /// <summary>
-    /// 條件成立時，分錄 g 所屬的傳票是所選已存情境的命中傳票。<paramref name="populationPredicate"/> 是命中分錄 g2 的分錄範圍條件，
+    /// 條件成立時，分錄 g 所屬的傳票是所選已儲存情境的命中傳票。<paramref name="populationPredicate"/> 是命中分錄 g2 的分錄範圍條件，
     /// <paramref name="scenarioPredicate"/> 限定要看哪些情境。子查詢不引用外層的 g，所以整個查詢只算一次命中傳票的集合。
     /// </summary>
     internal static string InSavedScenarioHitVouchers(
@@ -44,7 +44,7 @@ internal static class HitVoucherRows
         ") ";
 
     /// <summary>
-    /// 條件成立時，<paramref name="rowAlias"/> 的分錄所屬的傳票是參數 @scenarioId 這個已存情境的命中傳票。
+    /// 條件成立時，<paramref name="rowAlias"/> 的分錄所屬的傳票是參數 @scenarioId 這個已儲存情境的命中傳票。
     /// <paramref name="populationPredicate"/> 是命中分錄 hg 的分錄範圍條件。寫入情境結果時，命中的分錄本來就限定在範圍內，所以可以不給。
     /// </summary>
     internal static string InOneSavedScenarioHitVouchers(
@@ -61,7 +61,7 @@ internal static class HitVoucherRows
     internal static string GroupHasHit(string hitFlagColumn) => $"MAX({hitFlagColumn}) = 1";
 
     /// <summary>
-    /// <paramref name="voucherNumberParameter"/> 這張傳票在 <paramref name="evaluatedSource"/> 裡有命中的分錄；
+    /// <paramref name="voucherNumberParameter"/> 這張傳票在 <paramref name="evaluatedSource"/> 裡有命中的分錄。
     /// 來源要有 voucher_number，以及命中記 1 的 is_hit 欄。
     /// </summary>
     internal static string VoucherHasHit(string evaluatedSource, string voucherNumberParameter) =>

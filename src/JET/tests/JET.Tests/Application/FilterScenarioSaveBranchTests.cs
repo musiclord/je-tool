@@ -11,8 +11,8 @@ namespace JET.Tests.Application;
 
 /// <summary>
 /// 篩選情境儲存（filter.scenario.save）的業務分支，各給一個固定輸入與寫死的預期結果。
-/// 分支有：前提不符、本次不合格、位置與名稱、整批合格、仍有不合格、推進到第五步、取消與例外。
-/// 合成 GL 固定四列：兩列借方、兩列貸方，所以借方情境的命中一定是 2 筆。
+/// 分支有：前提不符、本次不合格、位置與名稱、整批合格、仍有不合格、推進到匯出底稿這一步、取消與例外。
+/// 合成 GL 固定四列，兩列借方、兩列貸方，所以借方情境的命中一定是 2 筆。
 /// </summary>
 public sealed class FilterScenarioSaveBranchTests
 {
@@ -288,7 +288,7 @@ public sealed class FilterScenarioSaveBranchTests
         Assert.Equal(1, await StaleFlagAsync(host, projectId, provider));
     }
 
-    // ── 發布後案件步驟落後才推進到第五步 ─────────────────────────────────────
+    // ── 存下情境後，案件停在匯出底稿之前的步驟時，才推進到匯出底稿 ──────────────────────
 
     [Theory]
     [InlineData("sqlite")]
@@ -302,12 +302,12 @@ public sealed class FilterScenarioSaveBranchTests
         await SaveAsync(host, null, null, Scenario("情境甲", "debit"));
         Assert.Equal(5, await StepAsync(projectPath));
 
-        // 已經是第五步：不再寫 project.json。
+        // currentStep 從 0 起算，5 就是匯出底稿。已經在這一步時，不再寫 project.json。
         var atFive = await File.ReadAllBytesAsync(projectPath);
         await SaveAsync(host, null, null, Scenario("情境乙", "credit"));
         Assert.Equal(atFive, await File.ReadAllBytesAsync(projectPath));
 
-        // 已經走到更後面：步驟只增不減。
+        // 步驟值比推進目標大時（這裡直接寫入超出正常範圍的 6）不會被改小，也不會重寫檔案，步驟只增不減。
         await SetStepAsync(projectPath, 6);
         var atSix = await File.ReadAllBytesAsync(projectPath);
         await SaveAsync(host, 1, "情境甲", Scenario("情境甲改", "debit"));
@@ -388,7 +388,7 @@ public sealed class FilterScenarioSaveBranchTests
             AccountMappings = new LocalAccountMappingRepository(database),
             AuthorizedPreparers = new LocalAuthorizedPreparerRepository(database),
             AccountCategories = new LocalAccountCategoryStore(database),
-            // 重新檢查保存的條件時要知道有沒有國定假日清單。
+            // 重新檢查已儲存的條件時要知道有沒有國定假日清單。
             Calendar = new LocalCalendarStore(database),
             // 寫入後依新的情境版本標記並讀回報告清單。
             ReportStore = new ProjectReportStore(new JetProjectFolder(host.ProjectsRoot))

@@ -6,7 +6,7 @@ using Xunit;
 namespace JET.Tests.Infrastructure;
 
 /// <summary>
-/// 匯入紀錄只保存來源檔名。GL 取代、GL 加入與科目配對匯入時，
+/// 匯入紀錄只儲存來源檔名。GL 取代、GL 加入與科目配對匯入時，
 /// 即使呼叫端把完整路徑當成檔名傳進存放層，import_batch 與 import_batch_source 也只留下最後一段檔名，
 /// 不在資料庫留下本機絕對路徑。
 /// </summary>

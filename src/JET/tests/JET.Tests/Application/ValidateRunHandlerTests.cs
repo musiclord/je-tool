@@ -398,7 +398,7 @@ public sealed class ValidateRunHandlerTests(DemoProjectFixture fixture) : IClass
     public async Task ValidateRun_DemoFixture_BlankRecordsBlankDescriptionsAndOutOfPeriodApproval()
     {
         // 示範 GL 刻意安排了兩種空值與期外情境：
-        // (1)「摘要空白」種子的借方行摘要空白，所以 blankDescription 命中數剛好等於這組種子的張數。
+        // (1)「空白摘要」種子的借方行摘要是空白，所以 blankDescription 命中數剛好等於這組種子的張數。
         // (2)「期末後核准」種子有 20 張，核准日 2026-01-15 在期末 2025-12-31 之後，每張 2 列，共 40 列核准日不在期間。
         // 科目編號與傳票號碼都完整，所以另外兩類空值都是 0。
         // 「核准日不在期間」以核准日判定，與舊版 JET 相同。

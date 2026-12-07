@@ -10,10 +10,10 @@ using Microsoft.Extensions.Logging.Abstractions;
 namespace JET.Infrastructure;
 
 /// <summary>
-/// 確認 GL 配對時，把匯入暫存表 <c>pbc_gl</c> 的每一列轉成 <c>gl</c> 的分錄，並把金額、日期等值正規化；以下稱投影。
+/// 確認 GL 配對時，把匯入暫存表 <c>pbc_gl</c> 的每一列轉成 <c>gl</c> 的分錄，並把金額、日期等值正規化，以下稱投影。
 /// 一列一列讀暫存表的 row_json，用 C# 的 decimal 解析金額再放大成整數，交給 <see cref="IBulkRowWriter"/> 寫入。
 /// 任何一列失敗，整批 rollback。
-/// 診斷日誌（開發用）：只執行一次的清除與查詢經 <see cref="DiagnosticDb"/> 記錄，交易的開始與結束也記一筆；
+/// 診斷日誌（開發用）：只執行一次的清除與查詢經 <see cref="DiagnosticDb"/> 記錄，交易的開始與結束也記一筆。
 /// 逐列的 INSERT 不一筆一筆記，否則會把日誌的緩衝區塞滿，改在投影結束後記一筆 projection.milestone。
 /// </summary>
 public sealed class LocalGlRepository(ILocalProjectDatabase database, ILogger<LocalGlRepository>? logger = null)
@@ -97,14 +97,14 @@ public sealed class LocalGlRepository(ILocalProjectDatabase database, ILogger<Lo
         // gl 的索引先刪掉，逐列寫完再一次建回，比每寫一列就更新每個索引快。
         var glIndexes = await database.DeferIndexesAsync(connection, transaction, JetSchemaCatalog.GlTableName, cancellationToken);
 
-        // 重新投影會改寫 gl，已有的規則結果跟著失效，在同一個交易裡清除；投影失敗 rollback 時，這次清除也一起回復。
+        // 重新投影會改寫 gl，已有的規則結果跟著失效，在同一個交易裡清除。投影失敗 rollback 時，這次清除也一起回復。
         await ResultReset.ClearWithinAsync(
             connection,
             transaction,
             cancellationToken,
             AuditMutation.GlProjection);
 
-        // 一個批次有多個來源時，錯誤訊息要寫出是哪個檔案的第幾列；只有一個來源時不加檔名。
+        // 一個批次有多個來源時，錯誤訊息要寫出是哪個檔案的第幾列。只有一個來源時不加檔名。
         var sourceLabels = await ProjectionSourceLabels.LoadAsync(connection, transaction, batchId, cancellationToken);
 
         await using var select = connection.CreateCommand();
@@ -131,7 +131,7 @@ public sealed class LocalGlRepository(ILocalProjectDatabase database, ILogger<Lo
         var manualAutoCodes = new ManualAutoListedCodeAudit(spec);
         // 使用者勾選的欄位把空白補成同一來源內上一列的值；暫存表不動，只改交給投影器的那一列。
         var fillDown = GlStagingFillDown.Create(spec);
-        // 累計存入筆數與合計核對要用的數字：每讀一列暫存表，來源列數加一；每成功寫入一筆，累加借方與貸方總額。
+        // 累計存入筆數與合計核對要用的數字：每讀一列暫存表，來源列數加一。每成功寫入一筆，累加借方與貸方總額。
         long pbcRowCount = 0;
         long targetDebit = 0;
         long targetCredit = 0;
@@ -141,7 +141,7 @@ public sealed class LocalGlRepository(ILocalProjectDatabase database, ILogger<Lo
         long glDebit = 0;
         long glCredit = 0;
         // AppendAsync 回來時已經把那一次的 values 用完（IBulkRowWriter 的使用規則），所以整個迴圈重用同一個陣列，
-        // 不必為每一列配置一個新的 object[]；2,000 萬列的 GL 就少配置 2,000 萬個用完即丟的陣列。
+        // 不必為每一列配置一個新的 object[]。2,000 萬列的 GL 就少配置 2,000 萬個用完即丟的陣列。
         var targetValues = new object?[TargetColumns.Length];
         targetValues[0] = batchId;
 
@@ -197,7 +197,7 @@ public sealed class LocalGlRepository(ILocalProjectDatabase database, ILogger<Lo
                     }
                 }
 
-                // gl 的 source_row_number 存的是暫存表的 row_number，也就是批次內的排序鍵，INF 抽樣以它為準；
+                // gl 的 source_row_number 存的是暫存表的 row_number，也就是批次內的排序鍵，INF 抽樣以它為準。
                 // 批次只有一個來源時它等於來源列號。
                 // 值照 TargetColumns 的順序放，null 由寫入器轉成 NULL，is_manual 存 1、0 或 NULL。
                 targetValues[1] = rowNumber;
@@ -436,7 +436,7 @@ public sealed class LocalGlRepository(ILocalProjectDatabase database, ILogger<Lo
             batchId,
             committedUtc,
             MappingMetadataFormat.CurrentVersion,
-            // 填了幾格跟著配對保存，重開案件與報告的配對資訊讀得到。
+            // 填了幾格跟著配對儲存，重開案件與報告的配對資訊讀得到。
             projectionOptions with { FillDownCount = fillDown?.FilledCellCount ?? 0 });
         await LocalMappingStateStore.SaveWithinAsync(
             connection,

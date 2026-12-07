@@ -4,7 +4,7 @@ namespace JET.Infrastructure;
 
 /// <summary>
 /// 確認配對時回報資料列錯誤要用的來源標籤，寫成「檔名」或「檔名 [工作表]」。
-/// 批次只有一個來源時回傳 null，錯誤訊息不加來源標籤；
+/// 批次只有一個來源時回傳 null，錯誤訊息不加來源標籤。
 /// 批次有多個來源時才需要指出是哪個檔案的第幾列。
 /// </summary>
 internal static class ProjectionSourceLabels

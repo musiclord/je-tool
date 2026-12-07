@@ -239,7 +239,7 @@ public static class ResultInvalidationTestSupport
             projectId,
             databaseProvider,
             "SELECT definition_json FROM {s}.filter_scenario ORDER BY position;");
-        // 每個情境各自儲存，情境的版本是「情境編號@保存時間」，整批版本依順序用分號接起來。
+        // 每個情境各自儲存，情境的版本是「情境編號@儲存時間」，整批版本依順序用分號接起來。
         var savedTimes = await RequiredMatrixStringsAsync(
             host,
             projectId,
@@ -293,7 +293,7 @@ public static class ResultInvalidationTestSupport
         AssertResultState(before.PrescreenResultJson, after.PrescreenResultJson, clearsPrescreen);
         Assert.Equal(clearsFilterHits ? 0 : before.FilterHitCount, after.FilterHitCount);
 
-        // 上游修改會清除下游。命中失效時，已存情境的定義與版本也一起清掉。
+        // 上游修改會清除下游。命中失效時，已儲存情境的定義與版本也一起清掉。
         // 如果這次修改保留命中，定義與版本也必須逐字保留。
         if (clearsFilterHits)
         {

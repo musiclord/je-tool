@@ -29,7 +29,7 @@ internal sealed partial class GlRulePredicates
             rdeFieldParameter = NextParam(parameters, field.FieldId);
             column = $"v.{valueColumn}";
         }
-        // RDE 欄位的整個判斷放在同一個相關子查詢裡，所以關鍵字再多，同一個值也只查一次。
+        // 攸關資料元素欄位的整個判斷放在同一個相關子查詢裡，所以關鍵字再多，同一個值也只查一次。
         string Complete(string predicate, bool missingMatches) => rdeFieldParameter is null ? predicate
             : $"(COALESCE((SELECT CASE WHEN ({predicate}) THEN 1 ELSE 0 END "
               + $"FROM {schemaPrefix}gl_rde_value v WHERE v.entry_id = g.entry_id "

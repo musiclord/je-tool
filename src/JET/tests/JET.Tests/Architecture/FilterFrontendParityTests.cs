@@ -27,7 +27,7 @@ public sealed class FilterFrontendParityTests
         Assert.Empty(MissingFrom(backendDateFields, FilterConditionLabels.GlFields.Keys));
         Assert.Empty(MissingFrom(backendDateFields, frontendGlFields));
         Assert.Equal(backendDateFields, frontendDateFields.OrderBy(static key => key, StringComparer.Ordinal));
-        // 日期欄只有總帳日期與傳票核准日。
+        // 日期欄只有總帳日期與傳票核准日，前後端都沒有 voucherDate。
         Assert.Equal(["approvalDate", "glDate"], backendDateFields);
     }
 

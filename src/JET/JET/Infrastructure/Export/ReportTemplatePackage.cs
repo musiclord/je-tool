@@ -124,7 +124,7 @@ internal static class ReportTemplatePackage
     /// 複製固定範本後，建立只能改寫 <paramref name="allowedWorksheetNames"/> 所列工作表的
     /// <see cref="DirectTemplateWorkbookEditor"/>，交給 <paramref name="fill"/> 填資料。
     /// 資料直接寫進範本的這份複本，不先另外產生一份放結果的活頁簿。範本既有的樣式索引不會移動：
-    /// 新增的資料工作表要用寫出程式自己的樣式時，只能用 <see cref="WorkbookStyleMap"/> 把樣式接在樣式表最後面，取得新索引；
+    /// 新增的資料工作表要用寫出程式自己的樣式時，只能用 <see cref="WorkbookStyleMap"/> 把樣式接在樣式表最後面，取得新索引。
     /// 鎖定與不鎖定的樣式，由 editor 複製範本既有的樣式再改保護設定而來。
     /// <paramref name="fill"/> 結束時，所列的工作表必須每一張都改寫過，否則丟出例外。
     /// <paramref name="layout"/> 決定收尾時小活頁簿其餘的項目要不要整理成 Excel 存檔時的寫法，見 <see cref="FormalWorkbookLayout"/>。
@@ -152,7 +152,7 @@ internal static class ReportTemplatePackage
 
     /// <summary>
     /// 和 <see cref="FillDirectAsync"/> 做同一件事，差別是 <paramref name="fill"/> 是非同步方法。
-    /// 複製範本、開啟活頁簿與限制可改寫工作表的做法都相同；<paramref name="fill"/> 可以一邊分頁讀取資料，一邊把資料列直接寫進工作表。
+    /// 複製範本、開啟活頁簿與限制可改寫工作表的做法都相同。<paramref name="fill"/> 可以一邊分頁讀取資料，一邊把資料列直接寫進工作表。
     /// </summary>
     internal static Task<ExportStats> FillDirectStreamingAsync(
         ReportTemplateCatalog catalog,
@@ -195,7 +195,7 @@ internal static class ReportTemplatePackage
                 "正式報表的輸出需要可寫且可定位的 staging stream。");
         }
 
-        // 範本先複製到記憶體裡的小活頁簿，樣式、workbook 與摘要頁這些小的修改都在這裡做；
+        // 範本先複製到記憶體裡的小活頁簿，樣式、workbook 與摘要頁這些小的修改都在這裡做。
         // 工作表內容由 FormalWorkbookArchive 直接壓縮進 output，最後再把小活頁簿其餘的項目複製過去。
         await using var workbook = new MemoryStream();
         await catalog.CopyToAsync(templateName, workbook, cancellationToken).ConfigureAwait(false);
@@ -208,7 +208,7 @@ internal static class ReportTemplatePackage
             // 輸出從頭寫起，先把原本的內容整份清掉，舊內容才不會殘留在檔尾。
             output.Position = 0;
             output.SetLength(0);
-            // 失敗或取消時不把活頁簿其餘的項目複製過去，output 寫到一半就丟掉；
+            // 失敗或取消時不把活頁簿其餘的項目複製過去，output 寫到一半就丟掉。
             // 離開這一段時只放掉還開著的工作表項目並關閉壓縮檔。
             using var archive = new FormalWorkbookArchive(output, layout);
             using (var target = SpreadsheetDocument.Open(
@@ -244,7 +244,7 @@ internal static class ReportTemplatePackage
         }
         catch (Exception exception) when (ExportFileWriteErrors.TryTranslateTemporaryFolder(exception) is { } writeFailure)
         {
-            // 正式匯出的輸出檔是 ExportOutputStream，它的磁碟已滿與沒有權限已經轉成案件資料夾的 JetActionException，從上一段原樣丟出；
+            // 正式匯出的輸出檔是 ExportOutputStream，它的磁碟已滿與沒有權限已經轉成案件資料夾的 JetActionException，從上一段原樣丟出。
             // 範本也已經複製到記憶體。這裡剩下的磁碟已滿與沒有權限，來自寫出程式放在 Windows 暫存資料夾裡的暫存檔。
             throw writeFailure;
         }
@@ -366,7 +366,7 @@ internal sealed record WorkbookStylePatch(
 
 /// <summary>
 /// 依 <see cref="WorkbookStylePatch"/> 從範本既有的樣式產生新樣式。同一個範本樣式配同一組修改只追加一次，
-/// 所以新增的樣式數量有上限；新樣式只改被要求的那幾項，其餘照範本的樣式。
+/// 所以新增的樣式數量有上限。新樣式只改被要求的那幾項，其餘照範本的樣式。
 /// </summary>
 internal sealed class WorkbookStylePatcher
 {
@@ -456,7 +456,7 @@ internal sealed class WorkbookStylePatcher
     }
 
     /// <summary>
-    /// 產生一個新樣式：底色與框線照 <paramref name="templateStyleIndex"/>，也就是範本原本的樣式；
+    /// 產生一個新樣式：底色與框線照 <paramref name="templateStyleIndex"/>，也就是範本原本的樣式。
     /// 其餘都照 <paramref name="sourceStyleIndex"/>，也就是寫出程式用的樣式，包含資料格式、單行對齊與保護設定。
     /// 兩邊的底色與框線本來就相同時，直接回傳寫出程式的樣式，不另外新增樣式。
     /// </summary>

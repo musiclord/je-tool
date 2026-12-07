@@ -22,7 +22,7 @@ public sealed class ExportAccountMappingTemplateHandler(
 
     public async Task<object?> HandleAsync(JsonElement payload, CancellationToken cancellationToken)
     {
-        // 前端會附上目前驗證結果的 resultId。這份工作檔的內容來自已配對的科目，用不到驗證結果，所以讀了也不使用。
+        // 前端會附上目前驗證結果的 resultId。這份工作檔的內容來自 GL 與 TB 出現過的科目，用不到驗證結果，所以讀了也不使用。
         _ = PayloadReader.GetOptionalString(payload, "resultId");
         var onlyIfMissing = false;
         if (payload.TryGetProperty("onlyIfMissing", out var mode))

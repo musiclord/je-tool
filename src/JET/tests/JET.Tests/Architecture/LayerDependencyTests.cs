@@ -168,7 +168,7 @@ public class LayerDependencyTests
     /// <summary>
     /// 正向對照，用來確認這組檢查本身有效：若分析引擎正常，Application 內「依賴 Domain」的型別必為非空
     /// （大量 handler 都注入並使用 Domain 契約）。這條若失敗，代表 NetArchTest 根本沒讀到 IL 依賴，
-    /// 上面各條 ShouldNot 都會因為篩出空集合而直接通過。
+    /// 上面各條 ShouldNot 不論程式怎麼寫都會直接通過，失去檢查作用。
     /// </summary>
     [Fact]
     public void NetArchTest_DetectsRealDependencies_PositiveControl()

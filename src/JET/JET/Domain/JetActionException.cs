@@ -3,7 +3,7 @@ namespace JET.Domain;
 /// <summary>
 /// 跨層共用的業務錯誤。它是 port 契約的一部分，和 repository 介面一樣放在 Domain。
 /// Bridge 會把 Code 直接放進回應的 error.code。
-/// Application handler 與 Infrastructure 實作可以丟出它。Domain 的規則程式本身不丟，改用 result record 回報。
+/// Application handler、Infrastructure 實作，以及 Domain 裡部分的規則檢查都會丟出它。
 /// </summary>
 public sealed class JetActionException(
     string code,

@@ -184,7 +184,7 @@ public sealed class JetSchemaCatalogTests
         Assert.Null(JetSchemaCatalog.ResolveCanonical("no_such_table"));
     }
 
-    /// <summary>審計用名稱不得包含 V、R、A 這類流水代號，應維持可讀的業務詞彙。</summary>
+    /// <summary>審計用名稱不得包含 V、R、A 後面接數字的流水代號，應維持可讀的業務詞彙。</summary>
     [Fact]
     public void All_CanonicalNames_AreCodeFree()
     {

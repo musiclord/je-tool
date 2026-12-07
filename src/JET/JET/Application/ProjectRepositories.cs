@@ -4,13 +4,13 @@ using JET.Domain;
 namespace JET.Application;
 
 /// <summary>
-/// 一種資料庫的整組資料存取物件。程式啟動時組一次；建案或載入時依
+/// 一種資料庫的整組資料存取物件。程式啟動時組一次。建案或載入時依
 /// project.json 的資料庫種類選定一組，和案件編號一起存進 <see cref="ProjectSession"/>。
 /// repository 不保存案件狀態，案件編號仍是每次呼叫的參數，所以同一組可以服務同種資料庫的任何案件。
-/// 屬性型別只用 Domain、AuditCore 介面與 Application 的組合服務；實際物件由 composition root 組裝。
+/// 屬性型別只用 Domain、AuditCore 介面與 Application 的組合服務。實際物件由 composition root 組裝。
 /// </summary>
 /// <remarks>
-/// 這是 record 只為了讓測試能用 <c>with</c> 換掉少數幾個屬性；相等比較刻意改回參考相等，
+/// 這是 record 只為了讓測試能用 <c>with</c> 換掉少數幾個屬性。相等比較刻意改回參考相等，
 /// 兩組內容相同的集合仍是不同的組。
 /// </remarks>
 internal sealed record ProjectRepositories
@@ -24,7 +24,7 @@ internal sealed record ProjectRepositories
     public required ILockService LockService { get; init; }
     public required IProjectDeletionLockService DeletionLockService { get; init; }
     public required IProjectCreateFactsPort ProjectCreateFacts { get; init; }
-    /// <summary>案件資料庫記的案件設定；開案時用它和設定檔比對。</summary>
+    /// <summary>案件資料庫記的案件設定。開案時用它和設定檔比對。</summary>
     public required IProjectSettingStore ProjectSettings { get; init; }
 
     // 匯入、欄位配對與參考資料

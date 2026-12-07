@@ -6,10 +6,10 @@ using Microsoft.Extensions.Logging;
 namespace JET.Application;
 
 /// <summary>
-/// validate.run：用集合式 SQL 執行四項資料驗證；回應裡四項的 JSON 欄位名稱是 completenessTest、voucherBalanceTest、
-/// infSamplingTest 與 blankRecordsTest。整份回應用 JetJsonStorage 的設定序列化後存進 validation_result；
+/// validate.run：用集合式 SQL 執行四項資料驗證。回應裡四項的 JSON 欄位名稱是 completenessTest、voucherBalanceTest、
+/// infSamplingTest 與 blankRecordsTest。整份回應用 JetJsonStorage 的設定序列化後存進 validation_result。
 /// project.load 讀回存下的原始結果，再由後端共用的程式補上推算出來的欄位。
-/// 每一項的狀態：V 是有結果；na 是需要的資料不齊（naReason 寫原因），或執行後命中 0 筆。
+/// 每一項的狀態：V 是有結果。na 是需要的資料不齊（naReason 寫原因），或執行後命中 0 筆。
 /// </summary>
 public sealed class ValidateRunHandler : IApplicationActionHandler
 {

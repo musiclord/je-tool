@@ -18,7 +18,7 @@ internal static class ReportExportSupport
         IReportStore store, string projectId, TimeSpan? refreshTimeout = null,
         Func<CancellationToken, Task>? refreshSources = null, string? unavailableMessage = null)
     {
-        // 正式檔與索引已經保存，之後更新報告清單失敗或遇到其他程序持鎖時，已完成的匯出不能因此回報成失敗。
+        // 正式檔與索引已經儲存，之後更新報告清單失敗或遇到其他程序持鎖時，已完成的匯出不能因此回報成失敗。
         // 這個期限只限制可以省略的清單更新，和使用者取消作業無關，也不套用到正式檔案的發布。
         using var timeout = new CancellationTokenSource(
             refreshTimeout ?? TimeSpan.FromSeconds(3), CatalogRefreshClock.Value ?? TimeProvider.System);
@@ -66,7 +66,7 @@ internal static class ReportExportSupport
 
     /// <summary>
     /// 產生報告回應的 warnings：先依檔案順序放有儲存格文字超過 Excel 每格上限而截斷的提醒，
-    /// 再放寫不進操作紀錄的那一句；都沒有時是空陣列。
+    /// 再放寫不進操作紀錄的那一句。都沒有時是空陣列。
     /// </summary>
     public static string[] Warnings(
         IEnumerable<(string FileName, ExportStats? Stats)> files,
@@ -138,7 +138,7 @@ internal static class ReportExportSupport
     }
 
     /// <summary>
-    /// 底稿用的篩選版本。還沒有儲存篩選情境也能產出底稿，這時版本是 null、範圍是查核期間；
+    /// 底稿用的篩選版本。還沒有儲存篩選情境也能產出底稿，這時版本是 null、範圍是查核期間。
     /// 已有情境時照 <see cref="RequireRevisionState"/> 比對畫面送來的版本。
     /// </summary>
     public static (string? Revision, GlPopulationScope PopulationScope) RequireWorkingPaperRevisionState(
@@ -235,7 +235,7 @@ internal static class ReportExportSupport
         document.LastAccountingPeriodDate,
         document.MoneyScale);
 
-    /// <summary>驗證結果裡 GL 與 TB 逐科目比對無法執行的原因；能執行時是 null。</summary>
+    /// <summary>驗證結果裡 GL 與 TB 逐科目比對無法執行的原因。能執行時是 null。</summary>
     public static string? CompletenessNaReason(ResultRecord validationResult)
     {
         ArgumentNullException.ThrowIfNull(validationResult);
@@ -336,7 +336,7 @@ internal static class ReportExportSupport
                         source.ValidationResultId,
                         latestValidate?.ResultId,
                         StringComparison.Ordinal)
-                    // 沒有篩選情境時產出的底稿沒有篩選版本；之後一儲存情境就過期。
+                    // 沒有篩選情境時產出的底稿沒有篩選版本。之後一儲存情境就過期。
                     || (source.ScenarioRevision is null
                         ? currentScenarioPositions.Count > 0
                         : !string.Equals(

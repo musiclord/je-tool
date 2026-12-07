@@ -8,9 +8,9 @@ using Xunit;
 namespace JET.Tests.Application;
 
 /// <summary>
-/// 只改已存情境的名稱與篩選動機（filter.scenario.rename）。條件沒有改變，所以不重新計算命中，
+/// 只改已儲存情境的名稱與篩選動機（filter.scenario.rename）。條件沒有改變，所以不重新計算命中，
 /// 存好的命中、命中條件與結果過期旗標都照原樣；名稱與動機會印在條件篩選報告與工作底稿上，
-/// 所以這個情境的保存時間會更新，已經產生的報告依版本判斷要重新產生。
+/// 所以這個情境的儲存時間會更新，已經產生的報告依版本判斷要重新產生。
 /// 合成 GL 固定四列：兩列借方、兩列貸方，借方情境與貸方情境各命中 2 筆。
 /// </summary>
 public sealed class FilterScenarioRenameTests
@@ -288,7 +288,7 @@ public sealed class FilterScenarioRenameTests
         return rows;
     }
 
-    /// <summary>直接改資料庫裡的情境定義，在第 1 組最前面插一條配對裡沒有的攸關資料元素欄位條件；規則版本與保存時間不變。</summary>
+    /// <summary>直接改資料庫裡的情境定義，在第 1 組最前面插一條配對裡沒有的攸關資料元素欄位條件；規則版本與儲存時間不變。</summary>
     private static async Task AddUnknownFieldConditionAsync(HandlerTestHost host, string projectId, int position)
     {
         var stored = (await ReadScenariosAsync(host, projectId)).Single(item => item.Position == position);

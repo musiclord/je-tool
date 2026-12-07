@@ -9,7 +9,7 @@ namespace JET.Infrastructure;
 
 /// <summary>
 /// 寫出資料驗證報告、資料可靠性抽樣清單、預篩選報告與條件篩選報告，資料列用 OpenXML 一列一列寫出。
-/// 每一份明細都透過一個查詢讀完的讀取介面取得，不呼叫畫面的分頁查詢；畫面的分頁查詢一次只讀一頁，
+/// 每一份明細都透過一個查詢讀完的讀取介面取得，不呼叫畫面的分頁查詢。畫面的分頁查詢一次只讀一頁，
 /// 有些查詢的每一頁都要重算整個範圍，逐頁讀完整份資料時總時間會隨資料量平方成長。
 /// 大型明細先讀完全部 entry_id，再一批一批用那一批的 entry_id 取回原始欄位，不會把整份明細的原始欄位一次載入記憶體；
 /// 條件篩選報告讀到的 entry_id 先寫進暫存檔。
@@ -476,7 +476,7 @@ internal sealed partial class LegacyReportWriter(
 
         var part = 1;
         var rowIndex = 2U;
-        // 這張工作表有幾列寫了符合標記；沒有標記欄的明細表不算，回報 null。
+        // 這張工作表有幾列寫了符合標記。沒有標記欄的明細表不算，回報 null。
         long markedRows = 0;
         long? MarkedRowsOfSheet() => markerColumn is null ? null : markedRows;
         var sheetName = SeriesName(baseName, part);

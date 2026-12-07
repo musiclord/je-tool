@@ -32,7 +32,7 @@ public abstract class GlRuleSqlEquivalenceTests
     /// 5101 為 Others。4101 的 standardized_category 刻意寫成 Others。述詞如果比較的是顯示文字而不是 semantic role，
     /// 所有收入規則都會失敗，所以這組固定資料可以確認述詞是依 semantic role 判斷。
     /// 預篩選尾數規則的 0 的個數在正式流程中由 GL 算出，這組固定資料的條件環境帶入 6。
-    /// 規則先取主單位整數，再對 10⁶ 取模，所以只有 D06 會命中，它的 |2,000,000.00| 主單位整數是 2,000,000。
+    /// 規則先取金額的整數部分，再對 10⁶ 取模，所以只有 D06 會命中，它的 |2,000,000.00| 整數部分是 2,000,000。
     /// 各條述詞預期命中的傳票：
     ///   prepPeriodApproval：{D02}
     ///   suspiciousKeywords：{D02}，摘要含「調整」
@@ -262,8 +262,8 @@ public abstract class GlRuleSqlEquivalenceTests
     }
 
     [Theory]
-    [InlineData(2, new[] { "D01", "D02", "D06" })] // 10^2 主單位整數倍：100.00、1,000.00、2,000,000.00
-    [InlineData(3, new[] { "D02", "D06" })]        // 10^3 主單位整數倍：1,000.00、2,000,000.00
+    [InlineData(2, new[] { "D01", "D02", "D06" })] // 整數部分是 10^2 的倍數：100.00、1,000.00、2,000,000.00
+    [InlineData(3, new[] { "D02", "D06" })]        // 整數部分是 10^3 的倍數：1,000.00、2,000,000.00
     [InlineData(6, new[] { "D06" })]               // 固定預設 6：只剩 D06（|2,000,000.00| 為 10^6 整數倍）
     public async Task EndsWithZeroDigits_FixedFixture_FixedDigitsBoundaries(int digits, string[] expectedDocs)
     {

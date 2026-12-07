@@ -13,7 +13,7 @@ public sealed partial class HandlerRepositoryScopeTests
 {
 
     /// <summary>handler 類別、所在檔案（Application/Handlers 之下）與它可用的資料庫組屬性（以逗號分隔）。</summary>
-    // 會變更資料的 handler 在回應與匯出清單裡要帶目前結果，所以都逐項列出 FilterScenarios、ReportStore、ResultStaleStates、Results 四項；
+    // 變更資料後要在回應與報告清單裡帶回目前結果的 handler，逐項列出 FilterScenarios、ReportStore、ResultStaleStates、Results 四項。
     // 這些 handler 同樣不得拿到整組，用到的屬性也要和表上完全相同。
     private static readonly (string ClassName, string HandlerFile, string Properties)[] Table =
     [
@@ -82,7 +82,7 @@ public sealed partial class HandlerRepositoryScopeTests
             "PrescreenRunHandler", "PrescreenRunHandler.cs",
             "AccountCategories,AccountMappings,AuthorizedPreparers,Calendar,MappingStates,PrescreenFacts,Results"
         ),
-        // 沒有國定假日清單時，只看清單的假日條件停用並寫原因，所以第五步的預覽、保存與重新檢查
+        // 沒有國定假日清單時，只看清單的假日條件停用並寫原因，所以第五步的預覽、儲存與重新檢查
         // 也讀行事曆的國定假日筆數。
         (
             "FilterPreviewHandler", "FilterHandlers.cs",

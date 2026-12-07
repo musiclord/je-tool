@@ -6,8 +6,8 @@ namespace JET.Application;
 
 /// <summary>
 /// 一頁結果的欄位清單，以及檢查與轉換攸關資料元素欄位值時要用的已確認配對內容。
-/// Columns 是固定欄加上這個 action 要顯示的 RDE 欄位。CustomFields 是這個 action 實際回給前端的 RDE 欄位；
-/// RegistryFields 是已確認配對裡全部的 RDE 欄位，資料庫讀回的值屬於已移除、認不得或型別不符的欄位時，
+/// Columns 是固定欄加上這個 action 要顯示的攸關資料元素欄位。CustomFields 是這個 action 實際回給前端的攸關資料元素欄位。
+/// RegistryFields 是已確認配對裡全部的攸關資料元素欄位，資料庫讀回的值屬於已移除、認不得或型別不符的欄位時，
 /// 用它判斷出來並回 stale_result。
 /// </summary>
 internal sealed record ResultPageColumnPlan(
@@ -101,7 +101,7 @@ internal static class ResultPageColumnRegistry
             selected.Add(field.FieldId);
         }
 
-        // RDE 欄位的顯示順序照已確認配對裡的順序，不照條件裡第一次用到的順序。
+        // 攸關資料元素欄位的顯示順序照已確認配對裡的順序，不照條件裡第一次用到的順序。
         var custom = registry.Where(field => selected.Contains(field.FieldId)).ToArray();
         return CreatePlan(FilterFixed, registry, custom);
     }
@@ -143,7 +143,7 @@ internal static class ResultPageColumnRegistry
 
 /// <summary>
 /// 把資料庫讀回的攸關資料元素欄位值轉成回應裡的值：文字照原樣，日期是 yyyy-MM-dd 字串，金額換算回小數。
-/// 先拿已確認配對裡全部的 RDE 欄位檢查每一個讀回的值，有不符的就回 stale_result；再只留這個 action 要顯示的欄位。
+/// 先拿已確認配對裡全部的攸關資料元素欄位檢查每一個讀回的值，有不符的就回 stale_result。再只留這個 action 要顯示的欄位。
 /// 每一筆分錄的結果都帶齊這些欄位的鍵，沒有值的填 null。
 /// </summary>
 internal static class ResultPageCustomValueRenderer

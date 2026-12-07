@@ -9,7 +9,7 @@ namespace JET.Tests.Application;
 
 /// <summary>
 /// filter.preview 與 filter.commit 的黑箱測試。
-/// preview 的計數一律和獨立的參數化 SQL 重算結果比對。prescreen 條件的計數與
+/// preview 的計數多半和另外寫的 SQL 重算結果比對。prescreen 條件的計數與
 /// prescreen.run 相同，證明兩者確實共用同一套述詞。
 /// </summary>
 public sealed class FilterHandlersTests(DemoProjectFixture fixture) : IClassFixture<DemoProjectFixture>
@@ -307,7 +307,7 @@ public sealed class FilterHandlersTests(DemoProjectFixture fixture) : IClassFixt
         using var host = new HandlerTestHost();
         var context = await DemoProjectPipeline.SetupAsync(host);
 
-        // 示範資料的編製者共有五人，這裡只授權三人，其餘兩人即為非授權命中。
+        // 示範資料的編製者不只三人，這裡只授權其中三人，其餘的編製者就成為非授權命中。
         var listPath = TestWorkbookBuilder.WriteWorkbook(ws =>
         {
             ws.Cell(1, 1).Value = "AUTHORIZED_PREPARER";
@@ -591,7 +591,7 @@ public sealed class FilterHandlersTests(DemoProjectFixture fixture) : IClassFixt
         """;
 
     // 等價分割：join 的合法值不分大小寫（"or"、"Or"、"oR" 都屬於 OR）。
-    // 預期結果以獨立參數化 SQL 重算（OR 語意）核對，確認正規化後的語意正確，而不只是沒有發生錯誤。
+    // 預期結果以另外寫的 SQL 重算（OR 語意）核對，確認正規化後的語意正確，而不只是沒有發生錯誤。
     [Theory]
     [InlineData("or")]
     [InlineData("Or")]
@@ -645,7 +645,7 @@ public sealed class FilterHandlersTests(DemoProjectFixture fixture) : IClassFixt
 
         Assert.Equal("invalid_scenario", ex.Code);
         // 損毀的情境在畫面上只顯示通用句。這類錯誤只會來自程式送錯資料或存檔損毀，使用者無法在畫面上修正，
-        // 所以原本的句子與英文代碼改記在支援日誌。這裡檢查通用句與程式寫死的原因代號，各項錯誤仍然分得出來。
+        // 所以是哪一種損毀，改用英文原因代號記在支援日誌。這裡檢查通用句與程式寫死的原因代號，各項錯誤仍然分得出來。
         Assert.Equal("第 1 組第 1 條：此條件內容有誤，請刪除後重新設定", ex.Message);
         Assert.Contains(new FilterScenarioCorruptReason(1, 1, "condition_join_invalid"), FilterScenarioCorruption.ReasonsOf(ex));
         Assert.DoesNotContain(badJoin, ex.Message, StringComparison.Ordinal);
@@ -672,7 +672,7 @@ public sealed class FilterHandlersTests(DemoProjectFixture fixture) : IClassFixt
 
         Assert.Equal("invalid_scenario", ex.Code);
         // 損毀的情境在畫面上只顯示通用句。這類錯誤只會來自程式送錯資料或存檔損毀，使用者無法在畫面上修正，
-        // 所以原本的句子與英文代碼改記在支援日誌。這裡檢查通用句與程式寫死的原因代號，各項錯誤仍然分得出來。
+        // 所以是哪一種損毀，改用英文原因代號記在支援日誌。這裡檢查通用句與程式寫死的原因代號，各項錯誤仍然分得出來。
         Assert.Equal("第 1 組：此條件內容有誤，請刪除後重新設定", ex.Message);
         Assert.Contains(new FilterScenarioCorruptReason(1, null, "group_join_invalid"), FilterScenarioCorruption.ReasonsOf(ex));
         Assert.DoesNotContain(badJoin, ex.Message, StringComparison.Ordinal);
@@ -911,7 +911,7 @@ public sealed class FilterHandlersTests(DemoProjectFixture fixture) : IClassFixt
     [Fact]
     public async Task ProjectLoad_OutdatedFilterLogicVersion_RecalculatesWithCurrentRules()
     {
-        // 開案時不要求使用者逐一重新保存情境。舊版本但仍符合目前規則的情境，
+        // 開案時不要求使用者逐一重新儲存情境。舊版本但仍符合目前規則的情境，
         // 由 project.load 改成目前版本並清掉舊命中，第一次查詢時才用新規則重算。
         // 這裡斷言已經改版，而且查得到命中。
         using var host = new HandlerTestHost();
@@ -1060,8 +1060,8 @@ public sealed class FilterHandlersTests(DemoProjectFixture fixture) : IClassFixt
             "SELECT saved_utc FROM filter_scenario ORDER BY position;");
         Assert.Equal(2, persisted.Count);
         Assert.All(persisted, savedUtc => Assert.Equal(generatedUtc, savedUtc));
-        // 每個情境各自儲存，revision 依順序把每個情境的「情境編號@保存時間」用分號接起來，
-        // 保存時間放在 generatedUtc。一次寫入整批時情境編號就是位置。
+        // 每個情境各自儲存，revision 依順序把每個情境的「情境編號@儲存時間」用分號接起來，
+        // 儲存時間放在 generatedUtc。一次寫入整批時情境編號就是位置。
         Assert.Equal($"1@{generatedUtc};2@{generatedUtc}", revision);
     }
 
@@ -1228,7 +1228,7 @@ public sealed class FilterHandlersTests(DemoProjectFixture fixture) : IClassFixt
     [Fact]
     public async Task FilterPreview_EndsWithZeroDigits_FixedDigitsMatchesRecount()
     {
-        // 固定 4 位尾數：先取主單位整數，再對 10^4 取餘數。
+        // 固定 4 位尾數：先取金額的整數部分，再對 10^4 取餘數。
         var preview = await fixture.Host.DispatchAsync("filter.preview", PreviewPayload(ValidScenario(
             ZeroRule(4))));
 
@@ -1273,7 +1273,7 @@ public sealed class FilterHandlersTests(DemoProjectFixture fixture) : IClassFixt
     [Fact]
     public async Task FilterPreview_TrailingZerosAndAmountThreshold_ComposesAuthorizationGate()
     {
-        // 組合「金額尾數至少六個 0」與「金額達授權門檻」兩個條件（ZeroRule 搭配 numRange）。
+        // 組合「金額整數部分以六個 0 結尾」與「金額不低於授權門檻」兩個條件（ZeroRule(6) 搭配金額的 fieldValue 條件）。
         // 預覽筆數要等於獨立重算結果，才抓得到 AND 或述詞組合錯誤的問題。
         var preview = await fixture.Host.DispatchAsync("filter.preview", JsonSerializer.Serialize(new
         {
@@ -1297,7 +1297,7 @@ public sealed class FilterHandlersTests(DemoProjectFixture fixture) : IClassFixt
             }
         }));
 
-        // ZeroRule(6) 是主單位整數不為 0，而且除以 10^6 的餘數為 0。金額條件是 ABS(amount_scaled) ≥ 5,000,000 × 10000。
+        // ZeroRule(6) 是金額的整數部分不為 0，而且除以 10^6 的餘數為 0。金額條件是 ABS(amount_scaled) ≥ 5,000,000 × 10000。
         var recount = await DemoProjectPipeline.QueryScalarAsync(
             fixture.Host, fixture.ProjectId,
             "SELECT COUNT(*) FROM gl "
@@ -1480,7 +1480,7 @@ public sealed class FilterHandlersTests(DemoProjectFixture fixture) : IClassFixt
     public async Task FilterPreview_EndsWithDigits_MatchesControlledHits()
     {
         // 特定金額尾數的端到端測試：fieldValue 的 endsWithDigits 用 value 帶尾數樣態，再執行述詞，尾數條件不需要科目配對。
-        // MoneyScale 預設 10000，1,999,999.00 的主單位整數是 1,999,999，尾數是 999999，而 500.00 不符合。
+        // MoneyScale 預設 10000，1,999,999.00 的整數部分是 1,999,999，尾數是 999999，而 500.00 不符合。
         using var host = new HandlerTestHost();
         await InlineWorkbookProject.SetupAsync(host, builder => builder
             .WithColumns("傳票號碼", "傳票日期", "科目代號", "科目名稱", "摘要", "金額", "借方旗標")

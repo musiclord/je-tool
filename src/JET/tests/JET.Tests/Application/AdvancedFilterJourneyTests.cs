@@ -8,7 +8,7 @@ namespace JET.Tests.Application;
 
 /// <summary>
 /// 進階篩選的整段操作：六張逐張平衡的合成傳票，經實際 XLSX 匯入、配對、驗證、
-/// 預覽、保存及分頁。答案由下列明示資料決定，不能從第一次查詢的結果反算。
+/// 預覽、儲存及分頁。答案由下列明示資料決定，不能從第一次查詢的結果反算。
 /// </summary>
 public sealed class AdvancedFilterJourneyTests
 {
@@ -142,7 +142,7 @@ public sealed class AdvancedFilterJourneyTests
             await host.DispatchAsync("filter.commit", JsonSerializer.Serialize(new { scenarios = new[] { scenario } }));
             Assert.Equal(item.Rows, (await SavedRowsAsync(host)).Order(StringComparer.Ordinal));
         }
-        // 最後保存的是每張傳票的 Cash 借方與同一張傳票的 Other 貸方。旗標模式的貸方列金額是負數，
+        // 最後一次儲存的命中是每張傳票的 Cash 借方與同一張傳票的 Other 貸方。旗標模式的貸方列金額是負數，
         // 金額順序與搜尋答案都是固定的，可以跨頁核對。
         Assert.Equal(["F|2", "E|2", "D|2", "C|2", "B|2", "A|2", "A|1", "B|1", "C|1", "D|1", "E|1", "F|1"],
             await SavedRowsAsync(host));

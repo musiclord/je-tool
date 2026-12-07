@@ -990,7 +990,7 @@ public sealed class WorkingPaperWriterHighRiskSheetsTests
             host,
             gl =>
             {
-                // step4-1 只列 JET 欄位。來源欄沒有配對時，即使欄名以 _JE 結尾也不會列進表裡。
+                // step4-1 只列 JET 欄位。
                 // 落在後面分頁的最長值、欄寬上限與時間型原始值，分別用配成分錄來源模組、傳票建立人員與傳票核准人員的來源欄檢查。
                 // 列的順序記在傳票摘要裡。
                 gl.WithColumns(

@@ -6,7 +6,7 @@ public enum GlPopulationScope
     AuditPeriod
 }
 
-/// <summary>前後端傳遞與寫入資料庫時用的 populationScope 值，以及畫面上顯示的名稱。</summary>
+/// <summary>前後端傳遞與寫入資料庫時用的 populationScope 值，以及寫進工作底稿的顯示名稱。</summary>
 public static class GlPopulationScopeValues
 {
     public const string AuditPeriod = "auditPeriod";
@@ -46,7 +46,7 @@ public sealed record GlPopulationContext(
 
 /// <summary>
 /// filter.preview 的執行上下文與結果。filter.preview 是不留狀態的查詢，只算命中筆數與不重複的傳票數，
-/// 再取最多 50 筆預覽，結果不會寫進資料庫。命中由儲存情境的 action 寫進 filter_hit。
+/// 再取最多 50 筆預覽，結果不會寫進資料庫。命中由 filter.commit 與 filter.scenario.save 這類儲存情境的 action 寫進 filter_hit。
 /// PeriodStart 與 PeriodEnd 固定界定查核期間內要納入的分錄，兩者都是案件的必填欄位。
 /// </summary>
 public sealed record FilterConditionContext(
@@ -60,9 +60,9 @@ public sealed record FilterConditionContext(
     public DateParseOptions DateParseOptions { get; init; } = DateParseOptions.Default;
 
     /// <summary>
-    /// 欄位值條件用到攸關資料元素欄位時，編譯需要的欄位清單，記錄每個 fieldId 的值是哪一種。
+    /// 攸關資料元素條件（type:"typed"）與其他用到攸關資料元素欄位的條件，編譯時需要的欄位清單，記錄每個 fieldId 的值是哪一種。
     /// 預設是空集合，這時用到這類欄位的條件會在編譯前就失敗，以免默默編出錯誤的 SQL。
-    /// 清單唯一的來源是目前案件已確認 GL 配對裡的 RDE 欄位定義，沒有另外維護的欄位目錄。
+    /// 清單唯一的來源是目前案件已確認 GL 配對裡的攸關資料元素欄位定義，沒有另外維護的欄位目錄。
     /// </summary>
     public IReadOnlyList<GlRdeFieldMetadata> RdeFields { get; init; } = [];
 
@@ -112,7 +112,7 @@ public interface IFilterHitRepository
 }
 
 /// <summary>
-/// filter.commit 寫入命中結果時的一個輸入，內容是已解析的情境 spec 與它的保存位置。
+/// filter.commit 寫入命中結果時的一個輸入，內容是已解析的情境 spec 與它在情境清單裡的位置。
 /// 把 definition JSON 解析成 spec 是 Application 層的工作（FilterScenarioPayloadParser）。
 /// Infrastructure 的 materializer 只接收 Domain 型別，不反向依賴 Application，因為分層規則是 Infrastructure 只引用 Domain。
 /// </summary>
@@ -150,7 +150,7 @@ public interface IFilterCommitRepository
 }
 
 /// <summary>
-/// filter.commit 寫入命中結果的介面：把每個已存情境命中的 entry_id 寫進
+/// filter.commit 寫入命中結果的介面：把每個已儲存情境命中的 entry_id 寫進
 /// filter_hit，供 query.filterHitsPage 做 keyset 分頁查詢。這個介面和 IFilterHitRepository 一樣放在 Domain，
 /// 讓 Application handler 可以注入，provider 的實作與路由放在 Infrastructure。
 /// </summary>

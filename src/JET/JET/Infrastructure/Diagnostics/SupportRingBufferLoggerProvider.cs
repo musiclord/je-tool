@@ -83,7 +83,8 @@ internal sealed class SupportRingBufferLogger(string category, SupportRingBuffer
         SupportEventNames.ActionError,
         // 取消不算失敗，所以另記成一筆，不占失敗摘要的保留名額。
         SupportEventNames.ActionCancelled,
-        // 主要工作已完成或已失敗之後，附帶步驟（更新案件步驟、刪資料夾、放開案件鎖）又失敗時記這一筆。
+        // 主要工作已完成或已失敗之後，附帶步驟又失敗時記這一筆。
+        // 附帶步驟包括更新案件步驟、刪除案件資料夾、放開案件鎖、開案時讀取存下的日期提醒，以及案件資料庫的收尾。
         SupportEventNames.ActionStepFailed,
         SupportEventNames.ActionPayloadRejected,
         "import.milestone",
@@ -104,7 +105,7 @@ internal sealed class SupportRingBufferLogger(string category, SupportRingBuffer
         // 開啟或建立另一個案件時，後端自己離開了前一個案件。這一筆只記在離開的案件，沒有其他欄位。
         SupportEventNames.CaseLeft,
         // 操作監看模組：長時間操作的定時紀錄與摘要、跑太久或沒有正常結束的 SQL、匯出進度。
-        // 只收時間、筆數與程式寫死的步驟代號；SQL 文字、參數與執行計畫只在診斷日誌。
+        // 只收時間、筆數與程式寫死的步驟代號。SQL 文字、參數與執行計畫只在診斷日誌。
         SupportEventNames.ActionStillRunning,
         SupportEventNames.ActionSummary,
         SupportEventNames.SqlSlow,
@@ -143,13 +144,13 @@ internal sealed class SupportRingBufferLogger(string category, SupportRingBuffer
         "final_modified_after_journal",
         "final_in_use",
         "final_read_only",
-        // import.inspect：選檔階段成功時記下的格式、欄數、工作表數、編碼與分隔符；沒有檔名、欄名或資料。
+        // import.inspect：選檔階段成功時記下的格式、欄數、工作表數、編碼與分隔符。沒有檔名、欄名或資料。
         "file_format",
         "column_count",
         "worksheet_count",
         "encoding",
         "delimiter_codepoint",
-        // import.multiline_fields：用引號包住、內含換行的資料筆數與前幾個列號；只有位置，沒有內容。
+        // import.multiline_fields：用引號包住、內含換行的資料筆數與前幾個列號。只有位置，沒有內容。
         "source_no",
         "multiline_record_count",
         "multiline_record_rows",
@@ -162,13 +163,13 @@ internal sealed class SupportRingBufferLogger(string category, SupportRingBuffer
         "reason_code",
         // filter.compile_check_failed：篩選條件編譯時沒過的檢查代號，程式寫死，不含欄位名稱或輸入值。
         "compile_check",
-        // action.start：輸入結構只有程式定義的欄位名稱、型別與筆數，程式代號類的值才照記；
+        // action.start：輸入結構只有程式定義的欄位名稱、型別與筆數，程式代號類的值才照記。
         // retry_of 是同一案件同一動作上一次失敗或取消的操作識別碼。
         "payload_shape",
         "retry_of",
         // action.end：這次操作產生的批次、執行、報告等版本代號與筆數，不含檔名或路徑。
         "result_refs",
-        // action.cancelled：true 表示使用者或關窗要求取消；false 表示程式內部丟出取消例外。
+        // action.cancelled：true 表示使用者或關窗要求取消。false 表示程式內部丟出取消例外。
         "cancellation_requested",
         // action.step_failed：失敗的附帶步驟代號，程式寫死。
         "step",
@@ -179,9 +180,9 @@ internal sealed class SupportRingBufferLogger(string category, SupportRingBuffer
         "informational_version",
         "module_version_id",
         "build_configuration",
-        // 操作監看模組的時間與筆數。current_stage 是程式寫死的步驟代號；stage_path 依序列出這些代號與各步驟開始的毫秒數，
+        // 操作監看模組的時間與筆數。current_stage 是程式寫死的步驟代號。stage_path 依序列出這些代號與各步驟開始的毫秒數，
         // 步驟太多時中間只寫省略幾個。匯出進度在這裡另加完成幾張表與寫了幾列，剛寫完一張表時再加那張表的資料列數
-        // 與標了符合條件的列數；報告種類、階段與經過時間沿用上面的 report_kind、phase 與 elapsed_ms，工作表名稱只留在診斷日誌。
+        // 與標了符合條件的列數。報告種類、階段與經過時間沿用上面的 report_kind、phase 與 elapsed_ms，工作表名稱只留在診斷日誌。
         "current_stage",
         "stage_path",
         "still_running",
@@ -297,7 +298,7 @@ internal sealed class SupportRingBufferLogger(string category, SupportRingBuffer
             return;
         }
 
-        // 輸入結構、結果版本與步驟路徑本身就是有界的摘要，允許比一般欄位長；結果版本另含各情境、來源與規則的筆數，再長一些。
+        // 輸入結構、結果版本與步驟路徑本身就是有界的摘要，允許比一般欄位長。結果版本另含各情境、來源與規則的筆數，再長一些。
         var limit = key switch
         {
             "result_refs" => 4096,

@@ -65,7 +65,7 @@ internal static class SourceQualityPageReader
         + $"JOIN {schemaPrefix}import_batch_source bs ON bs.batch_id = s.batch_id AND bs.source_no = s.source_no "
         + "WHERE " + ValidationProcedures.BlankGlDateSourceQualityPredicateWith("g");
 
-    // 前八欄依序是來源列號、來源檔名、工作表名稱、傳票號碼、科目編號、總帳日期、摘要與 entry_id；分頁與整份讀完共用。
+    // 前八欄依序是來源列號、來源檔名、工作表名稱、傳票號碼、科目編號、總帳日期、摘要與 entry_id，分頁與整份讀完都用這個方法讀。
     private static SourceQualityFindingRow ReadFinding(DbDataReader reader)
     {
         var fileName = reader.GetString(1);

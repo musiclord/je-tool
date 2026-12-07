@@ -32,7 +32,7 @@ public sealed class DemoRuleOracleTests
     private static async Task<(JsonElement Prescreen, DemoProjectPipeline.Context Ctx)> RunPrescreenAsync(
         HandlerTestHost host)
     {
-        // 完整建置示範案件：匯入 GL、TB、國定假日與補班日、授權編製人員清單與科目配對，並確認 GL 與 TB 的欄位配對。
+        // 完整建置示範案件：匯入 GL、TB、假日與補班日、授權編製人員清單與科目配對，並確認 GL 與 TB 的欄位配對。
         var ctx = await DemoProjectPipeline.SetupAsync(host);
         var prescreen = await host.DispatchAsync("prescreen.run");
         return (prescreen, ctx);
@@ -71,7 +71,7 @@ public sealed class DemoRuleOracleTests
             Lines(DemoDataFactory.HolidayApprovalVouchers),
             p.GetProperty("holidayActivity").GetProperty("approvalCount").GetInt64());
 
-        // descNull 摘要空白：僅借方列空白（張數等於列數）。
+        // 空白摘要：每張只有借方列的摘要是空白（張數等於列數）。
         Assert.Equal((long)DemoDataFactory.BlankDescriptionVouchers, Count(p, "blankDescription"));
         // 回溯過帳（backdatedPosting）是已停用的條件，預篩選結果沒有這一項。
         Assert.False(p.TryGetProperty("backdatedPosting", out _));
@@ -115,8 +115,8 @@ public sealed class DemoRuleOracleTests
         using var host = new HandlerTestHost();
         var (p, ctx) = await RunPrescreenAsync(host);
 
-        // 正式述詞先取主單位整數再取餘數，這裡改用整數商乘回去的方式表達「主單位整數為 10^6 倍數」，
-        // 寫法不同，也刻意不要求小數尾數為 0。主單位整數為 0 的列排除，而且只算查核期間內的分錄。
+        // 正式述詞先取金額的整數部分再取餘數，這裡改用整數商乘回去的方式表達「整數部分是 10^6 的倍數」，
+        // 寫法不同，也刻意不要求小數尾數為 0。整數部分為 0 的列排除，而且只算查核期間內的分錄。
         var recount = await DemoProjectPipeline.QueryScalarAsync(
             host, ctx.ProjectId,
             "SELECT COUNT(*) FROM gl " +
@@ -209,7 +209,7 @@ public sealed class DemoRuleOracleTests
         // V2 借貸不平：每張種子傳票與一般傳票都平衡，所以是 0 筆。
         Assert.Equal(0, v.GetProperty("voucherBalanceTest").GetProperty("unbalancedVoucherCount").GetInt64());
 
-        // V4 資料缺漏輔助檢視刻意安排了兩種情況：摘要空白（等於 blankDescription 種子），
+        // V4 資料缺漏輔助檢視刻意安排了兩種情況：空白摘要（等於 blankDescription 種子），
         // 以及核准日不在期間（期末後核准種子共 20 張，核准日 2026-01-15 在期末之後，每張 2 列共 40 列）。空白科目與空白傳票號碼都是 0。
         // 「核准日不在期間」以核准日判定。
         var blankRecords = v.GetProperty("blankRecordsTest");
@@ -230,7 +230,7 @@ public sealed class DemoRuleOracleTests
         await DemoProjectPipeline.SetupAsync(host);
         var v = await host.DispatchAsync("validate.run");
 
-        // V3 INF 抽樣：GL 分錄數（14,000 列）遠大於樣本數，因此抽出正式報告預設的 59 筆。
+        // V3 INF 抽樣：示範資料的分錄共 14,000 列，遠大於樣本數，因此抽出正式報告預設的 59 筆。
         var inf = v.GetProperty("infSamplingTest");
         Assert.Equal("V", inf.GetProperty("status").GetString());
         Assert.Equal(59, inf.GetProperty("sampleSize").GetInt32());

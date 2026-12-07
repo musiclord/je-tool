@@ -208,7 +208,7 @@
     var validationResultId = resultId(state.results.validate);
     var scenarioRevision = filterRevision(state);
     var needsScenarioResave = state.filter.savedScenarios.length > 0 && !scenarioRevision;
-    // 沒有已儲存的情境也能產生工作底稿，底稿的 step3 與 step4 留空。
+    // 沒有已儲存的情境也能產生工作底稿，這時底稿的 step3 與 step4 不會列出任何情境的資料。
     var noScenario = state.filter.savedScenarios.length === 0;
     var criteriaReport = scenarioRevision
       ? Ui.findCurrentReport(state, 'criteriaSelectionReport', {
@@ -393,7 +393,7 @@
       }
 
       // 要先補跑預篩選、第四步又有還沒儲存的科目分類時，和第四步的「執行預篩選」一樣先問。
-      // 選「儲存並繼續」會清掉已存情境，這次匯出就不再送出。
+      // 選「儲存並繼續」會清掉已儲存情境，這次匯出就不再送出。
       if (plan.needsRun && Ui.pendingAccountCategoryCount()) {
         Ui.confirmPendingAccountCategories('預篩選只會使用已儲存的分類。', '先不儲存').then(function (proceed) {
           var latest = Store.getState();

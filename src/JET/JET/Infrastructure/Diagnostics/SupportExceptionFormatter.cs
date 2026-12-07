@@ -54,7 +54,7 @@ internal static partial class SupportExceptionFormatter
             : builder.ToString(0, MaxLength - 19) + "\n[output truncated]";
     }
 
-    /// <summary>由外到內；AggregateException 的每個內層例外都列出。</summary>
+    /// <summary>由外到內。AggregateException 的每個內層例外都列出。</summary>
     private static IEnumerable<Exception> Flatten(Exception exception)
     {
         yield return exception;

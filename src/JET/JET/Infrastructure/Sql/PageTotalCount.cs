@@ -5,7 +5,7 @@ using JET.Domain;
 
 namespace JET.Infrastructure;
 
-/// <summary>用分頁查詢的同一段 SQL 計算總列數，保留搜尋條件，拿掉游標條件與每頁上限。請求沒有要求總數（第一頁以外）時回傳 null。</summary>
+/// <summary>用和分頁查詢相同的查詢範圍計算總列數，保留搜尋條件，不含游標條件與每頁上限。請求沒有要求總數（第一頁以外）時回傳 null。</summary>
 internal static class PageTotalCount
 {
     public static Task<long?> ReadKeysetAsync(DbCommand pageCommand, PageRequest request,

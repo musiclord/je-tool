@@ -101,7 +101,7 @@ public sealed class AccountMappingTemplateWriter :
             .ToArray();
         if (rows.Count > MaxDataRowsPerWorkbook)
         {
-            // 匯入科目配對時只讀一張 AccountMapping 工作表；資料如果自動分到第二張，匯回來時後面幾張會漏掉。
+            // 匯入科目配對時只讀一張 AccountMapping 工作表。資料如果自動分到第二張，匯回來時後面幾張會漏掉。
             // 所以列數超過一張工作表放得下的上限時，在開始寫檔之前就丟出例外，不讓列號超出範圍，也不產出只有部分資料的檔案。
             throw new ArgumentOutOfRangeException(
                 nameof(rows),

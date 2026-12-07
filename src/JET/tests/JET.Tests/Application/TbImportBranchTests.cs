@@ -170,7 +170,7 @@ public sealed class TbImportBranchTests
         Assert.Equal(0, await ScalarAsync(host, projectId, provider, "SELECT COUNT(*) FROM pbc_account_mapping;"));
         Assert.Equal(0, await ScalarAsync(host, projectId, provider, "SELECT COUNT(*) FROM import_batch WHERE dataset_kind = 'account_mapping';"));
 
-        // 所有結果與已存的情境都清空。驗證與預篩選標成要重跑，篩選回到從未執行的狀態，資料版本加一。
+        // 所有結果與已儲存的情境都清空。驗證與預篩選標成要重跑，篩選回到從未執行的狀態，資料版本加一。
         foreach (var table in new[] { "validation_result", "prescreen_result", "inf_sample", "filter_hit", "filter_scenario" })
             Assert.Equal(0, await ScalarAsync(host, projectId, provider, $"SELECT COUNT(*) FROM {table};"));
         Assert.Equal(["1|1|0"], await ReadStringsAsync(host, projectId, provider,

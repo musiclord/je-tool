@@ -287,7 +287,7 @@ public sealed class WorkingPaperWriterAppearanceTests
             WorkingPaperAppearanceIds.Skip(39).Take(4));
 
         // 另一段有資料、這一段沒有資料時，這一段不套標題外觀，要和空白案件相同。
-        // 兩段不共用同一欄時，才一併比對欄寬自動調整。
+        // 國定假日與補班日兩段共用假期假日資訊頁的 A 到 C 欄，所以兩者之間不比對欄寬自動調整，和科目配對那一段之間才一併比對。
         AssertReferenceConditionMatchesBaseline(
             makeupDocument,
             emptyDocument,

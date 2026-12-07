@@ -4,7 +4,7 @@ using SpreadsheetColor = DocumentFormat.OpenXml.Spreadsheet.Color;
 
 namespace JET.Infrastructure;
 
-/// <summary>照舊版 JET 版型寫出的六份報告共用的樣式表。樣式全部由這裡的程式建立，不從別的活頁簿複製中繼資料、圖片或外部關聯。</summary>
+/// <summary>照舊版 JET 版型寫出的資料驗證報告、預篩選報告與條件篩選報告共用的樣式表。樣式全部由這裡的程式建立，不從別的活頁簿複製中繼資料、圖片或外部關聯。</summary>
 internal static class LegacyReportStyles
 {
     // cellXfs 0 到 14 是 JET 報告的基本樣式，15 號以後是照舊版 JET 外觀的樣式；新的樣式只能加在最後，
@@ -65,7 +65,7 @@ internal static class LegacyReportStyles
     public const uint ExportDatabaseDate = 23;
     public const uint ExportDatabaseTime = 24;
 
-    /// <summary>明細頁的字級；最後由 <see cref="FormalWorkbookTypography"/> 統一成微軟正黑體。</summary>
+    /// <summary>明細頁的字級。最後由 <see cref="FormalWorkbookTypography"/> 統一成微軟正黑體。</summary>
     internal const double ExportDatabaseFontSize = 10D;
 
     /// <summary>V_Report、R1 到 R7、#Criteria Select 與 Source_Quality 等明細頁共用的列高。</summary>

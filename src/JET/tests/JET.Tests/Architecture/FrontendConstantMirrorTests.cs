@@ -96,7 +96,8 @@ public sealed class FrontendConstantMirrorTests
         {
             var source = Read("JET", "Infrastructure", "Persistence", provider, provider + "ValidationRunRepository.cs");
             Assert.Contains("new PageRequest(null, ResultPreviewLimits.SummaryRows)", source, StringComparison.Ordinal);
-            // Existing completeness, unbalanced-voucher and null-row summaries each have one bounded first page.
+            // 總帳日期空白、GL 與 TB 逐科目比對的差異、借貸不平的傳票與資料缺漏輔助檢視這四種摘要，
+            // 各自只讀第一頁，最多 ResultPreviewLimits.SummaryRows 筆。
             Assert.Equal(4, Regex.Matches(source, @"\bResultPreviewLimits\.SummaryRows\b").Count);
             Assert.DoesNotMatch(@"LIMIT\s+50\b|TOP\s*\(50\)", source);
         }

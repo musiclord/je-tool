@@ -17,7 +17,7 @@ namespace JET.Infrastructure;
 /// <see cref="SetText"/> 與 <see cref="SetVerbatimText"/> 把文字寫進共用字串表，格子只放編號；其他活頁簿寫成 inline string。
 /// JET 讀回用的隱藏紀錄與工作底稿用名稱帶 Inline 的方法，不論哪一種活頁簿都寫成 inline string。
 /// 文字一律加 xml:space="preserve"：Excel 依這個屬性決定空白怎麼處理，加了才保證前後空白與連續空白照原樣保留。
-/// Excel 一格最多 32,767 個字元。一般文字寫出後超過這個長度時，寫到上限並在結尾加上已截斷的註明，記在那張工作表的截斷格數；
+/// Excel 一格最多 32,767 個字元。一般文字寫出後超過這個長度時，寫到上限並在結尾加上已截斷的註明，記在那張工作表的截斷格數。
 /// 長度以跳脫後寫進檔案的字數計算，它不會比原文短，所以不論以原文或寫出的字數計算都不超過上限。
 /// </summary>
 internal static class ExcelText
@@ -29,7 +29,7 @@ internal static class ExcelText
     private static readonly int TruncatedTextBudget =
         ExcelWorksheetConstraints.MaxCellTextLength - ReportMessages.TruncatedCellNotice.Length;
 
-    /// <summary>寫進 <paramref name="part"/> 這張工作表的文字；超過每格上限時截斷，並記在這張工作表的截斷格數。</summary>
+    /// <summary>寫進 <paramref name="part"/> 這張工作表的文字。超過每格上限時截斷，並記在這張工作表的截斷格數。</summary>
     public static InlineString InlineString(string value, WorksheetPart part) =>
         TextElement(EncodeWithinLimit(value, part));
 
@@ -39,7 +39,7 @@ internal static class ExcelText
 
     /// <summary>
     /// 照原樣寫出、不截斷的文字：JET 讀回用的配對資料與報告資料、篩選條件說明切好的分段，以及程式固定的文字。
-    /// 這些文字由寫出的程式自己控制長度；配對資料與報告資料被截斷的話，JET 就讀不回來。
+    /// 這些文字由寫出的程式自己控制長度。配對資料與報告資料被截斷的話，JET 就讀不回來。
     /// </summary>
     public static InlineString VerbatimInlineString(string value) => TextElement(Encode(value));
 
@@ -217,7 +217,7 @@ internal static class ExcelText
         cells.Count++;
     }
 
-    /// <summary>掛在工作表上的截斷格數；同一張工作表由同一個寫出程式依序寫入。</summary>
+    /// <summary>掛在工作表上的截斷格數。同一張工作表由同一個寫出程式依序寫入。</summary>
     private sealed class TruncatedCells
     {
         public int Count { get; set; }
@@ -253,7 +253,7 @@ internal static class ExcelText
         return builder?.ToString() ?? value;
     }
 
-    /// <summary>從左到右還原 _xHHHH_；_x005F_ 還原成底線後，後面的文字照原樣保留。</summary>
+    /// <summary>從左到右還原 _xHHHH_。_x005F_ 還原成底線後，後面的文字照原樣保留。</summary>
     public static string Decode(string value)
     {
         ArgumentNullException.ThrowIfNull(value);
@@ -283,7 +283,7 @@ internal static class ExcelText
         return builder.ToString();
     }
 
-    /// <summary>以 DOM 存回工作表；失敗時同 <see cref="MarkWriteFailure(Exception, WorksheetPart?, IEnumerable{Cell})"/> 記下位置。</summary>
+    /// <summary>以 DOM 存回工作表。失敗時同 <see cref="MarkWriteFailure(Exception, WorksheetPart?, IEnumerable{Cell})"/> 記下位置。</summary>
     public static void SaveWorksheet(WorksheetPart part)
     {
         var worksheet = part.Worksheet

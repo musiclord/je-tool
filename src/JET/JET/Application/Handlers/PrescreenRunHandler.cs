@@ -6,7 +6,7 @@ using Microsoft.Extensions.Logging;
 namespace JET.Application;
 
 /// <summary>
-/// prescreen.run：用集合式 SQL 執行預篩選規則；回應裡每條規則的 JSON 欄位名稱見 <see cref="PrescreenRuleKeys"/>。
+/// prescreen.run：用集合式 SQL 執行預篩選規則。回應裡每條規則的 JSON 欄位名稱見 <see cref="PrescreenRuleKeys"/>。
 /// 規則需要的資料不齊時狀態是 na，由 AuditCore 規劃時決定，naReason 寫原因。
 /// 命中 0 筆時狀態也是 na，count 照樣回 0，這時沒有 naReason。
 /// 整份回應存進 prescreen_result，重新載入案件時讀回。
@@ -221,7 +221,7 @@ public sealed class PrescreenRunHandler : IApplicationActionHandler
     };
 
     /// <summary>
-    /// 逐筆標記的預篩選規則在整個查核期間各命中多少。規則適不適用、分母與占比都已經由 AuditCore 算好；
+    /// 逐筆標記的預篩選規則在整個查核期間各命中多少。規則適不適用、分母與占比都已經由 AuditCore 算好。
     /// 這裡只換成 camelCase 的回應欄位。不適用的規則，hitLines、hitVouchers 與 ratePct 三個數值都是 null。
     /// </summary>
     private static object RulePeriodWire(PrescreenRulePeriod rulePeriod) => new

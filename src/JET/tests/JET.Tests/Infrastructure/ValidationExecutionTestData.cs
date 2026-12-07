@@ -3,7 +3,7 @@ using JET.Domain;
 
 namespace JET.Tests.Infrastructure;
 
-// 正式 port 必須在同一個交易裡保存 summary。測試取得 facts 也經過正式 port，不另開一個提交樣本的入口。
+// 正式 port 必須在同一個交易裡儲存 summary。測試取得 facts 也經過正式 port，不另開一個提交樣本的入口。
 internal static class ValidationExecutionTestData
 {
     internal static async Task<ValidationFacts> ExecuteForFactsAsync(

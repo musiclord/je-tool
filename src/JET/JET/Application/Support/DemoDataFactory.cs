@@ -60,7 +60,7 @@ public sealed record DemoProjectData(
     IReadOnlyList<string> MakeupDays);
 
 /// <summary>
-/// 產生示範案件與測試用的資料，每次產生的內容都相同。傳票分成兩種：一般傳票不命中任何規則，程式裡叫 baseline；
+/// 產生示範案件與測試用的資料，每次產生的內容都相同。傳票分成兩種：一般傳票不命中任何規則，程式裡叫 baseline。
 /// 每一組特意安排的傳票只命中指定的規則，程式裡叫 seed，命中數是已知的，測試因此可以核對每條規則確切的命中數。
 /// 亂數用固定常數的線性同餘產生器，不用時間當種子。Create() 只產生一次，同一個程序裡每次都回傳同一份不可變的資料。
 /// </summary>
@@ -93,7 +93,7 @@ public static class DemoDataFactory
     public const int RareAccountVouchersEach = 2;
 
     // 總帳日期在查核期間之後的對照組，用來核對查核期間的界定：兩張總帳日期 2026-01-05 的傳票。
-    // 如果沒有照查核期間排除，它們會多命中好幾項：借貸不平、摘要關鍵字、空白摘要、期外核准，完整性測試的 GL 與 TB 也會不合。
+    // 如果沒有照查核期間排除，它們會多命中好幾項：借貸不平、摘要特定描述、空白摘要、核准日不在期間，完整性測試的 GL 與 TB 也會不合。
     // 兩張傳票各自借貸不平，金額剛好對調，所以全部分錄的借貸淨額仍是 0。兩張都用固定的值，不取用亂數，
     // 也不動輪流取日期、科目與人員的游標，其他各組與一般傳票產生的內容不受影響。
     // 照查核期間排除後，納入測試的分錄都不含這兩張傳票，所有規則的命中數都和沒有這兩張時相同。
@@ -116,7 +116,7 @@ public static class DemoDataFactory
     private static readonly string[] AuthorizedHighFreqPreparers =
         ["王小明", "李美麗", "陳大文", "張雅婷", "林志強", "黃淑芬"];
 
-    // 授權清單是 6 位常出現的編製人員加 1 位較少出現的；「未授權者」不在清單內。
+    // 授權清單是 6 位常出現的編製人員加 1 位較少出現的。「未授權者」不在清單內。
     private static readonly string[] AuthorizedPreparerList =
         [.. AuthorizedHighFreqPreparers, RarePreparer];
 
@@ -179,7 +179,7 @@ public static class DemoDataFactory
     // 期外對照組：總帳日期 2026-01-05（週一、非 2025 假日、期後）、核准日 2026-01-20（期後）。
     private static readonly DateOnly OutOfPeriodGlDate = new(2026, 1, 5);
     private static readonly DateOnly OutOfPeriodApprovalDate = new(2026, 1, 20);
-    // 會計期間，和 DemoProjectData 的 PeriodStart、PeriodEnd 字串是同一段期間；彙總 TB 本期變動時用來挑出期間內的分錄。
+    // 會計期間，和 DemoProjectData 的 PeriodStart、PeriodEnd 字串是同一段期間。彙總 TB 本期變動時用來挑出期間內的分錄。
     private static readonly DateOnly PeriodStartDate = new(2025, 1, 1);
     private static readonly DateOnly PeriodEndDate = new(2025, 12, 31);
 
@@ -311,7 +311,7 @@ public static class DemoDataFactory
         var weekdayCursor = 0;
         DateOnly NextWeekday() => WeekdayPool[weekdayCursor++ % WeekdayPool.Count];
 
-        // 一般金額：1.00 到 50,000.99，不是一百萬的倍數，而且一定小於 1,000,000，所以不會命中連續零尾數 6 個 0 的門檻。
+        // 一般金額：1.00 到 50,000.99，不是一百萬的倍數，而且一定小於 1,000,000，所以不會命中「分錄金額中有連續 0 的尾數」6 個 0 的門檻。
         decimal NextAmount() => (seq.Next(5_000_000) + 100) / 100m;
 
         var preparerCursor = 0;
@@ -327,7 +327,7 @@ public static class DemoDataFactory
 
         string SafeDesc() => SafeDescriptions[seq.Next(SafeDescriptions.Length)];
 
-        // R1 期末後核准：核准日為 2026-01-15
+        // R1 期末後核准種子，對應預篩選「財報準備日起核准」：核准日為 2026-01-15
         for (var i = 0; i < PrepPeriodApprovalVouchers; i++)
         {
             var post = NextWeekday();
@@ -335,7 +335,7 @@ public static class DemoDataFactory
                 NextPreparer(), NextCommonDebit(), NextCommonCredit(), NextAmount(), SafeDesc(), SafeDesc());
         }
 
-        // R2 摘要關鍵字：借方那一筆的摘要是「調整分錄」，只有借方那一筆命中
+        // R2 摘要關鍵字種子，對應預篩選「摘要特定描述」：借方那一筆的摘要是「調整分錄」，只有借方那一筆命中
         for (var i = 0; i < SuspiciousKeywordVouchers; i++)
         {
             var post = NextWeekday();
@@ -362,7 +362,7 @@ public static class DemoDataFactory
                 NextPreparer(), ReceivableAccount, RevenueAccount, NextAmount(), SafeDesc(), SafeDesc());
         }
 
-        // R4 連續零尾數：金額為 2,000,000（借貸兩筆皆命中）
+        // R4 連續零尾數種子，對應預篩選「分錄金額中有連續 0 的尾數」：金額為 2,000,000，借貸兩筆都命中
         for (var i = 0; i < TrailingZerosVouchers; i++)
         {
             var post = NextWeekday();
@@ -446,9 +446,9 @@ public static class DemoDataFactory
         }
 
         // 期外總帳日期對照組：兩張 gl_date 為 2026-01-05 的傳票，在查核期間之後。用固定的值，不動游標。
-        // 兩張各自借貸不平，金額剛好對調，全部分錄的借貸淨額仍是 0。一張的借方摘要帶預設的摘要關鍵字，另一張的借方摘要空白。
-        // 核准日 2026-01-20 也在查核期間之後，同時命中期外核准與期末後核准。照查核期間排除後，這兩張都不算。
-        // 科目用 6101、2101、6111、2111，都是常用的共用科目，不影響較少使用科目的判定；
+        // 兩張各自借貸不平，金額剛好對調，全部分錄的借貸淨額仍是 0。一張的借方摘要帶預設的摘要關鍵字，另一張的借方摘要是空白。
+        // 核准日 2026-01-20 也在查核期間之後，同時符合「核准日不在期間」與「財報準備日起核准」。照查核期間排除後，這兩張都不算。
+        // 科目用 6101、2101、6111、2111，都是常用的共用科目，不影響較少使用科目的判定。
         // 編製人員王小明在授權清單內而且常出現，不影響非授權與較少使用編製人員的判定。
         AddUnbalancedVoucher(rows, ref voucherSeq, OutOfPeriodGlDate, OutOfPeriodApprovalDate,
             "王小明", ("6101", "薪資費用"), 15234m, KeywordDescription, ("2101", "應付帳款"), 12876m, "銷貨收入");
@@ -538,7 +538,7 @@ public static class DemoDataFactory
         IReadOnlyList<DemoGlRow> glRows)
     {
         // TB 的本期變動是 gl_date 在會計期間內的 GL 借貸合計。完整性測試的 GL 合計只算本期，TB 也只算本期才對得上。
-        // 期外對照組在 2026 年過帳，不計入 TB；這和完整性測試照查核期間排除後的 GL 算法一致，否則會出現不是真正差異的差額。
+        // 期外對照組在 2026 年過帳，不計入 TB。這和完整性測試照查核期間排除後的 GL 算法一致，否則會出現不是真正差異的差額。
         var inPeriod = glRows
             .Where(r => r.GlDate >= PeriodStartDate && r.GlDate <= PeriodEndDate)
             .ToList();
@@ -564,7 +564,7 @@ public static class DemoDataFactory
         return rows;
     }
 
-    /// <summary>固定常數的線性同餘產生器；不同的 .NET 版本產生的數列都相同。</summary>
+    /// <summary>固定常數的線性同餘產生器。不同的 .NET 版本產生的數列都相同。</summary>
     private sealed class DeterministicSequence(ulong seed)
     {
         private ulong _state = seed;
