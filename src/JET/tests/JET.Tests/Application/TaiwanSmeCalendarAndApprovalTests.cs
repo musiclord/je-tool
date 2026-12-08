@@ -5,7 +5,7 @@ namespace JET.Tests.Application;
 
 /// <summary>
 /// 台灣 2025 年行事曆與財報準備日：週末、國定假日、春節連假、2025-02-08 補班日，
-/// 以及核准日在財報準備日當日或之後的分錄。假日清單只匯入平日的國定假日，週末交給週末判斷；
+/// 以及核准日在財報準備日當日或之後的分錄。假日清單只匯入平日的國定假日，週末另外依星期判斷。
 /// 預期值依規則手算：非營業日是週末或假日，再排除補班日。
 /// </summary>
 public sealed class TaiwanSmeCalendarAndApprovalTests
@@ -116,11 +116,11 @@ public sealed class TaiwanSmeCalendarAndApprovalTests
         }, prepStartDate: "2026-01-15", databaseProvider: provider, validateForDownstream: true);
 
         var validation = await host.DispatchAsync("validate.run");
-        // 核准日不在查核期間：A0（2024-12-31）、A2、A3、A4（2026 年），以及核准日空白的 A5，各兩列共 10 列；A6 不在 GL。
+        // 核准日不在查核期間：A0（2024-12-31）、A2、A3、A4（2026 年），以及核准日空白的 A5，各兩列共 10 列。A6 不在 GL。
         // 照舊版把核准日空白也算成不在期間。
         Assert.Equal(10, validation.GetProperty("blankRecordsTest").GetProperty("approvalDateNotInPeriodCount").GetInt64());
         var prescreen = await host.DispatchAsync("prescreen.run");
-        // 財報準備日起核准是核准日在 2026-01-15 當天或之後，也就是 A3（當天）與 A4，共 4 列；A2 早一天，所以不算。
+        // 財報準備日起核准是核准日在 2026-01-15 當天或之後，也就是 A3（當天）與 A4，共 4 列。A2 早一天，所以不算。
         Assert.Equal(4, prescreen.GetProperty("prepPeriodApproval").GetProperty("count").GetInt64());
 
         var hits = await CommitAndReadHitsAsync(host,

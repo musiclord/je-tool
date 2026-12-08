@@ -20,7 +20,7 @@ internal sealed class ProjectCreateFactsPort(
         IProjectCreateBackendAttempt? backendAttempt = null;
         var lockAcquiredThisCall = false;
 
-        // 檔案鎖要先讀到 project.json，所以先發布設定檔；取得一把「本次新建」的案件鎖之後才建立資料庫。
+        // 檔案鎖要先讀到 project.json，所以先發布設定檔。取得一把「本次新建」的案件鎖之後才建立資料庫。
         try
         {
             await projectStore.CreateAsync(document, cancellationToken);

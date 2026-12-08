@@ -265,7 +265,7 @@ public static partial class SupportResultRefs
 
         foreach (var (name, child) in Children(node))
         {
-            // 欄位配對的值是來源檔的欄名與借貸代碼，不往下讀。
+            // 欄位配對的值是來源檔的欄名與借貸代碼，所以整段略過不讀。
             if (name == "mapping")
             {
                 continue;
@@ -529,7 +529,7 @@ internal static partial class SupportCaseDiagnostics
         }
         catch (Exception)
         {
-            // 新的案件已經開成；日誌寫不出來不能擋住它。
+            // 新的案件已經開成，日誌寫不出來也不能擋住它。
         }
     }
 

@@ -8,7 +8,7 @@ namespace JET.Tests.Application;
 
 /// <summary>
 /// 本機案件在不同 JET 執行個體之間互斥的 Application 測試。兩個真正的 <see cref="HandlerTestHost"/> 共用同一個 projects root，
-/// 模擬兩個程序同時開啟同一個案件；預期結果以錯誤碼 project_locked 的語意判斷。
+/// 模擬兩個程序同時開啟同一個案件。預期結果以錯誤碼 project_locked 的語意判斷。
 /// </summary>
 public sealed class LocalProjectLockHandlerTests
 {
@@ -176,7 +176,7 @@ public sealed class LocalProjectLockHandlerTests
         using var contender = new HandlerTestHost(projectsRootPath: root.Path);
         var projectId = NewProjectId(provider, "reload-failure");
         // 壞掉的報告清單不會擋載入，所以讓其他程式開著 project.json、不讓 JET 換檔，載入在取鎖之後、
-        // 寫回 LastOpened 時失敗；測的是「取鎖後失敗」的鎖行為。
+        // 寫回 LastOpened 時失敗，用來測「取鎖後失敗」的鎖行為。
         var projectJson = Path.Combine(root.Path, projectId, JetProjectFolder.ProjectJsonFileName);
 
         await owner.DispatchAsync("project.create", CreatePayload(projectId, provider));
@@ -208,7 +208,7 @@ public sealed class LocalProjectLockHandlerTests
     [InlineData("sqlite")]
     public async Task Load_AnotherProjectWhileOneIsOpen_ReleasesThePreviousProjectLock(string provider)
     {
-        // 沒有先離開案件就開另一個案件：前一個案件的鎖要放掉，另一個 JET 視窗才開得了它；新開的案件照常握著鎖。
+        // 沒有先離開案件就開另一個案件：前一個案件的鎖要放掉，另一個 JET 視窗才開得了它。新開的案件照常握著鎖。
         using var root = new TempProjectRoot();
         using var owner = new HandlerTestHost(projectsRootPath: root.Path);
         using var contender = new HandlerTestHost(projectsRootPath: root.Path);

@@ -169,7 +169,7 @@ public sealed class SourceValueOwnershipTests
             OwnedHandlings.Single(entry => entry.Id == TextComparisonKeyRule).Pattern));
     }
 
-    /// <summary>樣式在原始碼裡每一次出現的行號；整行是註解的不算。樣式可以跨行，行號取開頭那一行。</summary>
+    /// <summary>樣式在原始碼裡每一次出現的行號，整行是註解的不算。樣式可以跨行，行號取開頭那一行。</summary>
     private static List<int> CodeLineNumbers(string text, string pattern)
     {
         var lineNumbers = new List<int>();

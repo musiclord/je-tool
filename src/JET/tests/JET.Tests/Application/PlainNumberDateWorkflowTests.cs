@@ -24,7 +24,7 @@ public sealed class PlainNumberDateWorkflowTests
     public async Task PlainNumbersInDateColumn_AreReportedWithoutBlockingTheMapping(string provider, string field)
     {
         var path = Path.Combine(Path.GetTempPath(), $"jet-plain-number-date-{Guid.NewGuid():N}.csv");
-        // 第 2 到第 4 列是純數字，第 5 列是文字日期；只有第 5 列可以讀成日期。
+        // 第 2 到第 4 列是純數字，第 5 列是文字日期，只有第 5 列可以讀成日期。
         File.WriteAllText(path,
             "Document,Date,Account,Name,Description,Amount,PlainNumber\n"
             + "V1,2025-03-05,A,Synthetic,Normal,1,2025\n"
@@ -45,14 +45,14 @@ public sealed class PlainNumberDateWorkflowTests
             var committed = JsonSerializer.SerializeToElement(await host.DispatchAsync("mapping.commit.gl",
                 JsonSerializer.Serialize(new { mapping, amountMode = "signed", rdeFields = rde })));
 
-            // 四列都存下來；日期提醒只有一則，說的是配到 PlainNumber 的那個欄位。
+            // 四列都存下來。日期提醒只有一則，說的是配到 PlainNumber 的那個欄位。
             Assert.Equal(4, committed.GetProperty("projectedRowCount").GetInt32());
             var notice = Assert.Single(committed.GetProperty("dateNotices").EnumerateArray());
             Assert.Equal("PlainNumber", notice.GetProperty("sourceColumn").GetString());
             Assert.Equal("unrecognized", notice.GetProperty("kind").GetString());
             Assert.Equal(3, notice.GetProperty("count").GetInt64());
             Assert.Equal(0, notice.GetProperty("omittedValueRowCount").GetInt64());
-            // 總帳日期讀不成日期時整列列入 GL(未納入測試)；其他日期欄只是那一格當成沒有日期。
+            // 總帳日期讀不成日期時整列列入 GL(未納入測試)，其他日期欄讀不成時只把那一格當成沒有日期。
             Assert.Equal(field == "glDate" ? "excluded" : "notUsed", notice.GetProperty("handling").GetString());
             Assert.Equal(field switch { "glDate" => "總帳日期", "approvalDate" => "傳票核准日", _ => "Plain number" },
                 notice.GetProperty("label").GetString());
@@ -79,7 +79,7 @@ public sealed class PlainNumberDateWorkflowTests
         finally { File.Delete(path); }
     }
 
-    // 資料預覽的 GL(未納入測試) 只看「總帳日期無法辨識」時，只列出總帳日期讀不成日期的分錄，總筆數也只算它們；
+    // 資料預覽的 GL(未納入測試) 只看「總帳日期無法辨識」時，只列出總帳日期讀不成日期的分錄，總筆數也只算它們。
     // 各原因的筆數仍描述全部未納入測試的分錄。
     [Fact]
     public async Task ExcludedPreview_FilteredToUnrecognizedGlDates_ListsOnlyThoseEntries()
@@ -154,7 +154,7 @@ public sealed class PlainNumberDateWorkflowTests
         finally { File.Delete(path); }
     }
 
-    // 年份多打成五位數以上的日期，例如 99999/02/01，JET 不猜是哪一年，照樣列為無法辨識；
+    // 年份多打成五位數以上的日期，例如 99999/02/01，JET 不推測年份，直接列為無法辨識。
     // 日期提醒只標出年份那一段，問題種類是年份超過四位數。
     [Fact]
     public async Task YearLongerThanFourDigits_IsReportedWithOnlyTheYearMarked()
@@ -229,8 +229,8 @@ public sealed class PlainNumberDateWorkflowTests
         finally { File.Delete(path); }
     }
 
-    // 民國年選項關閉時，三位數年份在前的 114/6/11 與 114-6-11 讀不成日期，日期提醒寫年份不到四位數、只標年份；
-    // 2025-02-29 是日曆上沒有這一天，標出日。原因照案件的民國年選項判斷。
+    // 民國年選項關閉時，三位數年份在前的 114/6/11 與 114-6-11 讀不成日期，日期提醒寫年份不到四位數、只標年份。
+    // 2025-02-29 在日曆上不存在，提醒標出日的那一段。原因照案件的民國年選項判斷。
     [Fact]
     public async Task ThreeDigitYearWithRocOff_IsReportedAsYearTooShort()
     {
@@ -246,7 +246,7 @@ public sealed class PlainNumberDateWorkflowTests
             var created = await host.DispatchAsync("project.create", JsonSerializer.Serialize(new
             { projectName = "Short year dates", periodStart = "2024-01-01", periodEnd = "2025-12-31", databaseProvider = "sqlite" }));
             var id = created.GetProperty("projectId").GetString()!;
-            // 合成案件改用民國年關閉的設定；畫面沒有這條路，只在測試裡這樣做。
+            // 合成案件改用民國年關閉的設定。畫面沒有這個操作，只在測試裡這樣做。
             await ProtectedSettingEdits.ApplyAsync(host.ProjectsRoot, id, project => project with { RocDateEnabled = false });
             await host.DispatchAsync("import.gl.fromFile", JsonSerializer.Serialize(new { filePath = path }));
             var mapping = MappingCaseTemplateFixture.Mapping();

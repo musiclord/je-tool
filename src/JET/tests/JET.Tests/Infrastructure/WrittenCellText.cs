@@ -10,14 +10,14 @@ namespace JET.Tests.Infrastructure;
 /// </summary>
 internal static class WrittenCellText
 {
-    /// <summary>共用字串表每一筆項目的文字，依編號排列；活頁簿沒有共用字串表時是空的。</summary>
+    /// <summary>共用字串表每一筆項目的文字，依編號排列。活頁簿沒有共用字串表時是空的。</summary>
     internal static IReadOnlyList<string> SharedItems(WorkbookPart workbookPart) =>
         workbookPart.SharedStringTablePart?.SharedStringTable?.Elements<SharedStringItem>()
             .Select(item => item.InnerText)
             .ToArray()
         ?? [];
 
-    /// <summary>文字格寫進檔案的文字；不是文字格時回傳 null。共用字串的編號不在表裡時丟出例外，不會把它當成空白。</summary>
+    /// <summary>文字格寫進檔案的文字，不是文字格時回傳 null。共用字串的編號不在表裡時丟出例外，不會把它當成空白。</summary>
     internal static string? Of(Cell cell, IReadOnlyList<string> sharedItems)
     {
         if (cell.DataType?.Value == CellValues.InlineString)

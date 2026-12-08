@@ -168,7 +168,7 @@ public sealed class PrescreenRunHandlerTests(DemoProjectFixture fixture) : IClas
     [Fact]
     public async Task PrescreenRun_MakeupSaturday_IncludedInWeekendPostings()
     {
-        // 週末規則依星期判斷；補班週六與一般週六都應納入。
+        // 週末規則依星期判斷，所以補班的週六和一般週六一樣都要納入。
         using var host = new HandlerTestHost();
         await InlineWorkbookProject.SetupAsync(
             host,

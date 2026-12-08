@@ -40,7 +40,7 @@ public sealed class FieldShortcutsFrontendTests
             Assert.True(FilterConditionLabels.PrescreenKeys.ContainsKey(key.Groups["key"].Value), key.Groups["key"].Value);
         }
         // 預篩選規則由條件總覽的「預篩選」分頁直接列出每一條。
-        // 常用查法掛在欄位條件分頁各自的欄位底下；
+        // 常用查法掛在欄位條件分頁各自的欄位底下。
         // 這裡核對依欄位分組的順序，每組的 key 就是欄位識別。
         Assert.Equal(new[] { "glDate", "approvalDate", "amount", "description", "accountNumber", "createdBy", "accountCategory" },
             Regex.Matches(body, @"\{ key: '(?<key>[A-Za-z]+)', field: '\k<key>', checks:").Select(m => m.Groups["key"].Value).ToArray());

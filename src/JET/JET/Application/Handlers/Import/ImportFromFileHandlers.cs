@@ -133,7 +133,7 @@ public abstract class ImportFromFileHandler : IApplicationActionHandler
                         // 使用者把欄名列指定在第 2 列以後時才記下列號。欄名在第 1 列是預設的讀法，所以不另外記。
                         HeaderRow: item.Request.LeadingRowsToSkip > 0 ? item.Request.LeadingRowsToSkip + 1 : null);
 
-                    // 讀檔途中推播 import.progress；沒有完成事件，是否完成看這個 action 的回應。
+                    // 讀檔途中推播 import.progress。沒有另外的完成事件，是否完成看這個 action 的回應。
                     // sourceNo 與 sourceCount 只算這次 action 送來的來源，分別是第幾個與總數，和整批匯入累計的來源序號無關。
                     var rows = WithSourceContext(
                         WithProgress(
@@ -205,7 +205,7 @@ public abstract class ImportFromFileHandler : IApplicationActionHandler
             addedRowCount = result.Data.AddedRowCount,
             columns = batch.Columns,
             sources = ImportStateShapes.ToSourceList(batch.Sources),
-            // warnings 是這次全部的提醒，畫面記進訊息面板；開著的來源檔那幾則另外列一份，
+            // warnings 是這次全部的提醒，畫面記進訊息面板。開著的來源檔那幾則提醒另外列一份，
             // 畫面放在匯入結果旁，使用者不必打開訊息面板就看得到。
             warnings,
             openElsewhereWarnings,

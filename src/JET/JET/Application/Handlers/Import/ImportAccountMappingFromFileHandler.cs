@@ -48,7 +48,7 @@ public sealed partial class ImportAccountMappingFromFileHandler : IApplicationAc
                 extension,
                 mode));
 
-        // Excel 檔有多個工作表時，畫面請使用者選科目配對所在的工作表，例如工作底稿的「自動化工具-科目配對資訊」；
+        // Excel 檔有多個工作表時，畫面請使用者選科目配對所在的工作表，例如工作底稿的「自動化工具-科目配對資訊」。
         // 沒有指定時讀第一個工作表。
         var sheetName = PayloadReader.GetOptionalString(payload, "sheetName");
         if (sheetName is not null && extension != ".xlsx")
@@ -137,7 +137,7 @@ public sealed partial class ImportAccountMappingFromFileHandler : IApplicationAc
             mappingOnlyCount = differences?.MappingOnlyCount,
             unmappedCount = differences?.UnmappedCount,
             columnMappingWarning = result.ColumnMappingWarning,
-            // warnings 收全部的提醒；開著的檔案那則另外列一份，畫面放在「用 Excel 配對」的結果旁。
+            // warnings 收全部的提醒。檔案開著的那則提醒另外列一份，畫面放在「用 Excel 配對」的結果旁。
             warnings,
             openElsewhereWarnings,
             invalidatedResults = mutationState.InvalidatedResults,

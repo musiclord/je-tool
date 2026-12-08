@@ -90,7 +90,7 @@ internal static partial class FilterConditionSqlRenderer
     }
 
     /// <summary>
-    /// 把用 AND、OR 連接的條件各放一行，縮排跟著括號深度，多個條件的情境才讀得出哪幾條是一組。只改空白，不動其他文字。
+    /// 把用 AND、OR 連接的條件各放一行，縮排跟著括號深度，多個條件的情境才讀得出哪幾條是一組。只調整空白，其他文字照原樣。
     /// CASE 到 END 之間是同一個條件的判斷：每個 WHEN 與 ELSE 各放一行，空白怎麼處理那一行因此單獨看得到。
     /// 裡面的 AND、OR 不再拆。BETWEEN 後面的 AND 屬於同一個比較，也不拆。
     /// </summary>

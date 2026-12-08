@@ -31,7 +31,7 @@ public sealed class FilterConditionLabelMirrorTests
         // 一條規則只有一個定義，前端只有一份 PRESCREEN_RULES。
         var frontend = FrontendConstantTextReader.ValueLabels(ReadUiCore(), "PRESCREEN_RULES");
         Assert.Equal(FilterConditionLabels.PrescreenKeys, frontend);
-        // 尾數規則的名稱是「分錄金額中有連續 0 的尾數」；0 的個數由 GL 算出，知道個數時才寫成「金額尾數連續 N 個 0」。
+        // 尾數規則的名稱是「分錄金額中有連續 0 的尾數」。0 的個數由 GL 算出，知道個數時才寫成「金額尾數連續 N 個 0」。
         Assert.Equal("分錄金額中有連續 0 的尾數", frontend["trailingZeros"]);
         Assert.Equal("金額尾數連續 4 個 0", FilterConditionLabels.PrescreenLabel(PrescreenRuleKeys.TrailingZeros, 4));
         // 第四步照舊版不含編製分錄較少的人員與使用較少的科目，這兩條規則沒有標籤。
@@ -92,7 +92,7 @@ public sealed class FilterConditionLabelMirrorTests
     [Fact]
     public void GlFieldLabels_MirrorDomainSubset()
     {
-        // GL_FIELDS 是 mapping 步驟也用的超集；只要求 Domain 條件欄子集的每一鍵在 GL_FIELDS 內且 label 相符。
+        // GL_FIELDS 是 mapping 步驟也用的超集，所以只要求 Domain 條件欄子集的每一鍵在 GL_FIELDS 內且 label 相符。
         var frontend = ExtractKeyLabelMap("GL_FIELDS");
         foreach (var (key, label) in FilterConditionLabels.GlFields)
         {

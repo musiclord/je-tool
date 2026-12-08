@@ -28,7 +28,7 @@ internal sealed class FilterPredicateProviderFixture : IAsyncDisposable
     public IFilterVoucherRepository? Vouchers { get; private init; }
     private ILocalProjectDatabase? Database { get; init; }
 
-    /// <summary>直接對這個合成案件資料庫執行查詢，回傳第一欄的文字；連線和產品用的是同一種。</summary>
+    /// <summary>直接對這個合成案件資料庫執行查詢，回傳第一欄的文字，連線和產品用的是同一種。</summary>
     public async Task<string[]> QueryTextsAsync(string sql)
     {
         await using var connection = Database!.CreateConnection(ProjectId);

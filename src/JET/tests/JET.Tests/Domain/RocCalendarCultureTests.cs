@@ -28,7 +28,7 @@ public sealed class RocCalendarCultureTests
     [Fact]
     public void QuarterEndWindows_WindowAcrossLeapDay_CountsTheLeapDay()
     {
-        // 2024 是閏年：3/31 往前 35 天（含當日）從 2/26 起；誤當民國年時落在平年，會算成 2/25。
+        // 2024 是閏年，3/31 往前 35 天（含當日）從 2/26 起。誤當民國年時落在平年，會算成 2/25。
         Assert.Equal(["2024-02-26..2024-03-31"], UnderRocCalendar(() => WindowStrings("2024-01-01", "2024-03-31", 35)));
     }
 

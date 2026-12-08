@@ -476,7 +476,7 @@
           page: page,
           columns: data.columns || [],
           rows: data.rows || [],
-          // 後端只在第一頁計算總列數；換頁沿用同一批次已知的總數。
+          // 後端只在第一頁計算總列數，所以換頁時沿用同一批次已知的總數。
           totalCount: data.totalCount != null ? data.totalCount : (previous ? previous.totalCount : 0)
         };
         Store.touch();
@@ -1540,7 +1540,7 @@
   }
 
   // 簡易清單第三欄：這一列的 JET 欄位在報告與資料預覽上的名稱。金額的各種配對位置在報告上合成同一欄，
-  // 畫面上相鄰而且名稱相同，所以只在這一組的第一列畫一格，跨過整組；其餘列不畫。
+  // 畫面上相鄰而且名稱相同，所以只在這一組的第一列畫一格跨過整組，其餘列不畫。
   function reportCellHtml(shownFields, index) {
     var field = shownFields[index];
     if (index > 0 && shownFields[index - 1].report === field.report) { return ''; }
@@ -1771,7 +1771,7 @@
     var error = mappingCommitErrors[kind];
     if (!error) { return; }
     var notice = Ui.findLive(section, '[data-bind="mapping-commit-error-' + kind + '"]');
-    // 找出畫面上這份提示當初是用哪段 HTML 放上去的。由這裡換上的節點，HTML 記在節點本身；整步重繪產生的節點沒有這個記號，
+    // 找出畫面上這份提示當初是用哪段 HTML 放上去的。由這裡換上的節點，HTML 記在節點本身。整步重繪產生的節點沒有這個記號，
     // 就用改動前的狀態重算一次，得到的就是重繪當時放上去的內容。
     var shown = notice ? notice.__jetCommitErrorHtml : undefined;
     if (notice && typeof shown !== 'string') { shown = mappingCommitErrorHtml(kind); }
@@ -2233,7 +2233,7 @@
       checkbox.addEventListener('change', function () {
         var key = checkbox.getAttribute('data-fill-down-field');
         var draft = Store.getState().mapping.gl.draft;
-        // 取消時，配到同一個來源欄的欄位一起取消；勾選時一起勾。
+        // 配到同一個來源欄的欄位一起勾選或一起取消。
         var chosen = fillDownByColumn(draft, glOptions().fillDownFields || []).filter(function (k) {
           return draft[k] !== draft[key];
         });
@@ -2574,9 +2574,9 @@
             options: kind === 'gl' ? canonicalGlOptions(data) : null
           };
           if (kind === 'gl') {
-            // 第五步依後端算好的可用欄位停用入口，原樣存下。
+            // 原樣存下後端算好的可用欄位，第五步依它停用入口。
             committed.availableGlFields = data.availableGlFields || null;
-            // GL 中每一筆都有值的欄位，第五步照它收起「空白」的選項，原樣存下。
+            // 原樣存下 GL 中每一筆都有值的欄位，第五步依它收起「空白」的選項。
             committed.neverBlankGlFields = data.neverBlankGlFields || null;
             // 這次投影往下填補了幾格，摘要列出來。
             committed.fillDownCount = data.fillDownCount || 0;

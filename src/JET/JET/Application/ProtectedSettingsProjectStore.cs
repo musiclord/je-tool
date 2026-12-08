@@ -3,9 +3,9 @@ using JET.Domain;
 namespace JET.Application;
 
 /// <summary>
-/// 讀案件設定檔時，把以案件資料庫為準的設定（見 <see cref="ProtectedProjectSettings"/>）換成資料庫記的值；
-/// 其他操作照原樣交給設定檔的 store。因為讀取時已經換成資料庫的值，開啟中的案件一律照資料庫的值作業。設定檔在 JET 以外被改過時，當下不會提醒；
-/// 下一次 JET 存設定檔時，會把這些項目一起改回資料庫的值，要到重新開案時才比對並提醒。
+/// 讀案件設定檔時，把以案件資料庫為準的設定（見 <see cref="ProtectedProjectSettings"/>）換成資料庫記的值。
+/// 其他操作照原樣交給設定檔的 store。因為讀取時已經換成資料庫的值，開啟中的案件一律照資料庫的值作業。設定檔在 JET 以外被改過時，
+/// 下一次 JET 存設定檔會把這些項目一起改回資料庫的值，要到重新開案時才比對並提醒。
 /// 開案、案件清單與刪除案件直接讀設定檔，不經過這裡。建案經過這裡時只會建立、完成或回復設定檔，這些操作都照原樣轉交。
 /// </summary>
 internal sealed class ProtectedSettingsProjectStore(IProjectStore inner, IProjectSettingStore settings) : IProjectStore

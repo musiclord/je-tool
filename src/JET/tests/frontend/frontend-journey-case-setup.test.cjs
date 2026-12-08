@@ -592,7 +592,7 @@ test('messages: holiday and make-up day imports log their day counts with the el
   f.requests.filter(r => r.action === 'hostSelectFile').at(-1).resolve({ filePath: '', fileName: '' }); await settle(); await settle();
   assert.equal(messageList(f).length, before, 'choosing no file logs nothing');
 
-  // 非工作日真的改了才記訊息。存回來的是同一組星期、只是順序不同時，不記訊息。
+  // 非工作日真的改了才記訊息。存回來的是同一組星期、只是順序不同時，就不記訊息。
   f.store.setCalendarState({ holidayCount: 3, makeupDayCount: 1, calendarImported: true, nonWorkingDays: [6, 0], nonWorkingDaysConfigured: true });
   const box = day => f.$('[data-bind="nonworking-days"] input[data-weekday="' + day + '"]');
   box(6).fire('change');

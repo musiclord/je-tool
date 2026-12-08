@@ -43,7 +43,7 @@ public sealed class SupportLogDiagnosisTests
         Assert.Contains("batchId=" + retried.GetProperty("batchId").GetString(), refs, StringComparison.Ordinal);
         Assert.Contains("rowCount=1", refs, StringComparison.Ordinal);
 
-        // 每筆事件帶同一個程序代號與遞增序號；匯出檔開頭寫明格式版本與同一個程序代號。
+        // 每筆事件帶同一個程序代號與遞增序號。匯出檔開頭寫明格式版本與同一個程序代號。
         // 案件紀錄自己寫的起點與程序資訊序號是 0，它們不算事件，所以不列入遞增檢查。
         var instance = log.Metadata.GetProperty("fields").GetProperty("processInstance").GetString()!;
         Assert.Matches("^[0-9a-f]{12}$", instance);
@@ -95,7 +95,7 @@ public sealed class SupportLogDiagnosisTests
         Assert.Equal("metadata_read", Field(failure, "failure_stage"));
         Assert.Equal(JetErrorCodes.FileReadError, Field(failure, "error_code"));
         var exception = failure.GetProperty("exception").GetString()!;
-        // 外層是給畫面的錯誤，內層保留 JSON 解析錯誤在檔案中的位置；兩層都列出 JET 的呼叫位置與 IL 位移。
+        // 外層是給畫面的錯誤，內層保留 JSON 解析錯誤在檔案中的位置。兩層都列出 JET 的呼叫位置與 IL 位移。
         Assert.Contains("JET.Domain.JetActionException HResult=", exception, StringComparison.Ordinal);
         Assert.Contains("code=file_read_error", exception, StringComparison.Ordinal);
         Assert.Matches(@"System\.Text\.Json\.Json\w*Exception HResult=0x[0-9A-F]{8} line=\d+ byte=\d+", exception);

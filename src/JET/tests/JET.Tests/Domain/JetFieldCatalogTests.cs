@@ -233,7 +233,7 @@ public sealed class JetFieldCatalogTests
         var slot = GlSlot(GlMappingKeys.PostingStatus);
         var field = JetFieldCatalog.FindGlSemanticFieldByMappingKey(GlMappingKeys.PostingStatus);
 
-        // 前端有過帳狀態的配對控制項與 posting policy 編輯器，所以它不是只出現在契約裡的 slot；
+        // 前端有過帳狀態的配對控制項與 posting policy 編輯器，所以它不是只出現在契約裡的 slot。
         // SQL target、nullability 與非通用篩選欄照下面的斷言核對。
         Assert.True(slot.IncludeInMappingUi);
         Assert.Contains(slot, JetFieldCatalog.GlMappingUiSlots);

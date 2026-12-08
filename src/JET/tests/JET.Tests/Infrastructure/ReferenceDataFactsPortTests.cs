@@ -40,7 +40,7 @@ public sealed class ReferenceDataFactsPortTests
         yield break;
     }
 
-    /// <summary>寫入完成的同時收到取消；之後用已取消的權杖讀狀態會照資料庫連線的行為回報取消。</summary>
+    /// <summary>寫入完成的同時收到取消。之後用已取消的權杖讀狀態，會照資料庫連線的行為回報取消。</summary>
     private sealed class CancelAfterWritePersistence(CancellationTokenSource cancellation) : IAccountMappingImportPersistence
     {
         public Task<AccountMappingImportResult> ImportAsync(

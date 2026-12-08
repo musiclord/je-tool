@@ -4,7 +4,7 @@ using Xunit;
 namespace JET.Tests.Architecture;
 
 /// <summary>
-/// 欄位配對步驟標準化設定的前端鏡像檢查。驗證以後端 <c>mapping.commit.gl</c> 為準；
+/// 欄位配對步驟標準化設定的前端鏡像檢查。驗證以後端 <c>mapping.commit.gl</c> 為準。
 /// 本組只核對核准日模式的選項正好是後端認得的三個固定 wire 值。互斥引導、來源值分布的取得方式與送出形狀，
 /// 由前端測試在第三步畫面上核對。
 /// </summary>

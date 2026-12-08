@@ -13,7 +13,7 @@ namespace JET.Tests.Application;
 /// </summary>
 /// <remarks>
 /// 「沒有重算」用一個只有重算才會改回來的標記核對：存好結果之後，直接從資料庫刪掉某幾筆分錄的結果列，
-/// 之後的動作如果重算了這個情境，那幾筆會再出現；照原樣保留時就不會。標記只用分錄編號刪除，
+/// 之後的動作如果重算了這個情境，那幾筆會再出現，照原樣保留時就不會出現。標記只用分錄編號刪除，
 /// 不依賴結果表的情境欄名。
 /// </remarks>
 public sealed class FilterHitPerScenarioTests

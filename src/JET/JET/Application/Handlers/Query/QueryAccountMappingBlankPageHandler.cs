@@ -5,7 +5,7 @@ namespace JET.Application;
 
 /// <summary>
 /// query.accountMappingBlankPage：分頁列出科目配對檔裡分類欄留白的科目，這些科目已經當成 Others。
-/// 依 account_number 由小到大排列，下一頁從上一頁最後一筆的排序鍵接著讀（keyset 分頁）；cursor 的內容前端不解讀，照原樣帶回。
+/// 依 account_number 由小到大排列，下一頁從上一頁最後一筆的排序鍵接著讀（keyset 分頁）。前端不解讀 cursor 的內容，照原樣帶回。
 /// pageSize 預設 200，最多也是 200。這一頁只供第四步顯示，篩選不受它影響。
 /// </summary>
 public sealed class QueryAccountMappingBlankPageHandler(

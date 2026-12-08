@@ -13,7 +13,7 @@ public sealed class DrCrCodeProjectionTests
         var mapping = Mapping();
         mapping.Remove("drCrCreditCode");
         var result = MappingValidator.ValidateGl(new GlMappingSpec(mapping, mode), Columns);
-        // 只填一側代碼即可，不要求雙邊必填。
+        // 借貸代碼只填一側即可。
         Assert.Empty(result.MissingRequiredKeys);
         Assert.True(result.IsValid);
         Assert.Empty(result.UnknownColumns);

@@ -66,7 +66,7 @@ public sealed class SourceCommentPolicyTests
         // 瀏覽器的 userAgent、HTTP 的 User-Agent 標頭與物件屬性 agent 不算。AI 與 LLM 前後要是空白或中文才算，
         // 所以 E-MAIL、AIG 這類字與壓縮過的第三方程式裡同名的變數不算；網址裡的 tools 資料夾也不算。
         ("AI 工具與驗證框架的名稱", new Regex(
-            "(?i:cla" + "ude|cod" + "ex|copi" + "lot|chat" + "gpt|open" + "ai|gem" + "ini|(?<!phil)anthro" + @"pic|\bgp" + @"t-?\d)"
+            "(?i:cla" + "ude|cod" + "ex|copi" + "lot|chat" + "gpt|open" + "ai|gem" + "ini|anti" + "gravity|(?<!phil)anthro" + @"pic|\bgp" + @"t-?\d)"
             + @"|(?<![A-Za-z.\-])(?i:age" + @"nts?)(?![A-Za-z])"
             + @"|(?<![^\s\u3000-\u303F\u4E00-\u9FFF\uFF00-\uFFEF])(?:A" + "I|LL" + @"M)(?![^\s\-\u3000-\u303F\u4E00-\u9FFF\uFF00-\uFFEF])"
             + "|(?i:harn" + "ess|gui-dri" + @"ver|verify\.p" + "s1)|OwnedGui" + "Run|驗證" + "框架|瀏覽器" + "主機|預覽" + "主機"
@@ -373,8 +373,8 @@ public sealed class SourceCommentPolicyTests
         {
             "// 這段由 Cla" + "ude 產生。", "// Co" + "dex 建議的寫法。", "// 照 Copi" + "lot 的提示補完。",
             "// 問過 Chat" + "GPT 的寫法。", "var client = new Open" + "AIClient();", "// Anthro" + "pic 的範例。",
-            "// Gem" + "ini 的建議。", "// GP" + "T-5 寫的測試。", "// 交給 Ag" + "ent 整理。", "// 依 AGE" + "NTS.md 的規定。",
-            "// 見 CLA" + "UDE.md。", "// 由 A" + "I 協助撰寫。", "// 這段是 LL" + "M 產生的。",
+            "// Gem" + "ini 的建議。", "// 照 Anti" + "gravity 的做法。", "// GP" + "T-5 寫的測試。", "// 交給 Ag" + "ent 整理。",
+            "// 依 AGE" + "NTS.md 的規定。", "// 見 CLA" + "UDE.md。", "// 由 A" + "I 協助撰寫。", "// 這段是 LL" + "M 產生的。",
             "// 用 har" + "ness 跑過。", "// 執行 veri" + "fy.ps1 -Command Public。", "// 見 gui-dri" + "ver 的做法。",
             "// 沿用 OwnedGui" + "Run 另開桌面。", "// 驗證" + "框架會留下紀錄。", "// 在瀏覽器" + "主機確認畫面。",
             "// 預覽" + "主機的假後端。", "// 見 too" + "ls/README.md。", "// 讀 .age" + "nts/harness/harness.md。",

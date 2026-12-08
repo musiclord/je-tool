@@ -15,7 +15,7 @@ namespace JET.Tests.Application;
 /// 用到這兩份清單的是資料驗證報告的 V_Report 5 與差異說明頁，以及底稿的 Step 1 與 Step 1-3。
 ///
 /// 合成資料每個科目一張傳票：借方記在這個科目 100 元，貸方記在同一個沖轉科目。
-/// 試算表每個科目的變動金額是 101 元，所以每個科目都差 1 元；沖轉科目和總帳相同，沒有差異。
+/// 試算表每個科目的變動金額是 101 元，所以每個科目都差 1 元。沖轉科目和總帳相同，沒有差異。
 /// 科目數多一倍時，總帳列數也多一倍。
 /// </summary>
 public sealed class CompletenessAccountListReadTests(ITestOutputHelper testOutput)
@@ -36,7 +36,7 @@ public sealed class CompletenessAccountListReadTests(ITestOutputHelper testOutpu
         "借方旗標"
     ];
 
-    // 讀科目清單的查詢：先算各科目的 GL 與 TB 彙總，再依固定順序編號；只列差異的那一份另有差異條件。
+    // 讀科目清單的查詢先算各科目的 GL 與 TB 彙總，再依固定順序編號。只列差異的那一份另有差異條件。
     private static readonly Regex AccountListStatement = new(
         @"\bgl_by_account\s+AS\s*\(.*\bordered\s+AS\s*\(",
         RegexOptions.Singleline | RegexOptions.CultureInvariant);
@@ -106,7 +106,7 @@ public sealed class CompletenessAccountListReadTests(ITestOutputHelper testOutpu
             CancellationToken.None);
 
         using var workbook = new XLWorkbook(new MemoryStream(output.ToArray(), writable: false));
-        // V_Report 5 列全部科目，依科目編號；最後是沒有差異的沖轉科目。
+        // V_Report 5 依科目編號列出全部科目，最後是沒有差異的沖轉科目。
         var accountSheet = workbook.Worksheet("V_Report 5");
         Assert.Equal(accounts + 2, accountSheet.LastRowUsed()!.RowNumber());
         Assert.Equal(

@@ -61,11 +61,11 @@ internal enum ScaleJourneyShape
 /// 用程式生成的合成 GL，照使用者操作的順序走完建案、匯入 GL 與 TB、
 /// 確認兩份配對、驗證、預篩選、儲存條件、條件篩選報告與底稿，每一步記下耗時、程式的記憶體、資料庫檔與記錄檔大小，
 /// 最後檢查資料庫完整性。測試只記錄這些數字，跑得再慢也不會失敗。
-/// 只在設定 JET_SCALE_JOURNEY=1 時執行，帶 Scale 特徵，一般的測試執行不會跑到它；要量時直接執行建置好的測試程式，
+/// 只在設定 JET_SCALE_JOURNEY=1 時執行，帶 Scale 特徵，一般的測試執行不會跑到它。要量時直接執行建置好的測試程式，
 /// 用 --filter-class 指定這個類別。
 /// 列數預設一百萬，JET_SCALE_JOURNEY_ROWS 可以寫一個數字，或用逗號隔開的幾個數字，依序各量一次，最後列出相鄰兩次的倍數。
 /// JET_SCALE_JOURNEY_SHAPE 選資料形狀：spread（預設）、manyHits 或 bigVouchers，說明見 <see cref="ScaleJourneyShape"/>。
-/// JET_SCALE_JOURNEY_MEASURE_WORK=1 時另記每一步的資料庫工作量與 SQL 次數；量工作量會讓 SQLite 變慢，所以預設不開，
+/// JET_SCALE_JOURNEY_MEASURE_WORK=1 時另記每一步的資料庫工作量與 SQL 次數。量工作量會讓 SQLite 變慢，所以預設不開，
 /// 量時間與量工作量分開執行。
 /// 這個量測另外記下每一步期間每 50 毫秒取樣的工作集與受控堆積尖峰、GC 暫停的合計與取樣到的最長一次，
 /// 以及條件篩選報告匯出到一半時取消，從要求取消到真的停下花了幾秒。
@@ -87,10 +87,10 @@ public sealed class ScaleJourneyTests(ITestOutputHelper output)
         long DatabaseBytes,
         long LogBytes)
     {
-        /// <summary>這一步 SQLite 執行的虛擬機指令數，每 16 個算 1；沒有量時是 null。</summary>
+        /// <summary>這一步 SQLite 執行的虛擬機指令數，每 16 個算 1，沒有量時是 null。</summary>
         public long? DatabaseWork { get; init; }
 
-        /// <summary>這一步執行的 SQL 語句數；沒有量時是 null。</summary>
+        /// <summary>這一步執行的 SQL 語句數，沒有量時是 null。</summary>
         public int? Statements { get; init; }
 
         /// <summary>這一步期間取樣到的工作集最大值。</summary>
@@ -296,7 +296,7 @@ public sealed class ScaleJourneyTests(ITestOutputHelper output)
     }
 
     /// <summary>
-    /// SQLite 配置的記憶體最大值；<paramref name="reset"/> 為 true 時同時把最大值重設成目前用量。
+    /// 回傳 SQLite 配置的記憶體最大值，<paramref name="reset"/> 為 true 時同時把最大值重設成目前用量。
     /// SQLite 的原生函式庫在第一次建立 <see cref="SqliteConnection"/> 時才載入，所以先建立一個不開啟的連線物件。
     /// </summary>
     private static long SqliteMemoryHighwater(bool reset)
@@ -469,7 +469,7 @@ public sealed class ScaleJourneyTests(ITestOutputHelper output)
 
     /// <summary>
     /// 回傳 gl 的列數、內容摘要與索引摘要，用來比對同一份合成資料在不同次量測寫出的 gl 是否相同。
-    /// 內容摘要依分錄編號逐列逐欄計算，不含每次匯入都不同的批次編號；索引摘要依建立的先後計算索引名稱與定義文字。
+    /// 內容摘要依分錄編號逐列逐欄計算，不含每次匯入都不同的批次編號。索引摘要依建立的先後計算索引名稱與定義文字。
     /// 兩個摘要都是 SHA-256 的前 16 個十六進位字。
     /// </summary>
     internal static async Task<string> ReadGlFingerprintAsync(string projects, string name)
@@ -609,7 +609,7 @@ public sealed class ScaleJourneyTests(ITestOutputHelper output)
     }
 
     /// <summary>
-    /// 一步期間每 50 毫秒取樣一次工作集、受控堆積與最近一次 GC 的暫停時間；GC 暫停合計用前後的累計值相減。
+    /// 一步期間每 50 毫秒取樣一次工作集、受控堆積與最近一次 GC 的暫停時間。GC 暫停合計用前後的累計值相減。
     /// </summary>
     private sealed class ResourceSampler : IAsyncDisposable
     {

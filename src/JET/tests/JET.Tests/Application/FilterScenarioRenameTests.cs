@@ -9,7 +9,7 @@ namespace JET.Tests.Application;
 
 /// <summary>
 /// 只改已儲存情境的名稱與篩選動機（filter.scenario.rename）。條件沒有改變，所以不重新計算命中，
-/// 存好的命中、命中條件與結果過期旗標都照原樣；名稱與動機會印在條件篩選報告與工作底稿上，
+/// 存好的命中、命中條件與結果過期旗標都照原樣。名稱與動機會印在條件篩選報告與工作底稿上，
 /// 所以這個情境的儲存時間會更新，已經產生的報告依版本判斷要重新產生。
 /// 合成 GL 固定四列：兩列借方、兩列貸方，借方情境與貸方情境各命中 2 筆。
 /// </summary>
@@ -91,7 +91,7 @@ public sealed class FilterScenarioRenameTests
         var stored = await ReadScenariosAsync(host, projectId);
         Assert.Equal("僅借方", stored[0].Name);
 
-        // 只改動機時，名稱沿用原本自動產生的標記；改了的動機標成使用者寫的。
+        // 只改動機時，名稱沿用原本自動產生的標記，改了的動機則標成使用者寫的。
         var typed = await RenameAsync(host, 1, "僅借方", "僅借方", "使用者寫的合成動機");
 
         var typedOrigins = typed.GetProperty("scenarios")[0].GetProperty("editorOrigins");
@@ -187,7 +187,7 @@ public sealed class FilterScenarioRenameTests
 
     // ── 佈置 ────────────────────────────────────────────────────────────────────
 
-    /// <summary>合成 GL 有兩張傳票，各一借一貸，共四列；TB、配對與驗證都做完。每個測試複製一份範本再開啟。</summary>
+    /// <summary>合成 GL 有兩張傳票，各一借一貸，共四列。TB、配對與驗證都已做完，每個測試複製一份範本再開啟。</summary>
     private static async Task<string> PrepareAsync(HandlerTestHost host)
     {
         var copied = await CaseTemplates.CopyIntoAsync(host, "filter-rename:sqlite", async templateHost =>
@@ -288,7 +288,7 @@ public sealed class FilterScenarioRenameTests
         return rows;
     }
 
-    /// <summary>直接改資料庫裡的情境定義，在第 1 組最前面插一條配對裡沒有的攸關資料元素欄位條件；規則版本與儲存時間不變。</summary>
+    /// <summary>直接改資料庫裡的情境定義，在第 1 組最前面插一條配對裡沒有的攸關資料元素欄位條件，規則版本與儲存時間維持原樣。</summary>
     private static async Task AddUnknownFieldConditionAsync(HandlerTestHost host, string projectId, int position)
     {
         var stored = (await ReadScenariosAsync(host, projectId)).Single(item => item.Position == position);

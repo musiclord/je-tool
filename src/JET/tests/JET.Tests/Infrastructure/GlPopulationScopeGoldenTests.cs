@@ -197,7 +197,7 @@ public abstract class GlPopulationScopeGoldenTests
     private static FilterConditionSpec Rule(FilterConditionType type) =>
         new(FilterJoin.And, type, null, null, [], null, null);
 
-    // 文字欄位的欄位值條件，預設是「符合清單」；比較方式與空白是否列入可以另外指定。
+    // 文字欄位的欄位值條件預設是「符合清單」，比較方式與空白是否列入可以另外指定。
     private static FilterConditionSpec TextRule(string field, string value, string @operator = "in", bool? includeBlank = null) =>
         Rule(FilterConditionType.FieldValue) with
         {

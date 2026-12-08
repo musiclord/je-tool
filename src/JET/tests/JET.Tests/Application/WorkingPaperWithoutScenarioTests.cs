@@ -5,12 +5,12 @@ using Xunit;
 
 namespace JET.Tests.Application;
 
-// 沒有已儲存的情境也能產生工作底稿，底稿的 step3 與 step4 留空；
+// 沒有已儲存的情境也能產生工作底稿，底稿的 step3 與 step4 留空。
 // 已有情境、但一個都沒勾選時也照樣產生。
 
 /// <summary>
 /// 第六步沒有情境，或有情境但一個都沒勾選時，照樣產生工作底稿。step3 與 step4 工作表照樣存在，
-/// 只是沒有情境列與傳票列；其他步驟照常。全部用程式生成的合成資料。
+/// 只是沒有情境列與傳票列，其他步驟照常產生。全部用程式生成的合成資料。
 /// </summary>
 public sealed class WorkingPaperWithoutScenarioTests
 {

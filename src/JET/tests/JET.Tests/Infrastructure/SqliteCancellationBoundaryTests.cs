@@ -13,7 +13,7 @@ namespace JET.Tests.Infrastructure;
 public sealed class SqliteCancellationBoundaryTests
 {
     // 產生 1 和 2 兩列，第二列算出來時才呼叫指定的函式，第一列不呼叫。函式要放在 ELSE，因為 THEN 分支結束時有一個跳躍，
-    // SQLite 會在跳躍時檢查中斷；放在 THEN 的話，交出這一列之前就中止了，測不到「列已經出來才收到取消」。
+    // SQLite 會在跳躍時檢查中斷。放在 THEN 的話，交出這一列之前就中止了，測不到「列已經出來才收到取消」。
     private const string TwoRowsCallingOnTheSecond =
         "WITH RECURSIVE r(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM r WHERE x < 2) "
         + "SELECT CASE WHEN x = 1 THEN 0 ELSE {0} END FROM r;";
@@ -62,7 +62,7 @@ public sealed class SqliteCancellationBoundaryTests
         await using var connection = await OpenAsync(root);
         await using (var command = connection.CreateCommand())
         {
-            // abs 的參數是 long 的最小值時，SQLite 回報整數溢位；參數跟著 x 變，SQLite 不會提前算，只在第二列發生。
+            // abs 的參數是 long 的最小值時，SQLite 回報整數溢位。參數跟著 x 變，所以 SQLite 不會提前算，溢位只在第二列發生。
             command.CommandText = string.Format(TwoRowsCallingOnTheSecond, "abs(-9223372036854775806 - x)");
             await using var reader = await ((DbCommand)command).ExecuteReaderAsync(CancellationToken.None);
             Assert.True(await reader.ReadAsync(CancellationToken.None));

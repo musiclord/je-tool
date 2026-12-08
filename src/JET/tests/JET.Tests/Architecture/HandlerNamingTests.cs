@@ -7,7 +7,7 @@ namespace JET.Tests.Architecture;
 
 /// <summary>
 /// handler 的類別名稱與檔名都由它處理的 action 決定。類別名稱是 action 以句點分開的每一段首字改大寫後相連，
-/// 後面接 Handler；只放一個 handler 的檔案以類別名稱為檔名，放多個 handler 的檔案，檔名以 Handlers 結尾。
+/// 後面接 Handler。只放一個 handler 的檔案以類別名稱為檔名，放多個 handler 的檔案，檔名以 Handlers 結尾。
 /// 這裡從組裝根取得實際註冊的每一個 handler 逐一核對，新增 action 時不必另外登錄。
 /// </summary>
 public sealed partial class HandlerNamingTests
@@ -78,7 +78,7 @@ public sealed partial class HandlerNamingTests
     private static string ExpectedClassName(string action) =>
         string.Concat(action.Split('.').Select(segment => char.ToUpperInvariant(segment[0]) + segment[1..])) + "Handler";
 
-    /// <summary>組裝 runtime 時經過包裝程序的每一個 handler；開發工具一併開啟，dev.* 的 handler 也在內。</summary>
+    /// <summary>組裝 runtime 時經過包裝程序的每一個 handler。開發工具一併開啟，所以 dev.* 的 handler 也在內。</summary>
     private static IReadOnlyList<IApplicationActionHandler> RegisteredHandlers()
     {
         using var root = new TempProjectRoot();

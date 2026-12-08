@@ -57,8 +57,8 @@ public sealed class FilterProgramTests
         Assert.Equal(0, result.MaterializedScenarioCount);
     }
 
-    // 第五步的分錄筆數和過往底稿相同；只用「未預期借貸組合」一個條件時用整張傳票的分錄數，
-    // 判斷與 Criteria Selection 摘要相同；其他情境仍用直接符合的分錄數。
+    // 第五步的分錄筆數和過往底稿相同。只用「未預期借貸組合」一個條件時用整張傳票的分錄數，
+    // 判斷方式和 Criteria Selection 摘要相同，其他情境仍用直接符合的分錄數。
     [Fact]
     public void Finalize_Preview_UsesWholeVoucherRowsOnlyForTheUnexpectedAccountPairAlone()
     {
@@ -106,7 +106,7 @@ public sealed class FilterProgramTests
     [InlineData("filter.scenario.recheck")]
     public void Plan_OneScenarioChange_UsesSafetyCheckWithoutSaveRulesAndPairsDefinitions(string action)
     {
-        // 名稱空白只在儲存規則下算錯；其他情境照資料庫原樣保留，不套儲存規則。
+        // 名稱空白只在套用儲存規則時算錯。這幾種變更不套用儲存規則，所以照資料庫原樣保留。
         var unnamed = Scenario() with { Name = string.Empty, Rationale = string.Empty };
         var definitions = new[]
         {

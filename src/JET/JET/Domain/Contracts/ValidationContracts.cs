@@ -34,8 +34,8 @@ public sealed record GlPopulationSummary(
     GlExcludedPopulationTotals Excluded);
 
 /// <summary>完整性測試逐科目比對的一列，同時供全科目報表與差異頁使用。
-/// AccountName 先取 TB 的名稱；TB 沒有名稱，或科目只在 GL 出現時，改取 GL 的名稱。TB 與 GL 都沒有名稱時是 null。
-/// NotInTb 為 true 表示這個科目 GL 有、TB 沒有；false 表示 TB 裡有這個科目。</summary>
+/// AccountName 先取 TB 的名稱。TB 沒有名稱或科目只在 GL 出現時改取 GL 的名稱，TB 與 GL 都沒有名稱時是 null。
+/// NotInTb 為 true 表示這個科目 GL 有、TB 沒有，為 false 表示 TB 裡有這個科目。</summary>
 public sealed record CompletenessDiffAccount(
     string AccountNumber,
     string? AccountName,

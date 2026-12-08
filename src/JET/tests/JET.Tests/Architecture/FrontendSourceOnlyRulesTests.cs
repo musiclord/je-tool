@@ -3,7 +3,7 @@ using Xunit;
 namespace JET.Tests.Architecture;
 
 /// <summary>
-/// 只能看原始碼的前端規則。其他前端行為由前端測試執行正式腳本來測；
+/// 只能看原始碼的前端規則。其他前端行為由前端測試執行正式腳本來測。
 /// 這裡只放行為測試替代不了的少數檢查，每個方法的註解寫明原因，
 /// 例如整個前端不得出現四位小數的金額格式。
 /// </summary>
@@ -14,9 +14,9 @@ public sealed class FrontendSourceOnlyRulesTests
     {
         // 畫面的金額一律兩位小數加千分位。這條只管畫面，報表與底稿不在範圍內。
         // 為什麼行為測試替代不了：前端測試只檢查已知畫面上的金額，
-        // 之後新加的格式化程式不會被涵蓋；整個前端都不得出現四位小數，只能掃描全部原始碼。
+        // 之後新加的格式化程式不會被涵蓋。要確保整個前端都不出現四位小數，只能掃描全部原始碼。
         // 右側資料預覽的金額固定顯示四位，不受這條限制。
-        // data-preview.js 的 previewMoney 照後端給的十進位字串補零，不把金額轉成數字再格式化，所以不會碰到這個掃描；
+        // data-preview.js 的 previewMoney 照後端給的十進位字串補零，不把金額轉成數字再格式化，所以不會碰到這個掃描。
         // 這裡擋住的是其他畫面用數字格式化出四位小數。
         foreach (var file in Directory.GetFiles(Path.Combine(FrontendRoot(), "js"), "*.js", SearchOption.AllDirectories))
         {
@@ -28,7 +28,7 @@ public sealed class FrontendSourceOnlyRulesTests
     public void FilterConditionValues_AreNeverMoneyFormatted()
     {
         // 輸入框與篩選條件值照使用者輸入的樣子顯示，不經過金額格式化。
-        // 為什麼行為測試替代不了：條件值的輸入框種類很多，行為測試只測了讀回句子的一種；
+        // 為什麼行為測試替代不了：條件值的輸入框種類很多，行為測試只測了讀回句子的一種。
         // filter-values.js 任何地方呼叫 Ui.money( 都會改掉使用者打的值，只能看原始碼擋下。
         Assert.DoesNotContain("Ui.money(", ReadFrontend("js", "filter-values.js"), StringComparison.Ordinal);
     }

@@ -43,7 +43,7 @@ public sealed class AppearanceFrontendTests
     {
         var source = ReadFrontend("js", "app.js") + ReadFrontend("js", "ui-core.js");
 
-        // 畫面不使用「母體」，和 AuditCore 正本一致；也不出現「不適用不等於零」這種短句。
+        // 畫面和 AuditCore 正本一樣不使用「母體」，也不出現「不適用不等於零」這種短句。
         Assert.DoesNotContain("母體分布", source, StringComparison.Ordinal);
         Assert.DoesNotContain("不適用不等於零", source, StringComparison.Ordinal);
         Assert.DoesNotContain("不含綜合風險分數或審計判斷", source, StringComparison.Ordinal);
@@ -81,7 +81,7 @@ public sealed class AppearanceFrontendTests
             "../assets/fonts/noto-sans-tc/NotoSansTC-VariableFont_wght.ttf",
             css,
             StringComparison.Ordinal);
-        // 全介面只載入 Noto Sans TC；沒有畫面使用的 Noto Serif TC 不載入。
+        // 全介面只載入 Noto Sans TC，不載入沒有畫面用到的 Noto Serif TC。
         Assert.DoesNotContain("Noto Serif TC", css, StringComparison.Ordinal);
         Assert.DoesNotContain("noto-serif-tc", css, StringComparison.Ordinal);
 
@@ -210,7 +210,7 @@ public sealed class AppearanceFrontendTests
             css);
         Assert.DoesNotContain("anchor(--jet-brand", css, StringComparison.Ordinal);
 
-        // 各欄從視窗頂端開始，讓出標題列的高度；捲動與焦點移動不會把東西停在玻璃後面。
+        // 各欄從視窗頂端開始並讓出標題列的高度，捲動與焦點移動時東西才不會停在玻璃後面。
         Assert.Contains("function bindChromeHeight()", app, StringComparison.Ordinal);
         Assert.Contains("margin-top: calc(-1 * var(--chrome-h, 64px));", css, StringComparison.Ordinal);
         Assert.Contains("scroll-padding-top: calc(var(--chrome-h, 64px) + var(--space-3));", css, StringComparison.Ordinal);
@@ -245,15 +245,15 @@ public sealed class AppearanceFrontendTests
         Assert.Contains("box-shadow: var(--glass-rim), 0 0 0 0.5px var(--glass-line), var(--shadow-overlay);", css, StringComparison.Ordinal);
         Assert.Equal(4, System.Text.RegularExpressions.Regex.Matches(overview, @"extraCssText: TOOLTIP_GLASS").Count);
 
-        // 選取在滑動時浮起來變成玻璃，到位後落回原本的一片；底線頁籤只有底線滑過去。
+        // 選取在滑動時浮起來變成玻璃，到位後落回原本的一片。底線頁籤只有底線滑過去。
         Assert.Contains("backdrop-filter: var(--glass-lens-blur);", css, StringComparison.Ordinal);
         Assert.Contains("pseudoElement: '::after'", app, StringComparison.Ordinal);
-        // 滑到一半遇到畫面更新時接著原本的進度滑，不重新起跑；滑到一半改去別的地方時從當下的形狀轉向。
+        // 滑到一半遇到畫面更新時接著原本的進度繼續滑。滑到一半改去別的地方時，從當下的形狀轉向。
         Assert.Contains("animation.currentTime = elapsed;", app, StringComparison.Ordinal);
         Assert.Contains("lifted: moving", app, StringComparison.Ordinal);
         Assert.Equal(3, System.Text.RegularExpressions.Regex.Matches(app, @"active: '[^']+', line: true \}").Count);
 
-        // 按鈕是實體按鍵，按下時稍微鼓起；輸入框與底槽往下凹。
+        // 按鈕是實體按鍵，按下時稍微鼓起，輸入框與底槽則往下凹。
         Assert.Contains("box-shadow: var(--key-accent);", css, StringComparison.Ordinal);
         Assert.Contains("transform: scale(1.025);", css, StringComparison.Ordinal);
         Assert.Contains("box-shadow: var(--recess);   /* 往下凹的欄位，和凸起的按鍵分得出來 */", css, StringComparison.Ordinal);
@@ -284,7 +284,7 @@ public sealed class AppearanceFrontendTests
     [Fact]
     public void Frontend_LargeLayoutContainers_CarryNoPseudoElements()
     {
-        // 電腦上有程式使用 UI Automation 時，WebView2 一直維護無障礙樹；
+        // 電腦上有程式使用 UI Automation 時，WebView2 會一直維護無障礙樹。
         // 掛著 ::before 或 ::after 的元素只要樣式一改，例如滑鼠移入、切換屬性或轉場，就把它底下整棵子樹重送一遍。
         // 標題列玻璃或目前步驟那一列的軸線與藍色圓環掛在大型容器的虛擬元素上時，欄位配對捲動時畫面程序每次卡約 100 毫秒。
         // 所以大型版面容器不掛虛擬元素，裝飾用 aria-hidden 的小元素。
@@ -328,7 +328,7 @@ public sealed class AppearanceFrontendTests
         }
     }
 
-    // 去掉 CSS 註解，只檢查規則本身；註解裡提到的選擇器不算。
+    // 去掉 CSS 註解，只檢查規則本身，不把註解裡提到的選擇器算進去。
     private static string CssRules(string css) =>
         System.Text.RegularExpressions.Regex.Replace(css, @"/\*.*?\*/", string.Empty, System.Text.RegularExpressions.RegexOptions.Singleline);
 
@@ -353,7 +353,7 @@ public sealed class AppearanceFrontendTests
         return parts;
     }
 
-    // 虛擬元素掛在選擇器最後一段複合選擇器上；:not() 與 :has() 裡寫的是別的元素，不算這一段的 class。
+    // 虛擬元素掛在選擇器最後一段複合選擇器上。:not() 與 :has() 裡寫的是別的元素，所以拿掉後才看這一段的 class。
     private static string SubjectCompound(string selector)
     {
         var depth = 0;
@@ -379,7 +379,7 @@ public sealed class AppearanceFrontendTests
     public void Frontend_OutputsSitBelowTheirProcedures_AsADocumentTray()
     {
         // 「驗證報告與抽樣清單」不是測試程序，不能和測試項目看起來同一層，其他流程也要避免這種層級混淆。
-        // 產出放在工作面底部一塊低一階的托盤，每份檔案是一張文件卡；預篩選報告也有自己的標題。
+        // 產出放在工作面底部一塊低一階的托盤，每份檔案是一張文件卡。預篩選報告也有自己的標題。
         var css = ReadFrontend("css", "app.css");
         var validate = ReadFrontend("js", "steps", "validate-step.js");
 
@@ -403,7 +403,7 @@ public sealed class AppearanceFrontendTests
     public void Frontend_CategoryHierarchyIsDrawnAsATree_AndBuiltInsAreLabelled()
     {
         // 分類設定要看得出分類之間的上下層。
-        // 下層分類往內縮並用連接線接到上層；內建分類標出「內建」，名稱欄的右緣一律對齊。
+        // 下層分類往內縮並用連接線接到上層。內建分類標出「內建」，名稱欄的右緣一律對齊。
         var validate = ReadFrontend("js", "steps", "validate-step.js");
         var css = ReadFrontend("css", "app.css");
 
@@ -420,7 +420,7 @@ public sealed class AppearanceFrontendTests
     {
         // 條件總覽的「加入」要看得出可以按，不能像一般文字。
         // 中間操作區不到處用強調色，每個工作面唯一的主要按鈕保留藍色：會新增東西的按鈕與
-        // 列內的低調按鈕都是白底深字的按鍵，新增按鈕的名稱前一個灰色加號；條件從總覽飛進條件組，展開的內容從標題長出來。
+        // 列內的低調按鈕都是白底深字的按鍵，新增按鈕的名稱前有一個灰色加號。條件從總覽飛進條件組，展開的內容從標題長出來。
         // 這些動態只畫呈現，減少動態與高對比佈景時不做。
         var css = ReadFrontend("css", "app.css");
         var app = ReadFrontend("js", "app.js");
@@ -575,7 +575,7 @@ public sealed class AppearanceFrontendTests
         Assert.Contains("global.JetFocus.move(control, { preventScroll: true });", filter, StringComparison.Ordinal);
         // 新的一列照常長出來，只有標題等標籤放下。
         Assert.Contains("var holds = hide(title);", app, StringComparison.Ordinal);
-        // 長出來用彈簧並帶著此刻的速度；移除前先輕微快速地晃一下，同一次重繪的其他動態因此晚一點開始，所以呼叫帶 velocity 與 delay。
+        // 長出來時用彈簧並帶著此刻的速度。移除前先輕微快速地晃一下，同一次重繪的其他動態因此晚一點開始，所以呼叫帶 velocity 與 delay。
         Assert.Contains("run(root, item.key, item.element, item.size, item.presence, 1, { velocity: item.velocity, delay: lead });", app, StringComparison.Ordinal);
 
         // 收放時 flex 項目放開最小尺寸，gap 也跟著收放。舊的放在同一個空隙裡新出現的東西前面，換了順序的在原位收起、在新位置長出。
@@ -594,7 +594,7 @@ public sealed class AppearanceFrontendTests
         Assert.Contains("[data-motion-revealing] :is([data-collapsible], [data-motion-pane]) {", css, StringComparison.Ordinal);
         // 頁籤底下換窗格由 JetMotion.swap 原地淡換、高度平順改變，切換時不閃，新的窗格用 setShown 顯示。
         // 三組頁籤都經過同一個原地切換，所以已打開的展開區不會重播。
-        // 第五步共用的檢視狀態是 FilterStep.viewState；分頁切換用 showOnly 就地顯示。
+        // 第五步的分頁切換依共用的檢視狀態 FilterStep.viewState，用 showOnly 就地顯示。
         Assert.Contains("showOnly(container.querySelectorAll('[data-filter-pane]'), function (pane) { return pane.dataset.filterPane === FilterStep.viewState.workspacePane; },", filter, StringComparison.Ordinal);
         Assert.Contains("showOnly(container.querySelectorAll('[data-condition-pane]'), function (pane) { return pane.dataset.conditionPane === FilterStep.viewState.conditionSource; });", filter, StringComparison.Ordinal);
         Assert.Contains("showOnly(boxes, function (box) { return box.getAttribute('data-bind') === 'high-risk-summary-' + FilterStep.viewState.highRiskSummaryView; }, function () {", filter, StringComparison.Ordinal);
@@ -603,7 +603,7 @@ public sealed class AppearanceFrontendTests
         swap = swap[..swap.IndexOf("swap.count = 0;", StringComparison.Ordinal)];
         Assert.Contains("setShown(to, true);", swap, StringComparison.Ordinal);
 
-        // 收合目前的步驟：整段內容先收回標題再換成一行；展開時整段從標題長出來。
+        // 收合目前的步驟時，整段內容先收回標題再換成一行，展開時整段從標題長出來。
         // 展開與收合一致套用動態，換步驟時舊的步驟內容也收回它那一列、新的從標題長出來，
         // 所以先找出新的內容，再判斷要不要讓它從標題長出來。
         Assert.Contains("global.JetMotion.fold(body, function () { Store.setStepFlowCollapsed(true); });", app, StringComparison.Ordinal);
@@ -615,14 +615,14 @@ public sealed class AppearanceFrontendTests
         Assert.Contains("var keys = codeMotionKeys(values, group);", mapping, StringComparison.Ordinal);
         Assert.Contains("'<label class=\"map-options__code-value\" data-motion=\"inline\" data-motion-key=\"' + Ui.esc(keys[index]) + '\">", mapping, StringComparison.Ordinal);
 
-        // 原地展開區：收起與剛出現的大小一定贏過元件自己的內外距；在 flex 裡也真的改變高度。常用篩選條件的白紙收起時一起淡掉。
+        // 原地展開區收起與剛出現時的大小一定贏過元件自己的內外距，在 flex 裡也真的改變高度。常用篩選條件的白紙收起時一起淡掉。
         Assert.Contains("[data-collapsible] {\n  min-height: 0;", css, StringComparison.Ordinal);
         Assert.Contains("[data-collapsible][hidden] {\n  height: 0 !important;", css, StringComparison.Ordinal);
         Assert.Contains("@starting-style {\n  [data-collapsible]:not([hidden]) {\n    height: 0 !important;", css, StringComparison.Ordinal);
         Assert.Contains(".filter-workspace .filter-check-group__items {\n  margin-bottom: var(--space-2);", css, StringComparison.Ordinal);
         Assert.DoesNotContain(".filter-check-group__items:not([hidden])", css, StringComparison.Ordinal);
 
-        // 訊息區：高度真的在動；視窗矮時黏在欄底，步驟從後面捲過去時才變成玻璃。
+        // 訊息區的高度真的在動。視窗矮時它黏在欄底，步驟從後面捲過去時才變成玻璃。
         var panel = css[css.IndexOf(".messages__panel {", StringComparison.Ordinal)..];
         panel = panel[..(panel.IndexOf('}') + 1)];
         Assert.Contains("min-height: 0;", panel, StringComparison.Ordinal);
@@ -633,10 +633,10 @@ public sealed class AppearanceFrontendTests
         Assert.Contains(".toc-col[data-under-messages] .messages {", css, StringComparison.Ordinal);
         Assert.Contains("column.toggleAttribute('data-under-messages', column.scrollHeight - column.scrollTop - column.clientHeight > 1);", app, StringComparison.Ordinal);
 
-        // 樣式不掛在收起中的舊元素會被拿掉的 data-bind 上；高對比佈景時原地展開區與訊息區直接換。
+        // 樣式不掛在收起中的舊元素會被拿掉的 data-bind 上。高對比佈景時，原地展開區與訊息區直接換。
         Assert.Contains(".import-card--calendar > .calendar-nonworking__hint", css, StringComparison.Ordinal);
         Assert.DoesNotContain("[data-bind=\"import-card-calendar\"] >", css, StringComparison.Ordinal);
-        // 「用 Excel 配對」是上方一排操作、下方結果清單，明細在結果清單裡就地展開；
+        // 「用 Excel 配對」是上方一排操作、下方結果清單，明細在結果清單裡就地展開。
         // 明細用自己的樣式類別，不掛在會被拿掉的 data-bind 上。
         Assert.Contains(".excel-mapping__detail {", css, StringComparison.Ordinal);
         Assert.DoesNotContain("[data-bind=\"blank-category-list\"]", css, StringComparison.Ordinal);
@@ -648,7 +648,7 @@ public sealed class AppearanceFrontendTests
     public void Frontend_MotionFollowsAppleSprings_AndInPlaceChangesStayContinuous()
     {
         // 第三步重新配對時換金額欄位格式，選取與提示的變化也要連續，不一閃而過，也不直接跳出來。
-        // 動態依 Apple 的設計理念與指引，套用到全部流程畫面；這裡鎖住共用做法。
+        // 動態依 Apple 的設計理念與指引套用到全部流程畫面，這裡鎖住共用的做法。
         var app = ReadFrontend("js", "app.js");
         var css = ReadFrontend("css", "app.css");
         var mapping = ReadFrontend("js", "steps", "mapping-step.js");
@@ -666,31 +666,31 @@ public sealed class AppearanceFrontendTests
         Assert.Contains("--motion-open: 412ms;", css, StringComparison.Ordinal);
         Assert.Contains("--motion-close: 324ms;", css, StringComparison.Ordinal);
 
-        // 選取依區塊識別認得重繪後的同一組；滑到一半改去別的地方時帶著此刻的速度接著走。
+        // 選取依區塊識別認出重繪後的同一組，滑到一半改去別的地方時帶著此刻的速度接著走。
         Assert.Contains("var holder = group.closest('[data-motion-key]');", app, StringComparison.Ordinal);
         Assert.Contains("var velocity = moving ? velocityAt(last.motion, now) : null;", app, StringComparison.Ordinal);
 
-        // 標了識別的東西底下直接一層的區塊也比對；同一個東西重繪後高度變了或字變了，原地改變高度或交叉淡化。
+        // 標了識別的東西底下直接一層的區塊也會比對。同一個東西重繪後高度或文字變了時，原地改變高度或交叉淡化。
         Assert.Contains("var implicitKey = key + '>' + name + '#' + counts[name];", app, StringComparison.Ordinal);
         Assert.Contains("function change(root, key, element, options) {", app, StringComparison.Ordinal);
         Assert.Contains("if (item.fade) { item.copy = old.cloneNode(true); }", app, StringComparison.Ordinal);
         // 放回去的是舊元素的複本：同一個畫面週期裡再重繪一次時，拿來比對的仍是完整的舊畫面。
         Assert.Contains("return Object.assign({}, item, { element: item.element.cloneNode(true) });", app, StringComparison.Ordinal);
-        // 舊的那一份放在不會讓新的畫面變形的位置；內容不同的整塊先後淡換。
+        // 舊的那一份放在不會讓新畫面變形的位置，內容不同的整塊則先後淡換。
         Assert.Contains("function seat(ghost, parent, spots, around) {", app, StringComparison.Ordinal);
         Assert.Contains("through: Math.max(pair.from, pair.item.size.natural.height) > THROUGH_HEIGHT", app, StringComparison.Ordinal);
-        // 裡面沒有接住的高度改變，由內往外補上外層的高度；收放期間不讓 flex 清單把它壓扁。
+        // 裡面沒有接住的高度改變，由內往外補到外層的高度上。收放期間不讓 flex 清單把它壓扁。
         Assert.Contains(".sort(function (a, b) { return depthOf(b.element) - depthOf(a.element); })", app, StringComparison.Ordinal);
         Assert.Contains("frame.flexShrink = '0';", app, StringComparison.Ordinal);
         // 打字時不交叉淡化，捲動容器本身不改高度。
         Assert.Contains("function typing(root) {", app, StringComparison.Ordinal);
         Assert.Contains("item.grow = !item.scrolls && item.before.height > 0 && Math.abs(item.to - item.before.height) > 2;", app, StringComparison.Ordinal);
 
-        // 第三步的提示、對照表、表格上方的必填欄位那一行與資料處理都有識別；各步驟的主畫面也有，底下直接一層的區塊因此都會比對。
+        // 第三步的提示、對照表、表格上方的必填欄位那一行與資料處理都有識別。各步驟的主畫面也有，所以底下直接一層的區塊都會比對。
         Assert.Contains("data-motion-key=\"mapping-banner-' + kind + '\">", mapping, StringComparison.Ordinal);
-        // 同功能的元件只有一套，頁籤也是：對照表外框同時是第三步頁籤的面板，識別後面接面板屬性；這裡檢查外框帶識別。
+        // 同功能的元件只有一套，頁籤也一樣。對照表外框同時是第三步頁籤的面板，這裡檢查外框帶識別，後面再接面板屬性。
         Assert.Contains("'<div class=\"map-layout\" data-motion-key=\"map-layout-' + kind + '\"' + mapLayoutPanelAttributes(kind) + '>' +", mapping, StringComparison.Ordinal);
-        // 還差幾個必填欄位寫在表格上方那一行，識別是 map-required；檢查這一塊帶識別。
+        // 還差幾個必填欄位寫在表格上方那一行，這裡檢查這一塊帶 map-required 識別。
         Assert.Contains("'\" data-motion-key=\"map-required-' + kind + '\">' +", mapping, StringComparison.Ordinal);
         Assert.Contains("data-motion-key=\"map-options-gl\"", mapping, StringComparison.Ordinal);
         Assert.Contains("data-motion-key=\"mapping-panel\"", mapping, StringComparison.Ordinal);
@@ -775,7 +775,7 @@ public sealed class AppearanceFrontendTests
         return int.Parse(match.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture);
     }
 
-    // CSS 的 linear() 把整條彈簧依停下來的時間正規化成 0 到 1；每個取樣點都要落在同一條彈簧上。
+    // CSS 的 linear() 把整條彈簧依停下來的時間正規化成 0 到 1，每個取樣點都要落在同一條彈簧上。
     private static void AssertCurveFollowsSpring(string css, string name, double bounce)
     {
         var start = css.IndexOf(name + ": linear(", StringComparison.Ordinal);
@@ -814,14 +814,14 @@ public sealed class AppearanceFrontendTests
         Assert.Contains("var FADE_IN = 100;", app, StringComparison.Ordinal);
         Assert.Contains("var FADE_OUT = 130;", app, StringComparison.Ordinal);
 
-        // 晃動是同一組 Apple 的彈簧，最遠偏離 4px；晃到第二下時這一次重繪的其他動態才開始。
+        // 晃動用同一組 Apple 的彈簧，最遠偏離 4px。晃到第二下時，這一次重繪的其他動態才開始。
         Assert.Contains("shake: { duration: 0.11, bounce: 0.75 }", app, StringComparison.Ordinal);
         Assert.Contains("var SHAKE_REACH = 4;", app, StringComparison.Ordinal);
         Assert.Contains("function removing(intent) {", app, StringComparison.Ordinal);
         Assert.Contains("var lead = doomed.size ? SHAKE_LEAD : 0;", app, StringComparison.Ordinal);
         Assert.Contains("removing: removing, shake: shakeNow", app, StringComparison.Ordinal);
 
-        // 移除鈕放在要拿掉的東西裡面時，由同一張表記下要晃的是什麼；確認後才重繪的地方由畫面程式說明。
+        // 移除鈕放在要拿掉的東西裡面時，由同一張表記下要晃的是什麼。確認後才重繪的地方由畫面程式自己指定。
         Assert.Contains("var REMOVAL_SOURCES = [", app, StringComparison.Ordinal);
         Assert.Contains("{ trigger: '[data-action=\"clear-set\"]', scope: '.scenario-set', inside: true, only: '.rule-row' },", app, StringComparison.Ordinal);
         Assert.Contains("{ trigger: '[data-action=\"remove-set\"]', scope: '.scenario-set' },", app, StringComparison.Ordinal);
@@ -836,7 +836,7 @@ public sealed class AppearanceFrontendTests
     [Fact]
     public void Frontend_StylesDoNotDependOnAttributesTheFadingCopyDrops()
     {
-        // JetMotion 收起或淡掉的舊複本會拿掉 KEEP_ON_LEAVING 以外的 data- 屬性，程式與測試才找不到它；
+        // JetMotion 收起或淡掉的舊複本會拿掉 KEEP_ON_LEAVING 以外的 data- 屬性，程式與測試才找不到它。
         // 樣式掛在被拿掉的屬性上時，複本在動態期間就換成另一個樣子，例如來回切換第五步頁籤時「新增條件組」短暫變回白底。
         // 這裡檢查 app.css 每個 data- 屬性選擇器：
         // 屬性要留在複本上，或是動態本身的開關，或只用在標題列這類不會被複製的地方。
@@ -888,7 +888,7 @@ public sealed class AppearanceFrontendTests
     public void Frontend_ReducedMotionTurnsTransitionsOff_InsteadOfShorteningThem()
     {
         // 減少動態時用 transition: none，不替每個元素設 0.001ms 的 transition-duration：
-        // 後者在頁面一開始就套用時，重繪慢兩到四倍；transition: none 的畫面一樣瞬間完成，
+        // 後者在頁面一開始就套用時，重繪會慢兩到四倍。transition: none 的畫面一樣瞬間完成，
         // 也不留轉場的延遲。
         var css = ReadFrontend("css", "app.css");
         var block = css[css.IndexOf("@media (prefers-reduced-motion: reduce) {\n  *,\n  *::before,\n  *::after {", StringComparison.Ordinal)..];

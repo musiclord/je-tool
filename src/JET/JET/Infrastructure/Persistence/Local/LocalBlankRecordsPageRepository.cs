@@ -92,7 +92,7 @@ public sealed class LocalBlankRecordsPageRepository(ILocalProjectDatabase databa
 
     /// <summary>
     /// 「核准日不在期間」這一頁裡沒有核准日的列，補上來源那一格的原文：讀不成日期的核准日在 GL 也是空的，
-    /// 只看 GL 分不出是讀不成還是空白。只查這一頁的分錄，分頁、總筆數與排序都不變；
+    /// 只看 GL 分不出是讀不成還是空白。只查這一頁的分錄，分頁、總筆數與排序都不變。
     /// 傳票核准日沒有配對來源欄時（沒有配對或與總帳日期相同），沒有原文可查，照原樣回傳。
     /// 原文去掉前後空白後沒有內容時，這一格算空白，不帶回原文。
     /// </summary>
@@ -124,7 +124,7 @@ public sealed class LocalBlankRecordsPageRepository(ILocalProjectDatabase databa
         }
 
         command.AddWithValue("@sourceColumn", sourceColumn);
-        // 來源欄名只當成參數拿去比對 json_each.key，不拼進 JSON path；gl.source_row_number 存的是 pbc_gl.row_number。
+        // 來源欄名只當成參數拿去比對 json_each.key，不拼進 JSON path。gl.source_row_number 存的是 pbc_gl.row_number。
         // 這一頁的分錄本來就只有納入測試的分錄，範圍條件照樣寫上，和其他讀 GL 的查詢一致。
         command.CommandText =
             "SELECT g.entry_id, "

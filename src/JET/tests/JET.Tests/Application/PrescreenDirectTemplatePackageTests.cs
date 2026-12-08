@@ -526,7 +526,7 @@ public sealed class PrescreenDirectTemplatePackageTests
         Assert.Equal(18, scopedSummary.Cell("D5").GetValue<long>());
         Assert.Equal(9, scopedSummary.Cell("D6").GetValue<long>());
         // 單獨使用「未預期借貸組合」的位置整張傳票都算符合，和底稿 Step 4-1 的標記相同，
-        // Final_TAG 全部寫 Y；第 2 個位置照舊只標直接符合的分錄。
+        // Final_TAG 全部寫 Y。第 2 個位置照舊只標直接符合的分錄。
         string[] TagsOf(string sheetName)
         {
             var sheet = wholeVoucherSummaryWorkbook.Worksheet(sheetName);
@@ -1113,7 +1113,7 @@ public sealed class PrescreenDirectTemplatePackageTests
     }
 
     // 摘要頁照範本只有 14 列：第 8 到 13 列是六項預先篩選程序，第 14 列是空白摘要，JET 不另外加列。
-    // JET 只寫表頭的 E1、E2、E4、E5，第 8 列與第 11 列的說明，以及第 8 到 14 列的狀態、結果、傳票數量與分錄筆數；
+    // JET 只寫表頭的 E1、E2、E4、E5，第 8 列與第 11 列的說明，以及第 8 到 14 列的狀態、結果、傳票數量與分錄筆數。
     // 其他格子的內容和範本相同。
     [Fact]
     public async Task Summary_KeepsTheFourteenTemplateRowsAndWritesOnlyTheResultCells()
@@ -1772,7 +1772,7 @@ public sealed class PrescreenDirectTemplatePackageTests
         return result;
     }
 
-    // 報告一個查詢讀完一條規則的明細；這裡記下讀了幾次明細。
+    // 報告用一個查詢讀完一條規則的明細，這裡記下讀了幾次明細。
     // 寫出程式拿到的讀取介面只能讀明細，沒有取筆數的方法，所以不必另外擋它取筆數。
     private sealed class TrackingPrescreenHitEntryStream(
         IPrescreenHitEntryStreamRepository inner,

@@ -12,9 +12,9 @@ public sealed class FrontendConstantMirrorTests
     [Fact]
     public void PrescreenThresholds_HaveSeparateFixedDomainAndFrontendMirrors()
     {
-        // 第四步照舊版沒有 11 筆以下的人員與科目兩條規則，後端沒有這兩個門檻；
+        // 第四步照舊版沒有 11 筆以下的人員與科目兩條規則，後端沒有這兩個門檻。
         // 前端的 preparerMaxEntries 與 accountMaxEntries 只是第五步欄位條件兩項常用查法的預設，仍是 11。
-        // 「分錄金額中有連續 0 的尾數」的 0 的個數照舊版由 GL 算出，前後端都沒有固定 6 個 0 的常數；
+        // 「分錄金額中有連續 0 的尾數」的 0 的個數照舊版由 GL 算出，前後端都沒有固定 6 個 0 的常數。
         // 前端讀已確認 GL 配對帶回的個數（trailingZeroDigits）。
         var core = Read("JET", "wwwroot", "js", "ui-core.js");
         var constants = Regex.Match(core, @"var\s+PRESCREEN_DEFAULTS\s*=\s*\{(?<body>.*?)\};", RegexOptions.Singleline);
@@ -48,7 +48,7 @@ public sealed class FrontendConstantMirrorTests
     public void PagingLimits_KeepSummaryLimitsSeparateFromTwoHundredRowTables()
     {
         var core = Read("JET", "wwwroot", "js", "ui-core.js");
-        // 工作底稿版本紀錄用具名的 REPORT_HISTORY_PAGE_SIZE，固定 50 份；
+        // 工作底稿版本紀錄用具名的 REPORT_HISTORY_PAGE_SIZE，固定 50 份。
         // 第六步實際一頁 50 份由前端的報告版本紀錄測試核對。
         foreach (var key in new[] { "RESULT_PREVIEW_PAGE_SIZE", "REPORT_HISTORY_PAGE_SIZE", "VALUE_PROFILE_LIMIT" })
         {
@@ -57,14 +57,14 @@ public sealed class FrontendConstantMirrorTests
         }
         // 下面直接讀各 endpoint 實際的預設值，前端字面值看起來相同，不代表後端也是這個數字。
         Assert.Equal(50, HandlerDefault(typeof(MappingValueProfileHandler)));
-        // 明細與欄位配對每頁最多 200 筆；驗證摘要與欄位值取樣是 50 筆。
+        // 明細與欄位配對每頁最多 200 筆，驗證摘要與欄位值取樣則是 50 筆。
         Assert.Equal(200, HandlerDefault(typeof(QueryDataPreviewHandler)));
         Assert.Equal(200, NumericConstant(core, "TABLE_PAGE_SIZE"));
         Assert.Contains("TABLE_PAGE_SIZE: TABLE_PAGE_SIZE", core, StringComparison.Ordinal);
         Assert.Equal(50, HandlerDefault(typeof(DevDbTableDataHandler)));
         Assert.Equal(200, PageRequest.DefaultPageSize);
         Assert.Equal(500, PageRequest.MaxPageSize);
-        // 開發者表格也明示每頁 200 筆；省略 limit 時後端預設 50 筆。
+        // 省略 limit 時後端預設 50 筆，所以開發者表格也明示每頁 200 筆。
         Assert.Contains("limit: Ui.TABLE_PAGE_SIZE", Read("JET", "wwwroot", "js", "dev-panel.js"), StringComparison.Ordinal);
     }
 
@@ -75,9 +75,9 @@ public sealed class FrontendConstantMirrorTests
         using var json = JsonDocument.Parse(Read("tests", "JET.Tests", "Fixtures", "legacy-form-2024-1210.json"));
         var condition = json.RootElement.GetProperty("conditions").EnumerateArray().Single(item => item.GetProperty("letter").GetString() == "D");
         Assert.Equal("金額整數部分以至少 6 個零結尾，整數為零不選取。可另用「金額尾數連續 0 的位數」調整位數。", condition.GetProperty("help").GetString());
-        // 尾數條件是一條條件，用「尾數連續多個 0」比較方式；這裡核對這個比較方式。
+        // 尾數條件是一條用「尾數連續多個 0」比較方式的條件，這裡核對這個比較方式。
         // 0 的個數照舊版由 GL 算出，加入時預設這個個數：常用查法不寫個數，
-        // 加入時由 FilterValues.zeroRunDefault 帶入；這份舊目錄是夾具原文，仍寫 6 個零。
+        // 加入時由 FilterValues.zeroRunDefault 帶入。這份舊目錄是夾具原文，仍寫 6 個零。
         var core = Read("JET", "wwwroot", "js", "ui-core.js");
         Assert.Contains("operator: 'endsWithZeros', value: '', amountBasis: 'absolute'", core, StringComparison.Ordinal);
         Assert.Contains("Ui.FilterValues.zeroRunDefault()", Read("JET", "wwwroot", "js", "steps", "filter-step-sources.js"), StringComparison.Ordinal);

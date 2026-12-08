@@ -57,7 +57,7 @@ public sealed class OperationMonitorDispatchTests
     }
 
     /// <summary>
-    /// 同步的 Cancel() 會在取消的執行緒上直接把等待中的操作跑完，監看模組最早登記的取消回呼可能還沒輪到就被移除；
+    /// 同步的 Cancel() 會在取消的執行緒上直接把等待中的操作跑完，監看模組最早登記的取消回呼可能還沒輪到就被移除。
     /// 兩種取消方式都要記得到取消的時間。
     /// </summary>
     [Theory]
@@ -74,7 +74,7 @@ public sealed class OperationMonitorDispatchTests
 
         var dispatched = Dispatch(dispatcher, cancellation.Token);
         await handler.Entered.Task.WaitAsync(TimeSpan.FromSeconds(30));
-        // 計時器可能比要求的時間早一點到期，所以用和監看模組相同的時鐘量滿 300 毫秒才取消；操作開始得更早，下限一定成立。
+        // 計時器可能比要求的時間早一點到期，所以用和監看模組相同的時鐘量滿 300 毫秒才取消。操作開始得比這更早，所以下限一定成立。
         var waited = Stopwatch.StartNew();
         while (waited.Elapsed < TimeSpan.FromMilliseconds(300))
         {
@@ -173,7 +173,7 @@ public sealed class OperationMonitorDispatchTests
         await dispatcher.DispatchAsync(MonitoredAction, payload.RootElement, cancellationToken);
     }
 
-    /// <summary>等到日誌出現某種紀錄；定時紀錄由背景的計時器寫，最多等 30 秒。</summary>
+    /// <summary>等到日誌出現某種紀錄，最多等 30 秒。定時紀錄由背景的計時器寫。</summary>
     private static async Task WaitForAsync(RingBufferLoggerProvider provider, string eventName)
     {
         var deadline = DateTime.UtcNow.AddSeconds(30);
@@ -188,7 +188,7 @@ public sealed class OperationMonitorDispatchTests
         }
     }
 
-    /// <summary>進入 report_write 步驟後等 <paramref name="wait"/> 結束；等待期間要求取消時照常丟出取消例外。</summary>
+    /// <summary>進入 report_write 步驟後等 <paramref name="wait"/> 結束，等待期間要求取消時照常丟出取消例外。</summary>
     private sealed class StagedHandler(Func<CancellationToken, Task> wait) : IApplicationActionHandler
     {
         public string Action => MonitoredAction;

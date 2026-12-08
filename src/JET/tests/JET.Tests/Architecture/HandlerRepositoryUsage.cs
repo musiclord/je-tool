@@ -20,10 +20,10 @@ internal static partial class HandlerRepositoryUsage
     public static string[] PropertiesUsedBy(string className, params string[] productPathSegments) =>
         PropertiesUsedIn(ReadProduct(productPathSegments), className);
 
-    /// <summary>同 <see cref="PropertiesUsedBy"/>，但直接檢查一段原始碼；也用來測這個檢查本身。</summary>
+    /// <summary>同 <see cref="PropertiesUsedBy"/>，但直接檢查一段原始碼，也用來測這個檢查本身。</summary>
     public static string[] PropertiesUsedIn(string source, string className)
     {
-        // 註解不算使用；先拿掉，避免註解裡提到 session 或 repositories 被誤判。
+        // 先拿掉註解，避免註解裡提到 session 或 repositories 被當成使用。
         var body = LineComment().Replace(ExtractClassBody(source, className), string.Empty);
 
         Assert.DoesNotContain("ProjectRepositories", body, StringComparison.Ordinal);

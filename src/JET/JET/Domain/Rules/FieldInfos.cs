@@ -21,7 +21,7 @@ internal enum FieldInfoOrigin
 
 /// <summary>
 /// 一個已存入資料庫的欄位定義，合併所有觀察後的完整狀態。MaxRenderedLength 與 HasObservation
-/// 是附加匯入時要用的內部資料；對外的 facts 只投影舊版欄位定義也有的欄位。
+/// 是附加匯入時要用的內部資料。對外的 facts 只投影舊版欄位定義也有的欄位。
 /// Origin 是這一欄的來歷，JetField 是它對應的 JET 欄位：標準欄寫語意欄名稱（例如 glDate），
 /// 攸關資料元素寫它的 fieldId。原始來源欄沒有對應的 JET 欄位。
 /// </summary>
@@ -38,7 +38,7 @@ internal sealed record FieldInfoState(
     string? JetField = null);
 
 /// <summary>
-/// 在同一次匯入的列串流裡彙總欄位定義，保存的狀態只隨欄數增加。空值不拿來判斷型態；
+/// 在同一次匯入的列串流裡彙總欄位定義，保存的狀態只隨欄數增加。空值不拿來判斷型態，
 /// 同一欄出現不同型態時永久降為 Text。附加匯入時可以從已儲存的狀態接著合併。
 /// 這裡只處理來源範圍的欄位，所以每一欄的來歷都是原始來源欄。
 /// </summary>

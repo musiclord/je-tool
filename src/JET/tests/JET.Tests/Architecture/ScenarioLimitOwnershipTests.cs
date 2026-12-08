@@ -67,7 +67,7 @@ public sealed class ScenarioLimitOwnershipTests
             Assert.DoesNotContain("最多可儲存", source, StringComparison.Ordinal);
         }
 
-        // 前端的句子由 FilterBackendRuleMirrorFrontendTests 逐字核對；這裡確認它拼出來和後端那一句相同。
+        // 前端的句子由 FilterBackendRuleMirrorFrontendTests 逐字核對，這裡確認它拼出來和後端那一句相同。
         var core = ProductSources.Frontend("ui-core.js");
         var frontendSentence = "最多可儲存 " + ProductSources.FrontendInt(core, "FILTER_MAX_SAVED_SCENARIOS") + " 個篩選情境，請先移除不需要的情境。";
         Assert.Equal(message.GetValue(null), frontendSentence);

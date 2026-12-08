@@ -29,7 +29,7 @@ public sealed class GlFieldWhitelistTests
     [Fact]
     public void TryResolve_PhysicalColumnName_ReturnsFalse()
     {
-        // 白名單只接受邏輯 id；實體欄名（或任何未知字串）不得直通 SQL。
+        // 白名單只接受邏輯 id，實體欄名或任何未知字串都不能直接進入 SQL。
         Assert.False(GlFieldWhitelist.TryResolve("amount_scaled", out _));
     }
 

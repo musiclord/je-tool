@@ -6,9 +6,9 @@ namespace JET.Infrastructure;
 /// <summary>
 /// 寫出活頁簿零件的 XML，寫法和 Excel 存檔時相同：UTF-8 不帶 BOM，SpreadsheetML 主要命名空間用預設命名空間，
 /// 文字裡的換行照原樣寫成 LF。Open XML SDK 的元素一律用前綴 x 寫出主要命名空間，經過這裡時改成預設命名空間，
-/// 宣告前綴 x 指向主要命名空間的屬性不寫出；其他命名空間與它們的前綴照原樣寫出。
+/// 宣告前綴 x 指向主要命名空間的屬性不寫出。其他命名空間與它們的前綴照原樣寫出。
 /// 屬性值裡的 LF、CR 與 Tab 寫成字元參照，文字裡的 CR 也寫成字元參照，讀回時才不會被換成空白或 LF。
-/// SDK 元素用 <c>element.WriteTo(writer)</c> 寫進這裡；還沒解析的元素會整段交給 <see cref="WriteRaw(string)"/>，
+/// SDK 元素用 <c>element.WriteTo(writer)</c> 寫進這裡。還沒解析的元素會整段交給 <see cref="WriteRaw(string)"/>，
 /// 這裡把那段 XML 解析後再逐個節點寫出，前綴一樣會換掉。
 /// 寫出時順便數主要命名空間裡 t="s" 的 c 元素，也就是參照共用字串表的格數，見 <see cref="SharedStringReferences"/>。
 /// </summary>
@@ -44,7 +44,7 @@ internal sealed class SpreadsheetXmlWriter : XmlWriter
     }
 
     /// <summary>
-    /// 寫進 <paramref name="output"/>；關閉這個寫出程式時一併關閉 <paramref name="output"/>。
+    /// 寫進 <paramref name="output"/>，關閉這個寫出程式時一併關閉 <paramref name="output"/>。
     /// 有 <paramref name="closedWithReferences"/> 時，關閉成功後把參照共用字串表的格數交給它。
     /// </summary>
     internal static SpreadsheetXmlWriter Create(Stream output, Action<long>? closedWithReferences = null)
@@ -63,7 +63,7 @@ internal sealed class SpreadsheetXmlWriter : XmlWriter
     }
 
     /// <summary>
-    /// 到目前為止寫出幾個主要命名空間裡 t="s" 的 c 元素。SDK 的元素、還沒解析的元素與從 XmlReader 複製的節點都算；
+    /// 到目前為止寫出幾個主要命名空間裡 t="s" 的 c 元素。SDK 的元素、還沒解析的元素與從 XmlReader 複製的節點都算。
     /// inline string、數字、樣式屬性 s 與其他命名空間的 c 不算。
     /// </summary>
     internal long SharedStringReferences { get; private set; }
@@ -143,7 +143,7 @@ internal sealed class SpreadsheetXmlWriter : XmlWriter
     }
 
     /// <summary>
-    /// 宣告前綴的屬性先記下來，等值寫完才知道它是不是指向主要命名空間；是的話整個不寫出，其他照原樣寫出。
+    /// 宣告前綴的屬性先記下來，等值寫完才知道它是不是指向主要命名空間。指向主要命名空間的整個不寫出，其他照原樣寫出。
     /// </summary>
     public override void WriteStartAttribute(string? prefix, string localName, string? ns)
     {
@@ -154,7 +154,7 @@ internal sealed class SpreadsheetXmlWriter : XmlWriter
             return;
         }
 
-        // c 的型別屬性 t 沒有命名空間；記下它的值，寫完時才知道這一格是不是參照共用字串表。
+        // c 的型別屬性 t 沒有命名空間。這裡記下它的值，寫完時才知道這一格是不是參照共用字串表。
         _capturingCellType = _inCellStartTag
                              && string.IsNullOrEmpty(prefix)
                              && string.IsNullOrEmpty(ns)
@@ -291,7 +291,7 @@ internal sealed class SpreadsheetXmlWriter : XmlWriter
 
     /// <summary>
     /// SDK 寫還沒解析的元素時，整段 XML 經這裡寫出，裡面的前綴沒有經過 <see cref="WriteStartElement(string?, string, string?)"/>。
-    /// 所以把它當成 XML 片段解析，再逐個節點寫出；片段沒有宣告前綴 x 時，當成 SDK 的主要命名空間前綴。
+    /// 所以把它當成 XML 片段解析，再逐個節點寫出。片段沒有宣告前綴 x 時，把 x 當成 SDK 的主要命名空間前綴。
     /// </summary>
     public override void WriteRaw(string data)
     {

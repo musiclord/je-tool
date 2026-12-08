@@ -74,7 +74,7 @@ public sealed class LocalDataPreviewRepository(ILocalProjectDatabase database) :
     }
 
     /// <summary>
-    /// 資料庫結構總覽。各列來自 <see cref="JetSchemaCatalog"/> 裡標成 DataView 與 StructureOnly 的資料表，標成 Hidden 的不列；
+    /// 資料庫結構總覽。各列來自 <see cref="JetSchemaCatalog"/> 裡標成 DataView 與 StructureOnly 的資料表，標成 Hidden 的不列。
     /// 列出的是資料表本身的資訊，不含任何資料表裡的資料。要列哪些表只看 catalog，這裡不逐張寫死。
     /// </summary>
     private static DataPreviewResult SchemaOverviewPreview() =>
@@ -256,7 +256,7 @@ public sealed class LocalDataPreviewRepository(ILocalProjectDatabase database) :
         long? totalCount = null;
         GlPreviewStats? stats = null;
 
-        // 總數與概況統計用一句集合式 SQL 一次取得；資料表是空的時 MIN 與 MAX 是 NULL，stats 就維持 null。
+        // 總數與概況統計用一句集合式 SQL 一次取得。資料表是空的時 MIN 與 MAX 是 NULL，stats 就維持 null。
         // 只在第一頁計算，換頁時沿用第一頁的數字，才不必每一頁都重掃整份 GL。
         if (offset == 0)
         {

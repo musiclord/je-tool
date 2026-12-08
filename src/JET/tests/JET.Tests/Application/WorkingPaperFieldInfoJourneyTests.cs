@@ -11,7 +11,7 @@ namespace JET.Tests.Application;
 
 /// <summary>
 /// 從建立案件、匯入 GL 一路做到匯出底稿，核對底稿「自動化工具-檔案欄位資訊」工作表。
-/// 配對前的欄名很長時，名稱欄維持寬度上限、欄名換行，列高跟著行數加高；沒有匯入 TB 時，TB 那一段沒有任何欄位列。
+/// 配對前的欄名很長時，名稱欄維持寬度上限、欄名換行，列高跟著行數加高。沒有匯入 TB 時，TB 那一段沒有任何欄位列。
 /// 寫出程式的單元測試已經核對過換行加高，這裡照使用者的操作順序走正式流程，核對匯出的底稿。
 /// </summary>
 public sealed class WorkingPaperFieldInfoJourneyTests
@@ -21,7 +21,7 @@ public sealed class WorkingPaperFieldInfoJourneyTests
     public async Task LongSourceColumnName_WrapsAndRaisesRowHeight_WhileTbSectionStaysEmpty(string provider)
     {
         // 摘要配到一個 60 個全形字的欄名，寬度算 120。名稱欄寬度上限 40，扣掉留白與安全係數後每行放得下約 33，
-        // 所以換成 4 行；底稿內文 11 點，每行 16.5 點，列高 66 點。
+        // 所以換成 4 行。底稿內文 11 點時每行 16.5 點，列高是 66 點。
         var longColumn = new string('長', 60);
         using var host = new HandlerTestHost();
         var created = await host.DispatchAsync("project.create", JsonSerializer.Serialize(new

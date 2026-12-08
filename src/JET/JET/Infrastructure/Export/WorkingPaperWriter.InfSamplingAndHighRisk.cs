@@ -15,7 +15,7 @@ internal sealed partial class WorkingPaperWriter
     /// <summary>
     /// 「step2 可靠性測試」：樣本以上的說明、測試程序與欄標都是範本的原字。JET 只寫 A1、A2、
     /// A4 範本原句後的隨機種子序號、配對了傳票核准人員時的 L51，以及 U 欄起攸關資料元素欄的標題。
-    /// 樣本從第 53 列起寫；樣本用一個查詢讀完，再每批讀原始 GL 列與攸關資料元素的值。
+    /// 樣本從第 53 列起寫。樣本用一個查詢讀完，再每批讀原始 GL 列與攸關資料元素的值。
     /// A 欄的樣本序號是列的順序 1 到 N。J 欄分錄來源與 E 欄借貸代號由 InfSampleDisplayValues 決定，T 欄說明留給使用者填寫。
     /// </summary>
     private async Task EmitInfSamplingAsync(
@@ -96,7 +96,7 @@ internal sealed partial class WorkingPaperWriter
                 cancellationToken),
             cancellationToken);
 
-        // 舊版只在配對了傳票核准人員時把 L51 改成「傳票核准人員」；
+        // 舊版只在配對了傳票核准人員時把 L51 改成「傳票核准人員」，
         // 沒配對時保留範本原字，L 欄也沒有資料。
         var approverMapped = glMapping is not null
             && glMapping.Mapping.TryGetValue(GlMappingKeys.ApprovedBy, out var approverSource)
@@ -106,10 +106,10 @@ internal sealed partial class WorkingPaperWriter
             keptTemplateCells: approverMapped ? null : new HashSet<(uint Row, uint Column)> { (51U, 12U) });
         ConfigureInfSamplingLayout(sheet, spool.Widths);
         WriteCompanyAndPeriod(sheet, context);
-        // 範本原句後接上這批樣本實際使用的隨機種子序號；這一格照範本 A4 的格式，傳入的樣式不會用到。
+        // 範本原句後接上這批樣本實際使用的隨機種子序號。這一格照範本 A4 的格式，傳入的樣式不會用到。
         sheet.WriteFixedRow(4, [sheet.TextCell(4, 1, InfSampling.SampleSeedSentence(context.SampleSeed), WorkingPaperStyles.Default)]);
 
-        // 第 49 與 51 列只寫範本沒有的欄標；資料從第 53 列開始。
+        // 第 49 與 51 列只寫範本沒有的欄標，資料從第 53 列開始。
         WriteInfSamplingColumnHeaders(sheet, rdeHeaders, approverMapped);
         var rows = 0L;
         foreach (var projected in spool.ReadRows(cancellationToken))
@@ -292,7 +292,7 @@ internal sealed partial class WorkingPaperWriter
             sheet.AddMerge(range);
         }
 
-        // 第 18 列欄標：B 欄沒有欄標，直接放代號；C、D、E 欄有欄標。
+        // 第 18 列欄標：B 欄沒有欄標而直接放代號，C、D、E 欄有欄標。
         sheet.WriteFixedRow(18,
         [
             sheet.TextCell(18, 3, "高風險範圍條件", WorkingPaperStyles.Bold),
@@ -321,15 +321,15 @@ internal sealed partial class WorkingPaperWriter
 
     private const uint HighRiskSummaryFirstDataRow = 19;
 
-    // 受保護時鎖定的資料區照舊版 JET 的 B7:E28；條件說明超過 Excel 單格容量、接續寫過第 28 列時，多出的列也鎖 B 到 E 欄，舊版只鎖到第 28 列。
+    // 受保護時鎖定的資料區照舊版 JET 的 B7:E28。條件說明超過 Excel 單格容量、接續寫過第 28 列時，多出的列也鎖 B 到 E 欄，舊版只鎖到第 28 列。
     private static readonly WorkingPaperLockedArea HighRiskSummaryLockedArea = new(7, 2, 5, 28);
 
-    // 受保護時鎖定的資料區照舊版 JET 的 A13:O，只鎖到最後一筆資料；舊版會多鎖最後一筆的下一列，JET 不鎖。
+    // 受保護時鎖定的資料區照舊版 JET 的 A13:O，但只鎖到最後一筆資料，不像舊版多鎖最後一筆的下一列。
     // 覆核欄 P 到 U 與第 12 列以上維持可填。
     private static readonly WorkingPaperLockedArea HighRiskVoucherLockedArea = new(13, 1, 15, 12);
 
-    // 條件與原因欄的寬度上限，參考舊版 JET 底稿約 50 與 34 個字元的欄寬；超過時換行並加高該列，
-    // 不依最長的一段條件把欄寬撐到 255，工作表外觀和舊版 JET 底稿一致。
+    // 條件與原因欄的寬度上限，參考舊版 JET 底稿約 50 與 34 個字元的欄寬。超過時換行並加高該列，
+    // 不依最長的一段條件把欄寬撐到 255，工作表外觀才和舊版 JET 底稿一致。
     private const double HighRiskSummaryConditionMaxWidth = 60D;
     private const double HighRiskSummaryRationaleMaxWidth = 50D;
 
@@ -337,7 +337,7 @@ internal sealed partial class WorkingPaperWriter
     /// 「step4 符合高風險條件傳票」：第 11 列是欄標，A 到 E 欄依序是編號、傳票號碼、總帳日期、編製者、傳票總金額，
     /// 後面每個所選情境一欄，欄標是 C 加 position，依 position 由小到大排。第 12 列是固定說明，資料從第 13 列起。
     /// 符合的傳票用一次只往前讀的查詢全部讀完。
-    /// 每一列看那張傳票符合哪些情境，符合的情境欄寫 Y，其他留白；P 到 U 欄留給使用者填寫。
+    /// 每一列看那張傳票符合哪些情境，符合的情境欄寫 Y，其他留白。P 到 U 欄留給使用者填寫。
     /// </summary>
     private async Task EmitHighRiskVoucherAsync(
         WorkingPaperWriteSession session, List<SheetStat> stats,
@@ -480,8 +480,8 @@ internal sealed partial class WorkingPaperWriter
     /// <summary>
     /// step4-1 的明細。資料庫只開一個依序往前讀的查詢，要寫出的分錄只讀一次，記憶體用量有上限。
     /// 沒有攸關資料元素欄時，一邊讀一邊把每一列轉成要寫的儲存格、記下各欄最寬的內容，寫進關閉時自動刪除的暫存檔。
-    /// 有攸關資料元素欄時，先把讀到的來源列寫進另一個暫存檔，等查詢與它的交易結束後，再分批讀攸關資料元素的值；
-    /// 這樣不會在查詢還開著、占著資料庫的時候另開一條連線。
+    /// 有攸關資料元素欄時，先把讀到的來源列寫進另一個暫存檔，等查詢與它的交易結束後，再分批讀攸關資料元素的值，
+    /// 才不會在查詢還開著、占著資料庫的時候另開一條連線。
     /// 欄寬確定後，再從暫存檔逐列讀回來，直接寫進範本的工作表。
     /// </summary>
     private async Task EmitHighRiskVoucherDetailAsync(
@@ -912,7 +912,7 @@ internal sealed partial class WorkingPaperWriter
                 DateTimeStyles.None,
                 out var date))
         {
-            // 換算不出日期的 Excel 日期儲存格，例如負的序列值，或其他程式寫進檔案的 NaN 與無限大，讀取器存下的是序列值的文字；
+            // 換算不出日期的 Excel 日期儲存格，例如負的序列值，或其他程式寫進檔案的 NaN 與無限大，讀取器存下的是序列值的文字。
             // Excel 顯示成日曆上沒有的 1900-02-29 或 1900 年 1 月 0 日時，存下的是 Excel 顯示的年月日。
             // 這些和其他讀不成日期的內容一樣，照存下來的文字寫出。
             return Text(value);
@@ -946,7 +946,7 @@ internal sealed partial class WorkingPaperWriter
                 "R",
                 CultureInfo.InvariantCulture),
             Style: WorkingPaperStyles.HighRiskVoucherDetailTime,
-            // Excel 的固定 hh:mm:ss 格式只顯示日內時、分、秒；日數與小數秒
+            // Excel 的固定 hh:mm:ss 格式只顯示日內的時、分、秒，日數與小數秒
             // 不會出現在可見文字。AutoFit 必須量同一份可見字串，否則含小數秒
             // 或超過 24 小時的來源值會把欄寬算得太寬。
             RenderedText: time.ToString(@"hh\:mm\:ss", CultureInfo.InvariantCulture));
@@ -1215,7 +1215,7 @@ internal sealed partial class WorkingPaperWriter
 
     /// <summary>
     /// 資料只讀一次，而工作表的 cols 必須寫在 sheetData 前面，所以先把每一列要寫的內容放進這個暫存檔，量完欄寬再寫工作表。
-    /// 檔案裡只存已經轉好型別的儲存格內容，以及這一列符合哪些情境的位元旗標；不存原始 JSON，也不另外建立第二份活頁簿。
+    /// 檔案裡只存已經轉好型別的儲存格內容，以及這一列符合哪些情境的位元旗標。檔案不存原始 JSON，也不另外建立第二份活頁簿。
     /// </summary>
     private sealed class HighRiskVoucherDetailProjectedSpool : IDisposable
     {
@@ -1795,7 +1795,7 @@ internal sealed partial class WorkingPaperWriter
         14D
     ];
 
-    /// <summary>step4 的一列傳票：A 到 E 是固定欄，接著每個所選情境一欄，符合那個情境就寫 Y；P 到 U 欄留給使用者填寫。</summary>
+    /// <summary>step4 的一列傳票：A 到 E 是固定欄，接著每個所選情境一欄，符合那個情境就寫 Y。P 到 U 欄留給使用者填寫。</summary>
     private static IReadOnlyList<WorkingPaperDisplayCell> ProjectHighRiskVoucher(
         TaggedVoucherRow tagged,
         TagColumnSet tagColumns,

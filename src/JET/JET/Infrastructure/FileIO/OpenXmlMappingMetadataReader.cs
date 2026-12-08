@@ -8,7 +8,7 @@ namespace JET.Infrastructure;
 /// <summary>
 /// 唯讀擷取檔案裡要帶入第三步的欄位配對。六份正式報表都有隱藏工作表 JET_Metadata，先讀它。
 /// 沒有時讀「自動化工具-檔案欄位資訊」F1:H1（驗證報告與工作底稿另寫的同一份配對）。
-/// 兩種隱藏紀錄都沒有時，例如舊版的底稿，改讀同一張工作表看得見的 A 到 E 欄，交給 handler 推得草稿；
+/// 兩種隱藏紀錄都沒有時，例如舊版的底稿，改讀同一張工作表看得見的 A 到 E 欄，交給 handler 推得草稿。
 /// 隱藏紀錄存在但格式不對時，整份都不帶入，也不改讀看得見的欄位。
 /// </summary>
 public sealed class OpenXmlMappingMetadataReader : IMappingMetadataReader

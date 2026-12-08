@@ -94,7 +94,7 @@ public sealed class IntakeMappingOwnershipTests
     }
 
     /// <remarks>
-    /// ReferenceDataFactsPort 在 Infrastructure/Persistence；這裡讀的倉儲是科目配對與授權名單兩個。
+    /// ReferenceDataFactsPort 放在 Infrastructure/Persistence。這裡一併讀科目配對與授權名單兩個倉儲。
     /// </remarks>
     [Fact]
     public void ReferenceDataProductionPath_UsesAuditCoreDecisionOwners()

@@ -9,7 +9,7 @@ namespace JET.Tests.Architecture;
 /// <summary>
 /// 產品程式與 C# 測試宣告的名稱寫事項本身是什麼。畫面步驟與底稿工作表的序號、舊版規則代號、
 /// 版本號與開發經過的字，都讓讀者要回頭查才知道指的是什麼，所以名稱裡不用。
-/// 名稱從編譯好的組件讀出，涵蓋型別、方法、區域函式、欄位、屬性、事件與參數；字串與註解不在檢查範圍。
+/// 名稱從編譯好的組件讀出，涵蓋型別、方法、區域函式、欄位、屬性、事件與參數，字串與註解不在檢查範圍內。
 /// </summary>
 public sealed partial class IdentifierNamingTests
 {
@@ -214,7 +214,7 @@ public sealed partial class IdentifierNamingTests
         }
     }
 
-    // 建置時另外編進測試組件的原始檔資料夾；只有這個測試專案時沒有。
+    // 建置時另外編進測試組件的原始檔資料夾，只有這個測試專案時不會有。
     static partial void AddCompiledTestRoots(List<string> roots);
 
     // Step 接數字或英文數字：畫面步驟或底稿工作表的序號，例如 Step41、StepFive、step4Vouchers。

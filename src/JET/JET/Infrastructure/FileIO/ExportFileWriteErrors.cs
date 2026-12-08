@@ -18,7 +18,7 @@ internal static class ExportFileWriteErrors
 
     /// <summary>
     /// 例外來自案件資料夾裡的輸出檔時使用：從這個例外一路往 InnerException 找磁碟已滿或沒有寫入權限，
-    /// 找到時回傳給使用者看的錯誤；找不到時回 null。
+    /// 找到時回傳給使用者看的錯誤，找不到時回傳 null。
     /// </summary>
     internal static JetActionException? TryTranslate(Exception exception) =>
         Translate(exception, DiskFull, NoWriteAccess);

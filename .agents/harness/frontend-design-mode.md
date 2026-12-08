@@ -1,6 +1,6 @@
 # 前端設計模式
 
-更新日期：2026-11-25
+更新日期：2026-12-08
 
 這份文件說明如何在 JET 調整前端、取得畫面證據並選擇驗證。設計方向依
 [jet-frontend-design](../skills/jet-frontend-design/SKILL.md)，已接受的操作與用語依
@@ -99,6 +99,7 @@ try {
 6. 回報實際修改、已驗範圍與未執行項目。長期行為寫回前端說明，需求原話與下一動作依大型開發流程保存。
 
 `Gui` 已在另一個 Windows 桌面執行，不搶使用者的滑鼠或前景；仍會占用 CPU，執行時機依 `AGENTS.md`。
+第 5 步的完整 `Public`、`Package` 與 `Gui` 都會吃滿 CPU，執行前先問使用者方不方便，範圍見 `AGENTS.md` 的「測試」（裁定 2026-12-08-06）。
 `ReleaseCandidate` 需要乾淨的已提交來源，不能為了執行它自行做 Git 交付。命令細節以 [tools/README.md](../../tools/README.md) 為準。
 
 ## 設計工具的交接

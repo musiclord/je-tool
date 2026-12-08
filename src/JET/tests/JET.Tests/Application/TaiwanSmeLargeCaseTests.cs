@@ -38,7 +38,7 @@ public sealed class TaiwanSmeLargeCaseTests
         // 合成案件至少要有 1 萬張傳票，以及 200 個科目的試算表。
         Assert.True(oracle.Population.Select(line => line.VoucherNo).Distinct().Count() >= 10_000);
         Assert.Equal(200, smeCase.Accounts.Count);
-        // 期初試算表平衡；GL 內每張傳票借貸相等，所以期末試算表也平衡。
+        // 期初試算表平衡，GL 內每張傳票借貸也相等，所以期末試算表也平衡。
         Assert.Equal(0m, smeCase.Accounts.Sum(account => account.Opening));
         Assert.All(
             oracle.Population.GroupBy(line => line.VoucherNo),

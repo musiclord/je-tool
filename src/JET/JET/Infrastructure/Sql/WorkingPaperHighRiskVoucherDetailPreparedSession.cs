@@ -9,7 +9,7 @@ namespace JET.Infrastructure;
 
 /// <summary>
 /// 匯出工作底稿 step4-1 時讀取資料的流程。建立時開一個交易，先把命中傳票與每筆分錄命中的情境寫進兩張暫存表，
-/// 再用一個查詢依序讀出全部分錄，結果只能往前讀一次；結束時清掉暫存表並結束交易。
+/// 再用一個查詢依序讀出全部分錄，結果只能往前讀一次。結束時清掉暫存表並結束交易。
 /// 這個流程不分資料庫種類：資料庫實作只提供連線、SQL 方言與資料表名稱的前綴。
 /// 所有值都用參數綁定，暫存表的名稱是程式裡的常數。
 /// </summary>
@@ -405,7 +405,7 @@ internal sealed class WorkingPaperHighRiskVoucherDetailPreparedSession : IWorkin
                 }
                 catch (Exception)
                 {
-                    // 命令釋放失敗時不往外丟；之後交易結束與連線關閉仍會把資源收掉。
+                    // 命令釋放失敗時不往外丟，因為之後交易結束與連線關閉仍會把資源收掉。
                 }
             }
         }
@@ -522,7 +522,7 @@ internal sealed class WorkingPaperHighRiskVoucherDetailPreparedSession : IWorkin
 
     /// <summary>
     /// 每筆分錄命中的情境位置，加總成一個標記值。整張傳票的位置先取出不重複的命中傳票與位置，
-    /// 再接回那張傳票的全部分錄；如果每一筆命中分錄各自展開整張傳票，一張傳票有 k 筆命中、m 筆分錄時
+    /// 再接回那張傳票的全部分錄。如果每一筆命中分錄各自展開整張傳票，一張傳票有 k 筆命中、m 筆分錄時
     /// 會產生 k×m 列。
     /// </summary>
     private string CreateTagSql()

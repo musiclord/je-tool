@@ -3,7 +3,7 @@ namespace JET.Domain;
 /// <summary>
 /// GL 金額的表示方式，四種模式擇一。
 /// 舊版用同一個模式，依欄位型別同時涵蓋
-/// AmountWithSide 與 AmountWithFlag 兩種情況；這裡拆成兩個明確的模式，比較邏輯仍然共用。
+/// AmountWithSide 與 AmountWithFlag 兩種情況。這裡拆成兩個明確的模式，比較邏輯仍然共用。
 /// </summary>
 public enum GlAmountMode
 {

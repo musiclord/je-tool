@@ -10,7 +10,7 @@ namespace JET.Tests.Application;
 
 /// <summary>
 /// 條件篩選報告「#Criteria Select n」的整張傳票明細跨很多批時：
-/// 寫出的分錄依傳票號碼排列、同一張傳票照原本的列順序，Final_TAG 只標直接符合的分錄；每個情境的命中傳票只算一次，
+/// 寫出的分錄依傳票號碼排列、同一張傳票照原本的列順序，Final_TAG 只標直接符合的分錄。每個情境的命中傳票只算一次，
 /// 讀明細的資料庫工作量跟著明細列數成比例增加，不隨批數重複計算整個情境。
 ///
 /// 合成資料每張傳票一借一貸。先依傳票號碼由大到小寫完全部借方列，再由小到大寫貸方列，
@@ -63,14 +63,14 @@ public sealed class CriteriaSelectionReportDetailReadTests(ITestOutputHelper tes
         Assert.Equal(vouchers, summary.Cell("C6").GetValue<long>());
         Assert.Equal(vouchers, summary.Cell("D6").GetValue<long>());
 
-        // 情境 1：前一半傳票依傳票號碼由小到大列出；同一張傳票照寫入順序，借方列在前、貸方列在後。只有借方列直接符合。
+        // 情境 1：前一半傳票依傳票號碼由小到大列出。同一張傳票照寫入順序，借方列在前、貸方列在後，只有借方列直接符合。
         var half = vouchers / 2;
         AssertDetail(
             workbook.Worksheet("#Criteria Select 1"),
             Enumerable.Range(1, half)
                 .SelectMany(v => new[] { (Voucher(v), DebitDescription(v, vouchers), "Y"), (Voucher(v), CreditDescription(v), "") })
                 .ToArray());
-        // 情境 2：全部傳票依傳票號碼由小到大列出；每張傳票的借方列不符合，貸方列符合。
+        // 情境 2：全部傳票依傳票號碼由小到大列出。每張傳票的借方列不符合，貸方列符合。
         AssertDetail(
             workbook.Worksheet("#Criteria Select 2"),
             Enumerable.Range(1, vouchers)
@@ -89,7 +89,7 @@ public sealed class CriteriaSelectionReportDetailReadTests(ITestOutputHelper tes
         var sheetStarts = new Dictionary<string, (long Steps, int HitVoucherSets)>(StringComparer.Ordinal);
         await using var output = new MemoryStream();
 
-        // 每張工作表開始時記下到目前為止的工作量；兩個情境的明細各自是相鄰兩次紀錄之間的差。
+        // 每張工作表開始時記下到目前為止的工作量，兩個情境各自的明細工作量就是相鄰兩次紀錄之間的差。
         var stats = await ((ICriteriaSelectionReportWriter)writer).WriteAsync(
             output,
             Context(projectId, scenarios, revision),

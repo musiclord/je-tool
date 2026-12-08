@@ -84,7 +84,7 @@ internal static partial class ImportSourceDiagnostics
         new(stage, Format: format, Encoding: request?.EncodingName, Delimiter: request?.Delimiter,
             ReaderVersion: typeof(ImportSourceDiagnostics).Assembly.GetName().Version?.ToString());
 
-    /// <summary>讀取器丟出的業務錯誤原樣往外丟；其他例外包成 file_read_error，訊息只寫檔名與下一步。</summary>
+    /// <summary>讀取器丟出的業務錯誤原樣往外丟。其他例外包成 file_read_error，訊息只寫檔名與下一步。</summary>
     public static Exception AsActionError(Exception error, string filePath) =>
         error is JetActionException
             ? error

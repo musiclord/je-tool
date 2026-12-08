@@ -8,7 +8,7 @@ namespace JET.Tests.Application;
 
 public sealed class SelectedScenarioWorkingPaperTests
 {
-    // 第四步照舊版沒有編製分錄較少的人員與使用較少的科目；第二個情境用第五步欄位條件的常用查法「編製分錄較少的人員」，
+    // 第四步照舊版沒有編製分錄較少的人員與使用較少的科目。第二個情境用第五步欄位條件的常用查法「編製分錄較少的人員」，
     // 需要傳票建立人員。
     private const string Scenarios = """
         {"scenarios":[

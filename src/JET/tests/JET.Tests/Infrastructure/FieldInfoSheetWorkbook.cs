@@ -28,7 +28,7 @@ internal static class FieldInfoSheetWorkbook
     internal static IReadOnlyList<string?[]?> CurrentLayout(IEnumerable<string?[]> tb, IEnumerable<string?[]> gl) =>
         [null, [TbTitle], Header, .. tb, null, null, [GlTitle], Header, .. gl];
 
-    /// <summary>第 N 個元素寫在第 N 列；null 的列不寫出列元素，null 的儲存格不寫出儲存格。</summary>
+    /// <summary>第 N 個元素寫在第 N 列，null 的列不寫出列元素，null 的儲存格也不寫出。</summary>
     internal static string Write(IReadOnlyList<string?[]?> rows, string sheetName = SheetName)
     {
         var path = Path.Combine(Path.GetTempPath(), $"jet-field-info-sheet-{Guid.NewGuid():N}.xlsx");

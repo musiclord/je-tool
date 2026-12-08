@@ -7,7 +7,7 @@ namespace JET.Application;
 /// import.*.fromFile 與 import.previewFile 共用的來源選項解析，並檢查各選項適不適用這個副檔名。
 /// 來源選項有 sheetName、encoding、delimiter 與 headerRow。
 /// delimiter 不能用 PayloadReader.GetOptionalString 讀取，因為它把只有空白的值當成沒填，tab（"\t"）會因此讀不到。
-/// headerRow 是欄名所在的列，從 1 起算。Excel 與文字檔都能指定，GL 與 TB 的一般匯入都可以用；
+/// headerRow 是欄名所在的列，從 1 起算。Excel 與文字檔都能指定，GL 與 TB 的一般匯入都可以用。
 /// Access 的資料表沒有列的概念，所以不適用。省略或指定 1 時，都從第一列開始找欄名。
 /// </summary>
 public static class TabularSourcePayload

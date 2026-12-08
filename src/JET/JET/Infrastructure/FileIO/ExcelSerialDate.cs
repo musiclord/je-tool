@@ -5,7 +5,7 @@ namespace JET.Infrastructure;
 
 /// <summary>
 /// Excel 日期型儲存格的序列值和年月日之間的換算，讀與寫都在這裡。讀的時候換成 Excel 顯示的年月日，
-/// 讓使用者在 Excel 看到哪一天，JET 就讀成哪一天；寫的時候只把 1900-03-01 以後的日期寫成序列值，更早的日期寫成文字。
+/// 讓使用者在 Excel 看到哪一天，JET 就讀成哪一天。寫的時候只把 1900-03-01 以後的日期寫成序列值，更早的日期寫成文字。
 /// Excel 的 1900 日期系統把 1900 年當成閏年：序列值 1 是 1900-01-01，59 是 1900-02-28，60 是日曆上沒有的 1900-02-29，
 /// 61 起才和 <see cref="DateTime.FromOADate"/> 換出的日期相同。序列值 0 顯示成 1900 年 1 月 0 日。
 /// 1904 日期系統的序列值 0 是 1904-01-01，沒有這個問題。
@@ -83,7 +83,7 @@ internal static class ExcelSerialDate
     /// 日期換成寫進日期儲存格的序列值。早於 1900-03-01 的日期回傳 false，不寫成日期儲存格。
     /// 呼叫端改把存下來的日期文字照原樣寫成文字儲存格，匯出照常完成。
     /// 寫出的活頁簿都用 1900 日期系統。ToOADate 換出的序列值從 1900-03-01 起才和 Excel 的序列值相同，
-    /// 更早的日期會差一天，因為 Excel 把 1900 年當成閏年；1900 年以前的日期 Excel 沒有序列值，西元 100 年以前 ToOADate 也換算不出來。
+    /// 更早的日期會差一天，因為 Excel 把 1900 年當成閏年。1900 年以前的日期 Excel 沒有序列值，西元 100 年以前 ToOADate 也換算不出來。
     /// 這一天定義在 <see cref="DateNormalizer.FirstExcelFaithfulDate"/>，確認配對後的日期提醒用同一天列出在底稿寫成文字的日期。
     /// </summary>
     internal static bool TryExcelDateSerial(DateOnly date, out string serial)

@@ -10,7 +10,7 @@ namespace JET.Tests.Infrastructure;
 /// </summary>
 public sealed class ProviderLoggingFixedAnswerTests
 {
-    // 正式的 batch 入口寫完 columns 與 counts 之後、commit 之前，會再查一次來源中繼資料；staging 的逐列迴圈裡不記事件。
+    // 正式的 batch 入口寫完 columns 與 counts 之後、commit 之前，會再查一次來源中繼資料。staging 的逐列迴圈裡不記事件。
     private static readonly string[] ExpectedImportReplace =
     [
         "tx.begin", "sql.executed", "sql.executed", "sql.executed", "import.milestone",

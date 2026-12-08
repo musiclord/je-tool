@@ -15,7 +15,7 @@ internal sealed record PrescreenReportRequest(
     string? TrailingZerosNaReason,
     string? BlankDescriptionNaReason);
 
-/// <summary>預篩選報告裡會附 GL 明細的五類規則；報告沿用舊版 JET 的格式。</summary>
+/// <summary>預篩選報告裡會附 GL 明細的五類規則，報告沿用舊版 JET 的格式。</summary>
 internal enum PrescreenReportDetailKind
 {
     PrepPeriodApproval,
@@ -60,7 +60,7 @@ internal sealed record PrescreenReportPlanningFacts(
     IReadOnlyDictionary<PrescreenReportDetailKind, PrescreenHitCounts> Counts);
 
 /// <summary>
-/// 預篩選報告的計畫。Plan 先定下每類明細是否適用；Finalize 才依分錄筆數，照固定順序定出每類明細要怎麼寫。
+/// 預篩選報告的計畫。Plan 先定下每類明細是否適用，Finalize 再依分錄筆數，照固定順序定出每類明細要怎麼寫。
 /// </summary>
 internal sealed record PrescreenReportPlan(
     PrescreenReportRequest Request,

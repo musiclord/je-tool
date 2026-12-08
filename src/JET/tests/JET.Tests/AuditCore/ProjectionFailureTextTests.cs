@@ -5,7 +5,7 @@ using Xunit;
 namespace JET.Tests.AuditCore;
 
 /// <summary>
-/// 欄位配對無法轉換時，同一欄同一種問題只寫一次處理方式，再依值列出列號；空白值寫成「空白」。
+/// 欄位配對無法轉換時，同一欄同一種問題只寫一次處理方式，再依值列出列號，空白值寫成「空白」。
 /// 預期文字都是手寫的固定答案，不從被測程式算出。
 /// </summary>
 public sealed class ProjectionFailureTextTests

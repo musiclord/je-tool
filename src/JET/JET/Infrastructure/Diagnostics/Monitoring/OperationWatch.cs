@@ -103,7 +103,7 @@ internal sealed class OperationWatch : IDisposable
 
         if (cancellationToken.CanBeCanceled)
         {
-            // 取消回呼只記下時間，不做其他事。
+            // 取消回呼只記下時間。
             _cancelRegistration = cancellationToken.UnsafeRegister(
                 static state => ((OperationWatch)state!).CancelRequested(),
                 this);
@@ -174,7 +174,7 @@ internal sealed class OperationWatch : IDisposable
                 _longestStatementTicks = sqlTicks;
             }
 
-            // 批次寫入每一列都用同一個命令執行同一段 SQL；和上一條是同一個字串時不再查表，省下整段 SQL 的雜湊。
+            // 批次寫入的每一列都用同一個命令執行同一段 SQL，所以和上一條是同一個字串時不再查表，省下整段 SQL 的雜湊。
             SqlTextStats stats;
             if (ReferenceEquals(sql, _lastSql) && _lastSqlStats is not null)
             {

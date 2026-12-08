@@ -15,13 +15,13 @@ public sealed class TrailingZeroThresholdTests
     [InlineData(4_782_562L * 10_000, 2L, 10_000, 6)]
     // 平均剛好 1,000,000：7 位數，6 個 0。
     [InlineData(2_000_000L * 10_000, 2L, 10_000, 6)]
-    // 平均 999,999.9999：整數部分 999,999 是 6 位數，5 個 0；小數不進位。
+    // 平均 999,999.9999 的整數部分 999,999 是 6 位數，所以是 5 個 0，小數不進位。
     [InlineData(9_999_999_999L, 1L, 10_000, 5)]
     // 平均 100：3 位數，2 個 0。
     [InlineData(300L * 100, 3L, 100, 2)]
     // 平均 99：2 位數，1 個 0。
     [InlineData(99L * 100, 1L, 100, 1)]
-    // 平均 9：舊版算出 0 個 0、每一筆都會選進來；JET 至少 1 個。
+    // 平均 9 時舊版算出 0 個 0，每一筆都會選進來，JET 則至少 1 個。
     [InlineData(9L * 100, 1L, 100, 1)]
     // 平均 0.5 元：整數部分是 0，仍是 1 個。
     [InlineData(50L, 1L, 100, 1)]
@@ -41,7 +41,7 @@ public sealed class TrailingZeroThresholdTests
     [Fact]
     public void FromGlTotals_CountsOnlyEntriesInTheGlPopulation()
     {
-        // 匯入 10 列，其中 8 列不在查核期間或過帳狀態不符，不列入 GL。平均只除以列入 GL 的 2 筆：4,782,562 / 2 = 2,391,281，6 個 0；
+        // 匯入 10 列，其中 8 列不在查核期間或過帳狀態不符，不列入 GL。平均只除以列入 GL 的 2 筆：4,782,562 / 2 = 2,391,281，是 6 個 0。
         // 如果誤除以匯入的 10 列，平均是 478,256，會變成 5 個 0。
         var totals = new GlTotals(
             PbcRowCount: 10,
@@ -64,7 +64,7 @@ public sealed class TrailingZeroThresholdTests
         Assert.Equal(5, TrailingZeroThreshold.FromCommittedGl(withTotals, 10_000));
     }
 
-    // 一條規則只有一個定義，尾零規則由尾數述詞比對全 0 樣態；這兩則測試核對樣態與位數範圍。
+    // 一條規則只有一個定義，尾零規則由尾數述詞比對全 0 樣態。這兩則測試核對樣態與位數範圍。
     [Fact]
     public void ZeroPattern_HasOneZeroPerDigit()
     {

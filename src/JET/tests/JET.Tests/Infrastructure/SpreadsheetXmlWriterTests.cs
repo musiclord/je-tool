@@ -60,7 +60,7 @@ public sealed class SpreadsheetXmlWriterTests
 
     /// <summary>
     /// 共用字串表的 count 要等於所有工作表參照它的格數，所以寫出程式數主要命名空間裡 t="s" 的 c 元素：
-    /// SDK 的元素、還沒解析的元素與從 XmlReader 複製的節點都算；inline string、數字、樣式屬性 s 與其他命名空間的 c 不算。
+    /// SDK 的元素、還沒解析的元素與從 XmlReader 複製的節點都算，inline string、數字、樣式屬性 s 與其他命名空間的 c 不算。
     /// </summary>
     [Fact]
     public void CellsReferringToTheSharedStringTable_AreCounted()
@@ -95,7 +95,7 @@ public sealed class SpreadsheetXmlWriterTests
     }
 
     /// <summary>
-    /// 已經是合法 XML 的位元組照原樣接在開始標記後面，例如收尾時從暫存檔複製的共用字串項目；開始標記先寫完整，
+    /// 已經是合法 XML 的位元組照原樣接在開始標記後面，例如收尾時從暫存檔複製的共用字串項目。開始標記先寫完整，
     /// 後面再寫的元素與結束標記接在這些位元組之後。
     /// </summary>
     [Fact]

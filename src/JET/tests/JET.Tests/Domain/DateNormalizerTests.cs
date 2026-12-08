@@ -53,7 +53,7 @@ public sealed class DateNormalizerTests
     [Theory]
     [InlineData("114/6/11", "2025-06-11")]   // 斜線分隔
     [InlineData("114.6.11", "2025-06-11")]   // 點分隔
-    [InlineData("1140611", "2025-06-11")]    // 7 位數（開啟時是民國年；關閉時是純數字而拒絕）
+    [InlineData("1140611", "2025-06-11")]    // 7 位數：民國年開啟時讀成民國年，關閉時是純數字而拒絕
     [InlineData("100/1/1", "2011-01-01")]    // 民國年下界 100（100 + 1911 = 2011）
     [InlineData("199/12/31", "2110-12-31")]  // 民國年上界 199（199 + 1911 = 2110）
     public void TryNormalize_RocFormats_ConvertWhenEnabled(string raw, string expected)
@@ -65,7 +65,7 @@ public sealed class DateNormalizerTests
     [Fact]
     public void TryNormalize_RocDisabled_SevenDigitOutsideSupportedSerialYears_IsRejected()
     {
-        // 純數字不當成序列值，一律拒絕；關閉民國年後，這個值不能讀成 5022 年的日期。
+        // 純數字不當成序列值，一律拒絕，所以關閉民國年後，這個值不會讀成 5022 年的日期。
         Assert.False(DateNormalizer.TryNormalize("1140611", RocOff, out var isoDate));
         Assert.Null(isoDate);
     }
@@ -179,7 +179,7 @@ public sealed class DateNormalizerTests
         Assert.False(DateNormalizer.TryNormalize(raw, RocOff, out _));
     }
 
-    // 年份與日都寫出來的寫法照常接受；時間裡的數字不算成日，月與日相同時要各有一個數字。
+    // 年份與日都寫出來的寫法照常接受。時間裡的數字不算成日，月與日相同時要各有一個數字。
     [Theory]
     [InlineData("June 11, 2025", "2025-06-11")]
     [InlineData("11 June 2025", "2025-06-11")]
@@ -213,7 +213,7 @@ public sealed class DateNormalizerTests
         Assert.Equal("2024-01-05", offResult);
     }
 
-    // 年份在前、四位數年份、用「-」分隔的寫法和用「/」分隔的一樣，照寫出來的年份讀成日期，年份可以是 0001 到 9999；
+    // 年份在前、四位數年份、用「-」分隔的寫法和用「/」分隔的一樣，照寫出來的年份讀成日期，年份可以是 0001 到 9999。
     // 分隔符號混用也和「/」「.」混用一樣接受。答案都是手寫的年月日。
     [Theory]
     [InlineData("1899-6-11", "1899-06-11")]
@@ -229,7 +229,7 @@ public sealed class DateNormalizerTests
         Assert.Equal(expected, offResult);
     }
 
-    // 民國年開啟時，用「-」分隔的三位數民國年和用「/」分隔的一樣換成西元（114 + 1911 = 2025）；關閉時讀不成日期。
+    // 民國年開啟時，用「-」分隔的三位數民國年和用「/」分隔的一樣換成西元（114 + 1911 = 2025），關閉時讀不成日期。
     [Theory]
     [InlineData("114-6-11", "2025-06-11")]
     [InlineData("114-06-11", "2025-06-11")]
@@ -287,7 +287,7 @@ public sealed class DateNormalizerTests
     }
 
     // 原因照案件的民國年選項與那一年實際的天數判斷，和讀日期用同一套寫法。每個案例先確認這個值在那個設定下讀不成日期。
-    // 位置都是手算的：三位數年份標年份；日曆上沒有的那一天標月或日，年份是 0 時標年份；
+    // 位置都是手算的。三位數年份標年份，日曆上沒有的那一天標月或日，年份是 0 時標年份。
     // 帶時間、寫成年月日或英文月份的寫法年份不在 1900 到 2100 年時，標出原文裡的四位數年份。
     [Theory]
     [InlineData("114/6/11", false, DateProblemKind.YearTooShort, 0, 3)]
@@ -317,7 +317,7 @@ public sealed class DateNormalizerTests
         Assert.Equal(new DateProblem(kind, start, length), DateNormalizer.DescribeUnrecognized(raw, options));
     }
 
-    // 日期後面接時間或時差時，原因和不接時的同一種寫法相同：日曆上沒有的那一天標出月或日，年份多打標出年份；
+    // 日期後面接時間或時差時，原因和不接時的同一種寫法相同，日曆上沒有的那一天標出月或日，年份多打時標出年份。
     // 三位數年份接時間時讀不成日期，不論民國年選項開或關都標出年份。每個案例先確認這個值在那個設定下讀不成日期，位置都是手算的。
     [Theory]
     [InlineData("2025-02-30T08:00:00Z", true, DateProblemKind.NoSuchDate, 8, 2)]
@@ -393,7 +393,7 @@ public sealed class DateNormalizerTests
     public void HasUnusualYear_IsTrueOutside1900Through2100(string isoDate, bool expected) =>
         Assert.Equal(expected, DateNormalizer.HasUnusualYear(isoDate));
 
-    // 讀取器對換算不出日期的日期型儲存格，交給投影帶小數點的序列文字；它是純數字，所以讀不成日期，
+    // 讀取器把換算不出日期的日期型儲存格當成帶小數點的序列文字交給投影。它是純數字，所以讀不成日期，
     // 確認配對時列為無法辨識的日期（工作流程見 ExcelNativeDateImportTests）。
     [Theory]
     [InlineData(73416d, "73416.0")]       // 2101-01-01
@@ -426,7 +426,7 @@ public sealed class DateNormalizerTests
     }
 }
 
-/// <summary>前後端共用的日期固定答案；每個原文對應民國年開啟與關閉兩種設定的結果，null 是無法辨識。</summary>
+/// <summary>前後端共用的日期固定答案。每個原文對應民國年開啟與關閉兩種設定的結果，null 是無法辨識。</summary>
 internal static class SharedDateFixture
 {
     internal static IReadOnlyDictionary<string, (string? RocEnabled, string? RocDisabled)> Cases { get; } = Load();

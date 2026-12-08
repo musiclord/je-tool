@@ -45,7 +45,7 @@ internal static class AccountMappingDifferenceQuery
             cursorCode = decoded[(kind.Length + 1)..];
         }
         await using var command = connection.CreateCommand();
-        // 第一頁的總數在同一語句裡用純量子查詢計算，寫法和 CountAsync 相同，可配對科目會因此多算一次；之後的頁不再計算總數。
+        // 第一頁的總數在同一語句裡用純量子查詢計算，寫法和 CountAsync 相同，可配對科目會因此多算一次。之後的頁不再計算總數。
         // SQLite 在同一語句裡讀的是同一份快照。
         command.CommandText = Cte(prefix, dialect) + $" SELECT account_number, account_name, "
             + (request.IncludeTotalCount ? $"(SELECT COUNT(*) FROM {table})" : "NULL") + $" AS total_count FROM {table} "

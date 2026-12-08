@@ -43,7 +43,7 @@ public sealed class MessageLogFrontendTests
             Assert.Contains($"Ui.run('{label}'", combined, StringComparison.Ordinal);
         }
 
-        // 成功時只留一則：有自己完成句的操作用 completionMessage，由 Ui.run 接上耗時記一則；
+        // 成功時只留一則：有自己完成句的操作用 completionMessage，由 Ui.run 接上耗時記一則。
         // 沒有選檔這類 resolved no-op 由 completionMessage 回傳空字串排除。
         Assert.True(
             Regex.Matches(combined, @"logCompletion\s*:\s*true|completionMessage\s*:").Count >= 13,

@@ -81,7 +81,7 @@ public sealed class MoneyScalingTests
     [Fact]
     public void TryParseAmount_SignedZeroAndNegativeUnaffectedByAccountingZeroRule()
     {
-        // "-0" 走 decimal 解析（不是會計零的路徑），結果是 0；負數照常解析。
+        // "-0" 走 decimal 解析（不是會計零的路徑），結果是 0。負數照常解析。
         Assert.True(MoneyScaling.TryParseAmount("-0", out var negZero));
         Assert.Equal(0m, negZero);
 
@@ -205,7 +205,7 @@ public sealed class MoneyScalingTests
 }
 
 /// <summary>
-/// 前後端共用的金額固定答案：每個原文對應金額存放倍率為 <see cref="MoneyScale"/> 時放大後的整數文字，null 表示不是有效金額；
+/// 前後端共用的金額固定答案：每個原文對應金額存放倍率為 <see cref="MoneyScale"/> 時放大後的整數文字，null 表示不是有效金額。
 /// 區間對應 ok、reversed、invalidFrom、invalidTo 或 invalidBoth。
 /// </summary>
 internal static class SharedAmountFixture

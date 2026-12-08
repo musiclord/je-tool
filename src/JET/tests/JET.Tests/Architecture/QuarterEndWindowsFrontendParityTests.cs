@@ -7,7 +7,7 @@ namespace JET.Tests.Architecture;
 
 /// <summary>
 /// 季末前借記收入的季底與查核期末視窗：前端讀回顯示自己計算視窗，必須和後端 <see cref="QuarterEndWindows"/>
-/// 對同一張邊界表格給出相同答案；前端那一半在前端測試讀同一個檔案。
+/// 對同一張邊界表格給出相同答案。前端那一半由前端測試讀同一個檔案核對。
 /// </summary>
 public sealed class QuarterEndWindowsFrontendParityTests
 {

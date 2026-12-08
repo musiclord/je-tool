@@ -4,7 +4,7 @@ using Xunit;
 namespace JET.Tests.Architecture;
 
 /// <summary>
-/// 下游的 GL 查詢要用投影寫好的 is_excluded 旗標。這項檢查只涵蓋驗證、預篩選、篩選、INF、標籤與報告的查詢；
+/// 下游的 GL 查詢要用投影寫好的 is_excluded 旗標。這項檢查只涵蓋驗證、預篩選、篩選、INF、標籤與報告的查詢。
 /// 原始資料的控制總數與預覽另有各自的檢查。
 /// </summary>
 public sealed class GlQueryOwnershipTests

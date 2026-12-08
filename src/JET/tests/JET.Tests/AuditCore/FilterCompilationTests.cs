@@ -42,7 +42,7 @@ public sealed class FilterCompilationTests
 
         var plan = builder.BuildPlan(scenario, Context);
 
-        // 欄位值條件先判斷空白（空白不列入）再比較；文字的空白判定走 SQLite 方言的 Trim。
+        // 欄位值條件先判斷空白再比較，空白不列入。文字是否空白由 SQLite 方言的 Trim 判定。
         var text = "(CASE WHEN ((g.description IS NULL OR " + SqliteDialect.Instance.Trim("g.description") + " = '')) THEN 0 "
             + "WHEN ((instr(UPPER(COALESCE(g.description, '')), @p0) > 0)) THEN 1 ELSE 0 END = 1)";
         const string amount = "(CASE WHEN (g.amount_scaled IS NULL) THEN 0 WHEN (ABS(g.amount_scaled) >= @p1) THEN 1 ELSE 0 END = 1)";
@@ -155,7 +155,7 @@ public sealed class FilterCompilationTests
     [Fact]
     public void BlankRecordCategoryScopedWhenChecked_UnavailableApprovalDate_NeverMatches_OtherCategoriesUnchanged()
     {
-        // 傳票核准日不可用時「核准日不在期間」不執行；核准日空白會算成不在期間，
+        // 傳票核准日不可用時不執行「核准日不在期間」，因為核准日空白會被算成不在期間，
         // 所以這時計數與明細用永遠不成立的條件。其他三類與核准日可用時照原本的條件。
         foreach (ISqlDialect dialect in new ISqlDialect[] { SqliteDialect.Instance })
         {

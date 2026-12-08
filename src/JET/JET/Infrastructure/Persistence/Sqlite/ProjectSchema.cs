@@ -5,7 +5,7 @@ using Microsoft.Data.Sqlite;
 namespace JET.Infrastructure;
 
 /// <summary>
-/// 首次發布之後才加進建表程式的表或欄位。較早建立的案件沒有它們，開啟時建立；欄位用 <see cref="AddColumnSql"/> 加上。
+/// 首次發布之後才加進建表程式的表或欄位。較早建立的案件沒有它們，開啟時才建立，欄位用 <see cref="AddColumnSql"/> 加上。
 /// </summary>
 internal sealed record ProjectSchemaAddition(string Table, string? Column, string? AddColumnSql)
 {
@@ -17,8 +17,8 @@ internal sealed record ProjectSchemaAddition(string Table, string? Column, strin
 
 /// <summary>
 /// 案件資料庫的結構：一份建表程式，加上首次發布之後新增的表與欄位清單。JET 不讀資料庫裡的版本紀錄，只比對結構。
-/// 已經建立的案件開啟時，和建表程式建出的表、欄位、索引與觸發程序比對：
-/// 全部都在時不寫入任何東西；缺少索引、觸發程序或清單上的表與欄位時，在一個交易裡補上；
+/// 已經建立的案件開啟時，和建表程式建出的表、欄位、索引與觸發程序比對。
+/// 全部都在時不寫入任何東西。缺少索引、觸發程序或清單上的表與欄位時，在一個交易裡補上。
 /// 缺少清單以外的表或欄位時，表示案件是首次發布以前的 JET 建立的，這時不開啟案件，檔案保持原狀。
 /// 案件裡多出建表程式沒有的表、欄位或索引時照常開啟，不讀也不改它們。
 /// </summary>
@@ -38,11 +38,11 @@ internal sealed class ProjectSchema
     /// <summary>建表程式。每一句都要能在已有資料的案件上重複執行而不改變資料。</summary>
     internal string CreateSql { get; }
 
-    /// <summary>首次發布之後新增的表與欄位，依加入的先後排列；補上時照這個順序執行。</summary>
+    /// <summary>首次發布之後新增的表與欄位，依加入的先後排列，補上時也照這個順序執行。</summary>
     internal IReadOnlyList<ProjectSchemaAddition> Additions { get; }
 
     /// <summary>
-    /// 只讀取、不寫入。結構齊全時回 false，需要補上索引、觸發程序或新增的表與欄位時回 true；
+    /// 只讀取、不寫入。結構齊全時回 false，需要補上索引、觸發程序或新增的表與欄位時回 true。
     /// 缺少不能補上的表或欄位時，用請使用者刪除後重建的訊息拒絕。
     /// </summary>
     internal async Task<bool> CheckAsync(DbConnection connection, CancellationToken cancellationToken)
@@ -53,9 +53,9 @@ internal sealed class ProjectSchema
     }
 
     /// <summary>
-    /// 在一個交易裡補齊結構：先依清單加上缺少的欄位，再執行建表程式建立缺少的表、索引與觸發程序；
+    /// 在一個交易裡補齊結構：先依清單加上缺少的欄位，再執行建表程式建立缺少的表、索引與觸發程序。
     /// 任何一句失敗，整個交易復原，資料庫保持原狀。取得交易後重新比對一次，另一條連線已經補好時不再執行。
-    /// 磁碟已滿、檔案唯讀或損毀這類認得的資料庫錯誤，照一般的資料庫錯誤回報，使用者才知道要處理的是檔案本身；
+    /// 磁碟已滿、檔案唯讀或損毀這類認得的資料庫錯誤，照一般的資料庫錯誤回報，使用者才知道要處理的是檔案本身。
     /// 另一個程式正在寫入而取不到交易，以及其他失敗，回報開啟失敗，請使用者關閉其他程式後再開啟。
     /// </summary>
     internal async Task CompleteAsync(DbConnection connection, CancellationToken cancellationToken)
@@ -141,7 +141,7 @@ internal sealed class ProjectSchema
         new(JetErrorCodes.InvalidProjectSchema, ProjectFolderMessages.OldVersionProject());
 
     /// <summary>
-    /// 在記憶體裡的空資料庫執行建表程式，取得現行結構；同一個程序只建一次。
+    /// 在記憶體裡的空資料庫執行建表程式，取得現行結構，同一個程序只建一次。
     /// 清單上的每一項都要指向建表程式裡的表與欄位，欄位也要附上新增欄位的語句，寫錯時這裡就失敗。
     /// </summary>
     private async Task<SchemaShape> BuildReferenceAsync()

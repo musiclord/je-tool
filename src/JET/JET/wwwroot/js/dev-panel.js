@@ -57,7 +57,7 @@
     });
   }
 
-  // 查詢真的開始時才記下這次查的資料表與起始列；另一項作業還在進行時，頁次停在畫面上那一頁。
+  // 查詢真的開始時才記下這次查的資料表與起始列。另一項作業還在進行時，頁次停在畫面上那一頁。
   function devQuery(offset) {
     var select = Ui.$('dev-table-select');
     if (!select || !select.value) { return; }

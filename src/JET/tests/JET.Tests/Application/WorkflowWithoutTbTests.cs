@@ -11,7 +11,7 @@ namespace JET.Tests.Application;
 
 /// <summary>
 /// 沒有 TB，或已匯入 TB 但還沒確認配對的案件，照使用者操作的順序走完資料驗證、預篩選、條件篩選、
-/// 匯出驗證報告與工作底稿。逐科目比對寫無法執行與原因，其他檢查照常；全部用程式生成的合成資料。
+/// 匯出驗證報告與工作底稿。逐科目比對寫無法執行與原因，其他檢查照常執行。全部用程式生成的合成資料。
 /// </summary>
 public sealed class WorkflowWithoutTbTests
 {

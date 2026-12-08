@@ -14,7 +14,7 @@ namespace JET.Infrastructure;
 /// 每一份明細都透過一個查詢讀完的讀取介面取得，不呼叫畫面的分頁查詢。
 ///
 /// 為什麼用 SAX（OpenXmlPartWriter），不用 ClosedXML：
-///   GL 資料可能達百萬列以上。ClosedXML 與 OpenXML DOM 要先把整張工作表建成記憶體裡的物件樹才寫出，會記憶體不足；
+///   GL 資料可能達百萬列以上。ClosedXML 與 OpenXML DOM 要先把整張工作表建成記憶體裡的物件樹才寫出，會記憶體不足。
 ///   SAX 逐個元素往前寫，記憶體用量有上限。所以 ClosedXML 只用在開發用的示範檔 DemoWorkbookWriter，底稿一律用 SAX 寫出。
 ///
 /// 為什麼用 inline string：
@@ -419,7 +419,7 @@ internal sealed partial class WorkingPaperWriter(
         }
     }
 
-    /// <summary>多欄欄標列：欄從 B 起，和 step1 系列的表頭一樣從 B 欄開始；欄標含換行，所以用 BoldWrap。</summary>
+    /// <summary>多欄欄標列：和 step1 系列的表頭一樣從 B 欄開始。欄標含換行，所以用 BoldWrap。</summary>
     private static IReadOnlyList<Cell> HeaderCells(SheetWriter sheet, uint row, IReadOnlyList<string> labels)
     {
         var cells = new List<Cell>(labels.Count);
@@ -444,7 +444,7 @@ internal sealed partial class WorkingPaperWriter(
 
     /// <summary>
     /// 高風險情境的欄清單。把「step4 用全部所選 position」與「step4-1 只用所選情境中 rowHitCount&gt;0 的 position」
-    /// 先算成依序排好的 position 清單；寫出程式依清單順序加欄標，再逐列看那一列的 matchedPositions
+    /// 先算成依序排好的 position 清單。寫出程式依清單順序加欄標，再逐列看那一列的 matchedPositions
     /// 有沒有某個 position，有就寫 Y。新增情境欄時不必改寫出程式。
     ///
     /// <see cref="Scenarios"/> 是 step3 的列，含 name、rationale 與 voucherHitCount，依 position 由小到大排。
@@ -570,7 +570,7 @@ internal sealed partial class WorkingPaperWriter(
 
     /// <summary>
     /// 國定假日與補班日的日期顯示：資料庫存 yyyy-MM-dd，底稿寫成 yyyy/MM/dd。
-    /// 匯入時已經把日期整理成 yyyy-MM-dd；讀到其他寫法時照原樣寫出，不猜測也不修改。
+    /// 匯入時已經把日期整理成 yyyy-MM-dd，讀到其他寫法時照原樣寫出。
     /// </summary>
     private static string DisplayDate(string isoDate)
     {
@@ -691,9 +691,9 @@ internal sealed partial class WorkingPaperWriter(
                 templateValidations: templateValidations,
                 lockedArea: lockedArea);
 
-        /// <param name="pageLayout">第一頁的檢視與列印版面，續頁照著寫；沒有給時續頁不寫這些設定。</param>
+        /// <param name="pageLayout">第一頁的檢視與列印版面，續頁照著寫。沒有給時續頁不寫這些設定。</param>
         /// <param name="unlockedColumns">
-        /// 有鎖定區的續頁用：各欄要套上的不鎖定樣式，由左到右分段蓋滿每一欄；以及沒有設定寬度的欄要用的範本預設欄寬。
+        /// 有鎖定區的續頁用的兩樣資料：各欄要套上的不鎖定樣式，由左到右分段蓋滿每一欄，以及沒有設定寬度的欄要用的範本預設欄寬。
         /// </param>
         internal static SheetWriter CreateContinuation(
             string name,
@@ -805,7 +805,7 @@ internal sealed partial class WorkingPaperWriter(
             WriteRowCore(rowIndex, cells);
         }
 
-        /// <summary>記錄一個合併範圍（例如 "B1:O1"）；依 schema 規範，實際寫出會延後到 sheetData 關閉之後。</summary>
+        /// <summary>記錄一個合併範圍（例如 "B1:O1"）。依 schema 規範，實際寫出會延後到 sheetData 關閉之後。</summary>
         public void AddMerge(string range)
         {
             _merges.Add(range);
@@ -827,7 +827,7 @@ internal sealed partial class WorkingPaperWriter(
         public void Protect() => _protect = true;
 
         /// <summary>
-        /// 建立 inline-string 文字儲存格；空字串會視為空白儲存格，不輸出值但保留樣式。超過 Excel 每格上限的文字寫到上限並註明已截斷，
+        /// 建立 inline-string 文字儲存格。空字串視為空白儲存格，不輸出值但保留樣式。超過 Excel 每格上限的文字寫到上限並註明已截斷，
         /// 記在這張工作表的截斷格數。照範本原樣保留的工作表不寫資料列，沒有工作表可記，文字照原樣寫出。
         /// </summary>
         public Cell TextCell(uint rowIndex, uint column, string? value, uint style = WorkingPaperStyles.Default)
@@ -1056,7 +1056,7 @@ internal sealed partial class WorkingPaperWriter(
                     return;
                 }
 
-                // 整列一次寫出：記憶體只放目前這一列；用型別寫出整列，比手動拆成開始標記、文字與結束標記安全。
+                // 整列一次寫出，記憶體只放目前這一列。用型別寫出整列，比手動拆成開始標記、文字與結束標記安全。
                 _writer!.WriteElement(row);
             }
             catch (Exception error) when (Fault(error, cells))

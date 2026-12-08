@@ -62,7 +62,7 @@ public sealed class OverviewConcentrationFrontendTests
         Assert.DoesNotContain(".reduce(", source, StringComparison.Ordinal);
         Assert.DoesNotContain("+=", source, StringComparison.Ordinal);
 
-        // 只鏡射既有欄位；不得自行呼叫後端或改寫任何狀態。
+        // 前端只鏡射既有欄位，不自行呼叫後端，也不改寫任何狀態。
         Assert.DoesNotContain("JetApi", source, StringComparison.Ordinal);
         Assert.DoesNotContain("JetStore", source, StringComparison.Ordinal);
 

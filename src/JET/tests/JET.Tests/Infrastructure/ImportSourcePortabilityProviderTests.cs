@@ -74,7 +74,7 @@ public sealed class ImportSourcePortabilityProviderTests
         });
     }
 
-    /// <summary>讀檔路徑與呼叫端給的檔名都是完整路徑；存放層只能留下最後一段。</summary>
+    /// <summary>讀檔路徑與呼叫端給的檔名都是完整路徑，存放層只能留下最後一段。</summary>
     private static ImportSourceDescriptor RootedSource(string rootPath, string fileName) => new(
         Path.GetFullPath(Path.Combine(rootPath, "machine-a", "imports", fileName)),
         Path.GetFullPath(Path.Combine(rootPath, "untrusted-display-name", fileName)),

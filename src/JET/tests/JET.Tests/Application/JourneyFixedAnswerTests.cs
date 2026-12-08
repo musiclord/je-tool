@@ -139,7 +139,7 @@ public sealed class JourneyFixedAnswerTests
         ("D2", 2, "1"), ("D2", 5, "2")
     ];
 
-    /// <summary>不配對 lineItem 的欄位配對，金額借貸分欄；種子資料只有借方有金額。</summary>
+    /// <summary>不配對 lineItem、金額借貸分欄的欄位配對。種子資料只有借方有金額。</summary>
     private static GlMappingSpec DualSpec() => new(
         new Dictionary<string, string>
         {

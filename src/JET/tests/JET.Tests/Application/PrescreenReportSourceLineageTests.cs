@@ -45,7 +45,7 @@ public sealed class PrescreenReportSourceLineageTests
         var headers = Enumerable.Range(1, catalog.Count)
             .Select(column => r2.Cell(1, column).GetString())
             .ToArray();
-        // 每一個來源欄照來源檔的位置出現一次。已配對的來源欄寫配對後的名稱，沒有配對的照舊寫來源欄名；
+        // 每一個來源欄照來源檔的位置出現一次。已配對的來源欄寫配對後的名稱，沒有配對的照舊寫來源欄名。
         // 這份配對的金額用借方旗標判斷借貸，金額與借方旗標兩欄沒有在原位置改名，所以也寫來源欄名。
         var expected = catalog.Select(name => name switch
             {

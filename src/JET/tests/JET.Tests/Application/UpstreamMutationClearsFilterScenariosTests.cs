@@ -9,7 +9,7 @@ namespace JET.Tests.Application;
 
 /// <summary>
 /// 上游修改會清除下游：會讓篩選結果過期的上游修改，要在同一筆交易內清掉全部已儲存情境與命中，
-/// 回應以 <c>invalidatedResults.filterScenarios</c> 告知畫面；試算表與總帳的修改使用同一條規則。
+/// 回應以 <c>invalidatedResults.filterScenarios</c> 告知畫面。試算表與總帳的修改使用同一條規則。
 /// </summary>
 public sealed class UpstreamMutationClearsFilterScenariosTests
 {
@@ -65,7 +65,7 @@ public sealed class UpstreamMutationClearsFilterScenariosTests
             invalidated.EnumerateObject().Select(item => item.Name).Order(StringComparer.Ordinal));
         Assert.True(invalidated.GetProperty("filter").GetBoolean());
         Assert.True(invalidated.GetProperty("filterScenarios").GetBoolean());
-        // 重新匯入 GL 或 TB、重新確認 GL 或 TB 的配對，才會清除科目配對；其他上游事件不會。
+        // 只有重新匯入 GL 或 TB、重新確認 GL 或 TB 的配對，才會清除科目配對。
         Assert.Equal(action is "import.gl.fromFile" or "import.tb.fromFile" or "mapping.commit.gl" or "mapping.commit.tb",
             invalidated.GetProperty("accountMapping").GetBoolean());
         // 情境已清掉，沒有可以重跑的篩選，所以第五步回到從未執行的預設狀態。

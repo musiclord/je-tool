@@ -5,7 +5,7 @@ using Xunit;
 namespace JET.Tests.Architecture;
 
 /// <summary>
-/// 報告範本固定的數量只定義一次：INF 樣本數在 AuditCore 一個常數，第四步驗證與 INF 報告都引用它，範本的樣本列數也要相符；
+/// 報告範本固定的數量只定義一次：INF 樣本數在 AuditCore 一個常數，第四步驗證與 INF 報告都引用它，範本的樣本列數也要相符。
 /// 條件篩選報告的情境列從第 5 列起，列數就是已儲存情境上限。
 /// </summary>
 public sealed class ReportTemplateConstantOwnershipTests
@@ -25,7 +25,7 @@ public sealed class ReportTemplateConstantOwnershipTests
         Assert.Contains("InfSampling.DefaultSampleSize", report, StringComparison.Ordinal);
         Assert.DoesNotContain("= 59;", report, StringComparison.Ordinal);
 
-        // 範本的樣本列從第 53 列起，A 欄寫「1.」到「59.」；常數和範本一起改才會一致。
+        // 範本的樣本列從第 53 列起，A 欄寫「1.」到「59.」，常數和範本要一起改才會一致。
         using var workbook = new XLWorkbook(ProductSources.TemplatePath("INFReport.xlsx"));
         var sheet = workbook.Worksheet(1);
         Assert.Equal("1.", sheet.Cell(53, 1).GetString());

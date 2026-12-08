@@ -6,7 +6,7 @@ namespace JET.Tests.Domain;
 
 /// <summary>
 /// 檔案沒有 JET 記下的隱藏配對時，從「自動化工具-檔案欄位資訊」看得見的對照表推得草稿。
-/// 三種寫法都要認得：舊版的寫法、新版 JET 較早版本把欄名加【】的寫法，以及目前欄名不加符號的寫法；欄名都是合成的。
+/// 三種寫法都要認得：舊版的寫法、新版 JET 較早版本把欄名加【】的寫法，以及目前欄名不加符號的寫法。欄名都是合成的。
 /// </summary>
 public sealed class FieldInfoSheetMappingTests
 {
@@ -410,7 +410,7 @@ public sealed class FieldInfoSheetMappingTests
         Assert.Empty(result.Unmatched);
     }
 
-    // 舊版 A 欄寫原欄名，來源欄本來就叫 JET 欄名時 A 欄和 E 欄相同，算同名配對；目前資料沒有這一欄時照樣寫進草稿，由 handler 列出重選。
+    // 舊版 A 欄寫原欄名，來源欄本來就叫 JET 欄名時 A 欄和 E 欄相同，算同名配對。目前資料沒有這一欄時照樣寫進草稿，由 handler 列出重選。
     // 傳票文件項次_JE_S 例外：目前的寫法裡自動編號也寫成這樣，只有目前資料有這一欄時才算配對，見 Infer_CurrentWritingLineItemRow_IsAMappingOnlyWhenTheSourceColumnHasThatName。
     [Fact]
     public void Infer_LegacySourceAlreadyNamedLikeTheJetField_IsASameNameMapping()
@@ -456,7 +456,7 @@ public sealed class FieldInfoSheetMappingTests
         Assert.Empty(result.Unmatched);
     }
 
-    // 較早版本同名改名的 A 欄寫成「【X】」，算配對；沒有括號、A 欄和 E 欄相同的是系統產生，例如自動編號的傳票文件項次_JE_S。
+    // 較早版本同名改名的 A 欄寫成「【X】」，算配對。沒有括號、A 欄和 E 欄相同的是系統產生的欄，例如自動編號的傳票文件項次_JE_S。
     [Fact]
     public void Infer_MarkedWritingSameNameRenameIsAMappingButTheAutoNumberIsNot()
     {
@@ -477,7 +477,7 @@ public sealed class FieldInfoSheetMappingTests
         Assert.Empty(result.Unmatched);
     }
 
-    // 較早版本說明句的欄名本身有「】」時：單一欄名去掉最外層括號再找；金額加借貸別的句子有固定的分隔，照樣讀得出來。
+    // 較早版本說明句的欄名本身有「】」時，單一欄名去掉最外層括號再找，金額加借貸別的句子有固定的分隔，照樣讀得出來。
     // 兩種都不套舊版「-」的規則。借貸別句的欄名可以有「】」。
     [Fact]
     public void Infer_MarkedWritingAmountWithBracketsInsideTheName_ReadsTheNamesWithoutTheLegacyDashRule()
@@ -504,7 +504,7 @@ public sealed class FieldInfoSheetMappingTests
         Assert.Empty(sided.Unmatched);
     }
 
-    // 只填貸方代碼時，較早版本與目前的寫法都寫「貸方為「C」」；讀回貸方代碼，不要求填借方代碼。
+    // 只填貸方代碼時，較早版本與目前的寫法都寫「貸方為「C」」。讀回時只帶貸方代碼，不要求填借方代碼。
     [Fact]
     public void Infer_AmountWithOnlyACreditCode_ReadsTheCreditCode()
     {
@@ -524,7 +524,7 @@ public sealed class FieldInfoSheetMappingTests
         Assert.Empty(result.Unmatched);
     }
 
-    // 來源欄名本身有括號時，較早版本的配對前欄位名稱是「【【舊】地區】」：外層括號裡的括號成對，去掉最外層；
+    // 來源欄名本身有括號時，較早版本的配對前欄位名稱是「【【舊】地區】」，外層括號裡的括號成對，只去掉最外層。
     // 過帳狀態的說明句也照樣讀出欄名。
     [Fact]
     public void Infer_SourceColumnNamesWithBrackets_AreReadWithoutTheOuterBrackets()
@@ -579,7 +579,7 @@ public sealed class FieldInfoSheetMappingTests
     }
 
     // 較早版本改名列的 A 欄一律寫「【來源欄名】」。來源欄名本身的括號不成對時（「A】」「【舊地區」），照樣只去掉最外層，
-    // 不靠模糊比對；目前資料另有正規化後相同的欄（「A」「舊地區」）時也對得回去。
+    // 不靠模糊比對。目前資料另有正規化後相同的欄（「A」「舊地區」）時也對得回去。
     [Fact]
     public void Infer_RenamedSourceWithUnpairedBrackets_DropsOnlyTheOuterBrackets()
     {
@@ -599,7 +599,7 @@ public sealed class FieldInfoSheetMappingTests
         Assert.Empty(result.Unmatched);
     }
 
-    // 較早版本的寫法裡，借貸方判斷欄的欄名本身整格加了【】時，原樣留著的那一列 A 欄是「【DC】」；依它的欄位型態判斷借貸標誌。
+    // 較早版本的寫法裡，借貸方判斷欄的欄名本身整格加了【】時，原樣留著的那一列 A 欄是「【DC】」，借貸標誌依這一列的欄位型態判斷。
     // 第二份另有來源欄「DC」改名成數字型態的攸關資料元素，A 欄也寫「【DC】」，仍依原樣留著、文字型態的那一列判斷。
     [Fact]
     public void Infer_DrCrColumnNamedWithBrackets_UsesItsFieldType()
@@ -841,7 +841,7 @@ public sealed class FieldInfoSheetMappingTests
     }
 
     // 不加括號的金額算式裡，欄名本身可能有「-」或「 - 」，借貸兩欄之間照舊版寫「-」不空格。用表上列出的來源欄確認讀法：
-    // 整段是一個列出的欄名就是單一金額；在某個「-」切開、去掉兩邊空白後兩段都是列出的欄名就是借貸兩欄。目前匯入的欄位另有切開後的名稱也不影響。
+    // 整段是一個列出的欄名就是單一金額，在某個「-」切開、去掉兩邊空白後兩段都是列出的欄名就是借貸兩欄。目前匯入的欄位另有切開後的名稱也不影響。
     [Fact]
     public void Infer_PlainAmountWithDashes_UsesTheOnlyReadingListedOnTheSheet()
     {
@@ -861,7 +861,7 @@ public sealed class FieldInfoSheetMappingTests
         AssertDual(dual, "借方-金額", "貸方 - 金額");
     }
 
-    // 整段和切開後的兩段都列在表上時，看不出是一個欄名還是兩欄相減，不帶入金額，列出請使用者在第三步選；來源寫說明句冒號後的算式。
+    // 整段和切開後的兩段都列在表上時，看不出是一個欄名還是兩欄相減，不帶入金額，列出請使用者在第三步選。來源寫說明句冒號後的算式。
     [Fact]
     public void Infer_PlainAmountReadableBothWays_ListsTheAmountForTheAuditor()
     {
@@ -879,7 +879,7 @@ public sealed class FieldInfoSheetMappingTests
     }
 
     // TB 期末與期初各分借貸的算式照舊版寫「(期末借 - 期末貸) - (期初借-期初貸)」。欄名本身有「-」與「 - 」時，
-    // 用表上列出的來源欄確認切法；有兩種切法都對得上時看不出來，不帶入金額，列出請使用者選。
+    // 用表上列出的來源欄確認切法。兩種切法都對得上時看不出是哪一種，不帶入金額，列出請使用者選。
     [Fact]
     public void Infer_TbPlainOpeningAndClosingBySide_UsesTheSplitListedOnTheSheetOrListsTheAmount()
     {
@@ -932,7 +932,7 @@ public sealed class FieldInfoSheetMappingTests
     }
 
     // 目前的寫法同名改名和自動編號的傳票文件項次_JE_S 寫得一樣（A 欄和 E 欄相同、沒有括號）。
-    // 同一段有讓名成「傳票文件項次_JE_S（來源）」的列時是自動編號；沒有讓名列時，目前匯入的 GL 有一字不差叫這個名稱的欄才算配對。
+    // 同一段有讓名成「傳票文件項次_JE_S（來源）」的列時是自動編號。沒有讓名列時，目前匯入的 GL 有一字不差叫這個名稱的欄才算配對。
     [Theory]
     [InlineData(true, true, false)]
     [InlineData(false, true, true)]

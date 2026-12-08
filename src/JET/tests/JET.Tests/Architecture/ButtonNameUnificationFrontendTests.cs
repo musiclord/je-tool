@@ -4,7 +4,7 @@ using Xunit;
 namespace JET.Tests.Architecture;
 
 /// <summary>
-/// 同一個動作的按鈕在各步驟用同一個名稱；按下後的作業名稱、提示句與報讀名稱也照畫面上的字寫。
+/// 同一個動作的按鈕在各步驟用同一個名稱，按下後的作業名稱、提示句與報讀名稱也照畫面上的字寫。
 /// 每項逐字鎖住畫面字樣。程式註解不算畫面文字，檢查前先移除。
 /// </summary>
 public sealed class ButtonNameUnificationFrontendTests
@@ -44,7 +44,7 @@ public sealed class ButtonNameUnificationFrontendTests
     [Fact]
     public void SavedScenarioMenu_UsesTheVerbsOfTheUnsavedScenarioDialog()
     {
-        // 「操作」選單的「編輯」「複製」和「篩選情境尚未儲存」對話框用同一組動詞；
+        // 「操作」選單的「編輯」「複製」和「篩選情境尚未儲存」對話框用同一組動詞。
         // 對話框的內文與兩顆按鈕都由這個動詞組成。
         var saved = Script("steps", "filter-step-saved.js");
         Assert.Contains("data-action=\"edit-scenario\" data-index=\"' + i + '\">編輯</button>", saved, StringComparison.Ordinal);
@@ -60,7 +60,7 @@ public sealed class ButtonNameUnificationFrontendTests
     [Fact]
     public void UnsavedAccountCategoryDialog_NamesTheActionTheAuditorPressed()
     {
-        // 改動會被丟掉時，第二顆按鈕寫「不儲存，直接」接使用者按下的按鈕名稱；改動留在畫面上時寫「先不儲存」。
+        // 改動會被丟掉時，第二顆按鈕寫「不儲存，直接」再接使用者按下的按鈕名稱。改動留在畫面上時寫「先不儲存」。
         var core = Script("ui-core.js");
         Assert.Contains("confirmPendingAccountCategories('退出後，這些改動不會保留。', '不儲存，直接退出')", core, StringComparison.Ordinal);
         Assert.Contains("confirmPendingAccountCategories('回首頁後，這些改動不會保留。', '不儲存，直接回首頁')", core, StringComparison.Ordinal);
@@ -79,7 +79,7 @@ public sealed class ButtonNameUnificationFrontendTests
     [Fact]
     public void ExportThatRunsPrescreenFirst_NamesItsOperationAfterTheButton()
     {
-        // 第六步要先執行預篩選時，按鈕與按下後的作業名稱同一個字；已有預篩選結果時，作業名稱是「產生工作底稿與預篩選報告」。
+        // 第六步要先執行預篩選時，按鈕與按下後的作業名稱用同一組字。已有預篩選結果時，作業名稱是「產生工作底稿與預篩選報告」。
         var export = Script("steps", "export-step.js");
         Assert.Contains("if (plan.needsRun) { return '先執行預篩選並產生底稿'; }", export, StringComparison.Ordinal);
         Assert.Contains("Ui.run('先執行預篩選並產生底稿'", export, StringComparison.Ordinal);
@@ -89,7 +89,7 @@ public sealed class ButtonNameUnificationFrontendTests
     [Fact]
     public void ManualAutoPrompts_NameTheCurrentSelectorAndItsOptions()
     {
-        // 第三步人工與自動分錄的下拉選單叫「如何區分人工與自動」，選項是「只指定人工代碼」等；
+        // 第三步人工與自動分錄的下拉選單叫「如何區分人工與自動」，選項是「只指定人工代碼」等。
         // 提示句與確認配對失敗的原因都照這個標籤與選項寫。
         var mapping = Script("steps", "mapping-step.js");
         Assert.Contains("<label>如何區分人工與自動<select", mapping, StringComparison.Ordinal);
@@ -140,7 +140,7 @@ public sealed class ButtonNameUnificationFrontendTests
         Assert.Contains("data-action=\"dev-log-export-file\">輸出診斷日誌</button>", Script("dev-log-panel.js"), StringComparison.Ordinal);
         // 步驟鎖定時列出的前置工作用畫面上的作業名稱「開啟案件」。
         Assert.Contains("missing.push('建立或開啟案件');", Script("ui-core.js"), StringComparison.Ordinal);
-        // 兩份清單的完成句和按鈕「上傳…清單」同一個動詞；選檔視窗的標題都以「選擇」開頭。
+        // 兩份清單的完成句和按鈕「上傳…清單」用同一個動詞，選檔視窗的標題都以「選擇」開頭。
         var import = Script("steps", "import-step.js");
         Assert.Contains("'國定假日清單上傳完成：' + Ui.countText(data.count) + ' 天。'", import, StringComparison.Ordinal);
         Assert.Contains("'補班日清單上傳完成：' + Ui.countText(data.count) + ' 天。'", import, StringComparison.Ordinal);
@@ -157,7 +157,7 @@ public sealed class ButtonNameUnificationFrontendTests
         // 「加入」念出要加入什麼，取自旁邊的標籤與輸入框。
         Assert.Contains("data-child-add aria-label=\"加入子條件\">加入</button>", rules, StringComparison.Ordinal);
         Assert.Contains("data-date-add aria-label=\"加入日期\">加入</button>", Script("filter-values.js"), StringComparison.Ordinal);
-        // 選單按鈕和它打開的選單同一個報讀名稱；資料預覽念出要看哪一份資料。
+        // 選單按鈕和它打開的選單用同一個報讀名稱，資料預覽按鈕則念出要看哪一份資料。
         var validate = Script("steps", "validate-step.js");
         Assert.Contains("aria-controls=\"account-mapping-more\" aria-label=\"更多科目配對範本操作\">更多</button>", validate, StringComparison.Ordinal);
         Assert.Contains("data-action=\"preview-account-mapping\" aria-label=\"資料預覽：科目配對\">資料預覽</button>", validate, StringComparison.Ordinal);

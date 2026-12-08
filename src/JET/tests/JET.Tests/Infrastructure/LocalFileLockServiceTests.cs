@@ -135,7 +135,7 @@ public sealed class LocalFileLockServiceTests
     }
 
     /// <summary>
-    /// 鎖檔的位置被資料夾占住時，開案會寫出無法開啟與下一步，這個案件不會被鎖定；資料夾移走後就照常鎖定。
+    /// 鎖檔的位置被資料夾占住時，開案會寫出無法開啟與下一步，這個案件不會被鎖定。資料夾移走後就照常鎖定。
     /// </summary>
     [Fact]
     public async Task Acquire_WhenTheLockLocationIsAFolder_SaysTheCaseCannotOpen_AndWorksOnceTheFolderIsGone()

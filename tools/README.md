@@ -39,6 +39,9 @@ Context 自己的行為由 `Contract -ContractScenario Context` 驗證。
 公開測試，至少要找到 3,000 個案例。`public-skip-policy.json` 目前沒有允許略過的群組，任何跳過都會讓公開測試失敗。
 
 `Focused`、`Public` 與 `Package` 讓不同測試類別平行執行，同時執行的類別數等於 CPU 執行緒數；同一類別裡的測試依序執行。
+`tools/verify.ps1` 目前沒有限制 CPU 用量的參數。吃滿 CPU 的命令執行前先問使用者方不方便（裁定 2026-12-08-06），
+哪些命令算吃滿 CPU 見 `AGENTS.md`「測試」。使用者要求限制用量時怎麼做，見 `.agents/harness/development-workflow.md`「驗收與關閉」。
+執行前先確認這次要帶的參數與條件，避免漏了參數又重跑，見同一節（裁定 2026-12-08-39）。
 檢查實際經過時間上限的測試放在 `TimingSensitive` 集合，等其他測試結束後單獨執行。`Excel`
 仍逐一執行。xUnit 依 UniqueID 排定類別先後，同一個 clone 路徑每次順序相同；`src/JET/tests/JET.Tests/LongRunningFirstCollectionOrderer.cs`
 把耗時最長的 `ActionShapeContractTests` 排第一，避免它最後獨自拖長整段測試。
@@ -61,8 +64,9 @@ pwsh -NoProfile -File tools/verify.ps1 -Command Mutation -Configuration Release 
 
 每次上限 1,800 秒、同時一個工作程序、較低優先權。工具先完成篩選與取消檢查，再建立產品檔案的工作樹副本：
 檔案清單取自 Git，包含 `global.json`、`src/JET` 底下已追蹤與未追蹤但未被忽略的檔案，以及 `src/JET` 專案從 `tools/` 連結進來的原始碼，
-所以包含尚未提交的修改，不掃描被忽略的本機設定或私人資料。只執行指定的公開測試類別，固定排除 PrivateCase、Provider 和 Scale，
-並核對每次實際送出的測試身分。
+所以包含尚未提交的修改，不掃描被忽略的本機設定或私人資料。只執行指定的公開測試類別，排除標成 `Scale` 的大資料量測試，
+並核對每次實際送出的測試身分。篩選參數寫在 `harness/mutation/JetMtpBoundary.cs`，裡面另外列著 `PrivateCase` 與 `Provider` 兩個標記。
+這兩類測試都已經刪除，現在沒有測試帶這兩個標記，所以實際排除的只有 `Scale`。
 
 工具來源固定為 Stryker `30005a2f52c53ac2b0de49a90145f326ea43d675`，相容修補與雜湊見 `harness/mutation/`。它尚未正式發行，
 畫面仍顯示上游版本字樣 `4.16.0`，實際來源以固定 revision、修補雜湊與收據中的工具雜湊為準；官方日後提供等價行為時，
@@ -135,6 +139,7 @@ EdgeDriver 或網路下載。這些結果不代表原生檔案對話框已驗收
 原生 Excel 部分只驗證開啟、重算和另存副本，沒有操作範本原檔填寫，也沒有測試 Excel 佔用中的再次匯出。
 驅動程式只能選設定檔中的六種合成工作簿，可在使用者已開啟 Excel 時執行，但只管理本次建立、已確認 PID 的 Excel 行程；
 Excel 不可用、工作簿無法開啟或無法證明行程歸屬時，結果是 `blocked`。這條路線不讀 `data/test-case/`。
+這條路線也算吃滿 CPU 的工作，執行前先問使用者方不方便，見 `AGENTS.md`「測試」（裁定 2026-12-08-36）。
 
 ### ReleaseCandidate
 
@@ -159,8 +164,8 @@ Restore、Gui 與 Excel 驅動程式自己管理的程序，以及 `Mutation` �
 `Documentation` 檢查目前仍有效的文件與 AI Agent 轉接檔。缺檔、必要指向缺漏及已確認過時的事實會失敗；不自然用語只列為提醒。
 檢查哪些檔案以 `documentation-check.json` 的 `files` 為準，沒有列進去的檔案不會被檢查；現行計畫在進行期間要列進去。
 `documentation-check.json` 的 `styleWarnings` 比對固定片語，`stylePatterns` 用正規表示式抓符號代句與工作用語，程式碼不檢查。
-`sizeLimits` 依文件類型設長度上限，超過就失敗：現行計畫 1,024 KiB；裁定總表 2,048 KiB；名詞表 1,024 KiB；前端說明 200,000 位元組，設定檔寫成 195.3125 KiB；系統規格 320 KiB；action 契約 160 KiB；
-Excel 讀寫規範與它的核對表 30 KiB；其他現行文件與 Agent 文件 64 KiB；歷史文件不設上限（裁定 2026-11-02-04，裁定總表的上限見 2026-11-06-14，現行計畫的上限見 2026-11-11-14，名詞表的上限見 2026-11-12-15，前端說明的上限見 2026-11-12-37，系統規格的上限見 2026-11-24-18，其他現行文件的上限見 2026-11-17-09）。
+`sizeLimits` 設文件長度上限，超過就失敗：每一份受檢查的檔案都是 2,048 KiB，歷史文件不設上限
+（裁定 2026-11-02-04，上限的數字見 2026-12-08-66）。
 `rulingLocations` 核對裁定總表「落實位置」寫的檔案都存在；`rulingReferences` 核對 `src/JET` 與 `tools` 裡寫的「裁定 編號」都是現行裁定；
 `retiredNames` 在 `src/JET/JET` 找名詞表「不再使用的名稱」列的舊名稱，註解也算；`tableNames` 核對 SQLite 建立的表都列在名詞表，
 名詞表列的表也都還存在。架構圖表另由 [`harness/architecture/`](harness/architecture/README.md) 檢查，結果寫在文件報告的
@@ -250,6 +255,9 @@ try {
 組成發布副本、掃描，再建置並執行 C# 與前端測試，通過後才寫進 je-tool-clean。這些建置與測試檢查的是發布副本，
 不留收據，也不能代替這個儲存庫的 `Public`。參數、每一步做什麼，以及 GD 測試環境怎麼取得程式，見
 [`harness/release-copy/README.md`](harness/release-copy/README.md)。
+SAT 流程中要改用開發版較新的提交當首次送審版本時，照同一份說明的「改指定首次送審的版本」做（裁定 2026-12-08-20）。
+工具加上 `-CommitMessageFile` 會在發布副本提交，加上 `-Push` 會推送，所以和這個儲存庫的提交推送一樣，要等使用者明確指示才執行。
+同步時工具會建置並執行 C# 與前端測試，會占用 CPU，所以執行前同樣先問使用者方不方便（裁定 2026-12-08-06）。
 
 ## 名稱與目錄分工
 

@@ -123,7 +123,7 @@ public sealed class MappingValueProfileHandlerTests
         Assert.Equal(50, repository.Limit);
     }
 
-    // 「讀取來源值」依往下填補的勾選先填補再計數；沒帶時照原樣，帶了才交給資料庫實作。
+    // 「讀取來源值」依往下填補的勾選先填補再計數，只有勾選時才要資料庫實作填補。
     [Theory]
     [InlineData("""{ "dataset": "gl", "sourceColumn": "Status" }""", false)]
     [InlineData("""{ "dataset": "gl", "sourceColumn": "Status", "fillDown": false }""", false)]

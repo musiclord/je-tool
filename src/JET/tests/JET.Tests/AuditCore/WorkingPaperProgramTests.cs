@@ -209,7 +209,7 @@ public sealed class WorkingPaperProgramTests
     {
         // step4-1 沒有傳票日期來源欄的排除。
         // step4-1 依欄位的來歷挑 JET 欄位，不看欄名結尾。ROW_TOKEN_JE、CUSTOM_FLAG_JE_S
-        // 是沒有配對的原始來源欄，斷言它們不出現；過帳碼_JE 照舊版 JET 列入。
+        // 是沒有配對的原始來源欄，斷言它們不出現。過帳碼_JE 照舊版 JET 列入。
         var definitions = new[]
         {
             Field(1, "ROW_TOKEN_JE", origin: FieldInfoOrigin.Source),

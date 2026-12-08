@@ -97,7 +97,7 @@
       Ui.completenessEligibility(state.results.validate).isEligible;
   }
 
-  // 第五步只改情境名稱與動機時呼叫。勾選是照情境版本記的，版本一換就會回到全部勾選；
+  // 第五步只改情境名稱與動機時呼叫。勾選是照情境版本記的，版本一換就會回到全部勾選。
   // 改名只換版本、情境沒有增減也沒有換順序，所以把目前的勾選接到新版本上。
   Ui.keepExportScenarioSelection = function (previousRevision, nextRevision) {
     if (selectedScenarioPositions !== null && selectionRevision === previousRevision) { selectionRevision = nextRevision; }

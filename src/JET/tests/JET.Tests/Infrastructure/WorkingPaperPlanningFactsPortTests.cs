@@ -7,7 +7,7 @@ namespace JET.Tests.Infrastructure;
 
 /// <summary>
 /// 工作底稿的 planning 只讀兩項「有沒有資料」的事實、有上限的情境計數，以及 GL 與 TB 的欄位定義。
-/// 完整性差異與不平傳票各只讀第一頁的一筆，判斷有沒有資料；完整明細仍要留給 writer 用 keyset streaming 讀取。
+/// 完整性差異與不平傳票各只讀第一頁的一筆，判斷有沒有資料。完整明細仍留給 writer 用 keyset streaming 讀取。
 /// </summary>
 public sealed class WorkingPaperPlanningFactsPortTests
 {
@@ -226,7 +226,7 @@ public sealed class WorkingPaperPlanningFactsPortTests
             return Task.FromResult(result);
         }
 
-        // 底稿規劃不讀整張傳票的分錄數；整張傳票的列由 Step 4-1 的分頁查詢直接寫出。
+        // 底稿規劃不讀整張傳票的分錄數，整張傳票的列由 Step 4-1 的分頁查詢直接寫出。
         public Task<IReadOnlyDictionary<int, long>> GetWholeVoucherRowCountsAsync(
             string projectId, IReadOnlyList<int> scenarioPositions, CancellationToken cancellationToken) =>
             throw new NotSupportedException();

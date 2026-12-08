@@ -6,7 +6,7 @@ using Xunit;
 namespace JET.Tests.Architecture;
 
 /// <summary>
-/// 篩選版本宣告的掃描規則：句子寫「現行」或「目前」時抓出其中的版本，寫版本沿革的句子不算；
+/// 篩選版本宣告的掃描規則：句子寫「現行」或「目前」時抓出其中的版本，寫版本沿革的句子不抓。
 /// 簡寫的版本抓得到，但不會等於程式常數 <see cref="RuleLogicVersions.Filter"/>。
 /// </summary>
 public sealed partial class ActionContractRuleVersionTests

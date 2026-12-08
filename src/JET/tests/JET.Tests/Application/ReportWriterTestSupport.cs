@@ -56,7 +56,7 @@ internal static class ReportWriterTestSupport
         return JetAuditProgram.Finalize(unfinalized, new PrescreenReportPlanningFacts(facts));
     }
 
-    /// <summary>通過中繼資料檢查的最小工作簿中繼資料；寫出器讀欄位配對時仍看資料庫，這份只決定隱藏的中繼資料工作表。</summary>
+    /// <summary>通過中繼資料檢查的最小工作簿中繼資料。寫出器讀欄位配對時仍看資料庫，這份只決定隱藏的中繼資料工作表。</summary>
     internal static ReportWorkbookMetadata SyntheticMetadata(
         string periodStart = "2025-01-01",
         string periodEnd = "2025-12-31") =>
@@ -129,7 +129,7 @@ internal static class ReportWriterTestSupport
                     .ToDictionary(detail => detail.Kind, _ => new PrescreenHitCounts(0, 0))));
     }
 
-    /// <summary>正式組裝一定帶入欄位配對 store；這裡提供已確認、沒有欄位的 GL 配對，讓報表中繼資料可以建立。</summary>
+    /// <summary>正式組裝一定帶入欄位配對 store。這裡提供已確認、沒有欄位的 GL 配對，讓報表中繼資料可以建立。</summary>
     internal sealed class FixedMetadataMappingStore : IMappingStateStore
     {
         public Task SaveAsync(

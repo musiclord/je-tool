@@ -7,7 +7,7 @@ namespace JET.Application;
 /// <summary>
 /// 分頁查詢共用的請求解析：<c>cursor</c>、<c>pageSize</c>、<c>sort</c>（{ key, direction }）與 <c>search</c>。
 /// 排序鍵要在該查詢的 <see cref="PageSortCatalog"/> 白名單裡，否則回 invalid_payload。
-/// 查詢不提供搜尋時，帶了 search 會被拒絕；有提供時只檢查搜尋文字的長度上限，要比對哪些欄由各查詢決定。
+/// 查詢不提供搜尋時，帶了 search 會被拒絕。有提供時只檢查搜尋文字的長度上限，要比對哪些欄由各查詢決定。
 /// </summary>
 internal static class PageRequestReader
 {
@@ -22,7 +22,7 @@ internal static class PageRequestReader
             throw JetPayloadRejection.Create(JetErrorCodes.InvalidPayload, "cursor_invalid");
         }
 
-        // 總筆數只在第一頁（沒有游標）計算；換頁沿用第一頁的數字，不必每頁重掃完整查詢範圍。
+        // 總筆數只在第一頁（沒有游標）計算，換頁沿用第一頁的數字，不必每頁重掃完整查詢範圍。
         return new PageRequest(cursor, ReadPageSize(payload),
             ReadSort(payload, catalog), ReadSearch(payload, catalog), IncludeTotalCount: string.IsNullOrEmpty(cursor));
     }

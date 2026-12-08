@@ -195,7 +195,7 @@ internal sealed class SmeCaseGenerator
 
     private string ImportVendor() => "F" + _random.Next(301, 316);
 
-    /// <summary>把總額依隨機權重拆成 n 筆整數，合計不變；總額太小時只回大於零的部分。</summary>
+    /// <summary>把總額依隨機權重拆成 n 筆整數，合計不變。總額太小時只回大於零的部分。</summary>
     private decimal[] Split(decimal total, int count)
     {
         if (total <= 0m)
@@ -1500,7 +1500,7 @@ internal sealed class SmeCaseGenerator
             .Cr("1200", 1_750_000m, "沖轉暫繳稅款"));
     }
 
-    /// <summary>年底兩張還沒過帳的草稿傳票，其中一張借貸不平；過帳狀態設定只採用已過帳，所以不進 GL。</summary>
+    /// <summary>年底兩張還沒過帳的草稿傳票，其中一張借貸不平。過帳狀態設定只採用已過帳，所以不進 GL。</summary>
     private void UnpostedDrafts()
     {
         var day = SmeCalendar.PeriodEnd;

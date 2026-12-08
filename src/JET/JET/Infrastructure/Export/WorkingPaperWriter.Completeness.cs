@@ -12,7 +12,7 @@ internal sealed partial class WorkingPaperWriter
     // ================= step1 系列工作表的寫出程式 =================
 
     /// <summary>
-    /// 全科目表用一個查詢依序讀完，各科目的 GL 與 TB 彙總只算一次；逐頁讀的每一頁都要重算全部科目，科目多時匯出很慢。
+    /// 全科目表用一個查詢依序讀完，各科目的 GL 與 TB 彙總只算一次。逐頁讀的每一頁都要重算全部科目，科目多時匯出很慢。
     /// 讀出的科目與順序和逐頁讀完相同。
     /// </summary>
     private IAsyncEnumerable<CompletenessDiffAccount> StreamCompletenessAccounts(
@@ -500,7 +500,7 @@ internal sealed partial class WorkingPaperWriter
         int moneyScale) =>
     [
         ProjectText(PreparerSummaryDisplay.NameOf(preparer.CreatedBy)),
-        // C 欄照舊版寫人工或自動；未判定或沒有配對人工傳票欄位時照範本表頭留白。
+        // C 欄照舊版寫人工或自動，未判定或沒有配對人工傳票欄位時照範本表頭留白。
         // 留白的格子照舊版和 B12:E 一起鎖定，不用可填的樣式。
         preparer.IsManual is { } isManual
             ? ProjectText(PreparerSummaryDisplay.ManualText(isManual))
@@ -526,7 +526,7 @@ internal sealed partial class WorkingPaperWriter
     ];
 
     // 受保護時鎖定的資料區，欄與起始列照舊版 JET：step1 是 B15:F、step1-1 與 step1-2 是 B12:E、step1-3 是 B17:D。
-    // 列只鎖到最後一筆資料；舊版的 step1-2 與 step1-3 會多鎖最後一筆的下一列，JET 不鎖。
+    // 列只鎖到最後一筆資料，不像舊版的 step1-2 與 step1-3 會多鎖最後一筆的下一列。
     private static readonly WorkingPaperLockedArea CompletenessLockedArea = new(15, 2, 6, 19);
     private static readonly WorkingPaperLockedArea VoucherBalanceLockedArea = new(12, 2, 5, 16);
     private static readonly WorkingPaperLockedArea PreparerSummaryLockedArea = new(12, 2, 5, 11);

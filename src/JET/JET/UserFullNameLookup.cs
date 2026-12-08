@@ -6,7 +6,7 @@ namespace JET;
 /// <summary>
 /// 向 Windows 查帳號的使用者全名，取法和舊版 JET 相同：
 /// 用登入的網域與帳號組成 WinNT://網域/帳號,user，向 Windows 取帳號物件，讀它的 FullName。
-/// 查不到時回傳 null，由呼叫端改用帳號短名。這裡不去掉空白，也不檢查內容。
+/// 查不到時回傳 null，由呼叫端改用帳號短名。去掉空白與檢查內容也交給呼叫端。
 /// </summary>
 internal static class UserFullNameLookup
 {

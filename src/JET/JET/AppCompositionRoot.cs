@@ -137,7 +137,7 @@ public static partial class AppCompositionRoot
         // 其他幾個 handler 的作業不依賴這些設定。
         IProjectStore protectedProjectStore = new ProtectedSettingsProjectStore(
             projectStore, new LocalProjectSettingStore(sqliteDatabase));
-        // LoggerFactory.Create 不會釋放以執行個體加入的 provider；支援日誌最後才釋放，先寫完排隊中的案件紀錄，
+        // LoggerFactory.Create 不會釋放以執行個體加入的 provider，所以支援日誌由這裡最後釋放，先寫完排隊中的案件紀錄，
         // 包括放開案件鎖的那一筆。結束 JET 時先關閉目前案件的資料庫連線，再放開案件鎖。
         // 監看模組最先釋放：它另開的唯讀連線要在關閉案件資料庫之前結束，最後寫的紀錄也要在 logger 釋放前寫完。
         var runtimeResources = new RuntimeOwnedResources(
@@ -153,7 +153,7 @@ public static partial class AppCompositionRoot
             // dispatcher 與 concurrent query 的條件式補算共用同一個非阻塞的作業互斥鎖。
             var actionExecutionGate = new ActionExecutionGate();
 
-            // SQLite 的整組 repository 只組一次。建案與載入依案件的資料庫種類從 catalog 選組，連同案件編號存進 session；
+            // SQLite 的整組 repository 只組一次。建案與載入依案件的資料庫種類從 catalog 選組，連同案件編號存進 session。
             // 其他動作在一開始取 session 的快照，只用快照裡那一組。刪除沒有開啟的案件時，依那個案件自己的 project.json
             // 從 catalog 選組，不會動到 session。catalog 只認得 SQLite，其他種類回 unsupported_provider。
             var repositoryCatalog = CreateProjectRepositoryCatalog(
@@ -283,7 +283,7 @@ public static partial class AppCompositionRoot
             new HostExitAppHandler(hostShell)
             ];
 
-            // 開發者工具 action 只在 Debug 組建註冊；Release 組建呼叫 dev.db.* 會回傳 unknown action。
+            // 開發者工具 action 只在 Debug 組建註冊，所以 Release 組建呼叫 dev.db.* 會回傳 unknown action。
             if (enableDevTools)
             {
                 handlers.Add(new DevDbOverviewHandler(projectStore, session));
@@ -309,7 +309,7 @@ public static partial class AppCompositionRoot
                 .Where(static handler => handler.Action.StartsWith("query.", StringComparison.Ordinal))
                 .ToDictionary(static handler => handler.Action, StringComparer.Ordinal);
 
-            // SQLite 的錯誤由 LocalEngineErrors 轉成 JET 的錯誤碼；Bridge 只收這個 delegate，不依賴 Infrastructure，
+            // SQLite 的錯誤由 LocalEngineErrors 轉成 JET 的錯誤碼。Bridge 只收這個 delegate，所以不依賴 Infrastructure。
             // 認不得的例外仍回 bridge_error。
             var dispatcher = new ActionDispatcher(
                 handlers, loggerFactory.CreateLogger<ActionDispatcher>(), session,
@@ -350,7 +350,7 @@ public static partial class AppCompositionRoot
 
     private static string GetUserProfileDirectory()
     {
-        // 使用者層級的 JET 目錄 %LOCALAPPDATA%\JET\；省略 projectId 的支援日誌會寫到其下的 logs。
+        // 使用者層級的 JET 目錄是 %LOCALAPPDATA%\JET\，省略 projectId 的支援日誌會寫到其下的 logs。
         return Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "JET");
     }

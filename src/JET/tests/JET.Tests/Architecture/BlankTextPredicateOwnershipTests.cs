@@ -3,7 +3,7 @@ using Xunit;
 namespace JET.Tests.Architecture;
 
 /// <summary>
-/// 「文字欄是空白」「文字欄不是空白」的 SQL 只寫在 AuditCore 的 SqlBlankText 一處；
+/// 「文字欄是空白」「文字欄不是空白」的 SQL 只寫在 AuditCore 的 SqlBlankText 一處。
 /// 驗證、預篩選、篩選與科目配對的查詢都呼叫它，不各自手寫 IS NULL OR TRIM(x) = ''，避免同一個判斷散在各處各寫一份。
 /// 傳票號碼跨日重用的檢查也用同一個判定，純空白的傳票號碼和空白傳票號碼類別一樣視為空白。
 /// </summary>

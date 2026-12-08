@@ -187,7 +187,7 @@ public sealed class GlFillDownWorkflowTests
         using var host = new HandlerTestHost();
         var created = await host.DispatchAsync("project.create", CreatePayload(provider));
         var projectId = created.GetProperty("projectId").GetString()!;
-        // 一張傳票三列，傳票號碼、日期與來源模組只寫在第一列；第 2 列的借方旗標也空白，往下填補後是借方。
+        // 一張傳票三列，傳票號碼、日期與來源模組只寫在第一列。第 2 列的借方旗標也空白，往下填補後是借方。
         var builder = new InlineGlWorkbookBuilder()
             .WithColumns("傳票號碼", "傳票日期", "科目代號", "科目名稱", "摘要", "來源模組", "金額", "借方旗標")
             .AddRow("JV-1", "2025-03-01", "1000", "合成現金", "合成摘要", "GL-A", 10, 1)

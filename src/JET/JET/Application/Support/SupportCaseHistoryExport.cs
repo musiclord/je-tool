@@ -143,8 +143,8 @@ internal sealed class SupportCaseHistoryExport
             markedMissingEvents = markedMissing,
             openings,
             processes = processes.Count,
-            // 開啟後沒有記到 project.releaseLock 成功，也沒有記到開另一個案件時由後端離開的程序，不含這個程序；
-            // 通常是程式沒有正常結束。
+            // 開啟後沒有記到 project.releaseLock 成功、也沒有記到開另一個案件時由後端離開的程序，目前這個程序除外。
+            // 這通常表示程式沒有正常結束。
             processesNotClosed = stillOpen.Where(pair => pair.Value && pair.Key != current).Select(pair => pair.Key).ToArray(),
             unsavedEvents = unsaved.Length,
             // 寫不進去的事件超過保留上限而放棄的筆數，還沒在紀錄裡寫成缺口。

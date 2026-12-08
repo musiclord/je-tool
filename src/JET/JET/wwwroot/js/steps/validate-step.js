@@ -83,7 +83,7 @@
     return view;
   }
 
-  // 明細的範圍字串由畫出清單的地方給：'v' 是資料驗證卡片；預篩選卡片有三張清單，'pa' 是兩項彙總，'ps' 是篩選結果，
+  // 明細的範圍字串由畫出清單的地方給：'v' 是資料驗證卡片。預篩選卡片有三張清單，'pa' 是兩項彙總，'ps' 是篩選結果，
   // 'pn' 是資料缺漏輔助檢視。資料缺漏輔助檢視雖然畫在預篩選卡片，資料卻來自驗證，預篩選卡片其餘的清單則來自預篩選。
   // 展開狀態跟著資料來源的那一份結果：重跑哪一種，只收起那一種的明細。
   function detailRunKind(scope) { return scope === 'v' || scope === 'pn' ? 'validate' : 'prescreen'; }
@@ -1144,7 +1144,7 @@
   }
 
   // 「用 Excel 配對」是一個托盤：上面一排操作照做事的順序排，下面一張白紙列出匯入的結果。
-  // 主要的藍色按鈕只在還沒匯入時給「匯入科目配對範本」；會清空分類的「重建科目配對範本」收進「更多」。
+  // 主要的藍色按鈕只在還沒匯入時給「匯入科目配對範本」。會清空分類的「重建科目配對範本」收進「更多」。
   // 科目配對需要已整理好的科目，但不依賴驗證結果。GL 還沒確認配對時沒有科目可列，所以托盤只寫要先做的事。
   function accountMappingCardHtml(info, mappingReady, projectId) {
     if (!mappingReady) {
@@ -2007,7 +2007,7 @@
     );
   }
 
-  // p 是 prescreen.run 的結果，畫 PRESCREEN_ITEMS；v 是 validate.run 的結果，畫這張卡裡的兩個空值子項。
+  // p 是 prescreen.run 的結果，畫 PRESCREEN_ITEMS。v 是 validate.run 的結果，畫這張卡裡的兩個空值子項。
   // 兩個空值子項雖然列在這張卡，資料卻來自 validate.run，所以另外用 scope 'pn' 畫出來並傳入 v，和 'p' 分開。
   function prescreenCardHtml(p, v, ready, state, eligibility) {
     var canRun = ready && eligibility.isEligible;

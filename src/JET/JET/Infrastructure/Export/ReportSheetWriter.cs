@@ -66,7 +66,7 @@ internal sealed class ReportSheetWriter : IDisposable
 
     /// <param name="name">工作表名稱，寫進錯誤訊息。</param>
     /// <param name="part">要寫的工作表。</param>
-    /// <param name="usedRange">這一頁會寫出的格子範圍，寫成工作表的 dimension；一格都不寫時用 <see cref="SheetUsedRange.Empty"/>。</param>
+    /// <param name="usedRange">這一頁會寫出的格子範圍，寫成工作表的 dimension，一格都不寫時用 <see cref="SheetUsedRange.Empty"/>。</param>
     /// <param name="columns">欄寬與欄的樣式。</param>
     /// <param name="options">顯示與列印設定。</param>
     /// <param name="mapStyle">把報告的樣式編號換成這份活頁簿的樣式編號。</param>

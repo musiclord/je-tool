@@ -7,9 +7,9 @@ using Xunit;
 namespace JET.Tests.Architecture;
 
 /// <summary>
-/// 跨前後端用語統一：畫面、條件讀回與系統端訊息使用同一組用語；這組用語只影響顯示文字，
+/// 跨前後端用語統一：畫面、條件讀回與系統端訊息使用同一組用語。這組用語只影響顯示文字，
 /// 不影響 action、識別字、wire 欄位或資料庫內容。每項鎖住畫面字樣，並確認不該用的字樣不出現在畫面程式。
-/// 程式註解不算畫面文字；檢查前先移除註解，只看字串與程式本體。
+/// 程式註解不算畫面文字，所以檢查前先移除註解，只看字串與程式本體。
 /// </summary>
 public sealed partial class TerminologyUnificationFrontendTests
 {
@@ -20,7 +20,7 @@ public sealed partial class TerminologyUnificationFrontendTests
         var filter = ProductSources.FilterStepFrontend();
         // 全系統的資料名稱統一：指納入測試的分錄時稱 GL。
         Assert.Contains("在 GL 中依匯入後的科目或人員分組，空白欄位不列入。", filter, StringComparison.Ordinal);
-        // 舊目錄的說明不上畫面，只留在測試夾具，用語同樣是 GL；
+        // 舊目錄的說明不上畫面，只留在測試夾具，用語同樣是 GL。
         // 畫面上的統計條件說明由上面「在 GL 中依匯入後的科目或人員分組」那一句承擔。
         Assert.Contains("統計以 GL 為準。", ReadLegacyCatalogueFixture(), StringComparison.Ordinal);
         Assert.Contains("'<p class=\"rule-explanation\">在 GL 中依匯入後的科目或人員分組，空白欄位不列入。'", filter, StringComparison.Ordinal);
@@ -39,7 +39,7 @@ public sealed partial class TerminologyUnificationFrontendTests
         Assert.DoesNotContain("withKind", core, StringComparison.Ordinal);
         Assert.Contains("Ui.rdeFieldOptionLabel(item)", ReadFrontend("js", "filter-values.js"), StringComparison.Ordinal);
         var filter = ProductSources.FilterStepFrontend();
-        // 沒有另外要求選文字型攸關資料元素欄位的下拉；欄位條件分頁每一列欄位的完整說明
+        // 沒有另外要求選文字型攸關資料元素欄位的下拉選單。欄位條件分頁每一列欄位的完整說明
         // 只加註來源欄（rdeFieldOptionLabel）。
         Assert.DoesNotContain("請選已配對的文字型攸關資料元素欄位", filter, StringComparison.Ordinal);
         Assert.Contains("var full = field.extra ? Ui.rdeFieldOptionLabel(field) : field.label;", filter, StringComparison.Ordinal);
@@ -59,7 +59,7 @@ public sealed partial class TerminologyUnificationFrontendTests
         var filter = ProductSources.FilterStepFrontend();
         Assert.Contains("['vouchers', '傳票張數（同號只算一張）']", filter, StringComparison.Ordinal);
         Assert.Contains("(rule.countUnit === 'vouchers' ? '傳票張數（同號只算一張）' : '分錄筆數')", filter, StringComparison.Ordinal);
-        // 舊目錄說明只留在測試夾具；畫面上的計算單位選項是上面那一句。
+        // 舊目錄說明只留在測試夾具，畫面上的計算單位選項是上面那一句。
         Assert.Contains("要計張時改選傳票張數（同號只算一張）。", ReadLegacyCatalogueFixture(), StringComparison.Ordinal);
         // overview-bi.js 的數量用共用的 Ui.countText 顯示。
         Assert.Contains("'傳票 ' + Ui.countText(item.hitVouchers) + ' 張（同號只算一張）'", ReadFrontend("js", "overview-bi.js"), StringComparison.Ordinal);
@@ -95,7 +95,7 @@ public sealed partial class TerminologyUnificationFrontendTests
     [Fact]
     public void SaveWording_UsesStoreVerb_AndBlankSummaryIsOneName()
     {
-        // 用字是「已儲存」；空白摘要卡片與空值項目都叫「空白摘要」。
+        // 用字是「已儲存」。空白摘要卡片與空值項目都叫「空白摘要」。
         var filter = ProductSources.FilterStepFrontend();
         Assert.Contains("'已儲存「' + Ui.esc(draft.name) + '」' : '變更尚未儲存'", filter, StringComparison.Ordinal);
         Assert.Contains("(editing ? '儲存變更' : '儲存情境')", filter, StringComparison.Ordinal);
@@ -124,7 +124,7 @@ public sealed partial class TerminologyUnificationFrontendTests
         var mappingSummary = app[mappingStart..mappingEnd];
         Assert.Contains("return ['gl', 'tb'].map(function (kind)", mappingSummary, StringComparison.Ordinal);
         Assert.Contains("if (state.mapping[kind].committed) { return label + ' 已確認配對'; }", mappingSummary, StringComparison.Ordinal);
-        // 還沒匯入的是檔案本身，所以寫 PBC-GL、PBC-TB；
+        // 還沒匯入的是檔案本身，所以寫 PBC-GL、PBC-TB。
         // 配對狀態用「GL 欄位配對」的說法，仍寫 GL、TB。
         Assert.Contains("if (!imp[kind]) { return 'PBC-' + label + ' 尚未匯入'; }", mappingSummary, StringComparison.Ordinal);
         Assert.Contains("return label + ' 待確認配對';", mappingSummary, StringComparison.Ordinal);
@@ -133,7 +133,7 @@ public sealed partial class TerminologyUnificationFrontendTests
         Assert.DoesNotContain("overview-stage__num", app, StringComparison.Ordinal);
         Assert.DoesNotContain("pad2(", app, StringComparison.Ordinal);
         Assert.DoesNotContain(".overview-stage__num", ReadFrontend("css", "app.css"), StringComparison.Ordinal);
-        // 檔案大小顯示 MB，不顯示位元組；與報告清單共用同一個格式化函式。
+        // 檔案大小用 MB 顯示而不寫位元組，並和報告清單共用同一個格式化函式。
         Assert.Contains("Ui.fileSizeMbText(workingPaper.bytes)", app, StringComparison.Ordinal);
         Assert.DoesNotContain("位元組", StripComments(app, js: true), StringComparison.Ordinal);
         var core = ReadFrontend("js", "ui-core.js");
@@ -145,7 +145,7 @@ public sealed partial class TerminologyUnificationFrontendTests
         Assert.DoesNotContain("label + '·'", import, StringComparison.Ordinal);
 
         // 條件讀回與畫面一致：借方與貸方用逗號分開，收入條件寫完整句子。
-        // 沒有指定 categorySelection 的條件，讀回時寫明「相同分類用途」；這裡核對完整句子。
+        // 沒有指定 categorySelection 的條件，讀回時寫明「相同分類用途」，這裡核對完整句子。
         Assert.Equal("相同分類用途：借貸科目組合：借方是 A 且貸方是 B（借方 Receivables，貸方 Revenue）",
             RenderAtom("""{"join":"AND","type":"accountPair","pairMode":"exact","debitCategoryIds":["builtin.receivables"],"creditCategoryIds":["builtin.revenue"]}"""));
         // 讀回和卡片名稱統一。
@@ -159,8 +159,8 @@ public sealed partial class TerminologyUnificationFrontendTests
     [Fact]
     public void FrontendScreenCode_NoLongerContainsRetiredWording()
     {
-        // 鎖定狀態圖示裡的「·」不算；另外只排除 validate-step.js 裡的一句說明。
-        // 前端不得出現「輔助訊號」；流程總覽的前端測試只看得到測過的畫面，管不到其他檔新加的字樣，所以列在這份清單。
+        // 鎖定狀態圖示裡的「·」不算，另外只排除 validate-step.js 裡的一句說明。
+        // 前端不得出現「輔助訊號」。流程總覽的前端測試只看得到測過的畫面，管不到其他檔新加的字樣，所以列在這份清單。
         var retired = new[]
         {
             "所選母體", "母體", "額外欄位", "去重傳票", "主單位整數", "已保存", "保存", "已存篩選情境", "已存情境",
@@ -177,7 +177,7 @@ public sealed partial class TerminologyUnificationFrontendTests
         foreach (var file in files)
         {
             var code = StripComments(File.ReadAllText(file), js: true).Replace(lockedMark, string.Empty, StringComparison.Ordinal);
-            // 只排除這一句說明；其他文字與檔案照樣檢查不該用的字樣。
+            // 只排除這一句說明，其他文字與檔案照樣檢查不該用的字樣。
             if (Path.GetRelativePath(root, file) == Path.Combine("js", "steps", "validate-step.js"))
             {
                 // 這句寫「GL」，不寫「總帳母體」。
@@ -193,7 +193,7 @@ public sealed partial class TerminologyUnificationFrontendTests
 
         // 防止移除註解時誤吞整段程式：去註解後仍看得到各檔後段的畫面字樣。
         var strippedFilter = StripComments(ProductSources.FilterStepFrontend(), js: true);
-        // 用位在綁定區段後段、移除情境完成時的字樣當檢查點；這個斷言只確認去註解沒有吞掉後段程式。
+        // 用位在綁定區段後段、移除情境完成時的字樣當檢查點，確認去註解沒有吞掉後段程式。
         Assert.Contains("'已移除情境（剩餘 '", strippedFilter, StringComparison.Ordinal);
         // 這句同樣當檢查點。
         Assert.Contains("尚無可用情境</p>'", strippedFilter, StringComparison.Ordinal);
@@ -209,7 +209,7 @@ public sealed partial class TerminologyUnificationFrontendTests
     public void BackendMessages_ShownToAuditors_NoLongerContainRetiredWording()
     {
         // 系統端回給畫面或寫進條件讀回的字串。底稿範本原文不在檢查範圍：「JE測試母體」「RDE欄位」等固定文字
-        // 不會被下列字樣誤判（它們不含這些字串）；只在程式錯誤時出現的訊息也不含這些字串。
+        // 不會被下列字樣誤判（它們不含這些字串）。只在程式錯誤時出現的訊息也不含這些字串。
         var retired = new[]
         {
             "所選母體", "母體分布", "測試母體版本", "去重傳票張數", "主單位整數", "額外欄位", "RDE 欄位", "摘要空白",
@@ -267,7 +267,7 @@ public sealed partial class TerminologyUnificationFrontendTests
     }
 
     /// <summary>
-    /// 移除 JavaScript 或 C# 的註解，保留字串內容。處理單引號、雙引號、樣板字串、C# 逐字字串與原始字串；
+    /// 移除 JavaScript 或 C# 的註解，保留字串內容。處理單引號、雙引號、樣板字串、C# 逐字字串與原始字串。
     /// JavaScript 的正規表示式字面值以前一個有效字元判斷，避免把其中的引號當成字串開頭。
     /// </summary>
     internal static string StripComments(string source, bool js)

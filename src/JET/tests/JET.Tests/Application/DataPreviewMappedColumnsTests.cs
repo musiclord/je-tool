@@ -10,7 +10,7 @@ namespace JET.Tests.Application;
 /// 核心欄位之後接已配對的選填欄位與攸關資料元素欄位，未配對的不列，借方與貸方金額不分欄。兩頁列同一組欄位，
 /// GL(未納入測試) 最後多一欄未納入原因。欄名和報告上的配對後欄位名稱相同，借貸別與未納入原因在報告上沒有配對後名稱，
 /// 照畫面的名稱。回應的 columnDetails 逐欄寫出名稱與型別。
-/// 金額照資料庫存的值換算，保留到小數第四位；來源超過四位時在確認配對時四捨五入。
+/// 金額照資料庫存的值換算，保留到小數第四位。來源超過四位時，在確認配對時四捨五入。
 /// 預期值是下列每個合成來源逐列手算的固定答案，四捨五入的兩格另外直接讀資料庫存的整數核對。
 /// </summary>
 public sealed class DataPreviewMappedColumnsTests
@@ -141,7 +141,7 @@ public sealed class DataPreviewMappedColumnsTests
             .AddRow("JV-102", "2024-12-31", "1101", "現金", "期前分錄", "編製丙", "50", "1", "2025-01-15");
         await CreateAndImportAsync(host, builder, provider);
 
-        // 傳票文件項次沒有來源欄，逐張傳票自動編號；傳票核准日選「與總帳日期相同」。兩者都算已配對。
+        // 傳票文件項次沒有來源欄，逐張傳票自動編號，傳票核准日則選「與總帳日期相同」。兩者都算已配對。
         var committed = await host.DispatchAsync("mapping.commit.gl", JsonSerializer.Serialize(new
         {
             mapping = builder.BuildFlagModeMapping(),

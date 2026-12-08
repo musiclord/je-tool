@@ -11,7 +11,7 @@ namespace JET.Infrastructure;
 /// 寫出資料驗證報告、資料可靠性抽樣清單、預篩選報告與條件篩選報告，資料列用 OpenXML 一列一列寫出。
 /// 每一份明細都透過一個查詢讀完的讀取介面取得，不呼叫畫面的分頁查詢。畫面的分頁查詢一次只讀一頁，
 /// 有些查詢的每一頁都要重算整個範圍，逐頁讀完整份資料時總時間會隨資料量平方成長。
-/// 大型明細先讀完全部 entry_id，再一批一批用那一批的 entry_id 取回原始欄位，不會把整份明細的原始欄位一次載入記憶體；
+/// 大型明細先讀完全部 entry_id，再一批一批用那一批的 entry_id 取回原始欄位，不會把整份明細的原始欄位一次載入記憶體。
 /// 條件篩選報告讀到的 entry_id 先寫進暫存檔。
 /// </summary>
 internal sealed partial class LegacyReportWriter(
@@ -37,7 +37,7 @@ internal sealed partial class LegacyReportWriter(
     // 照舊版，只有條件篩選的明細在匯出超過一百萬列時不自動調整欄寬。
     private const long LegacyCriteriaAutoFitMaximumRows = 1_000_000;
     private readonly uint _continuationRowLimit = ExcelMaxRow;
-    // 資料驗證、預篩選與條件篩選報告收尾時的寫法；INF 不用這個欄位，一律照原樣寫出。
+    // 資料驗證、預篩選與條件篩選報告收尾時的寫法。INF 不用這個欄位，一律照原樣寫出。
     private readonly FormalWorkbookLayout _layout = FormalWorkbookLayout.SameAsExcel;
     private readonly int _progressRowInterval = DefaultProgressRowInterval;
     private readonly ReportTemplateCatalog _templates = ReportTemplateCatalog.Default;
@@ -236,7 +236,7 @@ internal sealed partial class LegacyReportWriter(
 
     /// <summary>
     /// 表頭在第 1 列、資料從第 2 列起往下寫的明細，第 <paramref name="part"/> 頁寫出的格子範圍。
-    /// 資料寫到第 <paramref name="rowLimit"/> 列就換到下一頁，前面的頁都寫滿，剩下的寫在最後一頁；
+    /// 資料寫到第 <paramref name="rowLimit"/> 列就換到下一頁，前面的頁都寫滿，剩下的寫在最後一頁。
     /// 每一列都寫滿 <paramref name="columnCount"/> 欄，沒有值的格子也寫出樣式，所以範圍是 A1 到最後一列的最後一欄。
     /// 沒有資料時只有表頭。
     /// </summary>
@@ -253,7 +253,7 @@ internal sealed partial class LegacyReportWriter(
 
     /// <summary>
     /// 分頁明細第 <paramref name="part"/> 頁寫幾列資料：每頁最多 <paramref name="rowsPerPage"/> 列，
-    /// 前面的頁都寫滿，剩下的寫在最後一頁。第 1 頁一定存在，沒有資料時是 0 列；
+    /// 前面的頁都寫滿，剩下的寫在最後一頁。第 1 頁一定存在，沒有資料時是 0 列。
     /// 換頁只在還有下一列資料時發生，所以其他頁沒有資料表示沒有這一頁，呼叫端問這一頁時丟出例外。
     /// </summary>
     internal static uint PageRowCount(long totalRows, int part, uint rowsPerPage)
@@ -402,7 +402,7 @@ internal sealed partial class LegacyReportWriter(
                     : LegacyReportStyles.RawBody
             };
         // 舊版的攸關資料元素欄是把來源欄改名加 _JE，再和整份資料一起匯出成明細頁，
-        // 所以明細頁用 ExportDatabase 外觀時，這種欄和它的來源欄用同一種樣式；
+        // 所以明細頁用 ExportDatabase 外觀時，這種欄和它的來源欄用同一種樣式。
         // 找不到來源欄時，和沒有欄位定義的來源欄一樣用一般樣式。
         var bodyStyles = sourceStyles
             .Concat(customFields.Select(field =>

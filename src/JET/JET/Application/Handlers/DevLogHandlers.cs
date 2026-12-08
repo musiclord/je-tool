@@ -97,7 +97,7 @@ public sealed class SupportLogExportHandler(
             message = "JET support log snapshot",
             fields = new
             {
-                // 格式版本 3：每筆事件帶 processInstance 與 sequence，例外列出整條例外鏈與 JET 方法位置；
+                // 格式版本 3：每筆事件帶 processInstance 與 sequence，例外列出整條例外鏈與 JET 方法位置。
                 // 指定案件時讀入跨次開啟的案件紀錄，history 寫出紀錄的起點與缺口。
                 schemaVersion = 3,
                 processInstance = supportLog.ProcessInstance,
@@ -414,7 +414,7 @@ internal static class ProjectLogFileWriter
         var destinationPath = Path.Combine(projectDirectory, fileName);
         var temporaryPath = Path.Combine(projectDirectory, $".{prefix}-{token}.tmp");
         // 失敗分成兩種處理：讀取來源時發生錯誤（例如逐行讀取的診斷日誌檔無法開啟或讀取失敗）會照原樣往外丟，
-        // 讓呼叫端依例外型別決定是否改用其他來源；只有寫入輸出檔失敗時才會包裝成 support_log_export_failed。
+        // 讓呼叫端依例外型別決定是否改用其他來源。只有寫入輸出檔失敗時才會包裝成 support_log_export_failed。
         var sourceFaulted = false;
         try
         {

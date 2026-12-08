@@ -179,7 +179,7 @@ internal static class FilterScenarioBatchWriter
             RuleLogicVersions.StampSavedFilterDefinition(raw.RootElement),
             nowUtc)
         {
-            // 修改沿用原本的情境編號；新增時取目前最大的編號加一，所以不會和還在的情境重複。
+            // 修改沿用原本的情境編號。新增時取目前最大的編號加一，所以不會和還在的情境重複。
             ScenarioId = target <= saved.Count
                 ? saved[target - 1].ScenarioId
                 : saved.Count == 0 ? 1 : saved.Max(other => other.ScenarioId) + 1
@@ -213,7 +213,7 @@ internal static class FilterScenarioBatchWriter
     /// <summary>
     /// 寫回並組成回應。儲存或移除時，其他情境都合格、已是目前規則而且存好的結果沒有過期，就只寫這一個：
     /// 儲存只算這一個情境的結果，移除只刪這一個的定義與結果，其他情境不重新檢查版本也不重算。
-    /// 否則照整批處理：全部合格時由 <see cref="IFilterFactsPort"/> 一次寫入定義與命中，篩選結果的過期旗標也清掉，並把案件至少推進到 <paramref name="advancesTo"/> 這一步；
+    /// 否則照整批處理：全部合格時由 <see cref="IFilterFactsPort"/> 一次寫入定義與命中，篩選結果的過期旗標也清掉，並把案件至少推進到 <paramref name="advancesTo"/> 這一步。
     /// 有不合格的情境時只寫定義，同一筆交易清掉命中並標成失效，結果維持鎖住。
     /// 清單是空的而且不必寫入（重新檢查時沒有情境）就直接回應。
     /// </summary>
@@ -309,7 +309,7 @@ internal static class FilterScenarioBatchWriter
     }
 
     /// <summary>
-    /// 只改清單上一個情境的名稱與篩選動機。條件、篩選範圍與規則版本照原樣寫回，所以不重算命中；
+    /// 只改清單上一個情境的名稱與篩選動機。條件、篩選範圍與規則版本照原樣寫回，所以不重算命中。
     /// 名稱或動機留白時和儲存一樣依條件補上，撞名與名稱長度也用儲存的規則檢查。
     /// 名稱與動機都和原本相同時回 null，不寫入，儲存時間也不變。
     /// </summary>
@@ -366,7 +366,7 @@ internal static class FilterScenarioBatchWriter
                 return (position, null);
             }
 
-            // 留白時補上的文字標成自動產生，自己打的標成使用者寫的；沒有改的那一項維持原本的標記。
+            // 留白時補上的文字標成自動產生，自己打的標成使用者寫的，沒有改的那一項維持原本的標記。
             var definitionJson = RewriteMetadata(
                 root,
                 persistName,
@@ -384,7 +384,7 @@ internal static class FilterScenarioBatchWriter
     }
 
     /// <summary>
-    /// 只改名稱與動機時的回應，形狀和儲存情境相同。命中沒有重算，所以結果狀態照資料庫讀回；
+    /// 只改名稱與動機時的回應，形狀和儲存情境相同。命中沒有重算，所以結果狀態照資料庫讀回。
     /// 有情境要修改時和開案一樣不給版本，篩選結果視為過期。
     /// </summary>
     internal static async Task<object> RespondAfterRenameAsync(
@@ -546,7 +546,7 @@ internal static class FilterScenarioBatchWriter
     private static JetActionException DuplicateName(string name) =>
         new(JetErrorCodes.InvalidScenario, $"情境名稱重複：「{name}」。");
 
-    /// <summary>名稱與動機必須是文字，可以是空字串；不是文字時當成畫面送錯資料。</summary>
+    /// <summary>名稱與動機必須是文字，可以是空字串。不是文字時當成畫面送錯資料。</summary>
     private static string ReadText(JsonElement payload, string name) =>
         payload.TryGetProperty(name, out var property) && property.ValueKind == JsonValueKind.String
             ? property.GetString()!

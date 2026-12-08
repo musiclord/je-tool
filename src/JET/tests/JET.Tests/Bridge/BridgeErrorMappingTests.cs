@@ -94,7 +94,7 @@ public sealed class BridgeErrorMappingTests
     [Fact]
     public void ArbitraryException_FallsBackToBridgeError()
     {
-        // 未知例外的原文可能是英文或含本機路徑，畫面顯示固定中文訊息；
+        // 未知例外的原文可能是英文或含本機路徑，所以畫面顯示固定的中文訊息，
         // 原文只留在 ActionDispatcher 寫的日誌。
         var dto = JetWebMessageBridge.ToErrorDto(new InvalidOperationException("boom"));
 

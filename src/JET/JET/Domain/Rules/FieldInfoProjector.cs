@@ -219,7 +219,7 @@ internal static class FieldInfoProjector
     /// <summary>
     /// 系統產生欄位的說明句，只由確認的配對決定。案件資料庫存的是確認配對當時寫下的句子。
     /// 讀出欄位定義時會依同一份配對重新產生，所以句子的寫法改變後，已經建立的案件不必重新確認配對。
-    /// 改名欄位的說明是來源欄名本身，這裡不改。沒有說明句的系統產生欄位，例如自動編號的傳票文件項次，不寫說明。
+    /// 改名欄位的說明是來源欄名本身，這裡照原樣保留。沒有說明句的系統產生欄位也照原樣保留，例如自動編號的傳票文件項次。
     /// </summary>
     internal static IReadOnlyList<FieldInfoState> WithCurrentDescriptions(
         IReadOnlyList<FieldInfoState> target,

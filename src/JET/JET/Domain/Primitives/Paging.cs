@@ -110,7 +110,7 @@ public sealed record PageSort(string Key, PageSortDirection Direction);
 /// <summary>
 /// 分頁請求，包含游標與頁大小。讀 <see cref="ClampedPageSize"/> 時，0 或負數當成 DefaultPageSize，
 /// 超過 MaxPageSize 的當成 MaxPageSize。畫面送來的頁大小在 Application 讀取請求時已先限制在 1 到 200，
-/// 所以畫面的查詢一頁最多 200 筆；MaxPageSize 是這個型別本身的上限。
+/// 所以畫面的查詢一頁最多 200 筆。MaxPageSize 是這個型別本身的上限。
 /// <paramref name="Sort"/> 省略時依這個查詢的穩定鍵升冪排序。<paramref name="Search"/> 是「依傳票號碼查看」或
 /// 「依科目編號查看」的文字，由各查詢決定比對哪一欄，省略或空白表示不過濾。
 /// </summary>
@@ -126,6 +126,6 @@ public sealed record PageRequest(string? Cursor, int PageSize, PageSort? Sort = 
 
 /// <summary>
 /// 一頁的結果與下一頁的游標，游標是 null 表示已經到最後一頁。<paramref name="TotalCount"/> 只在請求要求時計算，
-/// 也就是第一頁；其他頁是 null，由畫面沿用第一頁的總數，換頁時不必重新掃描整個查詢範圍。
+/// 也就是第一頁。其他頁是 null，由畫面沿用第一頁的總數，換頁時不必重新掃描整個查詢範圍。
 /// </summary>
 public sealed record PageResult<T>(IReadOnlyList<T> Rows, string? NextCursor, long? TotalCount = null);

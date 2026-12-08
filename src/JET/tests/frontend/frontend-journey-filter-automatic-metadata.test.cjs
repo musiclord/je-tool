@@ -5,7 +5,7 @@ require('./support/resource-guard.cjs');
 // 使用者在第五步編輯已儲存的情境時，如果名稱與動機仍是依條件自動帶入的文字，按下「儲存情境」後，
 // 前端送出的名稱與動機必須和後端在名稱或動機留白時補上的文字一字不差。
 // 預期文字寫在 tests/JET.Tests/Fixtures/filter-scenario-automatic-metadata.json，前後端共用同一份：
-//   - 後端：tests/JET.Tests/Application/FilterScenarioAutomaticMetadataTests.cs 在留白儲存後讀回名稱與動機；
+//   - 後端：tests/JET.Tests/Application/FilterScenarioAutomaticMetadataTests.cs 在留白儲存後讀回名稱與動機。
 //   - 前端：這個檔用正式的第五步畫面編輯已儲存情境，按下儲存後讀取送出的名稱與動機。
 // 預期文字照第五步現行的自動帶入規則逐字寫成固定值，測試時不用程式重新計算。所有測試資料都是程式產生的合成資料。
 // 夾具也涵蓋舊式文字條件的關鍵字，以及同一組裡混用「且」與「或」的兩種情況：只有這一組，以及旁邊另有一組。

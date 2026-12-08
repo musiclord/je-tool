@@ -8,7 +8,7 @@ namespace JET.Infrastructure;
 /// <summary>
 /// 重寫固定範本裡的一張工作表：範本原有的固定列與其他設定照原樣保留，資料列從指定的列起
 /// 一列一列直接寫進檔案，XML 的寫法和 Excel 存檔時相同，見 <see cref="FormalWorkbookArchive.OpenWorksheetWriter"/>。
-/// 範本的工作表只有固定列，所以複製一份放在記憶體的大小有上限；資料列寫出後不留在記憶體。
+/// 範本的工作表只有固定列，所以複製一份放在記憶體的大小有上限。資料列寫出後不留在記憶體。
 /// 工作表開頭的 dimension 寫在所有列之前，所以呼叫端開頁時要說出資料列會寫出的格子範圍，加上範本固定列的格子，
 /// 就是這張工作表的 dimension，取代範本原有的那一個。資料列的格子落在範圍外，或關閉時寫出的範圍和宣告的不同，
 /// 都是程式算錯了範圍，丟出 <see cref="InvalidOperationException"/>。
@@ -28,9 +28,9 @@ internal sealed class DirectTemplateStreamingSheetWriter : IDisposable
 
     /// <param name="name">工作表名稱，寫進錯誤訊息。</param>
     /// <param name="part">要重寫的範本工作表。</param>
-    /// <param name="firstDynamicRow">第一筆資料列；範本裡這一列以上的列照原樣保留。</param>
+    /// <param name="firstDynamicRow">第一筆資料列，範本裡這一列以上的列照原樣保留。</param>
     /// <param name="dynamicRange">
-    /// 資料列會寫出的格子範圍，從 <paramref name="firstDynamicRow"/> 起往下；不寫資料列時用 <see cref="SheetUsedRange.Empty"/>。
+    /// 資料列會寫出的格子範圍，從 <paramref name="firstDynamicRow"/> 起往下。不寫資料列時用 <see cref="SheetUsedRange.Empty"/>。
     /// </param>
     /// <param name="ensureProtection">範本沒有工作表保護時，補上不設密碼的保護。</param>
     internal DirectTemplateStreamingSheetWriter(

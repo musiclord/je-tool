@@ -254,7 +254,7 @@ public sealed class ImportAccountMappingFromFileHandlerTests
         // 關閉預設科目配對匯入：這則測試驗證失敗匯入會整批回滾、不留下殘留資料，需要從空白目標表開始。
         var context = await DemoProjectPipeline.SetupAsync(host, importAccountMapping: false);
 
-        // 三個欄名都認不出來，分類欄是照欄位順序認的；這時案件沒有的分類名稱不會變成新分類。
+        // 三個欄名都認不出來時，分類欄照欄位順序認定。這時案件沒有的分類名稱不會變成新分類。
         var path = WriteCsv("甲,乙,丙\n1101,現金,Cash\n9999,神祕科目,NotACategory\n");
 
         var ex = await Assert.ThrowsAsync<JetActionException>(() => host.DispatchAsync(

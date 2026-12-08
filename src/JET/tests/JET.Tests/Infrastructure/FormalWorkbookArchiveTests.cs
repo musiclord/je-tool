@@ -9,7 +9,7 @@ namespace JET.Tests.Infrastructure;
 
 /// <summary>
 /// 正式輸出的明細工作表一邊寫一邊壓縮進輸出檔，不先整張留在記憶體、等活頁簿關閉時才寫出。
-/// 這裡用條件篩選報告的範本，在填範本時新增一張合成明細工作表，資料都由程式產生；
+/// 這裡用條件篩選報告的範本，在填範本時新增一張合成明細工作表，資料都由程式產生。
 /// 範本原有的摘要頁照原樣保留，這個測試不檢查它。
 /// </summary>
 public sealed class FormalWorkbookArchiveTests

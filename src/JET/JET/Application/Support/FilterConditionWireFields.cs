@@ -33,7 +33,7 @@ internal static class FilterConditionWireFields
         };
 
     /// <summary>
-    /// 整理一個已通過解析與驗證的情境。這裡只刪掉用不到的屬性，不改任何值，保留的屬性照原順序、原值寫出；groups[].conditions[] 與
+    /// 整理一個已通過解析與驗證的情境。這裡只刪掉用不到的屬性，保留的屬性照原順序、原值寫出。groups[].conditions[] 與
     /// group、voucher 的子條件會逐層整理。這一步必須排在驗證之後，因為先整理會把損毀或已停用的寫法默默改成合格。
     /// </summary>
     internal static string KeepUsedRuleFields(JsonElement scenario)

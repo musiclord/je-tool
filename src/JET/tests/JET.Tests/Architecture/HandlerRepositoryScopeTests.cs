@@ -7,7 +7,7 @@ namespace JET.Tests.Architecture;
 /// <summary>
 /// handler 從作用中案件的資料庫組（<see cref="ProjectRepositories"/>）取 repository，
 /// 建構式不列出依賴。這裡逐一讀原始碼，確認每個 handler 用到的資料庫組屬性恰好是下表列的那些，
-/// 讓依賴範圍不因收整組而變寬；也確認沒有漏列的 handler，以及只有選組的程式碼能拿到整組。
+/// 讓依賴範圍不因收整組而變寬。這裡也確認沒有漏列的 handler，以及只有選組的程式碼能拿到整組。
 /// </summary>
 public sealed partial class HandlerRepositoryScopeTests
 {
@@ -77,7 +77,7 @@ public sealed partial class HandlerRepositoryScopeTests
         // 來源樣本與摘要由 ValidationFacts 在同一個交易裡寫入，所以這個 handler 不另外列這兩項。
         // 逐科目比對無法執行時要分辨「沒有匯入 TB」與「TB 欄位配對尚未確認」，所以驗證也讀 TB 的匯入紀錄。
         ("ValidateRunHandler", "ValidateRunHandler.cs", "Imports,MappingStates,ValidationFacts"),
-        // 第四步的原因要和第五步寫同一套分類名稱，所以預篩選也讀科目分類設定；第五步的驗證同樣讀它。
+        // 第四步的原因要和第五步寫同一套分類名稱，所以預篩選和第五步的驗證一樣讀科目分類設定。
         (
             "PrescreenRunHandler", "PrescreenRunHandler.cs",
             "AccountCategories,AccountMappings,AuthorizedPreparers,Calendar,MappingStates,PrescreenFacts,Results"

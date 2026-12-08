@@ -11,7 +11,7 @@ namespace JET.Tests.Application;
 
 /// <summary>
 /// 用固定答案要求逐頁讀到同一個順序：空白科目在最前，試算表那一列在總帳那一列之前，
-/// 其餘依科目編號；換頁不漏不重，每頁 1 列時也一樣。
+/// 其餘依科目編號。換頁時不漏也不重複，每頁 1 列時也一樣。
 /// </summary>
 public sealed class CompletenessBlankAccountPagingTests
 {
@@ -66,7 +66,7 @@ public sealed class CompletenessBlankAccountPagingTests
     private static string Label(CompletenessDiffAccount row) =>
         (row.AccountNumber.Length == 0 ? "∅" : row.AccountNumber) + (row.NotInTb ? "|GL" : "|TB");
 
-    /// <summary>逐頁讀到最後；游標不前進時會一直讀同一頁，所以設頁數上限，超過就失敗而不是卡住。</summary>
+    /// <summary>逐頁讀到最後。游標不前進時會一直讀同一頁，所以設頁數上限，超過上限就讓測試失敗。</summary>
     private static async Task<List<string>> WalkAsync(
         Func<PageRequest, Task<PageResult<CompletenessDiffAccount>>> read, int pageSize, PageSort? sort = null)
     {
@@ -140,7 +140,7 @@ public sealed class CompletenessBlankAccountPagingTests
 
     /// <summary>
     /// 匯出端：V_Report 5 與底稿 Step 1 一個查詢讀完全科目表，科目多到超過畫面的一頁時也要列出空白科目。
-    /// 總帳 A001 到 A205 各借 100 元、空白科目借 50 元，全部由 Z999 貸方沖平；試算表 A 科目各 101 元，
+    /// 總帳 A001 到 A205 各借 100 元、空白科目借 50 元，全部由 Z999 貸方沖平。試算表 A 科目各 101 元，
     /// Z999 與總帳相同。所以全科目共 207 列，空白科目那一列是試算表 0、總帳 50、差異 -50。
     /// </summary>
     [Theory]

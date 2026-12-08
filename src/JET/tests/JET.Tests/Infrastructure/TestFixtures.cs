@@ -27,7 +27,7 @@ internal static class TestWorkbookBuilder
     }
 }
 
-/// <summary>測試專用的 SQLite pool 清理；一律限縮到指定案件，避免干擾平行測試。</summary>
+/// <summary>測試專用的 SQLite pool 清理，一律限縮到指定案件，避免干擾平行測試。</summary>
 internal static class SqliteTestPool
 {
     public static void Clear(string projectsRoot, string projectId)
@@ -56,7 +56,7 @@ internal static class SqliteTestPool
 }
 
 /// <summary>
-/// JET 存完案件設定檔就把它設成唯讀。測試要模擬使用者改設定檔時，照使用者的做法先取消唯讀再寫入；
+/// JET 存完案件設定檔就把它設成唯讀。測試要模擬使用者改設定檔時，照使用者的做法先取消唯讀再寫入。
 /// 清掉暫存的案件位置前，也先取消唯讀，Directory.Delete 才刪得掉。
 /// </summary>
 internal static class ProjectJsonEdits
@@ -111,8 +111,8 @@ internal static class ProjectJsonEdits
 
 /// <summary>
 /// 測試要固定隨機種子或民國年選項這類建案後不能改的設定時，同時改案件設定檔與案件資料庫記的設定，
-/// 讓開啟中的案件與重新開案都用改過的值。畫面做不到這件事；資料庫用觸發器擋下修改，
-/// 這裡在同一個交易裡先移除觸發器，改完再照原本的定義建回去。
+/// 讓開啟中的案件與重新開案都用改過的值。畫面做不到這件事。資料庫用觸發器擋下修改，
+/// 所以這裡在同一個交易裡先移除觸發器，改完再照原本的定義建回去。
 /// </summary>
 internal static class ProtectedSettingEdits
 {
@@ -197,7 +197,7 @@ internal static class ProtectedSettingEdits
     }
 }
 
-/// <summary>暫存的案件位置根目錄；Dispose 時只清理自己根目錄下的 SQLite pools，取消案件設定檔的唯讀，再遞迴刪除。</summary>
+/// <summary>暫存的案件位置根目錄。Dispose 時只清理自己根目錄下的 SQLite pools，取消案件設定檔的唯讀，再遞迴刪除。</summary>
 internal sealed class TempProjectRoot : IDisposable
 {
     public string Path { get; } =
@@ -216,7 +216,7 @@ internal sealed class TempProjectRoot : IDisposable
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {
-                // 刪不掉時只把當下開著剩下檔案的程序附進訊息，清理照樣失敗，也不重試；原因寫在 FileHolderDiagnostics。
+                // 刪不掉時只把當下開著剩下檔案的程序附進訊息，清理照樣算失敗，也不重試。這樣做的原因寫在 FileHolderDiagnostics。
                 var message = exception.Message + "\n" + FileHolderDiagnostics.Describe(Path);
                 throw exception is IOException
                     ? new IOException(message, exception)

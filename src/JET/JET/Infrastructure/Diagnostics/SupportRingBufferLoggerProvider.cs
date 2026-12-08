@@ -150,7 +150,7 @@ internal sealed class SupportRingBufferLogger(string category, SupportRingBuffer
         "worksheet_count",
         "encoding",
         "delimiter_codepoint",
-        // import.multiline_fields：用引號包住、內含換行的資料筆數與前幾個列號。只有位置，沒有內容。
+        // import.multiline_fields：用引號包住、內含換行的資料筆數與前幾個列號，只記位置而不含內容。
         "source_no",
         "multiline_record_count",
         "multiline_record_rows",

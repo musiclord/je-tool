@@ -11,7 +11,7 @@ public sealed class AuthorizedPreparerColumnResolverTests
     [InlineData("姓名")]
     public void Resolve_ReturnsExplicitlySelectedNameColumn(string header)
     {
-        // 匯入人員清單必須指定 sourceColumn；三種人員欄名都可使用。
+        // 匯入人員清單必須指定 sourceColumn，三種人員欄名都可以用。
         Assert.Equal(header, AuthorizedPreparerColumnResolver.Resolve([header], header));
     }
 

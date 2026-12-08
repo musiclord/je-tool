@@ -79,7 +79,7 @@ public sealed class ProjectLoadHandler : IApplicationActionHandler
             // 上一次建案在資料庫建好之前中斷時，使用者沒有拿到這個案件，這裡照建案的做法把資料庫建完：
             // 種子重新產生，建案者取目前的 Windows 身分，金額存放倍率與民國年選項用建案的預設值。
             // 設定檔裡的這些值不採用，以免有人直接編輯設定檔、做出一個中斷的建案，就能指定種子或冒用建案者。
-            // 查核期間與期末財報準備日是建案時使用者填的，所以照設定檔；每週休息日和建案時一樣不設定。
+            // 查核期間與期末財報準備日是建案時使用者填的，所以照設定檔。每週休息日和建案時一樣不設定。
             var settingsCreatedHere = false;
             var openingDocument = document;
             await repositories.DatabaseInitializer.EnsureExistingAsync(
@@ -101,7 +101,7 @@ public sealed class ProjectLoadHandler : IApplicationActionHandler
                 cancellationToken);
 
             // 查核期間、隨機種子這些設定以案件資料庫為準。設定檔在 JET 以外被改過時，之後整個開案都用資料庫的值，
-            // 記下上次開啟時間的那一次存檔也一併把設定檔改回；回應列出改回的項目，畫面提醒使用者。
+            // 記下上次開啟時間的那一次存檔也一併把設定檔改回。回應列出改回的項目，由畫面提醒使用者。
             // 剛補完建案時，資料庫的設定是這裡剛產生的，不算設定檔被改過，所以不提醒。
             var recordedSettings = await repositories.ProjectSettings.ReadAsync(document.ProjectId, cancellationToken);
             IReadOnlyList<string> settingsRestored = settingsCreatedHere ? [] : recordedSettings.DifferingItems(document);
@@ -212,7 +212,7 @@ public sealed class ProjectLoadHandler : IApplicationActionHandler
                         availableGlFields = JetFieldCatalog.AvailableGlFields(glMapping.Mapping, glOptions),
                         // GL 中每一筆都有值的欄位。第五步不替它們提供「空白」的比較方式，和條件檢查讀同一份欄位目錄的答案。
                         neverBlankGlFields = JetFieldCatalog.NeverBlankGlFields(glMapping.Mapping, glOptions),
-                        // 確認配對時存下的日期提醒，和那次確認配對的回應相同；第三步摘要照樣列出。
+                        // 確認配對時存下的日期提醒，內容和那次確認配對的回應相同，第三步摘要照樣列出。
                         dateNotices = glDateNotices,
                         sourceBatchId = glMapping.SourceBatchId,
                         committedUtc = glMapping.CommittedUtc
@@ -307,7 +307,7 @@ public sealed class ProjectLoadHandler : IApplicationActionHandler
                 },
                 reports = reports.Select(ReportExportSupport.ReportWire).ToArray(),
                 settingsRestored,
-                // 第四步抽樣筆數的預設值與上限，以及第五步預填的摘要關鍵字。畫面照這裡顯示，不另存一份。
+                // 第四步抽樣筆數的預設值與上限，以及第五步預填的摘要關鍵字。畫面直接用這裡的值顯示，前端不另外存一份。
                 infSampling = new
                 {
                     defaultSampleSize = InfSampling.DefaultSampleSize,
@@ -323,8 +323,8 @@ public sealed class ProjectLoadHandler : IApplicationActionHandler
             SupportOperationStage.Enter("metadata_save");
             await _projectStore.SaveAsync(openedDocument, cancellationToken);
 
-            // 新的案件確定開成之後、進入 session 之前，才離開目前還開著的另一個案件，放掉它的案件鎖並關閉它的資料庫；
-            // 重開同一個案件時不動。前面任何一步失敗時，目前的案件照樣開著。
+            // 新的案件確定開成之後、進入 session 之前，才離開目前還開著的另一個案件，放掉它的案件鎖並關閉它的資料庫。
+            // 重開的是同一個案件時什麼都不做。前面任何一步失敗時，目前的案件照樣開著。
             if (_sessionDeparture is not null)
             {
                 await _sessionDeparture.LeaveOtherProjectAsync(document.ProjectId);
@@ -399,7 +399,7 @@ public sealed class ProjectLoadHandler : IApplicationActionHandler
     }
 
     /// <summary>
-    /// 日期提醒只是讓使用者回頭看的說明，存下的內容讀不出來時當成沒有提醒，開案照常進行；重新確認配對時會再存一份。
+    /// 日期提醒只是讓使用者回頭看的說明，存下的內容讀不出來時當成沒有提醒，開案照常進行。重新確認配對時會再存一份。
     /// 支援日誌只記步驟代號與例外的型別、位置，不記存下的內容。
     /// </summary>
     private async Task<IReadOnlyList<GlDateNotice>> ReadGlDateNoticesAsync(

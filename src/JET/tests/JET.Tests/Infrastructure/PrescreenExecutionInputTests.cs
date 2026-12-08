@@ -36,7 +36,7 @@ public sealed class PrescreenExecutionInputTests
             ResultId: "run",
             GeneratedUtc: DateTimeOffset.UnixEpoch,
             PrepStartDate: "2025-12-31",
-            // 不帶可用欄位清單就不檢查欄位，等同核准日與建立人員兩欄都可用；
+            // 不帶可用欄位清單就不檢查欄位，等同核准日與建立人員兩欄都可用。
             // 要表示缺這兩欄時，傳扣掉這兩欄的清單。
             AvailableGlFields: null,
             HasHolidays: true,
@@ -139,7 +139,7 @@ public sealed class PrescreenExecutionInputTests
 
         var facts = await port.ExecuteAsync(plan, CancellationToken.None);
 
-        // 一條規則只有一個定義，尾零規則由登錄的述詞產生，這裡的請求帶六個 0；夾具裡只有 Z6（1,000,000.1234）命中，
+        // 一條規則只有一個定義，尾零規則由登錄的述詞產生，這裡的請求帶六個 0。夾具裡只有 Z6（1,000,000.1234）命中，
         // Z3（1,000.99）三個 0 不算。
         Assert.Equal(1, facts.TrailingZerosCount);
     }

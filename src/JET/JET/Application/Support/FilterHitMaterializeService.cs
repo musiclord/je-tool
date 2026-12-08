@@ -28,7 +28,7 @@ public sealed class FilterHitMaterializeService(
     ILogger? logger = null)
 {
     /// <summary>
-    /// 呼叫端已經持有 dispatcher 的閘時用這個入口，例如查詢取得閘之後的補算；這把閘由會改資料的作業共用。
+    /// 呼叫端已經持有 dispatcher 的閘時用這個入口，例如查詢取得閘之後的補算。這把閘由會改資料的作業共用。
     /// 這個方法不再取閘，否則同一個作業會被自己擋住。
     /// </summary>
     public Task MaterializeAllAsync(
@@ -175,8 +175,8 @@ public sealed class FilterHitMaterializeService(
     }
 
     /// <summary>
-    /// 給可以和其他請求同時執行的查詢在讀第一頁時呼叫。先讀資料庫記的篩選結果過期旗標，沒有過期就回 null，不重算。
-    /// 命中零筆或搜尋不到結果，不表示需要重算。確實過期才去取 dispatcher 共用的閘，取不到就回 operation_in_progress；
+    /// 給可以和其他請求同時執行的查詢在讀第一頁時呼叫。先讀資料庫記的篩選結果過期旗標，沒有過期就直接回 null。
+    /// 命中零筆或搜尋不到結果不表示需要重算。確實過期才去取 dispatcher 共用的閘，取不到就回 operation_in_progress。
     /// 取到之後再確認一次目前案件與過期旗標，然後重算全部情境。
     /// </summary>
     public async Task<FilterHitMaterializationSnapshot?> MaterializeForConcurrentQueryAsync(

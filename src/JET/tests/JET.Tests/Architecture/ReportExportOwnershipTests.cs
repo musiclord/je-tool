@@ -106,7 +106,7 @@ public sealed class ReportExportOwnershipTests
     public void OpenXmlWriterCreate_IsCalledOnlyByWorkingPaperWriter()
     {
         // 報告的工作表經 FormalWorkbookArchive.OpenWorksheetWriter 寫出，寫法和 Excel 存檔時相同。
-        // OpenXmlWriter.Create 寫出的 XML 帶 BOM、主要命名空間一律加前綴 x，所以報告不用它；
+        // OpenXmlWriter.Create 寫出的 XML 帶 BOM、主要命名空間一律加前綴 x，所以報告不用它。
         // 只有工作底稿的續頁與改寫封面這兩處直接使用。
         var product = ProductSources.ProductRoot;
         var callers = Directory

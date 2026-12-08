@@ -6,7 +6,7 @@ namespace JET.Tests.AuditCore;
 
 public sealed class JetAuditProgramTests
 {
-    // 驗證計畫只接受目前的 INF 抽樣演算法版本；沒有版本的快照代表較早版本的 JET 建立的案件，會被拒絕。
+    // 驗證計畫只接受目前的 INF 抽樣演算法版本。沒有版本的快照是較早版本的 JET 建立的案件，會被拒絕。
     private const int CurrentInfSamplingVersion = JetAuditProgram.CurrentInfSamplingAlgorithmVersion;
 
     [Fact]
@@ -145,7 +145,7 @@ public sealed class JetAuditProgramTests
                 "project-1", HasGlMapping: true, HasTbMapping: false,
                 "2025-01-01", "2025-12-31", 10_000, 48271,
                 SampleSeedVersion: CurrentInfSamplingVersion,
-                // 已匯入 TB、配對還沒確認；沒有這個事實時原因會變成沒有匯入 TB。
+                // 已匯入 TB 但配對還沒確認。少了這個事實，原因會變成沒有匯入 TB。
                 HasTbImport: true),
             new AuditUserParameters(
                 "run-1", new DateTimeOffset(2025, 12, 31, 12, 0, 0, TimeSpan.Zero), 59));

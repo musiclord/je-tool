@@ -144,7 +144,7 @@
     periodEnd: '查核截止日的年份須在 1900 到 2100 之間'
   };
 
-  // 回傳第一個年份不在 1900 到 2100 的欄位名稱，都合格時回傳 null。年份多於四位數也算不合格；
+  // 回傳第一個年份不在 1900 到 2100 的欄位名稱，都合格時回傳 null。年份多於四位數也算不合格。
   // 空白不在這裡判斷，由必填檢查處理。
   function periodYearProblemField(payload) {
     var fields = ['periodStart', 'periodEnd'];

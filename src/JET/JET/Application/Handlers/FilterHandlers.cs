@@ -208,7 +208,7 @@ public sealed class FilterCommitHandler : IApplicationActionHandler
         var metadataContext = FilterScenarioMetadataContext.Create(document, glMapping, categorySnapshot);
         foreach (var scenarioElement in scenariosElement.EnumerateArray())
         {
-            // 名稱或動機留白時依條件補上自動文字，和第五步畫面帶入的文字相同；
+            // 名稱或動機留白時依條件補上自動文字，和第五步畫面帶入的文字相同。
             // 重複名稱檢查、錯誤標示與存檔都使用補上後的名稱。
             var position = saved.Count + 1;
             var canonicalDocument = FilterScenarioPayloadParser.ParseDocument(

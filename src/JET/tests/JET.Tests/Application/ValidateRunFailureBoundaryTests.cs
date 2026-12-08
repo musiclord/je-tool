@@ -119,7 +119,7 @@ public sealed class ValidateRunFailureBoundaryTests
             CurrentStep: 3,
             SchemaVersion: ProjectDocument.CurrentSchemaVersion,
             SampleSeed: 7,
-            // 目前版本建案一定寫入 INF 抽樣種子與版本；缺這兩個欄位的設定檔會被拒絕。
+            // 目前版本建案一定寫入 INF 抽樣種子與版本，缺這兩個欄位的設定檔會被拒絕。
             SampleSeedVersion: JetAuditProgram.CurrentInfSamplingAlgorithmVersion);
         var resultStore = new RecordingRunStore(summaryFailure);
         // 摘要儲存由正式 facts port 在回呼之後執行。

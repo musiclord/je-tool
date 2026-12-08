@@ -11,7 +11,7 @@ public sealed class JsonFileProjectStore(JetProjectFolder folder) : IProjectStor
     private static readonly JsonSerializerOptions JsonOptions = JetJsonStorage.IndentedOptions;
 
     // 會改資料的 action 由 dispatcher 一次只放行一個，但資料預覽、案件清單等唯讀查詢會和它們同時執行。換檔瞬間開檔的讀取
-    // 會碰到共用違規或找不到檔案，被誤報成 project.json 損壞；開著檔案的讀取也會讓換檔失敗。同一程式內每個
+    // 會碰到共用違規或找不到檔案，被誤報成 project.json 損壞。開著檔案的讀取也會讓換檔失敗。同一程式內每個
     // 檔案用一把鎖，讓讀寫互相等待。其他程式造成的短暫鎖定，例如另一個 JET 視窗，則由讀寫各自稍候重試。
     private static readonly ConcurrentDictionary<string, SemaphoreSlim> FileGates =
         new(StringComparer.OrdinalIgnoreCase);
@@ -214,7 +214,7 @@ public sealed class JsonFileProjectStore(JetProjectFolder folder) : IProjectStor
             return recorded == ProjectDocument.DefaultDatabaseProvider ? recorded : null;
         }
 
-        // 沒有記錄種類：資料夾裡只有 jet.db、沒有 DuckDB 的資料庫檔時，才算 SQLite 案件；其他情形判斷不出來。
+        // 沒有記錄種類時，只有資料夾裡有 jet.db、沒有 DuckDB 的資料庫檔才算 SQLite 案件，其他情形回傳 null。
         var hasSqlite = File.Exists(folder.GetDatabasePath(projectId));
         return hasSqlite && !HasRetiredDuckDbDatabase(projectId) ? ProjectDocument.DefaultDatabaseProvider : null;
     }
@@ -532,7 +532,7 @@ public sealed class JsonFileProjectStore(JetProjectFolder folder) : IProjectStor
             if (document is not null)
             {
                 // 較早版本的 JET 建立的案件只看設定檔版本判斷。反序列化會把缺少的欄位補成建構式預設值，
-                // 所以另外檢查原始 JSON 是否真的有版本與資料庫種類兩個欄位；缺欄位是設定檔損壞，不算較早版本的案件。
+                // 所以另外檢查原始 JSON 是否真的有版本與資料庫種類兩個欄位。缺欄位是設定檔損壞，不是較早版本的案件。
                 if (!HasJsonProperty(json, "schemaVersion"))
                 {
                     throw ProjectReadError(projectId);

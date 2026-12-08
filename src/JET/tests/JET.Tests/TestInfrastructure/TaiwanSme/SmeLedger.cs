@@ -2,7 +2,7 @@ using System.Globalization;
 
 namespace JET.Tests.TestInfrastructure.TaiwanSme;
 
-/// <summary>總帳匯出檔的一列。借貸金額分兩欄，另一欄為 0；核准日為 null 時寫成空白儲存格。</summary>
+/// <summary>總帳匯出檔的一列。借貸金額分兩欄，另一欄為 0。核准日為 null 時寫成空白儲存格。</summary>
 internal sealed record SmeLine(
     string VoucherNo,
     int LineNo,

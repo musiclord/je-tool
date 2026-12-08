@@ -31,7 +31,7 @@ internal readonly record struct SheetUsedRange
 
     internal bool IsEmpty => FirstRow == 0;
 
-    /// <summary>dimension 的 ref：只有一格時寫那一格，例如 A1；多格時寫左上角到右下角，例如 A1:I3。沒有格子時寫 A1。</summary>
+    /// <summary>dimension 的 ref：只有一格時寫那一格，例如 A1。多格時寫左上角到右下角，例如 A1:I3。沒有格子時寫 A1。</summary>
     internal string Reference
     {
         get
@@ -98,7 +98,7 @@ internal readonly record struct SheetUsedRange
 
     /// <summary>
     /// 把要寫出的一列格子加進目前已寫出的範圍，回傳加進之後的範圍。每一格都要有位置，而且落在開頁時宣告的範圍
-    /// <paramref name="declared"/> 裡；不然是程式算錯了範圍，在這一列寫出之前丟出 <see cref="InvalidOperationException"/>。
+    /// <paramref name="declared"/> 裡。不然就是程式算錯了範圍，在這一列寫出之前丟出 <see cref="InvalidOperationException"/>。
     /// </summary>
     internal SheetUsedRange IncludeDeclaredCells(SheetUsedRange declared, IEnumerable<Cell> cells, string sheetName)
     {

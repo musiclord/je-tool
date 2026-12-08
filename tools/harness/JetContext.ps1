@@ -114,7 +114,7 @@ function Get-JetContext {
     try {
         $branch = Invoke-JetGitLines $RepositoryRoot @('branch', '--show-current')
         $head = Invoke-JetGitLines $RepositoryRoot @('rev-parse', '--verify', 'HEAD')
-        $paths = @('AGENTS.md', 'CLAUDE.md', '.github/copilot-instructions.md', '.claude', '.codex', 'docs', 'tools', 'src', '.agents')
+        $paths = @('AGENTS.md', 'CLAUDE.md', 'GEMINI.md', '.github/copilot-instructions.md', '.claude', '.codex', 'docs', 'tools', 'src', '.agents')
         $changed = Invoke-JetGitLines $RepositoryRoot (@('--no-optional-locks', 'status', '--porcelain=v1', '--untracked-files=no', '--') + $paths)
         $untracked = Invoke-JetGitLines $RepositoryRoot (@('ls-files', '--others', '--exclude-standard', '--') + $paths)
         if ($changed.ExitCode -ne 0 -or $untracked.ExitCode -ne 0) { throw [InvalidOperationException]::new('Git status unavailable.') }

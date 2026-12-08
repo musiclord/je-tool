@@ -47,7 +47,7 @@ function preparers({ top5SharePct = 90 } = {}) {
 function concentration(extra = {}) {
   return { status: 'V', naReason: null, preparers: preparers(), distinctAccountCount: 42,
     rareAccounts: [
-      // 後端已排好順序，使用次數由少到多，次數相同時依後端規則。前端照原順序畫，不能重排。
+      // 後端已排好順序，使用次數由少到多，次數相同時依後端規則。前端照原順序畫，不會自己重排。
       { accountNumber: '9002', accountName: '合成第二', entryCount: 2 },
       { accountNumber: '9001', accountName: '合成第一', entryCount: 1 }
     ], ...extra };

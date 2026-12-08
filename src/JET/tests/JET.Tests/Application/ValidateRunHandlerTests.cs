@@ -10,7 +10,7 @@ namespace JET.Tests.Application;
 
 /// <summary>
 /// validate.run 黑箱測試，透過 dispatcher 執行並斷言回應的 wire shape。
-/// 共用 DemoProjectFixture 的測試只斷言自己這次呼叫的 response，或示範 GL 中不會變的事實；
+/// 共用 DemoProjectFixture 的測試只斷言自己這次呼叫的 response，或示範 GL 中不會變的事實。
 /// 需要不同前置條件的測試各自建立 host。
 /// </summary>
 public sealed class ValidateRunHandlerTests(DemoProjectFixture fixture) : IClassFixture<DemoProjectFixture>
@@ -148,9 +148,9 @@ public sealed class ValidateRunHandlerTests(DemoProjectFixture fixture) : IClass
     }
 
     /// <summary>
-    /// notInTb 標記：GL 有科目 9999 而 TB 沒有時，這筆差異的 notInTb 是 true；
+    /// notInTb 標記：GL 有科目 9999 而 TB 沒有時，這筆差異的 notInTb 是 true。
     /// TB 與 GL 都有、只是金額不符的科目，notInTb 是 false。
-    /// 手算預期值：GL 的 9999 在 TB CTE 的 LEFT JOIN 找不到對應，UNION 的第二段標成 1；
+    /// 手算預期值：GL 的 9999 在 TB CTE 的 LEFT JOIN 找不到對應，UNION 的第二段標成 1。
     /// 1101 兩邊都有，但 TB 變動 50 不等於 GL 100，屬於金額差異，標成 0。
     /// </summary>
     [Fact]

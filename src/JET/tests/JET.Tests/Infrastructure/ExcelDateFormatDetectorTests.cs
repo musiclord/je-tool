@@ -75,7 +75,7 @@ public sealed class ExcelDateFormatDetectorTests
         Assert.Equal(ExcelNumberKind.None, ExcelDateFormatDetector.Classify(176, custom));
         Assert.Equal(ExcelNumberKind.Date, ExcelDateFormatDetector.Classify(177, custom));
 
-        // 未登錄的自訂 id 理論上不會出現，遇到時一律回傳 None，不猜測它的類型
+        // 未登錄的自訂 id 理論上不會出現，遇到時不猜它的類型，一律回傳 None。
         Assert.Equal(ExcelNumberKind.None, ExcelDateFormatDetector.Classify(200, custom));
     }
 }

@@ -5,8 +5,8 @@ using Xunit;
 namespace JET.Tests.AuditCore;
 
 /// <summary>
-/// 欄位資訊的「配對後欄位名稱」依每一欄的來歷填，不看欄名結尾；
-/// 改名欄位的「配對前欄位名稱」寫來源欄名本身，和來源檔的欄名一字不差，不加任何符號。
+/// 欄位資訊的「配對後欄位名稱」依每一欄的來歷填，不看欄名結尾。
+/// 改名欄位的「配對前欄位名稱」照來源檔的欄名一字不差地寫，前後不加符號。
 /// </summary>
 public sealed class FieldInfoProjectionTests
 {
@@ -76,7 +76,7 @@ public sealed class FieldInfoProjectionTests
             actual.TbRows.Select(row => row.ActualFieldName));
         Assert.Equal(new string?[] { null, null, "lower_je", "TB_NAME_TB" },
             actual.GlRows.Select(row => row.ActualFieldName));
-        // 原始來源欄寫欄名本身，改名欄與 _Temp 原欄寫來源欄名，系統產生的欄寫說明句；都不加任何符號。
+        // 原始來源欄寫欄名本身，改名欄與 _Temp 原欄寫來源欄名，系統產生的欄寫說明句，三種都不加任何符號。
         Assert.Equal(new[] { "UPPER_TB", "來源", "由系統產生" }, actual.TbRows.Select(row => row.DisplayName));
         Assert.Equal(new[] { "BASE_JE", "來源", "來源", "由系統產生" }, actual.GlRows.Select(row => row.DisplayName));
     }

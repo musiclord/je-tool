@@ -128,7 +128,7 @@ public sealed class MissingProjectDatabaseTests
         using var host = new HandlerTestHost(projectsRootPath: root.Path);
         await host.DispatchAsync("project.create", CreatePayload(name, provider));
 
-        // 建案後連線還開著時，資料表可能只在記錄檔裡；案件清單只看檔案大小，所以資料庫檔本身不得是 0 位元組。
+        // 建案後連線還開著時，資料表可能只在記錄檔裡。案件清單只看檔案大小，所以資料庫檔本身不得是 0 位元組。
         Assert.True(new FileInfo(DatabasePath(root.Path, name, provider)).Length > 0);
         Assert.False(File.Exists(new JetProjectFolder(root.Path).GetCreationMarkerPath(name)));
         var listed = FindListed(await host.DispatchAsync("project.listLocal"), name);

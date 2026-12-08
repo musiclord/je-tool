@@ -4,7 +4,7 @@ using Xunit;
 namespace JET.Tests.Infrastructure;
 
 /// <summary>
-/// 文字條件的值一律照字面比對：值裡的符號不是語法，值中間的空白不會被刪掉；
+/// 文字條件的值一律照字面比對：值裡的符號不是語法，值中間的空白不會被刪掉。
 /// 只有值與欄位頭尾的空白、以及英文大小寫不計。合成資料每一個值都配一個「如果把符號當成語法、
 /// 或把空白刪掉就會被誤選」的對照值，所以每個答案都分得出兩種做法。
 /// </summary>
@@ -35,7 +35,7 @@ public sealed class TextConditionLiteralMatchingTests
 
     public static TheoryData<string, string, string[]> Cases() => new()
     {
-        // 值中間的空白保留：「PETTY CASH」不會變成「PETTYCASH」；頭尾空白與大小寫不計。
+        // 值中間的空白保留，「PETTY CASH」不會變成「PETTYCASH」，頭尾空白與大小寫則不計。
         { "contains", "PETTY CASH", ["T01", "T03"] },
         { "contains", "PETTYCASH", ["T02"] },
         { "in", "PETTY CASH", ["T01", "T03"] },
@@ -76,7 +76,7 @@ public sealed class TextConditionLiteralMatchingTests
         Assert.Equal(expectedVouchers, result.PreviewRows.Select(row => row.VoucherNumber).Order(StringComparer.Ordinal).ToArray());
     }
 
-    // 多個關鍵字是「有任一個就選入」，每一個各自照字面比對；排除時每一個都不能出現。
+    // 多個關鍵字是「有任一個就選入」，每一個各自照字面比對。排除時每一個都不能出現。
     [Fact]
     public async Task SeveralKeywords_EachMatchLiterally_AndExclusionRequiresNoneOfThem()
     {

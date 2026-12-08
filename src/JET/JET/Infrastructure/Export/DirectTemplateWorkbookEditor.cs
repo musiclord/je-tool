@@ -409,7 +409,7 @@ internal sealed class DirectTemplateCellEditor
         }
     }
 
-    /// <summary>文字格，寫法見 <see cref="ExcelText.SetText"/>；沒有文字時只留樣式。</summary>
+    /// <summary>文字格，寫法見 <see cref="ExcelText.SetText"/>。沒有文字時只留樣式。</summary>
     internal void SetText(
         string reference,
         string? value,
@@ -426,7 +426,7 @@ internal sealed class DirectTemplateCellEditor
         ExcelText.SetText(cell, value, WorksheetPart);
     }
 
-    /// <summary>照原樣寫出、不截斷的文字，給篩選條件說明切好的分段；寫法見 <see cref="ExcelText.SetVerbatimText"/>。</summary>
+    /// <summary>照原樣寫出、不截斷的文字，給篩選條件說明切好的分段。寫法見 <see cref="ExcelText.SetVerbatimText"/>。</summary>
     internal void SetVerbatimText(string reference, string? value)
     {
         var cell = TakeCell(reference);
@@ -662,7 +662,7 @@ internal static class DirectTemplateWorksheetRewriter
     };
 
     /// <param name="createSourceCopy">
-    /// 建立放原本 XML 副本的暫存檔；沒有指定時用 <see cref="CreateTemporaryWorksheetStream"/>。
+    /// 建立放原本 XML 副本的暫存檔，沒有指定時用 <see cref="CreateTemporaryWorksheetStream"/>。
     /// 測試從這裡留住副本，核對複製失敗之後副本已經關閉。
     /// </param>
     internal static void Rewrite(
@@ -718,8 +718,8 @@ internal static class DirectTemplateWorksheetRewriter
         }
         catch
         {
-            // 複製到副本或回到開頭時失敗，緩衝裡還沒寫進檔案的內容在關檔時會再寫一次；暫存資料夾的磁碟已滿時，
-            // 這次又會丟出新的錯誤，蓋掉原本的原因。副本已經用不到了，在這裡安靜地放掉；檔案一定關閉，關閉時跟著刪除。
+            // 複製到副本或回到開頭時失敗，緩衝裡還沒寫進檔案的內容在關檔時會再寫一次。暫存資料夾的磁碟已滿時，
+            // 這次又會丟出新的錯誤，蓋掉原本的原因。副本已經用不到了，在這裡安靜地放掉。檔案一定關閉，關閉時跟著刪除。
             ExportResources.ReleaseAll(sourceCopy);
             throw;
         }

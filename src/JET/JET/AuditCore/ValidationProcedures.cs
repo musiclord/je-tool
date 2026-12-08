@@ -196,7 +196,7 @@ public static class ValidationProcedures
 /// <summary>
 /// INF 抽樣排序鍵（演算法第 2 版）的 C# 實作，以及產生同一個算式的 SQL。兩邊算出的值必須相同。
 /// 模數 p 是 2^31-1。做法是把正整數的來源列號用 p 進位拆成左右兩半，再做三輪帶金鑰的 Feistel 運算。
-/// 每一輪只有一個乘法，是一個小於 p 的數自乘；每輪金鑰的乘數也遠小於 p，所以所有中間值都不會超出有號 BIGINT。
+/// 每一輪只有一個乘法，是一個小於 p 的數自乘，每輪金鑰的乘數也遠小於 p，所以所有中間值都不會超出有號 BIGINT。
 /// 輸出的排序鍵是 0 以上、小於 p² 的整數，p² 約為 2^62，用 BIGINT 存放。
 /// </summary>
 internal static class InfSamplingPrf

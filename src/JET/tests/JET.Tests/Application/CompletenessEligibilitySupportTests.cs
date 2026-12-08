@@ -38,7 +38,7 @@ public sealed class CompletenessEligibilitySupportTests
     }
 
     // 篩選、情境的儲存與改名、預篩選與匯出都從這裡取驗證結果。存下的產生時間讀不出來時，
-    // 訊息和畫面上驗證結果過期的那一句相同，不提報告。
+    // 訊息和畫面上驗證結果過期的那一句相同，沒有提到報告。
     [Fact]
     public async Task RequireCurrentAsync_StoredTimeUnreadable_AsksToRerunValidationWithoutMentioningAReport()
     {

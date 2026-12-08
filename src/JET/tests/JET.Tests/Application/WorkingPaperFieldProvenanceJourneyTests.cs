@@ -119,7 +119,7 @@ public sealed class WorkingPaperFieldProvenanceJourneyTests
         });
     }
 
-    // 攸關資料元素照舊版加 _JE 並標成已配對；配對了過帳狀態時多一欄過帳碼_JE。
+    // 攸關資料元素照舊版加 _JE 並標成已配對，配對了過帳狀態時另外多一欄過帳碼_JE。
     [Theory]
     [InlineData("sqlite")]
     public async Task RdeAndPostingStatus_AppearWithLegacySuffixes(string provider)

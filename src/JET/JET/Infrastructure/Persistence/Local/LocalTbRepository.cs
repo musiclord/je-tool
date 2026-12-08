@@ -21,7 +21,7 @@ public sealed class LocalTbRepository(ILocalProjectDatabase database, ILogger<Lo
 
     private static readonly JsonSerializerOptions JsonOptions = JetJsonStorage.Options;
 
-    /// <summary>批次寫入 tb 時的欄位順序，交給 <see cref="IBulkRowWriter"/> 的值照這個順序排；balance_id 由資料庫自動編號。</summary>
+    /// <summary>批次寫入 tb 時的欄位順序，交給 <see cref="IBulkRowWriter"/> 的值照這個順序排。balance_id 由資料庫自動編號。</summary>
     private static readonly string[] TargetColumns =
         ["batch_id", "source_row_number", "account_number", "account_name", "change_amount_scaled"];
 

@@ -9,12 +9,12 @@ namespace JET.Tests.Architecture;
 
 /// <summary>
 /// 前端為了就近提示，持有幾份後端規則的副本。這裡逐份比對副本與後端的值，任何一邊改了另一邊沒跟上就失敗。
-/// 規則以後端為準；本檔只讀前端原始碼與前端測試夾具並用正則擷取，不執行 JavaScript。所有資料都是合成值。
+/// 規則以後端為準。本檔用正規表示式讀前端原始碼與前端測試夾具，不執行 JavaScript。所有資料都是合成值。
 /// </summary>
 public sealed class FilterBackendRuleMirrorFrontendTests
 {
     // 刻意保留、和預設清單無關的單一字詞：卡片名稱舉的例子，以及訊息紀錄等級的名稱。
-    // 每一項必須在該檔剛好出現一次，掃描前先拿掉；其他地方出現預設字詞就是畫面自己留了一份清單。
+    // 每一項必須在該檔剛好出現一次，掃描前先拿掉。其他地方再出現預設字詞，就表示畫面自己留了一份清單。
     private static readonly (string File, string Text)[] KeywordExampleAllowList =
     [
         ("js/ui-core.js", "label: '特定摘要(如迴轉、調整等)'"),
@@ -29,7 +29,7 @@ public sealed class FilterBackendRuleMirrorFrontendTests
         Assert.DoesNotContain("SUSPICIOUS_KEYWORD_DEFAULTS", core, StringComparison.Ordinal);
         Assert.Contains("data.suspiciousKeywordDefaults", core, StringComparison.Ordinal);
 
-        // 英文字詞前後不能接英數字，免得 PREV 這類名稱被當成 REV；中文字詞直接比對。
+        // 英文字詞前後不能接英數字，免得 PREV 這類名稱被當成 REV。中文字詞直接比對。
         var keyword = "(?:" + string.Join("|", SuspiciousKeywordDefaults.Defaults
             .OrderByDescending(static word => word.Length)
             .Select(static word => Regex.IsMatch(word, "^[A-Za-z]+$")
@@ -79,7 +79,7 @@ public sealed class FilterBackendRuleMirrorFrontendTests
         var validate = ReadFrontend("js", "steps", "validate-step.js");
         Assert.DoesNotMatch(new Regex(@"(?<![\d.,])" + defaultSize + @"(?![\d.])", RegexOptions.CultureInvariant), validate);
 
-        // 「預設 59 筆」「59 筆」這類句子：數字和「筆」之間、「預設」和數字之間可以有空白；數字前後不能接數字、小數點、逗號或底線。
+        // 「預設 59 筆」「59 筆」這類句子裡，數字和「筆」之間、「預設」和數字之間可以有空白，但數字前後不能接數字、小數點、逗號或底線。
         var defaultSentence = new Regex(
             @"(?<![\d.,_])" + defaultSize + @"\s*筆|預設\s*" + defaultSize + @"(?![\d.,_])",
             RegexOptions.CultureInvariant);
@@ -177,7 +177,7 @@ public sealed class FilterBackendRuleMirrorFrontendTests
         Assert.DoesNotContain("max=\"" + TrailingZeroThreshold.MaxCustomDigits + "\"", filter, StringComparison.Ordinal);
     }
 
-    // 第五步檢查句不用「型別」，寫出欄位目前的設定；後端的名稱要和第三步下拉選單的選項文字相同。
+    // 第五步的檢查句寫出欄位目前的設定，不用「型別」這個詞。後端的名稱要和第三步下拉選單的選項文字相同。
     [Theory]
     [InlineData(RdeFieldValueTypeNames.Text)]
     [InlineData(RdeFieldValueTypeNames.Date)]
@@ -210,7 +210,7 @@ public sealed class FilterBackendRuleMirrorFrontendTests
         Assert.Contains("!duplicate && selected.length >= Ui.TYPED_SET_MAX_VALUES", values, StringComparison.Ordinal);
         Assert.Contains("'最多選取 ' + Ui.TYPED_SET_MAX_VALUES + ' 個不同日期，請先移除不需要的日期。'", values, StringComparison.Ordinal);
         // 計算 wire() 實際送出的相異字串，不另外用轉成大寫的集合計算。
-        // Node 的行為測試也固定 100 與 101 個大小寫混合值送出的筆數；這裡把原始碼和上限綁在一起。
+        // Node 的行為測試也固定了 100 與 101 個大小寫混合值送出的筆數，這裡則把原始碼和上限綁在一起。
         var problem = ExtractFunctionBody(values, "problem(rule, state)");
         Assert.Contains("var value = wire(rule, state), mode = carrier(rule.operator, selected.type);", problem, StringComparison.Ordinal);
         Assert.Contains("var inputs = mode === 'set' ? value.values", problem, StringComparison.Ordinal);
@@ -249,8 +249,8 @@ public sealed class FilterBackendRuleMirrorFrontendTests
 
     /// <summary>
     /// 第五步各入口的停用原因讀 ui-core.js 的規則需求表，這張表逐項鏡像後端
-    /// <see cref="JetRuleRequirements"/>，順序也相同，因為原因依表列的順序寫。預篩選比對每一個可篩選的鍵；條件型別比對每一種型別，
-    /// 需要條件自己所選 GL 欄位的型別另列一份清單；GL 語意欄位的清單比對欄位目錄。
+    /// <see cref="JetRuleRequirements"/>，順序也相同，因為原因依表列的順序寫。預篩選比對每一個可篩選的鍵。條件型別比對每一種型別，
+    /// 需要條件自己所選 GL 欄位的型別另列一份清單。GL 語意欄位的清單比對欄位目錄。
     /// </summary>
     [Fact]
     public void RulePrerequisiteTables_MirrorTheBackendRequirementTable()
@@ -286,7 +286,7 @@ public sealed class FilterBackendRuleMirrorFrontendTests
             }
         }
 
-        // 欄位值比較用攸關資料元素欄位時不要求 GL 欄位；前端同樣跳過帶 fieldId 的條件。
+        // 欄位值比較用攸關資料元素欄位時不要求 GL 欄位，前端同樣跳過帶 fieldId 的條件。
         Assert.Empty(BackendPrerequisites(new() { ["type"] = "fieldValue", ["fieldId"] = "rde.synthetic", ["operator"] = "isBlank" }));
         Assert.Equal(
             JetFieldCatalog.GlFields.Select(field => field.SemanticIdentity),
@@ -295,8 +295,8 @@ public sealed class FilterBackendRuleMirrorFrontendTests
 
     /// <summary>
     /// 停用時的文字由後端第五步畫面用的原因句 <see cref="JetRuleRequirements.ScreenReason"/> 決定，前端不另造句。
-    /// 不帶分類名稱的句子逐項逐字出現在前端；帶分類名稱的句子用合成名稱算出後端的句子，名稱前後的文字也逐字出現在前端。
-    /// GL 欄位的句子只寫缺什麼，前端接上的下一步逐字照後端 <see cref="JetRuleRequirements.ScreenGlFieldNextStep"/>；
+    /// 不帶分類名稱的句子逐項逐字出現在前端。帶分類名稱的句子用合成名稱算出後端的句子，名稱前後的文字也逐字出現在前端。
+    /// GL 欄位的句子只寫缺什麼，前端接上的下一步逐字照後端 <see cref="JetRuleRequirements.ScreenGlFieldNextStep"/>。
     /// 欄位名稱和欄位配對的名稱相同。
     /// </summary>
     [Fact]
@@ -344,7 +344,7 @@ public sealed class FilterBackendRuleMirrorFrontendTests
     }
 
     /// <summary>
-    /// 第五步依 ui-core.js 的規則需求表與 rulePrerequisiteMet 停用條件；結果以後端驗證器為準。逐一把每個條件型別交給
+    /// 第五步依 ui-core.js 的規則需求表與 rulePrerequisiteMet 停用條件，結果以後端驗證器為準。逐一把每個條件型別交給
     /// 後端驗證器，在每一種科目配對狀態下比對「前端可用」與「後端不因科目配對擋下」是否一致。
     /// 前端可用由需求表算。
     /// </summary>
@@ -432,7 +432,7 @@ public sealed class FilterBackendRuleMirrorFrontendTests
 
     /// <summary>
     /// 預篩選鍵與條件型別需要的 GL 欄位：前端需求表和後端驗證器一致。每個鍵、每個型別都逐一拿掉一個 GL 欄位，
-    /// 看後端是否因此擋下；條件自己選欄位的型別，每個 GL 欄位各比對一次。
+    /// 看後端是否因此擋下。條件自己選欄位的型別，每個 GL 欄位各比對一次。
     /// 第五步不能用任何 GL 沒有配對的欄位，否則按下後一預覽就被後端擋下，
     /// 所以這裡核對每個 GL 欄位，條件型別也一起核對。
     /// </summary>
@@ -488,7 +488,7 @@ public sealed class FilterBackendRuleMirrorFrontendTests
         Assert.True(mismatches.Count == 0, "前後端 GL 欄位需求不一致：\n" + string.Join("\n", mismatches));
     }
 
-    // ui-core.js rulePrerequisiteMet 的原文；FrontendMet 是它對科目配對的 C# 對應。第五步各入口都經過 ruleRequirementNote，
+    // 核對 ui-core.js 裡 rulePrerequisiteMet 的原文，FrontendMet 是它對科目配對的 C# 對應。第五步各入口都經過 ruleRequirementNote，
     // 它依需求表與這個判斷查每條條件。
     private static void AssertFrontendPrerequisiteExpression(string core)
     {
@@ -512,7 +512,7 @@ public sealed class FilterBackendRuleMirrorFrontendTests
         Assert.Contains("rulePrerequisiteMet(state, prerequisite)", note, StringComparison.Ordinal);
     }
 
-    // 預篩選分頁與預篩選條件卡都依 prescreenRequirementNote 停用；認得的鍵交給同一張需求表，沒有任何鍵的特例。
+    // 預篩選分頁與預篩選條件卡都依 prescreenRequirementNote 停用。它把認得的鍵都交給同一張需求表，沒有替個別的鍵寫特例。
     // 句子和分類名稱的來源由 RulePrerequisiteReasons_AreTheBackendSentences 核對，認不得的鍵由 RetiredPrescreenNotes_AreTheBackendSentences 核對。
     private static void AssertFrontendPrescreenEligibilityExpression(string filter)
     {
@@ -538,7 +538,7 @@ public sealed class FilterBackendRuleMirrorFrontendTests
         var values = ReadFrontend("js", "filter-values.js");
         var problem = ExtractFunctionBody(values, "problem(rule, state)");
         Assert.Contains("rule.field === 'amount' ? '" + FieldValueConditions.NeverBlankReason(JetFieldCatalog.GlAmount) + "'", problem, StringComparison.Ordinal);
-        // 內容損毀的那一句前端只寫一份，在 ui-core.js；欄位值條件與預篩選條件都引用它。
+        // 內容損毀的那一句前端只在 ui-core.js 寫一份，欄位值條件與預篩選條件都引用它。
         Assert.Equal(FilterScenarioCorruption.RuleMessage, ReadStringVar(ReadFrontend("js", "ui-core.js"), "CORRUPT_CONDITION_NOTE"));
         Assert.Contains("return Ui.CORRUPT_CONDITION_NOTE;", problem, StringComparison.Ordinal);
 
@@ -583,7 +583,7 @@ public sealed class FilterBackendRuleMirrorFrontendTests
     }
 
     // 這幾種金額比較方式選絕對值或含正負號，篩出的分錄相同，所以查詢不套用金額比較基準，讀回也不寫。
-    // 後端定義、第五步畫面的副本、條件讀回與查詢四處都要是同一組；固定答案是手寫的八種。
+    // 後端定義、第五步畫面的副本、條件讀回與查詢四處都要是同一組。固定答案是手寫的八種。
     [Fact]
     public void SignIgnoringOperators_FrontendCopyReadbackAndQuery_MatchTheBackendDefinition()
     {
@@ -645,7 +645,7 @@ public sealed class FilterBackendRuleMirrorFrontendTests
         }
     }
 
-    // 每一種金額比較方式各給一個合法的值；尾數連續多個 0 的值是 0 的個數，空白與非空白不帶值。
+    // 每一種金額比較方式各給一個合法的值。尾數連續多個 0 的值是 0 的個數，空白與非空白不帶值。
     private static (string? Value, string? From, string? To, string[]? Values) SignTestOperand(string op) => op switch
     {
         "between" or "notBetween" => (null, "1", "10", null),
@@ -684,7 +684,7 @@ public sealed class FilterBackendRuleMirrorFrontendTests
 
     private static readonly MappingFacts FullFacts = new(true, true, true, true);
 
-    // rulePrerequisiteMet 對科目配對的判斷在 C# 端的對應；AssertFrontendPrerequisiteExpression 鎖住原文。其他前置條件在
+    // rulePrerequisiteMet 對科目配對的判斷在 C# 端的對應，原文由 AssertFrontendPrerequisiteExpression 鎖住。其他前置條件在
     // Validate 裡都成立：有準備日、有授權編製人員清單、不帶可用欄位清單，第五步也不檢查假日檔。
     private static bool FrontendMet(IEnumerable<string> prerequisites, MappingFacts facts) => prerequisites.All(prerequisite => prerequisite switch
     {
@@ -733,7 +733,7 @@ public sealed class FilterBackendRuleMirrorFrontendTests
         "accountSide" => new()
         {
             ["type"] = type,
-            // 科目分類條件只判斷分類；
+            // 科目分類條件只判斷分類。
             ["categoryMode"] = "is",
             ["categorySelection"] = "node",
             ["categoryIds"] = new[] { AccountCategoryBuiltIns.CashId }
@@ -839,7 +839,7 @@ public sealed class FilterBackendRuleMirrorFrontendTests
 
     private static string ReadFrontend(params string[] segments) => ReadSource(["wwwroot", .. segments]);
 
-    // 全部前端 js 與 index.html；檔名是 wwwroot 底下的相對路徑，用斜線分隔。
+    // 全部前端 js 與 index.html，檔名是 wwwroot 底下用斜線分隔的相對路徑。
     private static IEnumerable<(string File, string Source)> FrontendSources()
     {
         var root = Path.Combine(SolutionRoot(), "JET", "wwwroot");

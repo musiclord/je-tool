@@ -128,7 +128,7 @@ public sealed class GlExcludedPopulationTests
     }
 
     // 日期不符這組原因由分類的處置產生。驗證摘要的數字由
-    // QueryDataPreviewHandlerTests 的三種日期原因案例核對；這裡核對條件涵蓋的原因。
+    // QueryDataPreviewHandlerTests 的三種日期原因案例核對，這裡只核對條件涵蓋哪些原因。
     [Fact]
     public void ExcludedByPeriodSqlPredicate_CoversExactlyTheReasonsWhoseDispositionIsDateMismatch()
     {
@@ -143,7 +143,7 @@ public sealed class GlExcludedPopulationTests
             byPeriod);
     }
 
-    // 來源有內容卻讀不成日期的總帳日期，和空白分開記；兩者都不看過帳狀態。
+    // 來源有內容卻讀不成日期的總帳日期和空白分開記，兩者都不看過帳狀態。
     [Fact]
     public void ClassifyWithMatcher_UnrecognizedGlDate_HasItsOwnReasonAheadOfBlank()
     {

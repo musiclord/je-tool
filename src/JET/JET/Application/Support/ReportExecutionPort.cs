@@ -5,7 +5,7 @@ namespace JET.Application;
 
 /// <summary>
 /// 四種正式報告匯出共用的寫檔步驟，由 Application 負責。這裡先核對 handler 準備的寫檔請求和 AuditCore 算出的計畫一致，
-/// 份數、報告種類與來源版本都要相同。接著照計畫呼叫 store。計畫要求整批時用整批寫入，整批一起發布或一起不發布；
+/// 份數、報告種類與來源版本都要相同。接著照計畫呼叫 store。計畫要求整批時用整批寫入，整批一起發布或一起不發布。
 /// 不是整批時只會有一份，單獨寫入。
 /// </summary>
 internal sealed class ReportExecutionPort(

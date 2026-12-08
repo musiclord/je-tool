@@ -8,7 +8,7 @@ namespace JET.Tests.AuditCore;
 
 /// <summary>
 /// 借貸組合雙側多選的編譯規則：使用者選取的分類身分只用來查出 semantic role，一律綁定為參數，
-/// 比對只看 role；同一組分類的任何排列或重複都編譯出逐字相同的 SQL 與參數序列。
+/// 比對只看 role。同一組分類不論怎麼排列或重複，都編譯出逐字相同的 SQL 與參數序列。
 /// 單側只選一個分類時一樣視為單元素集合，不另外走獨立的 SQL 路徑。
 /// 遇到空集合時必須直接拋出例外拒絕編譯，避免否定模式的 NOT EXISTS 因空集合反轉成全部命中。
 /// </summary>
@@ -56,8 +56,8 @@ public sealed class AccountPairCategorySelectionCompilationTests
     [Fact]
     public void AccountPair_SelectedCategoryIdentitiesResolveToSemanticRoles()
     {
-        // 自訂分類同樣只用身分查出 role；SQL 不把身分或顯示 label 當成比較對象，
-        // 因此改名不影響命中，相同 role 的分類命中結果也相同。
+        // 自訂分類同樣只用身分查出 role，SQL 不拿身分或顯示 label 來比較，
+        // 所以改名不影響命中，相同 role 的分類命中結果也相同。
         var plan = Compile(PairRule(
             FilterConditionType.AccountPair,
             AccountPairModes.DebitAnchor,
@@ -65,7 +65,7 @@ public sealed class AccountPairCategorySelectionCompilationTests
             []));
 
         Assert.Contains("semantic_role IN (SELECT ts.semantic_role", plan.Sql, StringComparison.Ordinal);
-        // 科目配對一律用 category_id 連到分類表；顯示 label 不出現在比較裡，也不與使用者輸入比較。
+        // 科目配對一律用 category_id 連到分類表，SQL 不拿顯示 label 和使用者的輸入比較。
         Assert.DoesNotContain("label = @", plan.Sql, StringComparison.Ordinal);
         Assert.All(
             plan.Parameters.Select(static parameter => (string)parameter.Value!),

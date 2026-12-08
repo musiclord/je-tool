@@ -6,7 +6,7 @@ namespace JET.Application;
 
 /// <summary>
 /// project.saveProgress：存下使用者目前停在流程的哪一步，重新載入案件時回到這一步。
-/// 匯入與確認配對之後的 AdvanceStep 只會往前推進；這個 action 記的是使用者實際所在的步驟，可以比原本存的步驟小。
+/// 匯入與確認配對之後的 AdvanceStep 只會往前推進，這個 action 記的則是使用者實際所在的步驟，可以比原本存的步驟小。
 /// </summary>
 public sealed class ProjectSaveProgressHandler(
     IProjectStore projectStore,

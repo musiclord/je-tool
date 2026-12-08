@@ -6,7 +6,7 @@ namespace JET.Tests.Domain;
 public sealed class FilterScenarioValidatorTests
 {
     /// <summary>一般前置：有期末財報準備日、未匯入科目配對、未匯入授權編製人員清單。</summary>
-    // 可用欄位清單由規則需求表讀取；不帶清單就不檢查欄位。
+    // 可用欄位清單由規則需求表讀取，不帶清單就不檢查欄位。
     private static readonly FilterValidationContext Ready =
         new(HasPrepStartDate: true, HasAccountMapping: false, HasAuthorizedPreparers: false);
 
@@ -392,7 +392,7 @@ public sealed class FilterScenarioValidatorTests
         Assert.Equal(expectMappingError, HasError(errors, SpecialPairMappingError));
         // 配對模式無效只會是內容損毀，所以鎖定原因代號。
         Assert.Equal(expectModeError, FilterScenarioCorruption.ReasonsOf(errors).Any(r => r.Code == "special_pair_mode_invalid"));
-        // 分類錯誤有兩種形態：未選（空集合）與不存在於目前案件的科目分類；兩者都以側別前綴鎖定。
+        // 分類錯誤有未選（空集合）與不存在於目前案件的科目分類兩種形態，兩者都以側別前綴鎖定。
         Assert.Equal(expectDebitError, HasError(errors, "借方分類"));
         Assert.Equal(expectCreditError, HasError(errors, "貸方分類"));
 
@@ -404,7 +404,7 @@ public sealed class FilterScenarioValidatorTests
     [Fact]
     public void Validate_SpecialAccountCategoryPair_IllegalMode_SuppressesCategoryChecks()
     {
-        // 確認提前返回行為：配對模式無效時，即使雙側分類都不在白名單內，也只會回報模式錯誤，不會再回報分類錯誤。
+        // 確認提前返回行為：配對模式無效時，即使雙側分類都不在白名單內，也只回報模式錯誤。
         var errors = ValidateSpecialPair("notAMode", "NotACategory", "AlsoBad", hasMapping: true);
 
         // 只有存檔損毀或程式送錯才會出現這種錯誤。畫面只寫通用句，原句與英文代碼記在支援日誌，
@@ -497,7 +497,7 @@ public sealed class FilterScenarioValidatorTests
 
         var errors = FilterScenarioValidator.Validate(Scenario(rules: rule), ReadyWithMapping());
 
-        // 分類身分是內部代號，已刪除的分類拿不到顯示名稱；訊息用不含代號的白話。
+        // 分類身分是內部代號，已刪除的分類又拿不到顯示名稱，所以訊息用不含代號的白話。
         // 同一側缺幾項都只報一則，所以訊息不寫數量。
         // 訊息只寫原因。
         Assert.Contains("第 1 組第 1 條：所選借方分類中含有已刪除的分類", errors);
@@ -544,7 +544,7 @@ public sealed class FilterScenarioValidatorTests
     [Fact]
     public void Validate_PairAnchorMode_IgnoresUnusedSide()
     {
-        // 錨定模式只判定使用中的那一側；另一側留空不是錯誤（讀回也不宣稱未使用的分類）。
+        // 錨定模式只判定使用中的那一側，另一側留空不是錯誤，讀回時也不宣稱未使用的分類。
         var rule = PairIdsRule(
             FilterConditionType.AccountPair,
             AccountPairModes.CreditAnchor,
@@ -608,7 +608,7 @@ public sealed class FilterScenarioValidatorTests
 
     /* ---- 常用篩選條件的卡片與專用型別 ------------------------------------------- */
 
-    // 常用篩選條件的來源代碼是 common；名稱、輔助函式與案例用卡片代號。
+    // 常用篩選條件的來源代碼是 common，名稱、輔助函式與案例用卡片代號。
 
     private static FilterConditionSpec CommonRule(FilterConditionType type, int? windowDays = null, params string[] keywords) =>
         new(FilterJoin.And, type, null, null, keywords, null, null, WindowDays: windowDays);
@@ -626,7 +626,7 @@ public sealed class FilterScenarioValidatorTests
     {
         var scenario = Scenario(rules: CommonMappingRule(card));
 
-        // 特定人員與空白摘要重用欄位值比較與預篩選型別，只有 source:common 能看出來自卡片；
+        // 特定人員與空白摘要重用欄位值比較與預篩選型別，只有 source:common 能看出來自卡片。
         // 收入之人工分錄與編製核准同一人是卡片專用型別，即使呼叫端沒送 source，也不能略過欄位的前置檢查。
         return card is "specificPreparer" or "blankDescription"
             ? scenario with { Source = FilterScenarioSources.Common }

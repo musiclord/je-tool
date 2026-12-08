@@ -5,7 +5,7 @@ namespace JET.Application;
 
 /// <summary>
 /// mapping.valueProfile：查目前 GL 匯入批次裡一個來源欄有哪些值、各出現幾次。這個 action 不會寫入任何資料，回傳的值個數有上限。
-/// 來源欄存不存在，由這裡拿欄名和 batch.Columns 逐字比對；計數則交給資料庫的 SQL。
+/// 來源欄存不存在由這裡拿欄名和 batch.Columns 逐字比對，計數則交給資料庫的 SQL。
 /// </summary>
 public sealed class MappingValueProfileHandler(
     ProjectSession session) : IApplicationActionHandler

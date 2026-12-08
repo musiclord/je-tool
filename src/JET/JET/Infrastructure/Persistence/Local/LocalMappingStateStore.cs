@@ -62,7 +62,7 @@ public sealed class LocalMappingStateStore(ILocalProjectDatabase database) : IMa
     internal const string GlDateNoticesKey = "gl_date_notices";
 
     /// <summary>
-    /// 在確認 GL 配對的交易裡寫下這次的日期提醒，沒有提醒時寫空清單；之後重新確認配對時整份換掉。
+    /// 在確認 GL 配對的交易裡寫下這次的日期提醒，沒有提醒時寫空清單。之後重新確認配對時整份換掉。
     /// 值含有來源的原文，所以不經過會把參數值寫進診斷日誌的執行方式。
     /// </summary>
     internal static async Task SaveGlDateNoticesWithinAsync(
@@ -89,7 +89,7 @@ public sealed class LocalMappingStateStore(ILocalProjectDatabase database) : IMa
     /// 重新匯入時，把目前已確認的配對搬到 <c>field_mapping_previous</c> 再刪除，兩步在匯入的同一個交易裡。
     /// 目前沒有已確認的配對時（例如連續匯入兩次都還沒確認）不覆蓋，留著更早那一次確認的配對。
     /// SELECT 帶 WHERE，SQLite 才不會把 ON CONFLICT 讀成 join 的一部分。
-    /// 重新匯入 GL 時，確認配對時存下的日期提醒一起刪掉：提醒說的是舊的 PBC-GL，和已確認的配對同時失效；
+    /// 重新匯入 GL 時，確認配對時存下的日期提醒一起刪掉，因為提醒說的是舊的 PBC-GL，和已確認的配對同時失效。
     /// 上次確認的配對當草稿帶回時不帶提醒。
     /// </summary>
     internal const string RetireCommittedMappingSql =
@@ -132,7 +132,7 @@ public sealed class LocalMappingStateStore(ILocalProjectDatabase database) : IMa
     }
 
     // 存下的清單缺了欄位、元素是 null 或根本不是清單時，和 JSON 壞掉一樣丟 JsonException，
-    // 呼叫端照讀不出來處理；讀得出來的每一則都和確認配對時回應的形狀相同。
+    // 呼叫端照讀不出來處理。讀得出來的每一則都和確認配對時回應的形狀相同。
     private static IReadOnlyList<GlDateNotice> ReadGlDateNotices(string json)
     {
         using var document = JetJsonStorage.Parse(json);
@@ -157,7 +157,7 @@ public sealed class LocalMappingStateStore(ILocalProjectDatabase database) : IMa
         ReadAsync(projectId, kind, previous: false, cancellationToken);
 
     // 上次確認的配對只用來帶回草稿。那一列讀不出來時（例如格式版本不是現行版本）當作沒有，不能因此擋住開案，
-    // 也不擋住確認 GL 配對，見 TryReadRow。開不了資料庫這類錯誤照常往外丟，和讀目前配對的 FindAsync 一樣；
+    // 也不擋住確認 GL 配對，見 TryReadRow。開不了資料庫這類錯誤照常往外丟，和讀目前配對的 FindAsync 一樣。
     // 目前配對那一列讀不出來時也照常往外丟。
     public Task<CommittedMapping?> FindPreviousAsync(
         string projectId,

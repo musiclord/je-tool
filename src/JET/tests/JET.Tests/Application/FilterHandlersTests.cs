@@ -178,7 +178,7 @@ public sealed class FilterHandlersTests(DemoProjectFixture fixture) : IClassFixt
         })));
 
         Assert.True(CountOf(receivables) > 0 && CountOf(others) > 0, "demo 資料應同時含賒銷與費用類對收入的傳票");
-        // 借方兩類的傳票互斥，因此多選正好是兩個單選的聯集；重複身分不會放大命中列。
+        // 借方兩類的傳票互斥，所以多選的命中正好是兩個單選的聯集，重複身分也不會放大命中列。
         Assert.Equal(CountOf(receivables) + CountOf(others), CountOf(both));
     }
 

@@ -200,7 +200,7 @@ test('approval date out of period detail marks unreadable source text apart from
     ['JV-LATE', '2026-01-05', '核准日不在期間']]);
 });
 
-// 第四步結果表裡已配對的欄，表頭寫和資料預覽相同的配對後名稱；借方、貸方、差額、分錄筆數、異常類別這類沒有配對後名稱的欄照舊。
+// 第四步結果表裡已配對的欄，表頭寫和資料預覽相同的配對後名稱。借方、貸方、差額、分錄筆數、異常類別這類沒有配對後名稱的欄照舊。
 // 預篩選命中表的科目欄把編號和名稱放在同一格，名稱另外決定，這裡不核對。
 test('step four result tables name mapped columns with the report names', async () => {
   const f = validationJourney(() => {}, {
@@ -473,7 +473,7 @@ test('step five high-risk summary tables sort and search on the backend from the
   }
 });
 
-// 高風險條件彙總的傳票表，固定欄寫配對後的名稱；傳票總額是整張傳票的借方總額，沒有配對後名稱，照舊。
+// 高風險條件彙總的傳票表，固定欄寫配對後的名稱。傳票總額是整張傳票的借方總額，沒有配對後名稱，所以表頭用固定的「傳票總額」。
 test('the high-risk summary voucher table names its fixed columns with the report names', async () => {
   const f = filterJourney({ saved: [F.savedBlankDescription()] });
   f.click('[data-action="toggle-high-risk-summary"]');

@@ -318,7 +318,7 @@ internal sealed partial class LegacyReportWriter
                         PrescreenReportDetailKind.BlankDescription));
                 cells.PatchColumn(3, PrescreenDescriptionColumnWrap);
                 cells.EnsureAllAllowedCellsWereEdited();
-                // 摘要頁的 dimension 依寫完的格子重算，和條件篩選報告的摘要頁相同；這一頁沒有加列時和範本相同。
+                // 摘要頁的 dimension 依寫完的格子重算，和條件篩選報告的摘要頁相同。這一頁沒有加列時和範本相同。
                 SheetUsedRange.RefreshDimension(worksheet);
                 ExcelText.SaveWorksheet(part);
                 ct.ThrowIfCancellationRequested();
@@ -808,7 +808,7 @@ internal sealed partial class LegacyReportWriter
     }
 
     /// <summary>
-    /// R6 的表頭。科目編號與科目名稱兩欄取自 GL 的來源欄位，表頭用實際配對的來源欄名，不改成固定的名稱；
+    /// R6 的表頭。科目編號與科目名稱兩欄取自 GL 的來源欄位，表頭用實際配對的來源欄名。
     /// 筆數與借貸合計三欄是彙總算出來的，維持固定的欄名。找不到已確認的 GL 配對，或配對裡沒有這兩欄時，
     /// 丟出 StaleResult 錯誤，請使用者重新配對並執行預篩選。
     /// </summary>

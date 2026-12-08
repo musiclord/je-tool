@@ -5,7 +5,7 @@ namespace JET.Application;
 
 /// <summary>
 /// export.accountMappingTemplate：把 GL 與 TB 出現過的全部科目寫成科目配對範本，給使用者填分類。
-/// 檔名固定，直接寫進案件資料夾，預設每次都蓋掉舊檔；payload 的 onlyIfMissing 是 true 時，檔案已經存在就保留不重寫。
+/// 檔名固定，直接寫進案件資料夾，預設每次都蓋掉舊檔。payload 的 onlyIfMissing 是 true 時，已經存在的檔案保留不重寫。
 /// 範本不算報告，所以不會列入報告清單，JET 也不核對它的內容。使用者用 Excel 開啟、填好 C 欄並存回原檔後，再用 import.accountMapping.fromFile 匯回。
 /// </summary>
 public sealed class ExportAccountMappingTemplateHandler(

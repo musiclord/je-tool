@@ -1,11 +1,11 @@
 namespace JET.Tests.TestInfrastructure.TaiwanSme;
 
-/// <summary>科目表的一個科目。Category 是科目配對檔寫入的分類名稱，空字串代表留白；Opening 借正貸負。</summary>
+/// <summary>科目表的一個科目。Category 是科目配對檔寫入的分類名稱，空字串代表留白。Opening 借正貸負。</summary>
 internal sealed record SmeAccount(string Code, string Name, string Category, decimal Opening);
 
 /// <summary>
 /// 案件自訂分類：名稱、上層分類名稱（null 為最上層）與分類用途。畫面不顯示上下層與分類用途，
-/// 合成案件的分類也是平的一層、用途都是 others；兩個欄位照樣送進分類設定，也用來算預期結果。
+/// 合成案件的分類也是平的一層、用途都是 others，但兩個欄位照樣送進分類設定，也用來算預期結果。
 /// </summary>
 internal sealed record SmeCategory(string Label, string? Parent, string Role);
 
@@ -47,7 +47,7 @@ internal static class SmeChart
         new(OperatingExpenses, null, "others"),
     ];
 
-    /// <summary>上年度配對檔留下、本年度已結清的銀行帳戶；只出現在科目配對檔，不在總帳與試算表。</summary>
+    /// <summary>上年度配對檔留下、本年度已結清的銀行帳戶，只出現在科目配對檔，不在總帳與試算表。</summary>
     public static readonly SmeAccount ClosedBankAccount = new("111307", "銀行存款-戊銀行活存（已結清）", Cash, 0m);
 
     public const string RetainedEarnings = "3350";

@@ -2,7 +2,7 @@ namespace JET.Tests.TestInfrastructure.TaiwanSme;
 
 /// <summary>
 /// 依產生器自己的資料與規則文字，獨立算出 JET 應該選到哪些分錄。只用 LINQ 逐筆判斷，
-/// 不呼叫 JET 的任何計算；種子流程拿這些答案和 JET 的實際結果逐筆比對。
+/// 不呼叫 JET 的任何計算。種子流程拿這些答案和 JET 的實際結果逐筆比對。
 /// 規則出處：AuditCore GlRulePredicates 的述詞說明。
 /// </summary>
 internal sealed class SmeOracle
@@ -101,7 +101,7 @@ internal sealed class SmeOracle
             .ToDictionary(group => group.Key, group => group.Count(), StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
-    /// 第四步預篩選 10 項逐筆規則各自應選到的分錄。照舊版不含編製分錄較少的人員與使用較少的科目；
+    /// 第四步預篩選 10 項逐筆規則各自應選到的分錄。照舊版不含編製分錄較少的人員與使用較少的科目。
     /// 未預期借貸組合照舊版 R3 要求同張傳票至少有一筆借方金額大於 0 的分錄，第四步列出命中傳票的全部分錄。
     /// </summary>
     public IReadOnlyDictionary<string, HashSet<string>> Prescreen()

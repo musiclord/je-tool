@@ -30,7 +30,7 @@ public sealed class FilterNestedVoucherTests
 
     [Theory]
     [InlineData("sqlite")]
-    // 用借貸別子條件組與「整張傳票條件」的「至少一筆符合」核對：兩個條件分開放時，可以由不同分錄各自符合；
+    // 用借貸別子條件組與「整張傳票條件」的「至少一筆符合」核對：兩個條件分開放時，可以由不同分錄各自符合，
     // 放在同一個子條件組時，要同一筆分錄同時符合。
     public async Task SeparateAndCompoundVoucherWitnessesKeepDifferentMeanings(string provider)
     {

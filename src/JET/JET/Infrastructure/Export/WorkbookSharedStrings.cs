@@ -4,16 +4,16 @@ namespace JET.Infrastructure;
 
 /// <summary>
 /// 正式輸出這次新寫進共用字串表的項目。編號接在範本原有的項目後面，從範本的項目數起算。
-/// 項目寫進 Windows 暫存資料夾裡的暫存檔，不留在記憶體；收尾時照位元組接在範本的項目後面，
+/// 項目寫進 Windows 暫存資料夾裡的暫存檔而不留在記憶體。收尾時照位元組接在範本的項目後面，
 /// 所以暫存檔裡每一筆都已經是完整的 <c>&lt;si&gt;</c> 元素，見 <see cref="ExcelText.WriteSharedStringItem"/>。
 /// 同樣的短文字只存一份：長度在 <see cref="DeduplicatedTextLength"/> 字以內的文字記住它的編號，
 /// 記住的文字估計占用的記憶體到 <see cref="DeduplicationMemoryBudget"/> 為止，之後不再記新的文字，已經記住的照樣共用。
 /// 較長或沒有記住的文字每格各存一份，內容一樣正確，只是檔案大一些。
-/// 收集器由正式輸出的壓縮檔建立與釋放；匯出失敗或取消時暫存檔跟著關閉並刪除。
+/// 收集器由正式輸出的壓縮檔建立與釋放，匯出失敗或取消時暫存檔跟著關閉並刪除。
 /// </summary>
 internal sealed class WorkbookSharedStrings : IDisposable
 {
-    /// <summary>記住編號的文字最多幾個字；以寫進檔案的字數計算。</summary>
+    /// <summary>記住編號的文字最多幾個字，以寫進檔案的字數計算。</summary>
     internal const int DeduplicatedTextLength = 256;
 
     /// <summary>記住的文字估計最多占用多少記憶體。</summary>
@@ -57,7 +57,7 @@ internal sealed class WorkbookSharedStrings : IDisposable
     internal long ItemCount => TemplateItemCount + _addedItemCount;
 
     /// <summary>
-    /// 回傳 <paramref name="encodedText"/> 在共用字串表的編號。文字要先經過 <see cref="ExcelText.Encode"/>；
+    /// 回傳 <paramref name="encodedText"/> 在共用字串表的編號。文字要先經過 <see cref="ExcelText.Encode"/>。
     /// 已經記住的文字回傳同一個編號，其他的新寫一筆項目。
     /// </summary>
     internal uint Add(string encodedText)
@@ -134,7 +134,7 @@ internal sealed class WorkbookSharedStrings : IDisposable
         _rememberedBytes += bytes;
     }
 
-    /// <summary>第一次新寫項目時才建立暫存檔；沒有新文字的活頁簿不用暫存檔。</summary>
+    /// <summary>第一次新寫項目時才建立暫存檔，所以沒有新文字的活頁簿不用暫存檔。</summary>
     private StreamWriter Writer()
     {
         if (_writer is not null)

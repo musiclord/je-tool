@@ -8,7 +8,7 @@ namespace JET.Tests.AuditCore;
 /// 條件篩選報告明細的表頭照確認配對時存下的配對後欄位定義取名，和檔案欄位資訊同一份：
 /// 在原位置改名的來源欄寫配對後的名稱，數字型的科目編號寫轉成文字的那一欄的名稱，
 /// 金額、借貸旗標、過帳狀態與攸關資料元素的來源欄照舊寫來源檔的欄名。
-/// 明細的值照原始資料列寫，所以值和 JET 整理後不同的欄也照舊寫來源檔的欄名；照舊寫的欄名撞到配對後的名稱時加「（來源）」。
+/// 明細的值照原始資料列寫，所以值和 JET 整理後不同的欄也照舊寫來源檔的欄名。照舊寫的欄名撞到配對後的名稱時加「（來源）」。
 /// </summary>
 public sealed class SourceColumnReportNameTests
 {
@@ -39,7 +39,7 @@ public sealed class SourceColumnReportNameTests
     [Fact]
     public void FilledDownAndManualFlagColumns_KeepTheSourceName_BecauseTheDetailWritesTheirRawValues()
     {
-        // 往下填補空白的欄，原始列在同一張傳票第二列以後是空白；人工/自動分錄的原始值是來源的代碼，不是整理後的值。
+        // 往下填補空白的欄，原始列在同一張傳票第二列以後是空白。人工或自動分錄欄的原始值是來源的代碼，不是整理後的值。
         // 這兩種欄的表頭寫配對後的名稱，會和底稿與資料預覽同名欄的內容對不上。
         string[] columns = ["傳票號碼", "傳票日期", "科目代號", "科目名稱", "摘要", "金額", "人工"];
         var mapping = new Dictionary<string, string>
@@ -97,7 +97,7 @@ public sealed class SourceColumnReportNameTests
     [Fact]
     public void ReportNamesForSourceColumns_YieldedNameIsAlsoASourceColumn_AddsTheSuffixAgain()
     {
-        // 攸關資料元素的來源欄叫「傳票摘要_JE」，要讓出原名；另一欄剛好叫「傳票摘要_JE（來源）」，讓名時要再加一次「（來源）」。
+        // 攸關資料元素的來源欄叫「傳票摘要_JE」，要讓出原名。另一欄剛好叫「傳票摘要_JE（來源）」，所以讓名時要再加一次「（來源）」。
         string[] columns = ["傳票號碼", "摘要", "金額", "傳票摘要_JE", "傳票摘要_JE（來源）"];
         var mapping = new Dictionary<string, string>
         {

@@ -13,14 +13,14 @@ namespace JET.Infrastructure;
 /// <summary>
 /// 操作監看模組：從旁記錄每次操作的時間花在哪裡，不參與審計判斷，也不改變操作的流程與結果。
 /// 它只在四個地方接上程式：dispatcher 開始與結束一次操作、SQLite 命令執行與讀取、對前端發布事件，
-/// 以及診斷用的步驟紀錄 <see cref="SupportOperationStage"/> 進入步驟時；審計邏輯不呼叫它。記錄的內容：
+/// 以及診斷用的步驟紀錄 <see cref="SupportOperationStage"/> 進入步驟時。審計邏輯不呼叫它。記錄的內容：
 /// <list type="bullet">
 /// <item>操作跑太久時定時記一筆目前的步驟、SQL 用掉的時間，以及程式用掉的處理器時間與記憶體。</item>
 /// <item>SQL 在 SQLite 裡跑太久（還在跑或已跑完）、被取消或出錯時各記一筆。慢查詢在診斷日誌另附執行計畫。</item>
 /// <item>匯出報表的進度變化。每寫完一張工作表，記下那張表的資料列數與標了符合條件的列數。</item>
 /// <item>操作結束時的摘要：經過的步驟、SQL 筆數、讀取列數、要求取消到真正停下的時間，以及最花時間的語句。</item>
 /// </list>
-/// SQL 文字、參數值與執行計畫只寫進診斷日誌；支援日誌依它自己的允許清單只收時間、筆數與程式代號。
+/// SQL 文字、參數值與執行計畫只寫進診斷日誌。支援日誌依它自己的允許清單，只收時間、筆數與程式代號。
 /// 監看模組自己發生的例外都在內部攔下，不會往外丟給呼叫端。
 /// </summary>
 public sealed class OperationMonitor : IOperationMonitor, ISqlStatementObserver, IDisposable

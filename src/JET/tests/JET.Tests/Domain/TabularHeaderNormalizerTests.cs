@@ -100,7 +100,7 @@ public sealed class TabularHeaderNormalizerTests
     }
 
     // IsPlaceholder 用來判斷欄位名稱是否為 Normalize 針對空白標頭產生的預留位置欄名（COL_{欄號}）。
-    // 只有固定格式（COL_ 接純數字）回傳 true；前綴缺數字、小寫、重複標頭流水號字尾、一般欄名與空字串都回傳 false。
+    // 只有固定格式（COL_ 接純數字）回傳 true，前綴缺數字、小寫、重複標頭流水號字尾、一般欄名與空字串都回傳 false。
     // COL_3_2 是重複標頭加上流水號後的結果（視為具名欄），不屬於預留位置欄名。
     [Theory]
     [InlineData("COL_1", true)]
@@ -167,7 +167,7 @@ public sealed class TabularHeaderNormalizerTests
     [Fact]
     public void FinalizeBatchColumns_UnknownObservedKeyIsKept()
     {
-        // 防禦性處理：遇到既不在標頭、也不是預留位置欄形式的 key（理論上不會發生）時照樣納入，不默默丟掉。
+        // 防禦性處理：遇到既不在標頭、也不是預留位置欄形式的 key（理論上不會發生）時照樣納入。
         var result = TabularHeaderNormalizer.FinalizeBatchColumns(
             ["A"],
             new HashSet<string>(StringComparer.Ordinal) { "A", "幽靈欄" });

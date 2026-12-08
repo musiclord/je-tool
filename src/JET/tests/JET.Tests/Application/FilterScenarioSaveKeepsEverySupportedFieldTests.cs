@@ -93,7 +93,7 @@ public sealed class FilterScenarioSaveKeepsEverySupportedFieldTests
     /// <summary>
     /// 合成案件的十筆分錄如下，每張傳票第 1 列是借方、第 2 列是貸方：
     /// V1（3 月 5 日，人工，甲編製、乙核准）借現金 1,000、貸銷貨收入 1,000，摘要都是「合成收款」，備註都是「甲案」。
-    /// V2（3 月 30 日，自動，乙編製、乙核准）借應收帳款 2,000，摘要「合成賒銷」、備註「乙案」；貸銷貨收入 2,000，摘要與備註都空白。
+    /// V2（3 月 30 日，自動，乙編製、乙核准）借應收帳款 2,000，摘要「合成賒銷」、備註「乙案」。貸銷貨收入 2,000，摘要與備註都空白。
     /// V3（6 月 28 日，人工，甲編製、丙核准）借銷貨收入 300、貸應收帳款 300，摘要都是「合成折讓」，備註都是「乙案」。
     /// V4（7 月 10 日，自動，丙編製、丙核准）借租金支出 500、貸現金 500，摘要都是「合成租金」，備註空白。
     /// V5（8 月 12 日，自動，丙編製、丙核准）借修繕費 700、貸現金 700，摘要都是「合成修繕」，備註空白。
@@ -120,7 +120,7 @@ public sealed class FilterScenarioSaveKeepsEverySupportedFieldTests
         // 甲編製 V1、V3 兩張，丙編製 V4、V5 兩張，只有乙剛好編製一張。乙的分錄是 V2 的 2 筆。
         new("只編製一張傳票的人員", 2, OneRuleScenario("只編製一張傳票的人員",
             """{"join":"AND","type":"entityFrequency","field":"createdBy","countUnit":"vouchers","countOperator":"between","countFrom":"1","countTo":"1"}""")),
-        // 季底前 5 天是 3 月 27 日到 31 日、6 月 26 日到 30 日等。借記收入而且落在這幾天的只有 V3 第 1 列；V2 在 3 月 30 日但收入在貸方。
+        // 季底前 5 天是 3 月 27 日到 31 日、6 月 26 日到 30 日等。借記收入而且落在這幾天的只有 V3 第 1 列。V2 在 3 月 30 日，但收入在貸方。
         new("季底前借記收入", 1, OneRuleScenario("季底前借記收入",
             """{"join":"AND","type":"revenueDebitNearQuarterEnd","windowDays":"5"}""")),
         // 收入貸方有 V1 與 V2。V2 的借方是應收帳款，V1 的借方只有現金，所以只有 V1 第 2 列。
@@ -150,7 +150,7 @@ public sealed class FilterScenarioSaveKeepsEverySupportedFieldTests
         // 每一列摘要都含「合成」的傳票是 V1、V3、V4、V5，共 8 筆。V2 有一列摘要空白，所以不算。
         new("整張傳票摘要都含合成", 8, OneRuleScenario("整張傳票摘要都含合成",
             """{"join":"AND","type":"voucher","quantifier":"all","conditions":[{"join":"AND","type":"fieldValue","field":"description","operator":"contains","values":["合成"]}]}""")),
-        // 兩組用「或」相連：貸方 5 筆，加上金額 300 的 V3 第 1 列；V3 第 2 列已經算在貸方裡。這個情境另外帶情境層與條件組層的屬性。
+        // 兩組用「或」相連：貸方 5 筆，加上金額 300 的 V3 第 1 列。V3 第 2 列已經算在貸方裡。這個情境另外帶情境層與條件組層的屬性。
         new("貸方或金額三百", 6,
             """
             {"name":"貸方或金額三百","rationale":"合成屬性保留檢查","source":"common",

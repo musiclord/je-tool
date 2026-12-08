@@ -36,7 +36,7 @@ internal static class SmeCalendar
 
     public static readonly IReadOnlyList<DateOnly> MakeupDays = [new(2025, 2, 8)];
 
-    // 2026 年只需要一月到二月上旬的核准日；元旦與春節前後的放假日不當成上班日。
+    // 2026 年只需要一月到二月上旬的核准日，元旦與春節前後的放假日不當成上班日。
     private static readonly HashSet<DateOnly> Holidays2026 =
     [
         new(2026, 1, 1), new(2026, 2, 16), new(2026, 2, 17), new(2026, 2, 18), new(2026, 2, 19), new(2026, 2, 20),
@@ -72,7 +72,7 @@ internal static class SmeCalendar
         return days;
     }
 
-    /// <summary>往後數第 n 個上班日；n 為 0 時，當天是上班日就回當天，否則回下一個上班日。</summary>
+    /// <summary>往後數第 n 個上班日。n 為 0 時，當天是上班日就回當天，否則回下一個上班日。</summary>
     public static DateOnly AddWorkingDays(DateOnly date, int n)
     {
         var current = date;

@@ -99,7 +99,7 @@ public sealed record ReportSourceRefs(
 
 /// <summary>
 /// 案件內一份報告的索引紀錄。<see cref="RelativeFileName"/> 一律只是案件資料夾底下第一層的檔名。
-/// 絕對路徑由儲存服務依目前的案件目錄解析，只供本機畫面使用；需要實體檔案時改用 <see cref="IReportStore.ResolvePathAsync"/>。
+/// 絕對路徑由儲存服務依目前的案件目錄解析，只供本機畫面使用。需要實體檔案時改用 <see cref="IReportStore.ResolvePathAsync"/>。
 /// <see cref="Bytes"/> 與 <see cref="LastWriteUtc"/> 是 JET 寫完檔案當下記下的值，只用來判斷
 /// <see cref="FileState"/>，不拿來核對內容，也不會因此拒絕操作。
 /// </summary>

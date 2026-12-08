@@ -66,7 +66,7 @@ internal sealed class ExportSpoolFile : IDisposable
 
     /// <summary>
     /// 放掉暫存檔。這時內容已經讀完，或匯出已經失敗、取消而用不到了，所以緩衝裡的內容寫不出去也不丟出新的錯誤，
-    /// 以免蓋掉原本的原因；檔案一定關閉，關閉時跟著刪除。
+    /// 以免蓋掉原本的原因。檔案一定關閉，關閉時跟著刪除。
     /// </summary>
     public void Dispose()
     {

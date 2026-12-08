@@ -299,7 +299,7 @@ public sealed class UnreadableProjectRecoveryTests
         await WriteSummaryAsync(host, context.ProjectId, "validation_result", damaged);
 
         Assert.False(ValidationSummaryShapeValidator.IsValid(damaged));
-        // 產生驗證報告時的解析排在「是不是目前結果」的檢查後面，現在的流程走不到；直接呼叫，確認它自己也回結果不完整。
+        // 產生驗證報告時的解析排在「是不是目前結果」的檢查後面，現在的流程走不到，所以直接呼叫，確認它自己也回結果不完整。
         var unusable = Assert.Throws<JetActionException>(() => ValidationReportProjectionParser.Parse(damaged));
         Assert.Equal(JetErrorCodes.StaleResult, unusable.Code);
         var loaded = await host.DispatchAsync("project.load", JsonSerializer.Serialize(new { projectId = context.ProjectId }));
@@ -349,7 +349,7 @@ public sealed class UnreadableProjectRecoveryTests
         Assert.False(reopened.GetProperty("staleState").GetProperty("prescreen").GetBoolean());
     }
 
-    // 只有一筆結果；table 只來自上面固定的兩個表名。
+    // 表裡只有一筆結果。table 只來自上面固定的兩個表名。
     private static async Task<string> ReadSummaryAsync(HandlerTestHost host, string projectId, string table)
     {
         var database = new SqliteProjectDatabase(new JetProjectFolder(host.ProjectsRoot));

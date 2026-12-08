@@ -332,7 +332,7 @@ public sealed class ProjectReportStore : IReportStore, IReportPublishingStore
                     published.Add(item.Report with { LastWriteUtc = lastWriteUtc, FullPath = item.FinalPath });
                 }
 
-                // 工作底稿每次都是新檔；其他報告覆蓋同名檔，清單只留最新一筆。
+                // 工作底稿每次都是新檔。其他報告覆蓋同名檔，清單只留最新一筆。
                 // 這次的檔名和清單記的不同時，例如查核期間改了，之前的檔案留在案件資料夾，不改名也不刪除。
                 var publishedNames = published
                     .Select(report => report.RelativeFileName)
@@ -796,7 +796,7 @@ public sealed class ProjectReportStore : IReportStore, IReportPublishingStore
             return $"{prefix}_{suffix}.xlsx";
         }
 
-        // 版本檔用本地時間，使用者在檔案總管看到的時間和檔名一致；同一秒內再匯出就補流水號。
+        // 版本檔的檔名用本地時間，和使用者在檔案總管看到的時間一致。同一秒內再匯出就補流水號。
         var stamp = generatedUtc.ToLocalTime().ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture);
         var candidate = $"{prefix}_{suffix}_{stamp}.xlsx";
         for (var sequence = 2;

@@ -328,7 +328,7 @@ internal sealed partial class WorkingPaperWriter
 
         /// <summary>
         /// 受保護的工作表照舊版先解鎖整張表，只鎖程式寫入的資料區。
-        /// 程式寫的格子在資料區裡就鎖定，留給使用者填寫的 <see cref="WorkingPaperStyles.Editable"/> 例外；
+        /// 程式寫的格子在資料區裡就鎖定，留給使用者填寫的 <see cref="WorkingPaperStyles.Editable"/> 例外。
         /// 範本原有的格子只在資料區的表頭範圍內鎖定。
         /// </summary>
         private Func<uint, uint, uint, uint>? WithLockedArea(
@@ -758,7 +758,7 @@ internal sealed partial class WorkingPaperWriter
                     || row >= 53 && column >= 1,
                 [(1U, 1U), (2U, 1U), (4U, 1U), (51U, 12U)],
                 WorkingPaperSourceProtectionAndValidation),
-            // 條件或原因換行的列由 EmitHighRiskSummary 依行數加高；其他列沿用範本的列高。
+            // 條件或原因換行的列由 EmitHighRiskSummary 依行數加高，其他列沿用範本的列高。
             WorkingPaperSheetCatalog.HighRiskSummary => RowsAndCells(
                 row => row >= 19,
                 (row, column) => row >= 19 && column is >= 2 and <= 5,
@@ -812,7 +812,7 @@ internal sealed partial class WorkingPaperWriter
         };
 
     /// <param name="createRewritten">
-    /// 建立放改寫內容的暫存檔；沒有指定時照一般匯出建立。測試從這裡留住暫存檔，核對取消之後它已經關閉並刪除。
+    /// 建立放改寫內容的暫存檔，沒有指定時照一般匯出建立。測試從這裡留住暫存檔，核對取消之後它已經關閉並刪除。
     /// </param>
     internal static void RemoveCoverEmbeddedDocument(
         WorksheetPart worksheetPart,
@@ -827,7 +827,7 @@ internal sealed partial class WorkingPaperWriter
 
         var relationshipIds = new HashSet<string>(StringComparer.Ordinal);
         var removedElement = false;
-        // 改寫的內容先放進暫存檔；取消或用不到這份內容時放掉暫存檔，緩衝寫不出去也不丟出新的錯誤。
+        // 改寫的內容先放進暫存檔。取消或用不到這份內容時放掉暫存檔，緩衝寫不出去也不丟出新的錯誤。
         using var rewritten = createRewritten?.Invoke()
             ?? ExportSpoolFile.Create(".jet-working-paper-cover-", bufferSize: 128 * 1024);
         using (var reader = OpenXmlReader.Create(worksheetPart))
@@ -907,7 +907,7 @@ internal sealed partial class WorkingPaperWriter
             }
             catch
             {
-                // XML 寫入器關閉時會補上還沒寫的結尾，並把緩衝寫進暫存檔；這時暫存資料夾的磁碟已滿就會丟出新的錯誤，
+                // XML 寫入器關閉時會補上還沒寫的結尾，並把緩衝寫進暫存檔。這時暫存資料夾的磁碟已滿就會丟出新的錯誤，
                 // 蓋掉取消或原本失敗的原因。改寫已經失敗或取消，先在這裡安靜地放掉寫入器，離開時的釋放就不會再丟出。
                 ExportResources.ReleaseAll(writer);
                 throw;

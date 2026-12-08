@@ -29,7 +29,7 @@ internal static class ValidationSummaryShapeValidator
     /// <summary>只檢查已存摘要的結構與型別，不重算預篩選判斷或命中數。</summary>
     internal static void RequirePrescreen(JsonElement root)
     {
-        // 已存的摘要可能沒有顯示用的彙總區塊。沒有時不另外補上，也不因此拒絕讀回。
+        // 已存的摘要可能沒有顯示用的彙總區塊，這時照樣讀回，不另外補上。
         // positioning 讀回時會換成目前的說明，所以這裡對它只拒絕重複的欄名。
         RequireUniqueProperties(root);
         RequireObjectFields(root, "resultRef");

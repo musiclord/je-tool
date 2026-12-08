@@ -14,7 +14,7 @@ namespace JET.Infrastructure;
 /// XML 不允許的字元寫成 _xHHHH_。CR 也這樣寫，因為讀取 XML 時 CR 會被換成 LF。原文裡會被讀成跳脫格式的底線則寫成 _x005F_。
 /// Tab、LF 與成對的 surrogate 照原樣寫入。報告與範本的文字儲存格只透過這裡建立。
 /// 文字寫成 inline string 還是寫進共用字串表，也只在這裡決定：工作表屬於寫法和 Excel 存檔時相同的正式輸出時，
-/// <see cref="SetText"/> 與 <see cref="SetVerbatimText"/> 把文字寫進共用字串表，格子只放編號；其他活頁簿寫成 inline string。
+/// <see cref="SetText"/> 與 <see cref="SetVerbatimText"/> 把文字寫進共用字串表，格子只放編號。其他活頁簿寫成 inline string。
 /// JET 讀回用的隱藏紀錄與工作底稿用名稱帶 Inline 的方法，不論哪一種活頁簿都寫成 inline string。
 /// 文字一律加 xml:space="preserve"：Excel 依這個屬性決定空白怎麼處理，加了才保證前後空白與連續空白照原樣保留。
 /// Excel 一格最多 32,767 個字元。一般文字寫出後超過這個長度時，寫到上限並在結尾加上已截斷的註明，記在那張工作表的截斷格數。
@@ -48,8 +48,8 @@ internal static class ExcelText
         TextElement(spreadsheet, Encode(value));
 
     /// <summary>
-    /// 把 <paramref name="cell"/> 寫成文字格，文字寫進 <paramref name="part"/> 這張工作表；超過每格上限時截斷，並記在這張工作表的截斷格數。
-    /// 這張工作表屬於寫法和 Excel 存檔時相同的正式輸出時，文字寫進共用字串表，格子只放編號；其他活頁簿寫成 inline string。
+    /// 把 <paramref name="cell"/> 寫成文字格，文字寫進 <paramref name="part"/> 這張工作表。超過每格上限時截斷，並記在這張工作表的截斷格數。
+    /// 這張工作表屬於寫法和 Excel 存檔時相同的正式輸出時，文字寫進共用字串表，格子只放編號。其他活頁簿寫成 inline string。
     /// </summary>
     public static void SetText(Cell cell, string value, WorksheetPart part) =>
         SetEncodedText(cell, EncodeWithinLimit(value, part), part);
@@ -64,7 +64,7 @@ internal static class ExcelText
     }
 
     /// <summary>
-    /// 把 <paramref name="cell"/> 寫成 inline string，不論活頁簿有沒有共用字串表；超過每格上限時截斷，記在這張工作表的截斷格數。
+    /// 把 <paramref name="cell"/> 寫成 inline string，不論活頁簿有沒有共用字串表。超過每格上限時截斷，並記在這張工作表的截斷格數。
     /// 給工作底稿這類寫成 inline string 的輸出用。
     /// </summary>
     public static void SetInlineText(Cell cell, string value, WorksheetPart part)
@@ -85,7 +85,7 @@ internal static class ExcelText
         cell.InlineString = VerbatimInlineString(value);
     }
 
-    /// <summary>和 <see cref="SetInlineText"/> 相同，給以 XML 元素組列的寫出程式用；一律寫成 inline string。</summary>
+    /// <summary>和 <see cref="SetInlineText"/> 相同，一律寫成 inline string，給以 XML 元素組列的寫出程式用。</summary>
     public static void SetInlineTextElement(XElement cell, XNamespace spreadsheet, string value, WorksheetPart part)
     {
         ArgumentNullException.ThrowIfNull(cell);
@@ -93,7 +93,7 @@ internal static class ExcelText
         cell.Add(InlineStringElement(spreadsheet, value, part));
     }
 
-    /// <summary>和 <see cref="SetVerbatimInlineText"/> 相同，給以 XML 元素組列的寫出程式用；一律寫成 inline string。</summary>
+    /// <summary>和 <see cref="SetVerbatimInlineText"/> 相同，一律寫成 inline string，給以 XML 元素組列的寫出程式用。</summary>
     public static void SetVerbatimInlineTextElement(XElement cell, XNamespace spreadsheet, string value)
     {
         ArgumentNullException.ThrowIfNull(cell);

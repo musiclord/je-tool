@@ -284,7 +284,7 @@ public sealed class ProjectCreateFactsPortCompensationTests
             ProjectDocument.DefaultDatabaseProvider,
             new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.Zero),
             sampleSeed: 123,
-            // 建案一律寫入現行 INF 抽樣版本；抽樣版本是 1 的設定檔不被接受，所以測試資料用現行版本。
+            // 建案一律寫入現行 INF 抽樣版本，抽樣版本是 1 的設定檔不被接受，所以測試資料用現行版本。
             sampleSeedVersion: JetAuditProgram.CurrentInfSamplingAlgorithmVersion);
         return JetAuditProgram.Plan(new ProjectCreateRequest(
             document,
@@ -310,7 +310,7 @@ public sealed class ProjectCreateFactsPortCompensationTests
             return Task.CompletedTask;
         }
 
-        // 測試替身用 ListAsync 的結果組出案件清單；產品介面不提供這個預設實作。
+        // 產品介面不提供這個預設實作，所以測試替身用 ListAsync 的結果組出案件清單。
         public Task<IReadOnlyList<ProjectStoreEntry>> ListEntriesAsync(CancellationToken cancellationToken) =>
             ProjectStoreTestEntries.FromAsync(ListAsync(cancellationToken));
 

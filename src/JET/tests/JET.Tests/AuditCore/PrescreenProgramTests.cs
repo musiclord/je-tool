@@ -55,12 +55,12 @@ public sealed class PrescreenProgramTests
         Assert.Equal(0, result.Data.HolidayPostingCount);
         Assert.Null(result.Data.HolidayApprovalCount);
         Assert.Equal(0, result.Data.NonAuthorizedPreparerCount);
-        // 0 的個數照舊版由 GL 算出；Finalize 照請求帶出個數，預期值是 Request() 帶入的 5。
+        // 0 的個數照舊版由 GL 算出，Finalize 照請求帶出個數，所以預期值是 Request() 帶入的 5。
         Assert.Equal(5, result.Data.ZerosThreshold);
 
         // 第四步的原因由規則需求表產生。
         // 第四步與第五步對同一條規則給同一個原因，畫面只顯示後端一句寫出缺什麼、到哪裡補的原因，
-        // 預期值是規則需求表的句子；一條規則缺幾項就依表列順序各寫一句，科目配對沒有匯入時只寫這一項。
+        // 預期值是規則需求表的句子。一條規則缺幾項就依表列順序各寫一句，科目配對沒有匯入時只寫這一項。
         const string approvalDateMissing = "「傳票核准日」尚未選擇來源欄，請回第三步欄位配對補上。";
         const string createdByMissing = "「傳票建立人員」尚未選擇來源欄，請回第三步欄位配對補上。";
         const string holidayCalendarMissing = "尚未上傳國定假日清單，請先在第二步「國定假日與補班日」上傳。";
@@ -152,7 +152,7 @@ public sealed class PrescreenProgramTests
         Assert.Equal(0, result.Data.HolidayApprovalCount);
     }
 
-    // 0 的個數照舊版由 GL 算出，請求帶個數；上面那則核對 Finalize 照請求帶出的個數。
+    // 0 的個數照舊版由 GL 算出，再由請求帶入。上面那則核對 Finalize 照請求帶出的個數。
 
     [Fact]
     public void Finalize_AllApplicable_PreservesRawCountsAndBoundedSummaries()
@@ -311,7 +311,7 @@ public sealed class PrescreenProgramTests
             HasAuthorizedPreparers: hasAuthorizedPreparers,
             NonWorkingDays: [0, 6])
         {
-            // 0 的個數照舊版由 GL 算出，請求要帶 0 的個數；這裡帶 5，Finalize 要照請求帶出。
+            // 0 的個數照舊版由 GL 算出，再由請求帶入。這裡帶 5，Finalize 要照請求帶出。
             ZerosThreshold = 5
         };
 

@@ -38,7 +38,7 @@ internal static class AmountDistributionWireKeys
 
 /// <summary>
 /// 檢查金額級距的前端顯示邊界。Count 與 ECDF 都由 validate.run 提供，
-/// 前端只鏡射 exact keys、格式化並組成 ECharts option。這裡只核對 wire key 與級距表的鏡射；
+/// 前端只鏡射 exact keys、格式化並組成 ECharts option。這裡只核對 wire key 與級距表的鏡射。
 /// 缺值與空白點怎麼畫、圖表設定與在總覽裡的位置，由前端的行為測試核對。
 /// </summary>
 public sealed class OverviewAmountDistributionFrontendTests

@@ -6,7 +6,7 @@ namespace JET.Tests.Architecture;
 
 /// <summary>
 /// 「一條規則一個定義」：規則的身分只登錄一份、述詞每條只有一個方法、
-/// 第四步與第五步三個入口都從同一張對應表取述詞，前端只有一份鏡像。這裡讀原始碼確認各處不各自列規則；
+/// 第四步與第五步三個入口都從同一張對應表取述詞，前端只有一份鏡像。這裡讀原始碼確認各處不各自列規則。
 /// 行為由 PrescreenRuleFixedAnswerTests 的固定答案鎖住。
 /// </summary>
 public sealed class PrescreenRuleRegistryTests
@@ -160,7 +160,7 @@ public sealed class PrescreenRuleRegistryTests
             Assert.Equal(PrescreenRuleDefinitions.ByKey[key].Title, title);
         }
 
-        // 沒有比對的只剩合併兩條規則與刻意改名的卡片；尾數 0 的標題由 0 的個數組成，沒有寫成字面值。
+        // 沒有比對的只剩合併兩條規則與刻意改名的卡片。尾數 0 的標題由 0 的個數組成，沒有字面值可讀。
         Assert.Equal(
             new[] { "holidayActivity", "nonAuthorizedPreparer", "weekendActivity" },
             titles.Keys.Except(singleRuleCards, StringComparer.Ordinal).Order(StringComparer.Ordinal));

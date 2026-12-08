@@ -1073,7 +1073,7 @@ function renameResponse(scenarios, position) {
   return saveResponse(scenarios, position, { filterScenarioCheck: { status: 'current', recalculatedCount: 0, problems: [] } });
 }
 
-// 改名稱與動機在那一列就地完成，只送出那一個情境，不重算命中。其他已展開的情境維持展開，內容原樣留著，不重新讀取。
+// 改名稱與動機在那一列就地完成，只送出那一個情境，也不重算命中。其他已展開的情境維持展開，內容原樣留著，不會重新讀取。
 test('renaming a saved scenario happens in its own row, sends only its name and rationale, and keeps opened rows open', async () => {
   const saved = [savedBlankNamed('甲'), savedBlankNamed('乙')];
   const f = savedFixture({ saved, pane: 'saved' });
@@ -1484,7 +1484,7 @@ test('opening a case after a rule upgrade logs the confirmed sentence once, and 
     filterScenarioCheck: { status: 'recalculated', recalculatedCount: 2, problems: [] } });
   const upgrade = recalculated.messages().filter(message => /篩選規則已更新/.test(message.text));
   assert.deepEqual(upgrade, [{ text: '篩選規則已更新，已重算 2 個情境，請重新產生條件篩選報告與底稿。', level: 'warn' }]);
-  // 情境已經符合目前規則時，不記這一句。
+  // 情境已經符合目前規則時，就不記這一句。
   const current = savedFixture();
   await openCase(current, { filterScenarios: [savedBlankNamed('甲')], filterResultRef: { revision: 'r9', populationScope: 'auditPeriod' },
     filterScenarioCheck: { status: 'current', recalculatedCount: 0, problems: [] } });

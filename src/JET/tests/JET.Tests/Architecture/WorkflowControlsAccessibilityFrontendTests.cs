@@ -49,7 +49,7 @@ public sealed class WorkflowControlsAccessibilityFrontendTests
         Assert.Contains("left: 0", block, StringComparison.Ordinal);
         Assert.Contains("top: 0", block, StringComparison.Ordinal);
 
-        // clip 只影響繪製；clip-path 與 pointer-events 才真正讓它不參與點擊命中。
+        // clip 只影響繪製，clip-path 與 pointer-events 才真正讓它不參與點擊命中。
         Assert.Contains("clip-path: inset(50%)", block, StringComparison.Ordinal);
         Assert.Contains("pointer-events: none", block, StringComparison.Ordinal);
     }
@@ -65,7 +65,7 @@ public sealed class WorkflowControlsAccessibilityFrontendTests
         Assert.Contains("<legend class=\"map-options__legend\">", mapping, StringComparison.Ordinal);
         Assert.Contains("aria-describedby=\"gl-approval-help\"", mapping, StringComparison.Ordinal);
 
-        // 群組由共同分類樹輸出；要求實際輸出 fieldset、legend 及有名稱的控制項。
+        // 群組由共同分類樹輸出，這裡要求實際輸出 fieldset、legend 及有名稱的控制項。
         Assert.Contains("Ui.categoryPickerHtml(state, selected, idsKey, legend, view)", filter, StringComparison.Ordinal);
         var pickerStart = core.IndexOf("function categoryPickerHtml(", StringComparison.Ordinal);
         var pickerEnd = core.IndexOf("function bindCategoryPicker(", StringComparison.Ordinal);

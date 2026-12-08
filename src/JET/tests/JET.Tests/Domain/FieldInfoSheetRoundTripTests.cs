@@ -27,7 +27,7 @@ public sealed class FieldInfoSheetRoundTripTests
     /// <summary>
     /// GL 四種金額方式：單一帶號金額、借貸兩欄、金額加借貸別、金額加借貸標誌。
     /// 借貸別與借貸標誌由「借貸方判斷欄位」的欄位型態決定：
-    /// 借貸別欄的「欄位型態」是數字型態時算借貸標誌（flag），其他算借貸別（side）；兩者的計算相同。
+    /// 借貸別欄的「欄位型態」是數字型態時算借貸標誌（flag），其他算借貸別（side），兩者的計算相同。
     /// 後兩列是這條規則造成的刻意差異：判斷欄的型態和當初選的方式不一致時，推回的是依型態決定的方式。
     /// </summary>
     [Theory]
@@ -52,7 +52,7 @@ public sealed class FieldInfoSheetRoundTripTests
                 break;
             case GlAmountMode.AmountWithSide:
             case GlAmountMode.AmountWithFlag:
-                // 借方、貸方代碼兩側都填；看得見的表只寫借方代碼，推回時沒有貸方代碼，見 AssertGlDraftMatchesSpec。
+                // 借方、貸方代碼兩側都填，但看得見的表只寫借方代碼，所以推回時沒有貸方代碼，見 AssertGlDraftMatchesSpec。
                 mapping[GlMappingKeys.Amount] = "Amount";
                 mapping[GlMappingKeys.DrCr] = "DC";
                 mapping[GlMappingKeys.DrCrDebitCode] = mode == GlAmountMode.AmountWithFlag ? "1" : "D";
@@ -154,7 +154,7 @@ public sealed class FieldInfoSheetRoundTripTests
     }
 
     /// <summary>
-    /// 攸關資料元素的名稱本身就以「（來源欄名）」結尾時，新版不補後綴；去掉這段後的名稱沒有和其他列相同、加 _JE 也不是標準欄名，
+    /// 攸關資料元素的名稱本身就以「（來源欄名）」結尾時，新版不補後綴。去掉這段後的名稱沒有和其他列相同、加 _JE 也不是標準欄名時，
     /// 推回的名稱照原樣。符合其中一種情形時推回的是去掉後的名稱，這是已知限制。
     /// </summary>
     [Fact]
@@ -249,7 +249,7 @@ public sealed class FieldInfoSheetRoundTripTests
     }
 
     /// <summary>
-    /// 過帳狀態：來源欄照原樣留著，另外複製出「過帳碼_JE」，說明句寫來源欄與過帳判斷值（算已過帳的過帳狀態值）；
+    /// 過帳狀態：來源欄照原樣留著，另外複製出「過帳碼_JE」，說明句寫來源欄與過帳判斷值（算已過帳的過帳狀態值）。
     /// 使用者勾了「空白也算已過帳」時句尾寫明。最後一列是只有空白算已過帳、沒有其他值。
     /// </summary>
     [Theory]
@@ -328,7 +328,7 @@ public sealed class FieldInfoSheetRoundTripTests
     }
 
     /// <summary>
-    /// 傳票文件項次：有配對時推回原來源欄；沒有配對時系統依列序自動編號，寫出一列 A 欄和 E 欄都是
+    /// 傳票文件項次有配對時推回原來源欄，沒有配對時系統依列序自動編號，寫出一列 A 欄和 E 欄都是
     /// 「傳票文件項次_JE_S」的系統產生欄位。目前匯入的 GL 沒有叫這個名稱的欄，這種列不算配對。
     /// </summary>
     [Theory]
@@ -355,7 +355,7 @@ public sealed class FieldInfoSheetRoundTripTests
     }
 
     /// <summary>
-    /// 人工傳票否：來源欄照樣推回。代碼照舊版，「1」是人工、「0」是自動；
+    /// 人工傳票否：來源欄照樣推回。代碼照舊版，「1」是人工、「0」是自動。
     /// 第二列當初選了其他代碼，推回時仍是 1 與 0，這是刻意的差異（欄位資訊表上沒有寫人工與自動的代碼）。
     /// </summary>
     [Theory]
@@ -384,7 +384,7 @@ public sealed class FieldInfoSheetRoundTripTests
     /// <summary>
     /// 攸關資料元素欄位（欄位配對時勾選保留、可用於條件的其他來源欄）：
     /// 名稱、值型別與來源欄都推回，識別碼由推得規則新產生。案例涵蓋三種值型別，以及兩種補上來源欄名的情形：
-    /// 兩個名稱相同但來源欄不同時，輸出欄名寫成「地區（Region）_JE」；名稱加 _JE 剛好是標準欄名時，寫成「傳票摘要（Memo 2）_JE」。
+    /// 兩個名稱相同但來源欄不同時，輸出欄名寫成「地區（Region）_JE」，名稱加 _JE 剛好是標準欄名時寫成「傳票摘要（Memo 2）_JE」。
     /// spec 裡攸關資料元素的順序和來源欄的順序相同。
     /// </summary>
     [Fact]
@@ -430,8 +430,8 @@ public sealed class FieldInfoSheetRoundTripTests
     /// 來源檔本來就有 JET 輸出欄名的欄位時，投影會把沒有配對的原始來源欄讓名成「原名（來源）」，
     /// 這種列的配對後欄位名稱空白，不算配對。涵蓋：
     /// 沒有配對的「傳票摘要_JE」（傳票摘要配給 Memo）、「傳票文件項次_JE_S」（傳票文件項次自動編號）、
-    /// 「傳票金額_JE」（金額配給 Amount）、「地區_JE」（攸關資料元素「地區」配給 Area）；
-    /// 過帳狀態的來源欄就叫「過帳碼_JE」，來源欄被讓名，說明句仍寫原名；傳票號碼的來源欄就叫「傳票號碼_JE」，在原位置改名、不讓名。
+    /// 「傳票金額_JE」（金額配給 Amount）、「地區_JE」（攸關資料元素「地區」配給 Area）。
+    /// 過帳狀態的來源欄就叫「過帳碼_JE」時，這一欄被讓名，說明句仍寫原名。傳票號碼的來源欄就叫「傳票號碼_JE」時，在原位置改名、不讓名。
     /// </summary>
     [Fact]
     public void SourceColumnsAlreadyNamedLikeJetOutputs_AreYieldedAndTheMappingStillComesBack()
@@ -509,7 +509,7 @@ public sealed class FieldInfoSheetRoundTripTests
     /// TB 借減貸與期末減期初，說明句都寫成兩欄相減「A - B」。
     /// TB 只有兩欄相減時，看不出是借減貸還是期末減期初，不帶入金額，列出來請使用者選。
     /// 所以預期是 spec 去掉這兩欄，另列一項「年度變動金額」，來源寫說明句冒號後的算式。
-    /// 草稿的金額方式不是 spec 的設定，這裡不比對；推得規則給的值另見 FieldInfoSheetMappingTests。
+    /// 草稿的金額方式不是 spec 的設定，所以這裡不比對，推得規則給的值另見 FieldInfoSheetMappingTests。
     /// </summary>
     [Theory]
     [InlineData(TbChangeMode.DebitCredit, TbMappingKeys.DebitAmount, TbMappingKeys.CreditAmount)]
@@ -547,7 +547,7 @@ public sealed class FieldInfoSheetRoundTripTests
     }
 
     /// <summary>
-    /// 來源欄名有空白、連字號、頓號、全形逗號或全形括號時，每一種 GL 金額方式都推回原本的來源欄；
+    /// 來源欄名有空白、連字號、頓號、全形逗號或全形括號時，每一種 GL 金額方式都推回原本的來源欄。
     /// 同一個案例也配了過帳狀態（兩個過帳判斷值，空白也算已過帳）與「與總帳日期相同」的傳票核准日。
     /// 欄位資訊表照來源欄名原樣寫、不加任何符號。單一金額的欄名本身有「 - 」，借貸兩欄的欄名本身有「-」與「 - 」，
     /// 兩欄之間照舊版寫「-」不空格，推得規則要靠表上列出的來源欄確認是一個欄名還是兩欄相減。
@@ -619,7 +619,7 @@ public sealed class FieldInfoSheetRoundTripTests
 
     /// <summary>
     /// TB 來源欄名有空白、連字號、頓號、全形逗號或全形括號：直接變動金額，以及期末與期初各分借貸，都推回原本的來源欄。
-    /// 期末與期初各分借貸的算式照舊版寫「(期末借 - 期末貸) - (期初借-期初貸)」，期初那一組不空格；
+    /// 期末與期初各分借貸的算式照舊版寫「(期末借 - 期末貸) - (期初借-期初貸)」，期初那一組不空格。
     /// 欄名本身的「-」與「 - 」要靠表上列出的來源欄確認切法。
     /// </summary>
     [Theory]
@@ -678,7 +678,7 @@ public sealed class FieldInfoSheetRoundTripTests
     /// <summary>
     /// 借貸兩欄寫成「借方欄-貸方欄」，TB 期初那一組寫成「期初借-期初貸」，減號前後都不空格。
     /// 欄名本身有「-」，表上又另有來源欄讓同一句有兩種切法時，看不出是哪兩欄：不帶入金額，
-    /// 列出「金額」與「年度變動金額」請使用者在第三步選，來源寫說明句冒號後的算式；其他配對照樣帶回。
+    /// 列出「金額」與「年度變動金額」請使用者在第三步選，來源寫說明句冒號後的算式。其他配對照樣帶回。
     /// </summary>
     [Fact]
     public void DashedNamesReadableTwoWays_ListTheAmountsForTheAuditor()
@@ -759,7 +759,7 @@ public sealed class FieldInfoSheetRoundTripTests
     /// <list type="bullet">
     /// <item>借貸代碼完整帶回，包含兩側都有填的情形。</item>
     /// <item>人工傳票否照舊版，「1」是人工、「0」是自動，不看當初選的代碼。</item>
-    /// <item>攸關資料元素的識別碼由後端新產生，這裡依序是 InferredFieldId(1)、InferredFieldId(2)…；名稱、來源欄與值型別照 spec。</item>
+    /// <item>攸關資料元素的識別碼由後端新產生，這裡依序是 InferredFieldId(1)、InferredFieldId(2)…，名稱、來源欄與值型別照 spec。</item>
     /// </list>
     /// 金額方式由呼叫端給，因為借貸別與借貸標誌依判斷欄的欄位型態決定。
     /// </summary>
@@ -821,7 +821,7 @@ public sealed class FieldInfoSheetRoundTripTests
     /// <summary>
     /// 正式流程把投影結果存進 field_info，底稿再經 LocalFieldInfoFactsPort.ReadAsync 讀回成 FieldInfo。
     /// 存檔時文字長度只有文字型態才寫，
-    /// 讀回時只有文字型態帶文字長度；序號、欄名、說明、型態、小數位數、來歷與對應的 JET 欄位照抄。這裡照同樣的對應轉換。
+    /// 讀回時也只有文字型態帶文字長度。序號、欄名、說明、型態、小數位數、來歷與對應的 JET 欄位照抄。這裡照同樣的對應轉換。
     /// </summary>
     private static FieldInfo ReadBackAsFieldInfo(FieldInfoState state) => new(
         state.Ordinal,
@@ -835,7 +835,7 @@ public sealed class FieldInfoSheetRoundTripTests
 
     /// <summary>
     /// 讀檔只取看得見的 A 欄「配對前欄位名稱」、B 欄「欄位型態」與 E 欄「配對後欄位名稱」，照儲存格原文
-    /// （OpenXmlMappingMetadataReader.ReadSection）；底稿寫這三欄的是 WorkingPaperWriter 的 WriteCanonicalFieldInfoRow。
+    /// （OpenXmlMappingMetadataReader.ReadSection）。底稿寫這三欄的是 WorkingPaperWriter 的 WriteCanonicalFieldInfoRow。
     /// </summary>
     private static FieldInfoSheetRow VisibleColumns(FieldInfoRow row) =>
         new(row.DisplayName, row.FieldType, row.ActualFieldName);
@@ -872,7 +872,7 @@ public sealed class FieldInfoSheetRoundTripTests
             MoneyScale,
             DateTimeOffset.UnixEpoch)).Spec;
 
-    /// <summary>GL 必填欄位與幾個選填欄位的配對；金額另外加。</summary>
+    /// <summary>GL 必填欄位與幾個選填欄位的配對，金額另外加。</summary>
     private static Dictionary<string, string> CoreGlMapping() => new(StringComparer.Ordinal)
     {
         [GlMappingKeys.VoucherNumber] = "Doc No",

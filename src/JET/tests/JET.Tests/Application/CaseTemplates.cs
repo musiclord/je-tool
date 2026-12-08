@@ -26,7 +26,7 @@ internal static class CaseTemplates
 
     /// <summary>
     /// 把 <paramref name="key"/> 的範本複製到 <paramref name="host"/> 的案件根目錄，再用 project.load 開啟。
-    /// 範本第一次被要求時，由 <paramref name="build"/> 在專屬的 host 上建出來；build 回傳案件 ID 與測試需要的其他結果。
+    /// 範本第一次被要求時，由 <paramref name="build"/> 在專屬的 host 上建出來，並回傳案件 ID 與測試需要的其他結果。
     /// key 要涵蓋所有會改變案件內容的參數，包括資料庫種類。
     /// </summary>
     internal static async Task<CopiedCase<TState>> CopyIntoAsync<TState>(
@@ -63,7 +63,7 @@ internal static class CaseTemplates
             (projectId, state) = await build(host);
         }
 
-        // 關掉連線池裡的 SQLite 連線，WAL 會寫回 jet.db；之後只複製案件資料夾裡的檔案。
+        // 先關掉連線池裡的 SQLite 連線，讓 WAL 寫回 jet.db，之後只複製案件資料夾裡的檔案。
         if (File.Exists(Path.Combine(projectsRoot, projectId, JetProjectFolder.DatabaseFileName)))
         {
             SqliteTestPool.Clear(projectsRoot, projectId);

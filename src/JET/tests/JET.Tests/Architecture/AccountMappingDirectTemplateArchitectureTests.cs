@@ -38,7 +38,7 @@ public sealed class AccountMappingDirectTemplateArchitectureTests
 
     /// <summary>
     /// 第四步匯入科目配對檔時，畫面依工作表名稱預先選表並略過中繼資料表。這三個名稱是後端寫檔用的名稱的副本，
-    /// 這裡逐字比對；範本主表的名稱在寫出程式裡只寫在一個常數。
+    /// 這裡逐字比對。範本主表的名稱在寫出程式裡只寫在一個常數。
     /// </summary>
     [Fact]
     public void AccountMappingImport_SheetNamesOnScreen_MatchTheNamesTheBackendWrites()

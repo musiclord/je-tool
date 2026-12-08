@@ -201,7 +201,7 @@ public sealed class LocalAccountCategoryStore(ILocalProjectDatabase database) : 
 
 internal static class AccountCategoryStoreSupport
 {
-    /// <summary>錯誤訊息顯示分類名稱，不顯示程式內部的分類代號；找不到名稱時改用不含代號的說法。</summary>
+    /// <summary>錯誤訊息顯示分類名稱而不是程式內部的分類代號，找不到名稱時改用不含代號的說法。</summary>
     internal static string DisplayLabel(string categoryId, IReadOnlyList<AccountCategory> categories) =>
         categories.FirstOrDefault(item => string.Equals(item.CategoryId, categoryId, StringComparison.Ordinal))?.Label
         ?? "要刪除的分類";

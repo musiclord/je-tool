@@ -6,7 +6,7 @@ using Xunit;
 namespace JET.Tests.Application;
 
 /// <summary>
-/// 重新匯入 GL 或 TB 之後、還沒重新確認以前，重開案件要帶回上次確認的配對當草稿；
+/// 重新匯入 GL 或 TB 之後、還沒重新確認以前，重開案件要帶回上次確認的配對當草稿。
 /// 草稿裡的攸關資料元素欄位身分要能原樣送回，已儲存情境裡指到這些欄位的條件才對得上。資料全是合成的。
 /// </summary>
 public sealed class MappingReimportDraftTests
@@ -130,7 +130,7 @@ public sealed class MappingReimportDraftTests
         await host.DispatchAsync("mapping.commit.gl", GlCommitPayload(fieldId: null));
         await host.DispatchAsync("import.gl.fromFile", JsonSerializer.Serialize(new { filePath = gl }));
 
-        // 沿用的只有上次確認時發出的身分；自己編的身分照舊拒絕。
+        // 只能沿用上次確認時發出的身分，自己編的身分照舊會被拒絕。
         var error = await Assert.ThrowsAsync<JET.Domain.JetActionException>(() =>
             host.DispatchAsync("mapping.commit.gl", GlCommitPayload("rde.0123456789abcdef0123456789abcdef")));
         Assert.Equal(JET.Domain.JetErrorCodes.InvalidPayload, error.Code);

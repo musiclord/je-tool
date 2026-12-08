@@ -10,7 +10,7 @@ namespace JET.Tests.Application;
 
 /// <summary>
 /// 共用的示範案件建置流程，依序送出 loadDemo、create、匯出 xlsx、import.*.fromFile、calendar、mapping commit 與 validate 等 action。
-/// 示範 action 在正式程式裡只有 Debug 組建才註冊，所以改由這裡測試專用的 dispatcher 提供；
+/// 示範 action 在正式程式裡只有 Debug 組建才註冊，所以改由這裡測試專用的 dispatcher 提供。
 /// 其他正式流程的 action 仍送進 <c>AppCompositionRoot</c> 組裝的 dispatcher。
 /// 測試以這份內容固定的示範案件為核對對象，並用 QueryScalarAsync 直接查資料庫，做獨立的 SQL 重算。
 /// 同一組參數在一個測試程序裡只建一次，之後每個測試複製一份（<see cref="CaseTemplates"/>）。
@@ -39,7 +39,7 @@ internal static class DemoProjectPipeline
     }
 
     /// <param name="fromScratch">
-    /// true 時在這個 host 上照順序送出每個 action；要檢查建案過程本身（進度事件、稽核紀錄、日誌）的測試才需要。
+    /// true 時在這個 host 上照順序送出每個 action。要檢查建案過程本身（進度事件、稽核紀錄、日誌）的測試才需要。
     /// </param>
     public static async Task<Context> SetupAsync(
         HandlerTestHost host,

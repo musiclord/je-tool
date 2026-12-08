@@ -4,7 +4,7 @@ using JET.Domain;
 namespace JET.Infrastructure;
 
 /// <summary>
-/// 來源檔讀不到時給使用者看的訊息。只寫檔名，不寫完整路徑，也不把 .NET 的英文例外文字放進訊息；
+/// 來源檔讀不到時給使用者看的訊息。訊息只寫檔名，不寫完整路徑，也不放進 .NET 的英文例外文字。
 /// 每一句都寫出接下來能做什麼。原始例外保留在 InnerException，支援日誌只取具名的安全欄位。
 /// </summary>
 internal static class SourceFileErrors
@@ -51,8 +51,8 @@ internal static class SourceFileErrors
     }
 
     /// <summary>
-    /// 使用者指定的欄名列之後沒有任何內容。錯誤代碼和空白檔相同；三個讀取器在略過列數大於 0 又找不到欄名時都回這一句，
-    /// 不說成檔案是空的。訊息直接寫出畫面上「欄名在第幾列」這一格的名稱，畫面不再另外提示。略過列數是匯入版面固定的
+    /// 使用者指定的欄名列之後沒有任何內容。錯誤代碼和空白檔相同，但三個讀取器在略過列數大於 0 又找不到欄名時，
+    /// 都回這一句而不說成檔案是空的。訊息直接寫出畫面上「欄名在第幾列」這一格的名稱，畫面不再另外提示。略過列數是匯入版面固定的
     /// （<see cref="TabularSourceRequest.FixedLeadingRows"/>，行事曆與科目配對舊範本）時不用這一句。
     /// </summary>
     public static JetActionException HeaderRowBeyondContent(string filePath, int leadingRowsToSkip) => new(

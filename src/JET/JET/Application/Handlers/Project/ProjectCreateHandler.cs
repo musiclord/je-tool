@@ -37,7 +37,7 @@ public sealed class ProjectCreateHandler : IApplicationActionHandler
 
     public async Task<object?> HandleAsync(JsonElement payload, CancellationToken cancellationToken)
     {
-        // 只建立 SQLite 案件；畫面不送 databaseProvider，送了也只接受 sqlite。
+        // 只建立 SQLite 案件。畫面不送 databaseProvider，有送的話也只接受 sqlite。
         var databaseProvider = PayloadReader.GetOptionalString(payload, "databaseProvider")
             ?? ProjectDocument.DefaultDatabaseProvider;
         if (databaseProvider != ProjectDocument.DefaultDatabaseProvider)
@@ -52,7 +52,7 @@ public sealed class ProjectCreateHandler : IApplicationActionHandler
         // projectName 選填。有值時先驗證名稱、確認沒有重複，再拿它當 projectId 與資料夾名稱。
         // 沒有值時用 GUID 當 projectId，這是不經畫面、由程式直接建立案件時的做法。
         var projectNameRaw = PayloadReader.GetOptionalString(payload, "projectName");
-        // 畫面送來的 projectName 是空白時回錯誤，請使用者當場改正；完全沒帶 projectName 的呼叫才用 GUID。
+        // 畫面送來的 projectName 是空白時回錯誤，請使用者當場改正。完全沒帶 projectName 的呼叫才用 GUID。
         if (payload.TryGetProperty("projectName", out var projectNameValue)
             && projectNameValue.ValueKind == JsonValueKind.String && string.IsNullOrWhiteSpace(projectNameRaw))
             throw new JetActionException(JetErrorCodes.InvalidPayload,
@@ -197,7 +197,7 @@ public sealed class ProjectCreateHandler : IApplicationActionHandler
     }
 
     /// <summary>
-    /// 新案件在資料可靠性測試抽樣用的隨機種子，只在建案時用亂數產生一次；開案補完中斷的建案時也用這裡。
+    /// 新案件在資料可靠性測試抽樣用的隨機種子，只在建案時用亂數產生一次。開案時補完中斷的建案也用這裡。
     /// Domain 不產生亂數，只規定種子的範圍。
     /// </summary>
     internal static long NewSampleSeed() =>

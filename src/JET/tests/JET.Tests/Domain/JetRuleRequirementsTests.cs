@@ -210,7 +210,7 @@ public sealed class JetRuleRequirementsTests
     [Fact]
     public void Unmet_NullFacts_AreNotChecked()
     {
-        // GL 欄位清單是 null 只出現在沒有配對資料的獨立測試；假日檔是 null 表示第五步不擋。
+        // GL 欄位清單是 null 只出現在沒有配對資料的獨立測試。假日檔是 null 表示第五步不擋。
         var unmet = JetRuleRequirements.Unmet(
             JetRuleRequirements.PrescreenRules[PrescreenRuleKeys.HolidayApproval],
             Facts(availableGlFields: null, hasHolidayCalendar: null));

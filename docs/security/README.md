@@ -6,10 +6,21 @@
 開始前確認該次目錄已被 Git 忽略，例如執行 `git check-ignore docs/security/run-1/`。
 
 - 先看該次的 `REPORT.md`，需要細節再看 `FINDINGS-DETAIL.md` 與 `NEEDS-VALIDATION.md`。
-- JSON、各 agent 的紀錄與其他輸出沿用 skill 的格式，一起放在該次目錄，不另設模板。
+- JSON、各 agent 的紀錄與其他輸出直接沿用 skill 的格式，一起放在該次目錄。
 - 說明用繁體中文，簡單寫出檢查範圍、發現、證據、尚未確認的事項與下一步。
 - 內容遵守 [專案規則](../../AGENTS.md)，不記錄真實案件或機敏資料。
 
 `run-*` 目錄已設為 Git 忽略；本說明保留在可納入版本控制的範圍。
 
-本次 SAT 做過限定範圍的原始碼檢視與套件漏洞查詢，結果寫在 [Technical Document](<../SAT/Technical Document.docx>) 第 5 節、第 12 節與第 19 節。先前另外整理的安全檢查摘要已在 2026-11-10 移除。這些檢查不是完整稽核，不登記為 run 紀錄。
+SAT 做過限定範圍的原始碼檢視與套件漏洞查詢。這些檢查不是完整稽核，所以不登記為 run 紀錄。
+結果寫在 [Technical Document](<../SAT/Technical Document.docx>)：套件與前端元件的弱點查詢在第 5.2 節，應用程式的安全控制在第 10.1 節，
+已知限制在第 17 節。技術文件範本 2026-11-23 起從 19 節改成 17 節，這裡的節次照現行範本。
+
+2026-11-10 移除的是送審文件 `Github Security Reports/` 資料夾裡另外整理的 `安全檢查摘要.docx`，
+那個資料夾只放 GitHub 掃描產出的報告（裁定 2026-11-10-08）。套件弱點的查詢結果現在存成
+`tools/harness/sat-documents/source/security-check.json`，更新套件後重新查詢的步驟見
+[`../../tools/harness/sat-documents/README.md`](../../tools/harness/sat-documents/README.md)。
+
+發布副本也有一份同名的 `docs/security/README.md`，用途和這一份不同：它說明技術文件第 5 節與第 10 節的安全佐證，
+旁邊附元件清冊 `components.csv` 與安全檢查摘要 `security-check.json`。這三個檔案在
+`tools/harness/release-copy/root-files/docs/security/` 維護，由同步工具帶進發布副本。

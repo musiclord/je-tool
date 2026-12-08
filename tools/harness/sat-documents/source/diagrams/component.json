@@ -845,12 +845,12 @@
     {
       "from": "persistence",
       "to": "fileio",
-      "reason": "Infrastructure 的元件同屬 JET.Infrastructure 命名空間，共用輔助型別，不經介面。"
+      "reason": "Infrastructure 的元件同屬 JET.Infrastructure 命名空間，彼此直接使用共用的輔助型別，這類引用沒有經過介面。"
     },
     {
       "from": "persistence",
       "to": "export",
-      "reason": "Infrastructure 的元件同屬 JET.Infrastructure 命名空間，共用輔助型別，不經介面。"
+      "reason": "Infrastructure 的元件同屬 JET.Infrastructure 命名空間，彼此直接使用共用的輔助型別，這類引用沒有經過介面。"
     },
     {
       "from": "persistence",
@@ -860,7 +860,7 @@
     {
       "from": "fileio",
       "to": "persistence",
-      "reason": "Infrastructure 的元件同屬 JET.Infrastructure 命名空間，共用輔助型別，不經介面。"
+      "reason": "Infrastructure 的元件同屬 JET.Infrastructure 命名空間，彼此直接使用共用的輔助型別，這類引用沒有經過介面。"
     },
     {
       "from": "fileio",
@@ -885,7 +885,7 @@
     {
       "from": "diagnostics",
       "to": "fileio",
-      "reason": "Infrastructure 的元件同屬 JET.Infrastructure 命名空間，共用輔助型別，不經介面。"
+      "reason": "Infrastructure 的元件同屬 JET.Infrastructure 命名空間，彼此直接使用共用的輔助型別，這類引用沒有經過介面。"
     }
   ],
   "layout": {

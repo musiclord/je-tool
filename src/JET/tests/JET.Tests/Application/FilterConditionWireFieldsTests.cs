@@ -31,7 +31,7 @@ public sealed class FilterConditionWireFieldsTests
 
     // ui-core.js newFilterCondition 的共同預設值，再加上欄位值條件的屬性與已不使用的 keywords、mode、normalization，
     // 確認其他類型帶著它們時也會被刪掉。categorySelection 只給借貸組合，那兩種本來就保留它。
-    // 畫面不送 digits 與 maxEntries，這裡也不帶。
+    // 畫面不送 digits 與 maxEntries，所以這裡也不帶。
     private const string GenericDefaults = """
         {"prescreenKey":"suspiciousKeywords","field":"description","keywords":"","values":[],"mode":"contains",
          "normalization":"preserve","from":"","to":"","drCr":"debit","isManual":"true","pairMode":"exact",

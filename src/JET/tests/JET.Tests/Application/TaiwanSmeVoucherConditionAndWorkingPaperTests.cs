@@ -197,7 +197,7 @@ public sealed class TaiwanSmeVoucherConditionAndWorkingPaperTests
         Assert.Equal("YY", vouchers["N3"]);
         Assert.Equal("-Y", vouchers[BlankVoucherNumber]);
 
-        // Step 4-1 逐筆分錄：C1 標整張 N1、N2、N3；C2 只標直接命中的 N2 第 1 列、N3 第 1 列與 X1。
+        // Step 4-1 逐筆分錄：C1 標整張 N1、N2、N3，C2 只標直接命中的 N2 第 1 列、N3 第 1 列與 X1。
         var detail = workbook.Worksheet(WorkingPaperSheetCatalog.HighRiskVoucherDetail);
         var header = detail.RowsUsed().First(row => row.CellsUsed().Any(cell => cell.GetString() == "C1_TAG"));
         int DetailColumn(string text) => header.CellsUsed().Single(cell => cell.GetString() == text).Address.ColumnNumber;

@@ -57,11 +57,13 @@
     ]
   },
   "localExclude": [
+    ".agent/",
     ".agents/",
     ".claude/",
     ".codex/",
     ".cursor/",
     ".gemini/",
+    ".impeccable/",
     ".github/copilot-instructions.md",
     ".github/instructions/",
     ".github/prompts/",

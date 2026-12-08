@@ -86,8 +86,8 @@ public sealed class KeysetPagingTests
     {
         var plan = KeysetPaging.Plan(SqliteDialect.Instance, new PageRequest(null, 10, null, " v-00a "), Catalog);
 
-        // 預期是 SQLite 方言的包含寫法 instr(UPPER(COALESCE(欄, '')), 參數) > 0；
-        // 搜尋文字去頭尾空白並轉大寫。
+        // 預期是 SQLite 方言的包含寫法 instr(UPPER(COALESCE(欄, '')), 參數) > 0，
+        // 搜尋文字會去掉頭尾空白並轉成大寫。
         Assert.Equal(
             " AND (instr(UPPER(COALESCE(g.voucher_number, '')), @pageSearch) > 0)",
             plan.Predicate);

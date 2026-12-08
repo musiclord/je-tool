@@ -7,7 +7,7 @@ namespace JET.Infrastructure;
 /// <summary>照舊版 JET 版型寫出的資料驗證報告、預篩選報告與條件篩選報告共用的樣式表。樣式全部由這裡的程式建立，不從別的活頁簿複製中繼資料、圖片或外部關聯。</summary>
 internal static class LegacyReportStyles
 {
-    // cellXfs 0 到 14 是 JET 報告的基本樣式，15 號以後是照舊版 JET 外觀的樣式；新的樣式只能加在最後，
+    // cellXfs 0 到 14 是 JET 報告的基本樣式，15 號以後是照舊版 JET 外觀的樣式。新的樣式只能加在最後，
     // 其他寫出程式用到的索引才不會變。
     public const uint Default = 0;
     public const uint Title = 1;

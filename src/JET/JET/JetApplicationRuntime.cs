@@ -4,8 +4,8 @@ namespace JET;
 
 /// <summary>
 /// 管理 <c>AppCompositionRoot</c> 建好的 dispatcher 與資源，從啟動到關閉都由它負責。
-/// 啟動工作在背景執行，視窗不必等它完成就能出現。關閉時先取消啟動工作與進行中的請求，等它們結束後再釋放 logger；
-/// 這樣背景工作不會在安裝程式或測試開始清除資源之後回頭寫入。
+/// 啟動工作在背景執行，視窗不必等它完成就能出現。關閉時先取消啟動工作與進行中的請求，等它們結束後再釋放 logger，
+/// 背景工作才不會在安裝程式或測試開始清除資源之後回頭寫入。
 /// </summary>
 public sealed class JetApplicationRuntime : IDisposable
 {

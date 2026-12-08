@@ -9,7 +9,7 @@ namespace JET.Tests.Application;
 
 /// <summary>
 /// 會清除下游結果的上游修改，前後端共用一份手寫清單 <c>tests/JET.Tests/Fixtures/upstream-mutation-invalidation.json</c>。
-/// 這裡核對兩件事：清單涵蓋每個回應帶 <c>invalidatedResults</c> 的 action；每一種修改的回應宣告的範圍，
+/// 這裡核對清單涵蓋每個回應帶 <c>invalidatedResults</c> 的 action，也核對每一種修改的回應宣告的範圍，
 /// 和案件資料庫在同一次修改裡實際清掉的範圍相同。前端測試讀同一份清單，核對畫面照回應清除。
 /// 三處各自照同一份清單核對，任何一處和清單不一致，對應的測試就會失敗。
 /// </summary>
@@ -88,7 +88,7 @@ public sealed class UpstreamMutationInvalidationListTests
             Assert.True(count > 0, $"修改前 {table} 要有資料，才看得出這次修改有沒有清掉它。");
         }
 
-        // 儲存科目配對那一種送法會先重做上面的準備；這裡已經準備好，直接送出儲存。
+        // 儲存科目配對那一種送法會先重做上面的準備，這裡已經準備好，所以直接送出儲存。
         var response = listedCase == "accountMapping.save"
             ? await host.DispatchAsync("accountMapping.save", """{"changes":[{"accountNumber":"1000","categoryId":"builtin.others"}]}""")
             : await MutationInvalidationStateTests.MutateAsync(host, prepared.Id, listedCase);
@@ -106,7 +106,7 @@ public sealed class UpstreamMutationInvalidationListTests
         AssertCleared(listedCase, "prescreen", expected["prescreen"], before, after, "prescreen_result");
         AssertCleared(listedCase, "filter", expected["filter"], before, after, "filter_hit");
         AssertCleared(listedCase, "filterScenarios", expected["filterScenarios"], before, after, "filter_scenario");
-        // 命中清掉時篩選資料版本加一；沒有清掉時版本不變。
+        // 命中清掉時篩選資料版本加一，沒有清掉時版本不變。
         Assert.True(after.FilterDataRevision == before.FilterDataRevision + (expected["filter"] ? 1 : 0),
             $"{listedCase} 之後篩選資料版本是 {after.FilterDataRevision}，修改前是 {before.FilterDataRevision}，清單寫 filter 是 {expected["filter"]}。");
         // 科目配對的匯入與儲存會改寫內容，筆數不一定相同，所以只看有沒有清掉。

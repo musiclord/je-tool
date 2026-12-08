@@ -410,9 +410,9 @@ public sealed class SupportCaseHistoryStore : ISupportCaseHistory, IDisposable
         {
             try
             {
-                // 只允許別人讀取與刪除：另一個 JET 程式要寫入時會被擋下而重試，兩邊的行不會交錯；刪除案件時
-                // 不會因為正在附加而刪不掉。這個程序開過的案件在檔案不存在時建立檔案，其他案件只開啟既有檔案；
-                // 紀錄資料夾不存在時直接丟出 DirectoryNotFoundException，這裡不會建立資料夾。
+                // 只允許別人讀取與刪除：另一個 JET 程式要寫入時會被擋下而重試，兩邊的行不會交錯，刪除案件時也
+                // 不會因為正在附加而刪不掉。這個程序開過的案件在檔案不存在時建立檔案，其他案件只開啟既有檔案。
+                // 紀錄資料夾不存在時這裡不建立資料夾，直接丟出 DirectoryNotFoundException。
                 using var stream = new FileStream(path, state.Prepared ? FileMode.OpenOrCreate : FileMode.Open,
                     FileAccess.ReadWrite, FileShare.Read | FileShare.Delete, bufferSize: 1, FileOptions.None);
                 var text = new StringBuilder();
@@ -531,7 +531,7 @@ public sealed class SupportCaseHistoryStore : ISupportCaseHistory, IDisposable
         /// <summary>這個程序開過這個案件，之後寫不進去都算缺口。</summary>
         public bool Prepared { get; set; }
 
-        /// <summary>案件已刪除，不再寫入。重新建立同名案件時由 Prepare 清除。</summary>
+        /// <summary>案件已刪除後不再寫入，重新建立同名案件時由 Prepare 清除。</summary>
         public bool Forgotten { get; set; }
 
         public bool CreatedNow { get; set; }

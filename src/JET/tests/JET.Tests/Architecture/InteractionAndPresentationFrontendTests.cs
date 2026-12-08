@@ -61,7 +61,7 @@ public sealed partial class InteractionAndPresentationFrontendTests
     {
         var css = ReadFrontend("css", "app.css");
 
-        // 圓角依角色分開：控制項 6px、工作面與對話框 12px，狀態標籤是膠囊、按鈕不是；工作面只有極淡的落影，浮動層才有明顯陰影。
+        // 圓角依角色分開：控制項 6px、工作面與對話框 12px，狀態標籤是膠囊、按鈕不是。工作面只有極淡的落影，浮動層才有明顯陰影。
         AssertCssDeclaration(css, ":root", "--radius-control", "6px");
         AssertCssDeclaration(css, ":root", "--radius-surface", "12px");
         AssertCssDeclaration(css, ":root", "--radius-pill", "999px");

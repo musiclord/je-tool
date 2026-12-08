@@ -198,7 +198,7 @@ public sealed class PreviewFileHandlerTests
     public async Task PreviewFile_HeaderRowNotApplicableOrInvalid_ThrowsInvalidPayload(string extension, int headerRow, string check)
     {
         using var host = new HandlerTestHost();
-        // 檢查在開檔之前，所以空檔就夠了；Access 讀取器只看副檔名。
+        // 檢查在開檔之前，Access 讀取器也只看副檔名，所以空檔就夠了。
         var path = Path.Combine(Path.GetTempPath(), $"jet-header-row-{Guid.NewGuid():N}{extension}");
         await File.WriteAllBytesAsync(path, []);
 

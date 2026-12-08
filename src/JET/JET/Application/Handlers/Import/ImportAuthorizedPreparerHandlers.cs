@@ -93,7 +93,7 @@ public sealed class ImportAuthorizedPreparerFromFileHandler : IApplicationAction
             blankRowCount = result.Import.BlankRowCount,
             duplicateRowCount = result.Import.DuplicateRowCount,
             matchedPreparerCount = result.Import.MatchedPreparerCount,
-            // 和其他匯入一樣，warnings 放全部提醒；檔案被其他程式開著的提醒另外放一份在 openElsewhereWarnings，畫面把它顯示在清單的匯入結果旁。
+            // 和其他匯入一樣，warnings 放全部提醒。檔案被其他程式開著的提醒另外放一份在 openElsewhereWarnings，畫面把它顯示在清單的匯入結果旁。
             warnings,
             openElsewhereWarnings,
             invalidatedResults = mutationState.InvalidatedResults,

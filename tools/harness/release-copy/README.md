@@ -9,6 +9,7 @@
 再取出該次提交的程式、前端、範本與合成測試。詳細版本的提交縮寫須與完整來源相符。
 SAT 文件另依 `manifest.json` 的 `satFormatCommit` 取自 2026-11-25 的定稿，再帶入首次送審的版本說明與測試紀錄。
 開發版繼續迭代。需要補充給審查人員的資料時，在這個儲存庫修改送審文件或交付設定，再用工具產生發布副本。
+SAT 流程中要改用開發版較新的提交當首次送審版本時，照下面「改指定首次送審的版本」做。
 
 ## 檔案
 
@@ -19,10 +20,13 @@ SAT 文件另依 `manifest.json` 的 `satFormatCommit` 取自 2026-11-25 的定�
 | `submission-comments.json` | 依送審程式的檔名與行號列出註解原文和修改後的文字。 |
 | `root-files/` | 只放在發布副本的檔案：根目錄的說明檔、`.gitignore`、`.gitattributes`、VS Code 設定、打包腳本 `JET/Package.ps1`，以及 `docs/` 底下的說明與安全檢查資料。說明檔的相對連結以發布副本的資料夾結構為準。 |
 | `hooks/` | 裝進發布副本 `.git/hooks` 的提交與推送前檢查。`release-copy-patterns.ps1` 是主程式和檢查共用的樣式。 |
+| `local-guide/` | 發布副本本機指引檔的範本（裁定 2026-12-08-47）。鏡像時 `AGENTS.template.md` 寫成發布副本根目錄的 `AGENTS.md`，`CLAUDE.template.md` 寫成 `CLAUDE.md`，`GEMINI.template.md` 寫成 `GEMINI.md`（裁定 2026-12-08-68）。範本不取這三個檔名，AI 工具在這個儲存庫工作時才不會把它們當成這個資料夾的規則。範本不在 `manifest.json` 的組成裡，不會進發布副本的追蹤檔案。 |
+| `commits.md` | 兩個儲存庫提交的對應表，受這個儲存庫的 Git 追蹤，換機或重新 clone 之後也查得到（裁定 2026-12-08-48）。主程式提交發布副本後在這裡加一列。這個檔不在 `manifest.json` 的組成裡，不會帶進發布副本。 |
 
 ## 怎麼執行
 
 命令都在這個儲存庫的根目錄執行，需要 PowerShell 7.4 以上。建置與測試用的 .NET SDK 與 Node.js 和平常開發相同。
+沒有加 `-SkipTests` 的命令都會建置並執行 C# 與前端測試，占滿 CPU 幾分鐘，執行前先問使用者方不方便（裁定 2026-12-08-06）。
 
 ### 先看會帶哪些檔案
 
@@ -44,8 +48,11 @@ pwsh -NoProfile -File tools/harness/release-copy/JetReleaseCopy.ps1 -Source Work
 pwsh -NoProfile -File tools/harness/release-copy/JetReleaseCopy.ps1 -Mirror -CommitMessageFile local/release-message.txt -Push
 ```
 
+這個命令會在發布副本提交並推送，和這個儲存庫的提交推送一樣，要等使用者明確指示才執行。
+各 AI 工具在執行前怎麼先問使用者，見 `.agents/harness/agent-compatibility.md` 的「命令攔截」。
 整個流程大約 4 分鐘。建置或測試沒通過時，工具停在那一步，發布副本的資料夾不會被改動。
 推送前，發布副本本機的檢查會再看一次要推送的每個提交。
+同步提交後，這個儲存庫會多一處 `commits.md` 的修改。這處修改不另外提交，原因與做法見「每一步做什麼」的第 6 步。
 
 ### 只想先看鏡像結果
 
@@ -56,8 +63,65 @@ pwsh -NoProfile -File tools/harness/release-copy/JetReleaseCopy.ps1 -Source Work
 這個命令在建置與測試通過後，把首次送審版和工作樹上的送審補充寫進發布副本。可以在發布副本用 `git status` 核對變動，
 正式提交時，照上一節從已提交的版本再做一次。
 
-同步只更新發布副本的來源檔。交付執行檔時，在發布副本根目錄執行 `pwsh -NoProfile -File JET/Package.ps1` 重新封裝。
-工具會把程式發布到空目錄，核對執行檔的產品版本後，寫入 `artifacts/packages/JET-win-x64.zip`。
+### 執行檔的封裝
+
+平常同步只帶原始碼與文件，不另外封裝執行檔再同步（裁定 2026-12-08-21）。原因是公司環境取得發布副本後，
+可以用 Visual Studio 或 VS Code 自行建置，而且封裝後的檔案容易超過 GitHub 的同步限制。
+
+只有使用者當次要執行檔時，才在發布副本根目錄執行 `pwsh -NoProfile -File JET/Package.ps1` 封裝。
+這個腳本把程式發布到空目錄，核對執行檔的產品版本後，寫入 `artifacts/packages/JET-win-x64.zip`。
+發布副本的 `.gitignore` 排除 `artifacts/`，所以封裝檔只留在本機，不會進 Git。
+
+## 改指定首次送審的版本
+
+SAT 流程進行中，如果需要把開發版之後的修改或新功能帶進首次送審，就改指定送審版本（裁定 2026-12-08-20）。開發版照常開發與驗證，
+確認沒有問題後，再把那個提交指定成新的首次送審版本。對公司來說，這仍然是首次提交：主要版本維持 `1.0.0.0`，
+詳細版本換成 `1.0.0+` 加上新提交的前五碼。要改用哪個提交由使用者決定，Agent 不自行更換。
+
+這個流程會在這個儲存庫留下兩次提交，使用者 2026-12-08 已經接受（裁定 2026-12-08-49）。`manifest.json` 的 `productCommit` 要填一個已經存在的提交的完整雜湊，
+所以第 2 步先提交開發版的程式與送審文件，第 6 步再提交第 3 到第 5 步的修改，也就是指向它的發布副本設定、首次送審文件與新的裁定。
+第 6 步同步發布副本後，工具在 `commits.md` 加的那一列不另外提交，跟著下一次開發版的提交一起進 Git。
+兩次提交推送都照 `AGENTS.md` 的 Git 規則，等使用者明確指示才做。
+第 2 步的完整驗證與第 4 步的涵蓋率量測會占滿 CPU，執行前先問使用者方不方便（裁定 2026-12-08-06）。
+
+發布副本現在還留著 2026-11-26 決定改名或刪除的測試，例如 `CompatibilityPathOwnershipTests`，因為首次送審版固定在較早的提交。
+使用者 2026-12-08 決定接受，改指定送審版本之後，發布副本的測試換成新提交的版本，這些測試自然消失（裁定 2026-12-08-17）。
+
+使用者說出要改用的提交後，Agent 照下面的順序做。任何一步沒有通過時，就停在那一步回報使用者，問題處理好再從那一步接著做。
+
+1. **先在開發版收尾。** 列出上一個送審版本到新提交之間改過的 `src/JET` 註解，照 `AGENTS.md` 對 `src/JET` 註解的規定逐段檢查，
+   不只靠自動檢查。要改的註解改在開發版，不放進 `submission-comments.json`。接著用 `tools/harness/sat-documents/` 的腳本，
+   依目前的程式重新產生 `docs/SAT/`。新增的功能要寫進 Technical Document。寫法照 `.agents/harness/sat-documents.md`，
+   首次送審和通則不同的規定見 `.agents/harness/sat-first-submission.md`。
+2. **在開發版跑完整驗證。** 依序跑 `Contract`、`Public`、`Package`、`Gui`、`Excel`，全部通過後提交推送。第 1 步有修改時，這個新提交才是實際的送審版本，
+   產品程式和 `docs/SAT/` 都取自它。這個新提交不是使用者原本說的那一個，所以先告訴使用者，由使用者決定是否用它送審。
+   送審版的程式和這個提交完全相同，所以這裡的桌面與 Excel 檢查也代表送審版。
+3. **改發布副本的設定。** 這一步的修改在第 6 步一起提交。
+   - `manifest.json` 的 `productCommit` 和 `satFormatCommit` 都改成第 2 步提交的完整 40 碼。
+   - `root-files/JET/JET/Directory.Build.props` 的 `InformationalVersion` 和 `root-files/README.md` 的詳細版本，改成 `1.0.0+` 加新提交的前五碼。
+     工具會核對版本號裡的提交縮寫和 `productCommit` 是否一致，不一致就停下。
+   - `submission-comments.json` 是對舊送審版程式的註解修正，行號換了提交就對不上。改成不帶任何檔案的清單：
+     `files` 留空，`sourceSha256` 與 `resultSha256` 都填空內容的 SHA-256 值
+     `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855`。
+4. **重新產生首次送審文件。** 把第 2 步提交裡的 `docs/SAT/` 依[首次送審的 SAT 文件](../../../.agents/harness/sat-first-submission.md)的寫法改好，
+   放進 `tools/harness/sat-documents/first-submission/`，取代舊檔。
+   改寫用的來源 `tools/harness/sat-documents/first-submission-source/` 也換成新版本的來源（裁定 2026-12-08-57）。
+   - 測試結果與涵蓋率在新提交上照 Technical Document 第 12 節的三行命令重新量測。
+   - `git_code_changes_log.txt` 的第一行寫「首次提交：JET 1.0.0.0（詳細版本 1.0.0+前五碼）」，第二行的原始碼 commit ID 換成新提交的完整 40 碼。
+   - Office 檔的敏感度標籤照目前首次送審文件的做法，從 2026-11-25 提交 `a941d9c` 的原檔搬回（裁定 2026-12-08-02）。
+   - 改完用 `tools/harness/sat-documents/Update-WordFields.ps1` 更新 Word 的目錄與頁碼，再開啟每份文件核對。
+5. **更新寫著舊送審版本的地方，並新增裁定。** 新增一則裁定，引用使用者指定新提交的原話，取代 2026-12-03-02 指定的 `d05abf29`。
+   搜尋 `d05ab`，找出 `AGENTS.md`、這份說明、`tools/README.md`、`.agents/harness/sat-first-submission.md`、`docs/glossary.md`、
+   `docs/standards.md`、`docs/project-context.md` 與 `docs/development-status.md` 裡的舊版本，改成新的版本。發布副本設定與首次送審文件裡的舊版本，第 3 步與第 4 步已經改過。
+   裁定、計畫與歷史紀錄裡的舊版本照原樣保留，引用的使用者原話也照原樣保留。
+   `docs/jet-guide.md` 第 8 節與 `docs/project-context.md` 也寫了送審版 `d05abf29` 建立的案件怎麼開啟。
+   目前的案件都以這個版本建立與管理（裁定 2026-12-03-04），所以這類句子要先確認講的是哪個版本建立的案件，再決定要不要改。
+   改到的段落也要重讀，例如「開發版的來源已經和送審版不同」這類句子，改指定之後就不成立。
+   `tools/harness/sat-documents/README.md` 沒有寫 `d05ab`，但也有這句，要一起重讀。
+6. **檢查、提交、同步。**
+   1. 先用 `-Source WorkingTree -SkipTests` 確認發布副本的組成與掃描都通過，再跑 `tools/verify.ps1 -Command Documentation`。
+   2. 照「提交推送時」提交推送這個儲存庫，再用 `-Mirror -CommitMessageFile -Push` 同步、提交並推送發布副本。
+      同步時工具會建置送審版，核對建置出的 JET 的詳細版本與檔案版本，不符就停下。
 
 ## 參數
 
@@ -101,6 +165,8 @@ pwsh -NoProfile -File tools/harness/release-copy/JetReleaseCopy.ps1 -Source Work
      送審文件的記錄人員是使用者指定的值（裁定 2026-11-25-05），不算在內。
    - Office 檔的文件屬性。作者與上次儲存者要是空的；送審文件可以是 `tools/harness/sat-documents/source/document-properties.json`
      指定的值。公司、主管、超連結基底、自訂屬性、存檔資料夾、指向本機或網路磁碟的連結、印表機設定、外部活頁簿連結與註解都不能有。
+     送審 Office 檔裡由公司 Office 加上的敏感度標籤存在 `docMetadata/LabelInfo.xml`，照裁定 2026-12-08-02 保留。
+     掃描沒有針對這個標籤的檢查項目，它和其他 XML 部件一樣，只檢查文字與這台電腦的識別資訊。
    - PNG 圖檔裡的文字與拍攝資訊，以及 PDF 的作者屬性。
    - 說明檔的相對連結要指到發布副本裡的檔案。
 
@@ -111,13 +177,21 @@ pwsh -NoProfile -File tools/harness/release-copy/JetReleaseCopy.ps1 -Source Work
    和 `tools/verify.ps1 -Command Public` 讀同一份 `tools/harness/lanes.json`。移除環境變數是為了不讓測試讀到這台電腦實際的案件資料夾。
    完整輸出寫在 `artifacts/release-copy/logs/`。
 5. 鏡像，加 `-Mirror` 時才做。Git 看得到、但這次發布副本沒有的檔會刪掉，新增與改過的檔會寫入；
-   Git 忽略的檔與 `.git` 的內容不動。同時做三件事：
+   Git 忽略的檔與 `.git` 的內容不動。同時做四件事：
    - 把發布副本本機的提交身分，設成和這個儲存庫提交時用的姓名與信箱相同（裁定 2026-11-26-06）。
    - 在發布副本的 `.git/info/exclude` 補上 AI 工具的設定檔與 `/local/`，在發布副本用 AI 工具時產生的檔才不會被加入 Git。
+   - 把 `local-guide/` 的範本寫到發布副本的根目錄，成為本機的指引檔 `AGENTS.md`、`CLAUDE.md` 與 `GEMINI.md`（裁定 2026-12-08-47、2026-12-08-68）。
+     `AGENTS.md` 說明這個資料夾是發布副本，規則寫在開發版 je-tool 的 `AGENTS.md`。`CLAUDE.md` 只有一行 `@AGENTS.md`，`GEMINI.md` 只有一行 `@./AGENTS.md`，
+     讓 Claude Code 與 Gemini CLI 讀同一份指引。寫入前，工具確認 `.git/info/exclude` 列了這三個檔名，而且 Git 確實忽略它們，
+     否則停下並報錯，這三個檔才不會進發布副本的提交。同名檔已存在而且內容和範本不同時，工具停下，不蓋掉使用者自己寫的檔。
    - 把 `hooks/` 的檢查裝進發布副本的 `.git/hooks`。
 6. 提交、標籤與推送，加 `-CommitMessageFile` 時才做。工具只暫存這次發布副本的檔案，確認暫存的內容和發布副本完全相同才提交，
-   並在 `local/release-copy/commits.md` 記下兩邊提交的對應。內容和上次提交相同時不提交，照樣加標籤與推送，
-   所以推送失敗後可以直接重跑。標籤名稱已經用在別的提交上時停下。
+   並在這個資料夾的 `commits.md` 加一列，記下時間、兩邊的提交與標籤（裁定 2026-12-08-48）。
+   內容和上次提交相同時不提交，也不加這一列，照樣加標籤與推送，所以推送失敗後可以直接重跑。標籤名稱已經用在別的提交上時停下。
+
+   `commits.md` 受這個儲存庫的 Git 追蹤。這個儲存庫要先提交，發布副本的提交才會產生，所以每次同步提交後，
+   這一列會在這個儲存庫留下一處未提交的修改。這處修改不另外提交，下一次這個儲存庫提交時，
+   把 `tools/harness/release-copy/commits.md` 列進要暫存的路徑，和其他修改一起進 Git。
 
 ## 發布副本本機的檢查
 

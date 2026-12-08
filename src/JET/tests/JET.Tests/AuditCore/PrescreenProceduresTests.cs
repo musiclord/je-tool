@@ -86,7 +86,7 @@ public sealed class PrescreenProceduresTests
     public void Plan_WithoutApprovalDate_PreservesBothExistingReasons()
     {
         // 缺傳票核准日時，兩個不同用途的原因都會寫出。
-        // 原因由規則需求表產生，核准側規則本身只寫缺什麼；「只檢查了總帳日期」由週末與假日卡合併原因時附上，
+        // 原因由規則需求表產生，核准側規則本身只寫缺什麼。「只檢查了總帳日期」是週末與假日卡合併原因時附上的，
         // 所以第二個用途查卡片的核准側說明。
         var snapshot = Snapshot(hasApprovalDate: false, prepStartDate: null);
         var plan = Plan(snapshot);
@@ -147,7 +147,7 @@ public sealed class PrescreenProceduresTests
             SuspiciousKeywordsCount: 0,
             UnexpectedAccountPairCount: 0,
             TrailingZerosCount: 0,
-            // 0 的個數照舊版由 GL 算出；這則不看個數，帶 6。
+            // 0 的個數照舊版由 GL 算出。這則不看個數，帶 6 即可。
             ZerosThreshold: 6,
             Preparers: Array.Empty<PreparerSummaryRow>(),
             DistinctAccountCount: 0,

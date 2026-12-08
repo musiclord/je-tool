@@ -13,7 +13,7 @@ internal sealed partial class WorkingPaperWriter
 
     /// <summary>
     /// 「資料預先整理之說明」：寫出公司名、測試期間與固定說明。
-    /// A6 只保留儲存格格式，不寫字；舊版沒有寫這一格。
+    /// A6 照舊版不寫字，只保留儲存格格式。
     /// </summary>
     private static void EmitCoverSheet(
         WorkingPaperWriteSession session, List<SheetStat> stats,
@@ -265,7 +265,7 @@ internal sealed partial class WorkingPaperWriter
     /// <summary>
     /// 「自動化工具-假期假日資訊」：依序是週末表、國定假日表與補班日表。
     /// 週末表照案件設定的每週休息日寫出，見 <see cref="WeekendRows"/>。
-    /// 國定假日與補班日一天一列，日數有限；日期由 yyyy-MM-dd 轉成 yyyy/MM/dd 顯示，假日的 IS_HOLIDAY 一律寫 Y。
+    /// 國定假日與補班日一天一列，日數有限。日期由 yyyy-MM-dd 轉成 yyyy/MM/dd 顯示，假日的 IS_HOLIDAY 一律寫 Y。
     /// 沒有匯入國定假日或補班日時，照舊版寫提示句，寫在原本該段標題的那一列：
     /// 舊版把假日的提示句寫在第 12 列，有補班日時又被補班標題蓋掉，所以 JET 不照舊版的列號。
     /// </summary>
@@ -505,7 +505,7 @@ internal sealed partial class WorkingPaperWriter
 
     /// <summary>
     /// 「自動化工具-科目配對資訊」：表頭是 GL_NUMBER、GL_NAME、STANDARDIZED_ACCOUNT_NAME，下面每個科目一列。
-    /// GL_NAME 照舊版 JET 寫使用者上傳的科目配對檔的名稱；沒有名稱的科目寫固定字串「Not in TB」，這一欄不留白。
+    /// GL_NAME 照舊版 JET 寫使用者上傳的科目配對檔的名稱，沒有名稱的科目寫固定字串「Not in TB」而不留白。
     /// 科目配對範本在 TB 沒有名稱的科目寫同一個字，所以使用者用沒改過名稱的範本匯回，或在畫面分類，寫出的字都相同。
     /// 每一列寫什麼由 <see cref="AccountMappingExportRow.GlName"/> 決定。
     /// </summary>
@@ -607,8 +607,8 @@ internal sealed partial class WorkingPaperWriter
 
     /// <summary>
     /// 假期假日資訊的週末對照（DAYOFWEEK 與 WORKDAY）。照舊版由週一排到週日，
-    /// 案件設定為每週休息日的那幾天寫 Y、其他寫 N；WORKDAY=Y 表示「視為非工作日」，是舊版既定的意思。
-    /// 案件沒有設定時照 <see cref="NonWorkingDays.Default"/> 寫週六、週日；設定成空集合時七天都寫 N。
+    /// 案件設定為每週休息日的那幾天寫 Y、其他寫 N。WORKDAY=Y 表示「視為非工作日」，這是舊版既定的意思。
+    /// 案件沒有設定時照 <see cref="NonWorkingDays.Default"/> 寫週六、週日。設定成空集合時七天都寫 N。
     /// </summary>
     internal static IReadOnlyList<(string DayName, string Workday)> WeekendRows(IReadOnlyList<int>? nonWorkingDays)
     {

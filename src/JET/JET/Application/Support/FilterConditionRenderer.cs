@@ -9,9 +9,9 @@ namespace JET.Application;
 /// 條件篩選報告摘要的「條件內容」就是這裡的輸出，由 <see cref="ExportCriteriaSelectionReportHandler"/> 計算，
 /// 經 <see cref="CriteriaSelectionReportContext.ScenarioConditionLogic"/> 傳給寫報告的程式。
 ///
-/// 這裡讀原始 JSON，不讀 <see cref="FilterScenarioSpec"/>：讀回要照使用者輸入的原文寫出比較值；已停用的條件類型無法解析成
+/// 這裡讀原始 JSON，不讀 <see cref="FilterScenarioSpec"/>。讀回要照使用者輸入的原文寫出比較值，已停用的條件類型雖然無法解析成
 /// <see cref="FilterScenarioSpec"/>，也要讀回「已停用的條件」，所以只有讀原始 JSON 才能和前端寫得一樣。
-/// 讀 JSON 的程式和 <see cref="FilterScenarioPayloadParser"/> 一樣放在 Application；中文標籤只定義在 Domain 的 <see cref="FilterConditionLabels"/>，前端另有一份相同的文字，由測試核對兩邊一致。
+/// 讀 JSON 的程式和 <see cref="FilterScenarioPayloadParser"/> 一樣放在 Application。中文標籤只定義在 Domain 的 <see cref="FilterConditionLabels"/>，前端另有一份相同的文字，由測試核對兩邊一致。
 ///
 /// 已儲存情境裡，子條件組只有一條「總帳日期 在非營業日」的欄位值條件，而且不限借貸、不含空白值時，讀回寫成「非營業日」。
 /// 由兩條預篩選組成的子條件組照條件樹原樣寫成「（週末過帳 或 假日過帳）」，不改寫成非營業日。這個類別只影響顯示文字。
@@ -28,9 +28,9 @@ public static class FilterConditionRenderer
     /// 科目配對條件讀回所選的分類時使用。省略時只認得內建分類的預設名稱，認不得的分類寫「已刪除的分類，請重新選擇」。
     /// 正式報表一律傳入案件的科目分類，才會反映使用者改過的顯示名稱。
     /// <paramref name="rdeFieldLabels"/> 是已確認配對裡攸關資料元素欄位的 fieldId 與顯示名稱的對照，
-    /// 欄位值條件讀回時使用。用的是目前的名稱，所以欄位只改了名稱時會顯示新名稱；
-    /// 省略或欄位已不存在時寫「已不在欄位配對中的攸關資料元素欄位」，不印 fieldId。
-    /// <paramref name="accountCategories"/> 帶完整分類用途與階層，才能列出實際納入分類。省略時不猜分類範圍。
+    /// 欄位值條件讀回時使用。用的是目前的名稱，所以欄位只改了名稱時會顯示新名稱。
+    /// 省略或欄位已不存在時，用「已不在欄位配對中的攸關資料元素欄位」取代 fieldId。
+    /// <paramref name="accountCategories"/> 帶完整分類用途與階層，才能列出實際納入分類。省略時不寫實際納入分類。
     /// <paramref name="preparationDate"/> 是目前案件的期末財報準備日，只用在讀回的說明文字，不存進條件。
     /// <paramref name="zerosThreshold"/> 是「分錄金額中有連續 0 的尾數」由 GL 算出的 0 的個數，條件寫成「金額尾數連續 N 個 0」。
     /// 省略時寫規則名稱。上游修改會清掉已儲存情境，所以讀回已儲存情境時，目前的個數就是儲存時的個數。
@@ -388,7 +388,7 @@ public static class FilterConditionRenderer
         // 空白預設不列入，與 GlRulePredicates.FieldValue 的預設一致。
         var includeBlank = rule.TryGetProperty("includeBlank", out var blank) && blank.ValueKind == JsonValueKind.True;
         // 精簡讀回（自動名稱與動機用）只寫「空白也符合」，不寫預設的「空白不列入」，和前端 FilterValues.summary 的 compact 相同。
-        // GL 中每一筆都有值的欄位沒有空白可列入或不列入，不寫這一句。前端 FilterValues.summary 的寫法相同。
+        // GL 中每一筆都有值的欄位不會有空白，所以也不寫這一句。前端 FilterValues.summary 的寫法相同。
         var neverBlank = fieldId.Length == 0 && neverBlankGlFields is not null && neverBlankGlFields.Contains(glKey, StringComparer.Ordinal);
         var blankText = op is "isBlank" or "isNotBlank" || neverBlank ? "" : includeBlank ? "；空白也符合" : compact ? "" : "；空白不列入";
         var unit = FieldValueConditions.IsMonthWindow(op) ? " 天" : FieldValueConditions.IsZeroRun(op) ? "個 0" : "";
@@ -451,7 +451,7 @@ public static class FilterConditionRenderer
     }
 
     // 選的分類都沒有下層時，「包含下層分類」與「僅分類本身」選到的分類相同，讀回不寫選取依據與實際納入分類。新案件的分類都是
-    // 平的一層，條件說明只寫分類；「相同分類用途」會納入同用途的其他分類，一律寫出選取依據與實際納入分類。
+    // 平的一層，條件說明只寫分類。「相同分類用途」會納入同用途的其他分類，所以一律寫出選取依據與實際納入分類。
     // 沒有分類清單時當成沒有下層，和前端沒有分類設定時用內建分類一樣。前端 ui-core.js 的 categorySelectionMatters 是同一個規則。
     private static bool CategorySelectionMatters(JsonElement rule, IReadOnlyList<AccountCategory>? categories,
         params string[] idsProperties)
@@ -500,7 +500,7 @@ public static class FilterConditionRenderer
     private static string Ellipsis(string value) => value.Length > 0 ? value : "…";
 
     /// <summary>
-    /// 統計條件的欄位名稱。畫面用「」包住，和前後的文字分開；底稿與報告的欄位名稱不加任何符號，
+    /// 統計條件的欄位名稱。畫面用「」包住，和前後的文字分開。底稿與報告的欄位名稱不加任何符號，
     /// 使用者才不會把符號當成欄位名稱的一部分，所以改用前後各一個半形空白分開。
     /// </summary>
     private static string FrequencyFieldName(string name, bool forDocument) =>

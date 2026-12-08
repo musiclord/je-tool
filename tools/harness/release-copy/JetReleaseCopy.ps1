@@ -14,9 +14,10 @@
        說明檔的相對連結。舊版範本照 manifest.json 的檔案雜湊列為例外。結果只寫類別與位置，不寫出找到的名稱。
     4. 建置方案，執行 C# 測試（排除 Scale）與前端測試。
     5. 加上 Mirror 時鏡像到發布副本：只動 Git 看得到的檔案，不刪 Git 忽略的檔案，也不碰 .git 的內容；
-       同時把發布副本本機的提交身分設成和這個儲存庫相同、補上本機的忽略清單，並裝上提交與推送前的檢查。
+       同時把發布副本本機的提交身分設成和這個儲存庫相同、補上本機的忽略清單、在根目錄寫入被 Git 忽略的指引檔
+       AGENTS.md 與 CLAUDE.md，並裝上提交與推送前的檢查。
     6. 加上 CommitMessageFile 時在發布副本提交，加上 Tag 時加附註標籤，加上 Push 時推送到 origin。
-       提交只在 Source 是 Head 時允許，提交後在 local/release-copy/commits.md 記下兩邊提交的對應。
+       提交只在 Source 是 Head 時允許，提交後在這個資料夾的 commits.md 記下兩邊提交的對應。
        內容和上次提交相同時不提交，照樣加標籤與推送，方便推送失敗後重跑。
 
     整段執行期間拿 tools/verify.ps1 的共享鎖。鎖正被別的驗證使用時立刻停下，加上 WaitSeconds 可以等它結束。
@@ -610,6 +611,28 @@ try {
         [IO.File]::AppendAllText($excludePath, (($added -join "`n") + "`n"), $utf8)
     }
 
+    # 本機的指引檔：在發布副本開 AI 工具時，讀得到規則寫在哪裡。兩個檔都要被 Git 忽略才寫入，不會進發布副本的提交。
+    $excludedNow = if (Test-Path -LiteralPath $excludePath) { @(Get-Content -LiteralPath $excludePath -Encoding utf8) } else { @() }
+    $guides = @(@('AGENTS.template.md', 'AGENTS.md'), @('CLAUDE.template.md', 'CLAUDE.md'), @('GEMINI.template.md', 'GEMINI.md'))
+    foreach ($guide in $guides) {
+        if ($guide[1] -notin $excludedNow) {
+            throw "發布副本的 .git/info/exclude 沒有列 $($guide[1])，本機的指引檔沒有寫入。把它加回 manifest.json 的 localExclude 再同步。"
+        }
+        if ((Invoke-Git $Destination @('check-ignore', '-q', '--', $guide[1]) -AllowFailure).ExitCode -ne 0) {
+            throw "發布副本的 Git 沒有忽略 $($guide[1])，本機的指引檔沒有寫入。先確認發布副本的 .gitignore 與已追蹤的檔案。"
+        }
+        # 使用者在發布副本自己寫的同名檔不蓋掉。只有檔案不存在，或內容和範本相同時才寫入。
+        $guidePath = Join-Path $Destination $guide[1]
+        $template = [IO.File]::ReadAllText((Join-Path $toolRoot "local-guide/$($guide[0])"), $utf8).Replace("`r`n", "`n")
+        if ((Test-Path -LiteralPath $guidePath) -and ([IO.File]::ReadAllText($guidePath, $utf8).Replace("`r`n", "`n") -cne $template)) {
+            throw "發布副本根目錄的 $($guide[1]) 和指引檔範本不同，可能是使用者自己寫的，所以沒有寫入。確認內容後移走或刪掉它再同步。"
+        }
+    }
+    foreach ($guide in $guides) {
+        $content = [IO.File]::ReadAllText((Join-Path $toolRoot "local-guide/$($guide[0])"), $utf8).Replace("`r`n", "`n")
+        [IO.File]::WriteAllText((Join-Path $Destination $guide[1]), $content, $utf8)
+    }
+
     # 提交與推送前的檢查。
     $hooksPath = [IO.Path]::GetFullPath((Invoke-Git $Destination @('rev-parse', '--git-path', 'hooks')).Output.Trim(), $Destination)
     if (-not ($hooksPath + '\').StartsWith((Join-Path $Destination '.git') + '\', [StringComparison]::OrdinalIgnoreCase)) {
@@ -702,7 +725,7 @@ try {
     }
 
     if ($changes -gt 0) {
-        $recordPath = Join-Path $repoRoot 'local/release-copy/commits.md'
+        $recordPath = Join-Path $toolRoot 'commits.md'
         if (-not (Test-Path -LiteralPath $recordPath)) {
             [void][IO.Directory]::CreateDirectory((Split-Path $recordPath -Parent))
             [IO.File]::WriteAllText($recordPath, "# 發布副本的提交對應`n`n| 時間 | 這個儲存庫的提交 | 發布副本的提交 | 標籤 |`n|:---|:---|:---|:---|`n", $utf8)

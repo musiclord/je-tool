@@ -119,7 +119,7 @@ public sealed class PrescreenRunHandler : IApplicationActionHandler
             {
                 status = preparerSummary.Status!,
                 naReason = preparerSummary.NaReason,
-                // preparers 最多 50 列。人數是查核期間的完整人數，空白人員算一組；不適用時是 null，以免看起來像是 0 人。
+                // preparers 最多 50 列。人數是查核期間的完整人數，空白人員算一組。不適用時是 null，以免看起來像是 0 人。
                 totalPreparerCount = preparerSummary.NaReason is null ? facts.TotalPreparerCount : (long?)null,
                 preparers = result.Preparers.Select(c => new
                 {

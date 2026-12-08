@@ -42,7 +42,7 @@
   // 內容是 GL、TB 的分錄或科目的資料集，筆數單位用「筆」，其餘資料集用「列」。
   var ENTRY_DATASETS = ['gl', 'glExcluded', 'tb', 'accountMapping'];
 
-  // PBC 原始資料與標準化資料成對直接呈現；科目配對是驗證步驟的主要工作資料，
+  // PBC 原始資料與標準化資料成對直接呈現。科目配對是驗證步驟的主要工作資料，
   // 同樣保持直接可見，避免步驟按鈕換位後只亮「其他資料」而看不出目前資料集。
   var MAIN_TABS = [
     { value: 'pbcGl', label: 'PBC-GL' },
@@ -93,7 +93,7 @@
   function isGlDataset(dataset) { return dataset === 'gl' || dataset === 'glExcluded'; }
   function isPbcDataset(dataset) { return dataset === 'pbcGl' || dataset === 'pbcTb'; }
 
-  // 資料預覽的金額固定顯示四位小數加千分位，例如 1,234.5000（只有資料預覽這樣；其他畫面維持 Ui.money 的兩位）。
+  // 資料預覽的金額固定顯示四位小數加千分位，例如 1,234.5000。其他畫面維持 Ui.money 的兩位小數。
   // 後端照存下的整數換算成精確的十進位字串，這裡只補零與加千分位，不轉成數字，所以超大金額的第四位小數也不會跑掉。
   function previewMoney(value) {
     if (value === null || value === undefined || value === '') { return '—'; }
@@ -137,7 +137,7 @@
   var RESIZE_MIN = 300; // 可拖到的最窄寬度，要更窄就用收合鈕。預設 436，上限依視窗寬度推算。
 
   var activeDataset = MAIN_TABS[0].value; // 預設 PBC-GL
-  var activeExclusionReason = '';         // GL(未納入測試) 只看的原因；空字串是全部
+  var activeExclusionReason = '';         // GL(未納入測試) 只看哪一種原因，空字串是全部
   var activePage = 1;
   var successfulPreview = null;
   var previewBusy = false;
@@ -182,8 +182,8 @@
   // view 已經是 'workflow'，每次 notify 都會同步通知訂閱者。如果直接呼叫 refresh，一次進案會連發約 7 次
   // query.dataPreview，前面幾次都會被後面取代，等於白白重抓。
   // 合併後同一同步輪只執行一次 flush，flush 時再讀一次最新的 state 決定要不要抓：
-  // 已離開 workflow 或沒有開啟案件時直接放棄，在案件清單畫面不呼叫後端；
-  // 面板收合時只標記 dirty，等展開再抓；面板可見時呼叫 refresh()，由它清除 dirty。
+  // 已離開 workflow 或沒有開啟案件時直接放棄，在案件清單畫面不呼叫後端。
+  // 面板收合時只標記 dirty，等展開再抓。面板可見時呼叫 refresh()，由它清除 dirty。
   // 同一世代不重複抓取仍由訂閱者的 lastDataGeneration 檢查，flush 本身不更動世代基準。
   function scheduleRefresh() {
     if (refreshQueued) { return; }
@@ -228,7 +228,7 @@
       });
     }
 
-    // 頁籤與「其他資料」選單的項目以事件委派處理；DOM 只建立一次，開關時不替換目前焦點節點。
+    // 頁籤與「其他資料」選單的項目以事件委派處理。DOM 只建立一次，開關時不替換目前焦點節點。
     // 頁籤的方向鍵、選單的開關與鍵盤由 ui-core.js 的共用頁籤與選單處理。
     if (elTabs) {
       elTabs.addEventListener('click', onTabsClick);
@@ -253,7 +253,7 @@
     Store.subscribe(function (state) {
       // 不在 workflow 或尚未開啟案件時（例如在案件清單或載入中），重置節制旗標，下次進入 workflow 由首次載入的分支重抓一次。
       // 從案件清單呼叫 applyLoadedProject 期間，dataGeneration 會連續遞增但 view 仍是 picker，
-      // 所以在這裡略過；建立案件時 view 已是 workflow，連續的變動靠 scheduleRefresh 合併。
+      // 所以在這裡略過。建立案件時 view 已是 workflow，連續的變動靠 scheduleRefresh 合併。
       if (state.view !== 'workflow' || !state.project) {
         loadedOnce = false;
         dirty = false;
@@ -404,7 +404,7 @@
     if (select) { select.value = activeExclusionReason; }
   }
 
-  // 主要資料表是一組頁籤；其餘的放在「其他資料」選單裡。正在看選單裡的資料表時，沒有頁籤是選中的，
+  // 主要資料表是一組頁籤，其餘的放在「其他資料」選單裡。正在看選單裡的資料表時，沒有頁籤是選中的，
   // 「其他資料」畫上和選中頁籤一樣的底線，選單裡那一項加粗。頁籤與選單的外觀與鍵盤都是共用的一套。
   function renderTabs() {
     if (!elTabs) { return; }
@@ -567,7 +567,7 @@
 
     // 這是唯讀、可以併行的背景讀取，所以走 runBackground 而不是 run。資料預覽隨世代自動更新的時機，
     // 會落在某個變更型作業的 run 還在 busy 的期間，例如匯入、配對提交或載入案件完成後的 bumpData。
-    // 如果走 run，會被 single-flight 靜默略過，畫面停在舊的預覽；後端 query.dataPreview 可以安全併行。
+    // 如果走 run，會被 single-flight 靜默略過，畫面停在舊的預覽。後端 query.dataPreview 可以安全併行。
     // 使用者切換頁籤只會在不 busy 時發生，因為作業進行中右欄已被 inert 擋住，所以這條路徑一律不顯示整個介面的遮罩。
     var request = { dataset: dataset, limit: Ui.TABLE_PAGE_SIZE, offset: (requestedPage - 1) * Ui.TABLE_PAGE_SIZE };
     if (exclusionReason) { request.exclusionReason = exclusionReason; }
@@ -576,7 +576,7 @@
         if (acceptResponse()) {
           previewBusy = false;
           activePage = requestedPage;
-          // 後端只在第一頁計算總列數與概況統計；換頁時沿用同一資料集、同一種未納入原因第一頁的數字。
+          // 後端只在第一頁計算總列數與概況統計，所以換頁時沿用同一資料集、同一種未納入原因第一頁的數字。
           if (previous && data && data.totalCount == null) {
             data = Object.assign({}, data, { totalCount: previous.data.totalCount, stats: previous.data.stats });
           }
@@ -615,7 +615,7 @@
     }
 
     // 欄名與對齊讀回應的 columnDetails（和 columns 同順序）：只有金額欄靠右，項次、科目編號這類看起來像數字的文字照樣靠左。
-    // 不逐格猜哪一欄是數字，換頁時對齊也不會跟著變；沒有欄位型別的資料集全部靠左。
+    // 不逐格猜哪一欄是數字，換頁時對齊也不會跟著變。沒有欄位型別的資料集全部靠左。
     var details = Array.isArray(data.columnDetails) ? data.columnDetails : null;
     var numeric = columns.map(function (c, i) { return !!(details && details[i] && details[i].valueType === 'amount'); });
 

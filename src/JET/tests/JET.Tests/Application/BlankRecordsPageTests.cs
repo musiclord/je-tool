@@ -12,7 +12,7 @@ public sealed class BlankRecordsPageTests(DemoProjectFixture fixture)
     public async Task WalkAllPages_EqualsFullSet_NoGapNoDupOrderStable()
     {
         // 排序鍵是 entry_id 升冪，游標順序由它保證穩定。回應列不含 entry_id，所以這則測試逐頁讀到最後，
-        // 只比對總筆數和獨立重算是否相符；每列串成「傳票號碼|科目編號|gl_date」的字串，只用來計數。
+        // 只比對總筆數和獨立重算是否相符。每列串成的「傳票號碼|科目編號|gl_date」字串只用來計數。
         var all = new List<string>();
         string? cursor = null;
         do
@@ -44,7 +44,7 @@ public sealed class BlankRecordsPageTests(DemoProjectFixture fixture)
     public async Task ApprovalDateNotInPeriod_WalkAllPages_EqualsApprovalDateRecount()
     {
         // 「核准日不在期間」以核准日 approval_date 判定，分頁的查詢條件不能用 gl_date。
-        // 示範資料的 R1 核准日是 2026-01-15，在期外，過帳日則在期內；如果用 gl_date，逐頁讀取會讀到 0 列，計數端卻有 40 列。
+        // 示範資料的 R1 核准日 2026-01-15 在期外，過帳日則在期內。如果用 gl_date，逐頁讀取會讀到 0 列，計數端卻有 40 列。
         // 逐頁讀到的總筆數要等於計數端的獨立重算。
         var all = new List<string>();
         string? cursor = null;

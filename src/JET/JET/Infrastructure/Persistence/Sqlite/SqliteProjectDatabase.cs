@@ -14,7 +14,7 @@ public sealed class SqliteProjectDatabase(JetProjectFolder folder, ISqlStatement
     : ILocalProjectDatabase
 {
     /// <summary>
-    /// 案件資料庫的現行結構。新資料庫在一個交易裡執行這段；已有資料表的資料庫開啟時和它比對，缺少的索引與觸發條件補上。
+    /// 案件資料庫的現行結構。新資料庫在一個交易裡執行這段。已有資料表的資料庫開啟時和它比對，補上缺少的索引、觸發程序，以及新增清單上的表與欄位。
     /// 在這裡新增表或欄位時，要登記在 <see cref="CurrentSchema"/> 的新增清單，欄位另附 ALTER TABLE，
     /// 已經建立的案件開啟時才會補上。每一句都要能在已有資料的案件上重複執行而不改變資料。
     /// 匯入暫存表的 row_number 是同一個批次裡只增不減的排序鍵，INF 抽樣以它為準。
@@ -561,7 +561,7 @@ public sealed class SqliteProjectDatabase(JetProjectFolder folder, ISqlStatement
 
     private readonly ProjectSchema _projectSchema = CurrentSchema;
 
-    /// <summary>指定案件資料庫的結構；測試用它確認定版後新增的表與欄位在開啟時補上。</summary>
+    /// <summary>指定案件資料庫的結構。測試用它確認定版後新增的表與欄位在開啟時補上。</summary>
     internal SqliteProjectDatabase(
         JetProjectFolder folder, ProjectSchema schema, ISqlStatementObserver? statementObserver = null)
         : this(folder, statementObserver)

@@ -8,14 +8,14 @@
   第五步的程式分成五個檔案，index.html 依序載入：
   filter-step-view.js（檢視狀態與資料世代）、filter-step-sources.js（條件來源的挑選）、filter-step-rules.js（條件列與摘要文字）、
   filter-step-saved.js（已儲存情境、高風險條件彙總與條件篩選報告），以及本檔（送出形狀、送出前檢查、畫面組裝與事件綁定的順序）。
-  各檔把自己的最外層函式與常數掛在 JetUi.FilterStep，其他檔案透過它轉呼叫；共用的檢視狀態也放在那裡。
+  各檔把自己的最外層函式與常數掛在 JetUi.FilterStep，其他檔案透過它轉呼叫。共用的檢視狀態也放在那裡。
 */
 (function (global) {
   'use strict';
 
   var Store = global.JetStore;
   var Ui = global.JetUi;
-  // 第五步五個檔案共用的函式與檢視狀態；各檔在結尾把自己的函式掛上去。
+  // 第五步五個檔案共用這份函式與檢視狀態，各檔在結尾把自己的函式掛上去。
   var FilterStep = Ui.FilterStep = Ui.FilterStep || {};
   // 其他檔案定義的函式：呼叫時才去 FilterStep 取，所以和載入順序無關。
   function forward(name) { return function () { return FilterStep[name].apply(null, arguments); }; }
@@ -142,7 +142,7 @@
   function toWireDraft(draft) {
     if (draft.__preserveJoins) { return projectWireScenario(draft, true); }
     var join = scenarioJoin(draft);
-    // 只整理送出的請求；預覽或儲存時不改動編輯中的草稿。
+    // 預覽或儲存時只整理送出的請求，不改動編輯中的草稿。
     var projected = Object.assign({}, draft, { groups: (draft.groups || []).map(function (group) {
       return Object.assign({}, group, { join: join });
     }) });
@@ -209,7 +209,7 @@
     restoreViewState(container);
   }
 
-  // 條件在畫面上的位置：第幾組第幾條；子條件組或傳票條件內的子條件再寫「的第幾項」。
+  // 條件在畫面上的位置寫成第幾組第幾條，子條件組或傳票條件內的子條件再加上「的第幾項」。
   // 組號與條件組標頭「第 N 組」相同（草稿順序），條件號是組內順序。
   function conditionPositionText(gi, path) {
     var text = '第 ' + (gi + 1) + ' 組第 ' + (path[0] + 1) + ' 條';
@@ -334,7 +334,7 @@
   }
 
   // 把記下的條件錯誤畫到條件列：有錯的列標紅、在列的下面寫原因，已經不適用的拿掉。回傳第一個標紅的列，沒有時是 null。
-  // animate 為真時，錯誤剛出現或剛收起，說明會有長出來或收回去的動畫；重畫之後照原樣畫回去時不重播。
+  // animate 為真時，錯誤剛出現或剛收起，說明會有長出來或收回去的動畫。重畫之後照原樣畫回去時不重播。
   function drawRuleErrors(container, animate) {
     if (!container) { return null; }
     var groups = Store.getState().filter.draft.groups || [];
@@ -377,7 +377,7 @@
   }
 
   // 儲存鈕上方的提示框一次只寫一種提示，記在 viewState.saveNotice（kind、text、warning、pane）。每一種有自己的收起時機：
-  //   incomplete  按下預覽或儲存時還有要補的，或名稱重複；同一份檢查通過就收起。
+  //   incomplete  按下預覽或儲存時還有要補的，或名稱重複。同一份檢查通過就收起。
   //   listChanged 這次沒有送出，因為編輯中的情境所在的清單已經換掉。草稿不再接在舊清單上就收起。
   //   listFull    這次沒有送出，因為已經存滿。清單有空位就收起。
   //   failed      後端沒有存成，原因又對不到條件列。原因說的是送出的那一份草稿，草稿改了就收起。
@@ -422,7 +422,7 @@
       if (!box) { return; }
       if (target[1]) {
         box.textContent = notice.text;
-        // 清單已變更與已存滿屬於「需要注意」，用琥珀色；尚需補齊與儲存失敗是錯誤，用紅色。
+        // 清單已變更與已存滿屬於「需要注意」，用琥珀色。尚需補齊與儲存失敗是錯誤，用紅色。
         if (notice.warning) { box.classList.add('form-notice--warning'); } else { box.classList.remove('form-notice--warning'); }
       }
       box.hidden = !target[1];
@@ -437,7 +437,7 @@
     var rationaleInput = container.querySelector('[data-bind="scenario-rationale"]');
     var check = incompleteCheck(draft, includeSavedScenarios, skipDuplicateName);
 
-    // 已經顯示的錯誤說明直接換字，不先收起再長出來；補齊的才收回去。
+    // 已經顯示的錯誤說明直接換字，不先收起再長出來。補齊的才收回去。
     if (check.duplicateText) { setFieldError(nameInput, check.duplicateText); } else { clearFieldError(nameInput); }
     clearFieldError(rationaleInput);
 
@@ -445,13 +445,13 @@
       raiseSaveNotice({ kind: 'incomplete', text: check.text, warning: false,
         includeSaved: !!includeSavedScenarios, skipDuplicate: !!skipDuplicateName });
     } else if (FilterStep.viewState.saveNotice && FilterStep.viewState.saveNotice.kind === 'incomplete') {
-      // 檢查通過只收起尚需補齊；上一次沒有送出或儲存失敗的提示，等這一次真的開始送出才收起。
+      // 檢查通過只收起「尚需補齊」。上一次沒有送出或儲存失敗的提示，等這一次真的開始送出才收起。
       FilterStep.viewState.saveNotice = null;
     }
     drawSaveNotice(container);
     if (!check.text) { return true; }
     revealSaveNotice(container);
-    // 名稱重複時聚焦名稱；只缺條件時不搶焦點。
+    // 名稱重複時聚焦名稱，只缺條件時不搶焦點。
     if (check.duplicateText) { nameInput.focus(); }
     return false;
   }
@@ -524,7 +524,7 @@
     }); }
 
     // 名稱與動機欄位編輯時只更新狀態（notify），不重建面板，以保住輸入焦點。
-    // dirty 旗標區分自動與手動的內容：欄位有非空白文字時，自動命名不再覆寫這一欄；清空或只剩空白時，交回 refreshAutomaticMetadata 自動帶入。
+    // dirty 旗標區分自動與手動的內容：欄位有非空白文字時，自動命名不再覆寫這一欄。清空或只剩空白時，交回 refreshAutomaticMetadata 自動帶入。
     var nameInput = container.querySelector('[data-bind="scenario-name"]');
     nameInput.addEventListener('input', function () {
       Store.patchFilterDraftMeta({ name: nameInput.value, __nameDirty: !!nameInput.value.trim() });
@@ -563,7 +563,7 @@
 
     container.querySelector('[data-action="preview-scenario"]').addEventListener('click', function () {
       if (!scenarioGate(container, false)) { return; }
-      // 預覽失敗時，只有把原因標到條件列才算就地顯示；沒有標到時在步驟上方顯示提示框。
+      // 預覽失敗時，只有把原因標到條件列才算就地顯示。沒有標到時在步驟上方顯示提示框。
       var previewMarked = 0;
       Ui.run('查看符合的傳票', function () {
         previewMarked = 0;
@@ -646,7 +646,7 @@
           while (current.savedScenarios.some(function (scenario) { return scenario.name === authored.name; }));
           if (authored.editorOrigins) { authored.editorOrigins.nameIsAutomatic = false; }
         }
-        // 存完後的清單只用來檢查上限；送出時只帶這一個情境。
+        // 存完後的清單只用來檢查上限，送出時只帶這一個情境。
         var scenarios = current.savedScenarios.slice();
         var position = null;
         if (typeof editingIndex === 'number') {
@@ -661,13 +661,13 @@
           blockSave('listFull', '最多可儲存 ' + Ui.FILTER_MAX_SAVED_SCENARIOS + ' 個篩選情境，請先移除不需要的情境。');
           return Promise.resolve(SAVE_NOT_SENT);
         }
-        // 新增或另存時加在最後，和後端的算法相同；修改時後端用 expectedName 確認畫面清單和資料庫是同一個情境。
+        // 新增或另存時加在最後，和後端的算法相同。修改時後端用 expectedName 確認畫面清單和資料庫是同一個情境。
         var targetPosition = position === null ? current.savedScenarios.length + 1 : position;
         var payload = { populationScope: populationScope, position: position, scenario: authored };
         if (position !== null) { payload.expectedName = current.savedScenarios[editingIndex].name; }
         var saveSnapshot = filterCommitSnapshot(commitState);
         return global.JetApi.filterScenarioSave(payload).then(function (data) {
-          // 完成訊息由 Ui.run 接上耗時後記一則，所以成功時只留一則；回應已經過時就不記。
+          // 完成訊息由 Ui.run 接上耗時後記一則，所以成功時只留一則。回應已經過時就不記。
           return completeScenarioSave(saveSnapshot, data, data.position - 1, authored) ? data : null;
         }).catch(function (error) {
           if (!acceptsFilterCommit(saveSnapshot)) { return; }
@@ -676,9 +676,9 @@
             // 取消，或另一項作業還在進行時，不算儲存失敗，所以不標條件列，也不在儲存按鈕上方寫原因，只把送出前畫面上的錯誤與提示照原樣放回來。
             if (sameDraft) { restoreSubmissionProblems(earlierProblems); }
           } else if (sameDraft) {
-            // 能對到條件列的錯誤就地標紅；重名這類沒有位置的錯誤寫在儲存按鈕上方。
+            // 能對到條件列的錯誤就地標紅，重名這類沒有位置的錯誤寫在儲存按鈕上方。
             if (recordRuleErrors(error, targetPosition)) {
-              // 條件列只畫在「篩選與檢視」分頁；使用者在另一個分頁時看不到，原因改在步驟上方顯示。
+              // 條件列只畫在「篩選與檢視」分頁，使用者在另一個分頁時看不到，所以原因改在步驟上方顯示。
               failureShown = FilterStep.viewState.workspacePane === 'filter';
               revealRuleErrors();
             } else {

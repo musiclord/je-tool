@@ -39,7 +39,7 @@ internal sealed class InlineGlWorkbookBuilder
         return this;
     }
 
-    /// <summary>活頁簿改用 1904 日期系統，序列值 0 是 1904-01-01；DateTime 的儲存格照 1904 日期系統換成序列值。</summary>
+    /// <summary>活頁簿改用 1904 日期系統，序列值 0 是 1904-01-01。DateTime 的儲存格照這個日期系統換成序列值。</summary>
     public InlineGlWorkbookBuilder UseDate1904()
     {
         _date1904 = true;
@@ -93,7 +93,7 @@ internal sealed class InlineGlWorkbookBuilder
                             }
                             else
                             {
-                                // ClosedXML 不接受 NaN 與無限大，先寫 0，存檔後再換成原本的值；不套日期格式，仍是一般的數值儲存格。
+                                // ClosedXML 不接受 NaN 與無限大，先寫 0，存檔後再換成原本的值。儲存格不套日期格式，仍是一般數值。
                                 cell.SetValue(0);
                                 nonFiniteSerials.Add((cell.Address.ToStringRelative(), dbl));
                             }
@@ -465,13 +465,13 @@ internal static class InlineWorkbookProject
 }
 
 /// <summary>
-/// 寫成 Excel 日期儲存格的序列值，數字格式是內建的日期格式 14；讓測試指定 Excel 實際存的數字，例如 0 與 60，
+/// 寫成 Excel 日期儲存格的序列值，數字格式是內建的日期格式 14。測試用它指定 Excel 實際存的數字，例如 0 與 60，
 /// 也可以是其他程式寫進檔案的 NaN 或無限大。
 /// </summary>
 internal sealed record ExcelDateSerial(double Value);
 
 /// <summary>
-/// 寫成儲存格型別 t="d" 的儲存格，值照 Text 的原文寫；其他程式產生的 xlsx 用這種寫法存日期的文字，
+/// 寫成儲存格型別 t="d" 的儲存格，值照 Text 的原文寫。其他程式產生的 xlsx 用這種寫法存日期的文字，
 /// 也可能寫進不是日期的內容。
 /// </summary>
 internal sealed record DateTypedCell(string Text);

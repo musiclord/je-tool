@@ -11,7 +11,7 @@ $script:ReleaseCopyTextChecks = @(
         Name = 'AI 工具的名稱'
         # 瀏覽器的 userAgent、HTTP 的 User-Agent 標頭與物件屬性 agent 不算；AI 與 LLM 前後要是空白或中文才算。
         Pattern = [regex]::new(
-            '(?i:claude|codex|copilot|chatgpt|openai|gemini|(?<!phil)anthropic|\bgpt-?\d)' +
+            '(?i:claude|codex|copilot|chatgpt|openai|gemini|antigravity|(?<!phil)anthropic|\bgpt-?\d)' +
             '|(?<![A-Za-z.\-])(?i:agents?)(?![A-Za-z])' +
             "|(?<![^$script:ReleaseCopyCjkOrSpace])(?:AI|LLM)(?![^$script:ReleaseCopyCjkOrSpace\-])",
             'CultureInvariant')
@@ -43,7 +43,7 @@ $script:ReleaseCopyInvisible = [regex]::new(
 # 發布副本不帶的路徑：AI 工具的設定與指引檔、開發儲存庫才有的資料夾、建置與測試的輸出，以及資料庫與記錄檔。
 # .github 底下只擋 AI 工具的指引檔；GitHub 的 Dependabot 設定與 workflow 可以放。
 $script:ReleaseCopyForbiddenPath = [regex]::new(
-    '(^|/)\.(agents|claude|codex|cursor|windsurf|continue|gemini|roo|kiro|junie|amazonq|clinerules|aider[^/]*)(/|$)' +
+    '(^|/)\.(agents?|claude|codex|cursor|windsurf|continue|gemini|roo|kiro|junie|amazonq|clinerules|impeccable|aider[^/]*)(/|$)' +
     '|(^|/)\.github/(?:(?:instructions|prompts|agents|chatmodes|copilot)/|copilot-instructions\.md$|workflows/copilot-setup-steps\.ya?ml$)' +
     '|(^|/)(AGENTS|CLAUDE|CLAUDE\.local|GEMINI|CONVENTIONS)\.md$' +
     '|(^|/)(\.cursorrules|\.windsurfrules|\.roorules|\.mcp\.json|\.cursorignore|\.codeiumignore)$|(^|/)\.vscode/mcp\.json$' +

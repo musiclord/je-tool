@@ -2424,7 +2424,7 @@ test('a worksheet whose header row is set past its content keeps the header row 
   assert.equal(beyond.value, '3', 'the control goes back to the last header row');
 });
 
-// 文字檔讀不出來時才提示改選編碼或分隔符；欄名列填得比內容還多時，原因本身已經指名那一格，不再提示編碼。
+// 文字檔讀不出來時才提示改選編碼或分隔符。欄名列填得比內容還多時，原因本身已經指名那一格，就不再提示編碼。
 test('a text file whose header row is set past its content is not told to change the encoding', async () => {
   const w = importWizardFixture(api => {
     api.hostSelectFiles = async () => ({ files: [{ filePath: 'C:\\in\\titled.csv', fileName: 'titled.csv' }] });

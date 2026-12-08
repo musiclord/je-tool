@@ -124,7 +124,7 @@ public sealed class FieldValueOperandValidationTests
     public void SetOperators_RequireValuesWithinBounds(string op)
     {
         // 清單錯誤用白話，缺值、空清單、攸關資料元素欄位、空白元素與 100 個邊界逐項驗證。
-        // 清單個數的錯誤都用同一句；多帶 value 只會是內容損毀，核對原因代號。
+        // 清單個數的錯誤都用同一句。多帶 value 只會是內容損毀，所以核對原因代號。
         Assert.Contains("第 1 組第 1 條：請填 1 到 100 個值", Validate(TypedRule(TextFieldId, op)));
         Assert.Contains("第 1 組第 1 條：請填 1 到 100 個值", Validate(TypedRule(TextFieldId, op, values: [])));
         Assert.True(HasCorruptReason(

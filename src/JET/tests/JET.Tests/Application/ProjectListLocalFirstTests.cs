@@ -8,7 +8,7 @@ using Xunit;
 namespace JET.Tests.Application;
 
 /// <summary>
-/// project.listLocal 只列目前 root 的 SQLite 案件；以前建立的 DuckDB 與 SQL Server 案件不列出。
+/// project.listLocal 只列目前 root 的 SQLite 案件，不列出以前建立的 DuckDB 與 SQL Server 案件。
 /// </summary>
 public sealed class ProjectListLocalFirstTests
 {
@@ -43,7 +43,7 @@ public sealed class ProjectListLocalFirstTests
     }
 
     /// <summary>
-    /// 以前建立的 DuckDB 與 SQL Server 案件不列出，資料夾也不動。設定檔讀得通時看記錄的種類；
+    /// 以前建立的 DuckDB 與 SQL Server 案件不列出，資料夾也不動。設定檔讀得通時看記錄的種類，
     /// 讀不通時看設定檔原文記錄的種類，連原文都讀不通就看資料夾裡是不是只有以前的 DuckDB 資料庫檔。
     /// 判斷不出來或確定是 SQLite 的案件，讀不通時仍列成錯誤列，使用者才找得到它、能刪除。
     /// </summary>
@@ -127,7 +127,7 @@ public sealed class ProjectListLocalFirstTests
     public async Task RecordedRetiredProvider_AfterAnUnreadablePropertyName_IsStillHonoured(string provider, bool hasSqliteFile)
     {
         const string name = "合成舊案丁";
-        // 反斜線用字元碼組出來；欄名在原文裡是反斜線加 udc00。
+        // 欄名在原文裡是反斜線加 udc00，反斜線用字元碼組出來。
         var unreadableName = (char)92 + "udc00";
         using var host = new HandlerTestHost();
         var root = host.ProjectsRoot;
@@ -170,7 +170,7 @@ public sealed class ProjectListLocalFirstTests
         }
     }
 
-    /// <summary>資料夾內每個檔案的相對路徑與內容；用來確認清單沒有改動、刪除或新增任何檔案。</summary>
+    /// <summary>取得資料夾內每個檔案的相對路徑與內容，用來確認清單沒有改動、刪除或新增任何檔案。</summary>
     private static string[] FolderSnapshot(string root, string projectId)
     {
         var directory = Path.Combine(root, projectId);
@@ -194,7 +194,7 @@ public sealed class ProjectListLocalFirstTests
             CurrentStep: 1,
             ProjectDocument.CurrentSchemaVersion,
             provider,
-            // 目前版本建案一定寫入 INF 抽樣種子與版本；缺這兩個欄位的設定檔會被拒絕。
+            // 目前版本建案一定寫入 INF 抽樣種子與版本，缺這兩個欄位的設定檔會被拒絕。
             SampleSeed: 1_234_567,
             SampleSeedVersion: JetAuditProgram.CurrentInfSamplingAlgorithmVersion);
 

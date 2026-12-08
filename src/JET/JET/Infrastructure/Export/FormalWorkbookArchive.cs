@@ -15,11 +15,11 @@ internal enum FormalWorkbookLayout
     /// <summary>
     /// 和 Excel 存檔時相同：關聯的目標用以來源零件為基準的相對路徑，XML 不帶 BOM，主要命名空間用預設命名空間。
     /// 範本原有、沒有改過的項目本來就是這個寫法，照原樣複製。隱藏的中繼資料工作表也和其他工作表一樣寫出 dimension。
-    /// 文字寫進共用字串表，格子只放編號；只有 JET 讀回用的隱藏紀錄照樣寫成 inline string。
+    /// 文字寫進共用字串表，格子只放編號。只有 JET 讀回用的隱藏紀錄照樣寫成 inline string。
     /// </summary>
     SameAsExcel,
 
-    /// <summary>小活頁簿其餘的項目照 Open XML SDK 寫出的樣子複製，不整理；隱藏的中繼資料工作表也不加 dimension。</summary>
+    /// <summary>小活頁簿其餘的項目照 Open XML SDK 寫出的樣子原樣複製，隱藏的中繼資料工作表也不加 dimension。</summary>
     AsWritten
 }
 
@@ -29,10 +29,10 @@ internal enum FormalWorkbookLayout
 /// 寫完後再把小活頁簿其餘的項目逐一複製進輸出檔。
 /// OpenXML SDK 開啟可寫的活頁簿時，會把每個改過的項目整份未壓縮地留在記憶體，等關閉時才壓縮寫出，
 /// 單一項目超過 2 GB 還會失敗，所以大量資料不經過它。
-/// 壓縮檔同時只能寫一個項目，每個項目只能寫一次，寫過的內容也不能讀回；工作表要一張寫完、關閉後才能開下一張。
+/// 壓縮檔同時只能寫一個項目，每個項目只能寫一次，寫過的內容也不能讀回，所以工作表要一張寫完、關閉後才能開下一張。
 /// 選了 <see cref="FormalWorkbookLayout.SameAsExcel"/> 時，這次新寫的共用字串先收在 <see cref="WorkbookSharedStrings"/> 的暫存檔，
 /// 收尾時接在範本原有的項目後面，共用字串表最後才寫。
-/// 寫完時由 <see cref="Complete"/> 關閉壓縮檔；失敗或取消而沒有寫完時，由 <see cref="Dispose"/> 關閉，共用字串的暫存檔也一起刪除。
+/// 寫完時由 <see cref="Complete"/> 關閉壓縮檔。失敗或取消而沒有寫完時，由 <see cref="Dispose"/> 關閉，共用字串的暫存檔也一起刪除。
 /// </summary>
 internal sealed class FormalWorkbookArchive : IDisposable
 {
@@ -73,7 +73,7 @@ internal sealed class FormalWorkbookArchive : IDisposable
 
     /// <summary>
     /// 讓 <paramref name="workbook"/> 裡的工作表寫出時，改寫進這個壓縮檔。選了 <see cref="FormalWorkbookLayout.SameAsExcel"/> 時，
-    /// 先數範本共用字串表原有的項目數，新寫的文字從這個編號接下去；範本沒有共用字串表時新增一份空的。
+    /// 先數範本共用字串表原有的項目數，新寫的文字從這個編號接下去。範本沒有共用字串表時新增一份空的。
     /// </summary>
     internal void Attach(SpreadsheetDocument workbook)
     {
@@ -99,7 +99,7 @@ internal sealed class FormalWorkbookArchive : IDisposable
     }
 
     /// <summary>
-    /// <paramref name="package"/> 寫進的正式輸出檔收集共用字串的地方；不屬於正式輸出，或正式輸出選了
+    /// <paramref name="package"/> 寫進的正式輸出檔收集共用字串的地方。不屬於正式輸出，或正式輸出選了
     /// <see cref="FormalWorkbookLayout.AsWritten"/> 時回傳 null，文字寫成 inline string。
     /// </summary>
     internal static WorkbookSharedStrings? SharedStringsOf(OpenXmlPackage package)
@@ -108,7 +108,7 @@ internal sealed class FormalWorkbookArchive : IDisposable
         return package.Annotation<FormalWorkbookArchive>()?._sharedStrings;
     }
 
-    /// <summary><paramref name="package"/> 寫進的正式輸出檔選了哪一種寫法；不屬於正式輸出的活頁簿回傳 null。</summary>
+    /// <summary><paramref name="package"/> 寫進的正式輸出檔選了哪一種寫法。不屬於正式輸出的活頁簿回傳 null。</summary>
     internal static FormalWorkbookLayout? LayoutOf(OpenXmlPackage package)
     {
         ArgumentNullException.ThrowIfNull(package);
@@ -116,10 +116,10 @@ internal sealed class FormalWorkbookArchive : IDisposable
     }
 
     /// <summary>
-    /// 打開一張工作表的內容來寫，呼叫端寫完後要關閉回傳的串流。這張工作表屬於正式輸出時，內容直接壓縮進輸出檔；
-    /// 不屬於正式輸出的活頁簿，寫回工作表自己的 part。
+    /// 打開一張工作表的內容來寫，呼叫端寫完後要關閉回傳的串流。這張工作表屬於正式輸出時，內容直接壓縮進輸出檔，
+    /// 不屬於正式輸出的活頁簿則寫回工作表自己的 part。
     /// 直接寫進這個串流的內容不經過 XML 寫出程式，參照共用字串表的格子不會算進共用字串表的 count，
-    /// 所以只給寫成 inline string 的工作底稿用；其他輸出用 <see cref="OpenWorksheetWriter"/>。
+    /// 所以只給寫成 inline string 的工作底稿用，其他輸出用 <see cref="OpenWorksheetWriter"/>。
     /// </summary>
     internal static Stream OpenWorksheetContent(WorksheetPart part)
     {
@@ -131,7 +131,7 @@ internal sealed class FormalWorkbookArchive : IDisposable
 
     /// <summary>
     /// 打開一張工作表來寫 XML，寫法和 Excel 存檔時相同，見 <see cref="SpreadsheetXmlWriter"/>。
-    /// 寫到哪裡和 <see cref="OpenWorksheetContent"/> 相同；呼叫端寫完後關閉回傳的寫出程式，工作表的內容跟著關閉。
+    /// 寫到哪裡和 <see cref="OpenWorksheetContent"/> 相同。呼叫端寫完後關閉回傳的寫出程式，工作表的內容跟著關閉。
     /// 關閉時把這張工作表參照共用字串表的格數加進共用字串表的 count。
     /// </summary>
     internal static SpreadsheetXmlWriter OpenWorksheetWriter(WorksheetPart part)
@@ -153,7 +153,7 @@ internal sealed class FormalWorkbookArchive : IDisposable
     /// 把小活頁簿裡沒有直接寫進輸出檔的項目逐一複製過去，再寫完壓縮檔。小活頁簿要先關閉，內容才是最新的。
     /// 直接寫進輸出檔的工作表，在小活頁簿裡只剩範本原本的內容或空的項目，所以不複製。
     /// 選了 <see cref="FormalWorkbookLayout.SameAsExcel"/> 時，XML 與關聯項目在這裡整理成 Excel 存檔時的寫法，
-    /// 見 <see cref="ArrangeLikeExcel"/>；複製的工作表順便數參照共用字串表的格數，共用字串表等其他項目都寫完才寫，
+    /// 見 <see cref="ArrangeLikeExcel"/>。複製的工作表順便數參照共用字串表的格數，共用字串表等其他項目都寫完才寫，
     /// 見 <see cref="WriteSharedStrings"/>。
     /// </summary>
     internal void Complete(Stream workbook, CancellationToken cancellationToken)
@@ -237,7 +237,7 @@ internal sealed class FormalWorkbookArchive : IDisposable
     /// <summary>
     /// 寫出共用字串表：根元素的屬性除了 count 與 uniqueCount 照範本，範本原有的項目照讀到的逐個節點寫出，
     /// 這次新寫的項目從暫存檔照位元組接在後面、extLst 之前。count 是所有工作表參照共用字串表的格數，
-    /// uniqueCount 是範本的項目加上新寫的項目。新寫的編號從開始寫時範本的項目數接下去；寫出期間範本的項目數變了，
+    /// uniqueCount 是範本的項目加上新寫的項目。新寫的編號從開始寫時範本的項目數接下去。寫出期間範本的項目數變了，
     /// 已經寫出的編號就會指錯文字。這是程式錯誤，所以丟出例外，不寫出這份檔案。
     /// </summary>
     private void WriteSharedStrings(ZipArchiveEntry entry, WorkbookSharedStrings sharedStrings, CancellationToken cancellationToken)
@@ -346,7 +346,7 @@ internal sealed class FormalWorkbookArchive : IDisposable
         return items;
     }
 
-    /// <summary>根元素是工作表時，數主要命名空間裡 t="s" 的 c 元素；其他項目回傳 0。</summary>
+    /// <summary>根元素是工作表時，數主要命名空間裡 t="s" 的 c 元素，其他項目回傳 0。</summary>
     private static long SharedStringReferencesIn(byte[] content)
     {
         using var reader = XmlReader.Create(new MemoryStream(content, writable: false), EntryReaderSettings);
@@ -373,7 +373,7 @@ internal sealed class FormalWorkbookArchive : IDisposable
         && string.Equals(reader.LocalName, localName, StringComparison.Ordinal)
         && string.Equals(reader.NamespaceURI, SpreadsheetXmlWriter.MainNamespace, StringComparison.Ordinal);
 
-    /// <summary>範本沒有共用字串表時，新增一份空的，存回小活頁簿；收尾時再寫成 Excel 的寫法。</summary>
+    /// <summary>範本沒有共用字串表時，新增一份空的，存回小活頁簿。收尾時再寫成 Excel 的寫法。</summary>
     private static SharedStringTablePart AddSharedStringTablePart(WorkbookPart workbookPart)
     {
         var part = workbookPart.AddNewPart<SharedStringTablePart>();
@@ -385,8 +385,8 @@ internal sealed class FormalWorkbookArchive : IDisposable
     private void AddSharedStringReferences(long references) => _sharedStringReferences += references;
 
     /// <summary>
-    /// 把小活頁簿裡一個 XML 或關聯項目整理成 Excel 存檔時的寫法，內容不變：
-    /// 去掉開頭的 BOM；關聯的目標從根目錄起算時，改成以來源零件為基準的相對路徑；
+    /// 把小活頁簿裡一個 XML 或關聯項目整理成 Excel 存檔時的寫法，內容不變。
+    /// 開頭的 BOM 會去掉。關聯的目標從根目錄起算時，改成以來源零件為基準的相對路徑。
     /// 根元素的主要命名空間帶前綴時，整份改用預設命名空間重寫。
     /// Open XML SDK 新增零件時一律把關聯寫成從根目錄起算的路徑，存關聯與內容類型時帶 BOM，
     /// 用 DOM 存回的零件一律加前綴 x，而且都沒有設定能改，所以在收尾時統一整理。
@@ -422,7 +422,7 @@ internal sealed class FormalWorkbookArchive : IDisposable
 
     /// <summary>
     /// 關聯的目標依規範以來源零件所在的位置為基準解析，Excel 也這樣寫，例如 workbook.xml 指到工作表寫成 worksheets/sheet2.xml。
-    /// 只改不是外部連結、而且從根目錄起算的目標；套件層級的關聯以套件根目錄為基準，去掉開頭的斜線就是相對路徑。
+    /// 只改不是外部連結、而且從根目錄起算的目標。套件層級的關聯以套件根目錄為基準，去掉開頭的斜線就是相對路徑。
     /// 沒有這種目標的關聯項目照原樣。
     /// </summary>
     private static byte[] WithRelativeTargets(string entryName, byte[] content)
@@ -470,7 +470,7 @@ internal sealed class FormalWorkbookArchive : IDisposable
     }
 
     /// <summary>
-    /// 根元素的主要命名空間帶前綴時，用 <see cref="SpreadsheetXmlWriter"/> 逐個節點重寫，元素改用預設命名空間；
+    /// 根元素的主要命名空間帶前綴時，用 <see cref="SpreadsheetXmlWriter"/> 逐個節點重寫，元素改用預設命名空間。
     /// 其他命名空間、屬性、空白與文字照讀到的寫出。根元素原本就是預設命名空間的項目照原樣。
     /// </summary>
     private static byte[] WithDefaultMainNamespace(byte[] content)

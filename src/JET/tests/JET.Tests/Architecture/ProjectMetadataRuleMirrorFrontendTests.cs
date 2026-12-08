@@ -5,7 +5,7 @@ namespace JET.Tests.Architecture;
 
 /// <summary>
 /// 建案與修改案件畫面輸入時就近顯示的準備日提醒，以及建案畫面送出前檢查名稱與查核期間的四句訊息，
-/// 都是後端 <see cref="ProjectMetadataRules"/> 與 <see cref="ProjectNameRules"/> 的副本；這裡比對句子。
+/// 都是後端 <see cref="ProjectMetadataRules"/> 與 <see cref="ProjectNameRules"/> 的副本，這裡逐句比對。
 /// 判斷邊界兩邊各有固定答案：後端在 <c>ProjectCreationValidationTests</c>，前端在前端測試。
 /// </summary>
 public sealed class ProjectMetadataRuleMirrorFrontendTests
@@ -37,7 +37,7 @@ public sealed class ProjectMetadataRuleMirrorFrontendTests
     }
 
     /// <summary>
-    /// 建案畫面送出前擋下空白名稱與起訖日顛倒，兩句照抄後端；後端的這兩句各只寫在一個常數，處理器與檢查都引用它。
+    /// 建案畫面送出前擋下空白名稱與起訖日顛倒，這兩句照抄後端。後端的這兩句各只寫在一個常數，處理器與檢查都引用它。
     /// </summary>
     [Fact]
     public void BlankNameAndReversedPeriodMessages_FrontendCopiesMatchBackendWordForWord()

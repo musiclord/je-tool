@@ -12,7 +12,7 @@ public static class DiagnosticNdjson
 {
     private static readonly JsonSerializerOptions Options = DiagnosticNdjsonOptions.Create(encoder: null);
 
-    /// <summary>把一筆紀錄序列化成一行 JSON，結尾不含換行；呼叫端再用 \n 串成 NDJSON。</summary>
+    /// <summary>把一筆紀錄序列化成一行結尾不含換行的 JSON，呼叫端再用 \n 串成 NDJSON。</summary>
     public static string SerializeLine(DiagnosticLogEntry entry) => JsonSerializer.Serialize(entry, Options);
 }
 

@@ -15,7 +15,7 @@
   // 是依案件資料決定，和這個開關無關：有分類設了上層才會出現，所以開關關著時，新案件看不到它們。
   var FEATURES = { categoryHierarchy: false };
 
-  // 步驟可以單獨載入。有 JetMotion 時交給殼層的 findLive 查找，排除正在淡出的複本；沒有時改用一般的 querySelector。
+  // 步驟可以單獨載入。有 JetMotion 時交給殼層的 findLive 查找，排除正在淡出的複本，否則改用一般的 querySelector。
   function findLive(root, selector) {
     return global.JetMotion && global.JetMotion.findLive ? global.JetMotion.findLive(root, selector) :
       (root ? root.querySelector(selector) : null);
@@ -118,7 +118,7 @@
   ];
 
   // GL 核准日的三種狀態，值是後端 mapping.commit.gl 接受的 approvalDateMode 固定值。
-  // mapped 必須配上「傳票核准日」來源欄，而且只能配這一欄；sameAsGlDate 直接沿用標準化後的總帳日期。
+  // mapped 必須配上「傳票核准日」來源欄，而且只能配這一欄。sameAsGlDate 直接沿用標準化後的總帳日期。
   // 兩者不能同時使用，前端會在操作的地方提示，最後仍以後端 mapping.commit.gl 的檢查為準。
   var GL_APPROVAL_DATE_MODES = [
     { value: 'unmapped', label: '—' },
@@ -156,7 +156,7 @@
   var REPORT_HISTORY_PAGE_SIZE = 50;
 
   // 金額方式的名稱不用加號連接，以免被讀成相加。TB 沿用舊版的按鈕名稱，GL 只有雙欄方式沿用舊版名稱。
-  // note 是選取後顯示的計算說明，只給要相減或依正負號判斷的方式；直接取用一欄的方式沒有說明。
+  // note 是選取後顯示的計算說明，只有要相減或依正負號判斷的方式才有，直接取用一欄的方式沒有。
   var GL_MODES = [
     { value: 'dual', label: '分別設定借貸金額', note: '以借方減去貸方，計算金額。' },
     { value: 'signed', label: '單一帶號金額欄', note: '正數視為借方，負數視為貸方。' },
@@ -174,7 +174,7 @@
   // 進階篩選的條件型別。label 逐鍵對應 Domain FilterConditionLabels.RuleTypes，
   // group 是前端呈現用的 metadata。
   // 每種型別需要的前置條件寫在下面的 FILTER_RULE_PREREQUISITES。
-  // group 只有 'common' 會用到，用在樣態下拉選單的「常用篩選條件」分組；畫面分組用的是 filter-step 的 RULE_FAMILIES 四個家族，
+  // group 只有 'common' 會用到，用在樣態下拉選單的「常用篩選條件」分組。畫面分組用的是 filter-step 的 RULE_FAMILIES 四個家族，
   // 其他 group 值畫面不會讀。value 是 AST 型別鍵，屬於前後端的傳輸契約，調整標籤時不能跟著改。
   var FILTER_RULE_TYPES = [
     { value: 'fieldValue', label: '欄位值比較', group: 'field' },
@@ -182,7 +182,7 @@
     { value: 'prescreen', label: '預篩選', group: 'risk' },
     { value: 'drCrOnly', label: '借貸限定', group: 'nature' },
     { value: 'manualAuto', label: '人工/自動分錄', group: 'nature' },
-    // 借貸科目組合在畫面上只有一張卡，預設的後端型別是 specialAccountCategoryPair；卡上的五種白話模式分屬兩個
+    // 借貸科目組合在畫面上只有一張卡，預設的後端型別是 specialAccountCategoryPair。卡上的五種白話模式分屬兩個
     // 後端型別，見 ACCOUNT_COMBINATION_OPTIONS。accountPair 只出現在型別下拉選單，以及讀回已儲存的這種條件時，快速加入不會用到它。
     { value: 'accountPair', label: '借貸科目組合（看對方科目）', group: 'pattern', pickerHidden: true },
     { value: 'specialAccountCategoryPair', label: '借貸科目組合', group: 'pattern' },
@@ -260,7 +260,7 @@
 
   // 十條逐筆預篩選規則在畫面上的對應定義，每條規則一筆。後端正本是 Domain PrescreenRuleDefinitions：
   //   value 與 label 對應 Domain FilterConditionLabels.PrescreenKeys，由 FilterConditionLabelMirrorTests 雙向核對。
-  //   prerequisites 逐項對應 Domain JetRuleRequirements，順序相同，由 FilterBackendRuleMirrorFrontendTests 逐項比對；
+  //   prerequisites 逐項對應 Domain JetRuleRequirements，順序相同，由 FilterBackendRuleMirrorFrontendTests 逐項比對。
   //   'gl:' 開頭的是 GL 語意欄位，其他是案件資料。description 是第四步卡片與第五步條件共用的說明。
   // 述詞與需求的正本都在後端。第五步欄位條件的欄位與常用查法、常用篩選條件的卡片、預篩選分頁與條件卡片，都依需求和後端算好的
   // 可用欄位決定是否停用並寫出原因，所以第五步不能用 GL 沒有配對的欄位。這些判斷前端不自己推算。
@@ -275,7 +275,7 @@
       } },
     { value: 'unexpectedAccountPair', label: '未預期借貸組合', prerequisites: ['accountMapping', 'revenueCategory', 'counterpartCategory'],
       description: '貸方為收入的分錄，同張傳票沒有應收款項、現金或預收款借方，但至少有一筆借方金額大於 0 的分錄。' },
-    // label 是還不知道 0 的個數時用的規則名稱；知道個數後，prescreenConditionLabel 會寫成「金額尾數連續 N 個 0」。
+    // label 是還不知道 0 的個數時用的規則名稱。知道個數後，prescreenConditionLabel 會寫成「金額尾數連續 N 個 0」。
     // 算法寫在 calculation。第四步把它接在 description 後面一起顯示，第五步條件列常駐的小字只寫 description，算法放在滑鼠提示。
     { value: 'trailingZeros', label: '分錄金額中有連續 0 的尾數', prerequisites: ['gl:amount'],
       description: '分錄金額整數部分以連續多個 0 結尾，0 的個數依 GL 平均金額的位數算出。',
@@ -495,7 +495,7 @@
       .replace(/'/g, '&#39;');
   }
 
-  // 把文字放進剪貼簿，訊息區的「複製紀錄」與資料庫條件式的「複製」共用。先用 navigator.clipboard；
+  // 把文字放進剪貼簿，訊息區的「複製紀錄」與資料庫條件式的「複製」共用。先用 navigator.clipboard，
   // 沒有或被拒絕時，改放進畫面外的暫時輸入框，用 execCommand('copy') 複製。兩種都不行時回傳失敗的 Promise。
   function writeClipboardText(value) {
     function fallback() {
@@ -532,7 +532,7 @@
   // 由 data-preview.js 的 previewMoney 依後端給的十進位字串補零，不會經過這裡。
   // 這裡只處理顯示格式，不做計算，前端不能計算金額。
   // 輸入框、篩選條件值與送給後端的值也不經過這裡。
-  // null、undefined、空字串、NaN 這類空值或無效值一律顯示 '—'；其他值一律顯示兩位小數，例如 0 顯示為 0.00，35920.33 顯示為 35,920.33。
+  // null、undefined、空字串、NaN 這類空值或無效值一律顯示 '—'。其他值一律顯示兩位小數，例如 0 顯示為 0.00，35920.33 顯示為 35,920.33。
   function money(value) {
     if (value === null || value === undefined || value === '') { return '—'; }
     var n = Number(value);
@@ -597,11 +597,11 @@
   // 回傳空字串表示這次其實沒有做事，例如沒有選檔，這時不記訊息。沒有 completionMessage 但有 logCompletion 時，
   // 記「操作名稱完成，耗時 X。」。logCompletionWhen 可以排除「檔案選擇已取消」這類 resolved no-op。
   // 失敗與取消會在括號裡附上總耗時，有 busyDetail 時再附上最後的進度。被擋下與「另一項作業還在進行」都還沒開始做事，所以不附耗時。
-  // 失敗與被擋下時，一律在目前步驟顯示提示框（見 state.operationFailure）；只有 options.inlineError 表示
+  // 失敗與被擋下時，一律在目前步驟顯示提示框（見 state.operationFailure），只有 options.inlineError 表示
   // 這個操作已經把錯誤寫在自己的就地錯誤框時例外。onError 只是收到錯誤後的額外處理，有沒有 onError 都不影響提示框。
   // 使用者自己取消與「另一項作業還在進行」也會呼叫 onError，但都不算失敗（見 isCancelledOrInProgress）。
-  // 這兩種情況只在訊息面板記一則；呼叫端要把原因寫進錯誤框時，先用那個函式把它們排除。
-  // options.refresh 是呼叫端宣告在完成後執行的更新動作；refreshWhen 可以是 success 或 settled，預設是 settled。
+  // 這兩種情況只在訊息面板記一則。呼叫端要把原因寫進錯誤框時，先用那個函式把它們排除。
+  // options.refresh 是呼叫端宣告在完成後執行的更新動作。refreshWhen 可以是 success 或 settled，預設是 settled。
   // refresh 一律等主作業解除 busy 後才執行，更新失敗時只另外記一則訊息，主作業的結果維持不變。
   function monotonicNowMilliseconds() {
     if (global.performance && typeof global.performance.now === 'function') {
@@ -610,8 +610,8 @@
     return Date.now();
   }
 
-  // 耗時的唯一寫法，不用毫秒：不到 60 秒寫一位小數的秒，例如「4.2 秒」；
-  // 60 秒以上寫「2 分 51 秒」；一小時以上寫「1 小時 3 分」。四捨五入是 0.0 秒時寫「不到 0.1 秒」。
+  // 耗時一律照這裡的寫法顯示，不寫成毫秒。不到 60 秒寫一位小數的秒，例如「4.2 秒」，
+  // 60 秒以上寫「2 分 51 秒」，一小時以上寫「1 小時 3 分」。四捨五入是 0.0 秒時寫「不到 0.1 秒」。
   var UNDER_TENTH_SECOND = '不到 0.1 秒';
   function formatElapsed(milliseconds) {
     var value = Math.max(0, Number(milliseconds) || 0);
@@ -624,7 +624,7 @@
     return Math.floor(minutes / 60) + ' 小時 ' + (minutes % 60) + ' 分';
   }
 
-  // 「耗時」「經過」接上時間的唯一寫法：「耗時 4.2 秒」；不到 0.1 秒時寫「耗時不到 0.1 秒」，中間不空格。
+  // 「耗時」「經過」接上時間的唯一寫法，例如「耗時 4.2 秒」。不到 0.1 秒時寫「耗時不到 0.1 秒」，中間不空格。
   function elapsedPhrase(prefix, milliseconds) {
     var text = formatElapsed(milliseconds);
     return prefix + (text === UNDER_TENTH_SECOND ? '' : ' ') + text;
@@ -674,7 +674,7 @@
   }
 
   // TypeError 這類 JavaScript 內建的程式錯誤是程式本身的問題，英文原文不顯示給使用者，畫面上也不出現系統用詞。
-  // 這時和錯誤沒有訊息時一樣，改用呼叫端給的說明；呼叫端沒給時，用和後端非預期錯誤相同的那一句。
+  // 這時和錯誤沒有訊息時一樣，改用呼叫端給的說明。呼叫端沒給時，用和後端非預期錯誤相同的那一句。
   // 後端回的錯誤與前端自己寫的說明照原句顯示。
   var UNEXPECTED_ERROR_MESSAGE = '發生非預期的錯誤，請再試一次。';
 
@@ -702,7 +702,7 @@
   }
 
   // 操作是否已把錯誤寫在自己的就地錯誤框。
-  // inlineError 可以是布林值，或收到錯誤後回傳真假的函式；沒有標的操作一律顯示步驟提示框。
+  // inlineError 可以是布林值，或收到錯誤後回傳真假的函式。沒有標的操作一律顯示步驟提示框。
   function showsErrorInline(options, error) {
     if (typeof options.inlineError === 'function') { return !!options.inlineError(error); }
     return !!options.inlineError;
@@ -711,8 +711,8 @@
   // 整個畫面同一時間只跑一項作業。已經有作業在跑時，這次的 promiseFactory 不會執行，只記一則訊息，畫面要和按下前一樣。
   // 所以呼叫端自己的進行中記號、事件訂閱、要拿掉哪些東西的預告，以及清掉上一次錯誤，都寫在 promiseFactory 裡面，
   // 不要寫在呼叫 run 之前，因為 promiseFactory 只在這次作業真的開始時執行，寫在外面的東西在被擋下時沒有人收拾。
-  // 作業開始時只通知忙碌狀態，中央面板不會重畫；記號要馬上畫出來時，由 promiseFactory 自己呼叫 Store.touch()。
-  // 使用者已經改了畫面上的控制項（勾選、下拉選單、輸入框）才呼叫 run 時，用 options.onBlocked 把控制項改回去；
+  // 作業開始時只通知忙碌狀態，中央面板不會重畫。記號要馬上畫出來時，由 promiseFactory 自己呼叫 Store.touch()。
+  // 使用者已經改了畫面上的控制項（勾選、下拉選單、輸入框）才呼叫 run 時，用 options.onBlocked 把控制項改回去。
   // 它只在這次作業沒有開始時呼叫。
   function run(label, promiseFactory, options) {
     options = options || {};
@@ -741,7 +741,7 @@
     } catch (error) {
       promise = Promise.reject(error);
     }
-    // 取消目標只由 app.js 在請求送出時依可取消動作清單設定；這裡不用 promise 上的 requestId 補設，
+    // 取消目標只由 app.js 在請求送出時依可取消動作清單設定。這裡不用 promise 上的 requestId 補設，
     // 否則開啟資料夾這類不能取消的動作也會出現取消鈕。
     return Promise.resolve(promise)
       .then(function (value) {
@@ -857,7 +857,7 @@
     return Promise.reject(unavailable);
   }
 
-  // 句子不寫離開用的按鈕名稱，兩種離開動作用同一種寫法；departure 參數只用來標明是哪一種離開動作。
+  // 句子不寫離開用的按鈕名稱，兩種離開動作用同一句。下面的 departure 參數只標明是哪一種離開動作。
   function departureRetryMessage(state) {
     return state.activeRequestId
       ? '作業還在進行，請先按「取消作業」。'
@@ -1059,7 +1059,7 @@
     return result;
   }
 
-  // 只展開分類的中繼資料，讓條件說明能呈現選取範圍；實際判斷哪些分錄符合仍由後端處理。
+  // 只展開分類的中繼資料，讓條件說明能呈現選取範圍。哪些分錄符合仍由後端判斷。
   function categorySelectionCategories(state, ids, mode) {
     var categories = accountCategories(state).slice().sort(function (a, b) {
       return (a.ordinal || 0) - (b.ordinal || 0) || (a.categoryId < b.categoryId ? -1 : a.categoryId > b.categoryId ? 1 : 0);
@@ -1126,11 +1126,11 @@
     return '<div class="category-tree">' + tree.map(function (category) {
         var branch = tree.some(function (child) { return child.parentCategoryId === category.categoryId; });
         var open = !(view.collapsed || {})[category.categoryId];
-        // 展開與收合的做法要一致：分類節點跟著上層收放，所以標上 data-collapsible；一開始就藏起來的節點直接輸出 hidden。
+        // 分類節點跟著上層收放，和其他展開區一樣標上 data-collapsible。一開始就藏起來的節點直接輸出 hidden。
         var hidden = categoryNodeHidden(all, view.collapsed, category.categoryId);
         return '<div class="category-tree__row" data-category-node="' + esc(category.categoryId) + '" data-collapsible' + (hidden ? ' hidden' : '') +
           ' style="margin-inline-start:' + category.depth + 'em">' +
-          // 有下層的分類前面是展開箭頭；沒有下層的分類留同樣寬的空位，名稱才對齊。
+          // 有下層的分類前面是展開箭頭，沒有下層的分類留同樣寬的空位，名稱才會對齊。
           (branch ? '<button type="button" class="category-tree__toggle jet-disclosure" data-category-toggle="' + esc(category.categoryId) +
             '" data-focus-key="' + esc(prefix + '-' + category.categoryId) + '" aria-label="' + esc(category.label) + '的下層分類"' +
             disclosureAttributes(open) + '></button>' : branches ? '<span class="category-tree__toggle" aria-hidden="true"></span>' : '') +
@@ -1222,7 +1222,7 @@
   }
 
   // 所有明細共用同一種頁碼。總筆數由後端依相同搜尋範圍計算，前端只保存當頁及已走過的游標。
-  // pageSize 只給非明細清單（例如工作底稿版本紀錄）使用；明細一律每頁 TABLE_PAGE_SIZE 筆。
+  // pageSize 只給非明細清單（例如工作底稿版本紀錄）使用，明細一律每頁 TABLE_PAGE_SIZE 筆。
   function pageControlsHtml(page, totalCount, options) {
     var opts = options || {};
     var size = opts.pageSize || TABLE_PAGE_SIZE;
@@ -1284,7 +1284,7 @@
     var retry = document.createElement('button');
     retry.type = 'button'; retry.className = 'btn btn--ghost btn--tiny';
     retry.textContent = '重新載入'; retry.hidden = true; retry.setAttribute('data-collapsible', '');
-    // 行內按鈕收高度時，所在的匿名行框還留一行高，收到最後會跳一下；改成區塊排版，整行跟著收。
+    // 行內按鈕收高度時，所在的匿名行框還留一行高，收到最後會跳一下。改成區塊排版後，整行會跟著收。
     // [hidden] 的 display:none 帶 !important，這裡的行內樣式不會讓它藏不起來。
     if (retry.style) { retry.style.display = 'block'; retry.style.width = 'fit-content'; }
     root.appendChild(retry);
@@ -1371,7 +1371,7 @@
           state.busy = false;
           if (table) { table.setAttribute('aria-busy', 'false'); }
           if (persistent) { state.refresh(false); } else { refresh(false); }
-          // 讀取中按下的「搜尋」或「清除」在這裡接著執行；成功或失敗都會走到這裡。
+          // 不論讀取成功或失敗，讀取中按下的「搜尋」或「清除」都在這裡接著執行。
           if (persistent) { state.runQueuedSearch(); } else { runQueuedSearch(); }
         });
     }
@@ -1478,7 +1478,7 @@
   }
 
   // 固定或取消一格的寬度。表頭的 min-width 讓欄寬撐到指定值，max-width 讓長內容不會把欄撐開。
-  // 調整過的欄才補滑鼠提示，而且只補在本身沒有提示的格子上；取消時只拿掉這裡補上的提示。
+  // 調整過的欄才補滑鼠提示，而且只補在本身沒有提示的格子上。取消時只拿掉這裡補上的提示。
   function setColumnCellWidth(cell, width, withTitle) {
     if (!cell || !cell.style) { return; }
     var sized = !!width;
@@ -1522,7 +1522,7 @@
   }
 
   // 依記下的寬度重新套用整張表。翻頁或補上新的資料列後也呼叫這裡，新的列才會用同一個寬度。
-  // 跨欄的列，例如分頁列與「正在讀取」列，格數和表頭不同，不套用。
+  // 跨欄的列（例如分頁列與「正在讀取」列）格數和表頭不同，所以不套用。
   function applyColumnWidths(table) {
     if (!table || !table.querySelectorAll || !table.getAttribute('data-column-kind')) { return; }
     var widths = storedColumnWidths(table) || {};
@@ -1635,7 +1635,7 @@
     return false;
   }
 
-  // 點一下被截斷的格子，就在原地換行顯示全文，那一列跟著變高，欄寬不變；再點一次收回一行。
+  // 點一下被截斷的格子，就在原地換行顯示全文，那一列跟著變高，欄寬不變。再點一次收回一行。
   // 展開只是格子上的一個 class，不加元素，也不記在其他地方，所以翻頁、排序或任何重畫重建資料列之後都回到一行。
   // 下面這些點擊不切換：跨欄的列；點在按鈕、連結或輸入框上；連點的第二下以後，免得雙擊選字時又收回；
   // 拖曳選字結束時；整列是開合開關的列，例如傳票列。數字格不點開，因為在原本的欄寬內顯示全文就得從數字中間斷行。
@@ -1657,7 +1657,7 @@
     if (cellIsClipped(cell)) { cell.classList.add(CELL_EXPANDED); }
   }
 
-  // 每張表只掛一次點擊監聽，掛在表格上，不逐格掛。
+  // 點擊監聽掛在表格上，每張表只掛一次。
   function bindCellExpand(table) {
     if (!table.addEventListener || cellExpandTables.has(table)) { return; }
     cellExpandTables.add(table);
@@ -1665,7 +1665,7 @@
   }
 
   // 替表格的表頭加上拖曳把手，並套用已經記下的寬度。同一張表重複呼叫時不會加第二個把手。
-  // 沒有名稱的表頭，例如第五步傳票表最前面的展開欄，不加把手。被截斷的格子也在這裡一併變成可以點開。
+  // 沒有名稱的表頭不加把手，例如第五步傳票表最前面的展開欄。被截斷的格子也在這裡一併變成可以點開。
   function bindColumnResize(table) {
     if (!table || !table.querySelectorAll) { return; }
     var heads = columnHeadCells(table);
@@ -1694,7 +1694,7 @@
     bindCellExpand(table);
   }
 
-  // 單一儲存格的顯示文字。custom 欄一律讀 row.customValues[key]；customValues 的鍵和 custom columns 完全相同，
+  // 單一儲存格的顯示文字。custom 欄一律讀 row.customValues[key]。customValues 的鍵和 custom columns 完全相同，
   // 沒有值時明確給 null。amount 沿用既有的固定小數格式，其他值照原樣呈現。前端不換算金額尺度。
   function dynamicCellText(col, row) {
     var raw = col.isCustom
@@ -1748,7 +1748,7 @@
   var COMPLETENESS_FIRST_RUN_REASON = '請先按「執行驗證」';
 
   // 「可否繼續後續步驟」只照 validate.run 後端的判定 completenessTest.eligibility。摘要缺少這個欄位
-  // 時一律當成不能繼續，並要求重新執行；前端不能用控制總數或逐科目比對的原始結果自己再算一份判定。
+  // 時一律當成不能繼續，並要求重新執行。前端不能用控制總數或逐科目比對的原始結果自己再算一份判定。
   // 從未執行資料驗證時沒有東西可以「重新」執行，所以改請使用者先執行。
   function completenessEligibility(validation) {
     if (!validation) {
@@ -1768,7 +1768,7 @@
     return { isEligible: true, reason: null, warning: eligibility.warning || null };
   }
 
-  // 步驟 index 的進入條件；missing 描述「還缺什麼」。資料驗證執行過但不能繼續時，缺少的項目是一句完整的原因，
+  // 步驟 index 的進入條件，missing 描述「還缺什麼」。資料驗證執行過但不能繼續時，缺少的項目是一句完整的原因，
   // 這句同時放在 reason，畫面照原句寫，不當成清單的一項。
   function stepGate(state, index) {
     var missing = [];
@@ -1873,7 +1873,7 @@
     return stepGate(state, index + 1).ok;
   }
 
-  // 步驟還沒完成時缺少什麼；最後一步由呼叫端依情境與底稿狀態另外說明。
+  // 步驟還沒完成時缺少什麼。最後一步由呼叫端依情境與底稿狀態另外說明。
   function stepCompletionMissing(state, index) {
     var last = Store.STEPS.length - 1;
     if (index === last - 1) {
@@ -1908,7 +1908,7 @@
   };
 
   // 鎖定原因沿著流程找第一個未滿足的進入條件。進入第五步（索引 4）要看完整性，所以使用
-  // 後端「可否繼續」判定給的原因；第六步寫無法套用目前規則的情境，其他步驟用 STEP_LOCKED_REASON 的固定短句。
+  // 後端「可否繼續」判定給的原因。第六步寫無法套用目前規則的情境，其他步驟用 STEP_LOCKED_REASON 的固定短句。
   function lockedStepReason(state, index) {
     for (var i = 1; i <= index; i++) {
       var gate = stepGate(state, i);
@@ -1924,7 +1924,7 @@
   // 文件流與目錄的「呈現狀態」彙整：完全由上面的進入條件推導，本身不決定能否進入。
   // status 可為 'current'（目前步驟）、'done'（stepComplete 判定本步已完成）、
   // 'available'（可進入但未完成）或 'locked'（尚未符合進入條件）。
-  // 「完成」一律由 stepComplete 判定；最後一步在有目前版本的工作底稿時算完成。
+  // 「完成」一律由 stepComplete 判定，最後一步在有目前版本的工作底稿時算完成。
   function stepPresentation(state, index) {
     var status;
     if (index === state.currentStepIndex) {
@@ -1977,7 +1977,7 @@
     persistProgress(index);
   }
 
-  // 科目分類的待儲存改動只存在畫面上；沒有改動時直接通過。
+  // 科目分類的待儲存改動只存在畫面上，沒有改動時直接通過。
   function pendingAccountCategoryCount() {
     var editor = global.JetUi && global.JetUi.accountMappingEditor;
     return editor && typeof editor.pendingCount === 'function' ? editor.pendingCount() : 0;
@@ -1989,12 +1989,12 @@
   }
 
   // 「尚未儲存」對話框：第四步科目分類與第五步篩選情境共用這一個，同功能的元件只留一套。
-  // 按鈕由左到右是「留在這裡」、不儲存也繼續、儲存並繼續；沒有 save 時只留前兩顆，第二顆改成主要按鈕。
+  // 按鈕由左到右是「留在這裡」、不儲存也繼續、儲存並繼續。沒有 save 時只留前兩顆，第二顆改成主要按鈕。
   // 第二顆的字由呼叫端給：改動會留在畫面上時寫「先不儲存」，會被換掉或丟掉時寫「不儲存，直接…」。
-  // 按 Esc 或點對話框外面等於留在這裡，焦點回到原本的按鈕。同一時間只開一個；開著或正在儲存時，新的要求當成留在這裡。
+  // 按 Esc 或點對話框外面等於留在這裡，焦點回到原本的按鈕。同一時間只開一個，開著或正在儲存時，新的要求當成留在這裡。
   // options：id、title、body、continueLabel、saveLabel、save（回傳 Promise，值為 true 表示存好了）、focusStay（預設焦點留在「留在這裡」）、
-  // proceed（選了不儲存時當下執行，儲存成功後接著執行；save 在按下時當下送出）。
-  // 回傳 Promise<boolean>：true 表示可以繼續（選了不儲存，或儲存成功）；儲存失敗時焦點回到原本的按鈕並回傳 false。
+  // proceed（選了不儲存時當下執行，儲存成功後接著執行）。save 在按下時當下送出。
+  // 回傳 Promise<boolean>：true 表示可以繼續（選了不儲存，或儲存成功）。儲存失敗時焦點回到原本的按鈕並回傳 false。
   var unsavedDialogOpen = false;
   function confirmUnsaved(options) {
     if (unsavedDialogOpen) { return Promise.resolve(false); }
@@ -2024,7 +2024,7 @@
         unsavedDialogOpen = false;
         resolve(result);
       }
-      // 可以繼續時先執行後續動作再結束；後續動作丟出例外時也照樣結束，否則之後每一次詢問都會被當成對話框還開著。
+      // 可以繼續時先執行後續動作再結束。後續動作丟出例外時也照樣結束，否則之後每一次詢問都會被當成對話框還開著。
       function proceedAndFinish() {
         try {
           if (options.proceed) { options.proceed(); }
@@ -2034,7 +2034,7 @@
       }
       var dialogEntry = null;
       function close() {
-        // 有 app 殼層時從共用的對話框堆疊移除；沒有時（只載入步驟模組的測試）拿掉自己掛的監聽。
+        // 有 app 殼層時從共用的對話框堆疊移除，沒有殼層時（只載入步驟模組的測試）拿掉自己掛的監聽。
         if (dialogEntry) { global.JetFocus.closeDialog(dialogEntry); dialogEntry = null; } else { document.removeEventListener('keydown', onKey, true); }
         // 對話框等淡出結束才移除（見 app.js 的 JetMotion.dismiss），所以不會一下子就消失。
         if (global.JetMotion) { global.JetMotion.dismiss(modal); } else { modal.remove(); }
@@ -2065,7 +2065,7 @@
           });
       });
       document.body.appendChild(modal);
-      // Escape 與 Tab 交給 app.js 的對話框堆疊，疊在總覽上面時只關這一層，一次 Escape 不會連關兩層；
+      // Escape 與 Tab 交給 app.js 的對話框堆疊，所以疊在總覽上面時，一次 Escape 只關這一層。
       // 沒有 app 殼層時退回自己在 document 接鍵盤（onKey）。
       if (global.JetFocus && typeof global.JetFocus.openDialog === 'function') {
         dialogEntry = global.JetFocus.openDialog({ element: modal.querySelector('.modal__card'),
@@ -2079,7 +2079,7 @@
     });
   }
 
-  // 展開與收合：文字固定，說明它控制的內容，並寫 aria-expanded 與 aria-controls；細箭頭收合時朝右、展開時朝下。
+  // 展開與收合的按鈕文字固定，說明它控制的內容，並寫 aria-expanded 與 aria-controls。細箭頭收合時朝右、展開時朝下。
   // 只是檢視的展開（例如第二步的「預覽」與第五步的「查看彙總」）是淡底小標籤，箭頭在字前面（app.css 的 .jet-view--expand）。
   // 清單與表格的列整列可點（.row-toggle，例如規則清單、已儲存情境與傳票表），箭頭同樣在字前面，再點一次就收起。
   // 打開右側資料預覽不是就地展開，一律寫「資料預覽」，字後面接面板圖示（.jet-view--preview）。
@@ -2090,16 +2090,16 @@
   }
 
   // 只用自訂條件時，第五步自動產生的情境動機只有這兩種開頭，內容是把篩選條件再念一次。產生動機的 automaticMetadata 與判斷用的
-  // isGeneratedRationale 讀同一份；畫面上條件已經列出，這種動機不列，因為它和篩選條件是同性質的說明。
+  // isGeneratedRationale 讀同一份。這種動機和篩選條件是同性質的說明，畫面上條件已經列出，所以不列它。
   var GENERATED_RATIONALE_PREFIXES = ['檢視符合以下條件的分錄：', '依已設定的條件組合篩選分錄，檢視'];
   function isGeneratedRationale(text) {
     var value = String(text || '');
     return !value || GENERATED_RATIONALE_PREFIXES.some(function (prefix) { return value.indexOf(prefix) === 0; });
   }
 
-  // 第五步已儲存情境與第六步情境選項列出的動機；沒有要列的回傳空字串。存進情境與寫進底稿第三步的動機不變，這裡只決定畫面列什麼。
+  // 第五步已儲存情境與第六步情境選項列出的動機，沒有要列的回傳空字串。存進情境與寫進底稿第三步的動機不變，這裡只決定畫面列什麼。
   // 有卡片時自動產生的動機只列前五張卡的評估說明，只寫卡片名稱或「自訂：」加條件的那幾行不列，
-  // 因為下方已經列出條件；使用者改寫過的動機整段列出。動機是否自動產生看編輯來源的 rationaleIsAutomatic。
+  // 因為下方已經列出條件。使用者改寫過的動機整段列出。動機是否自動產生看編輯來源的 rationaleIsAutomatic。
   function scenarioRationaleText(scenario) {
     var text = String((scenario && scenario.rationale) || '');
     if (isGeneratedRationale(text)) { return ''; }
@@ -2117,7 +2117,7 @@
   // 頁籤：同一組裡選一個、切換底下內容的控制項，外觀是底線頁籤或凹槽分段都一樣，同功能的元件只留一套。
   // 外層 role="tablist"，每個是 role="tab"，選中的寫 aria-selected="true"，只有它留在 Tab 鍵順序裡。
   // 畫面畫好後呼叫 Ui.bindTabs(範圍)：方向鍵左右、Home、End 直接換到那一個頁籤，等於按下它，所以各組只要處理按下。
-  // 頁籤只決定畫面看哪一頁；要存進案件的設定（例如金額模式）用選項按鈕，開關式的選取（例如常用篩選條件的卡片）用 aria-pressed。
+  // 頁籤只決定畫面看哪一頁。要存進案件的設定（例如金額模式）用選項按鈕，開關式的選取（例如常用篩選條件的卡片）用 aria-pressed。
   function tabAttributes(selected, panelId, tabId) {
     return (tabId ? ' id="' + esc(tabId) + '"' : '') + ' role="tab"' +
       (panelId ? ' aria-controls="' + esc(panelId) + '"' : '') +
@@ -2173,7 +2173,7 @@
   // 外層是 .jet-menu。按鈕 .jet-menu__toggle 要寫 aria-haspopup="menu"、aria-expanded 與 aria-controls。
   // 選單 .jet-menu__items 是 role="menu"，關閉時 hidden，每一項是 role="menuitem"、tabindex="-1" 的按鈕。
   // 畫面畫好後呼叫 Ui.bindMenus(範圍)。開關、鍵盤與點外面關閉都在這裡處理，各畫面只處理按下項目：
-  // 在按鈕上按方向鍵下或上，會打開選單並停在第一或最後一項；項目之間用方向鍵上下循環，Home、End 跳到第一與最後一項。
+  // 在按鈕上按方向鍵下或上，會打開選單並停在第一或最後一項。項目之間用方向鍵上下循環，Home、End 跳到第一與最後一項。
   // 按 Esc 關閉並回到按鈕，按 Tab 或焦點移出選單時也會關閉。按下項目後選單關閉，如果焦點原本在選單裡就回到按鈕。
   // 同一時間只開一個選單。
   function menuToggle(menu) { return menu.querySelector('.jet-menu__toggle'); }
@@ -2227,9 +2227,9 @@
     return { top: top, bottom: bottom };
   }
 
-  // 選單預設從按鈕下方長出來；下方放不下、上方空間又比較多時，改從按鈕上方長出來。
+  // 選單預設從按鈕下方長出來，下方放不下、上方空間又比較多時，改從按鈕上方長出來。
   // 第五步已儲存情境靠近捲動區底邊的那幾列，不這樣做的話「操作」選單的最後一項會被底邊切掉。
-  // 量的是剛打開、還沒加 jet-menu--up 的位置；打開的動畫以上緣為原點縮放，上緣的位置不受影響。
+  // 量的是剛打開、還沒加 jet-menu--up 的位置。打開的動畫以上緣為原點縮放，所以上緣的位置不受影響。
   function placeMenu(menu) {
     var toggle = menuToggle(menu);
     var list = menuList(menu);
@@ -2337,7 +2337,7 @@
     });
   }
 
-  // 點在選單以外的地方時關閉；點的是另一個選單的按鈕，由那個選單自己換成打開。
+  // 點在選單以外的地方時關閉。點的是另一個選單的按鈕時，由那個選單自己換成打開。
   if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
     document.addEventListener('click', function (event) {
       var target = event.target;
@@ -2397,7 +2397,7 @@
   var progressSaveStartedAt = 0;
 
   // 記下目前步驟沒有成功時，在訊息面板記一則。被另一項作業擋下或被取消都不算失敗：
-  // 被擋下時畫面已經切到新的步驟，使用者不必做任何事，沒記住只影響下次開啟案件時停在哪一步，所以不記訊息；
+  // 被擋下時畫面已經切到新的步驟，使用者不必做任何事，沒記住只影響下次開啟案件時停在哪一步，所以不記訊息。
   // 取消時照 Ui.run 的寫法記，其他錯誤才寫成沒能記住目前步驟。
   function reportStepSaveFailure(error) {
     if (error && error.code === 'operation_in_progress') { return; }
@@ -2466,7 +2466,7 @@
 
   /* ---- 案件載入與切換 ------------------------------------------------------ */
 
-  // 案件清單共用的最新回應檢查。每次重新整理清單都會讓前一張 ticket 失效；
+  // 案件清單共用的最新回應檢查。每次重新整理清單都會讓前一張 ticket 失效。
   // 開案、建立新案或回到案件清單前，另外呼叫 invalidate，避免晚到的成功或失敗結果蓋掉新的畫面狀態。
   var pickerProjectResponseGuard = createLatestResponseGuard();
 
@@ -2529,7 +2529,7 @@
     });
   }
 
-  // 離開案件回到案件清單的唯一做法：先請後端放掉案件，放掉了才切回案件清單，回傳的 Promise 以 true 結束；
+  // 離開案件回到案件清單的唯一做法：先請後端放掉案件，放掉了才切回案件清單，回傳的 Promise 以 true 結束。
   // 放不掉時留在目前畫面、說明原因，以 false 結束。beforeRelease 是放掉之前要先做完的事，沒有就不傳。
   function releaseProjectThenGoBackToPicker(beforeRelease) {
     Store.setBusy(true, '回首頁');
@@ -2547,7 +2547,7 @@
       });
   }
 
-  // 從案件清單開啟案件。後端回覆開啟成功時已經進入這個案件、握著它的案件鎖；畫面卻沒有套用完成時，
+  // 從案件清單開啟案件。後端回覆開啟成功時已經進入這個案件，並握著它的案件鎖。畫面卻沒有套用完成時，
   // 比照建立後開啟失敗的做法請後端放掉它，回到案件清單，再在清單上方寫出開啟失敗的原因。
   // 後端自己拒絕開啟時沒有進入案件，直接在清單上方寫原因。
   function openProject(projectId) {
@@ -2555,7 +2555,7 @@
     var opened = false;
     var failure = null;
     return run('開啟案件', function () {
-      // 真的開始開案才作廢還沒回來的案件清單、清掉清單上方的提示；清單還在讀的時候按下，這次不會開始，清單照常換上。
+      // 真的開始開案才作廢還沒回來的案件清單、清掉清單上方的提示。清單還在讀的時候按下，這次不會開始，清單照常換上。
       pickerProjectResponseGuard.invalidate();
       Store.setPickerFeedback(null);
       return global.JetApi.projectLoad({ projectId: projectId }).then(function (data) {
@@ -2564,7 +2564,7 @@
         opened = true;
 
         // 還原存在案件資料庫的訊息歷史（log.recent）。讀不到紀錄時，訊息面板從空的開始，
-        // 不留著開案前的訊息，也不影響案件載入。
+        // 開案前的訊息不留下，案件照常載入。
         return global.JetApi.logRecent({}).then(function (log) {
           Store.seedMessages(log.messages || []);
         }).catch(function () { Store.seedMessages([]); }).then(function () {
@@ -2591,7 +2591,7 @@
             correlationId: error && error.correlationId
           }
         };
-        // 後端已經進入這個案件時，原因等放掉案件、回到清單之後才寫；回到清單會先清掉清單上方的提示。
+        // 後端已經進入這個案件時，原因要等放掉案件、回到清單之後才寫，因為回到清單會先清掉清單上方的提示。
         if (!entered) { Store.setPickerFeedback(failure.message, failure.context); }
       }
     }).then(function () {
@@ -2602,7 +2602,7 @@
     });
   }
 
-  // 案件已經建立、但沒有開啟時，寫在案件清單上方的說明。使用者自己取消，或 JET 回覆另一項作業還在進行，都不算失敗，所以不寫原因；
+  // 案件已經建立、但沒有開啟時，寫在案件清單上方的說明。使用者自己取消，或 JET 回覆另一項作業還在進行，都不算失敗，所以不寫原因。
   // 真的失敗才寫原因，沒有原因時也不寫「未知錯誤」。
   function createdButNotOpenedText(projectId, error) {
     var nextStep = '，請從案件清單開啟。';
@@ -2613,7 +2613,7 @@
     return '案件「' + projectId + '」已建立，但沒有開啟成功' + (reason ? '：' + reason : '') + nextStep;
   }
 
-  // 建立案件成功後接著開啟它。後端建立案件時已經把它當成目前開啟的案件，並握著它的案件鎖；沒有開啟成功時畫面上卻沒有案件，
+  // 建立案件成功後接著開啟它。後端建立案件時已經把它當成目前開啟的案件，並握著它的案件鎖。沒有開啟成功時畫面上卻沒有案件，
   // 所以不留在建立表單，而是照離開案件的做法請後端放掉它、回到案件清單，並在清單上方說明案件已經建立，請使用者從清單開啟。
   // 因為案件已經建立，這則說明用琥珀色提示，不用錯誤框。放不掉案件時和按「回首頁」放不掉一樣，留在目前畫面。
   // 已經有別的作業在進行時這次不會開始，什麼都不做。
@@ -2671,7 +2671,7 @@
             };
           })
         : [],
-      // 確認配對時往下填補空白的欄位；已確認的配對沒有這一項時是空清單。
+      // 確認配對時往下填補空白的欄位，已確認的配對沒有這一項時是空清單。
       fillDownFields: Array.isArray(source.fillDownFields) ? source.fillDownFields.slice() : []
     };
   }
@@ -2712,7 +2712,7 @@
   }
 
   // 更改前面已設定的資料，會清除後面步驟的篩選情境。已有篩選情境，或只有未儲存的第五步草稿時，
-  // 才提醒一句，不列細節。
+  // 才用一句話提醒。
   function downstreamResetNoticeHtml(state) {
     return state && Store.hasFilterWork(state.filter)
       ? '<p class="panel__hint panel__hint--wide" data-bind="downstream-reset-notice">更改已設定好的資料，會清除後面步驟的設定。</p>'
@@ -2850,7 +2850,7 @@
     if (!isLast) {
       var nextLabel = steps[index + 1].label;
       var gate = stepGate(state, index + 1);
-      // 第五步的未完成原因寫在步驟標題下方，頁尾不重複列出；能否前往下一步照 stepGate 判定，和其他步驟相同。
+      // 第五步的未完成原因寫在步驟標題下方，頁尾不重複列出。能否前往下一步照 stepGate 判定，和其他步驟相同。
       // 資料驗證執行過但不能繼續時，缺少的項目是一句完整的原因，照原句寫，不加「需先完成：」。
       statusHtml = gate.ok || steps[index].id === 'filter'
         ? ''
@@ -2925,7 +2925,7 @@
   }
 
   function reportHistory(state, kind) {
-    // 索引由舊到新追加；產生時間相同時，較晚追加的版本仍排在上面。
+    // 索引由舊到新追加。產生時間相同時，較晚追加的版本仍排在上面。
     return (state.reports || []).map(function (report, index) {
       return { report: report, index: index };
     }).filter(function (item) { return item.report && item.report.kind === kind; })
@@ -3016,7 +3016,7 @@
 
   // 把預篩選命中的分錄轉成 <table class="preview-table"> 的完整標記，呼叫端自行包 <div class="preview-table__wrap">。
   // 欄位順序：傳票號碼、項次、總帳日期、科目（代碼與名稱）、摘要、金額、借貸別。已配對的欄寫配對後的名稱，
-  // 科目把編號與名稱放在同一格，沒有單一的配對後名稱，照舊。借貸別的格子寫借或貸，
+  // 科目把編號與名稱放在同一格，沒有單一的配對後名稱，所以用固定欄名。借貸別的格子寫借或貸，
   // 報告上的名稱是金額欄的名稱，所以表頭和其他結果表與資料預覽一樣用欄位配對的名稱。
   // 表頭可以點選排序，鍵名對齊 query.prescreenPage 回傳的資料列。
   function previewTableHtml(previewRows) {

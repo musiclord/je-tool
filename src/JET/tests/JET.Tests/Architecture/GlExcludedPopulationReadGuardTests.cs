@@ -9,7 +9,7 @@ namespace JET.Tests.Architecture;
 /// GL 的範圍只由 <c>GlExcludedPopulation.SqlPredicate</c> 決定。產品原始碼裡每一段讀 gl 的 SQL，
 /// 都要在同一個 C# 陳述句裡帶上 GL 的範圍條件：直接寫 is_excluded、呼叫 GlExcludedPopulation.SqlPredicate、
 /// 只看未納入測試分錄的 GlExcludedPopulation.ExcludedSqlPredicate，或包裝 SqlPredicate 的 GlPopulationScopeSql.Predicate，
-/// 或是經名稱含 population 的參數傳入。刻意讀全部列的查詢列在允許清單並附理由；
+/// 或是經名稱含 population 的參數傳入。刻意讀全部列的查詢列在允許清單並附理由。
 /// 清單上的項目找不到對應查詢時也失敗，避免留下過期的例外。
 /// 表名不得當成值傳進讀取查詢：表名從參數傳入時，讀取寫在另一個陳述句，上面的掃描看不到。
 /// 所以另有一項檢查：GL 分錄表名單獨成為字串值的地方只能是不讀資料的用途，列在第二份允許清單。
@@ -80,8 +80,8 @@ public sealed partial class GlExcludedPopulationReadGuardTests
 
     // 下面第一則 Theory 案例就是表名當成值傳入的寫法。
     // GL 分錄表名是 gl，和資料集種類的值 "gl" 同字，逐字找 "gl" 會把資料集種類都當成表名。
-    // 所以三種情形才算表名：用表名常數
-    // JetSchemaCatalog.GlTableName；字串帶 schema 限定（"{s}.gl"）；或字串 "gl" 和其他表名字串、SQL 文字寫在同一句。
+    // 所以只有三種情形算表名：用表名常數
+    // JetSchemaCatalog.GlTableName、字串帶 schema 限定（"{s}.gl"），或字串 "gl" 和其他表名字串或 SQL 文字寫在同一句。
     [Fact]
     public void ProductionCode_DoesNotPassTheGlEntryTableNameAsAValue_ExceptListedNonReads()
     {
@@ -242,7 +242,7 @@ public sealed partial class GlExcludedPopulationReadGuardTests
         return reads;
     }
 
-    /// <summary>以分號與大括號切開原始碼，跳過字串、字元與註解；回傳每句的起點與去掉註解後的文字。</summary>
+    /// <summary>以分號與大括號切開原始碼並跳過字串、字元與註解，回傳每句的起點與去掉註解後的文字。</summary>
     private static IEnumerable<(int Offset, string Text)> Statements(string text)
     {
         var buffer = new StringBuilder();
@@ -487,7 +487,7 @@ public sealed partial class GlExcludedPopulationReadGuardTests
 
     /// <summary>
     /// 陳述句裡 GL 分錄表名被當成值的位置，沒有時回傳 -1。字串 "gl" 也是資料集種類的值，
-    /// 只在同一句還有別的表名字串或 SQL 文字時才算表名；表名常數與帶 schema 限定的字串一律算。
+    /// 只在同一句還有別的表名字串或 SQL 文字時才算表名。表名常數與帶 schema 限定的字串一律算表名。
     /// </summary>
     private static int TableNameValueIndex(string statement)
     {
@@ -516,7 +516,7 @@ public sealed partial class GlExcludedPopulationReadGuardTests
         return sqlContext ? bare.Index : -1;
     }
 
-    /// <summary>不和資料集種類值同字的案件資料庫表名；和 "gl" 寫在同一句時，表示這一句在傳表名。</summary>
+    /// <summary>不和資料集種類值同字的案件資料庫表名。這些表名和 "gl" 寫在同一句時，表示這一句在傳表名。</summary>
     private static readonly HashSet<string> OtherTableNames = JET.AuditCore.JetSchemaCatalog.All
         .Select(entry => entry.PhysicalName)
         .Except(Enum.GetValues<JET.Domain.DatasetKind>().Select(JET.Domain.DatasetKindNames.ToStorageName))

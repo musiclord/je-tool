@@ -5,7 +5,7 @@ namespace JET.Application;
 
 /// <summary>
 /// 在資料提交之後才寫的操作紀錄。寫入失敗時變更仍然有效，所以照樣回報成功並附上提醒，畫面才不會誤以為整個動作失敗。
-/// BestEffortProjectOperationLog 這層包裝會自己把失敗記進支援日誌並回 false；
+/// BestEffortProjectOperationLog 這層包裝會自己把失敗記進支援日誌並回 false。
 /// 沒有這層包裝的實作會往外丟錯誤，這時由這裡記下錯誤類型。
 /// </summary>
 internal static partial class CommittedOperationLog
@@ -33,7 +33,7 @@ internal static partial class CommittedOperationLog
 
     /// <summary>
     /// 確認配對後寫入重新配對的紀錄。recommit 為 true 時寫入，為 false 時不需要紀錄。
-    /// 為 null 表示確認前讀不到紀錄表，無法判斷這次算不算重新配對；這時不寫可能不實的紀錄，但照樣回傳提醒句。
+    /// 為 null 表示確認前讀不到紀錄表，無法判斷這次算不算重新配對。這時不寫可能不實的紀錄，但照樣回傳提醒句。
     /// </summary>
     public static async Task<string?> AppendMappingRecommitAsync(
         IProjectOperationLog operationLog, string projectId, bool? recommit, string dataset, long projectedRowCount, ILogger? logger) =>

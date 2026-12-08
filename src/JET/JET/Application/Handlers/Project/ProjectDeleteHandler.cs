@@ -47,8 +47,8 @@ public sealed class ProjectDeleteHandler : IApplicationActionHandler
         }
         catch (JetActionException error) when (error.Code is JetErrorCodes.FileReadError or JetErrorCodes.InvalidProjectSchema)
         {
-            // 設定檔損壞、版本較舊或期間無效的案件，畫面請使用者從備份還原或另建案件，舊的這份也要能從案件清單刪掉。
-            // 只處理確定是 SQLite 的案件；判斷不出來時維持原本的錯誤。
+            // 設定檔損壞、版本較舊或期間無效的案件，畫面會請使用者從備份還原或另建案件，所以舊的這份也要能從案件清單刪掉。
+            // 這裡只處理確定是 SQLite 的案件，判斷不出來時維持原本的錯誤。
             var localProvider = await _projectStore.FindLocalDatabaseProviderAsync(projectId, cancellationToken);
             if (localProvider is null)
             {
@@ -117,8 +117,8 @@ public sealed class ProjectDeleteHandler : IApplicationActionHandler
             SupportOperationStage.Enter("folder_delete");
             try
             {
-                // 支援紀錄保留到刪除案件時，跟著案件資料夾一起刪除。先停止寫入這個案件的紀錄檔，
-                // 刪除時它才不會被占用；之後這個案件的事件只留在記憶體。
+                // 案件的支援紀錄一直保留到刪除案件，並跟著案件資料夾一起刪除。
+                // 先停止寫入這個案件的紀錄，刪除時紀錄檔才不會被占用。之後這個案件的事件只留在記憶體。
                 if (_supportHistory is not null) await _supportHistory.ForgetAsync(projectId, CancellationToken.None);
                 await _projectStore.DeleteAsync(projectId, cancellationToken);
             }

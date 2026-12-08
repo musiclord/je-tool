@@ -68,7 +68,7 @@ public sealed class KeysetPagingFixedAnswerTests
             ["V2|2|bob", "V1|1|bob", "V3|2|alice", "V2|1|alice", "V3|1|∅", "V1|2|∅"],
             await WalkAsync(db, id, new PageSort("approvedBy", PageSortDirection.Descending), null));
 
-        // 不排序維持 entry_id 升冪；搜尋不分大小寫，只留 V2。
+        // 不排序時維持 entry_id 升冪，搜尋不分大小寫，只留下 V2。
         Assert.Equal(
             ["V1|1|bob", "V1|2|∅", "V2|1|alice", "V2|2|bob", "V3|1|∅", "V3|2|alice"],
             await WalkAsync(db, id, null, null));

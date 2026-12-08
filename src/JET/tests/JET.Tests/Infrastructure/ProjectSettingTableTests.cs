@@ -107,7 +107,7 @@ public sealed class ProjectSettingTableTests
         using var root = new TempProjectRoot();
         var (database, projectId) = await CreateAsync(root, withSettings: false);
         await ExecuteAsync(database, projectId, InsertRow("1"));
-        // 準備日與休息日可以改；建案後不能改的欄位先移除觸發器再寫入，模擬資料庫內容損壞。
+        // 準備日與休息日可以改。建案後不能改的欄位先移除觸發器再寫入，模擬資料庫內容損壞。
         await ExecuteAsync(database, projectId,
             "DROP TRIGGER trg_project_setting_fixed;" + $"UPDATE project_setting SET {column} = {value};");
 

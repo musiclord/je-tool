@@ -9,7 +9,7 @@ namespace JET.Application;
 /// 這裡只檢查並轉換資料的形狀：辨認條件類型，讀出比較值與分類清單。
 /// 哪些值可以用、哪些欄位必填、上下限是多少，由 Domain 的 FilterScenarioValidator 檢查。
 /// 形狀不對時一律丟出 invalid_scenario。只有存檔損毀或程式送錯資料才會出現的形狀錯誤，畫面只寫
-/// <see cref="FilterScenarioCorruption.RuleMessage"/>，原因代號記進支援日誌；
+/// <see cref="FilterScenarioCorruption.RuleMessage"/>，原因代號記進支援日誌。
 /// 使用者看得懂、也做得到的原因（已停用的條件類型），畫面寫出這個原因。
 /// 條件的錯誤帶「第 N 組第 M 條」位置，儲存時才標得到那一條條件。
 /// </summary>
@@ -48,7 +48,7 @@ public static class FilterScenarioPayloadParser
         var rationale = ReadString(scenario, "rationale") ?? string.Empty;
 
         // 情境的來源標記是選填的 source 欄位。ReadString 會去掉前後空白，全是空白時回 null。
-        // Domain 只認得 "common"；其他值都和 null 一樣，當成使用者自己寫的情境。
+        // Domain 只認得 "common"，其他值都和 null 一樣當成使用者自己寫的情境。
         var source = ReadString(scenario, "source");
 
         var groups = new List<FilterGroupSpec>();
@@ -184,7 +184,7 @@ public static class FilterScenarioPayloadParser
             "preparerEqualsApprover" => FilterConditionType.PreparerEqualsApprover,
             "fieldValue" => FilterConditionType.FieldValue,
             "accountSide" => FilterConditionType.AccountSide,
-            // 有寫類型但不在上面清單裡的，是已停用的條件類型，畫面請使用者刪除這一條；完全沒寫類型只會是內容損毀。
+            // 有寫類型但不在上面清單裡的，是已停用的條件類型，畫面請使用者刪除這一條。完全沒寫類型只會是內容損毀。
             "" => throw FilterScenarioCorruption.Exception(label, "condition_type_missing"),
             _ => throw Positioned(label, "此條件的類型已停用，請刪除此條件")
         };
@@ -202,7 +202,7 @@ public static class FilterScenarioPayloadParser
         IReadOnlyList<string>? typedValues = null;
         if (type == FilterConditionType.FieldValue)
         {
-            // 欄位值條件裡放比較值的屬性（value、from、to、values）必須是字串或字串陣列；
+            // 欄位值條件裡放比較值的屬性（value、from、to、values）必須是字串或字串陣列。
             // 是 null 或其他型別時，這裡就丟出條件內容損毀的錯誤。字串照原樣保留，前後空白也不去掉。
             // 運算子這類固定代號寫得對不對、這個運算子該帶哪一種比較值，由 Domain 的驗證依欄位型別判斷。
             fieldId = ReadTypedString(rule, "fieldId", label);
@@ -277,7 +277,7 @@ public static class FilterScenarioPayloadParser
     }
 
     /// <summary>
-    /// 讀欄位值條件的字串屬性。字串照原樣回傳；沒有這個屬性時回 null。
+    /// 讀欄位值條件的字串屬性。字串照原樣回傳，沒有這個屬性時回 null。
     /// 屬性存在但值是 null、數字、布林等不是字串的 JSON 值時，丟出條件內容損毀的錯誤，因為這些條件的比較值必須是字串。
     /// 這裡不能用 ReadString：ReadString 會把全是空白的字串當成 null，「帶了空白值」就會被讀成「沒帶」，
     /// 「是空白」這類不需要比較值的運算子帶了比較值時就檢查不出來。
@@ -299,7 +299,7 @@ public static class FilterScenarioPayloadParser
 
     /// <summary>
     /// 欄位值條件的 values 陣列，元素都必須是字串。沒有這個屬性時回 null。
-    /// 個數超過 <see cref="FilterScenarioLimits.MaxCompiledParameters"/> 時在這裡就丟出條件內容損毀的錯誤；
+    /// 個數超過 <see cref="FilterScenarioLimits.MaxCompiledParameters"/> 時在這裡就丟出條件內容損毀的錯誤。
     /// 每條清單畫面看得懂的上限由 Domain 的驗證檢查。
     /// </summary>
     private static IReadOnlyList<string>? ParseTypedValues(JsonElement rule, string label)

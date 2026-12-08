@@ -7,7 +7,7 @@ namespace JET.Infrastructure;
 
 /// <summary>
 /// 處理紀錄模組：操作成功完成後，把這次處理 GL 或 TB 的經過寫給使用者看，寫法參考舊版的歷程紀錄。
-/// 它只接在兩個地方：dispatcher 在操作成功後交來的輸入與回應，以及畫面收到的匯出進度；審計邏輯不呼叫它。
+/// 它只接在兩個地方：dispatcher 在操作成功後交來的輸入與回應，以及畫面收到的匯出進度。審計邏輯不呼叫它。
 /// <list type="bullet">
 /// <item>哪些操作要寫、每一筆寫什麼，由 <see cref="ProcessingLogEntries"/> 決定。查詢、開案與失敗的操作不寫。</item>
 /// <item>情境的條件文字、資料庫條件式與兩個筆數，讀的是畫面打開已儲存情境時用的同一個查詢，所以紀錄和畫面一字不差。</item>
@@ -21,7 +21,7 @@ public sealed partial class ProcessingLogRecorder : IProcessingLog
 {
     private const string FilterVoucherPageAction = "query.filterVoucherPage";
 
-    // 寫不進去的紀錄最多留這麼多筆；再多就放棄最舊的，避免檔案持續被鎖定時占用記憶體。
+    // 寫不進去的紀錄最多留這麼多筆，再多就放棄最舊的，避免檔案持續被鎖定時占用記憶體。
     private const int MaxPendingEntries = 200;
 
     private static readonly JsonSerializerOptions WireOptions = new(JsonSerializerDefaults.Web);

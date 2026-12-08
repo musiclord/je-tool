@@ -7,9 +7,9 @@ namespace JET.Tests.Application;
 /// 一個 action 收到的資料或送回的資料長什麼樣子：每一層可能是哪些 JSON 型別、物件有哪些欄位、哪些欄位不是每次都有、
 /// 陣列的元素長什麼樣子。只記型別與欄位名稱，不記任何值。
 /// 前端測試的假後端用寫出來的檔案核對自己假造的回應與送出的資料。
-/// 寫出的格式：只會是字串、數字、布林或 null 的位置寫成一個字串，例如 <c>"string|null"</c>；
+/// 寫出的格式：只會是字串、數字、布林或 null 的位置寫成一個字串，例如 <c>"string|null"</c>。
 /// 可能是物件或陣列的位置寫成物件，<c>kind</c> 是型別，<c>fields</c> 是欄位，<c>optional</c> 列出不是每次都有的欄位，
-/// <c>items</c> 是陣列元素，<c>values</c> 是以資料為鍵的物件的值；只見過空陣列或空物件時寫 null。
+/// <c>items</c> 是陣列元素，<c>values</c> 是以資料為鍵的物件的值。只見過空陣列或空物件時寫 null。
 /// </summary>
 internal sealed class ShapeNode
 {
@@ -48,7 +48,7 @@ internal sealed class ShapeNode
                     var childPath = path + "." + property.Name;
                     if (!IsFieldName(property.Name))
                     {
-                        // 程式欄位一律是小寫開頭的英數字；像資料的鍵（來源欄名、識別碼）表示這是以資料為鍵的物件。
+                        // 程式欄位一律是小寫開頭的英數字。鍵像來源欄名或識別碼這類資料時，表示這是以資料為鍵的物件。
                         throw new InvalidOperationException(
                             $"{childPath} 的鍵不像程式欄位；以資料為鍵的物件要列進 ActionShapeJourney.MapPaths。");
                     }
@@ -186,7 +186,7 @@ internal sealed class ShapeNode
 
 /// <summary>
 /// 依序記下每個 action 收到的資料與送回的資料，合併成每個 action 一組形狀。同一個 action 被呼叫多次時，
-/// 欄位與型別取聯集；某個欄位只要有一次沒出現，就不算「每次都有」。
+/// 欄位與型別取聯集。某個欄位只要有一次沒出現，就不算「每次都有」。
 /// </summary>
 internal sealed class ActionShapeRecorder(IReadOnlySet<string> mapPaths)
 {
@@ -201,7 +201,7 @@ internal sealed class ActionShapeRecorder(IReadOnlySet<string> mapPaths)
         shapes.Response.Add(response, mapPaths.Contains, action + " response");
     }
 
-    /// <summary>後端擋下、沒有回應的送出只記收到的資料；畫面在那種情形送出的欄位，前端測試才核對得到。</summary>
+    /// <summary>後端擋下、沒有回應的送出只記收到的資料，讓前端測試也核對得到畫面在那種情形送出的欄位。</summary>
     public void RecordRejectedRequest(string action, JsonElement request) =>
         ShapesOf(action).Request.Add(request, mapPaths.Contains, action + " request");
 
@@ -217,7 +217,7 @@ internal sealed class ActionShapeRecorder(IReadOnlySet<string> mapPaths)
         return shapes;
     }
 
-    /// <summary>路徑格式是「action request|response」加上 .欄位與 []；在那一層加上流程走不到、但正式後端會回的型別。</summary>
+    /// <summary>在路徑指到的那一層加上流程走不到、但正式後端會回的型別。路徑格式是「action request|response」加上 .欄位與 []。</summary>
     public void Declare(string path, string kind)
     {
         var space = path.IndexOf(' ', StringComparison.Ordinal);
@@ -235,7 +235,7 @@ internal sealed class ActionShapeRecorder(IReadOnlySet<string> mapPaths)
         }
     }
 
-    /// <summary>每個 action 一段，鍵依字母排序、縮排兩格；同樣的紀錄一定寫出同樣的文字，才能逐字比對。</summary>
+    /// <summary>每個 action 一段，鍵依字母排序、縮排兩格。同樣的紀錄一定寫出同樣的文字，才能逐字比對。</summary>
     public string Serialize()
     {
         using var stream = new MemoryStream();

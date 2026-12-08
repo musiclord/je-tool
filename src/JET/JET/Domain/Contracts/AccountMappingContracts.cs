@@ -105,7 +105,7 @@ public interface IAccountMappingStore
 {
     /// <summary>
     /// 匯入會整份取代原有的科目配對。寫入 staging、投影到 target、寫批次紀錄與新增自訂分類都在同一個交易裡完成。
-    /// 分類空白的列保留在 staging，投影成 builtin.others；分類欄裡出現案件還沒有的名稱時，新增為自訂分類。
+    /// 分類空白的列保留在 staging，投影成 builtin.others。分類欄裡出現案件還沒有的名稱時，新增為自訂分類。
     /// 任一列無法讀取時整批 rollback，回報 projection_failed 並在訊息裡列出前 10 筆，分類也不會新增。
     /// 同一個科目代號重複出現時，後面的列覆蓋前面的列。
     /// </summary>

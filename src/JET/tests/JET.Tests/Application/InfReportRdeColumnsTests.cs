@@ -91,7 +91,7 @@ public sealed class InfReportRdeColumnsTests
 
         Assert.Equal("A1:W111", outputMain.GetFirstChild<SheetDimension>()?.Reference?.Value);
 
-        // 「攸關資料元素」與「非財務類型RDE」兩個表頭延伸到最後一個新欄；新欄的第 51、52 列各自合併，
+        // 「攸關資料元素」與「非財務類型RDE」兩個表頭延伸到最後一個新欄。新欄的第 51、52 列各自合併，
         // 和 L 欄一樣。測試結果與說明欄的合併範圍跟著右移。
         var replaced = new Dictionary<string, string>(StringComparer.Ordinal)
         {
@@ -139,7 +139,7 @@ public sealed class InfReportRdeColumnsTests
             Assert.True(ColumnFor(outputMain, column).Width!.Value >= templateLWidth);
         }
 
-        // 新欄表頭的框線與底色照 L 欄；資料格的金額照 F 欄、日期照 G 欄、文字照 L 欄的樣式。
+        // 新欄表頭的框線與底色照 L 欄，資料格則是金額照 F 欄、日期照 G 欄、文字照 L 欄的樣式。
         // 移過去的測試結果與說明欄保留範本原本的樣式。
         foreach (var row in new uint[] { 49, 50, 51, 52 })
         {

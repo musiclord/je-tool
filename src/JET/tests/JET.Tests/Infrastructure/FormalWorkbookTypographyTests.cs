@@ -9,7 +9,7 @@ namespace JET.Tests.Infrastructure;
 public sealed class FormalWorkbookTypographyTests
 {
     /// <summary>
-    /// Excel 一列最高 409 點。11 點字每行 16.5 點：24 行是 396 點，照行數加高；25 行算起來 412.5 點，超過上限，寫成 409 點。
+    /// Excel 一列最高 409 點。11 點字每行 16.5 點，24 行是 396 點，照行數加高。25 行算起來 412.5 點，超過上限，所以寫成 409 點。
     /// </summary>
     [Theory]
     [InlineData(11D, 24, 396D)]

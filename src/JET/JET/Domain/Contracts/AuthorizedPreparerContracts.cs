@@ -72,7 +72,7 @@ public interface IAuthorizedPreparerStore
     Task<long> CountAsync(string projectId, CancellationToken cancellationToken);
 
     /// <summary>
-    /// 供 project.load 重開案件時使用。名單已匯入時回傳 <see cref="AuthorizedPreparerState"/>，RowCount 是名單筆數；
+    /// 供 project.load 重開案件時使用。名單已匯入時回傳 <see cref="AuthorizedPreparerState"/>，RowCount 是名單筆數。
     /// 還沒匯入、也就是 0 筆時回傳 null。筆數直接取 authorized_preparer 的 COUNT，fileName 與 importedUtc 不會存進資料庫。
     /// </summary>
     Task<AuthorizedPreparerState?> FindStateAsync(string projectId, CancellationToken cancellationToken);

@@ -7,7 +7,7 @@ namespace JET.Tests.Infrastructure;
 
 /// <summary>
 /// 篩選情境 replace-all 不會留下新舊版混在一起的資料。情境定義換版時，舊的
-/// filter_hit 必須在同一個交易裡清除；新情境寫入失敗時，兩張表都要回到舊版。
+/// filter_hit 必須在同一個交易裡清除。新情境寫入失敗時，兩張表都要回到舊版。
 /// </summary>
 public sealed class FilterScenarioStoreTests
 {

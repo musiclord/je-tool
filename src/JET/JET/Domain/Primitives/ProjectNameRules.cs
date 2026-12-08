@@ -13,7 +13,7 @@ public static partial class ProjectNameRules
     /// <summary>案件名稱空白時的訊息。建案畫面送出前的檢查照抄這一句。</summary>
     public const string BlankNameMessage = "案件名稱不可為空白。";
 
-    // 只允許 Unicode 文字、數字、空白、底線、連字號以及半形與全形括號；其餘字元（含 . / \ : * ? " < > |）一律拒絕。
+    // 只允許 Unicode 文字、數字、空白、底線、連字號以及半形與全形括號，其餘字元（含 . / \ : * ? " < > |）一律拒絕。
     [GeneratedRegex(@"^[\p{L}\p{N} _\-()（）]+$")]
     private static partial Regex AllowedPattern();
 
@@ -26,7 +26,7 @@ public static partial class ProjectNameRules
 
     public static bool IsValid(string? name) => Validate(name) is null;
 
-    /// <summary>名稱合法時回傳 null；不合法時回傳中文錯誤說明，供 project.create 提示使用者。</summary>
+    /// <summary>名稱合法時回傳 null，不合法時回傳中文錯誤說明，供 project.create 提示使用者。</summary>
     public static string? Validate(string? name)
     {
         if (string.IsNullOrWhiteSpace(name))

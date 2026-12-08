@@ -153,7 +153,7 @@ public sealed class ValidationProgramTests
         Assert.All(result.AmountDistribution.Bins, bin => Assert.Null(bin.EcdfPct));
     }
 
-    // 配對沒確認的情境一律當成已匯入 TB；沒有匯入的原因句另由 WorkflowWithoutTbTests 檢查。
+    // 配對沒確認的情境一律當成已匯入 TB，沒有匯入 TB 的原因句另由 WorkflowWithoutTbTests 檢查。
     private static ValidationRequest Request(bool hasTbMapping = true) => new(
         ProjectId: "project",
         HasGlMapping: true,

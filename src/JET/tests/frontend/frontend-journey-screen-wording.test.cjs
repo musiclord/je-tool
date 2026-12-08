@@ -85,7 +85,7 @@ test('the current step heading uses the overview status words instead of a separ
   }
 });
 
-// 資料驗證執行過但不能繼續時，後端給的原因是一句完整的話。標題旁照原句寫，不接在「尚缺：」後面；
+// 資料驗證執行過但不能繼續時，後端給的原因是一句完整的話。標題旁照原句寫，不接在「尚缺：」後面，
 // 流程總覽同一步的提示也只寫那一句。
 test('a backend reason beside the heading and in the overview stands as its own sentence instead of following 尚缺', () => {
   const f = remapAppFixture();

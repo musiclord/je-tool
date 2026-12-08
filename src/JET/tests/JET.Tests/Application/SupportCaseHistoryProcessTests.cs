@@ -10,8 +10,8 @@ namespace JET.Tests.Application;
 
 /// <summary>
 /// 支援日誌在程式結束、重新啟動後仍要保有案件一開始的事件。這個測試由三個獨立程式依序操作同一個案件：
-/// 第一個建立案件、操作到超過記憶體保留的筆數、失敗後重試、取消、切到另一個案件再回來，正常離開；第二個開啟案件後
-/// 被強制結束；第三個重新開啟並匯出。匯出檔逐行與事先寫好的完整事件順序比對。
+/// 第一個建立案件、操作到超過記憶體保留的筆數、失敗後重試、取消、切到另一個案件再回來，最後正常離開。第二個開啟案件後
+/// 被強制結束。第三個重新開啟並匯出。匯出檔逐行與事先寫好的完整事件順序比對。
 /// 子程式就是測試程式本身，以環境變數指定角色，只執行這個測試方法。
 /// </summary>
 public sealed class SupportCaseHistoryProcessTests
@@ -21,7 +21,7 @@ public sealed class SupportCaseHistoryProcessTests
     private const string CaseVariable = "JET_TESTS_SUPPORT_HISTORY_CASE";
     private const string ResultVariable = "JET_TESTS_SUPPORT_HISTORY_RESULT";
 
-    // 記憶體裡的支援日誌最多保留 2,000 筆；第一個程式記下的事件超過這個數量。
+    // 記憶體裡的支援日誌最多保留 2,000 筆，第一個程式記下的事件要超過這個數量。
     private const int RecentCalls = 1_050;
 
     private static readonly TimeSpan ChildLimit = TimeSpan.FromMinutes(3);
@@ -280,7 +280,7 @@ public sealed class SupportCaseHistoryProcessTests
         return new Child(Process.Start(start)!);
     }
 
-    /// <summary>子程式與它的輸出；輸出邊跑邊讀，避免輸出緩衝區滿了卡住子程式。</summary>
+    /// <summary>子程式與它的輸出。輸出邊跑邊讀，避免緩衝區滿了卡住子程式。</summary>
     private sealed class Child : IDisposable
     {
         private readonly Task<string> _output;

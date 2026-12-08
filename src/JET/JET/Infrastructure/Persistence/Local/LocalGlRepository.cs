@@ -25,7 +25,7 @@ public sealed class LocalGlRepository(ILocalProjectDatabase database, ILogger<Lo
 
     private static readonly JsonSerializerOptions JsonOptions = JetJsonStorage.Options;
 
-    /// <summary>批次寫入 gl 時的欄位順序，交給 <see cref="IBulkRowWriter"/> 的值照這個順序排；entry_id 由資料庫自動編號。</summary>
+    /// <summary>批次寫入 gl 時的欄位順序，交給 <see cref="IBulkRowWriter"/> 的值照這個順序排。entry_id 由資料庫自動編號。</summary>
     private static readonly string[] TargetColumns =
     [
         "batch_id", "source_row_number",
@@ -129,7 +129,7 @@ public sealed class LocalGlRepository(ILocalProjectDatabase database, ILogger<Lo
         var insertedCount = 0;
         // 只指定一側的代碼時，會逐列記錄人工或自動清單代碼是否出現在來源裡，提交後顯示不阻擋流程的提醒。
         var manualAutoCodes = new ManualAutoListedCodeAudit(spec);
-        // 使用者勾選的欄位把空白補成同一來源內上一列的值；暫存表不動，只改交給投影器的那一列。
+        // 使用者勾選的欄位把空白補成同一來源內上一列的值。補值只改交給投影器的那一列，暫存表維持原樣。
         var fillDown = GlStagingFillDown.Create(spec);
         // 累計存入筆數與合計核對要用的數字：每讀一列暫存表，來源列數加一。每成功寫入一筆，累加借方與貸方總額。
         long pbcRowCount = 0;
@@ -393,7 +393,7 @@ public sealed class LocalGlRepository(ILocalProjectDatabase database, ILogger<Lo
             await ct.ExecuteNonQueryAsync(cancellationToken);
         }
 
-        // 檢查有沒有必填的文字欄整欄都是空白；有的話可能是配錯欄，例如配到來源裡標頭重複、內容空白的那一欄。
+        // 檢查有沒有必填的文字欄整欄都是空白，有的話可能是配錯欄，例如配到來源裡標頭重複、內容空白的那一欄。
         // 這只是提醒，不會阻擋確認配對。檢查會在同一個交易裡讀取 gl。
         // 一筆都沒寫入時不檢查：沒有資料可以判斷，免得把「沒有資料」報成每一欄都配錯。
         IReadOnlyList<string> warnings = [];
@@ -443,7 +443,7 @@ public sealed class LocalGlRepository(ILocalProjectDatabase database, ILogger<Lo
             transaction,
             committedMapping,
             cancellationToken);
-        // 日期提醒和配對在同一個交易寫下，重開案件時第三步列出的就是這次確認的提醒；
+        // 日期提醒和配對在同一個交易寫下，重開案件時第三步列出的就是這次確認的提醒。
         // 這次確認失敗而回復時，上一次的配對與提醒一起留著。
         var notices = dateNotices.Notices();
         await LocalMappingStateStore.SaveGlDateNoticesWithinAsync(

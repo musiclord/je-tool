@@ -8,7 +8,7 @@ namespace JET.Tests.Infrastructure;
 
 /// <summary>
 /// 底稿與報告每寫一格都會問一次樣式。同一個範本樣式配同一組修改，第二次起要直接回答，
-/// 不能每一格都把整張樣式表列舉一遍；否則寫出時間會跟著「列數乘以樣式數」成長。
+/// 不能每一格都把整張樣式表列舉一遍，否則寫出時間會跟著「列數乘以樣式數」成長。
 /// </summary>
 public sealed class WorkbookStylePatcherRepeatedPatchTests
 {

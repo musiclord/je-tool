@@ -12,7 +12,7 @@ namespace JET.Application;
 /// 沒有指定 sort 時依 voucher_number 由小到大排列，傳票號碼是 NULL 的分錄不列入。下一頁從上一頁最後一筆的排序鍵接著讀（keyset 分頁）。
 /// cursor 的內容前端不解讀，照原樣帶回。pageSize 預設 200，最多也是 200。
 ///
-/// 和 query.filterHitsPage 一樣，讀第一頁時只有在存下的命中結果已經過期，才重算全部已儲存情境；
+/// 和 query.filterHitsPage 一樣，讀第一頁時只有在存下的命中結果已經過期，才重算全部已儲存情境。
 /// 命中零筆或搜尋不到結果都不算過期。cursor 格式不對時回 invalid_payload，不會改成從第一頁重讀。
 /// </summary>
 public sealed class QueryHighRiskSummaryVoucherPageHandler(

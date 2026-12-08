@@ -9,7 +9,7 @@ namespace JET.Tests.Infrastructure;
 /// 資料可靠性抽樣清單與底稿 step2 一個查詢讀完一次驗證的全部樣本時，讀出的樣本與順序，要和畫面用的分頁查詢逐頁讀完相同。
 /// 預期值由下面的資料直接數出：
 ///
-///   第一次驗證抽了 entry 5、2、4，其中 entry 4 未納入測試，不列入；依 entry_id 排列是 entry 2、5
+///   第一次驗證抽了 entry 5、2、4，其中 entry 4 未納入測試而不列入，依 entry_id 排列是 entry 2、5
 ///   第二次驗證抽了 entry 1、3，不屬於第一次驗證，不列入
 /// </summary>
 public sealed class InfSampleStreamTests

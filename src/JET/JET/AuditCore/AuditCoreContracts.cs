@@ -4,7 +4,7 @@ namespace JET.AuditCore;
 
 /// <summary>
 /// 呼叫 Plan 時要用的案件現況，裡面沒有 GL 與 TB 的資料列。<paramref name="AvailableGlFields"/> 是
-/// <see cref="JetFieldCatalog.AvailableGlFields"/> 算出的可用欄位；傳 null 時不檢查 GL 欄位，只給沒有配對資料的獨立測試使用。
+/// <see cref="JetFieldCatalog.AvailableGlFields"/> 算出的可用欄位。傳 null 時不檢查 GL 欄位，只給沒有配對資料的獨立測試使用。
 /// <paramref name="CategoryLabels"/> 是 N/A 原因裡寫的分類名稱，null 時用內建名稱。
 /// </summary>
 public sealed record AuditProjectSnapshot(

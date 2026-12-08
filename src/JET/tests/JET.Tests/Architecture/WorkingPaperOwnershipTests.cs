@@ -33,8 +33,8 @@ public sealed class WorkingPaperOwnershipTests
 
     /// <remarks>
     /// handler 從作用中案件的資料庫組取 writer、planning port 與 repository，
-    /// 建構式只收案件 store、session 與事件。這裡檢查：建構式只有一個且為 internal；
-    /// 讀原始碼確認 handler 只用到資料庫組的這 9 個屬性，並核對各屬性的型別；
+    /// 建構式只收案件 store、session 與事件。這裡檢查建構式只有一個且為 internal，
+    /// 並讀原始碼確認 handler 只用到資料庫組的這 9 個屬性、核對各屬性的型別。
     /// 其中 5 個依賴在資料庫組裡必須是非 null 的 required 屬性。
     /// </remarks>
     [Fact]

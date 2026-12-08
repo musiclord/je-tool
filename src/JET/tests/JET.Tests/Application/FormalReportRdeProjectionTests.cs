@@ -135,8 +135,8 @@ public sealed class FormalReportRdeProjectionTests
     }
 
     // Excel 的日期從 1900-03-01 起才和實際日期一致，更早的日期換不成正確的序列值，西元 100 年以前還會換算失敗。
-    // 這種日期在底稿照存下來的年月日寫成文字，匯出照常完成；確認配對後的日期提醒寫出欄位、值與筆數。
-    // 年份早於 1900 的列為年份不尋常；1900-01-01 到 1900-02-28 年份不算不尋常，列為底稿寫成文字。
+    // 這種日期在底稿照存下來的年月日寫成文字，匯出照常完成。確認配對後的日期提醒寫出欄位、值與筆數。
+    // 年份早於 1900 的列為年份不尋常。1900-01-01 到 1900-02-28 的年份不算不尋常，列為底稿寫成文字。
     [Theory]
     [InlineData("0025-04-02", "unusualYear")]
     [InlineData("1850-04-02", "unusualYear")]
@@ -287,7 +287,7 @@ public sealed class FormalReportRdeProjectionTests
     }
 
     // 這則核對其他 JET 自己寫的工作表：10 點的明細頁，例如 R1 到 R7、各張 #Criteria Select
-    // 與 Source_Quality，列高 15 點；12 點的「可靠性樣本_所有欄位」是 18 點。程式用字級的 1.5 倍算出這些值。
+    // 與 Source_Quality，列高 15 點，12 點的「可靠性樣本_所有欄位」則是 18 點。程式用字級的 1.5 倍算出這些值。
     [Fact]
     public async Task FormalReports_JetWrittenDetailSheets_UseTheRowHeightOfTheirFontSize()
     {
@@ -319,7 +319,7 @@ public sealed class FormalReportRdeProjectionTests
         using (var report = new XLWorkbook(prescreenPath))
         {
             var detailNames = new[] { "R1", "R2", "R3", "R4", "R5", "R6", "R7" };
-            // 這份合成案件只有部分預篩選有命中，沒有命中的明細頁不產生；出現的明細頁都要是 15 點。
+            // 這份合成案件只有部分預篩選有命中，沒有命中的明細頁不會產生。出現的明細頁都要是 15 點。
             var detailSheets = report.Worksheets.Where(sheet => detailNames.Contains(sheet.Name)).ToArray();
             Assert.NotEmpty(detailSheets);
             Assert.All(detailSheets, sheet => Assert.Equal(15D, sheet.RowHeight));

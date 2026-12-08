@@ -134,7 +134,7 @@ internal sealed partial class GlRulePredicates
         }
         else if (FieldValueConditions.IsAffix(op))
         {
-            // 開頭符合與結尾符合可以接受多個值，用 OR 串接；排除時每一個值都不能符合。
+            // 開頭符合與結尾符合可以接受多個值，用 OR 串接。排除時每一個值都不能符合。
             // 只有一個值時，SQL 不另外加括號。
             var values = FieldValueConditions.AffixValues(rule);
             if (values.Count == 0) throw Invalid("field_value_value_invalid");
@@ -162,7 +162,7 @@ internal sealed partial class GlRulePredicates
             positive = $"{column} {comparison} {Param(rule.TypedValue)}";
         }
         // 日期和其他欄位空白的分錄不列入，除非使用者勾選「空白也符合」。
-        // 文字欄位的否定比較在畫面上預設勾選，畫面一律會送出勾選結果；沒有帶這個值時當成不列入。
+        // 文字欄位的否定比較在畫面上預設勾選，畫面一律會送出勾選結果。沒有帶這個值時當成不列入。
         var includeBlank = rule.IncludeBlank ?? false;
         return Complete($"(CASE WHEN ({blank}) THEN {(includeBlank ? 1 : 0)} WHEN ({positive}) THEN 1 ELSE 0 END = 1)", includeBlank);
     }

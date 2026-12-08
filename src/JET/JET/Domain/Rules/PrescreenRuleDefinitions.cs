@@ -25,7 +25,7 @@ public sealed record PrescreenRuleDefinition(
 {
     /// <summary>
     /// 情境只有一組、這組只有這一條條件時，報告摘要的列數、第五步的分錄筆數與底稿的逐列標記改算整張命中傳票的全部分錄。
-    /// 只有「未預期借貸組合」照舊版這樣算；和其他條件組合時仍只算直接命中的分錄。
+    /// 只有「未預期借貸組合」照舊版這樣算，它和其他條件組合時仍只算直接命中的分錄。
     /// 這個判斷寫在規則定義裡，<c>JetAuditProgram.UsesLegacyWholeVoucherRows</c> 直接讀這個屬性，不必比對規則代號。
     /// </summary>
     public bool ListsWholeHitVouchersWhenAlone { get; init; }
@@ -38,7 +38,7 @@ public sealed record PrescreenRuleDefinition(
 /// 都從這裡衍生。前端 ui-core.js 的 PRESCREEN_RULES 另外照抄十條逐筆規則的鍵、標籤與需求。
 /// 第四步照舊版只留下依筆數排序的兩份彙總，不另外挑出 11 筆以下的人員與科目。
 /// 第五步欄位條件的常用查法「較少使用的科目」「編製分錄較少的人員」屬於「科目與人員統計」條件，不在這份規則清單裡。
-/// 需求照原因列出的順序排列。核心欄位一律列出；必填欄位在確認配對時一定有來源欄，列出來只是讓每條規則用到的東西都寫在同一處。
+/// 需求照原因列出的順序排列。核心欄位一律列出。必填欄位在確認配對時一定有來源欄，列出來只是讓每條規則用到的東西都寫在同一處。
 /// </summary>
 public static class PrescreenRuleDefinitions
 {
@@ -61,7 +61,7 @@ public static class PrescreenRuleDefinitions
         {
             ListsWholeHitVouchersWhenAlone = true
         },
-        // 0 的個數由 GL 算出。知道個數時，條件標籤由 FilterConditionLabels.PrescreenLabel 寫成「金額尾數連續 N 個 0」；
+        // 0 的個數由 GL 算出。知道個數時，條件標籤由 FilterConditionLabels.PrescreenLabel 寫成「金額尾數連續 N 個 0」。
         // 這裡放的是不知道個數時用的規則名稱。
         RowTag(PrescreenRuleKeys.TrailingZeros, "trailing_zeros", "分錄金額中有連續 0 的尾數",
             "分錄金額中有連續 0 的尾數", "R4",

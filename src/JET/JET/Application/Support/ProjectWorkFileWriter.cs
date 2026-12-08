@@ -4,7 +4,7 @@ namespace JET.Application;
 
 /// <summary>
 /// 寫出案件資料夾裡給使用者編輯的工作檔，也就是科目配對與行事曆範本。先寫進暫存檔，寫完再改名蓋過同名檔。
-/// 這類檔案不列入報告清單，JET 也不核對內容；使用者用 Excel 開啟、填寫、存回原檔再匯回，都是預期中的用法。
+/// 這類檔案不列入報告清單，JET 也不核對內容。使用者用 Excel 開啟、填寫、存回原檔再匯回，都是預期中的用法。
 /// </summary>
 internal static class ProjectWorkFileWriter
 {

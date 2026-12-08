@@ -26,7 +26,7 @@ public abstract record LockOutcome
 public interface ILockService
 {
     /// <summary>
-    /// 取得案件鎖。沒有人持有或自己已經持有時回傳 <see cref="LockOutcome.Acquired"/>；
+    /// 取得案件鎖。沒有人持有或自己已經持有時回傳 <see cref="LockOutcome.Acquired"/>，
     /// 另一個 JET 正持有時回傳 <see cref="LockOutcome.Held"/>，並附上持鎖者資訊。
     /// </summary>
     Task<LockOutcome> AcquireAsync(string projectId, string principal, CancellationToken cancellationToken);

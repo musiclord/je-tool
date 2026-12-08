@@ -4,7 +4,7 @@ using Xunit;
 namespace JET.Tests.Architecture;
 
 /// <summary>
-/// 多倍率縮放的靜態版面檢查。這裡只檢查收縮、換行、自己捲動與 containment 這幾種版面寫法；
+/// 多倍率縮放的靜態版面檢查。這裡只檢查收縮、換行、自己捲動與 containment 這幾種版面寫法。
 /// 實際 75% 到 200% 的 WebView2 ZoomFactor 與 Windows DPI 不在這裡檢查。
 /// </summary>
 public sealed class ResponsiveLayoutFrontendTests
@@ -187,7 +187,7 @@ public sealed class ResponsiveLayoutFrontendTests
             HasProperty(RuleBodies(css, ".stepflow"), "max-width", @"[^;]+"),
             ".stepflow 不設最大寬度，多出的寬度全部給內容。");
 
-        // 步驟列的箭頭固定在右緣第一行，不參與換行；列內各項目對齊第一行。
+        // 步驟列的箭頭固定在右緣第一行不跟著換行，列內各項目也對齊第一行。
         Assert.Matches(
             new Regex(
                 @"(?ms)^\.stepflow-item__caret,\s*\.stepflow-item__spacer-caret\s*\{[^}]*position:\s*absolute;[^}]*right:\s*0;",
@@ -237,7 +237,7 @@ public sealed class ResponsiveLayoutFrontendTests
 
     /// <summary>
     /// 傳票表展開分錄時，分錄列和傳票列一樣高、欄寬不變，分錄再多也不會擠開其他傳票。
-    /// 符合條件的分錄若寫成兩行，列高會比其他列高；分錄的科目與摘要一出現，整張表也會跟著變寬。
+    /// 符合條件的分錄若寫成兩行，列高會比其他列高。分錄的科目與摘要一出現，整張表也會跟著變寬。
     /// 表格比外框寬時，瀏覽器只把儲存格的 width 當建議值，所以只有分錄才有內容的欄由表頭的支撐留好寬度。
     /// </summary>
     [Fact]

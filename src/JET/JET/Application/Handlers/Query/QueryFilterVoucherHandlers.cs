@@ -29,8 +29,8 @@ public sealed class QueryFilterVoucherRowsPageHandler(ProjectSession session) : 
 }
 
 /// <summary>
-/// 命中傳票分頁（傳票摘要與展開分錄）。草稿用同一個編譯器即時判斷條件；已儲存的情境讀儲存時存下的命中與
-/// 符合第幾組第幾條，不重新判斷條件。每一頁綁定情境、資料版本與查詢版本，上游變更後游標失效；
+/// 命中傳票分頁（傳票摘要與展開分錄）。草稿用同一個編譯器即時判斷條件，已儲存的情境則直接讀儲存時存下的命中與
+/// 符合第幾組第幾條。每一頁綁定情境、資料版本與查詢版本，上游變更後游標失效。
 /// 已儲存情境的頁面只綁這個情境自己的版本，存或移除別的情境不會讓它過期。清單只列命中的傳票。
 /// 案件編號由 handler 從作用中案件快照傳入。
 /// </summary>
@@ -111,7 +111,7 @@ public sealed class FilterVoucherQueryService(IFilterVoucherRepository repositor
             }
             catch (JsonException exception) { throw Stale(exception); }
         }
-        // 傳票摘要頁可排序、可依傳票號碼查看；展開分錄頁固定依分錄順序，不採用 sort 與 search。
+        // 傳票摘要頁可排序、可依傳票號碼查看。展開分錄頁固定依分錄順序，送來的 sort 與 search 會略過。
         var catalog = ResultPageSorting.FilterVoucher;
         var pageRequest = new PageRequest(key, PageRequestReader.ReadPageSize(payload),
             detail ? null : PageRequestReader.ReadSort(payload, catalog), detail ? null : PageRequestReader.ReadSearch(payload, catalog), IncludeTotalCount: key is null);

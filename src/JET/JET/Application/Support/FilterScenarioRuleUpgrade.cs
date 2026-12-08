@@ -45,11 +45,11 @@ internal enum FilterScenarioUpgradeStatus
     /// <summary>至少一個情境不符合目前規則，或條件內容讀不出來。整批不動，逐筆列出原因。</summary>
     NeedsEdit,
 
-    /// <summary>位置重複或超出範圍。整批不動，也不逐筆列出。</summary>
+    /// <summary>位置重複或超出範圍。整批維持原狀，但不逐筆列出原因。</summary>
     Inconsistent
 }
 
-/// <param name="Corrupt">損毀條件的原因代號，只記進支援日誌，不進回應。</param>
+/// <param name="Corrupt">損毀條件的原因代號，只會記進支援日誌。</param>
 internal sealed record FilterScenarioUpgradeProblem(
     int Position,
     string Name,
@@ -155,7 +155,7 @@ internal static partial class FilterScenarioRuleUpgrade
             return new FilterScenarioUpgradeResult(FilterScenarioUpgradeStatus.NeedsEdit, null, problems);
         }
 
-        // 全部合格而且都已是目前版本：維持原狀，不換儲存時間，也不重算命中。
+        // 全部合格而且都已是目前版本時維持原狀，儲存時間與命中都照舊。
         if (scenarios.All(RuleLogicVersions.IsCurrent))
         {
             return Current();
@@ -170,7 +170,7 @@ internal static partial class FilterScenarioRuleUpgrade
 
     /// <summary>
     /// 逐筆檢查：條件內容讀不出來、篩選範圍不是查核期間、版本無法辨識或比目前版本新，以及用目前規則（forSave 為 false）
-    /// 檢查條件內容。已是目前版本的情境也一樣檢查；要不要略過由呼叫端決定。
+    /// 檢查條件內容。已是目前版本的情境也一樣檢查，要不要略過由呼叫端決定。
     /// </summary>
     internal static IReadOnlyList<FilterScenarioReviewItem> Review(
         IReadOnlyList<SavedFilterScenario> scenarios,
@@ -258,7 +258,7 @@ internal static partial class FilterScenarioRuleUpgrade
         JsonDocument document;
         try
         {
-            // 定義裡任何一處的文字讀不出來（不成對代理字元的跳脫寫法）也算在這裡，見 JetJsonStorage.Parse；
+            // 定義裡任何一處的文字讀不出來（不成對代理字元的跳脫寫法）也算在這裡，見 JetJsonStorage.Parse。
             // 之後讀取篩選範圍與版本、檢查條件、改版寫回與放進回應時，都不會再因為字元問題丟出例外。
             document = JetJsonStorage.Parse(scenario.DefinitionJson);
         }
@@ -312,7 +312,7 @@ internal static partial class FilterScenarioRuleUpgrade
     }
 
     /// <summary>
-    /// 待修正清單用的原因：損毀條件的通用句不論幾條，換成一次「條件內容無法讀取」，放在第一條損毀條件的位置；
+    /// 待修正清單用的原因：損毀條件的通用句不論幾條，換成一次「條件內容無法讀取」，放在第一條損毀條件的位置。
     /// 其他原因照原樣。開案、儲存、移除、重新檢查情境與重新計算都用這裡。
     /// </summary>
     internal static IReadOnlyList<string> ListReasons(IReadOnlyList<string> messages)

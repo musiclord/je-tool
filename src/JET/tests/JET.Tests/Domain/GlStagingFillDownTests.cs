@@ -33,7 +33,7 @@ public sealed class GlStagingFillDownTests
         }
     };
 
-    // 讀取器只保留有內容的格，所以缺鍵就是空白；這裡用 null 代表那一格沒讀到。
+    // 讀取器只保留有內容的格，所以缺鍵就是空白，這裡用 null 代表那一格沒讀到。
     private static Dictionary<string, string> Row(params (string Column, string? Value)[] cells)
     {
         var row = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -73,7 +73,7 @@ public sealed class GlStagingFillDownTests
         Assert.Equal("JV-2", filledThird["傳票號碼"]);
         Assert.Equal("2025-03-01", filledThird["傳票日期"]);
 
-        // 只有空白的格也當空白；沒勾選的欄位空著就空著。
+        // 只有空白的格也當空白，沒勾選的欄位空著就維持空白。
         var filledFourth = fillDown.Apply(1, fourth);
         Assert.Equal("JV-2", filledFourth["傳票號碼"]);
         Assert.Equal("2025-03-01", filledFourth["傳票日期"]);

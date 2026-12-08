@@ -157,7 +157,7 @@ public sealed class DevLogHandlersTests
         // 匯出要能靠 correlationId 把這些行一起帶出，否則最需要診斷的那次失敗反而不在檔案裡。
         using var host = new HandlerTestHost(enableDevTools: true, withDiagnosticLogFile: withSink);
         var projectId = await CreateProjectAsync(host);
-        // project.create 會把新案件設成目前案件；回到 picker 時前端會呼叫 project.releaseLock 離開案件，
+        // project.create 會把新案件設成目前案件。回到 picker 時前端會呼叫 project.releaseLock 離開案件，
         // 之後的 action 才像真實 picker 一樣沒有 project_id scope。
         await host.DispatchAsync("project.releaseLock");
         const string correlationId = "picker-load-failure";

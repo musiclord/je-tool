@@ -66,7 +66,7 @@ public sealed class ProjectOperationBestEffortJourneyTests
             firstBatch.GetProperty("totalCount").GetInt64(),
             entries.GetProperty("totalCount").GetInt64());
 
-        // 已有提交配對時再配對一次，一定要寫重新配對紀錄；寫入失敗也照常回報成功。
+        // 已有提交配對時再配對一次，一定要寫重新配對紀錄，但紀錄寫入失敗時仍照常回報成功。
         var recommitAgain = await host.DispatchAsync(
             "mapping.commit.gl",
             JsonSerializer.Serialize(new

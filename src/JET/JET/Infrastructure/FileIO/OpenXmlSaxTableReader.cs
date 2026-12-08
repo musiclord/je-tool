@@ -17,7 +17,7 @@ namespace JET.Infrastructure;
 ///   超出 decimal 範圍時改用 "R" 格式。
 /// - 標頭用共用的 TabularHeaderNormalizer 正規化，結果和文字檔讀取器完全相同。
 ///   資料列超出標頭範圍的儲存格有資料時，補一個 COL_{欄號} 預留欄，這些資料才不會被丟掉。
-/// - request.SheetName 指定要讀的工作表，不分大小寫；沒有指定時讀第一個資料工作表，chartsheet 不算。
+/// - request.SheetName 指定要讀的工作表，不分大小寫。沒有指定時讀第一個資料工作表，略過 chartsheet。
 /// - 共用字串格的編號在共用字串表裡找不到時，檔案已經損壞，停下來指出工作表與儲存格，不當成空白讀進來。
 /// - 有公式、卻沒有存計算結果的格子讀成空白。request.FormulasWithoutResult 有值時，讀資料列時順便記下格數與第一格。
 /// </summary>
@@ -564,8 +564,8 @@ public sealed class OpenXmlSaxTableReader : ITabularFileReader
         if (dataType == CellValues.String || dataType == CellValues.Date)
         {
             // 公式字串取快取值，同樣是 Excel 的跳脫寫法。
-            // t="d" 的值是 ISO 8601 的日期文字，和其他文字格子一樣照原文讀成文字：讀取器不解析文字，
-            // 不換算時差，也不補上沒寫的日期或年份；這個值是不是日期，確認配對時由日期規則判讀。
+            // t="d" 的值是 ISO 8601 的日期文字，和其他文字格子一樣照原文讀成文字。讀取器不解析文字、
+            // 不換算時差，也不補上沒寫的日期或年份，這個值是不是日期由確認配對時的日期規則判讀。
             return TextValue(ExcelText.Decode(cell.CellValue?.InnerText ?? string.Empty).Trim());
         }
 
@@ -583,7 +583,7 @@ public sealed class OpenXmlSaxTableReader : ITabularFileReader
                 return new ExtractedCellValue(string.Empty, LegacyFieldKind.Number, DecimalPlaces: 0);
             }
 
-            // 布林儲存格的值只有 1 與 0。其他程式寫進其他值時照原文保留，不猜它是哪一個；
+            // 布林儲存格的值只有 1 與 0。其他程式寫進其他值時照原文保留。
             // 欄位型別照儲存格型別記成數字，和數值儲存格寫了不是數字的內容時相同。
             var value = raw switch
             {
@@ -594,7 +594,7 @@ public sealed class OpenXmlSaxTableReader : ITabularFileReader
             return new ExtractedCellValue(value, LegacyFieldKind.Number, DecimalPlaces: 0);
         }
 
-        // 其餘是數值儲存格：沒有型別屬性，或 t="n"。公式儲存格沒有存計算結果時當成空白，讀取時不重算公式；
+        // 其餘是數值儲存格：沒有型別屬性，或 t="n"。讀取時不重算公式，公式儲存格沒有存計算結果時當成空白。
         // 這種格子由逐列讀取的地方計數，匯入結果會提醒使用者。
         var rawValue = cell.CellValue?.InnerText;
         if (string.IsNullOrWhiteSpace(rawValue))

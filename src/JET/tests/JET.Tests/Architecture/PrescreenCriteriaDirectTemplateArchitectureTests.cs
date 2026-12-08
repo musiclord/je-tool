@@ -96,7 +96,7 @@ public sealed class PrescreenCriteriaDirectTemplateArchitectureTests
             "private async Task<PageResult<CriteriaVoucherRow>> ReadCriteriaVoucherRowsAsync(",
             "private static void EditCriteriaSummary(");
 
-        // 明細只讀這一個情境的命中傳票，一個情境用一個查詢讀完；不回頭用畫面的分頁查詢逐頁重算命中傳票。
+        // 明細只讀這一個情境的命中傳票，一個情境用一個查詢讀完，不回頭用畫面的分頁查詢逐頁重算。
         AssertAppearsInOrder(
             detailPath,
             "var population = new GlPopulationContext(",
@@ -109,14 +109,14 @@ public sealed class PrescreenCriteriaDirectTemplateArchitectureTests
             detailPath,
             StringComparison.Ordinal);
 
-        // 照舊版，明細不超過 1,000,000 列時才自動調整欄寬；這個門檻只影響欄寬，不得截斷或略過明細的讀取。
+        // 照舊版，明細不超過 1,000,000 列時才自動調整欄寬。這個門檻只影響欄寬，明細的讀取不得因此截斷或略過。
         Assert.Equal(1, CountOccurrences(writerSource, "1_000_000"));
         AssertAppearsInOrder(
             exportPath,
             "await EmitRawPagedSheetsAsync(",
             "ReadCriteriaVoucherRowsAsync(",
             "RawSheetAutoFitMode.LegacyFirstTwentyWhenAtMostOneMillion,");
-        // 明細頁字級 10 點、列高 15 點，列高由 LegacyReportStyles.ExportDatabaseRowHeight 提供；
+        // 明細頁字級 10 點、列高 15 點，列高由 LegacyReportStyles.ExportDatabaseRowHeight 提供。
         // 這裡核對寫出明細頁時的呼叫順序。
         AssertAppearsInOrder(
             writerSource,
@@ -166,7 +166,7 @@ public sealed class PrescreenCriteriaDirectTemplateArchitectureTests
             "var unfinalizedReportPlan = JetAuditProgram.Plan(",
             "var request = new ReportWriteRequest(");
 
-        // 報告寫出器只有一個正式入口，handler 不依型別挑路徑；確認它把 Finalize 後的計畫交給寫出器。
+        // 報告寫出器只有一個正式入口，handler 不依型別挑路徑。這裡確認 handler 把 Finalize 後的計畫交給寫出器。
         Assert.Contains(
             "writer.WriteAsync(",
             handler,
@@ -176,7 +176,7 @@ public sealed class PrescreenCriteriaDirectTemplateArchitectureTests
             handler,
             StringComparison.Ordinal);
         // planning port 不是 handler 欄位，而是從作用中案件資料庫組取出的區域變數
-        // prescreenReportPlanningFactsPort；另外確認它確實取自資料庫組的 PrescreenReportPlanningFacts。
+        // prescreenReportPlanningFactsPort。這裡也確認它取自資料庫組的 PrescreenReportPlanningFacts。
         Assert.Contains(
             "prescreenReportPlanningFactsPort",
             lifecycle,
@@ -184,7 +184,7 @@ public sealed class PrescreenCriteriaDirectTemplateArchitectureTests
         Assert.Matches(
             @"IPrescreenReportPlanningFactsPort prescreenReportPlanningFactsPort =\s+repositories\.PrescreenReportPlanningFacts;",
             handler);
-        // Plan 與 Finalize 之間直接呼叫 planning port 執行；這裡要求 Plan、執行、Finalize 依序出現。
+        // Plan 與 Finalize 之間直接呼叫 planning port 執行，所以這裡要求 Plan、執行、Finalize 依序出現。
         AssertAppearsInOrder(
             lifecycle,
             "JetAuditProgram.Plan(",

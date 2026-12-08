@@ -279,7 +279,7 @@ public sealed class IntakeMappingProgramTests
         Assert.Equal([new CalendarDayEntry("2025-02-08", "補班")], entries);
     }
 
-    // 清單裡用文字寫的日期，和 GL 的日期用同一種讀法：斜線、點號、八位數與民國年都讀成同一天；
+    // 清單裡用文字寫的日期，和 GL 的日期用同一種讀法：斜線、點號、八位數與民國年都讀成同一天。
     // 同一天用不同寫法出現兩次只算一次，留第一次的名稱。
     [Fact]
     public async Task CalendarFileProjection_TextDates_AreReadTheSameWayAsGlDates()
@@ -495,8 +495,8 @@ public sealed class IntakeMappingProgramTests
             error.Message);
     }
 
-    // 分類欄只能靠欄位順序認出來時，選到的可能不是科目配對的檔案，不把那一欄的內容當成新分類；
-    // 訊息寫出要新增分類時該怎麼做。
+    // 分類欄只能靠欄位順序認出來時，選到的可能不是科目配對的檔案，所以不把那一欄的內容當成新分類，
+    // 訊息會寫出要新增分類時該怎麼做。
     [Fact]
     internal void AccountMappingProjection_PreservesProviderSpecificFailureText()
     {
@@ -593,7 +593,7 @@ public sealed class IntakeMappingProgramTests
             projection.Complete(4, "authorized.xlsx"));
     }
 
-    // 文字欄長度上限：科目編號與人員識別值 450 字、科目名稱 400 字、假日名稱 256 字；剛好等於上限照常儲存，超過就整批不儲存。
+    // 文字欄長度上限是科目編號與人員識別值 450 字、科目名稱 400 字、假日名稱 256 字。剛好等於上限照常儲存，超過就整批不儲存。
     [Fact]
     public void AccountMappingProjection_TextOverStorageLimit_FailsWithRowNumbers()
     {

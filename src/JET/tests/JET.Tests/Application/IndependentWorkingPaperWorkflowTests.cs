@@ -57,7 +57,7 @@ public sealed class IndependentWorkingPaperWorkflowTests
         using var book = new XLWorkbook(Path.Combine(folder, report.GetProperty("fileName").GetString()!));
         Assert.True(book.Worksheet(WorkingPaperSheetCatalog.HighRiskVoucherDetail).RowsUsed().Count() > 1);
         var after = await host.DispatchAsync("project.load", JsonSerializer.Serialize(new { projectId = setup.ProjectId }));
-        // 報告清單裡也沒有這兩種報告，這一項按報告種類核對，不看檔名。
+        // 報告清單裡也沒有這兩種報告，這一項只依報告種類核對。
         Assert.DoesNotContain(
             after.GetProperty("reports").EnumerateArray(),
             listed => listed.GetProperty("kind").GetString() is "prescreenReport" or "criteriaSelectionReport");

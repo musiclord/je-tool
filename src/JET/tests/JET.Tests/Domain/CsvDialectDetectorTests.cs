@@ -22,7 +22,7 @@ public sealed class CsvDialectDetectorTests
     [Fact]
     public void DetectDelimiter_QuotedCommasDoNotCount()
     {
-        // 真分隔符是分號；引號內的逗號（千分位金額）每列數量不一，不得勝出
+        // 真正的分隔符是分號，引號內千分位金額的逗號每列數量不一，不能勝出。
         var sample = "科目;金額;摘要\n1101;\"1,234,567.00\";期初\n1102;\"99.00\";\"調整, 沖銷\"";
 
         Assert.Equal(';', CsvDialectDetector.DetectDelimiter(sample));
@@ -67,7 +67,7 @@ public sealed class CsvDialectDetectorTests
         Assert.Null(CsvDialectDetector.DetectDelimiter(""));
     }
 
-    // 第一行只有空白字元或分隔符時，和讀取器一樣算空白列，不當成標頭；
+    // 第一行只有空白字元或分隔符時，和讀取器一樣算空白列，不當成標頭。
     // 否則偵測不到分隔符，Tab 與分號檔會用預設的逗號，整個檔讀成一欄。
     [Theory]
     [InlineData("   \r\na\tb\r\n1\t2", '\t')]

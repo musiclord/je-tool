@@ -44,7 +44,7 @@ public sealed class QueryBlankRecordsPageHandler(
                 accountNumber = r.AccountNumber,
                 glDate = r.GlDate,
                 approvalDate = r.ApprovalDate,
-                // 只有「核准日不在期間」類別裡、核准日讀不成日期的分錄才有值，內容是來源的原文；核准日空白的分錄與其他類別都是 null。
+                // 只有「核准日不在期間」類別裡、核准日讀不成日期的分錄才有值，內容是來源的原文。核准日空白的分錄與其他類別都是 null。
                 approvalDateRawValue = r.ApprovalDateRawValue,
                 description = r.Description
             }).ToArray(),

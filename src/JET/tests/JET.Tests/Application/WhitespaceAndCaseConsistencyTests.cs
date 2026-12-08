@@ -27,7 +27,7 @@ public sealed class WhitespaceAndCaseConsistencyTests
     public async Task PreparerIdentifiers_AreTrimmedAndCaseInsensitive_AcrossFormatsAndDatabases(string provider, string format)
     {
         using var host = new HandlerTestHost();
-        // .xls 的最小 BIFF2 寫法只放得下 ASCII，所以它的空白變化用半形空白與 Tab；其他格式再加全形空白與不換行空格。
+        // .xls 的最小 BIFF2 寫法只放得下 ASCII，所以它的空白變化用半形空白與 Tab。其他格式再加全形空白與不換行空格。
         string[] variants = format == "xls"
             ? ["U1", " U1 ", "u1", "\tU1"]
             : ["U1", " U1　", "u1", "\u00A0U1"];
@@ -77,7 +77,7 @@ public sealed class WhitespaceAndCaseConsistencyTests
     [InlineData("sqlite")]
     public async Task StoredRowsWithEdgeWhitespace_AreTrimmedTheSameWayInSqlAndDotNet(string provider)
     {
-        // 以前匯入的案件，資料庫裡的文字可能還帶著頭尾空白；SQL 端去掉的空白字元要和 .NET 相同。
+        // 以前匯入的案件，資料庫裡的文字可能還帶著頭尾空白，所以 SQL 端去掉的空白字元要和 .NET 相同。
         using var host = new HandlerTestHost();
         var rows = new List<string?[]>
         {

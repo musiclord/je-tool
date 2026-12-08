@@ -71,7 +71,7 @@ internal static class ExcelWorksheetConstraints
 }
 
 /// <summary>
-/// 測試可以縮小大型明細換到續頁的列數上限；正式執行預設用 Excel 的列數上限 1,048,576 列。
+/// 測試可以縮小大型明細換到續頁的列數上限。正式執行預設用 Excel 的列數上限 1,048,576 列。
 /// 這個選項只影響會換到續頁的明細，其他固定版面不會跟著縮到測試的上限。
 /// </summary>
 internal sealed record WorkingPaperWriterOptions(uint ContinuationRowLimit = ExcelWorksheetConstraints.MaxRows)
@@ -90,13 +90,13 @@ internal sealed record WorkingPaperWriterOptions(uint ContinuationRowLimit = Exc
 }
 
 /// <summary>
-/// 報告寫出程式給測試用的設定。測試可以縮小 ValidationReport step1-3 條件表換到續頁的列數上限；正式執行仍用 Excel 的列數上限。
+/// 報告寫出程式給測試用的設定。測試可以縮小 ValidationReport step1-3 條件表換到續頁的列數上限，正式執行仍用 Excel 的列數上限。
 /// 這張表的固定版面占到第 16 列，所以至少要留第 17 列給一筆資料。測試也可以改報告收尾時的寫法，見 <see cref="Layout"/>。
 /// </summary>
 internal sealed record LegacyReportWriterOptions(uint ContinuationRowLimit = ExcelWorksheetConstraints.MaxRows)
 {
     /// <summary>
-    /// 資料驗證、預篩選與條件篩選報告收尾時的寫法。正式執行一律是 <see cref="FormalWorkbookLayout.SameAsExcel"/>；
+    /// 資料驗證、預篩選與條件篩選報告收尾時的寫法。正式執行一律是 <see cref="FormalWorkbookLayout.SameAsExcel"/>。
     /// 測試改成 <see cref="FormalWorkbookLayout.AsWritten"/>，用同一份資料比對兩種寫法的內容與外觀。INF 不受影響，一律照原樣寫出。
     /// </summary>
     public FormalWorkbookLayout Layout { get; init; } = FormalWorkbookLayout.SameAsExcel;

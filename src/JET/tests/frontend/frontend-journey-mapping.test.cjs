@@ -423,7 +423,7 @@ test('mapping: the list shows each field\'s report name, written once for the am
   const amountRows = reportCells().filter(([label]) => ['金額', '借貸別', '借方代碼', '貸方代碼'].includes(label));
   assert.deepEqual(amountRows, [['金額', '傳票金額_JE', 4], ['借貸別', null, null], ['借方代碼', null, null], ['貸方代碼', null, null]]);
 
-  // 對照表格：選好的欄位下方寫報告上的名稱；金額這一組的來源欄在報告上合成一欄，寫成用來算出報告上的哪一欄。
+  // 對照表格：選好的欄位下方寫報告上的名稱。金額這一組的來源欄在報告上合成一欄，寫成用來算出報告上的哪一欄。
   f.store.replaceMappingDraft('gl', { voucherNumber: 'Doc', amount: 'Amount', drCr: 'Side' });
   f.store.setMappingUiMode('grid');
   const gridNote = column => {
@@ -452,7 +452,7 @@ test('mapping: the list shows each field\'s report name, written once for the am
   assert.ok(confirmedNotes.slice(7).every(note => note === null), 'unassigned columns have no report name');
 });
 
-// 試算表直接配對年度變動金額時，來源欄在報告上就是改了名字，所以寫報告上的名稱；用兩欄以上算出變動金額時才寫用來算出。
+// 試算表直接配對年度變動金額時，來源欄在報告上就是改了名字，所以寫報告上的名稱。用兩欄以上算出變動金額時才寫用來算出。
 test('mapping: a TB change amount mapped directly shows its report name, while amount columns that are combined say what they compute', async () => {
   const f = journey({ ui: 'grid', tb: TB_COLUMNS });
   const note = (column, kind) => {

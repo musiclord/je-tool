@@ -7,7 +7,7 @@ namespace JET.Tests.Infrastructure;
 /// 排除補班日是看每一筆分錄自己的日期：補班日是上班日，那一天入帳的分錄不算在週末入帳，
 /// 不論同一個傳票號碼有沒有其他日期的分錄。要「整張傳票至少有一筆不在補班日才列入」時，另外加整張傳票條件。
 ///
-/// 2025-03-01 與 2025-03-08 是星期六，2025-03-12 是星期三；補班日清單只有 2025-03-01。
+/// 2025-03-01 與 2025-03-08 是星期六，2025-03-12 是星期三。補班日清單只有 2025-03-01。
 ///   V1 第 1 列 2025-03-01（補班的星期六），第 2 列 2025-03-12（同一個號碼又用在平日）
 ///   V2 兩列都在 2025-03-01
 ///   V3 兩列都在 2025-03-08（一般的星期六）
@@ -42,7 +42,7 @@ public sealed class MakeupDayRowLevelTests
         return result.PreviewRows.Select(row => $"{row.VoucherNumber}|{row.LineItem}").Order(StringComparer.Ordinal).ToArray();
     }
 
-    // V1 第 1 列在補班的星期六，不選入；同一個號碼另有平日的分錄也不改變這一列的判斷。
+    // 週末條件再加上排除補班日，或改用非營業日時，V1 第 1 列在補班的星期六，所以不選入。同一個號碼另有平日的分錄，也不改變這一列的判斷。
     [Fact]
     public async Task WeekendExcludingMakeupDays_IsDecidedRowByRow()
     {
@@ -53,7 +53,7 @@ public sealed class MakeupDayRowLevelTests
         Assert.Equal(["V3|1", "V3|2"], await HitsAsync(fixture, NonBusinessDay));
     }
 
-    // 改用整張傳票條件時，V1 有一列不在補班日，補班星期六那一列就會列入；V2 整張都在補班日，仍然不列入。
+    // 改用整張傳票條件時，V1 有一列不在補班日，補班星期六那一列就會列入。V2 整張都在補班日，仍然不列入。
     [Fact]
     public async Task WholeVoucherCondition_KeepsAWeekendRowWhenTheVoucherHasAnotherRowOffMakeupDays()
     {

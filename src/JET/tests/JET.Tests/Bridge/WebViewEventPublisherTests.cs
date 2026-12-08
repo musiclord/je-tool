@@ -7,8 +7,8 @@ using Xunit;
 namespace JET.Tests.Bridge;
 
 /// <summary>
-/// 事件信封的 wire shape（後端送給前端的事件：{ event, requestId, data }；不在任何請求裡送出時沒有 requestId）。
-/// 測信封的序列化，以及 Publish 在綁定前不動作、綁定後把工作排進 UI 的 SynchronizationContext；
+/// 事件信封的 wire shape：後端送給前端的事件是 { event, requestId, data }，不在任何請求裡送出的事件沒有 requestId。
+/// 這裡測信封的序列化，以及 Publish 在綁定前不動作、綁定後把工作排進 UI 的 SynchronizationContext。
 /// 實際呼叫 WebView2 送出訊息不在這個測試的範圍。
 /// </summary>
 public sealed class WebViewEventPublisherTests
@@ -53,7 +53,7 @@ public sealed class WebViewEventPublisherTests
     {
         var publisher = new WebViewEventPublisher();
 
-        // 未綁定（WebView 尚未就緒）：事件是 UX 提示，不得丟例外
+        // 還沒綁定代表 WebView 尚未就緒，事件只是 UX 提示，所以不能丟出例外。
         publisher.Publish("import.progress", new { rowsRead = 1 });
     }
 
@@ -73,7 +73,7 @@ public sealed class WebViewEventPublisherTests
 
     private static CoreWebView2 CreateUninitializedWebView()
     {
-        // Bridge 層只需驗證 marshal 到 SynchronizationContext；不可啟動 WebView2 GUI。
+        // Bridge 層只驗證工作排進 SynchronizationContext，不需要啟動 WebView2 GUI。
         return (CoreWebView2)RuntimeHelpers.GetUninitializedObject(typeof(CoreWebView2));
     }
 

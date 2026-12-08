@@ -117,7 +117,7 @@ internal static class TaiwanSmeScenarioSupport
         }
     }
 
-    /// <summary>匯入授權編製人員名單，識別欄名固定為「員工代碼」；null 代表空白儲存格。</summary>
+    /// <summary>匯入授權編製人員名單，識別欄名固定為「員工代碼」。null 代表空白儲存格。</summary>
     internal static async Task<JsonElement> ImportAuthorizedPreparersAsync(HandlerTestHost host, params string?[] identifiers)
     {
         var path = TestWorkbookBuilder.WriteWorkbook(sheet =>

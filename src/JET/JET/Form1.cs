@@ -14,7 +14,7 @@ namespace JET
         // 這句和前端在沒有可以取消的作業時顯示的提示相同。
         private const string BusyExitMessage = "作業還在進行，請等它完成後再試一次。";
 
-        // Windows 結束關機詢問時送來的訊息；wParam 為 0 表示這次關機被取消。
+        // Windows 結束關機詢問時送來的訊息，wParam 為 0 表示這次關機被取消。
         private const int WmEndSession = 0x0016;
 
         private readonly ActionDispatcher _dispatcher;
@@ -340,7 +340,7 @@ namespace JET
 
             try
             {
-                // 已經可以關閉：先前關機時登記給 Windows 的原因撤回；沒有登記過時不影響。
+                // 已經可以關閉，撤回先前關機時登記給 Windows 的原因。沒有登記過時撤回也沒有影響。
                 if (IsHandleCreated)
                 {
                     ShutdownBlockReasonDestroy(Handle);

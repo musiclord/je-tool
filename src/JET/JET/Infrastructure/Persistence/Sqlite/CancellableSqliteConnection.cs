@@ -7,7 +7,7 @@ namespace JET.Infrastructure;
 /// <summary>
 /// 讓 SQLite 執行中的語句可以取消。Microsoft.Data.Sqlite 的 <see cref="SqliteCommand.Cancel"/> 不做任何事，
 /// 非同步執行也只在開始前檢查一次取消，長語句要跑完才停。
-/// 這條連線建立的命令改用 <see cref="CancellableSqliteCommand"/>；設定與基底的 <c>CreateCommand</c> 相同。
+/// 這條連線建立的命令改用 <see cref="CancellableSqliteCommand"/>，設定和基底的 <c>CreateCommand</c> 相同。
 /// 有傳入監看模組時，命令在執行前後通知它。監看模組只做記錄，語句的執行與結果都不受影響。
 /// 有傳入 <paramref name="openSettings"/> 時，每次開啟都先執行這段設定。
 /// </summary>
@@ -193,7 +193,7 @@ internal sealed class CancellableSqliteCommand(ISqlStatementObserver? statementO
         }
         catch (SqliteException exception) when (exception.SqliteErrorCode == SqliteInterrupt)
         {
-            // 關閉時剩下的語句也被同一次取消中斷了；這時結果已經不會再用到，所以忽略這個錯誤。
+            // 關閉時剩下的語句也被同一次取消中斷了，這時結果已經不會再用到，所以忽略這個錯誤。
         }
     }
 }

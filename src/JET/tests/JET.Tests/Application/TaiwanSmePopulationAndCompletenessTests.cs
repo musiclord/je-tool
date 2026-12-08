@@ -19,7 +19,7 @@ public sealed class TaiwanSmePopulationAndCompletenessTests
         using var host = new HandlerTestHost();
         await InlineWorkbookProject.SetupAsync(host, b => b
             .WithColumns("傳票號碼", "傳票項次", "傳票日期", "科目代號", "科目名稱", "摘要", "金額", "借方旗標")
-            // P1：上年度最後一天，期外；摘要是空白。
+            // P1：上年度最後一天，在期外，摘要是空白。
             .AddRow("P1", "1", "2024-12-31", "1102", "銀行存款", null, 3000, 1)
             .AddRow("P1", "2", "2024-12-31", "4111", "銷貨收入", null, 3000, 0)
             // P2、P3：查核期間第一天與最後一天，兩端都包含。
@@ -27,10 +27,10 @@ public sealed class TaiwanSmePopulationAndCompletenessTests
             .AddRow("P2", "2", "2025-01-01", "2171", "應付費用", "期初調整", 1000, 0)
             .AddRow("P3", "1", "2025-12-31", "6112", "租金支出", "年底調整", 2000, 1)
             .AddRow("P3", "2", "2025-12-31", "2171", "應付費用", "年底調整", 2000, 0)
-            // P4：次年度第一天，期外；借貸不平且摘要是空白。
+            // P4：次年度第一天，在期外，借貸不平且摘要是空白。
             .AddRow("P4", "1", "2026-01-01", "6112", "租金支出", null, 500, 1)
             .AddRow("P4", "2", "2026-01-01", "2171", "應付費用", null, 400, 0)
-            // P5：總帳日期空白，無法判斷期間；借貸不平且摘要含「調整」。
+            // P5：總帳日期空白，無法判斷期間。這張傳票也借貸不平，摘要含「調整」。
             .AddRow("P5", "1", null, "6112", "租金支出", "補登調整", 700, 1)
             .AddRow("P5", "2", null, "2171", "應付費用", "補登調整", 600, 0)
             // P6：期中一般分錄，第二列的摘要是空白。
@@ -68,7 +68,7 @@ public sealed class TaiwanSmePopulationAndCompletenessTests
             excluded.GetProperty("rows").EnumerateArray().Select(row => row[0].GetString()).Order(StringComparer.Ordinal));
 
         var prescreen = await host.DispatchAsync("prescreen.run");
-        // 預設的 24 個摘要字詞包含「調整」，所以 P2、P3 共 4 列命中；P5 的「補登調整」不在 GL。
+        // 預設的 24 個摘要字詞包含「調整」，所以 P2、P3 共 4 列命中。P5 的「補登調整」不在 GL。
         Assert.Equal(4, prescreen.GetProperty("suspiciousKeywords").GetProperty("count").GetInt64());
         // 空白摘要只有 P6 第 2 列。
         Assert.Equal(1, prescreen.GetProperty("blankDescription").GetProperty("count").GetInt64());
@@ -219,7 +219,7 @@ public sealed class TaiwanSmePopulationAndCompletenessTests
         Assert.Equal(4, validation.GetProperty("stats").GetProperty("voucherCount").GetInt64());
 
         var completeness = validation.GetProperty("completenessTest");
-        // 空白科目在 GL 合計 −2,000 + 800 + 50 = −1,150，TB 沒有這一列；差異 0 − (−1,150) = +1,150。其他科目都一致。
+        // 空白科目在 GL 合計 −2,000 + 800 + 50 = −1,150，TB 沒有這一列，所以差異是 0 − (−1,150) = +1,150。其他科目都一致。
         Assert.Equal(1, completeness.GetProperty("diffAccountCount").GetInt64());
         var blankAccount = Assert.Single(completeness.GetProperty("diffAccounts").EnumerateArray());
         Assert.True(string.IsNullOrEmpty(blankAccount.GetProperty("accountNumber").GetString()));

@@ -27,7 +27,7 @@ public sealed class ApprovalDateOutOfPeriodBlankTests
 
         var validation = await host.DispatchAsync("validate.run");
 
-        // 核准日空白的兩列和核准日在期間之後的兩列都算不在期間；核准日在期間內的兩列不算。
+        // 核准日空白的兩列和核准日在期間之後的兩列都算不在期間，核准日在期間內的兩列不算。
         var blankRecords = validation.GetProperty("blankRecordsTest");
         Assert.Equal(4, blankRecords.GetProperty("approvalDateNotInPeriodCount").GetInt64());
         Assert.Equal(JsonValueKind.Null, blankRecords.GetProperty("approvalDateNotInPeriodNaReason").ValueKind);
@@ -96,7 +96,7 @@ public sealed class ApprovalDateOutOfPeriodBlankTests
         (string?, string?)[] expectedRows = [("JV-BLANK", null), ("JV-EARLY", "2024-12-20"), ("JV-LATE", "2026-01-05")];
         Assert.Equal(expectedRows, flagged);
 
-        // 明細頁依核准日由早到晚排，核准日空白的排在最後；由晚到早時空白一樣排在最後。
+        // 明細頁依核准日排序時，不論由早到晚或由晚到早，核准日空白的都排在最後。
         Assert.Equal(
             ["2024-12-20", "2024-12-20", "2026-01-05", "2026-01-05", null, null],
             await SortedApprovalDatesAsync(host, "asc"));
@@ -108,7 +108,7 @@ public sealed class ApprovalDateOutOfPeriodBlankTests
     [Fact]
     public async Task UnrecognizedApprovalDate_DetailPageShowsTheSourceTextApartFromBlank()
     {
-        // 核准日讀不成日期的分錄和核准日空白的一樣算不在期間，筆數不變；明細頁另帶來源的原文，
+        // 核准日讀不成日期的分錄和核准日空白的一樣算不在期間。明細頁另帶來源的原文，
         // 畫面才分得出是「讀不成」還是「空白」。空白與讀得成日期的列沒有原文。
         using var host = new HandlerTestHost();
         await InlineWorkbookProject.SetupAsync(host, builder => builder
@@ -137,7 +137,7 @@ public sealed class ApprovalDateOutOfPeriodBlankTests
     [Fact]
     public async Task UnrecognizedApprovalDate_LongSourceText_ShowsTheSameBeginningAsTheDateNotice()
     {
-        // 太長的原文只留開頭 50 個字，後面接「…」；明細頁和重開案件後的日期提醒寫的是同一段。
+        // 太長的原文只留開頭 50 個字，後面接「…」。明細頁和重開案件後的日期提醒寫的是同一段。
         const string source = "NOT-A-DATE-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx";
         const string shown = "NOT-A-DATE-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx…";
         Assert.Equal(60, source.Length);
@@ -174,7 +174,7 @@ public sealed class ApprovalDateOutOfPeriodBlankTests
         Assert.Equal(["JV-1||", "JV-1||"], page.GetProperty("rows").EnumerateArray().Select(RawValueRow).ToArray());
     }
 
-    // 傳票號碼|核准日|來源原文；欄位不存在時斷言失敗並說明。
+    // 把一列寫成「傳票號碼|核准日|來源原文」，欄位不存在時斷言失敗並說明。
     private static string RawValueRow(JsonElement row)
     {
         Assert.True(row.TryGetProperty("approvalDateRawValue", out var raw), "明細頁的列沒有 approvalDateRawValue");

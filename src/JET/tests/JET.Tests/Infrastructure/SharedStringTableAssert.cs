@@ -94,7 +94,7 @@ internal static class SharedStringTableAssert
         return problems;
     }
 
-    /// <summary>JET 讀回用的兩種隱藏紀錄裡有文字的格子；每一格都要是 inline string，回傳不是的格子。</summary>
+    /// <summary>JET 讀回用的兩種隱藏紀錄裡，有文字的格子都要是 inline string，回傳不是的格子。</summary>
     internal static IReadOnlyList<string> RecordCellsNotInline(byte[] package)
     {
         using var document = SpreadsheetDocument.Open(new MemoryStream(package, writable: false), false);

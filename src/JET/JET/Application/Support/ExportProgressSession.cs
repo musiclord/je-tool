@@ -4,8 +4,8 @@ using JET.Domain;
 namespace JET.Application;
 
 /// <summary>
-/// 一次正式匯出 action 的進度回報。整次匯出只用這裡的一個計時，回報的經過時間只增不減；每一份報告從準備資料到發布的進度階段也由這裡管理。
-/// 寫檔的程式回報進度時只知道自己正在寫的那一張工作表；累計的工作表張數與列數由 <see cref="ExportReportProgress"/> 算，
+/// 一次正式匯出 action 的進度回報。整次匯出只用這裡的一個計時，回報的經過時間只增不減。每一份報告從準備資料到發布的進度階段也由這裡管理。
+/// 寫檔的程式回報進度時只知道自己正在寫的那一張工作表。累計的工作表張數與列數由 <see cref="ExportReportProgress"/> 算，
 /// 經過時間由這裡算，export.progress 事件也只在這裡送出。
 /// </summary>
 internal sealed class ExportProgressSession
@@ -76,7 +76,7 @@ internal sealed class ExportProgressSession
 }
 
 /// <summary>
-/// 送給畫面的 export.progress 內容，欄名與順序固定。剛寫完一張工作表時，另帶那張表的資料列數與標了符合條件的列數；
+/// 送給畫面的 export.progress 內容，欄名與順序固定。剛寫完一張工作表時，另帶那張表的資料列數與標了符合條件的列數。
 /// 這兩項只給日誌讀，序列化時會略過，所以不會送到畫面。
 /// </summary>
 internal sealed class ExportProgressUpdate(
@@ -105,7 +105,7 @@ internal sealed class ExportProgressUpdate(
     [JsonPropertyName("elapsedMilliseconds")]
     public long ElapsedMilliseconds { get; } = elapsedMilliseconds;
 
-    /// <summary>剛寫完的那張工作表有幾列資料；其他時候送出的進度是 null。</summary>
+    /// <summary>剛寫完的那張工作表有幾列資料，其他時候送出的進度裡是 null。</summary>
     [JsonIgnore]
     public long? CompletedSheetRows { get; init; }
 

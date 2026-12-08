@@ -89,7 +89,7 @@ internal static class WorkingPaperStyles
     private const string FontName = "微軟正黑體";
     private const double BannerFontSize = 12d;
 
-    /// <summary>底稿一般內文的字級；step4-1 用 <see cref="HighRiskVoucherDetailFontSize"/>。</summary>
+    /// <summary>底稿一般內文的字級，step4-1 改用 <see cref="HighRiskVoucherDetailFontSize"/>。</summary>
     internal const double RegularFontSize = 11d;
     internal const double HighRiskVoucherDetailFontSize = 12d;
     private const string YellowHex = "FFFFFF00"; // ARGB：不透明黃（#FFFF00）
@@ -217,7 +217,7 @@ internal static class WorkingPaperStyles
 
     private static CellFormats BuildCellFormats()
     {
-        // 順序對應上方的索引常數；設定 ApplyFont、ApplyFill 與 ApplyAlignment 明確讓 Excel 套用對應設定
+        // 順序對應上方的索引常數。每個格式都設定 ApplyFont、ApplyFill 與 ApplyAlignment，讓 Excel 明確套用對應設定。
         var defaultXf = TopAligned(FontRegular, fillId: 0, horizontalLeft: false, wrap: false);
         var boldXf = TopAligned(FontBold, fillId: 0, horizontalLeft: true, wrap: false);
         var boldWrapXf = TopAligned(FontBold, fillId: 0, horizontalLeft: false, wrap: true);

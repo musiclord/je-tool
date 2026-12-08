@@ -5,6 +5,10 @@ JET 是 Windows 桌面審計工具，使用 C#、.NET 10、WinForms 與 WebView2
 首次發布的主要版本為 `1.0.0.0`，詳細版本為 `1.0.0+d05ab`。建置後可在 `JET.exe` 的檔案內容中選取「詳細資料」，
 核對「檔案版本」及「產品版本」。完整來源提交記在 SAT 程式修訂紀錄。正式交付使用 Release 組態產生的發布檔。
 
+SAT 程式修訂紀錄與技術文件寫的原始碼 commit ID，是開發時使用的儲存庫的提交。這個儲存庫有自己的提交歷史，
+所以在這裡查不到那個 commit。`JET/JET/` 的程式和那個 commit 相同，只有註解不同。這個儲存庫另外加上設定版本號的
+`JET/JET/Directory.Build.props` 與封裝腳本 `JET/Package.ps1`。`JET/tests/` 的測試除了註解，也整理了命名空間與特殊空白字元的寫法。
+
 | 路徑 | 內容 |
 |---|---|
 | `JET/JET.slnx` | Visual Studio 方案。 |

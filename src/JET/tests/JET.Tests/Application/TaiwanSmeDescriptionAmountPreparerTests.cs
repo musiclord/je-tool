@@ -57,7 +57,7 @@ public sealed class TaiwanSmeDescriptionAmountPreparerTests
         // 七個字詞涵蓋 K01 到 K07。
         Assert.Equal(Keys("K01:1,2;K02:1,2;K03:1,2;K04:1,2;K05:1,2;K06:1,2;K07:1,2"), hits[1]);
         Assert.Equal(Keys("K09:1,2;K11:1,2"), hits[2]);
-        // 不含「調整」也不含「迴轉」：K03 到 K08 與 K10；空白摘要預設不列入。
+        // 不含「調整」也不含「迴轉」的是 K03 到 K08 與 K10，空白摘要預設不列入。
         Assert.Equal(Keys("K03:1,2;K04:1,2;K05:1,2;K06:1,2;K07:1,2;K08:1,2;K10:1,2"), hits[3]);
         // 勾「空白也符合」後加入 K09、K11。
         Assert.Equal(Keys("K03:1,2;K04:1,2;K05:1,2;K06:1,2;K07:1,2;K08:1,2;K09:1,2;K10:1,2;K11:1,2"), hits[4]);
@@ -102,9 +102,9 @@ public sealed class TaiwanSmeDescriptionAmountPreparerTests
             OneRule("貸方一百萬以上含正負號", """{"type":"group","conditions":[{"type":"drCrOnly","drCr":"credit"},{"type":"fieldValue","field":"amount","operator":"greaterThanOrEqual","value":"1000000","amountBasis":"absolute"}]}"""),
             OneRule("貸方五百萬以上", """{"type":"group","conditions":[{"type":"drCrOnly","drCr":"credit"},{"type":"fieldValue","field":"amount","operator":"greaterThanOrEqual","value":"5000000","amountBasis":"absolute"}]}"""),
             OneRule("尾數 500 或 999", """{"type":"fieldValue","field":"amount","operator":"endsWithDigits","value":"500、999","amountBasis":"absolute"}"""));
-        // 000000 要求整數部分至少 6 位且末 6 位都是 0，命中 R1、R3、R5、R7；999999 命中 R2。
+        // 000000 要求整數部分至少 6 位且末 6 位都是 0，命中 R1、R3、R5、R7。999999 命中 R2。
         Assert.Equal(Keys("R1:1,2;R2:1,2;R3:1,2;R5:1,2;R7:1,2"), hits[0]);
-        // 整數部分是 1,000 的倍數且不為 0：R1、R3、R4（300,000）、R5、R7；R2、R6 不是。
+        // 整數部分是 1,000 的倍數且不為 0 的是 R1、R3、R4（300,000）、R5、R7，R2、R6 不符合。
         Assert.Equal(Keys("R1:1,2;R3:1,2;R4:1,2;R5:1,2;R7:1,2"), hits[1]);
         // 絕對值大於或等於 1,000,000，包含邊界上的 R1，所以是 R1、R3、R5、R7。
         Assert.Equal(Keys("R1:1,2;R3:1,2;R5:1,2;R7:1,2"), hits[2]);
@@ -185,7 +185,7 @@ public sealed class TaiwanSmeDescriptionAmountPreparerTests
                 b.AddRow(doc, "2", "2025-10-01", "1102", "銀行存款", "購買文具", preparer, 100, 0);
             }
 
-            // L12：銀行存款轉零用金；第 1 列編製者寫成小寫加尾端空白，第 2 列編製者空白。
+            // L12：零用金回存，借銀行存款 1102、貸現金 1101。第 1 列編製者寫成小寫加尾端空白，第 2 列編製者空白。
             b.AddRow("L12", "1", "2025-10-02", "1102", "銀行存款", "零用金回存", "amy ", 50, 1);
             b.AddRow("L12", "2", "2025-10-02", "1101", "現金", "零用金回存", null, 50, 0);
         }, databaseProvider: provider, validateForDownstream: true);
@@ -221,7 +221,7 @@ public sealed class TaiwanSmeDescriptionAmountPreparerTests
         Assert.Equal(Keys("L12:2"), hits[2]);
         // 李大華剛好 12 列：L01 到 L06 兩列。
         Assert.Equal(Keys("L01:1,2;L02:1,2;L03:1,2;L04:1,2;L05:1,2;L06:1,2"), hits[3]);
-        // 1102 出現在 L01 到 L12 共 12 張傳票；6120 只有 11 張。
+        // 1102 出現在 L01 到 L12 共 12 張傳票，6120 只有 11 張。
         Assert.Equal(Keys("L01:2;L02:2;L03:2;L04:2;L05:2;L06:2;L07:2;L08:2;L09:2;L10:2;L11:2;L12:1"), hits[4]);
     }
 }

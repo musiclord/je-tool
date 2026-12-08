@@ -53,7 +53,7 @@ function buildFixture(options = {}) {
   store.setProject(project);
   store.setAccountMappingState(accountMapping);
   if (calendar) store.setCalendarState(calendar);
-  // neverBlankGlFields 是後端回傳的、GL 中每一筆都有值的欄位；沒給時畫面不判斷，和沒有可用欄位清單時相同。
+  // neverBlankGlFields 是後端回傳的、GL 中每一筆都有值的欄位。沒給時畫面不判斷，和沒有可用欄位清單時相同。
   if (glMapping || rdeFields.length || availableGlFields || neverBlankGlFields) store.setMappingCommitted('gl', { mapping: glMapping || {}, mode: 'signed', options: { rdeFields },
     zerosThreshold, ...(availableGlFields ? { availableGlFields } : {}), ...(neverBlankGlFields ? { neverBlankGlFields } : {}) });
   if (accountCategory) store.setCategory(accountCategory);
@@ -1459,7 +1459,7 @@ test('a field\'s add key opens its menu with the general condition first, adds o
   const items = field => menu(field).querySelectorAll('[role="menuitem"]');
   const added = () => plain(f.draft().groups.flatMap(group => group.conditions.map(rule => [rule.type, rule.field ?? null, rule.operator ?? null])));
 
-  // 有常用查法的七個欄位，「加入」是選單的開關，指向自己那一列的選單，選單一開始收著；名稱不是按鈕。
+  // 有常用查法的七個欄位，「加入」是選單的開關，指向自己那一列的選單，選單一開始收著。名稱本身不是按鈕。
   const withMenu = ['glDate', 'approvalDate', 'amount', 'description', 'accountNumber', 'createdBy', 'accountCategory'];
   assert.deepEqual(f.$$('.filter-field .jet-menu__toggle').map(node => node.closest('.filter-field').querySelector('[data-add-field]').getAttribute('data-add-field')),
     withMenu);
@@ -1478,18 +1478,18 @@ test('a field\'s add key opens its menu with the general condition first, adds o
     assert.equal(items(field)[0].getAttribute('data-add-field'), field);
     assert.equal(items(field)[0].textContent, row(field).querySelector('.filter-field__name').textContent);
   }
-  // 沒有常用查法的欄位，「加入」直接加入，沒有選單；名稱也不是按鈕。
+  // 沒有常用查法的欄位，「加入」直接加入，沒有選單，名稱也不是按鈕。
   for (const field of ['accountName', 'approvedBy', 'voucherNumber', 'sourceModule', 'lineItem', 'drCr', 'manualAuto']) {
     assert.equal(row(field).querySelector('.jet-menu__toggle'), null, field + ' has no menu');
     assert.equal(key(field).getAttribute('data-add-field'), field, field + ' add key adds directly');
     assert.equal(row(field).querySelector('.filter-field__name').closest('button'), null, field + ' name is not a button');
   }
-  // 報讀名稱：鍵與選單都是「加入總帳日期的條件」；選單第一項和沒有選單的「加入」一樣寫「加入條件：總帳日期」。
+  // 報讀名稱：鍵與選單都是「加入總帳日期的條件」。選單第一項和沒有選單的「加入」一樣寫「加入條件：總帳日期」。
   assert.equal(key('glDate').getAttribute('aria-label'), '加入總帳日期的條件');
   assert.equal(menu('glDate').getAttribute('aria-label'), '加入總帳日期的條件');
   assert.equal(items('glDate')[0].getAttribute('aria-label'), '加入條件：總帳日期');
 
-  // 滑鼠：按「加入」打開，再按一次收起；打開時不加入任何條件。打開後按一項，只加入那一條，選單收起。
+  // 滑鼠：按「加入」打開，再按一次收起，打開時不加入任何條件。打開後按一項，只加入那一條，選單收起。
   key('glDate').dispatch('click');
   assert.equal(key('glDate').getAttribute('aria-expanded'), 'true');
   assert.equal(menu('glDate').hidden, false);
@@ -1525,7 +1525,7 @@ test('a field\'s add key opens its menu with the general condition first, adds o
   active().dispatch('click');
   assert.deepEqual(added(), [['fieldValue', 'glDate', 'isHoliday'], ['fieldValue', 'glDate', 'in'], ['fieldValue', 'amount', 'endsWithZeros']]);
 
-  // 沒有選單的欄位，按「加入」直接加入一條；文字欄位的一般條件一開始是「包含」。
+  // 沒有選單的欄位，按「加入」直接加入一條。文字欄位的一般條件一開始是「包含」。
   key('voucherNumber').dispatch('click');
   assert.deepEqual(added().at(-1), ['fieldValue', 'voucherNumber', 'contains']);
 

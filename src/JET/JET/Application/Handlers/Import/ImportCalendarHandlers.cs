@@ -152,8 +152,8 @@ public abstract class ImportCalendarFromFileHandler : IApplicationActionHandler
                 DateOptions = document.DateParseOptions
             });
 
-        // 欄名固定在第 2 列，畫面不能改欄名列；找不到欄名時回報工作表是空的。
-        // 有公式、卻沒有存計算結果的格數，匯入完成後寫進提醒；第 1 列的標題不計。
+        // 欄名固定在第 2 列，畫面不能改欄名列。找不到欄名時回報工作表是空的。
+        // 匯入完成後，把有公式卻沒有存計算結果的格數寫進提醒，第 1 列的標題不算在內。
         var request = new TabularSourceRequest(filePath, SheetName: sheetName, LeadingRowsToSkip: 1, FixedLeadingRows: true)
         {
             FormulasWithoutResult = new FormulaWithoutResultTally()

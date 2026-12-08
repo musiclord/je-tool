@@ -59,7 +59,7 @@ public sealed class LocalAccountMappingExportRepository(ILocalProjectDatabase da
 
         await using var command = connection.CreateCommand();
         // 範本、科目清單與差異清單使用同一批可配對科目（排除空白科目編號），依 account_number 升冪排列。
-        // 範本的名稱只取 TB 的名稱；TB 沒有名稱的科目由範本寫固定文字，不會帶入 GL 的名稱。
+        // 範本的名稱只取 TB 的名稱。TB 沒有名稱的科目由範本寫固定文字，不帶入 GL 的名稱。
         command.CommandText =
             AccountMappingPopulationQuery.Cte("", database.Dialect, useTbAccountNames: true) +
             """

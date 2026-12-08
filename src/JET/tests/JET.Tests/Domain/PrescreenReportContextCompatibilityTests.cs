@@ -8,7 +8,7 @@ public sealed class PrescreenReportContextCompatibilityTests
     [Fact]
     public void SamePublicValues_PreserveEqualityHashAndFourMemberDeconstruction()
     {
-        // 第三個成員是報告的編製日期；核對等值、雜湊與四個成員的拆解。
+        // 第三個成員是報告的編製日期。這裡核對等值、雜湊與四個成員的拆解。
         var preparedDate = new DateOnly(2025, 12, 31);
         var first = new PrescreenReportContext(
             new ReportDocumentContext(

@@ -358,7 +358,7 @@ internal sealed partial class LegacyReportWriter
                 // 主表照舊版加上工作表保護，不設密碼，和欄位資訊頁一樣。
                 cells.ProtectSheet();
                 cells.EnsureAllAllowedCellsWereEdited();
-                // 摘要頁的 dimension 依寫完的格子重算，和條件篩選報告的摘要頁相同；這一頁沒有加列時和範本相同。
+                // 摘要頁的 dimension 依寫完的格子重算，和條件篩選報告的摘要頁相同。這一頁沒有加列時和範本相同。
                 SheetUsedRange.RefreshDimension(worksheet);
                 ExcelText.SaveWorksheet(part);
                 ct.ThrowIfCancellationRequested();
@@ -419,7 +419,7 @@ internal sealed partial class LegacyReportWriter
                     new ReportSheetOptions(
                         PageMargins: StandardMargins,
                         DefaultRowHeight: FormalWorkbookTypography.RowHeight(FormalFieldInfoStyles.BaseFontSize)));
-                // 第一列只放隱藏的配對資料（F 到 H 欄）。A1 不寫舊版的版本字樣 V.2019，底稿與驗證報告都一樣；
+                // 第一列只放隱藏的配對資料（F 到 H 欄）。A1 不寫舊版的版本字樣 V.2019，底稿與驗證報告都一樣。
                 // 其餘各列的列號和舊版相同。
                 var firstRow = new List<Cell>();
                 if (mappingMetadata is not null)
@@ -466,7 +466,7 @@ internal sealed partial class LegacyReportWriter
     }
 
     /// <summary>
-    /// 欄位資訊頁寫出的格子範圍。第 1 列只有隱藏的配對資料 F1:H1，沒有配對資料時整列沒有格子；
+    /// 欄位資訊頁寫出的格子範圍。第 1 列只有隱藏的配對資料 F1:H1，沒有配對資料時整列沒有格子。
     /// 第 2 列起是 A 到 E 欄的 TB 與 GL 兩張對照表：TB 標題、表頭、TB 各列，兩列空白列，GL 標題、表頭、GL 各列。
     /// </summary>
     private static SheetUsedRange FieldInfoUsedRange(FieldInfoProjection projection, bool hasMappingMetadata)
@@ -544,7 +544,7 @@ internal sealed partial class LegacyReportWriter
         }
 
         // 差異科目用一個查詢依序讀完，各科目的彙總只算一次。先全部寫進暫存檔，知道有幾個科目，
-        // 開每一頁時才寫得出那一頁的使用範圍；這張表一列是一個科目，資料量不大。
+        // 開每一頁時才寫得出那一頁的使用範圍。這張表一列是一個科目，資料量不大。
         using var differences = RawReportSpool.Create(CompletenessDiffSpoolColumns);
         await foreach (var item in StreamCompletenessDifferences(context, cancellationToken)
                            .WithCancellation(cancellationToken)
@@ -640,7 +640,7 @@ internal sealed partial class LegacyReportWriter
                 ReportIntermediateRows(stats, sheetName, (long)rowIndex - CompletenessDiffFirstRow, progress);
             }
 
-            // 舊版 JET 鎖 B17:D 到「17 加差異科目數」那一列，比最後一筆多一列；這一列補上鎖定的空白格。
+            // 舊版 JET 鎖 B17:D 到「17 加差異科目數」那一列，比最後一筆多一列，所以這一列補上鎖定的空白格。
             // 若最後一筆剛好寫在列數上限，就沒有下一列需要補上。
             if (rowIndex <= _continuationRowLimit)
             {
@@ -663,7 +663,7 @@ internal sealed partial class LegacyReportWriter
         }
     }
 
-    /// <summary>step1-3 差異表的第一筆資料列；上面是範本的固定列。</summary>
+    /// <summary>step1-3 差異表的第一筆資料列，上面是範本的固定列。</summary>
     private const uint CompletenessDiffFirstRow = 17;
 
     /// <summary>step1-3 差異表的一列有 A 到 H 共 8 欄。</summary>
@@ -675,7 +675,7 @@ internal sealed partial class LegacyReportWriter
     /// <summary>
     /// step1-3 差異表第 <paramref name="part"/> 頁資料列的格子範圍，不含範本的固定列。
     /// 差異科目從第 17 列起一列一個科目，寫滿 A 到 H 欄，寫到續頁的列數上限就換到下一頁。
-    /// 舊版 JET 在最後一筆的下一列多鎖 B 到 D 欄，所以那一列也寫出 B 到 D 欄的空白格；最後一筆剛好在列數上限時沒有這一列。
+    /// 舊版 JET 在最後一筆的下一列多鎖 B 到 D 欄，所以那一列也寫出 B 到 D 欄的空白格。最後一筆剛好在列數上限時沒有這一列。
     /// </summary>
     private SheetUsedRange CompletenessDiffPageRange(long totalRows, int part)
     {
@@ -1132,7 +1132,7 @@ internal sealed partial class LegacyReportWriter
         Action<WorkingPaperProgress>? progress)
     {
         // 照舊版，V_Report 6 逐筆列出所有不平傳票的完整原始 GL 分錄，不把每張傳票彙總成一列。
-        // 分頁查詢的每一頁都要重新彙總全部傳票的借貸；這裡用一個查詢讀完全部 entry_id，哪些傳票不平只算一次，
+        // 分頁查詢的每一頁都要重新彙總全部傳票的借貸。這裡用一個查詢讀完全部 entry_id，哪些傳票不平只算一次，
         // 讀出的分錄與順序和逐頁讀完相同。
         var entryIds = new BufferedEntryIds(ct =>
             unbalancedGlEntries.StreamEntryIdsAsync(context.ProjectId, ct));

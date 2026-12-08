@@ -9,7 +9,7 @@ public sealed record FilterScenarioCorruptReason(int? Group, int? Rule, string C
 /// <summary>
 /// 存檔內容損毀或程式送錯資料時才會出現的條件錯誤。
 /// 畫面與回應的 message、details 都不寫原因的句子與英文代碼。儲存與預覽時，那一條條件只寫
-/// <see cref="RuleMessage"/>；開案的待修正清單裡，同一個情境只寫一次「條件內容無法讀取」。
+/// <see cref="RuleMessage"/>。開案的待修正清單裡，同一個情境只寫一次「條件內容無法讀取」。
 /// 原因代號隨例外或驗證結果帶到應用層，再記進支援日誌的 <c>filter.scenario_unreadable</c> 事件。
 /// </summary>
 public static class FilterScenarioCorruption

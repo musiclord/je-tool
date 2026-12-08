@@ -42,3 +42,57 @@ prefix_rule(
     match = ["git commit -m x", "git push", "git stash list", "git add docs/README.md"],
     not_match = ["git status", "git diff HEAD", "git log --oneline"],
 )
+
+# Claude 用萬用字元比對 git 全域選項後面的子命令。prefix_rule 只比對開頭，所以帶這些選項的 git 命令一律先問，
+# Claude 直接擋下的「git -C <路徑> add -A」這類寫法，在這裡也是先問。
+prefix_rule(
+    pattern = ["git", ["-C", "-c", "--git-dir", "--work-tree"]],
+    decision = "prompt",
+    justification = "git 後面先接 -C、-c、--git-dir 或 --work-tree 時，上面的規則比對不到其後的 commit、push 與整批 stage，所以這類寫法一律先問。",
+    match = ["git -C ../je-tool-clean commit -m x", "git -C ../je-tool-clean push", "git -c core.quotepath=off add -A"],
+    not_match = ["git status", "git diff HEAD"],
+)
+
+# 發布副本的同步工具加上 -CommitMessageFile 會在發布副本提交，加上 -Push 會推送。
+# prefix_rule 只比對命令開頭，分不出後面有沒有這兩個參數，所以從這幾種寫法執行同步工具時一律先問。
+prefix_rule(
+    pattern = [["pwsh", "pwsh.exe", "powershell", "powershell.exe"], "-File", [
+        "tools/harness/release-copy/JetReleaseCopy.ps1", "./tools/harness/release-copy/JetReleaseCopy.ps1",
+        "tools\\harness\\release-copy\\JetReleaseCopy.ps1", ".\\tools\\harness\\release-copy\\JetReleaseCopy.ps1",
+    ]],
+    decision = "prompt",
+    justification = "AGENTS.md：沒有使用者明確指令時不提交、不推送，發布副本的提交與推送也一樣。",
+    match = ["pwsh -File tools/harness/release-copy/JetReleaseCopy.ps1 -Mirror -CommitMessageFile local/release-message.txt -Push"],
+    not_match = ["pwsh -File tools/verify.ps1 -Command Build"],
+)
+
+prefix_rule(
+    pattern = [["pwsh", "pwsh.exe", "powershell", "powershell.exe"], "-NoProfile", "-File", [
+        "tools/harness/release-copy/JetReleaseCopy.ps1", "./tools/harness/release-copy/JetReleaseCopy.ps1",
+        "tools\\harness\\release-copy\\JetReleaseCopy.ps1", ".\\tools\\harness\\release-copy\\JetReleaseCopy.ps1",
+    ]],
+    decision = "prompt",
+    justification = "AGENTS.md：沒有使用者明確指令時不提交、不推送，發布副本的提交與推送也一樣。",
+    match = ["pwsh -NoProfile -File tools/harness/release-copy/JetReleaseCopy.ps1 -Mirror -CommitMessageFile local/release-message.txt -Push"],
+    not_match = ["pwsh -NoProfile -File tools/verify.ps1 -Command Build"],
+)
+
+prefix_rule(
+    pattern = [["pwsh", "pwsh.exe", "powershell", "powershell.exe"], "-NoProfile", "-NonInteractive", "-File", [
+        "tools/harness/release-copy/JetReleaseCopy.ps1", "./tools/harness/release-copy/JetReleaseCopy.ps1",
+        "tools\\harness\\release-copy\\JetReleaseCopy.ps1", ".\\tools\\harness\\release-copy\\JetReleaseCopy.ps1",
+    ]],
+    decision = "prompt",
+    justification = "AGENTS.md：沒有使用者明確指令時不提交、不推送，發布副本的提交與推送也一樣。",
+    match = ["pwsh -NoProfile -NonInteractive -File tools/harness/release-copy/JetReleaseCopy.ps1 -Mirror -CommitMessageFile local/release-message.txt -Push"],
+)
+
+prefix_rule(
+    pattern = [[
+        "tools/harness/release-copy/JetReleaseCopy.ps1", "./tools/harness/release-copy/JetReleaseCopy.ps1",
+        "tools\\harness\\release-copy\\JetReleaseCopy.ps1", ".\\tools\\harness\\release-copy\\JetReleaseCopy.ps1",
+    ]],
+    decision = "prompt",
+    justification = "AGENTS.md：沒有使用者明確指令時不提交、不推送，發布副本的提交與推送也一樣。",
+    match = ["./tools/harness/release-copy/JetReleaseCopy.ps1 -Mirror -CommitMessageFile local/release-message.txt -Push"],
+)

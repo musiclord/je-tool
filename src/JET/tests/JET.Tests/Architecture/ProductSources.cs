@@ -19,7 +19,7 @@ internal static class ProductSources
     internal static string Frontend(params string[] parts) =>
         Product(["wwwroot", "js", .. parts]);
 
-    /// <summary>第五步的前端程式依職責分成五個檔案，index.html 依序載入；
+    /// <summary>第五步的前端程式依職責分成五個檔案，index.html 依序載入。
     /// 讀第五步字樣、常數與掛鉤的架構測試把五個檔案合起來讀。</summary>
     internal static readonly string[] FilterStepFiles =
         ["filter-step-view.js", "filter-step-sources.js", "filter-step-rules.js", "filter-step-saved.js", "filter-step.js"];

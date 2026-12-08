@@ -596,7 +596,7 @@ internal sealed partial class LegacyReportWriter
             previous = inserted;
         }
 
-        // spans 記這一列有格子的欄範圍，給 Excel 讀檔時參考；右端跟著加上新欄數。
+        // spans 記這一列有格子的欄範圍，給 Excel 讀檔時參考。右端跟著加上新欄數。
         if (row.Spans is { } spans)
         {
             row.Spans = new ListValue<StringValue>(
@@ -656,7 +656,7 @@ internal sealed partial class LegacyReportWriter
         merges.Count = (uint)merges.Elements<MergeCell>().Count();
     }
 
-    /// <summary>測試結果的下拉選單跟著測試結果欄往右移；上方說明區的選單不動。</summary>
+    /// <summary>測試結果的下拉選單跟著測試結果欄往右移，上方說明區的選單留在原位。</summary>
     private static void ShiftInfDataValidations(Worksheet worksheet, uint added)
     {
         foreach (var validation in worksheet.Descendants<DataValidation>())

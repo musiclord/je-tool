@@ -82,7 +82,7 @@ public static class ResultInvalidationTestSupport
             "project.load", JsonSerializer.Serialize(new { projectId }));
     }
 
-    /// <summary>project.load 回應裡放驗證結果或預篩選結果的欄位；resultKind 是 "validate" 或 "prescreen"。</summary>
+    /// <summary>project.load 回應裡放驗證結果或預篩選結果的欄位。resultKind 是 "validate" 或 "prescreen"。</summary>
     internal static string LoadedResultProperty(string resultKind) => resultKind switch
     {
         "validate" => "validationResult",
@@ -90,7 +90,7 @@ public static class ResultInvalidationTestSupport
         _ => throw new ArgumentOutOfRangeException(nameof(resultKind), resultKind, null)
     };
 
-    /// <summary>存驗證結果或預篩選結果的資料表；resultKind 是 "validate" 或 "prescreen"。</summary>
+    /// <summary>存驗證結果或預篩選結果的資料表。resultKind 是 "validate" 或 "prescreen"。</summary>
     internal static string ResultTable(string resultKind) => resultKind switch
     {
         "validate" => "validation_result",

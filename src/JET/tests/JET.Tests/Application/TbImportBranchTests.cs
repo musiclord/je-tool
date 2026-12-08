@@ -26,7 +26,7 @@ public sealed class TbImportBranchTests
     private static readonly string[] KeptTables =
         ["pbc_gl", "gl", "gl_control_total", "account_category", "gl_rde_field", "gl_rde_value"];
 
-    /// <summary>TB 匯入會寫到或清掉的表，加上必須原封不動的 GL 與分類表；整表快照用來斷言「沒有寫入」。</summary>
+    /// <summary>TB 匯入會寫到或清掉的表，加上必須原封不動的 GL 與分類表。整表快照用來斷言「沒有寫入」。</summary>
     private static readonly string[] WatchedTables =
     [
         "import_batch", "import_batch_source", "field_info", "pbc_tb", "tb",
@@ -443,7 +443,7 @@ public sealed class TbImportBranchTests
     /// <summary>
     /// 一次選兩個欄位相同的 TB 檔，以一個 action 取代：兩個來源的列依序疊成同一個批次，第三步只配對一次。
     /// 兩個檔案都有的科目，每一列都保留，GL 與 TB 逐科目比對把變動金額加總後再比。
-    /// GL 由 PrepareAsync 佈置：1000 借 10、4000 貸 10。北區加南區：1000 是 4 + 6 = 10，和 GL 相同；
+    /// GL 由 PrepareAsync 佈置：1000 借 10、4000 貸 10。北區加南區後，1000 是 4 + 6 = 10，和 GL 相同。
     /// 4000 是 −7 + −2 = −9，GL 是 −10，差異（TB − GL）+1。只取其中一列不加總時，1000 也會出現差異。
     /// </summary>
     [Theory]
@@ -679,7 +679,7 @@ public sealed class TbImportBranchTests
             "SELECT operation || '|' || target_type || '|' || target_id || '|' || CAST(subject_count AS VARCHAR) || '|' || CAST(replaced_count AS VARCHAR) "
             + "FROM operation_log ORDER BY occurred_utc, event_id;");
 
-    /// <summary>單欄字串查詢；SQL 全是測試自己寫死的語句與批次編號，不帶 payload 內容。</summary>
+    /// <summary>單欄字串查詢。SQL 全是測試自己寫死的語句與批次編號，不帶 payload 內容。</summary>
     internal static async Task<string[]> ReadStringsAsync(HandlerTestHost host, string projectId, string provider, string sql)
     {
         await using var connection = Database(host, provider).CreateConnection(projectId);

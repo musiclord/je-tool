@@ -2,14 +2,14 @@
   第五步：進階條件篩選的條件列與摘要文字。
   這個檔案畫出條件組與它們的連接方式、每一條條件列的控制項與摘要標籤，以及整個情境的讀回文字。
   它只負責把資料組成畫面，規則的計算不在這裡。
-  第五步分成五個檔案，說明見 filter-step.js 開頭；各檔把自己的函式掛在 JetUi.FilterStep，其他檔案透過它呼叫。
+  第五步分成五個檔案，說明見 filter-step.js 開頭。各檔把自己的函式掛在 JetUi.FilterStep，其他檔案透過它呼叫。
 */
 (function (global) {
   'use strict';
 
   var Store = global.JetStore;
   var Ui = global.JetUi;
-  // 第五步五個檔案共用的函式與檢視狀態；各檔在結尾把自己的函式掛上去。
+  // 第五步五個檔案共用這份函式與檢視狀態，各檔在結尾把自己的函式掛上去。
   var FilterStep = Ui.FilterStep = Ui.FilterStep || {};
   // 其他檔案定義的函式：呼叫時才去 FilterStep 取，所以和載入順序無關。
   function forward(name) { return function () { return FilterStep[name].apply(null, arguments); }; }
@@ -44,7 +44,7 @@
     if (global.JetMotion && typeof global.JetMotion.fold === 'function') { global.JetMotion.fold(badge, function () { badge.remove(); }); } else { badge.remove(); }
   }
 
-  // 條件列依 RULE_FAMILIES 分成欄位、科目、條件組合與樣態四個家族；家族分類只用在畫面上，
+  // 條件列依 RULE_FAMILIES 分成欄位、科目、條件組合與樣態四個家族。家族分類只用在畫面上，
   // 送給後端的是各條件自己的 wire 型別。認不得的型別不屬於任何家族，條件列只寫標題與移除鍵，使用者仍能刪掉它。
   var RULE_FAMILIES = {
     field: { label: '欄位', types: ['fieldValue', 'drCrOnly', 'manualAuto'] },
@@ -72,19 +72,19 @@
      一個情境包含一個或多個條件組（set），每組是一塊托盤，條件寫在托盤上的白紙。AND 與 OR 一律放在
      被連接項目之間的分隔線上：組內兩條條件之間、兩組之間與兩條子條件之間都是一條橫線，切換鍵與條件標題、
      「第 N 組」對齊同一條左緣。
-     一組只用一種連接方式，組內第一條分隔線是這一組的切換鍵，後面的分隔線只寫同一個字；要混用就再開新組，
+     一組只用一種連接方式，組內第一條分隔線是這一組的切換鍵，後面的分隔線只寫同一個字。要混用就再開新組，
      組內也可以用「子條件組」再組合一層。
      為了讓第一次使用的人看得懂，條件組沒有條件時會寫出提示。條件會讀回成一句用「且」「或」連接的篩選條件。
      名稱與動機依條件自動帶入，使用者留白時由後端補上同一段文字。
      情境的 AST 只有條件組與條件兩層，子條件組與整張傳票條件是放在條件這一層、底下再帶子條件的複合條件。
      projectWireScenario 送出前會略過沒有條件的條件組，所以畫面上留著還沒放條件的空組時，預覽或儲存不會因為空組被後端退回。
-     條件本身還沒填完時，scenarioGate 會在預覽或儲存前列出缺的項目，不送出請求。
+     條件本身還沒填完時，scenarioGate 會在預覽或儲存前攔下請求，列出缺的項目。
      ============================================================================ */
 
   // 已儲存情境裡，子條件組只有一條不限借貸、也沒有勾選空白列入結果的「總帳日期 在非營業日」條件時，讀回寫成「非營業日」。
   // 非營業日卡片則直接加入那一條條件，不包成子條件組。
   // 週末過帳與假日過帳兩條預篩選用「或」連接成的子條件組，讀回寫成「（週末過帳 或 假日過帳）」。
-  // 兩種子條件組裡的條件都照原樣保留，不會被改寫。
+  // 兩種子條件組裡的條件都照原樣保留。
   function isNonBusinessDayBracket(rule) {
     var children = rule && rule.type === 'group' ? rule.conditions || [] : [];
     return children.length === 1 && children[0].type === 'fieldValue' && children[0].field === 'glDate' &&
@@ -99,11 +99,11 @@
   }
 
   // 一塊托盤（一個條件組）：組標頭是「第 N 組」與組的操作，下面的白紙是條件清單，兩條條件之間是寫著 AND 或 OR 的分隔線。
-  // 只有一組時也顯示標頭，讓閱讀順序一致；多組時標頭另外有「已選取」與「移除」，
+  // 只有一組時也顯示標頭，讓閱讀順序一致。多組時標頭另外有「已選取」與「移除」，
   // 「已選取」只決定從條件總覽加入的條件放進哪一組。
   // 組內與組間的連接都是 AND、OR 兩格的分段切換。中文說法太長，使用者也看得懂 AND 與 OR，所以只寫 AND 與 OR。
-  // 切換前面不寫「組內條件」或「組與組之間」，連接的對象由版面看得出來；螢幕報讀軟體仍會讀出 label 寫的名稱。
-  // 每組各有一組單選鈕，name 用組號區分；app.js 的滑動選取標示會移到選中的那一格。
+  // 切換前面不寫「組內條件」或「組與組之間」，連接的對象由版面看得出來。螢幕報讀軟體仍會讀出 label 寫的名稱。
+  // 每組各有一組單選鈕，name 用組號區分。app.js 的滑動選取標示會移到選中的那一格。
   function joinToggleHtml(attributes, name, value, label) {
     return '<span class="join-toggle" role="radiogroup" aria-label="' + label + '">' + ['AND', 'OR'].map(function (option) {
       return '<label class="join-toggle__option"><input type="radio" name="' + name + '" value="' + option + '" ' + attributes +
@@ -112,7 +112,7 @@
   }
 
   // 兩條條件之間的分隔線。第一條分隔線是這一組 AND、OR 的分段切換，後面的分隔線只寫同一個字，
-  // 因為一組只用一種連接方式，要混用時就開子條件組。分隔線跟著下面那一條條件一起出現和收起；
+  // 因為一組只用一種連接方式，要混用時就開子條件組。分隔線跟著下面那一條條件一起出現和收起。
   // 已儲存情境裡同一組混用連接時，每條分隔線照那條條件的 join 寫。
   function ruleJoinHtml(rule, gi, setNumber, ri, comb) {
     var key = 'join-' + motionKey(rule, 'rule');
@@ -146,7 +146,7 @@
 
   // 條件組之間的連接器是一條橫線，AND、OR 的分段切換接在線上，和「第 N 組」對齊同一條左緣。
   // data-set-join 會把所有可編輯群組的 join 設成同一個值，所以整個情境只有一個組間運算子。name 依 gi 區分，
-  // 避免有 3 組以上時多個連接器共用 name，被當成同一組單選鈕；各連接器顯示同一個值就好。
+  // 避免有 3 組以上時多個連接器共用 name，被當成同一組單選鈕。各連接器顯示同一個值就好。
   function interSetConnectorHtml(joinValue, gi, motion) {
     return (
       '<div class="set-rail" data-motion-key="rail-' + motion + '">' +
@@ -160,7 +160,7 @@
   function setsHtml(draft) {
     var editable = draft.groups.map(function (g, gi) { return { group: g, gi: gi }; });
 
-    // 新草稿還沒有條件組時，先畫一塊空的第 1 組，讓加入條件的那一列一開始就在；等使用者按下去才真的建立群組。
+    // 新草稿還沒有條件組時，先畫一塊空的第 1 組，讓加入條件的那一列一開始就在。等使用者按下去才真的建立群組。
     if (editable.length === 0) {
       return setWellHtml(null, draft.groups.length, 1, false, true);
     }
@@ -177,14 +177,14 @@
   }
 
   // 組出行內布林式：把一組條件文字用「且」或「或」連起來，運算子用 opClass 上色。
-  // 條件文字逐一經過 Ui.esc；運算子是固定的字，本身就安全。
+  // 條件文字逐一經過 Ui.esc，運算子是固定的字，不必跳脫。
   function exprJoin(labels, op, opClass) {
     var opHtml = ' <span class="expr-op ' + opClass + '">' + (op === 'OR' ? '或' : '且') + '</span> ';
     return labels.map(function (l) { return Ui.esc(l); }).join(opHtml);
   }
 
-  // 原始 AST 第一條 rule 的 join 不參與由左往右的折疊；只有後面各條實際生效的 join 同時有 AND 與 OR 時，
-  // 才逐條寫出連接。混用的分支和 typed AST 一樣忽略大小寫與前後空白；連接方式一致時改用 groupCombinator，
+  // 原始 AST 第一條 rule 的 join 不參與由左往右的折疊。只有後面各條實際生效的 join 同時有 AND 與 OR 時，
+  // 才逐條寫出連接。混用的分支和 typed AST 一樣忽略大小寫與前後空白。連接方式一致時改用 groupCombinator，
   // 而 groupCombinator 也用這個函式讀每條 join，所以大小寫與前後空白的處理和混用的分支相同。
   function effectiveConditionJoin(rule) {
     var raw = rule && typeof rule.join === 'string' ? rule.join.trim().toUpperCase() : '';
@@ -298,7 +298,7 @@
   function ruleRowHtml(rule, group, gi, ri, insideVoucher) {
     if (rule.type === 'group' || rule.type === 'voucher') { return compoundRuleHtml(rule, gi, ri, insideVoucher, group); }
     var family = ruleFamily(rule);
-    // 列標題寫條件的來源，樣態下拉寫是哪一條；常用篩選條件的樣態寫卡片名稱。
+    // 列標題寫條件的來源，樣態下拉寫是哪一條。常用篩選條件的樣態寫卡片名稱。
     var patternHeading = family === 'pattern'
       ? ({ prescreen: '預篩選條件', common: '常用篩選條件' }[patternSource(rule)] ||
           ((patternTypeOptions().find(function (item) { return item.value === rule.type; }) ||
@@ -341,7 +341,7 @@
       '<p class="rule-field__hint">以下條件由同一筆分錄判斷，再檢查整張傳票。</p>' :
       '<p class="rule-field__hint">以下條件由同一筆分錄判斷。</p>';
     var children = (rule.conditions || []).map(function (child, i) {
-      // 子條件之間也是分隔線上的 AND、OR 分段切換；子條件各自選連接方式，所以每一條分隔線都是切換。
+      // 子條件各自選連接方式，所以子條件之間的每一條分隔線都是 AND、OR 分段切換。
       var join = i ? '<div class="rule-join rule-join--switch rule-join--child" data-motion-key="join-' + motionKey(child, 'rule') + '">' +
           joinToggleHtml('data-child-join="' + i + '"', 'child-join-' + gi + '-' + String(path).replace(/\./g, '-') + '-' + i, child.join === 'OR' ? 'OR' : 'AND', '子條件連接方式') + '</div>' : '';
       return join + ruleRowHtml(child, { matchScope: 'row' }, gi, path + '.' + i, insideVoucher || rule.type === 'voucher');
@@ -383,7 +383,7 @@
     return Ui.FILTER_COMMON_CONDITIONS.find(function (card) { return card.kind === 'type' && card.ref === type; }) || null;
   }
 
-  // 條件列的「對象」下拉。目前只有樣態家族有這個下拉，用來選是哪一種樣態；其他家族回傳空字串。
+  // 條件列的「對象」下拉。目前只有樣態家族有這個下拉，用來選是哪一種樣態，其他家族回傳空字串。
   function ruleSubjectHtml(rule, family) {
     var state = Store.getState();
     if (family === 'field' && rule.type !== 'fieldValue') {
@@ -403,7 +403,7 @@
           : patternTypeOptions().map(function (t) { return { value: t.value, label: t.label }; });
       var known = options.some(function (item) { return item.value === selected; });
       if (source === 'custom' && known && options.length < 2) { return ''; }
-      // 目前這條條件不能用時，選單照樣寫它的名稱，原因寫在卡片上（requirementHintHtml）；類型已停用時選單寫停用的說明。
+      // 目前這條條件不能用時，選單照樣寫它的名稱，原因寫在卡片上（requirementHintHtml）。類型已停用時選單寫停用的說明。
       var current = rule.type === 'prescreen'
         ? Ui.PRESCREEN_RULES.find(function (o) { return o.value === rule.prescreenKey; })
         : commonTypeCard(rule.type);
@@ -432,8 +432,8 @@
     });
   }
 
-  // 移除一條條件後，焦點交給接替的條件的「移除」：下一條，沒有就上一條；這一層沒有條件了，
-  // 交給所在子條件組的「加入子條件」，再沒有就交給所在的那一組；否則焦點會落到整個頁面。
+  // 移除一條條件後，焦點交給接替的條件的「移除」，先找下一條，再找上一條。這一層沒有條件了，就
+  // 交給所在子條件組的「加入子條件」，再沒有就交給所在的那一組，焦點才不會落到整個頁面。
   // 要在移除之前呼叫，才找得到前後的條件。
   function focusAfterRuleRemoval(siblings, index, gi, row) {
     if (!global.JetFocus || !global.JetFocus.deferFirst) { return; }
@@ -491,7 +491,7 @@
     return note ? '<p class="filter-rule-notes rule-field__hint">' + Ui.esc(note) + '</p>' : '';
   }
 
-  // 規則上某一側目前選取的分類身分；只認分類身分陣列，沒有陣列時視為尚未選取。
+  // 規則上某一側目前選取的分類身分。只認分類身分陣列，沒有陣列時視為尚未選取。
   function ruleCategoryIds(rule, idsKey) {
     return Array.isArray(rule[idsKey]) ? rule[idsKey] : [];
   }
@@ -502,7 +502,7 @@
     }).join(Ui.FILTER_CATEGORY_LIST_SEPARATOR);
   }
 
-  // 「選取依據」屬於科目分類的上下層級，Ui.FEATURES.categoryHierarchy 是 true 時才畫出來；
+  // 「選取依據」屬於科目分類的上下層級，Ui.FEATURES.categoryHierarchy 是 true 時才畫出來。
   // 新條件用「包含下層分類」，分類都是平的一層時，它和「僅分類本身」選到的分類相同。
   function categorySelectionHtml(rule) {
     if (!Ui.FEATURES.categoryHierarchy) { return ''; }
@@ -575,7 +575,7 @@
         var hint = Ui.prescreenConditionHint(rule.prescreenKey);
         var explanationHtml = hint.text ? '<p class="rule-field__hint"' + (hint.calculation ? ' title="' + Ui.esc(hint.calculation) + '"' : '') + '>' +
           Ui.esc(hint.text) + '</p>' : '';
-        // 缺期末財報準備日等前置條件時，原因寫在樣態選單上；有準備日時這裡寫出比較的日期。
+        // 缺期末財報準備日等前置條件時，原因寫在樣態選單上，有準備日時這裡寫出比較的日期。
         if (rule.prescreenKey === 'prepPeriodApproval' && (Store.getState().project || {}).prepStartDate) {
           explanationHtml += '<p class="rule-field__hint">' + Ui.esc('期末財報準備日：' + (Store.getState().project || {}).prepStartDate) + '</p>';
         }
@@ -597,7 +597,7 @@
       case 'accountPair':
       case 'specialAccountCategoryPair': {
         // 借貸科目組合是一張卡，提供五種用白話寫的查找方式，分屬兩個 wire 型別（見 ACCOUNT_COMBINATION_OPTIONS）。
-        // 選到另一個型別的查找方式時，由 bind 重建規則並保留兩側分類；錨定模式只顯示用到的那一側。
+        // 選到另一個型別的查找方式時，由 bind 重建規則並保留兩側分類。錨定模式只顯示用到的那一側。
         var current = Ui.ACCOUNT_COMBINATION_OPTIONS.filter(function (o) { return o.type === rule.type && o.mode === rule.pairMode; })[0];
         var modeLabels = { drAndCr: '指定借方與貸方', drNotCr: '指定借方，排除貸方分類', notDrCr: '指定貸方，排除借方分類',
           debitAnchor: '指定借方，查看對方科目', creditAnchor: '指定貸方，查看對方科目', exact: '指定借方與貸方（舊格式）' };
@@ -769,7 +769,7 @@
   }
 
   // 有多組時，條件總覽標題的同一列寫「加入到第 1、2、3 組」。組號用和 AND、OR 同一種分段切換，按一下就換成加入那一組，
-  // 右側選取的組也跟著換；點右側的組時，這裡也跟著換。要加入哪一組只記在這一個選擇上。
+  // 右側選取的組也跟著換，點右側的組時這裡也會跟著換。要加入哪一組只記在這一個選擇上。
   // 「加入到第」與「組」只是畫面上的字，螢幕報讀軟體讀的是單選鈕群組的「加入到」與每一格的「第 N 組」。
   function conditionTargetHtml(draft) {
     var groups = draft.groups.map(function (group, index) { return { group: group, index: index }; });
@@ -803,7 +803,7 @@
         container.querySelectorAll('.rule-row--selected').forEach(function (row) { row.classList.remove('rule-row--selected'); });
         container.querySelectorAll('.filter-rule-selected:not([data-motion-folding])').forEach(dropRuleBadge);
       }
-      // 「加入到第 N 組」換到另一格；下面換掉組框的 class 時，滑動的選取標示會跟著重新定位。
+      // 「加入到第 N 組」換到另一格。下面換掉組框的 class 時，滑動的選取標示會跟著重新定位。
       targetOptions.forEach(function (radio) { radio.checked = Number(radio.value) === gi; });
       container.querySelectorAll('[data-group-index]').forEach(function (well) {
         var active = Number(well.dataset.groupIndex) === gi;
@@ -814,7 +814,7 @@
       // 條件總覽三個分頁的「加入」與「已加入」跟著換成這一組的狀態，只換掉狀態變了的列。
       refreshConditionKeys(container, draft);
     }
-    // 「條件組」按鈕新增一個可編輯群組（一個 set）。新組的 join 沿用目前的組間運算子，因為畫面上只有一個組間運算子；
+    // 「條件組」按鈕新增一個可編輯群組（一個 set）。新組的 join 沿用目前的組間運算子，因為畫面上只有一個組間運算子。
     // 如果寫死 'OR'，使用者已改成 AND 時，切換會顯示 AND，新組卻帶著 OR 送出。
     // 從一組加到第二組時還沒有組間運算子，scenarioJoin 用預設的 OR，和切換第一次出現時顯示的一致。
     var addSetBtn = container.querySelector('[data-action="add-set"]');
@@ -865,7 +865,7 @@
       });
     });
 
-    // 「移除」從草稿拿掉這個可編輯群組（一個 set）；只剩一組時，組標頭不顯示「已選取」與「移除」。
+    // 「移除」從草稿拿掉這個可編輯群組（一個 set）。只剩一組時，組標頭不顯示「已選取」與「移除」。
     // 移除作用中的組時重新指定作用中的組（退回最後一組），確保一定有一個有效的加入位置。
     container.querySelectorAll('[data-action="remove-set"]').forEach(function (btn) {
       btn.addEventListener('click', function () {
@@ -958,7 +958,7 @@
         });
       });
 
-      // 換掉這一列的規則，家族內換對象時使用。新規則沿用舊規則的 join，但不帶舊規則的卡片身分；換掉之後重算自動命名。
+      // 換掉這一列的規則，家族內換對象時使用。新規則沿用舊規則的 join，但不帶舊規則的卡片身分。換掉之後重算自動命名。
       function replaceRule(build) {
         var draft = Store.getState().filter.draft;
         var old = currentRules[ri];
@@ -1041,7 +1041,7 @@
         });
       });
 
-      // 借貸科目組合的查找方式分屬兩個 wire 型別。換到另一個型別時重建規則，保留兩側分類與 join；同一個型別內只 patch pairMode。
+      // 借貸科目組合的查找方式分屬兩個 wire 型別。換到另一個型別時重建規則，保留兩側分類與 join。同一個型別內只 patch pairMode。
       var pairSelection = row.querySelector('[data-pair-selection]');
       if (pairSelection) {
         pairSelection.addEventListener('change', function () {
@@ -1074,7 +1074,7 @@
           patch[key] = control.value;
           patchCurrent(patch);
           // 結構性的選擇（配對模式、科目條件、計算單位與比較方式）會改變這一列該顯示哪些輸入框，
-          // 所以要重繪面板；一般的值編輯仍然只 patch，才能保住輸入焦點。
+          // 所以要重繪面板。一般的值編輯仍然只 patch，才能保住輸入焦點。
           if (STRUCTURAL_RULE_KEYS.indexOf(key) >= 0) {
             Store.touch();
             return;

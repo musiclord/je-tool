@@ -53,7 +53,7 @@ internal static partial class FilterScenarioDiagnostics
         }
     }
 
-    /// <summary>記下儲存、預覽與重新計算失敗時，例外帶出的損毀原因或編譯檢查代號；例外沒有帶這些資訊時不記。</summary>
+    /// <summary>儲存、預覽與重新計算失敗時，例外有帶損毀原因或編譯檢查代號就記下來。</summary>
     internal static void LogException(ILogger? logger, string action, Exception exception)
     {
         if (logger is null)

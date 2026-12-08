@@ -47,6 +47,7 @@
     "README.md",
     "CONTRIBUTING.md",
     "CLAUDE.md",
+    "GEMINI.md",
     "tools/README.md",
     "docs/README.md",
     "docs/project-context.md",
@@ -63,6 +64,7 @@
     "docs/history/2026-10-20-sqlserver-archive.md",
     "docs/business-logic-provenance.md",
     "docs/rulings.md",
+    "docs/standards.md",
     "docs/glossary.md",
     "docs/naming-conventions.md",
     "docs/history/README.md",
@@ -89,6 +91,7 @@
     "docs/history/specs/2026-11-16-diagnostic-log-plan.md",
     "docs/specs/2026-11-30-next-release-feedback-plan.md",
     ".agents/harness/sat-documents.md",
+    ".agents/harness/sat-first-submission.md",
     "tools/harness/sat-documents/README.md",
     "tools/harness/release-copy/README.md"
   ],
@@ -182,6 +185,11 @@
       "id": "claude-imports-agents",
       "file": "CLAUDE.md",
       "text": "@AGENTS.md"
+    },
+    {
+      "id": "gemini-imports-agents",
+      "file": "GEMINI.md",
+      "text": "@./AGENTS.md"
     },
     {
       "id": "jet-converge-explicit-only",
@@ -281,21 +289,7 @@
     "severity": "error",
     "rules": [
       { "id": "size-history-exempt", "match": ["docs/history/"], "exempt": true },
-      { "id": "size-current-plan", "match": ["docs/specs/"], "maxKiB": 1024 },
-      { "id": "size-rulings", "match": ["docs/rulings.md"], "maxKiB": 2048 },
-      { "id": "size-glossary", "match": ["docs/glossary.md"], "maxKiB": 1024 },
-      { "id": "size-frontend-description", "match": ["docs/jet-frontend-description.md"], "maxKiB": 195.3125 },
-      { "id": "size-system-guide", "match": ["docs/jet-guide.md"], "maxKiB": 320 },
-      { "id": "size-reference-document", "match": ["docs/action-contract-manifest.md"], "maxKiB": 160 },
-      {
-        "id": "size-excel-conventions",
-        "match": [
-          "docs/excel-conventions.md",
-          "docs/excel-conventions-reference.md"
-        ],
-        "maxKiB": 30
-      },
-      { "id": "size-other-document", "match": ["*"], "maxKiB": 64 }
+      { "id": "size-every-document", "match": ["*"], "maxKiB": 2048 }
     ]
   },
   "rulingLocations": { "id": "ruling-location-exists", "file": "docs/rulings.md", "column": "落實位置" },

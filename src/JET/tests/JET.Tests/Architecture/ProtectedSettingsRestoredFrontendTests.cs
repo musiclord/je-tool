@@ -4,7 +4,7 @@ namespace JET.Tests.Architecture;
 
 /// <summary>
 /// 開案時案件設定檔和案件資料庫記的設定不同，project.load 回應 settingsRestored 列出已改回的項目。
-/// 畫面在訊息面板記一則需要注意的訊息，項目照畫面用字列出；訊息歷史還原會整批取代畫面訊息，所以放在還原之後。
+/// 畫面在訊息面板記一則需要注意的訊息，項目照畫面用字列出。訊息歷史還原會整批取代畫面訊息，所以這則訊息放在還原之後。
 /// </summary>
 public sealed class ProtectedSettingsRestoredFrontendTests
 {

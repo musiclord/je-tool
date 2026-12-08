@@ -54,7 +54,20 @@
 | anthropics/skills PR #1806，https://github.com/anthropics/skills/pull/1806 | 2026-09-23，尚未合併 | 不適用 | 點名禁止的實測數字；第二層預設是從它的樣本頁觀察，未經統計 |
 | educlopez/ui-craft，https://github.com/educlopez/ui-craft | 無版本號；第三方介紹頁寫最後推送 2026-09-03 | MIT | 篩選控制不搶主要動作、相關的篩選分在一起。它把篩選鍵做成沒有框的按鈕，不採用 |
 | abdiraimov-otabek/dashboard-design-skill，https://github.com/abdiraimov-otabek/dashboard-design-skill | README 標示 2.0，頁面沒有日期 | MIT | 一張卡用細線分組，勝過好幾張浮動卡。它把建議的篩選做成近似膠囊的晶片，不採用 |
-| s0xDk/refactoring-ui-skill，https://github.com/s0xDk/refactoring-ui-skill | 頁面沒有日期 | MIT，不含原書 | 動作分主要、次要與第三級；組外的間距大於組內；降低其他元素來突顯重點。它把第三級動作做成連結，使用者要看得出能按，不採用 |
+| edisonmbli/refactoring-ui-skill，https://github.com/edisonmbli/refactoring-ui-skill | 待查核。2026-11-03 讀的是 s0xDk 帳號的同名儲存庫 https://github.com/s0xDk/refactoring-ui-skill ，頁面沒有日期 | 待查核。s0xDk 的版本是 MIT，不含原書 | 動作分主要、次要與第三級；組外的間距大於組內；降低其他元素來突顯重點。它把第三級動作做成連結，使用者要看得出能按，不採用。這幾點讀自 s0xDk 的版本 |
+
+## 使用者 2026-11-12 指定參考的 skill
+
+使用者 2026-11-12 交辦做回自訂科目配對時，列了四個要參考的 skill，原話是「同時，也請務必參考以下專案 skill 來避免先前發生過的問題:」，
+後面接下表的四個網址。使用者 2026-12-08 決定前端設計參考這四個 skill，來源清單照使用者給的儲存庫改正（裁定 2026-12-08-45）。
+這裡只列來源與用途，沒有下載或安裝。和本 skill 衝突時，以本 skill 與使用者的裁定為準。
+
+| 來源 | 用途 |
+|:---|:---|
+| blader/humanizer，https://github.com/blader/humanizer | 寫作指引，找出並改寫帶 AI 味的文字，例子以英文為主。畫面文字仍照本 skill 的「畫面文字」寫 |
+| edisonmbli/refactoring-ui-skill，https://github.com/edisonmbli/refactoring-ui-skill | 內容待查核。上表原本記的是 s0xDk 帳號的同名儲存庫，那一份講版面層級、間距與動作主次的原則，網址已改成使用者給的這一個 |
+| Leonxlnx/taste-skill，https://github.com/Leonxlnx/taste-skill | 和上表同一個儲存庫，用途見上表 |
+| DietrichGebert/ponytail，https://github.com/DietrichGebert/ponytail | 待查核，這次沒有讀它的內容 |
 
 ## 欄位條件分頁的重新設計
 

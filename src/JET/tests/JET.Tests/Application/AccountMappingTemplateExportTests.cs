@@ -193,7 +193,7 @@ public sealed class AccountMappingTemplateExportTests
         Assert.Equal("List!$A$2:$A$1048576", validation.Value);
     }
 
-    // 內建分類的名稱不能改，所以 List 工作表鎖住內建分類那幾格；自訂分類、清單最後的空白格與其他欄照樣可以填。
+    // 內建分類的名稱不能改，所以 List 工作表鎖住內建分類那幾格。自訂分類、清單最後的空白格與其他欄照樣可以填。
     // 保護不設密碼。
     [Fact]
     public async Task Writer_ListSheet_LocksOnlyBuiltInCategoryNames_WithoutPassword()

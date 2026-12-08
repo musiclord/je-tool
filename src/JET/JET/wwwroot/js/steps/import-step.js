@@ -72,13 +72,13 @@
     resetExpanded();
   });
 
-  // 成功匯入後，依這次回應換掉那一項的開著檔案提醒；這次沒有時拿掉舊的。
+  // 成功匯入後，依這次回應換掉那一項的開著檔案提醒，這次沒有提醒時拿掉舊的。
   function rememberOpenElsewhere(key, data) {
     var warnings = data && Array.isArray(data.openElsewhereWarnings) ? data.openElsewhereWarnings : [];
     if (warnings.length) { openElsewhere[key] = warnings.slice(); } else { delete openElsewhere[key]; }
   }
 
-  // 卡片裡的琥珀色提示，一個檔案一則。動畫用提醒文字本身當識別值，因為後端同一個檔案只回一則；
+  // 卡片裡的琥珀色提示，一個檔案一則。動畫用提醒文字本身當識別值，因為後端同一個檔案只回一則。
   // 換成別的檔案時，舊的收起、新的長出來。
   function openElsewhereHtml(key) {
     return (openElsewhere[key] || []).map(function (text) {
@@ -212,7 +212,7 @@
   }
 
   // 把非工作日的整數陣列轉成中文單字標籤，依週一到週日排列，和 weekdayCheckboxesHtml 用同一份對照。這只是顯示用的轉換。
-  // 不是陣列時才當成沒有資料；明確給空陣列代表「整週都是工作日」。
+  // 不是陣列時才當成沒有資料。明確給空陣列代表「整週都是工作日」。
   function nonWorkingSummary(nonWorkingDays) {
     if (!Array.isArray(nonWorkingDays)) { return ''; }
     if (!nonWorkingDays.length) { return '每週休息日 無'; }
@@ -297,7 +297,7 @@
   }
 
   // 讀取來源檔的前 10 列。被取消或另一項作業還在進行時不算讀檔失敗，畫面回到讀取前的樣子：
-  // 重讀同一份草稿時，留著原本的預覽或失敗原因；剛選檔或換工作表時，呼叫端用 returnTo 指定要回到哪一份草稿，原本沒有草稿時是 null。
+  // 重讀同一份草稿時，留著原本的預覽或失敗原因。剛選檔或換工作表時，呼叫端用 returnTo 指定要回到哪一份草稿，原本沒有草稿時是 null。
   function readPreparerPreview(draft, returnTo) {
     var earlier = { previewData: draft.previewData, previewError: draft.previewError };
     draft.previewData = null;
@@ -331,7 +331,7 @@
     bind('cancel-authorized-preparer', function () { preparerDraft = null; Store.touch(); });
     bind('clear-authorized-preparer', function () {
       Ui.run('移除授權編製人員清單', function () {
-        // 真的開始移除時，先告訴 JetMotion 要拿掉的是摘要與兩個只屬於清單的按鈕；等 JetApi 回應後的那次重畫，它們會先晃一下再收起。
+        // 真的開始移除時，先告訴 JetMotion 要拿掉的是摘要與兩個只屬於清單的按鈕。等 JetApi 回應後的那次重畫，它們會先晃一下再收起。
         if (global.JetMotion && typeof global.JetMotion.removing === 'function') {
           global.JetMotion.removing({ keys: ['preparer-summary', 'preparer-preview-action', 'preparer-clear-action'], wait: 15000 });
         }
@@ -398,7 +398,7 @@
       var selected = previous.worksheets.find(function (item) { return item.name === sheet.value; });
       var draft = Object.assign({}, previous, { sheetName: selected.name, columns: selected.columns,
         sourceColumn: '', previewData: null, previewError: null });
-      // 真的開始讀新工作表時才換成新的草稿；另一項作業還在進行時，下拉選單改回原本的工作表，草稿與預覽照舊。
+      // 真的開始讀新工作表時才換成新的草稿。另一項作業還在進行時，下拉選單改回原本的工作表，草稿與預覽照舊。
       Ui.run('讀取授權編製人員清單來源檔預覽', function () {
         preparerDraft = draft;
         Store.touch();
@@ -486,7 +486,7 @@
             });
           });
         }, {
-          // 完成訊息由 Ui.run 接上耗時後記一則，所以成功時只留一則；沒有選檔時不記。
+          // 完成訊息由 Ui.run 接上耗時後記一則，所以成功時只留一則。沒有選檔時不記。
           completionMessage: function (data) { return data ? '國定假日清單上傳完成：' + Ui.countText(data.count) + ' 天。' : ''; }
         });
       });
@@ -618,7 +618,7 @@
       var detail = [];
       if (s.encoding) { detail.push('編碼 ' + Ui.esc(encodingLabel(s.encoding))); }
       if (s.delimiter) { detail.push('分隔符 ' + Ui.esc(s.delimiter === '\t' ? 'Tab' : s.delimiter)); }
-      // 使用者指定過欄名在第幾列時，來源清單一直看得到這個選擇；沒指定（第 1 列）不寫。
+      // 使用者指定過欄名在第幾列時，來源清單一直看得到這個選擇，沒指定時（第 1 列）不寫。
       if (s.headerRow) { detail.push('欄名在第 ' + Number(s.headerRow) + ' 列'); }
 
       return (
@@ -641,7 +641,7 @@
 
   // 模式橫幅：說清楚這次要做什麼和後果（append、會蓋掉現有資料的 replace，或第一次建立）。
   // 取代時用「需要注意」的琥珀色提示，它說明後果，但不擋住操作。
-  // 匯入進行中改顯示中性的「匯入中」。使用者已經按下「開始匯入」，「即將取代」的預警已經過時；
+  // 匯入進行中改顯示中性的「匯入中」。使用者已經按下「開始匯入」，「即將取代」的預警已經過時。
   // 大檔匯入可能要數十秒，期間繼續掛著蓋掉資料的警告，會讓人以為完成後還有警告。
   function wizardBannerHtml(info) {
     if (wizard.importing) {
@@ -700,7 +700,7 @@
     '</div>';
   }
 
-  // 每個來源一列。檢視失敗的來源留在清單上並寫出原因：文字檔可在這一列改選編碼或分隔符重試，其他格式按「重新檢視」；
+  // 每個來源一列。檢視失敗的來源留在清單上並寫出原因：文字檔可在這一列改選編碼或分隔符重試，其他格式按「重新檢視」。
   // 失敗的來源不能勾選送出。後端附帶的提醒（例如只讀到一欄、可能是報表格式）另起一行顯示，不擋住匯入。
   // 欄名列之後沒有內容或來源是空的（empty_workbook）時，後端的原因已經寫出該改哪一格，換編碼也讀不出內容，所以不再接重試的提示。
   function pendingListHtml() {
@@ -788,7 +788,7 @@
   }
 
   // 欄名在第幾列開放給 GL 與 TB 的一般匯入。來源檔前面有標題列時，
-  // 使用者在這一格填欄名所在的列，Excel 與文字檔都有；Access 資料表的欄名來自資料表本身，沒有這一格。
+  // 使用者在這一格填欄名所在的列。Excel 與文字檔都有這一格。Access 資料表的欄名來自資料表本身，所以 Access 沒有這一格。
   // 改了就重新讀前 10 列，欄數、提醒與預覽跟著更新。它只處理表頭，表尾的合計列仍要在 Excel 刪掉。
   // 上限是 Excel 一張工作表的列數，超過的值不送出。
   var MAX_HEADER_ROW = 1048576;
@@ -922,7 +922,7 @@
     var confirmBtn = card.querySelector('[data-action="wizard-confirm"]');
     if (confirmBtn) {
       confirmBtn.addEventListener('click', function () {
-        // 匯入會清除第四步已儲存和未儲存的科目分類；還有沒儲存的分類時先問，沒有時直接匯入。
+        // 匯入會清除第四步已儲存和未儲存的科目分類，所以還有沒儲存的分類時先問，沒有時直接匯入。
         if (!Ui.pendingAccountCategoryCount() || !includedWizardItems().length) { confirmWizard(kind, label); return; }
         Ui.confirmPendingAccountCategories('匯入後，「資料驗證與測試」裡已儲存和未儲存的科目分類都會清除。', '繼續匯入', { saveable: false })
           .then(function (proceed) { if (proceed) { confirmWizard(kind, label); } });
@@ -982,7 +982,7 @@
         };
         var value;
         if (key === 'headerRow') {
-          // 第 1 列是預設值，不送出；填 1 以下或不是數字時也當成預設值。
+          // 第 1 列是預設值，不送出。填 1 以下或不是數字時也當成預設值。
           var headerRow = parseInt(control.value, 10);
           if (headerRow > MAX_HEADER_ROW) {
             showSetting();
@@ -1019,7 +1019,7 @@
   }
 
   // 選檔後逐檔 inspect，加到工作區的待匯入清單（Open XML 活頁簿的每個非空工作表各算一個來源）。
-  // 某個檔案檢視失敗時，它留在清單上並寫出原因，其餘檔案繼續檢視；再選一次同一個檔案不會重複加入。
+  // 某個檔案檢視失敗時，它留在清單上並寫出原因，其餘檔案繼續檢視。再選一次同一個檔案不會重複加入。
   function pickSources(kind, label) {
     var project = Store.getState().project, workspace = wizard;
     function requireCurrent() {
@@ -1146,7 +1146,7 @@
   // 欄數、提醒與預覽一起換新，「只讀到一欄」這類提醒才會跟著改選出現或消失。
   // 連續改選時只採用最後一次的結果。
   // 被取消或另一項作業還在進行時不算讀不出檔案，這一列的勾選、原因與預覽都回到重讀前的樣子。
-  // setting 是使用者剛改的那一格（key 與 value）。重新讀取真的開始時才記進這一列，被取消時改回去，設定才會和留著的預覽一致；
+  // setting 是使用者剛改的那一格（key 與 value）。重新讀取真的開始時才記進這一列，被取消時改回去，設定才會和留著的預覽一致。
   // 這次重新讀取沒有開始時，這一列完全不動，由 setting.onBlocked 把畫面上的控制項改回去。
   function refreshSource(item, label, setting) {
     var recovering = !!item.inspectError;
@@ -1230,7 +1230,7 @@
 
     if (item.previewData) { item.previewOpen = true; Store.touch(); return; } // 已快取，直接顯示
 
-    // 真的開始讀取時才展開；另一項作業還在進行時這一列維持收合，不會停在「載入預覽中…」。
+    // 真的開始讀取時才展開。另一項作業還在進行時這一列維持收合，不會停在「載入預覽中…」。
     Ui.run('載入預覽', function () {
       item.previewOpen = true;
       Store.touch(); // 先顯示「載入預覽中…」
@@ -1242,7 +1242,7 @@
 
       return global.JetApi.importPreviewFile(payload).then(function (data) {
         item.previewData = { columns: data.columns || [], sampleRows: data.sampleRows || [] };
-        // 預覽也會帶回提醒，例如讀到的列裡有公式、卻沒有存計算結果；和 refreshSource 一樣整份換新。
+        // 預覽也會帶回提醒，例如讀到的列裡有公式、卻沒有存計算結果。提醒和 refreshSource 一樣整份換新。
         item.notices = data.notices || [];
         Store.touch();
       }).catch(function (error) {
@@ -1273,7 +1273,7 @@
       if (item.sheetName) { source.sheetName = item.sheetName; }
       if (item.encoding) { source.encoding = item.encoding; }
       if (item.delimiter) { source.delimiter = item.delimiter; }
-      // 欄名在第幾列只在使用者改成第 2 列以後才送；第 1 列是後端的預設。
+      // 第 1 列是後端的預設，所以欄名在第幾列只在使用者改成第 2 列以後才送。
       if (item.headerRow) { source.headerRow = item.headerRow; }
       return source;
     });
@@ -1287,7 +1287,7 @@
     var unsubscribe = function () { global.JetApi.off('import.progress', onProgress); };
 
     Ui.run('匯入 ' + label, function () {
-      // 匯入真的開始時才訂閱進度並進入匯入狀態；另一項作業還在進行時這裡不會執行，精靈留在原本的樣子。
+      // 匯入真的開始時才訂閱進度並進入匯入狀態。另一項作業還在進行時這裡不會執行，精靈留在原本的樣子。
       // 作業開始時不會重畫中央面板，所以這裡重畫一次：橫幅換成「匯入中」、動作鈕收起。
       global.JetApi.on('import.progress', onProgress);
       wizard.importing = true;
@@ -1301,7 +1301,7 @@
         rememberOpenElsewhere(kind, data);
         applyResponse(kind, data);
         (data.warnings || []).forEach(function (warning) { Store.addMessage(warning, 'warn'); });
-        // 匯入期間動作鈕收起，按下的「開始匯入」已經不見；完成後焦點交給這份資料集的「加入」。
+        // 匯入期間動作鈕收起，按下的「開始匯入」已經不見，所以完成後焦點交給這份資料集的「加入」。
         focusImport(['[data-bind="import-card-' + kind + '"] [data-action="wizard-append-' + kind + '"]', '[data-task-toggle="' + kind + '"]']);
         return data;
       }).catch(function (error) {

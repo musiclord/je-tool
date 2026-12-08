@@ -486,7 +486,7 @@
   // 去頭尾空白照 .NET string.Trim 的空白字元：包含 U+0085、不含 U+FEFF，和 JavaScript 的 trim 不同。
   var MONEY_TRIM_CHARS = '\\t\\n\\v\\f\\r \\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000';
   var MONEY_TRIM = new RegExp('^[' + MONEY_TRIM_CHARS + ']+|[' + MONEY_TRIM_CHARS + ']+$', 'g');
-  // 開頭最多一個正負號或左括號，後面緊接數字；尾端的正負號或右括號前面可以有半形空白。
+  // 開頭最多一個正負號或左括號，後面緊接數字。尾端的正負號或右括號前面可以有半形空白。
   var MONEY_SHAPE = /^([+-]|\()?(\d[\d,]*(?:\.\d*)?|\.\d+)([ \t\n\v\f\r]*)([+-]|\))?$/;
   var SCALED_MIN = BigInt('-9223372036854775808'), SCALED_MAX = BigInt('9223372036854775807');
   function scaledAmount(raw, moneyScale) {

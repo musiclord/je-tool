@@ -61,7 +61,7 @@ internal static class WorksheetDimensionAssert
         return problems;
     }
 
-    /// <summary>所有 c 的 r 涵蓋的範圍；只有一格時寫那一格，沒有格子時寫 A1。</summary>
+    /// <summary>所有 c 的 r 涵蓋的範圍。只有一格時寫那一格，沒有格子時寫 A1。</summary>
     private static string WrittenRange(XElement worksheet)
     {
         var cells = worksheet

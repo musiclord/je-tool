@@ -116,7 +116,7 @@ public sealed class MappingValidatorTests
             new GlMappingSpec(mapping, mode),
             JeColumns);
 
-        // 缺一側代碼可用補集；借貸別來源欄仍必填。
+        // 缺一側代碼時可用補集，但借貸別來源欄仍必填。
         Assert.Equal(missingKey != GlMappingKeys.DrCr, result.IsValid);
         Assert.Equal(missingKey == GlMappingKeys.DrCr ? new[] { missingKey } : [], result.MissingRequiredKeys);
         Assert.Empty(result.UnknownColumns);
@@ -125,7 +125,7 @@ public sealed class MappingValidatorTests
     [Fact]
     public void LineItemAbsence_IsValid()
     {
-        // 來源可能沒有項次欄；lineItem 缺漏不可阻擋 commit（lineItem 是選填）
+        // 來源可能沒有項次欄，lineItem 是選填，缺漏時不能擋下 commit。
         var spec = new GlMappingSpec(
             new Dictionary<string, string>
             {

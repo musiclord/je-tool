@@ -24,6 +24,8 @@ Thumbs.db
 .claude/backups/
 CLAUDE.local.md
 .codex-log/
+# The impeccable design skill keeps a hook cache in the repository root.
+.impeccable/
 
 # ===== .NET outputs =====
 [Bb]in/
