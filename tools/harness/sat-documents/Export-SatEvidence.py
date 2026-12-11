@@ -32,49 +32,22 @@ ROOT_MODULE='Host'
 # 量到沒有說明的模組，或說明裡有這次沒量到的模組時，轉換停止。
 COVERAGE_NOTES={
  'Application':[
-  '防呆檢查：前端送來格式不對或已過期的請求（action）、已存內容損壞，或內部狀態不一致時才執行。',
-  '失敗與取消：檔案讀寫失敗、案件鎖被占用與使用者取消時才執行。',
-  '少見情形：自動產生的情境名稱或篩選動機超過長度上限時才執行。',
-  '介面成員：IReportStore 與 IProjectStore 規定要實作、JET 不呼叫的成員，以及 handler 為其他實作保留、JET 執行時不使用的分支。',
-  '測試方式：同一 handler 的正常路徑與其他錯誤情形由單元測試執行。',
+  '未涵蓋的程式為請求格式不符、檔案讀寫失敗及使用者取消時的錯誤處理，以及介面規定實作但 JET 未呼叫的成員。各請求的正常流程與主要的錯誤情形由單元測試執行。',
  ],
  'AuditCore':[
-  '防呆檢查：呼叫端傳入未登錄的名稱或列舉值、超出範圍或彼此不一致的參數、呼叫順序不對，或資料庫交回的結果和預期不符時才執行。',
-  '少見情形：過帳狀態要納入的值只有空白字元而且沒有勾選「空白也視為已過帳」，以及匯入只有欄名、沒有資料列的科目配對檔或授權編製人員清單。',
-  '測試方式：各查核邏輯的正常路徑由單元測試與「測試案例」工作表的案例執行。',
+  '未涵蓋的程式為參數不合規定、資料庫回傳的結果與預期不符，或輸入內容少見時的處理。各項查核邏輯由單元測試與「測試案例」工作表的案例執行。',
  ],
  'Bridge':[
-  'JSON 訊息的傳送：JetWebMessageBridge 與 WebViewEventPublisher 透過 WebView2 傳送 JSON 訊息的程式要有實際的 JET 視窗才會執行。',
-  '取消：已要求取消後資料庫驅動丟出取消以外的例外，以及取消請求時請求剛好結束的處理。',
-  '失敗處理：處理紀錄的程式出錯時的處理。',
-  '防呆檢查：同一個請求登記兩個 handler 這類現行程式不會發生的情形。',
-  '測試方式：請求的分派、取消、錯誤碼轉換與事件的 JSON 訊息格式由單元測試執行。',
+  '透過 WebView2 傳送 JSON 訊息的程式須有實際的視窗才會執行，因此未涵蓋。請求的分派、取消、錯誤碼的轉換與事件的格式由單元測試執行。',
  ],
  'Domain':[
-  '設定檢查：收到不合規定的設定內容時回覆錯誤。',
-  '防呆檢查：列舉值超出已知選項，或外層已先擋下的情形再檢查一次。',
-  '少見情形：從檔案欄位資訊帶回配對時的少見寫法、來源檔裡少見的日期與傳票文件項次寫法、試算表期初或期末金額無法解析為數字、代碼含不成對的字元，以及同一類日期提醒的不同值超過上限。',
-  '介面成員：資料存取介面的預設實作，Infrastructure 的實作都已覆寫。',
-  '失敗處理：支援日誌無法寫入失敗步驟、操作監看的程式出錯，以及讀回已存 JSON 時發生非預期錯誤的處理。',
-  '測試方式：這些分支所在方法的其他部分，以及這些介面在 Infrastructure 的實作，由單元測試執行。',
+  '未涵蓋的程式為設定或來源值不合規定時的檢查、少見的來源值寫法，以及介面的預設實作。同一規則的其他情形由單元測試執行。',
  ],
  'Infrastructure':[
-  '防呆檢查：參數、呼叫順序或內部狀態不合，或路徑不安全時才執行。',
-  '範本與已存資料：內附範本格式不合、欄位配對紀錄或已存值格式錯誤時的處理。',
-  '失敗處理：檔案讀寫失敗、資料庫無法 commit 交易或釋放連線，以及支援日誌、操作監看與處理紀錄的程式出錯時的處理。',
-  '少見情形：損壞或少見格式的來源檔，以及資料超過 Excel 列數上限時的續頁。',
-  'Access 來源檔：建立連線的程式要有 Access Database Engine 才會執行。',
-  '診斷日誌：開啟診斷日誌時，帶參數的慢查詢取得執行計畫。',
-  '介面成員：Stream、XmlWriter、DbDataReader 與日誌介面要求實作或轉交、JET 不呼叫的成員。',
-  '替代實作：JET 介面裡 JET 執行時不使用的寫法，例如科目配對範本的另外兩種輸出方式、授權編製人員清單不帶欄位對應的匯入，以及案件資料庫檢查的預設實作。',
-  '測試方式：單元測試產出底稿與報告後檢查內容，並以改過的範本、格式錯誤的配對紀錄、調低的每頁列數、模擬的磁碟已滿與檔案被占用執行相鄰的程式，Access 資料表的列出、讀欄名與讀資料列以測試建立的替代連線執行。',
+  '未涵蓋的程式為檔案讀寫或資料庫失敗、範本或已存資料格式不符時的錯誤處理，建立 Access 連線與 Debug 組態診斷日誌的程式，以及 JET 未使用的方法與介面成員。來源檔的讀取、案件資料庫的存取，以及報告與工作底稿的輸出由單元測試執行，輸出的檔案於產生後核對內容。',
  ],
  'Host':[
-  '主視窗 Form1：建立視窗、檔案選擇對話框、WebView2 與關閉視窗的程式要有實際視窗才會執行。',
-  '啟動與 Windows 帳號：進入點，以及讀取 Windows 帳號、使用者全名與使用者資料夾的程式，只在正式啟動時執行。',
-  '失敗處理：建立各元件的過程失敗時釋放已建立的資源、未處理例外的紀錄無法寫入檔案，以及操作監看與處理紀錄的程式出錯時的處理。',
-  '防呆檢查：參數不合、重複登記啟動工作或重複釋放資源，以及 Windows 地區設定沒有西元曆可選時才執行。',
-  '測試方式：單元測試以合成的帳號與路徑測試使用者全名的查詢與案件根資料夾的解析，並讀取原始碼核對畫面導覽限制、關閉順序與失敗處理的呼叫位置。',
+  '單元測試未啟動完整桌面流程，未涵蓋部分啟動程式與主視窗、WebView2、檔案選取對話框等視窗操作。使用者全名的查詢與案件根資料夾的解析由單元測試執行。',
  ],
 }
 EXIT_CRITERIA = '上列命令執行的測試案例全數通過。'
@@ -234,7 +207,7 @@ for row in review['scope']:
  names=row['tests'].split('、')
  selected=[x for x in records if any('.'+name+'.' in x['fqn'] for name in names if name!=case_class) or ('.'+case_class+'.' in x['fqn'] and case_of(x)==row['title'])]
  checks.append({'title':row['title'],'classes':names,'total':len(selected),'passed':sum(x['outcome']=='Passed' for x in selected),'failed':sum(x['outcome']=='Failed' for x in selected)})
-data={'title':'單元測試報告','date':local_date(r['startedUtc']),'status':r['status'],'runId':r['runId'],'receipt':receipt_path.relative_to(ROOT).as_posix() if receipt_path else '','revision':(r.get('repository') or {}).get('head','')[:7],'configuration':r['configuration'],'command':'\n'.join(COMMANDS),'scope':'合成測試資料','environment':env,'exitCriteria':EXIT_CRITERIA,'steps':steps,'reviewTests':checks,'reviewCases':review_cases(records,local_date(r['startedUtc'])),'coverage':{'covered':sum(g['covered'] for g in groups),'total':sum(g['total'] for g in groups),'modules':groups,'files':files,'measure':'行涵蓋率（line coverage），以 '+env['coverageTool']+' 量測後端的 C# 程式。前端的 JavaScript 未量測涵蓋率，前端不計算金額也不執行查核邏輯，詳閱 Design Principle.docx 第 4.2 節。'}}
+data={'title':'單元測試報告','date':local_date(r['startedUtc']),'status':r['status'],'runId':r['runId'],'receipt':receipt_path.relative_to(ROOT).as_posix() if receipt_path else '','revision':(r.get('repository') or {}).get('head','')[:7],'configuration':r['configuration'],'command':'\n'.join(COMMANDS),'scope':'合成測試資料','environment':env,'exitCriteria':EXIT_CRITERIA,'steps':steps,'reviewTests':checks,'reviewCases':review_cases(records,local_date(r['startedUtc'])),'coverage':{'covered':sum(g['covered'] for g in groups),'total':sum(g['total'] for g in groups),'modules':groups,'files':files,'measure':'行涵蓋率（line coverage），以 '+env['coverageTool']+' 量測後端的 C# 程式，由於前端只負責操作與呈現，而金額與查核結果是由後端計算（詳閱 Design Principle.docx 第 4.2 節），因此另由前端測試核對畫面內容、送出的請求，以及請求欄位與後端的一致性。'}}
 data['additionalChecks']=[]
 if args.excel_receipt:
  ep=Path(args.excel_receipt).resolve()

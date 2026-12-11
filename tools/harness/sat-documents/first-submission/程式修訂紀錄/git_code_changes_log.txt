@@ -1,4 +1,3 @@
 首次提交：JET 1.0.0.0（詳細版本 1.0.0+d05ab）
-原始碼 commit ID：d05abf29f367fca73703af2fb79142d4e13ebb8e
 
-本紀錄標示首次發布所使用的原始碼。JET 原始碼所在 repository 尚未定案，首次 commit 的日期與人員以該 repository 的紀錄為準。
+JET 原始碼所在 repository 尚未定案，首次 commit 的日期與人員以該 repository 的紀錄為準。

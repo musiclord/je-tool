@@ -177,7 +177,7 @@ Copy-Item -LiteralPath 'tools/harness/sat-documents/Build-Workbooks.mjs', 'tools
 
 改文字時要一起改的地方：
 
-- 工作表名稱寫死在 Build-Workbooks.mjs 與 Set-WorkbookPrint.py。技術文件第 12 節的「涵蓋缺口」引用「測試結果」與「程式碼涵蓋率」，
+- 工作表名稱寫死在 Build-Workbooks.mjs 與 Set-WorkbookPrint.py。技術文件第 12 節的「涵蓋缺口」引用「程式碼涵蓋率」，
   Export-SatEvidence.py 的 `COVERAGE_NOTES` 引用「測試案例」。改名時這些地方要一起改。
 - 活頁簿的文字有一部分寫死在腳本。Build-ReviewData.py 會重新產生 source/code-review.json，Export-SatEvidence.py 會重新產生 source/test-record.json，腳本與 JSON 要一起改。
 - 圖表的文字在 source/diagrams 的 JSON。改完要重新產生圖檔。系統架構圖改了以後，還要重新產生技術文件才嵌得到新圖。

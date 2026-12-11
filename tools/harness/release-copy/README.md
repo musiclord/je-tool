@@ -107,7 +107,7 @@ SAT 流程進行中，如果需要把開發版之後的修改或新功能帶進�
    放進 `tools/harness/sat-documents/first-submission/`，取代舊檔。
    改寫用的來源 `tools/harness/sat-documents/first-submission-source/` 也換成新版本的來源（裁定 2026-12-08-57）。
    - 測試結果與涵蓋率在新提交上照 Technical Document 第 12 節的三行命令重新量測。
-   - `git_code_changes_log.txt` 的第一行寫「首次提交：JET 1.0.0.0（詳細版本 1.0.0+前五碼）」，第二行的原始碼 commit ID 換成新提交的完整 40 碼。
+   - `git_code_changes_log.txt` 的第一行寫「首次提交：JET 1.0.0.0（詳細版本 1.0.0+前五碼）」。文件不寫完整的 commit ID（裁定 2026-12-09-01）。
    - Office 檔的敏感度標籤照目前首次送審文件的做法，從 2026-11-25 提交 `a941d9c` 的原檔搬回（裁定 2026-12-08-02）。
    - 改完用 `tools/harness/sat-documents/Update-WordFields.ps1` 更新 Word 的目錄與頁碼，再開啟每份文件核對。
 5. **更新寫著舊送審版本的地方，並新增裁定。** 新增一則裁定，引用使用者指定新提交的原話，取代 2026-12-03-02 指定的 `d05abf29`。
@@ -152,7 +152,8 @@ SAT 流程進行中，如果需要把開發版之後的修改或新功能帶進�
    `manifest.json` 的 `firstSubmissionDocuments` 列出要從 `tools/harness/sat-documents/first-submission/` 帶入的文件。
    這些文件取代 11 月 25 日定稿裡的同名檔案。其他 SAT 附件沿用該次定稿。
    `Format-SubmissionComments.ps1` 依清單逐段核對並替換註解。整批檔案的原文和修改結果都符合記錄的 SHA-256 雜湊值，工具才寫入副本。
-   `Format-SubmissionTests.ps1` 隨後整理合成測試的命名空間與特殊空白的寫法，保留測試資料原值。
+   `Format-SubmissionTests.ps1` 隨後整理合成測試的命名空間與特殊空白的寫法，並修正型別標註與 xUnit 寫法造成的建置警告。
+   測試資料、案例數、預期值與斷言條件保持不變。
 2. 拿掉送審活頁簿記下的存檔資料夾。Excel 每次存檔都會在活頁簿裡記下存檔時所在的資料夾，這段文字會帶出這台電腦的使用者名稱。
    工具拿掉 `docs/SAT/` 底下活頁簿的這一段。
 3. 掃描。逐檔檢查下列項目，結果只寫類別與位置，不寫出找到的名稱。

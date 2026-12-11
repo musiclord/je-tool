@@ -17,7 +17,7 @@
 | `Build-ReviewData.py` | 固定值清單、程式位置與「測試案例」的測試項目照送審版的程式寫，例如「報告明細列數上限」的程式位置是 `AuditCore/ValidationReportProgram.cs` 與 `AuditCore/PrescreenReportProgram.cs`。 |
 | `Export-SatEvidence.py` | `COVERAGE_NOTES` 照送審版的量測結果寫各模組沒涵蓋的範圍。 |
 | `global.json` | 重新量測時放在副本 `src` 的上一層，固定建置用的 .NET SDK 版本。 |
-| `source/` 的四份 Markdown | 四份 Word 的內容。Technical Document 與 Design Principle 照首次送審的寫法寫，例如不留待填寫、寫完整的 commit ID、技術文件第 9 節寫 schema 版本檢查。Code review rule 與 Unit test rule 和開發版相同。 |
+| `source/` 的四份 Markdown | 四份 Word 的內容。Technical Document 與 Design Principle 照首次送審的寫法寫，例如不留待填寫、不寫 commit ID、技術文件第 9 節寫 schema 版本檢查。Code review rule 與 Unit test rule 和開發版相同。 |
 | `source/code-review.json`、`source/test-record.json` | 兩份活頁簿讀的資料。`test-record.json` 是 2026-12-07 在送審版上量測後轉換的結果，定稿的測試數字與涵蓋率都取自它。 |
 | `source/release-notes.json` | 腳本只讀 `version`，寫進兩份活頁簿的「軟體與版本」。 |
 | `source/dependencies.csv`、`source/package-summary.json`、`source/security-check.json` | 技術文件第 5 節元件表與弱點查詢的依據資料，腳本不讀。 |
@@ -53,6 +53,8 @@
 
 4. 從 `a941d9c` 的原檔把公司的敏感度標籤搬回四份 Word 與兩份 Code Review 活頁簿，依據見首次送審的規定「敏感度標籤」。
    標籤在 Office 檔裡是 `docMetadata/LabelInfo.xml`，儲存庫沒有搬標籤的腳本。
+   搬的時候要帶三樣：這個檔、`_rels/.rels` 裡指向它的 Relationship，以及 `[Content_Types].xml` 裡它的 Override。
+   現有的定稿已經帶標籤，也可以直接從定稿的同名檔取。
 5. 把工作資料夾 `docs\SAT` 的成品放進 `first-submission/`，取代同名的檔案，再照首次送審的規定做交付前的確認。
 
 只改文字時不必重新量測。測試或程式改了，要重新量測時，照上一層 README 的「更新測試紀錄」在送審版程式的副本上執行測試，

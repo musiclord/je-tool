@@ -1,7 +1,7 @@
 <Project>
   <Import Project="../Directory.Build.props" />
   <PropertyGroup>
-    <!-- 主要版本用於首次發布，詳細版本附上來源提交的縮寫。 -->
+    <!-- 主要版本用於首次發布，詳細版本另附五碼的識別碼。 -->
     <Version>1.0.0.0</Version>
     <AssemblyVersion>1.0.0.0</AssemblyVersion>
     <FileVersion>1.0.0.0</FileVersion>
