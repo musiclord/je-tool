@@ -20,18 +20,12 @@
     endsWithZeros: '尾數連續', notEndsWithZeros: '尾數沒有連續',
     greaterThan: '大於', greaterThanOrEqual: '大於或等於', lessThan: '小於', lessThanOrEqual: '小於或等於',
     between: '介於', notBetween: '不介於', isBlank: '空白', isNotBlank: '非空白' };
-  var operators = {
-    text: ['contains', 'notContains', 'equals', 'notEquals', 'startsWith', 'notStartsWith', 'endsWith', 'notEndsWith', 'in', 'notIn', 'isBlank', 'isNotBlank'],
-    date: ['in', 'notIn', 'dayOfMonthIn', 'dayOfMonthNotIn', 'on', 'notEquals', 'before', 'onOrBefore', 'after', 'onOrAfter', 'between', 'notBetween',
-      'monthStartDays', 'notMonthStartDays', 'monthEndDays', 'notMonthEndDays',
-      'isWeekend', 'isNotWeekend', 'isHoliday', 'isNotHoliday', 'isMakeupDay', 'isNotMakeupDay', 'isNonBusinessDay', 'isNotNonBusinessDay', 'isBlank', 'isNotBlank'],
-    amount: ['equals', 'notEquals', 'greaterThan', 'greaterThanOrEqual', 'lessThan', 'lessThanOrEqual', 'between', 'notBetween', 'in', 'notIn',
-      'containsDigits', 'notContainsDigits', 'endsWithDigits', 'notEndsWithDigits', 'endsWithZeros', 'notEndsWithZeros', 'isBlank', 'isNotBlank']
-  };
+  function allowed(type, op) { return Ui.fieldValueOptions().operators[type].includes(op); }
+  function negative(op) { return Ui.fieldValueOptions().negative.includes(op); }
   function isDayOfMonth(op) { return op === 'dayOfMonthIn' || op === 'dayOfMonthNotIn'; }
   function isMonthWindow(op) { return /^(notM|m)onth(Start|End)Days$/.test(op); }
   function carrier(op, type) {
-    if (/^(isBlank|isNotBlank)$/.test(op) || isCalendar(op)) { return 'none'; }
+    if (Ui.fieldValueOptions().noValue.includes(op)) { return 'none'; }
     if (/^(notBetween|between)$/.test(op)) { return 'range'; }
     if (/^(notIn|in)$/.test(op) || isDayOfMonth(op)) { return 'set'; }
     if (type === 'text' && (/^(contains|notContains)$/.test(op) || isAffix(op))) { return 'set'; }
@@ -136,11 +130,18 @@
     // 前後端用同一份固定測試案例 date-normalization.json 核對日期的讀法。
     return text;
   }
+  // 已儲存的文字條件可能只帶一個值。值裡的逗號也是文字的一部分。
+  function inputList(rule) {
+    if (Array.isArray(rule.values) && rule.values.length) { return rule.values; }
+    return rule.value && (isAffix(rule.operator) || /^(contains|notContains)$/.test(rule.operator)) ? [rule.value] : [];
+  }
+  function digitInput(rule) {
+    return Array.isArray(rule.values) && rule.values.length ? rule.values.join(',') : rule.value || '';
+  }
   function values(rule, state) {
-    if (isDigitList(rule.operator)) { return Array.from(new Set(splitDelimited(rule.value || ""))); }
+    if (isDigitList(rule.operator)) { return Array.from(new Set(splitDelimited(digitInput(rule)))); }
     var selected = field(rule, state);
-    var list = Array.isArray(rule.values) ? rule.values : isAffix(rule.operator) && rule.value ? [rule.value] : [];
-    return Array.from(new Set(list.map(function (value) {
+    return Array.from(new Set(inputList(rule).map(function (value) {
       if (isDayOfMonth(rule.operator)) { return String(value).trim(); }
       return selected && selected.type === 'date' ? normalizeDate(value, state) : String(value).trim();
     }).filter(function (value) { return value.length > 0; })));
@@ -159,7 +160,7 @@
     if (mode === 'range') { result.from = operand(rule.from); result.to = operand(rule.to); }
     if (mode === 'set') { result.values = values(rule, state); }
     // 金額比較預設用絕對值，攸關資料元素的數值欄位也一樣，需要時才改成含正負號。
-    if (selected && selected.type === 'amount') { result.amountBasis = rule.amountBasis || 'absolute'; }
+    if (selected && selected.type === 'amount') { result.amountBasis = rule.amountBasis || Ui.fieldValueOptions().amountBases.absolute; }
     return result;
   }
   function summary(rule, state, compact) {
@@ -167,7 +168,7 @@
     var value = wire(rule, state);
     var mode = carrier(rule.operator, fieldType(rule, state));
     var fieldLabel = selected ? selected.label : rule.fieldId || rule.field ? Ui.missingConditionFieldName(state, rule, 'readback') : '尚未選擇欄位';
-    if (selected && selected.type === 'amount' && !ignoresSign(rule.operator)) { fieldLabel += value.amountBasis === 'absolute' ? '絕對值' : '含正負號'; }
+    if (selected && selected.type === 'amount' && !ignoresSign(rule.operator)) { fieldLabel += value.amountBasis === Ui.fieldValueOptions().amountBases.absolute ? '絕對值' : '含正負號'; }
     var text = fieldLabel + ' ' + (labels[rule.operator] || (rule.operator ? Ui.RETIRED_CONDITION_LABEL : '尚未選擇比較方式'));
     if (mode === 'value') { text += '「' + value.value + '」'; }
     if (isMonthWindow(rule.operator)) { text += ' 天'; }
@@ -449,10 +450,17 @@
       return item.yes === rule.operator || item.no === rule.operator || (item.aliases || []).indexOf(rule.operator) >= 0;
     });
   }
-  function excluded(rule, mode) { return !!mode && (rule.operator === mode.no || rule.operator === 'notEquals'); }
+  // 舊情境的單一值用原來的比較方式切換符合與排除，避免改成清單而遺失輸入值。
+  function polarityPair(mode, op) {
+    return mode.aliases && mode.aliases.includes(op) ? mode.aliases : [mode.yes, mode.no];
+  }
+  function modeByKey(type, key) {
+    var target = key === 'periodEnd' ? 'range' : key;
+    return commonModes[type].find(function (item) { return item.key === target; });
+  }
   // 文字欄位的否定比較預設把欄位空白的分錄也列入，使用者可以取消勾選。日期與金額預設不列入。
   function blankIncludedByDefault(type, operator) {
-    return type === 'text' && ['notEquals', 'notContains', 'notStartsWith', 'notEndsWith', 'notIn'].indexOf(operator) >= 0;
+    return type === 'text' && negative(operator);
   }
   // 回傳單一值那一格在各比較方式下裝的是哪一種內容，可能是每月天數、0 的個數或逗號分隔的數字串，其餘是日期、金額或文字本身。
   // 用不到單一值的比較方式回傳空字串。
@@ -467,6 +475,9 @@
   // 起點與終點只有區間會用，不會被讀成別的意思，所以換方式時保留原值。
   function changeOperator(rule, state, operator) {
     var type = fieldType(rule, state);
+    // 先把舊情境的單值和清單放到目前編輯器使用的欄位，避免切換後沿用已清掉的值。
+    if (isDigitList(rule.operator)) { rule.value = digitInput(rule); rule.values = []; }
+    if (carrier(rule.operator, type) === 'set') { rule.values = inputList(rule); rule.value = ''; }
     if (valueContent(operator, type) !== valueContent(rule.operator, type)) { rule.value = ''; }
     if (carrier(operator, type) !== carrier(rule.operator, type) || isDayOfMonth(operator) !== isDayOfMonth(rule.operator)) { rule.values = []; }
     // 換到預設值不同的比較方式時，空白分錄是否列入結果的勾選框會回到新比較方式的預設值。畫面一律把勾選結果送給後端。
@@ -534,7 +545,7 @@
     if (selected && selected.type === 'text' && mode === 'value' && /[\r\n]/.test(value.value)) {
       return '輸入了多行，整段當成同一個值。';
     }
-    if (selected && selected.type === 'amount' && !ignoresSign(rule.operator) && value.amountBasis === 'absolute') {
+    if (selected && selected.type === 'amount' && !ignoresSign(rule.operator) && value.amountBasis === Ui.fieldValueOptions().amountBases.absolute) {
       var inputs = mode === 'set' ? value.values : mode === 'range' ? [value.from, value.to] : [value.value];
       // 判斷是不是負數時看放大取整後的值，例如 -0.00004 放大後是 0，就不算負數。
       var moneyScale = projectMoneyScale(state);
@@ -551,31 +562,35 @@
     var main = '';
     if (choice) {
       // 開頭用選單選「符合」或「排除」，只有一種方向的比較方式只寫「符合」。
-      main += choice.no ? '<select data-value-polarity aria-label="符合或排除"><option value="keep"' + (!excluded(rule, choice) ? ' selected' : '') +
-        '>符合</option><option value="exclude"' + (excluded(rule, choice) ? ' selected' : '') + '>排除</option></select>' : '<span>符合</span>';
+      var pair = polarityPair(choice, rule.operator), exclude = rule.operator === pair[1];
+      main += pair[1] && allowed(type, pair[exclude ? 0 : 1])
+        ? '<select data-value-polarity aria-label="符合或排除"><option value="keep"' + (!exclude ? ' selected' : '') +
+          '>符合</option><option value="exclude"' + (exclude ? ' selected' : '') + '>排除</option></select>'
+        : '<span>' + (exclude ? '排除' : '符合') + '</span>';
     } else { main += '<span class="value-advanced-current">' + Ui.esc(labels[rule.operator] || '請設定比較方式') + '</span>'; }
     var periodEndOption = type === 'date' && state.project && state.project.periodEnd
       ? '<option value="periodEnd"' + (view.periodEnd ? ' selected' : '') + '>查核期末最後幾天</option>' : '';
     main += '<select data-value-kind aria-label="篩選方式">' + (!choice ? '<option value="advanced" selected>其他比較方式</option>' : '') +
       MODE_GROUPS[type].map(function (group) {
         var options = group[1].map(function (key) {
+          var item = modeByKey(type, key);
+          if (!item || (!allowed(type, item.yes) && (choice !== item || key === 'periodEnd'))) { return ''; }
           if (key === 'periodEnd') { return periodEndOption; }
-          var item = commonModes[type].find(function (mode) { return mode.key === key; });
           // 沒有國定假日清單或補班日清單時，對應的選項會停用，並在名稱後附上原因，和未配對的欄位做法相同。
           // 已經選了這一項的條件仍照樣顯示。
-          var listKey = !item ? null : item.key === 'holiday' ? 'holidayCalendar' : item.key === 'makeup' ? 'makeupCalendar' : null;
+          var listKey = item.key === 'holiday' ? 'holidayCalendar' : item.key === 'makeup' ? 'makeupCalendar' : null;
           var blocked = !!listKey && choice !== item && !Ui.rulePrerequisiteMet(state, listKey);
           // 一定有值的欄位不列「空白」這一項。已存的條件選了它時仍照樣顯示，讓使用者看得到要改的是哪一條。
-          if (item && item.key === 'blank' && choice !== item && neverBlank(rule, state)) { return ''; }
-          return item ? '<option value="' + item.key + '"' + (choice === item && !view.periodEnd ? ' selected' : '') + (blocked ? ' disabled' : '') + '>' +
-            item.label + (blocked ? '（' + Ui.esc(Ui.rulePrerequisiteReason(state, listKey)) + '）' : '') + '</option>' : '';
+          if (item.key === 'blank' && choice !== item && neverBlank(rule, state)) { return ''; }
+          return '<option value="' + item.key + '"' + (choice === item && !view.periodEnd ? ' selected' : '') + (blocked ? ' disabled' : '') + '>' +
+            item.label + (blocked ? '（' + Ui.esc(Ui.rulePrerequisiteReason(state, listKey)) + '）' : '') + '</option>';
         }).join('');
         return options ? '<optgroup label="' + group[0] + '">' + options + '</optgroup>' : '';
       }).join('') + '</select>';
     function input(key, label) {
       if (type === 'date') { return Ui.dateInputHtml({ 'data-value-key': key, 'aria-label': label, value: normalizeDate(rule[key] || '', state) }); }
       // A textarea retains pasted line breaks so single-value comparisons can explain them instead of silently flattening them.
-      if (type === 'text' || isDigitList(rule.operator)) { return '<textarea rows="1" class="value-editor__list" data-value-key="' + key + '" aria-label="' + label + '" placeholder="' + label + '">' + Ui.esc(rule[key] || '') + '</textarea>'; }
+      if (type === 'text' || isDigitList(rule.operator)) { return '<textarea rows="1" class="value-editor__list" data-value-key="' + key + '" aria-label="' + label + '" placeholder="' + label + '">' + Ui.esc(isDigitList(rule.operator) ? digitInput(rule) : rule[key] || '') + '</textarea>'; }
       return '<input type="text" data-value-key="' + key + '" aria-label="' + label + '" placeholder="' + label + '" value="' + Ui.esc(rule[key] || '') + '">';
     }
     var extra = [];
@@ -608,7 +623,7 @@
       var isPerson = ['createdBy', 'approvedBy'].indexOf(rule.field) >= 0 && !rule.fieldId;
       var listHint = type === 'date' ? '每行一個日期' : type === 'text' && /^(contains|notContains)$/.test(rule.operator) ? '每行一個關鍵字' :
         isPerson ? '每行一個人員代號或姓名' : rule.field === 'accountNumber' ? '每行一個科目編號' : '每行一個值';
-      var list = '<textarea rows="1" class="value-editor__list value-editor__values" data-value-key="values" data-values-for="' + Ui.esc(motionId(rule)) + '" aria-label="' + listHint + '" placeholder="' + listHint + '">' + Ui.esc((Array.isArray(rule.values) ? rule.values : isAffix(rule.operator) && rule.value ? [rule.value] : []).join('\n')) + '</textarea>';
+      var list = '<textarea rows="1" class="value-editor__list value-editor__values" data-value-key="values" data-values-for="' + Ui.esc(motionId(rule)) + '" aria-label="' + listHint + '" placeholder="' + listHint + '">' + Ui.esc(inputList(rule).join('\n')) + '</textarea>';
       if (delimitedList(rule, state)) { list += '<p class="rule-field__hint">' + delimiterHint + '</p>'; }
       if (type === 'date') {
         main += Ui.dateInputHtml({ 'data-date-input': true, 'data-focus-key': focusKey + '-date', 'aria-label': '加入日期' }) +
@@ -624,8 +639,10 @@
       if (current.length) { extra.push('<button type="button" class="btn btn--ghost btn--tiny" data-values-clear data-motion-key="' + Ui.esc('values-clear-' + motionId(rule)) + '">清空所有值</button>'); }
     }
     if (type === 'amount' && selected && selected.extra && !ignoresSign(rule.operator)) {
-      var basis = rule.amountBasis || 'absolute';
-      extra.push('<label>金額比較基準<select data-value-key="amountBasis" aria-label="金額比較基準"><option value="absolute"' + (basis !== 'signed' ? ' selected' : '') + '>絕對值（不分借貸）</option><option value="signed"' + (basis === 'signed' ? ' selected' : '') + '>含正負號</option></select></label>');
+      var bases = Ui.fieldValueOptions().amountBases, signed = rule.amountBasis === bases.signed;
+      extra.push('<label>金額比較基準<select data-value-key="amountBasis" aria-label="金額比較基準">' +
+        '<option value="' + Ui.esc(bases.absolute) + '"' + (!signed ? ' selected' : '') + '>絕對值（不分借貸）</option>' +
+        '<option value="' + Ui.esc(bases.signed) + '"' + (signed ? ' selected' : '') + '>含正負號</option></select></label>');
     }
     if (mode === 'set' || isDigitList(rule.operator)) { main += '<p class="rule-field__hint" data-value-count role="status">已輸入 ' + listCount(rule, state) + ' 個值，上限 ' + Ui.TYPED_SET_MAX_VALUES + '</p>'; }
     // 讓展開與收合的動態一致，提醒標上 data-collapsible 在原地收放。收起時保留原來的文字，見 bind。
@@ -637,7 +654,7 @@
     if (hasAccountTree(rule)) { main += accountTreeHtml(rule, state, focusKey); }
     var activeNotes = [];
     if (canIncludeBlank && blankMatches(rule, state)) { activeNotes.push('含空白'); }
-    if (type === 'amount' && rule.amountBasis === 'signed' && !ignoresSign(rule.operator)) { activeNotes.push('含正負號'); }
+    if (type === 'amount' && rule.amountBasis === Ui.fieldValueOptions().amountBases.signed && !ignoresSign(rule.operator)) { activeNotes.push('含正負號'); }
     return '<div class="value-editor" data-focus-prefix="' + focusKey + '"><div class="value-editor__main">' + main + '</div>' +
       (extra.length ? '<details class="value-editor__options" data-value-options' + (view.optionsOpen ? ' open' : '') + '><summary>' + (type === 'date' && mode === 'set' && !isDayOfMonth(rule.operator) ? (canIncludeBlank ? '貼上日期與空白值處理' : '貼上日期清單') : !canIncludeBlank ? '值清單說明' : type === 'amount' ? '金額與空白值處理' : '空白值處理') +
         (activeNotes.length ? '（' + activeNotes.join('、') + '）' : '') + '</summary><div class="value-editor__aux">' + extra.join('') + '</div></details>' : '') + '</div>';
@@ -665,15 +682,13 @@
       editorView(rule).days = days;
     }
     kind.addEventListener('change', function () {
+      var type = fieldType(rule, state), next = modeByKey(type, kind.value);
+      if (!next || !allowed(type, next.yes)) { return; }
       var current = selectedMode(rule, state);
+      var exclude = current && rule.operator === polarityPair(current, rule.operator)[1];
+      changeOperator(rule, state, exclude && next.no && allowed(type, next.no) ? next.no : next.yes);
       editorView(rule).periodEnd = kind.value === 'periodEnd';
-      if (kind.value === 'periodEnd') {
-        changeOperator(rule, state, excluded(rule, current) ? 'notBetween' : 'between');
-        setPeriod(editorView(rule).days); changed(true); return;
-      }
-      var next = commonModes[fieldType(rule, state)].find(function (item) { return item.key === kind.value; });
-      if (!next) { return; }
-      changeOperator(rule, state, excluded(rule, current) && next.no ? next.no : next.yes);
+      if (kind.value === 'periodEnd') { setPeriod(editorView(rule).days); }
       if (isMonthWindow(rule.operator) && !/^\d{1,2}$/.test(rule.value || '')) { rule.value = '2'; }
       // 改成尾數連續多個 0 時，個數沒填或不是數字就帶第四步預篩選由 GL 算出的個數。
       if (isZeroRun(rule.operator) && !/^\d{1,2}$/.test(rule.value || '')) { rule.value = zeroRunDefault(); }
@@ -681,8 +696,7 @@
     });
     var polarity = root.querySelector('[data-value-polarity]');
     if (polarity) { polarity.addEventListener('change', function () {
-      var pairs = { on: ['on', 'notEquals'], equals: ['equals', 'notEquals'], notEquals: [fieldType(rule, state) === 'date' ? 'on' : 'equals', 'notEquals'] };
-      var current = selectedMode(rule, state), pair = pairs[rule.operator] || [current.yes, current.no];
+      var pair = polarityPair(selectedMode(rule, state), rule.operator);
       changeOperator(rule, state, pair[polarity.value === 'exclude' ? 1 : 0]); changed(true);
     }); }
     var periodDays = root.querySelector('[data-period-end-days]');
@@ -694,7 +708,8 @@
       control.addEventListener(control.tagName === 'SELECT' || control.type === 'checkbox' ? 'change' : 'input', function () {
         // 欄位固定在條件列上，比較方式由上面的「篩選方式」與「符合或排除」兩個選單切換，這裡只處理值與選項。
         var key = control.getAttribute('data-value-key'), structural = key === 'includeBlank' || key === 'amountBasis';
-        if (key === 'values') { rule.values = delimitedList(rule, state) ? splitDelimited(control.value) : control.value.split(/\r?\n/); }
+        if (key === 'values') { rule.value = ''; rule.values = delimitedList(rule, state) ? splitDelimited(control.value) : control.value.split(/\r?\n/); }
+        else if (key === 'value' && isDigitList(rule.operator)) { rule.values = []; rule.value = control.value; }
         else if (key === 'daysOfMonth') { rule.values = splitDelimited(control.value); }
         else if (key === 'includeBlank') { rule.includeBlank = control.checked; }
         else { rule[key] = control.value; }
@@ -739,7 +754,7 @@
       if (jet && typeof jet.removing === 'function') {
         jet.removing({ keys: values(rule, state).map(function (date) { return dateChipKey(rule, date); }) });
       }
-      rule.values = []; changed(true);
+      rule.value = ''; rule.values = []; changed(true);
       if (jet && typeof jet.shake === 'function') {
         var doc = global.document;
         var list = doc && typeof doc.querySelector === 'function'
@@ -780,7 +795,7 @@
     var selected = field(rule, state);
     if (!selected) { return '重新選擇欄位，或回到「欄位配對」確認配對'; }
     var value = wire(rule, state), mode = carrier(rule.operator, selected.type);
-    if (operators[selected.type].indexOf(rule.operator) < 0) { return selected.label + '需選擇比較方式'; }
+    if (!allowed(selected.type, rule.operator)) { return selected.label + '需選擇比較方式'; }
     // 一定有值的欄位選「空白」一定是 0 筆，所以直接寫出原因與改法，和後端 FieldValueConditions.NeverBlankReason 用同一句。
     // 選「非空白」不會改變結果，所以不把它當成問題。
     if (rule.operator === 'isBlank' && neverBlank(rule, state)) {
@@ -809,7 +824,7 @@
     if (count > Ui.TYPED_SET_MAX_VALUES) {
       // 子條件組的連接方式在畫面上只寫 AND 與 OR，所以提示也照畫面上的字寫，和後端 FieldValueConditions.FieldValueListLimitReason 用同一句。
       return '每條最多 ' + Ui.TYPED_SET_MAX_VALUES + ' 個值，請拆成多條條件，用 ' +
-        (/^(notIn|notContains|notStartsWith|notEndsWith|notContainsDigits|notEndsWithDigits)$/.test(rule.operator) ? 'AND' : 'OR') + ' 連接';
+        (negative(rule.operator) ? 'AND' : 'OR') + ' 連接';
     }
     if (mode === 'set' && !inputs.length) { return '請填 1 到 ' + Ui.TYPED_SET_MAX_VALUES + ' 個值'; }
     if (inputs.some(function (input) { return !input.trim(); })) { return selected.label + '請填好條件值'; }
@@ -842,9 +857,20 @@
     if (selected.type === 'date' && mode === 'range' && /^\d{4}-\d{2}-\d{2}$/.test(value.from) && /^\d{4}-\d{2}-\d{2}$/.test(value.to) && value.from > value.to) { return '起日晚於迄日'; }
     return '';
   }
-  function create(type) {
-    return { type: 'fieldValue', join: 'AND', field: type === 'date' ? 'glDate' : type === 'amount' ? 'amount' : 'description',
-      operator: type === 'date' ? 'in' : type === 'text' ? 'contains' : 'equals', values: [], value: '', includeBlank: false, amountBasis: 'absolute', __valueType: type };
+  // 新增單一條件與群組內的條件用相同的預設值。已儲存的條件保留原來的比較方式。
+  function create(type, selected) {
+    var id = selected ? selected.id : type === 'date' ? 'glDate' : type === 'amount' ? 'amount' : 'description';
+    var extra = selected && selected.extra;
+    var op = type === 'date' ? 'in' : type === 'text' ? 'contains' : 'equals';
+    if (!extra && ['createdBy', 'approvedBy', 'accountNumber'].includes(id)) { op = 'in'; }
+    if (!allowed(type, op)) {
+      var first = commonModes[type].find(function (item) { return allowed(type, item.yes); });
+      op = first ? first.yes : '';
+    }
+    var rule = { type: 'fieldValue', join: 'AND', operator: op, values: [], value: '', includeBlank: false,
+      amountBasis: Ui.fieldValueOptions().amountBases.absolute, __valueType: type };
+    rule[extra ? 'fieldId' : 'field'] = id;
+    return rule;
   }
   Ui.FilterValues = { create: create, render: render, bind: bind, wire: wire, summary: summary, field: field, fieldTitle: fieldTitle, fields: fields, groupedFields: groupedFields, values: values, normalizeDate: normalizeDate, splitDelimited: splitDelimited, problem: problem, isDayOfMonth: isDayOfMonth,
     isZeroRun: isZeroRun, zeroRunDefault: zeroRunDefault };

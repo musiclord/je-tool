@@ -269,7 +269,7 @@ public static class DemoDataFactory
                 join = "AND",
                 conditions = new object[]
                 {
-                    new { join = "AND", type = "fieldValue", field = "amount", @operator = "greaterThanOrEqual", value = "10000", amountBasis = "absolute" }
+                    new { join = "AND", type = "fieldValue", field = "amount", @operator = "greaterThanOrEqual", value = "10000", amountBasis = TypedAmountBasisNames.Absolute }
                 }
             }
         }

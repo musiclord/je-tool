@@ -376,21 +376,22 @@ public static class FilterConditionRenderer
         var opLabel = FieldValueConditions.Labels.TryGetValue(op, out var knownOp) ? knownOp
             : op.Length == 0 ? string.Empty : FilterConditionLabels.RetiredCondition;
         var listValues = StringArrayItems(rule, "values");
-        var operand = op is "isBlank" or "isNotBlank" || FieldValueConditions.IsCalendar(op) ? "" : op is "between" or "notBetween"
+        var operand = FieldValueConditions.TakesNoValue(op) ? "" : op is "between" or "notBetween"
             ? "「" + Str(rule, "from") + "」至「" + Str(rule, "to") + "」"
             : op is "in" or "notIn" or FieldValueConditions.DayOfMonthIn or FieldValueConditions.DayOfMonthNotIn
                 ? "「" + string.Join("、", listValues) + "」"
+            : (FieldValueConditions.IsTail(op) || FieldValueConditions.IsDigitContains(op)) && listValues.Count > 0 ? "「" + string.Join(",", listValues) + "」"
             : (FieldValueConditions.IsContains(op) || FieldValueConditions.IsAffix(op)) && listValues.Count > 0 ? "「" + string.Join("、", listValues) + "」"
             : "「" + Str(rule, "value") + "」";
         // 不看正負號的比較方式由 FieldValueConditions.IgnoresSign 定義，查詢也照這一份，讀回不接金額比較基準。
         if (fieldKnown && !FieldValueConditions.IgnoresSign(op))
-            field += Str(rule, "amountBasis") switch { "absolute" => "絕對值", "signed" => "含正負號", _ => "" };
+            field += Str(rule, "amountBasis") switch { TypedAmountBasisNames.Absolute => "絕對值", TypedAmountBasisNames.Signed => "含正負號", _ => "" };
         // 空白預設不列入，與 GlRulePredicates.FieldValue 的預設一致。
         var includeBlank = rule.TryGetProperty("includeBlank", out var blank) && blank.ValueKind == JsonValueKind.True;
         // 精簡讀回（自動名稱與動機用）只寫「空白也符合」，不寫預設的「空白不列入」，和前端 FilterValues.summary 的 compact 相同。
         // GL 中每一筆都有值的欄位不會有空白，所以也不寫這一句。前端 FilterValues.summary 的寫法相同。
         var neverBlank = fieldId.Length == 0 && neverBlankGlFields is not null && neverBlankGlFields.Contains(glKey, StringComparer.Ordinal);
-        var blankText = op is "isBlank" or "isNotBlank" || neverBlank ? "" : includeBlank ? "；空白也符合" : compact ? "" : "；空白不列入";
+        var blankText = TypedFieldOperatorSets.IsBlankFamily(op) || neverBlank ? "" : includeBlank ? "；空白也符合" : compact ? "" : "；空白不列入";
         var unit = FieldValueConditions.IsMonthWindow(op) ? " 天" : FieldValueConditions.IsZeroRun(op) ? "個 0" : "";
         return field + " " + opLabel + operand + unit + blankText;
     }

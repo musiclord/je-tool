@@ -104,7 +104,7 @@ public sealed class FilterBackendRuleMirrorFrontendTests
         Assert.Contains("data.infSampling", ReadFrontend("js", "ui-core.js"), StringComparison.Ordinal);
     }
 
-    // 前端測試夾具 LOADED_RULE_DEFAULTS 代替 project.load 把三個值放進畫面，值要和後端常數相同。
+    // 前端測試夾具 LOADED_RULE_DEFAULTS 代替 project.load 把預設值放進畫面。第五步比較規則另由開案契約測試逐項核對。
     [Fact]
     public void LoadedRuleDefaultsFixture_MatchesBackendDefaults()
     {
@@ -118,9 +118,11 @@ public sealed class FilterBackendRuleMirrorFrontendTests
         var body = block.Groups["body"].Value;
 
         Assert.Equal(
-            ["infSampling", "suspiciousKeywordDefaults"],
+            ["infSampling", "suspiciousKeywordDefaults", "fieldValueOptions"],
             Regex.Matches(body, @"^  (?<key>\w+):", RegexOptions.Multiline | RegexOptions.CultureInvariant)
                 .Select(static match => match.Groups["key"].Value));
+
+        Assert.Contains("fieldValueOptions: require('../../JET.Tests/Fixtures/field-value-options.json')", body, StringComparison.Ordinal);
 
         var sampling = Regex.Match(
             body,

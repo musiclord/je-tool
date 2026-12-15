@@ -2071,12 +2071,15 @@
     if (index === 4) {
       var criteria = overviewCurrentCriteriaReport(state);
       var resultRef = Ui.currentFilterResultRef(state);
+      // 改用新規則後，情境已有版本，結果仍可能待重算。只匯出部分情境也不能當成全案都算完。
+      var resultsReady = resultRef && !state.staleState.filter;
+      var filterStatus = state.filterScenarioNeedsReload ? Ui.FILTER_RESULT_UNAVAILABLE : '目前版本需重新執行';
+      if (resultRef) { filterStatus = resultsReady ? '目前版本已有結果' : '查看或匯出時，依目前規則重算所需的結果'; }
       return overviewFactHtml('filter.saved-scenarios', '已儲存情境', state.filter.savedScenarios.length
         ? state.filter.savedScenarios.length + ' 個'
         : '尚未儲存', '') +
-        overviewFactHtml('filter.current-result', '條件篩選',
-          resultRef ? '目前版本已有結果' : '目前版本需重新執行',
-          resultRef ? overviewWhen(resultRef.generatedUtc) : '') +
+        overviewFactHtml('filter.current-result', '條件篩選', filterStatus,
+          resultsReady ? overviewWhen(resultRef.generatedUtc) : '') +
         overviewFactHtml('filter.criteria-report', '條件篩選報告',
           criteria ? criteria.fileName : '目前版本尚未產生',
           criteria ? overviewWhen(criteria.generatedUtc) : '');
@@ -2109,7 +2112,7 @@
     } else if (index < Store.STEPS.length - 1) {
       missing = Ui.stepCompletionMissing(state, index);
     } else {
-      // 第六步可能只因為已有版本紀錄而可以進入。情境無法套用目前規則時，提示改成說明情境的問題，否則提示產生目前版本的工作底稿。
+      // 第六步可能只因為已有版本紀錄而可以進入。已儲存情境沒有可用版本時，提示使用者下一步要做什麼。
       // 沒有已儲存的情境時不用另外說明，因為底稿照樣能產生。
       var unusable = Ui.unusableFilterScenarioReason(state);
       missing = unusable ? [unusable] : ['產生目前版本的工作底稿'];

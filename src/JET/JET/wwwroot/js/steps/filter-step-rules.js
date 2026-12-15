@@ -473,11 +473,7 @@
       } else {
         var f = Ui.FilterValues.fields(Store.getState()).find(function (field) { return field.id === value.slice(6); });
         if (!f || !f.mapped) { return; }
-        fresh = Ui.FilterValues.create(f.type);
-        delete fresh.field; delete fresh.fieldId;
-        fresh[f.extra ? 'fieldId' : 'field'] = f.id;
-        if (!f.extra && ['createdBy', 'approvedBy', 'accountNumber'].indexOf(f.id) >= 0) { fresh.operator = 'in'; }
-        // 攸關資料元素的金額欄和核心金額一樣預設比較絕對值，create 已經帶上。
+        fresh = Ui.FilterValues.create(f.type, f);
       }
       fresh.join = 'AND'; rule.conditions.push(fresh); changed();
     });

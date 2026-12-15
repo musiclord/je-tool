@@ -73,6 +73,9 @@ public static class FieldValueConditions
 
     public static bool IsDayOfMonth(string? op) => op is DayOfMonthIn or DayOfMonthNotIn;
 
+    // 空白與日曆比較都不需要輸入值。日曆比較仍可另外選擇是否列入空白日期。
+    public static bool TakesNoValue(string op) => TypedFieldOperatorSets.IsBlankFamily(op) || IsCalendar(op);
+
     public static bool IsCalendar(string? op) => op is "isWeekend" or "isNotWeekend" or "isHoliday" or "isNotHoliday"
         or "isMakeupDay" or "isNotMakeupDay" or "isNonBusinessDay" or "isNotNonBusinessDay";
     public static bool IsTail(string? op) => op is "endsWithDigits" or "notEndsWithDigits";
@@ -273,5 +276,5 @@ public static partial class FilterScenarioValidator
     // 子條件組的連接方式在畫面上只寫 AND 與 OR，所以提示照畫面上的字寫，和前端 filter-values.js 用同一句。
     private static string FieldValueListLimitReason(string? op) =>
         $"每條最多 {FilterScenarioLimits.MaxTypedInValuesPerRule} 個值，請拆成多條條件，用 "
-        + (op is "notIn" or "notContains" or "notStartsWith" or "notEndsWith" or "notContainsDigits" or "notEndsWithDigits" ? "AND" : "OR") + " 連接";
+        + (FieldValueConditions.IsNegative(op) ? "AND" : "OR") + " 連接";
 }

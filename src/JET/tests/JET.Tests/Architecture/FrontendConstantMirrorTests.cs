@@ -79,7 +79,7 @@ public sealed class FrontendConstantMirrorTests
         // 0 的個數照舊版由 GL 算出，加入時預設這個個數：常用查法不寫個數，
         // 加入時由 FilterValues.zeroRunDefault 帶入。這份舊目錄是夾具原文，仍寫 6 個零。
         var core = Read("JET", "wwwroot", "js", "ui-core.js");
-        Assert.Contains("operator: 'endsWithZeros', value: '', amountBasis: 'absolute'", core, StringComparison.Ordinal);
+        Assert.Contains("operator: 'endsWithZeros', value: '', amountBasis: fieldValueOptions().amountBases.absolute", core, StringComparison.Ordinal);
         Assert.Contains("Ui.FilterValues.zeroRunDefault()", Read("JET", "wwwroot", "js", "steps", "filter-step-sources.js"), StringComparison.Ordinal);
         Assert.Contains("rule.value = zeroRunDefault();", Read("JET", "wwwroot", "js", "filter-values.js"), StringComparison.Ordinal);
     }

@@ -1,0 +1,14 @@
+{
+  "operators": {
+    "text": ["equals", "notEquals", "contains", "notContains", "startsWith", "notStartsWith", "endsWith", "notEndsWith", "in", "notIn", "isBlank", "isNotBlank"],
+    "date": ["on", "notEquals", "before", "onOrBefore", "after", "onOrAfter", "between", "notBetween", "in", "notIn", "dayOfMonthIn", "dayOfMonthNotIn",
+      "monthStartDays", "notMonthStartDays", "monthEndDays", "notMonthEndDays", "isWeekend", "isNotWeekend", "isHoliday", "isNotHoliday", "isMakeupDay", "isNotMakeupDay",
+      "isNonBusinessDay", "isNotNonBusinessDay", "isBlank", "isNotBlank"],
+    "amount": ["equals", "notEquals", "greaterThan", "greaterThanOrEqual", "lessThan", "lessThanOrEqual", "between", "notBetween", "in", "notIn",
+      "containsDigits", "notContainsDigits", "endsWithDigits", "notEndsWithDigits", "endsWithZeros", "notEndsWithZeros", "isBlank", "isNotBlank"]
+  },
+  "negative": ["notEquals", "notContains", "notStartsWith", "notEndsWith", "notIn", "notBetween", "dayOfMonthNotIn", "notMonthStartDays", "notMonthEndDays",
+    "isNotWeekend", "isNotHoliday", "isNotMakeupDay", "isNotNonBusinessDay", "notContainsDigits", "notEndsWithDigits", "notEndsWithZeros"],
+  "noValue": ["isBlank", "isNotBlank", "isWeekend", "isNotWeekend", "isHoliday", "isNotHoliday", "isMakeupDay", "isNotMakeupDay", "isNonBusinessDay", "isNotNonBusinessDay"],
+  "amountBases": { "absolute": "absolute", "signed": "signed" }
+}

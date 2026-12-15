@@ -2,6 +2,7 @@ using System.Text.Json;
 using JET.Application;
 using JET.Domain;
 using JET.Tests.Architecture;
+using JET.Tests.Infrastructure;
 using Xunit;
 
 namespace JET.Tests.Application;
@@ -581,7 +582,7 @@ public sealed class ActionContractTests(DemoProjectFixture fixture) : IClassFixt
             "project", "mapping", "previousMapping", "accountCategory", "staleState",
             "importState", "validationResult", "prescreenResult", "filterScenarios",
             "filterResultRef", "filterScenarioCheck", "reports", "settingsRestored",
-            "infSampling", "suspiciousKeywordDefaults");
+            "infSampling", "suspiciousKeywordDefaults", "fieldValueOptions");
         JsonShape.Obj(data, "project");
         // 設定檔沒有在 JET 以外被改過，沒有要改回的項目。
         Assert.Empty(JsonShape.Arr(data, "settingsRestored").EnumerateArray());
@@ -593,6 +594,10 @@ public sealed class ActionContractTests(DemoProjectFixture fixture) : IClassFixt
         Assert.Equal(
             SuspiciousKeywordDefaults.Defaults,
             JsonShape.Arr(data, "suspiciousKeywordDefaults").EnumerateArray().Select(static word => word.GetString()!).ToArray());
+        // 前端合成案件與正式開案使用相同的比較方式、提示和金額基準。
+        var options = JsonShape.Obj(data, "fieldValueOptions");
+        var expected = JsonElement.Parse(File.ReadAllText(TestRepositoryPaths.Fixture("field-value-options.json")));
+        Assert.True(JsonElement.DeepEquals(expected, options), "第五步比較規則與前端測試夾具不同。");
         // 兩側都有有效配對時不帶上次的配對。
         var previousMapping = JsonShape.Obj(data, "previousMapping");
         JsonShape.HasExactKeys(previousMapping, "gl", "tb");

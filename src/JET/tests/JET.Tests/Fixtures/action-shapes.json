@@ -3545,6 +3545,43 @@
               "revision": "number"
             }
           },
+          "fieldValueOptions": {
+            "kind": "object",
+            "fields": {
+              "amountBases": {
+                "kind": "object",
+                "fields": {
+                  "absolute": "string",
+                  "signed": "string"
+                }
+              },
+              "negative": {
+                "kind": "array",
+                "items": "string"
+              },
+              "noValue": {
+                "kind": "array",
+                "items": "string"
+              },
+              "operators": {
+                "kind": "object",
+                "fields": {
+                  "amount": {
+                    "kind": "array",
+                    "items": "string"
+                  },
+                  "date": {
+                    "kind": "array",
+                    "items": "string"
+                  },
+                  "text": {
+                    "kind": "array",
+                    "items": "string"
+                  }
+                }
+              }
+            }
+          },
           "filterResultRef": {
             "kind": "null|object",
             "fields": {

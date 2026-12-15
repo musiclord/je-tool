@@ -39,6 +39,8 @@ public sealed class FilterConditionListLimitTests
     [InlineData("createdBy", "notIn", "用 AND 連接")]
     [InlineData("description", "notContains", "用 AND 連接")]
     [InlineData("amount", "notEndsWithDigits", "用 AND 連接")]
+    [InlineData("amount", "containsDigits", "用 OR 連接")]
+    [InlineData("amount", "notContainsDigits", "用 AND 連接")]
     // 開頭符合與結尾符合也收多個值，上限與拆法和包含相同。
     [InlineData("description", "startsWith", "用 OR 連接")]
     [InlineData("description", "endsWith", "用 OR 連接")]

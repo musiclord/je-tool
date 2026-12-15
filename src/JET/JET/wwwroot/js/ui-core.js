@@ -208,6 +208,10 @@
     return words ? words.slice() : [];
   }
 
+  function fieldValueOptions() {
+    return Store.getState().ruleDefaults.fieldValueOptions;
+  }
+
   var FILTER_COMMON_PRESETS = [
     { key: 'specificPreparer', label: '特定人員建立之分錄',
       overrides: { type: 'fieldValue', field: 'createdBy', operator: 'in', values: [] } },
@@ -216,7 +220,7 @@
     { key: 'blankDescription', label: '空白摘要',
       overrides: { type: 'fieldValue', field: 'description', operator: 'isBlank' } },
     { key: 'specificTrailingDigits', label: '特定金額尾數',
-      overrides: { type: 'fieldValue', field: 'amount', operator: 'endsWithDigits', value: '000000', amountBasis: 'absolute' } },
+      get overrides() { return { type: 'fieldValue', field: 'amount', operator: 'endsWithDigits', value: '000000', amountBasis: fieldValueOptions().amountBases.absolute }; } },
     { key: 'nonBusinessDay', label: '非營業日分錄',
       overrides: { type: 'fieldValue', field: 'glDate', operator: 'isNonBusinessDay' },
       legacyOverrides: [{ type: 'group', conditions: [
@@ -390,11 +394,12 @@
     ] },
     { key: 'amount', field: 'amount', checks: [
       // 內建的金額門檻一律含門檻本身。
-      { key: 'largeAmount', label: '大額', name: '大額分錄', focusValue: true, conditions: [{ type: 'fieldValue', field: 'amount', operator: 'greaterThanOrEqual', value: '', amountBasis: 'absolute' }] },
+      { key: 'largeAmount', label: '大額', name: '大額分錄', focusValue: true,
+        get conditions() { return [{ type: 'fieldValue', field: 'amount', operator: 'greaterThanOrEqual', value: '', amountBasis: fieldValueOptions().amountBases.absolute }]; } },
       // 加入的是一條條件，已儲存情境裡「整數尾數符合 000000 且金額絕對值大於或等於 1」的子條件組也讀得回來。
       // 個數先留空，加入時帶入由 GL 算出的個數，見 FilterValues.zeroRunDefault。
-      { key: 'trailingZeros', label: '尾數連續多個 0', name: '金額尾數連續多個 0', conditions: [
-        { type: 'fieldValue', field: 'amount', operator: 'endsWithZeros', value: '', amountBasis: 'absolute' }] }
+      { key: 'trailingZeros', label: '尾數連續多個 0', name: '金額尾數連續多個 0',
+        get conditions() { return [{ type: 'fieldValue', field: 'amount', operator: 'endsWithZeros', value: '', amountBasis: fieldValueOptions().amountBases.absolute }]; } }
     ] },
     { key: 'description', field: 'description', checks: [
       { key: 'descriptionKeywords', label: '含特定字詞', name: '摘要含特定字詞',
@@ -1953,8 +1958,8 @@
         }
         break;
       case 5:
-        // 沒有已儲存的情境也能產生工作底稿，底稿的 step3 與 step4 留空。只有已儲存的情境無法套用目前規則時，
-        // 底稿會用到過期的條件，才鎖住第六步。已經有版本紀錄時仍能進來查看，但匯出按鈕照樣停用（見 export-step.js）。
+        // 沒有已儲存的情境也能產生工作底稿，底稿的 step3 與 step4 留空。已儲存的情境沒有可用版本時，
+        // 仍能進來查看已有的版本紀錄，但匯出按鈕停用。
         var unusable = unusableFilterScenarioReason(state);
         if (unusable && !hasWorkingPaperHistory(state)) { missing.push(unusable); }
         break;
@@ -1986,7 +1991,7 @@
 
   // 目前可用的篩選版本。有已儲存的情境、後端給的版本有版本字串、範圍是查核期間時，回傳這個版本，否則回傳 null。
   // 進入第六步、找目前版本的底稿與報告、第五步讀存好的結果，以及流程總覽，都用這一個判斷，不各自比對版本欄位。
-  // 情境要修改、版本不是目前版本時，後端不給版本，所以這裡只看版本在不在。
+  // 情境要修改、版本不符或寫入後讀不到結果狀態時，後端都不給版本。
   // staleState 表示結果要重算，版本仍然可以用，匯出時才重算，所以這裡不看它。
   function currentFilterResultRef(state) {
     var resultRef = state.filterResultRef;
@@ -1997,10 +2002,10 @@
     return resultRef;
   }
 
-  // 已儲存的情境無法套用目前規則時的原因，沒有情境或情境可以套用時回傳 null。這是匯出工作底稿唯一和情境有關的前置條件。
+  // 已儲存的情境沒有可用版本時，流程與總覽都提示使用者下一步要做什麼。
   function unusableFilterScenarioReason(state) {
-    if (state.filter.savedScenarios.length === 0) { return null; }
-    return currentFilterResultRef(state) ? null : '修改無法套用目前規則的篩選情境';
+    if (state.filter.savedScenarios.length === 0 || currentFilterResultRef(state)) { return null; }
+    return state.filterScenarioNeedsReload ? '重新開啟案件' : '修改無法套用目前規則的篩選情境';
   }
 
   function hasWorkingPaperHistory(state) {
@@ -2067,7 +2072,7 @@
   };
 
   // 鎖定原因沿著流程找第一個未滿足的進入條件。進入第五步（索引 4）要看完整性，所以使用
-  // 後端「可否繼續」判定給的原因。第六步寫無法套用目前規則的情境，其他步驟用 STEP_LOCKED_REASON 的固定短句。
+  // 後端「可否繼續」判定給的原因。第六步寫情境的處理方式，其他步驟用 STEP_LOCKED_REASON 的固定短句。
   function lockedStepReason(state, index) {
     for (var i = 1; i <= index; i++) {
       var gate = stepGate(state, i);
@@ -2730,9 +2735,9 @@
           // 案件名稱就是 projectId。
           Store.addMessage('已開啟案件「' + data.project.projectId + '」。', 'info');
           // 訊息歷史還原會整批取代畫面訊息，所以改版提示放在還原之後。
-          var recalculated = filterScenarioRecalculatedMessage(data.filterScenarioCheck);
+          var upgrade = filterScenarioUpgradeMessage(data.filterScenarioCheck);
           // 報告已過期，需要時要重新產生，所以屬於三級訊息裡的「需要注意」。
-          if (recalculated) { Store.addMessage(recalculated, 'warn'); }
+          if (upgrade) { Store.addMessage(upgrade, 'warn'); }
           // 設定檔在 JET 以外被改過、已照案件資料庫改回時，同樣屬於「需要注意」。
           var restored = settingsRestoredMessage(data.settingsRestored);
           if (restored) { Store.addMessage(restored, 'warn'); }
@@ -2853,18 +2858,17 @@
     return '案件設定檔裡的' + labels.join('、') + '和案件資料庫記錄的不同，JET 已照案件資料庫改回。';
   }
 
-  // project.load.filterScenarioCheck：開案時 JET 用目前規則檢查已儲存情境的結果。
-  function filterScenarioRecalculatedMessage(check) {
+  // 開案回應的 recalculatedCount 是改用新規則的情境數。第一次查看結果或匯出時才重算。
+  function filterScenarioUpgradeMessage(check) {
     if (!check || check.status !== 'recalculated') { return null; }
-    return '篩選規則已更新，已重算 ' + check.recalculatedCount +
-      ' 個情境，請重新產生條件篩選報告與底稿。';
+    return '全部 ' + check.recalculatedCount + ' 個篩選情境已改用新規則，原條件不變。請重新產生條件篩選報告與底稿';
   }
 
   // 待修正清單最後的下一步與沒有逐筆清單時的整批說明。
-  // 黃色提示不過度解釋，這兩句和上面的重算訊息都寫得簡短。
   var FILTER_SCENARIO_NEXT_STEP = '請到「進階條件篩選」修改後儲存，或移除不需要的情境。';
   var FILTER_SCENARIO_RECHECK_NEEDED = '已儲存的篩選情境無法套用目前規則，' +
     '請到「進階條件篩選」按「重新檢查並儲存情境」。';
+  var FILTER_RESULT_UNAVAILABLE = '篩選情境已儲存，暫時無法讀取結果';
 
   function trimSentenceEnd(text) {
     return String(text || '').replace(/[。；\s]+$/, '');
@@ -2873,15 +2877,17 @@
   // 更改前面已設定的資料，會清除後面步驟的篩選情境。已有篩選情境，或只有未儲存的第五步草稿時，
   // 才用一句話提醒。
   function downstreamResetNoticeHtml(state) {
-    return state && Store.hasFilterWork(state.filter)
+    return state && Store.filterWorkToClear(state.filter)
       ? '<p class="panel__hint panel__hint--wide" data-bind="downstream-reset-notice">更改已設定好的資料，會清除後面步驟的設定。</p>'
       : '';
   }
 
-  // 已儲存情境無法套用目前規則時的說明：先說狀態，逐筆列出哪個情境、哪裡不符合，最後只說一次下一步。
-  // 沒有逐筆清單時（資料不一致，或尚未重新開啟案件）改寫一句整批的說明，請使用者按「重新檢查並儲存情境」列出清單。
-  // 提示避免專業術語、不寫太長，所以下一步只在最後寫一次。
+  // 讀不到結果狀態時請使用者重新開啟案件。情境不符合規則時才逐筆列出原因，最後只說一次下一步。
+  // 資料不一致而沒有逐筆清單時，請使用者重新檢查。
   function filterScenarioProblemsHtml(state) {
+    if (state.filterScenarioNeedsReload) {
+      return '<p class="form-notice form-notice--warning">' + FILTER_RESULT_UNAVAILABLE + '。請重新開啟案件，無須重新設定</p>';
+    }
     var check = state.filterScenarioCheck;
     var problems = check && Array.isArray(check.problems) ? check.problems : [];
     if (problems.length > 0) {
@@ -2898,7 +2904,10 @@
 
   function applyLoadedProject(data, options) {
     Store.setProject(data.project);
-    Store.setRuleDefaults({ infSampling: data.infSampling, suspiciousKeywordDefaults: data.suspiciousKeywordDefaults });
+    Store.setRuleDefaults({
+      infSampling: data.infSampling, suspiciousKeywordDefaults: data.suspiciousKeywordDefaults,
+      fieldValueOptions: data.fieldValueOptions
+    });
 
     Store.setImportResult('gl', data.importState ? data.importState.gl : null);
     Store.setImportResult('tb', data.importState ? data.importState.tb : null);
@@ -3282,6 +3291,7 @@
     TB_MODES: TB_MODES,
     FILTER_RULE_TYPES: FILTER_RULE_TYPES,
     FILTER_COMMON_PRESETS: FILTER_COMMON_PRESETS,
+    fieldValueOptions: fieldValueOptions,
     FILTER_COMMON_ATOM_LABELS: FILTER_COMMON_ATOM_LABELS,
     FILTER_COMMON_CONDITIONS: FILTER_COMMON_CONDITIONS,
     PRESCREEN_RULES: PRESCREEN_RULES,
@@ -3391,6 +3401,7 @@
     stepPresentation: stepPresentation,
     stepComplete: stepComplete,
     stepCompletionMissing: stepCompletionMissing,
+    FILTER_RESULT_UNAVAILABLE: FILTER_RESULT_UNAVAILABLE,
     filterScenarioMissing: filterScenarioMissing,
     unusableFilterScenarioReason: unusableFilterScenarioReason,
     currentFilterResultRef: currentFilterResultRef,

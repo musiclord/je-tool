@@ -502,13 +502,7 @@
     var choice = CHOICE_FIELDS.find(function (item) { return item.id === fieldId; });
     if (choice) { return conditionFromSpec(choice.spec); }
     var field = Ui.FilterValues.fields(Store.getState()).find(function (item) { return item.id === fieldId; });
-    if (!field) { return null; }
-    var rule = Ui.FilterValues.create(field.type);
-    if (['createdBy', 'approvedBy', 'accountNumber'].indexOf(field.id) >= 0) { rule.operator = 'in'; }
-    delete rule.field; delete rule.fieldId;
-    rule[field.extra ? 'fieldId' : 'field'] = field.id;
-    // 攸關資料元素的金額欄和核心金額一樣預設比較絕對值，create 已經帶上。
-    return rule;
+    return field ? Ui.FilterValues.create(field.type, field) : null;
   }
 
   function findFieldShortcut(key) {

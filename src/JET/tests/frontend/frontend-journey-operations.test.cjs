@@ -308,7 +308,7 @@ test('cancelling records the operation and its progress at that moment, a finish
 async function openCaseAt(stepIndex, arrange) {
   const f = await boot([CASE]);
   f.click('[data-action="picker-open"]');
-  f.reply('project.load', { project: { ...CASE, periodStart: '2025-01-01', periodEnd: '2025-12-31', currentStep: stepIndex } }); await flush();
+  f.reply('project.load', { ...LOADED_RULE_DEFAULTS, project: { ...CASE, periodStart: '2025-01-01', periodEnd: '2025-12-31', currentStep: stepIndex } }); await flush();
   f.reply('log.recent', { messages: [] }); await flush();
   if (arrange) { arrange(f); f.store.setStepIndex(stepIndex); await flush(); }
   return f;
@@ -1212,6 +1212,7 @@ test('without an open case copying reads nothing and says no case is open', asyn
 // 第二步假日檔與補班檔的日期寫法說明在 frontend-workflow 逐字比對，這裡不再重複核對。
 test('step 5 native single dates and date ranges do not list the pasted date formats', async () => {
   const f = await boot([CASE]);
+  f.store.setRuleDefaults(LOADED_RULE_DEFAULTS);
   const values = f.ui.FilterValues;
   const html = operator => values.render({ ...values.create('date'), operator, value: operator === 'between' ? { from: '', to: '' } : '' }, f.state(), 'synthetic-date');
   const hint = '<p class="rule-field__hint">日期寫法和 GL 相同，例如 2026/12/31、2026.12.31、20261231 或 Excel 序列值；民國年依案件設定。</p>';

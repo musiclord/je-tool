@@ -60,12 +60,7 @@
     return scenarioContentKey(toWireDraft(draft));
   }
 
-  // 還沒存成情境的草稿，沒有條件、也沒有手寫的名稱或動機時，換掉不會少任何東西。
-  function draftIsBlank(draft) {
-    function written(text, dirty) { return !!dirty && !!String(text || '').trim(); }
-    return (draft.groups || []).every(function (group) { return !(group.conditions || []).length; }) &&
-      !written(draft.name, draft.__nameDirty) && !written(draft.rationale, draft.__rationaleDirty);
-  }
+  var draftIsBlank = Store.filterDraftIsBlank;
 
   function editedSavedScenario(state) {
     var draft = state.filter.draft;
@@ -375,7 +370,8 @@
         '</div>' +
         Ui.reportListHtml(report ? [report] : [],
           canExport ? '尚未產生目前版本的報告' :
-            (state.filter.savedScenarios.length > 0 && !committedPopulationScope(state)
+            state.filterScenarioNeedsReload ? '暫時無法產生報告' :
+            (state.filter.savedScenarios.length > 0 && !committedScope
               ? '已儲存的篩選情境尚未套用目前規則，無法產生報告'
               : '尚未完成資料驗證，或尚未儲存篩選情境'), { reveal: true, motion: 'criteria' }) +
       '</section>'
@@ -385,6 +381,11 @@
   /* ---- 高風險條件彙總：符合條件摘要與傳票符合的條件 ----
      這裡不做業務判斷，只把後端回傳的 matchedPositions 對應成 C 欄的 ✓ 或空白，再組成表格。
      查詢、樞紐、計算與 SQL 都在後端的三個 action（highRiskSummaryScenarios、VoucherPage、RowPage）。 */
+
+  function unavailableSummaryHtml(state) {
+    return '<p class="empty-state">' + (state.filterScenarioNeedsReload
+      ? '彙總暫不顯示' : '已儲存的篩選情境尚未套用目前規則，彙總暫不顯示') + '</p>';
+  }
 
   // 產生彙總的摺疊外殼，展開時才由 bind() 的 toggle 延遲載入內容。還沒有已儲存情境時不顯示展開按鈕，直接呈現空狀態說明。
   function highRiskSummaryHtml(state) {
@@ -402,7 +403,7 @@
       return (
         '<section class="rule-card">' +
           '<h3 class="rule-card__title">高風險條件彙總</h3>' +
-          '<p class="empty-state">已儲存的篩選情境尚未套用目前規則，彙總暫不顯示</p>' +
+          unavailableSummaryHtml(state) +
         '</section>'
       );
     }
@@ -656,7 +657,7 @@
     var body = Ui.findLive(container, '[data-bind="high-risk-summary-body"]');
     if (!body || body.getAttribute('data-loaded') === '1') { return; }
     if (!committedPopulationScope(Store.getState())) {
-      body.innerHTML = '<p class="empty-state">已儲存的篩選情境尚未套用目前規則，彙總暫不顯示</p>';
+      body.innerHTML = unavailableSummaryHtml(Store.getState());
       body.setAttribute('data-loaded', '1');
       return;
     }
@@ -1054,5 +1055,6 @@
   FilterStep.renderHighRiskSummaryContent = renderHighRiskSummaryContent;
   FilterStep.ensureHighRiskSummaryContent = ensureHighRiskSummaryContent;
   FilterStep.renderHighRiskSummaryVouchers = renderHighRiskSummaryVouchers;
+  FilterStep.unavailableSummaryHtml = unavailableSummaryHtml;
   FilterStep.bindSavedScenarios = bindSavedScenarios;
 })(window);

@@ -11,7 +11,7 @@
 // 預期值一律寫死，不讀正式常數，action payload 用 deepEqual 精確比對。
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { remapAppFixture, settle, plain, savedBlankDescription, validationResultData, bootFullApp, flush } = require('./support/frontend-fixtures.cjs');
+const { remapAppFixture, settle, plain, savedBlankDescription, validationResultData, bootFullApp, flush, LOADED_RULE_DEFAULTS } = require('./support/frontend-fixtures.cjs');
 
 const committedMapping = { gl: { mapping: {}, amountMode: 'dual', committedUtc: '2026-01-02T03:04:00Z' },
   tb: { mapping: {}, changeMode: 'debitCredit', committedUtc: '2026-01-02T03:05:00Z' } };
@@ -25,7 +25,7 @@ function loadResponse(projectId, databaseProvider, extra = {}) {
 async function openThroughUi(f, projectId, response) {
   const opening = f.window.JetUi.openProject(projectId);
   const load = f.request('projectLoad');
-  load.resolve(response); await settle();
+  load.resolve({ ...LOADED_RULE_DEFAULTS, ...response }); await settle();
   f.request('logRecent').resolve({ messages: [] }); await opening; await settle();
   return load;
 }

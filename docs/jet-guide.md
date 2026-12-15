@@ -540,6 +540,8 @@ Revenue、Receivables、Cash、Receipt in advance、Others 仍歸到對應的內
 符合任一個就算，否定時每一個都不能符合（裁定 2026-11-09-09）。核心金額只比較絕對值；
 攸關資料元素的數值欄位，金額比較的預設照舊版改成絕對值，仍可改成含正負號（裁定 2026-11-05-47）。
 篩「空白」或「非空白」時只看有沒有值，絕對值與含正負號篩出的分錄相同，所以畫面不出現比較基準，讀回也不寫。
+第五步從開案回應的 `fieldValueOptions` 取得比較規則，畫面負責選單順序與用字。各類欄位可用的比較方式、否定比較與不必輸入值的比較由 `FieldValueConditions` 定義。
+清單超過上限時，否定比較提示拆成多條並用 AND 連接，其他清單提示用 OR。兩種金額比較基準由 `TypedAmountBasisNames` 定義。
 哪些比較方式不看金額比較基準，由 `FieldValueConditions.IgnoresSign` 定義一次，查詢與條件讀回都讀這一份；
 第五步畫面 `filter-values.js` 的 `SIGN_IGNORING_OPERATORS` 是副本，由 `FilterBackendRuleMirrorFrontendTests` 逐項核對（裁定 2026-12-01-12）。要排除某些日期、文字或金額，就用該條件的否定模式（不屬於、不在區間、
 不包含）放進條件組，沒有獨立的排除區域。日期與金額條件預設不列入空白，日期空白的分錄不命中；要把空白

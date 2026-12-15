@@ -21,7 +21,7 @@ require('./support/resource-guard.cjs');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const vm = require('node:vm');
-const { treeDom, readWwwroot, exposeAt, plain, settle, bootFullApp, flush, FILTER_STEP_PARTS } = require('./support/frontend-fixtures.cjs');
+const { treeDom, readWwwroot, exposeAt, plain, settle, bootFullApp, flush, FILTER_STEP_PARTS, LOADED_RULE_DEFAULTS } = require('./support/frontend-fixtures.cjs');
 const { contractJetApi } = require('./support/action-contract.cjs');
 
 const ALL_MAPPED = { hasAnyCategory: true, hasRevenue: true, hasCounterpart: true };
@@ -51,6 +51,7 @@ function buildFixture(options = {}) {
     window.JetApi[action] = payload => new Promise((resolve, reject) => requests.push({ action, payload, resolve, reject }));
   const store = window.JetStore, api = window.exposedFilter;
   store.setProject(project);
+  store.setRuleDefaults(LOADED_RULE_DEFAULTS);
   store.setAccountMappingState(accountMapping);
   if (calendar) store.setCalendarState(calendar);
   // neverBlankGlFields 是後端回傳的、GL 中每一筆都有值的欄位。沒給時畫面不判斷，和沒有可用欄位清單時相同。
@@ -75,6 +76,44 @@ function buildFixture(options = {}) {
   const draft = () => store.getState().filter.draft;
   return { window, store, dom, requests, api, $, $$, click, choose, pick, draft, wire: () => plain(api.toWireDraft(draft())) };
 }
+
+test('the editor reads comparisons, operands, list hints and amount bases from the opened project', () => {
+  const f = buildFixture(), editor = f.window.JetUi.FilterValues, state = f.store.getState();
+  const rule = { type: 'fieldValue', field: 'description', operator: 'contains', values: ['X'] };
+  const list = { ...rule, operator: 'notContains', values: Array.from({ length: 101 }, (_, i) => String(i)) };
+  const amount = { type: 'fieldValue', field: 'amount', operator: 'equals', value: '1' };
+  assert.equal(editor.problem(rule, state), '');
+  assert.match(editor.problem(list, state), /AND/);
+  assert.equal(editor.wire(amount, state).amountBasis, 'absolute');
+  // 用不同的合成回應，確認畫面沒有沿用上一個案件或本機寫死的清單。
+  const options = plain(LOADED_RULE_DEFAULTS.fieldValueOptions);
+  options.operators.text = options.operators.text.filter(op => op !== 'contains');
+  options.noValue.push('equals');
+  options.negative = [];
+  options.amountBases.absolute = 'sampleBasis';
+  f.store.setRuleDefaults({ fieldValueOptions: options });
+  assert.match(editor.problem(rule, state), /比較方式/);
+  assert.equal(editor.create('text').operator, 'in', 'a new condition uses the first available mode');
+  assert.equal(rule.operator, 'contains', 'an existing condition is never silently converted');
+  assert.match(editor.problem(list, state), /OR/);
+  assert.equal('value' in editor.wire(amount, state), false);
+  assert.equal(editor.create('amount').amountBasis, 'sampleBasis');
+  assert.equal(editor.wire(amount, state).amountBasis, 'sampleBasis');
+});
+
+test('date shortcuts obey allowed comparisons and saved single dates keep their own polarity pair', () => {
+  const f = buildFixture(), editor = f.window.JetUi.FilterValues, state = f.store.getState();
+  const options = plain(LOADED_RULE_DEFAULTS.fieldValueOptions);
+  const date = { type: 'fieldValue', field: 'glDate', operator: 'on', value: '2025-12-31' };
+  const render = () => editor.render(date, state, 'date');
+  assert.match(render(), /value="periodEnd"/);
+  assert.match(render(), /data-value-polarity/);
+  options.operators.date = options.operators.date.filter(op => !['between', 'notBetween', 'notEquals'].includes(op));
+  f.store.setRuleDefaults({ fieldValueOptions: options });
+  assert.doesNotMatch(render(), /value="periodEnd"|value="range"|data-value-polarity/);
+  assert.equal(editor.wire(date, state).operator, 'on');
+  assert.equal(editor.wire(date, state).value, '2025-12-31');
+});
 
 // 欄位條件分頁，程式裡的識別是 field。
 const fieldPane = options => { const f = buildFixture(options); f.click('[data-condition-source="field"]'); return f; };
@@ -1245,7 +1284,7 @@ test('an account-tree answer that returns after the auditor left step five chang
   const CASE = { projectId: '合成科目樹案', databaseProvider: 'sqlite' };
   const f = await bootFullApp([CASE]);
   f.click('[data-action="picker-open"]');
-  f.reply('project.load', { project: { ...CASE, periodStart: '2025-01-01', periodEnd: '2025-12-31', currentStep: 1 } }); await flush();
+  f.reply('project.load', { ...LOADED_RULE_DEFAULTS, project: { ...CASE, periodStart: '2025-01-01', periodEnd: '2025-12-31', currentStep: 1 } }); await flush();
   f.reply('log.recent', { messages: [] }); await flush();
   for (const kind of ['gl', 'tb']) {
     f.store.setImportResult(kind, { batchId: kind + '-source', columns: ['Account'], rowCount: 2 });
@@ -1354,7 +1393,7 @@ test('a condition added from the field tab stays selected after every pending ti
   const CASE = { projectId: '合成條件案', databaseProvider: 'sqlite' };
   const f = await bootFullApp([CASE]);
   f.click('[data-action="picker-open"]');
-  f.reply('project.load', { project: { ...CASE, periodStart: '2025-01-01', periodEnd: '2025-12-31', currentStep: 1 } }); await flush();
+  f.reply('project.load', { ...LOADED_RULE_DEFAULTS, project: { ...CASE, periodStart: '2025-01-01', periodEnd: '2025-12-31', currentStep: 1 } }); await flush();
   f.reply('log.recent', { messages: [] }); await flush();
   for (const kind of ['gl', 'tb']) {
     f.store.setImportResult(kind, { batchId: kind + '-source', columns: ['Account'], rowCount: 2 });

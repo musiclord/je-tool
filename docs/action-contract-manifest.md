@@ -199,6 +199,10 @@ JET 也不動這些資料夾：`project.json` 記錄 SQLite 以外的種類，�
 `project.load` 回應另含 `infSampling: { defaultSampleSize, maximumSampleSize }` 與 `suspiciousKeywordDefaults` 字串陣列，取自後端的 `InfSampling.DefaultSampleSize`、`InfSampling.MaximumSampleSize` 與 `SuspiciousKeywordDefaults.Defaults`，目前是 59、1048524 與 24 個預設關鍵字。
 第四步的抽樣筆數輸入框、提示句與超出範圍的提醒，以及第五步「特定摘要」卡片、傳票摘要的「含特定字詞」與第四步「分錄摘要出現特定描述」說明裡的字詞個數，都用這三個值，畫面程式不另存一份。
 
+第五步從 `project.load` 取得 `fieldValueOptions`。其中 `operators` 分別列出 `text`、`date`、`amount` 可用的比較方式，
+`negative` 列出否定比較，`noValue` 列出不必輸入值的比較。`amountBases` 提供 `absolute` 與 `signed` 兩個金額比較基準。
+這些選項只在開案時傳給畫面。情境仍只儲存使用者選定的條件。
+
 `project.load` 回應的 `mapping.gl` 另含 `availableGlFields`，是已確認的 GL 配對裡有來源的 GL 語意欄位，例如 `voucherNumber`、`createdBy`。
 清單由 `JetFieldCatalog.AvailableGlFields` 算出：欄位有來源欄，或欄位目錄標示它有衍生來源，就列入。傳票文件項次 `lineItem`
 一律列入，因為沒有來源時由系統自動編號；傳票核准日 `approvalDate` 在 `approvalDateMode` 為 `sameAsGlDate` 時也列入。
@@ -217,7 +221,7 @@ JET 也不動這些資料夾：`project.json` 記錄 SQLite 以外的種類，�
 
 `project.load` 回應另含 `filterScenarioCheck: { status, recalculatedCount, problems }`，說明開案時用目前篩選規則
 檢查已儲存情境的結果。已是目前規則版本的情境也逐一檢查（裁定 2026-10-13-25）。`status` 為 `current`（沒有情境，或都已是目前規則而且檢查合格）、`recalculated`（整批已改用目前規則，
-`recalculatedCount` 是情境數，舊命中已清除，條件篩選報告與底稿依新的 revision 標為過期）、`needsEdit`
+`recalculatedCount` 是改用目前規則的情境數，舊命中已清除，查看或匯出時才依需要重算，條件篩選報告與底稿依新的 revision 標為過期）、`needsEdit`
 （至少一個情境不符合目前規則，或條件內容讀不出來，整批不動，`filterResultRef` 為 null）或 `inconsistent`（位置重複或超出範圍，
 整批不動）。每個情境各自儲存，各情境的保存時間可以不同，不算成不一致（裁定 2026-10-30-33）。條件內容讀不出來的情境也逐筆列在 `problems`，審計員可以移除它；
 這個情境在 `filterScenarios` 裡的 `groups` 是空陣列。
@@ -962,6 +966,7 @@ filter.scenario.recheck { populationScope?: "auditPeriod" }
 `reports` 和 `project.load.reports` 同形狀，已經依這次寫入後的情境版本標好先前匯出的報告與底稿；前端直接換掉第六步的清單，
 不必重新開啟案件（裁定 2026-12-01-04）。
 寫入成功後讀不回結果狀態時，仍回成功並帶回已保存的情境清單，`resultRef`、`staleState` 與 `reports` 回 null，`reportWarning` 沿用變更已儲存的提醒；前端保留原旗標，請審計員重新開啟案件（裁定 2026-11-10-02）。
+當已儲存情境仍在、檢查合格而 `resultRef` 與 `staleState` 都是 null 時，畫面只提示重新開啟案件。
 讀得回結果狀態、但報告清單讀取失敗或超過 3 秒時，只有 `reports` 回 null，`reportWarning` 是
 「變更已儲存，但報告清單沒有更新，重新開啟案件就會更新。」，前端保留原本的報告清單。
 

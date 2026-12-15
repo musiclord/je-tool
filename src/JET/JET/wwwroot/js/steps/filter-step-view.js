@@ -382,15 +382,11 @@
   }
 
   function populationScopeHtml(state) {
-    var committed = committedPopulationScope(state);
-    var savedCount = state.filter.savedScenarios.length;
-    var needsResave = savedCount > 0 && !committed;
-    var statusClass = needsResave
+    var unavailable = state.filter.savedScenarios.length > 0 && !committedPopulationScope(state);
+    var statusClass = unavailable
       ? 'population-scope__status population-scope__status--pending'
       : 'population-scope__status';
-    // 狀態條只在有已儲存情境、卻還沒有可用的已儲存版本時顯示，內容是逐筆列出的原因和重新檢查的按鈕。
-
-
+    // 情境已通過檢查而只缺結果狀態時，使用者不必再儲存一次。
     return (
       '<section class="population-scope" aria-labelledby="population-scope-heading">' +
         '<div class="population-scope__head">' +
@@ -399,10 +395,10 @@
             '<h3 class="population-scope__title" id="population-scope-heading" title="' + Ui.esc(POPULATION_SCOPE_DEFINITION) + '">GL：查核期間內的分錄</h3>' +
           '</div>' +
         '</div>' +
-        '<div class="' + statusClass + '"' + (needsResave ? '' : ' hidden') + '>' +
-          (needsResave
-            ? Ui.filterScenarioProblemsHtml(state) +
-              '<button type="button" class="btn btn--ghost btn--tiny" data-action="resave-scenarios">' +
+        '<div class="' + statusClass + '"' + (unavailable ? '' : ' hidden') + '>' +
+          (unavailable ? Ui.filterScenarioProblemsHtml(state) : '') +
+          (unavailable && !state.filterScenarioNeedsReload
+            ? '<button type="button" class="btn btn--ghost btn--tiny" data-action="resave-scenarios">' +
                 '重新檢查並儲存情境</button>'
             : '') +
         '</div>' +

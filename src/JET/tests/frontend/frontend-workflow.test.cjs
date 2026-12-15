@@ -54,6 +54,7 @@ function scenarioLifecycleFixture() {
   vm.runInContext(source.replace("  Ui.registerStep('filter', render);",
     filterStepExposure('exposedFilter', ['completeScenarioSave', 'savedFeedbackText', 'filterCommitSnapshot', 'syncViewState', 'toWireDraft', 'addCommonToDraft', 'removeCommonFromActiveGroup', 'refreshAutomaticMetadata', 'commonPickerHtml', 'draftRuleProblems', 'ruleSummaryLabel', 'commonDescriptionHtml', 'bind'], 'view: () => FilterStep.viewState')), context);
   const store = window.JetStore, api = window.exposedFilter;
+  store.setRuleDefaults(LOADED_RULE_DEFAULTS);
   store.setProject({ projectId: 'sequence-fixture' }); api.syncViewState(store.getState());
   // 卡片以代號識別。
   const item = key => window.JetUi.FILTER_COMMON_CONDITIONS.find(x => x.key === key);
@@ -896,6 +897,53 @@ test('the pending-categories dialog says what saving clears and lands on the fur
   assert.doesNotMatch(modal().textContent, /儲存會清除/);
   assert.equal(f.dom.document.activeElement.getAttribute('data-pending-choice'), 'save');
 });
+
+// 未存過情境時，科目分類的儲存提醒和清除通知都只看草稿還有沒有內容。
+for (const content of ['empty group', 'conditions', 'name', 'rationale']) {
+  test('saving account categories after editing a filter draft with ' + content + ' warns only about work that will be cleared', async () => {
+    const f = await pendingCategoryJourney(), ui = f.window.JetUi;
+    f.store.setSavedScenarios([]);
+    f.store.setFilterResultRef(null);
+    f.store.setResult('validate', validationResultData('v1'));
+    f.store.setStepIndex(4);
+    f.draw('filter');
+    if (content !== 'rationale') {
+      f.click(cardSelector(BLANK)); f.draw();
+    }
+    if (content === 'name' || content === 'rationale') {
+      const input = f.$('[data-bind="scenario-' + content + '"]');
+      input.value = '合成文字'; input.fire('input');
+    }
+    if (content === 'empty group' || content === 'name') {
+      f.click('[data-action="clear-set"]'); f.draw();
+      assert.equal(f.state.filter.draft.groups[0].conditions.length, 0);
+    }
+    const hasDraft = content !== 'empty group';
+    assert.equal(ui.FilterStep.hasUnsavedScenarioChanges(), hasDraft);
+    ui.gotoStep(3); f.draw('validate');
+    assert.equal(!!f.$('[data-bind="downstream-reset-notice"]'), hasDraft);
+    if (content === 'conditions') f.store.setResult('prescreen', remapPrescreen('p1'));
+    ui.gotoStep(4);
+    const dialog = f.dom.document.body.querySelector('[data-bind="account-pending-modal"]');
+    assert.equal(dialog.textContent.includes('篩選草稿'), hasDraft);
+    assert.equal(dialog.textContent.includes('預篩選結果'), content === 'conditions');
+    assert.doesNotMatch(dialog.textContent, /篩選情境/);
+    assert.equal(f.dom.document.activeElement.getAttribute('data-pending-choice'), hasDraft ? 'stay' : 'save');
+    dialog.fire('click', { target: dialog.querySelector('.modal__actions [data-pending-choice="save"]') });
+    resolveCategorySave(f); await settle(); await settle();
+    assert.equal(f.state.currentStepIndex, 4);
+    assert.equal(f.state.filter.draft.groups.length, 0);
+    assert.equal(f.state.filter.draft.name, '');
+    assert.equal(f.state.filter.draft.rationale, '');
+    const notices = f.state.messages.filter(message => /篩選.*清除/.test(message.text));
+    assert.equal(notices.length, hasDraft ? 1 : 0);
+    if (hasDraft) {
+      assert.equal(notices[0].level, 'warn');
+      assert.match(notices[0].text, /資料已更改.*篩選草稿.*清除.*重新設定/);
+      assert.doesNotMatch(notices[0].text, /已儲存/);
+    }
+  });
+}
 
 // 原生視窗每按一次關閉就會呼叫一次 exitApp，但對話框開著時不會再疊出第二個。結束時的三種選擇都照字面發生。
 for (const finalChoice of ['continue', 'save']) test('closing twice with unsaved categories opens one dialog, staying stays and "' + finalChoice + '" leaves', async () => {
@@ -1943,6 +1991,7 @@ function commonCardFixture() {
   vm.runInContext(source.replace("  Ui.registerStep('filter', render);",
     filterStepExposure('exposedFilter', ['addCommonToDraft', 'removeCommonFromActiveGroup', 'refreshAutomaticMetadata', 'toWireDraft', 'commonCardState', 'readBackHtml', 'scenarioGate', 'setActiveGroup', 'syncViewState', 'bind', 'commonPickerHtml'])), context);
   const store = window.JetStore, api = window.exposedFilter;
+  store.setRuleDefaults(LOADED_RULE_DEFAULTS);
   store.setProject({ projectId: 'non-business-day-fixture' }); api.syncViewState(store.getState());
   const item = key => window.JetUi.FILTER_COMMON_CONDITIONS.find(x => x.key === key);
   function toggle(key, remove = false) {
@@ -2743,6 +2792,7 @@ function categoryReviewDom(html) {
 
 function categoryReviewFixture() {
   const f = fixture(), focuses = [];
+  f.store.setRuleDefaults(LOADED_RULE_DEFAULTS);
   let currentDom;
   f.window.JetFocus = { defer(target) { focuses.push(target); } };
   const context = vm.createContext({ window: f.window, document: { querySelector: selector => currentDom?.querySelector(selector) || null } });
@@ -3168,6 +3218,28 @@ function filterEditorsFixture() {
   }
   return { window, store, ui, api, editor, text: html => html.replace(/<[^>]+>/g, '') };
 }
+
+test('editing a saved keyword or digit pattern preserves the original operand until the user changes it', () => {
+  const f = filterEditorsFixture(), wire = rule => plain(f.ui.FilterValues.wire(rule, f.store.getState()));
+  for (const operator of ['contains', 'notContains', 'startsWith', 'notEndsWith']) {
+    const rule = { type: 'fieldValue', field: 'description', operator, value: 'A,B' };
+    const page = f.editor(rule);
+    assert.match(page.html, />A,B<\/textarea>/);
+    assert.deepEqual(wire(rule).values, ['A,B']);
+    page.input('values', '');
+    assert.deepEqual(wire(rule).values, []);
+  }
+  for (const operator of ['endsWithDigits', 'notEndsWithDigits', 'containsDigits', 'notContainsDigits']) {
+    const rule = { type: 'fieldValue', field: 'amount', operator, amountBasis: 'absolute', values: ['000', '99'] };
+    const page = f.editor(rule);
+    assert.match(page.html, />000,99<\/textarea>/);
+    assert.equal(wire(rule).value, '000,99');
+    page.input('value', '01');
+    assert.equal(wire(rule).value, '01');
+    page.input('value', '');
+    assert.equal(wire(rule).value, '');
+  }
+});
 
 // 文字欄位的值清單不論比較方式，都用同一套分隔方式。金額清單一行一個值，千分位逗號不會被拆開。
 test('text list editors split the accepted separators for every comparison without splitting money grouping commas', () => {
@@ -4901,6 +4973,7 @@ for (const [card, input, expected] of [
   vm.runInContext(fs.readFileSync(path.join(root, 'steps/filter-step.js'), 'utf8').replace("  Ui.registerStep('filter', render);",
     filterStepExposure('exposedFilter', ['addCommonToDraft', 'syncViewState', 'ruleControlsHtml', 'render', 'toWireDraft'])), context);
   const store = window.JetStore, api = window.exposedFilter;
+  store.setRuleDefaults(LOADED_RULE_DEFAULTS);
   store.setProject({ projectId: 'value-count-synthetic' }); api.syncViewState(store.getState());
   const draft = store.getState().filter.draft;
   api.addCommonToDraft(draft, window.JetUi.FILTER_COMMON_CONDITIONS.find(item => item.key === card));
@@ -5847,6 +5920,7 @@ function namingFixture() {
   vm.runInContext(fs.readFileSync(path.join(root, 'steps/filter-step.js'), 'utf8').replace("  Ui.registerStep('filter', render);",
     filterStepExposure('exposedFilter', ['refreshAutomaticMetadata', 'addCommonToDraft', 'removeCommonFromActiveGroup', 'toWireScenario', 'toWireDraft', 'syncViewState'])), context);
   const store = window.JetStore, api = window.exposedFilter;
+  store.setRuleDefaults(LOADED_RULE_DEFAULTS);
   store.setProject({ projectId: 'naming-synthetic' }); api.syncViewState(store.getState());
   // 卡片以代號識別。
   const card = key => window.JetUi.FILTER_COMMON_CONDITIONS.find(x => x.key === key);
@@ -5950,7 +6024,7 @@ test('earlier steps show one plain sentence only while filter scenarios exist', 
 });
 
 // 只有未儲存的第五步草稿、沒有已儲存情境時，上游修改一樣會清掉草稿，所以也要先提醒。
-// 判斷和清除後的訊息用同一條：有已儲存情境，或草稿已有條件組。
+// 已儲存情境和有內容的篩選草稿都要提醒。
 test('earlier steps also show the sentence when only an unsaved filter draft exists', () => {
   const f = namingFixture();
   f.store.setFilterDraft({ name: '', rationale: '', groups: [{ join: 'and', conditions: [{ type: 'drCrOnly', drCr: 'debit' }] }] });
@@ -6170,10 +6244,15 @@ for (const status of ['recalculated', 'current']) test('project loading reports 
   const f = usageJourneyFixture(), opening = f.window.JetUi.openProject('recalculated-synthetic');
   f.request('projectLoad').resolve({ project: { projectId: 'recalculated-synthetic' }, filterScenarioCheck: { status, recalculatedCount: 2, problems: [] } }); await settle();
   f.request('logRecent').resolve({ messages: [] }); await opening;
-  // 黃色提示不過度解釋，用句子開頭與「請重新產生」辨認。
-  const messages = f.state.messages.filter(m => /篩選規則已更新/.test(m.text)); assert.equal(messages.length, status === 'recalculated' ? 1 : 0);
+  const messages = f.state.messages.filter(m => /規則/.test(m.text));
+  assert.equal(messages.length, status === 'recalculated' ? 1 : 0);
   // 訊息分三級，報告已過期、需要時要重新產生的屬於需要注意。
-  if (messages.length) { assert.equal(messages[0].level, 'warn'); assert.match(messages[0].text, /2.*情境/); assert.match(messages[0].text, /請重新產生條件篩選報告與底稿/); }
+  if (messages.length) {
+    assert.equal(messages[0].level, 'warn');
+    assert.match(messages[0].text, /2.*情境.*改用新規則/);
+    assert.match(messages[0].text, /請重新產生條件篩選報告與底稿/);
+    assert.doesNotMatch(messages[0].text, /已重算|已重新計算/);
+  }
 });
 
 test('remap overview uses the same completed progress as the sidebar and does not repeat a fallback case title', () => {

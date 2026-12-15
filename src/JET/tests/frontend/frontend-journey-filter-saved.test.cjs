@@ -13,10 +13,11 @@ require('./support/resource-guard.cjs');
 //   - 沒有可用版本時看彙總、報告與命中明細。
 //   - 編輯一個情境，改名後儲存。
 //   - 儲存、改名或移除情境後，到第六步看先前匯出的底稿標成先前的版本。
+//   - 儲存後讀不到結果狀態時，查看提示與版本紀錄，再重新開啟案件。改名後只缺報告清單時仍可匯出。
 //   - 移除一個情境，包括取消、換案件與再確認。
 //   - 按「重新檢查並儲存情境」，以及產生條件篩選報告。
 //   - 後端只讓篩選命中失效，情境仍然保留。
-// 開案時有待修正的舊情境：開案回應表示篩選規則更新後已重算情境，或帶待修正清單時，看第五、六步，並一個一個修改。
+// 開啟舊案件後查看規則更新提示並選擇納入底稿的情境。有待修正清單時，看第五、六步並一個一個修改。
 // 新增條件不提供已停用的型別：新增條件的每個入口都找不到已停用的型別。讀回的部分在 frontend-journey-readback.test.cjs。
 // 錯誤與提示畫在使用者現在看得到的畫面上：夾具與做法寫在檔案最後一部分的開頭，涵蓋的操作如下。
 //   - 步驟上方還留著上一次的失敗提示時，再按儲存、預覽或確認移除。
@@ -1232,6 +1233,75 @@ test('a working paper exported before is marked as an earlier version in step si
   }
 });
 
+test('saving a scenario with unreadable result state asks to reopen the case and keeps exports locked until a version is available', async () => {
+  const f = savedFixture();
+  const ui = f.window.JetUi;
+  const saved = [savedBlankNamed('空白摘要')];
+  const warning = '變更已儲存，但畫面上的結果狀態與報告清單沒有更新，重新開啟案件就會更新。';
+  f.click('[data-common-card="blankDescription"]');
+  f.click('[data-action="save-scenario"]'); await settle();
+  f.request('filterScenarioSave').resolve(saveResponse(saved, 1, {
+    resultRef: null, staleState: null, reports: null, reportWarning: warning
+  }));
+  await settle(); await settle();
+  assert.equal(f.state.filter.savedScenarios[0].name, '空白摘要');
+  assert.equal(f.state.filterResultRef, null);
+  assert.ok(f.messages().some(message => message.level === 'warn' && message.text === warning));
+  assert.equal(ui.stepGate(f.state, 5).ok, false);
+  assert.match(ui.stepGate(f.state, 5).missing.join(''), /重新開啟案件/);
+  assert.match(ui.stepCompletionMissing(f.state, 4).join(''), /重新開啟案件/);
+  f.click('[data-filter-pane-select="saved"]');
+  assert.match(f.$('.population-scope__status').textContent, /已儲存.*無法讀取.*結果.*重新開啟案件/);
+  assert.doesNotMatch(f.text(), /套用目前規則|重新檢查並儲存情境/);
+  assert.equal(f.$('[data-action="resave-scenarios"]'), null);
+  assert.equal(f.$('[data-action="toggle-high-risk-summary"]'), null);
+  assert.match(f.text(), /彙總暫不顯示/);
+  assert.equal(f.$('[data-action="export-criteria-report"]').disabled, true);
+  assert.match(f.$('.report-list__empty').textContent, /無法產生報告/);
+  f.press('[data-action="export-criteria-report"]');
+
+  // 同一種讀取失敗，已有底稿時仍能查看版本紀錄。
+  f.store.setReports([{ reportId: 'old', kind: 'workingPaper', fileName: 'old.xlsx', fileState: 'asPublished',
+    stale: true, generatedUtc: '2026-01-01T00:00:00Z' }]);
+  assert.equal(ui.stepGate(f.state, 5).ok, true);
+  f.draw('export');
+  assert.match(f.text(), /old\.xlsx/);
+  assert.match(f.text(), /已儲存.*無法讀取.*結果.*重新開啟案件/);
+  assert.doesNotMatch(f.text(), /套用目前規則|重新檢查並儲存情境/);
+  assert.equal(f.$('[data-action="export-working-paper"]').disabled, true);
+  f.press('[data-action="export-working-paper"]'); await settle();
+  assert.deepEqual(f.requests.map(request => request.action), ['filterScenarioSave']);
+
+  await openCase(f, { filterScenarios: saved, filterResultRef: REF,
+    filterScenarioCheck: { status: 'current', recalculatedCount: 0, problems: [] } });
+  f.draw('filter');
+  assert.doesNotMatch(f.text(), /重新開啟案件/);
+  f.click('[data-filter-pane-select="saved"]');
+  assert.equal(f.$('[data-action="export-criteria-report"]').disabled, false);
+  assert.ok(f.$('[data-action="toggle-high-risk-summary"]'));
+  f.draw('export');
+  assert.equal(f.$('[data-action="export-working-paper"]').disabled, false);
+});
+
+test('renaming a scenario with only the report catalog unavailable keeps the new version usable', async () => {
+  const f = savedFixture({ saved: [savedBlankNamed('甲')], pane: 'saved' });
+  const warning = '變更已儲存，但報告清單沒有更新，重新開啟案件就會更新。';
+  f.click('[data-action="rename-scenario"][data-index="0"]');
+  f.type('[data-bind="rename-name-0"]', '乙');
+  f.click('[data-action="confirm-rename-scenario"][data-index="0"]'); await settle();
+  f.request('filterScenarioRename').resolve({ ...renameResponse([savedBlankNamed('乙')], 1), reports: null, reportWarning: warning });
+  await settle(); await settle();
+  assert.ok(f.messages().some(message => message.level === 'warn' && message.text === warning));
+  assert.doesNotMatch(f.text(), /重新開啟案件|重新檢查並儲存情境/);
+  assert.equal(f.$('[data-action="export-criteria-report"]').disabled, false);
+  assert.equal(f.window.JetUi.stepGate(f.state, 5).ok, true);
+  f.draw('export');
+  assert.equal(f.$('[data-action="export-working-paper"]').disabled, false);
+  f.change('[data-bind="include-prescreen-report"]', false);
+  f.click('[data-action="export-working-paper"]'); await settle();
+  assert.equal(f.request('exportWorkingPaperStream').payload.scenarioRevision, 'r2');
+});
+
 // 取消、Esc 與換掉的清單都會收起欄位。同一時間只開一個就地的問題，失敗時欄位留著並寫出原因。
 test('the rename fields close on cancel, Esc or a new list, swap with the removal question, and stay open with the reason when saving fails', async () => {
   const f = savedFixture({ saved: [savedBlankNamed('甲'), savedBlankNamed('乙')], pane: 'saved' });
@@ -1471,24 +1541,39 @@ test('hit details show the backend RDE amount column with values from customValu
 async function openCase(f, load) {
   const opening = f.window.JetUi.openProject('合成案件');
   assert.deepEqual(plain(f.request('projectLoad').payload), { projectId: '合成案件' });
-  f.request('projectLoad').resolve({ project: { projectId: '合成案件', currentStep: 4 }, validationResult: VALIDATED, reports: [], ...load });
+  f.request('projectLoad').resolve({ ...F.LOADED_RULE_DEFAULTS, project: { projectId: '合成案件', currentStep: 4 }, validationResult: VALIDATED, reports: [], ...load });
   await settle();
   f.request('logRecent').resolve({ messages: [] });
   await opening; await settle();
 }
 
-// 訊息分三級，「篩選規則已更新…」這句的等級是需要注意，也就是 warn。
-test('opening a case after a rule upgrade logs the confirmed sentence once, and only then', async () => {
-  const recalculated = savedFixture();
-  await openCase(recalculated, { filterScenarios: [savedBlankNamed('甲'), savedBlankNamed('乙')], filterResultRef: { revision: 'r9', populationScope: 'auditPeriod' },
+// 開案時整批情境已改用新規則，但結果要等查看或匯出時才重算。
+test('opening a case reports the rule upgrade once and allows exporting selected scenarios while results await recalculation', async () => {
+  const f = savedFixture();
+  await openCase(f, { filterScenarios: [savedBlankNamed('甲'), savedBlankNamed('乙')], filterResultRef: { revision: 'r9', populationScope: 'auditPeriod' },
+    staleState: { validation: false, prescreen: false, filter: true },
     filterScenarioCheck: { status: 'recalculated', recalculatedCount: 2, problems: [] } });
-  const upgrade = recalculated.messages().filter(message => /篩選規則已更新/.test(message.text));
-  assert.deepEqual(upgrade, [{ text: '篩選規則已更新，已重算 2 個情境，請重新產生條件篩選報告與底稿。', level: 'warn' }]);
+  const upgrade = f.messages().filter(message => /規則/.test(message.text));
+  assert.deepEqual(upgrade.map(message => message.level), ['warn']);
+  assert.match(upgrade[0].text, /2 個篩選情境.*改用新規則.*條件不變/);
+  assert.match(upgrade[0].text, /重新產生.*條件篩選報告.*底稿/);
+  assert.doesNotMatch(upgrade[0].text, /已重算|已重新計算/);
+  assert.equal(f.state.staleState.filter, true);
+  f.draw('filter');
+  f.click('[data-filter-pane-select="saved"]');
+  assert.equal(f.$('[data-action="export-criteria-report"]').disabled, false);
+  assert.equal(f.window.JetUi.stepGate(f.state, 5).ok, true);
+  f.draw('export');
+  f.change('[data-bind="include-prescreen-report"]', false);
+  f.change('[data-scenario-position="2"]', false);
+  f.click('[data-action="export-working-paper"]'); await settle();
+  assert.deepEqual(plain(f.request('exportWorkingPaperStream').payload),
+    { validationResultId: 'v1', scenarioRevision: 'r9', scenarioPositions: [1] });
   // 情境已經符合目前規則時，就不記這一句。
   const current = savedFixture();
   await openCase(current, { filterScenarios: [savedBlankNamed('甲')], filterResultRef: { revision: 'r9', populationScope: 'auditPeriod' },
     filterScenarioCheck: { status: 'current', recalculatedCount: 0, problems: [] } });
-  assert.equal(current.messages().filter(message => /篩選規則已更新/.test(message.text)).length, 0);
+  assert.equal(current.messages().filter(message => /規則/.test(message.text)).length, 0);
 });
 
 // 逐字比對清單最後的下一步 N1、「條件內容無法讀取」與「尚未選擇比較方式」。
@@ -2015,7 +2100,7 @@ const FULL_APP_CASE = { projectId: '合成情境案', databaseProvider: 'sqlite'
 async function fullAppAtStepFive(saved = []) {
   const f = await F.bootFullApp([FULL_APP_CASE]);
   f.click('[data-action="picker-open"]');
-  f.reply('project.load', { project: { ...FULL_APP_CASE, periodStart: '2025-01-01', periodEnd: '2025-12-31', currentStep: 1 } }); await F.flush();
+  f.reply('project.load', { ...F.LOADED_RULE_DEFAULTS, project: { ...FULL_APP_CASE, periodStart: '2025-01-01', periodEnd: '2025-12-31', currentStep: 1 } }); await F.flush();
   f.reply('log.recent', { messages: [] }); await F.flush();
   for (const kind of ['gl', 'tb']) {
     f.store.setImportResult(kind, { batchId: kind + '-source', columns: ['Account'], rowCount: 2 });

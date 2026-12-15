@@ -340,12 +340,13 @@ function treeDom(options = {}) {
 }
 
 // 正式後端 project.load 回應裡的抽樣筆數預設值與上限，以及摘要的預設關鍵字，也就是舊版 R2 的 24 個詞。
-// 不經 project.load、直接把案件放進 Store 的夾具，也照開案時一樣放進這三個值。
+// 不經 project.load 的夾具也提供相同的預設值和第五步比較規則。
 // C# 測試從本檔讀出這個區塊，核對每個值和後端常數相同。
 const LOADED_RULE_DEFAULTS = {
   infSampling: { defaultSampleSize: 59, maximumSampleSize: 1048524 },
   suspiciousKeywordDefaults: ['ADJ', 'REV', 'RECLASS', 'SUSPENSE', 'ERROR', 'WRONG', '調整', '迴轉', '沖銷', '重分類', '避險', '重編', '錯誤', '計畫外', '預算外',
-    '调整', '回转', '冲销', '重分类', '避险', '重编', '错误', '计画外', '预算外']
+    '调整', '回转', '冲销', '重分类', '避险', '重编', '错误', '计画外', '预算外'],
+  fieldValueOptions: require('../../JET.Tests/Fixtures/field-value-options.json')
 };
 
 // 空白摘要卡存成的情境：卡片用代號，編輯來源存第 2 版，名稱與動機用自動寫法，來源代碼是 common。

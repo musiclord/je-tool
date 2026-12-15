@@ -347,15 +347,14 @@
     var state = Store.getState();
     return {
       prescreen: !!(state.results && state.results.prescreen),
-      scenarios: Store.hasFilterWork(state.filter)
+      filterWork: Store.filterWorkToClear(state.filter)
     };
   }
 
   function clearingNote(cleared) {
-    if (cleared.prescreen && cleared.scenarios) { return '儲存會清除預篩選結果和篩選情境。'; }
-    if (cleared.scenarios) { return '儲存會清除篩選情境。'; }
-    if (cleared.prescreen) { return '儲存會清除預篩選結果。'; }
-    return '';
+    if (!cleared.filterWork) { return cleared.prescreen ? '儲存會清除預篩選結果。' : ''; }
+    var label = cleared.filterWork === 'draft' ? '目前的篩選草稿' : '篩選情境';
+    return '儲存會清除' + (cleared.prescreen ? '預篩選結果和' : '') + label + '。';
   }
 
   // 離開第四步、執行預篩選或離開案件前，如果還有沒儲存的分類就先詢問，用的是第五步篩選情境也在用的共用對話框
@@ -367,7 +366,7 @@
     var count = pendingCount();
     if (!count) { return Promise.resolve(true); }
     var saveable = !(options && options.saveable === false);
-    var cleared = saveable ? workClearedBySave() : { prescreen: false, scenarios: false };
+    var cleared = saveable ? workClearedBySave() : { prescreen: false, filterWork: null };
     return Ui.confirmUnsaved({
       id: 'account-pending',
       title: '科目分類尚未儲存',
@@ -380,7 +379,7 @@
           .then(function () { return pendingCount() === 0; });
       } : null,
       // 會清除篩選情境或已儲存的分類時，預設停在「留在這裡」，按 Enter 不會直接清掉。
-      focusStay: cleared.scenarios || !saveable
+      focusStay: !!cleared.filterWork || !saveable
     });
   }
 

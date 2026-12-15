@@ -2,7 +2,7 @@
 // 第六步完成狀態、版本紀錄與三處進度顯示的情境測試。
 //
 // 這裡測的使用者操作有：只有過期底稿時查看第六步、匯出成功、上游重跑資料驗證、刪光情境後進第六步查看紀錄、
-// 新增一般報告與新底稿，在流程總覽查看條件篩選結果的時間，以及沒有可用的篩選版本時，總覽的「條件篩選」與「條件篩選報告」寫什麼。
+// 新增一般報告與新底稿，在流程總覽查看條件篩選結果的時間、寫入後讀不到結果的提示，以及規則更新後只匯出部分情境的狀態。
 // 夾具用 support/frontend-fixtures.cjs 的 usageJourneyFixture 測第六步重繪，用 remapAppFixture 測左側目錄、步驟文件流與流程總覽。
 // 測試直接用 Store.setSavedScenarios([]) 把情境清空，省去第五步的移除操作。
 //
@@ -226,6 +226,45 @@ test('the overview filter result and criteria report lines show a result only wh
   f.store.setFilterResultRef(null);
   assert.match(value('filter.current-result'), /需重新執行/);
   assert.doesNotMatch(value('filter.criteria-report'), /criteria-all/, 'a report without a usable version is not the current one');
+});
+
+test('the overview asks to reopen the case when saved scenario results cannot be read, and lists edits only for rule problems', () => {
+  const f = remapAppFixture();
+  buildState(f, { level: 6 });
+  const scenarios = f.state.filter.savedScenarios;
+  const unreadable = { scenarios, resultRef: null, staleState: null, reports: null,
+    reportWarning: '變更已儲存，但畫面上的結果狀態與報告清單沒有更新，重新開啟案件就會更新。' };
+  f.store.applyFilterCommit({ ...unreadable, filterScenarioCheck: { status: 'current', problems: [] } }, null, false);
+  f.store.setStepIndex(4);
+  const value = () => overviewOf(f).querySelector('[data-overview-fact-key="filter.current-result"]').textContent;
+  const next = () => overviewOf(f).querySelector('.overview-step-detail__attention').textContent;
+  assert.match(value(), /篩選情境已儲存.*無法讀取結果/);
+  assert.doesNotMatch(value(), /需重新執行|已有結果/);
+  assert.match(next(), /重新開啟案件/);
+  f.store.setStepIndex(5);
+  assert.match(next(), /重新開啟案件/);
+
+  f.store.applyFilterCommit({ ...unreadable, filterScenarioCheck: { status: 'needsEdit',
+    problems: [{ position: 1, name: '第一個', messages: ['尚未選擇比較方式'] }] } }, null, false);
+  assert.match(next(), /修改.*篩選情境/);
+  assert.match(f.draw('export').querySelector('.filter-scenario-problems').textContent, /第一個.*尚未選擇比較方式/);
+});
+
+test('the overview does not claim all filter results are ready after a rule upgrade or a partial export', () => {
+  const f = remapAppFixture();
+  buildState(f, { level: 5 }); f.store.setStepIndex(4);
+  f.store.setFilterScenarioCheck({ status: 'recalculated', recalculatedCount: 3, problems: [] });
+  f.store.setStaleState({ filter: true });
+  const value = () => overviewOf(f).querySelector('[data-overview-fact-key="filter.current-result"]').textContent;
+  assert.match(value(), /查看.*匯出.*重算/);
+  assert.doesNotMatch(value(), /已有結果|已重算/);
+  const selected = paper('one');
+  selected.sourceRef.scenarioPositions = [1];
+  f.store.applyReportExport({ publishedReport: selected, reports: [selected], filterResultsCurrent: false });
+  assert.match(value(), /查看.*匯出.*重算/);
+  const report = criteria('all', [1, 2, 3]);
+  f.store.applyReportExport({ publishedReport: report, reports: [report, selected] });
+  assert.match(value(), /已有結果/);
 });
 
 test('export stays off without a current validation result or when validation says the data cannot continue', () => {

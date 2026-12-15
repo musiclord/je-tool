@@ -66,6 +66,18 @@
     "expected": "總帳日期 每月幾日屬於「1、15、31」；空白不列入"
   },
   {
+    "id": "saved-contains-single-value",
+    "scenario": { "groups": [{ "conditions": [{ "type": "fieldValue", "field": "description", "operator": "contains", "value": "A,B" }] }] },
+    "rdeFields": [],
+    "expected": "傳票摘要 包含任一文字「A,B」；空白不列入"
+  },
+  {
+    "id": "saved-tails-list",
+    "scenario": { "groups": [{ "conditions": [{ "type": "fieldValue", "field": "amount", "operator": "endsWithDigits", "values": ["000", "99"], "amountBasis": "absolute" }] }] },
+    "rdeFields": [],
+    "expected": "金額 整數尾數符合「000,99」；空白不列入"
+  },
+  {
     "id": "tails-preserve-leading-zero",
     "scenario": { "groups": [{ "conditions": [{ "type": "fieldValue", "field": "amount", "operator": "endsWithDigits", "value": "00,99", "amountBasis": "absolute" }] }] },
     "rdeFields": [],

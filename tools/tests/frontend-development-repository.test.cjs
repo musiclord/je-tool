@@ -10,7 +10,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const { root, plain, treeDom, usageJourneyFixture, filterOperationFixture, FILTER_STEP_PARTS, filterStepExposure } =
+const { root, plain, treeDom, usageJourneyFixture, filterOperationFixture, FILTER_STEP_PARTS, filterStepExposure, LOADED_RULE_DEFAULTS } =
   require('../../src/JET/tests/frontend/support/frontend-fixtures.cjs');
 const { contractJetApi } = require('../../src/JET/tests/frontend/support/action-contract.cjs');
 
@@ -28,6 +28,7 @@ function scenarioLifecycleFixture() {
   vm.runInContext(source.replace("  Ui.registerStep('filter', render);",
     filterStepExposure('exposedFilter', ['completeScenarioSave', 'savedFeedbackText', 'filterCommitSnapshot', 'syncViewState', 'toWireDraft', 'addCommonToDraft', 'removeCommonFromActiveGroup', 'refreshAutomaticMetadata', 'commonPickerHtml', 'draftRuleProblems', 'ruleSummaryLabel', 'commonDescriptionHtml', 'bind'], 'view: () => FilterStep.viewState')), context);
   const store = window.JetStore, api = window.exposedFilter;
+  store.setRuleDefaults(LOADED_RULE_DEFAULTS);
   store.setProject({ projectId: 'sequence-fixture' }); api.syncViewState(store.getState());
   // 卡片以代號識別（2026-10-29 拿掉卡片字母，函式與常數也改名，原本依字母找卡片）。
   const item = key => window.JetUi.FILTER_COMMON_CONDITIONS.find(x => x.key === key);

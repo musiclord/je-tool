@@ -17,7 +17,7 @@
 const nodeTest = require('node:test');
 const test = (name, fn) => nodeTest(name, { timeout: 30000 }, fn);
 const assert = require('node:assert/strict');
-const { plain, savedBlankDescription, remapPrescreen, flush, bootFullApp: boot, noDunderKeys } = require('./support/frontend-fixtures.cjs');
+const { plain, savedBlankDescription, remapPrescreen, flush, bootFullApp: boot, noDunderKeys, LOADED_RULE_DEFAULTS } = require('./support/frontend-fixtures.cjs');
 
 const CASE = { projectId: '合成匯出案', databaseProvider: 'sqlite' };
 const EXPORT_INDEX = 5;
@@ -36,7 +36,7 @@ function listedReport(reportId, kind, sourceRef = {}) {
 async function openExport({ prescreen = 'p1', eligibility } = {}) {
   const f = await boot([CASE]);
   f.click('[data-action="picker-open"]');
-  f.reply('project.load', { project: { ...CASE, periodStart: '2025-01-01', periodEnd: '2025-12-31', currentStep: 1 } }); await flush();
+  f.reply('project.load', { ...LOADED_RULE_DEFAULTS, project: { ...CASE, periodStart: '2025-01-01', periodEnd: '2025-12-31', currentStep: 1 } }); await flush();
   f.reply('log.recent', { messages: [] }); await flush();
   for (const kind of ['gl', 'tb']) {
     f.store.setImportResult(kind, { batchId: kind + '-source', columns: ['Account'], rowCount: 2 });
@@ -99,7 +99,7 @@ test('the prescreen report is ticked by default and named on the button, unticki
   f.reply('project.releaseLock', {}); await flush();
   f.reply(f.sent('project.listLocal').at(-1), { projects: [CASE] }); await flush();
   f.click('[data-action="picker-open"]');
-  f.reply(f.sent('project.load').at(-1), { project: { ...CASE, periodStart: '2025-01-01', periodEnd: '2025-12-31', currentStep: 1 } }); await flush();
+  f.reply(f.sent('project.load').at(-1), { ...LOADED_RULE_DEFAULTS, project: { ...CASE, periodStart: '2025-01-01', periodEnd: '2025-12-31', currentStep: 1 } }); await flush();
   f.reply(f.sent('log.recent').at(-1), { messages: [] }); await flush();
   f.store.setResult('validate', validation('v1'));
   f.store.setResult('prescreen', plain(remapPrescreen('p1')));

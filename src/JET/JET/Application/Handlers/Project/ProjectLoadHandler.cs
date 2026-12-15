@@ -313,7 +313,8 @@ public sealed class ProjectLoadHandler : IApplicationActionHandler
                     defaultSampleSize = InfSampling.DefaultSampleSize,
                     maximumSampleSize = InfSampling.MaximumSampleSize
                 },
-                suspiciousKeywordDefaults = SuspiciousKeywordDefaults.Defaults
+                suspiciousKeywordDefaults = SuspiciousKeywordDefaults.Defaults,
+                fieldValueOptions = FieldValueOptions()
             };
 
             // 回應物件完全建好之後，才做兩件外面看得到的事：存下上次開啟時間，以及進入 session。
@@ -474,5 +475,24 @@ public sealed class ProjectLoadHandler : IApplicationActionHandler
                 importedUtc = batch.ImportedUtc,
                 sources = ImportStateShapes.ToSourceList(batch.Sources)
             };
+    }
+
+    // 同一種比較可用在不同欄位。畫面只需要一份否定比較清單和一份不帶值的清單。
+    private static object FieldValueOptions()
+    {
+        var operators = new
+        {
+            text = FieldValueConditions.Operators("text"),
+            date = FieldValueConditions.Operators("date"),
+            amount = FieldValueConditions.Operators("amount")
+        };
+        var all = operators.text.Concat(operators.date).Concat(operators.amount).Distinct().ToArray();
+        return new
+        {
+            operators,
+            negative = all.Where(FieldValueConditions.IsNegative).ToArray(),
+            noValue = all.Where(FieldValueConditions.TakesNoValue).ToArray(),
+            amountBases = new { absolute = TypedAmountBasisNames.Absolute, signed = TypedAmountBasisNames.Signed }
+        };
     }
 }

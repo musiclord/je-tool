@@ -44,7 +44,7 @@ internal sealed partial class GlRulePredicates
         {
             var basisColumn = rule.AmountBasis switch
             {
-                "signed" => column, "absolute" => $"ABS({column})",
+                TypedAmountBasisNames.Signed => column, TypedAmountBasisNames.Absolute => $"ABS({column})",
                 _ => throw Invalid("field_value_amount_basis_invalid")
             };
             // 不看正負號的比較方式由 FieldValueConditions.IgnoresSign 定義，它們自己只看絕對值的整數部分，不套用金額比較基準。

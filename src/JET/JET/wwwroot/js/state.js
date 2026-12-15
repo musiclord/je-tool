@@ -54,8 +54,8 @@
     operationFailure: null,
     project: null,             // 目前案件的 metadata，由 project.load 或 create 回傳
     // project.load 回傳的抽樣筆數預設值與上限 infSampling { defaultSampleSize, maximumSampleSize }，
-    // 以及摘要的預設關鍵字 suspiciousKeywordDefaults。收到 project.load 之前是 null。畫面直接讀這裡的值，沒有另外保存的副本。
-    ruleDefaults: { infSampling: null, suspiciousKeywordDefaults: null },
+    // 摘要的預設關鍵字 suspiciousKeywordDefaults 和欄位值比較規則 fieldValueOptions。收到 project.load 之前是 null。畫面直接讀這裡的值，沒有另外保存的副本。
+    ruleDefaults: { infSampling: null, suspiciousKeywordDefaults: null, fieldValueOptions: null },
     importState: {
       gl: null,                // { batchId, rowCount, columns, fileName, sources: [...] }
       tb: null,
@@ -92,9 +92,10 @@
     // 篩選結果版本與案件內的報告索引，重新開案時從 project.load 還原。
     // 報告只保留回應裡的中繼資料，絕對路徑與報告內容都不放在這裡。
     filterResultRef: null,
-    // 開案時用目前規則檢查已儲存情境的結果，來自 project.load.filterScenarioCheck。
-    // 它只用來說明哪些情境無法套用、下一步怎麼做，判斷步驟狀態時不看它。
+    // 開案或寫入時檢查已儲存情境的結果。它只用來說明下一步，可否匯出仍看情境版本。
     filterScenarioCheck: null,
+    // 情境已通過檢查，但寫入後讀不到結果狀態時，請使用者重新開啟案件。
+    filterScenarioNeedsReload: false,
     reports: [],
     validationOutput: { reports: null, template: null },
     // 進階條件篩選：populationScope 是尚未提交的篩選範圍選擇，已提交的篩選範圍只從
@@ -299,10 +300,18 @@
     bump();
   }
 
-  // 判斷第五步有沒有會被上游修改清掉的設定，也就是已儲存情境，或已加入條件的草稿。上游畫面的提醒、
-  // 清除後的訊息與科目分類對話框都用這個判斷，只有草稿時也要提醒。
-  function hasFilterWork(filter) {
-    return !!filter && ((filter.savedScenarios || []).length > 0 || ((filter.draft && filter.draft.groups) || []).length > 0);
+  // 空的條件組與自動產生的文字不算使用者輸入的內容。手寫的名稱或動機在清空條件後仍要保留。
+  function filterDraftIsBlank(draft) {
+    function written(text, dirty) { return !!dirty && !!String(text || '').trim(); }
+    return !draft || ((draft.groups || []).every(function (group) { return !(group.conditions || []).length; }) &&
+      !written(draft.name, draft.__nameDirty) && !written(draft.rationale, draft.__rationaleDirty));
+  }
+
+  // 上游畫面、科目分類對話框與清除後的訊息共用同一個判斷。有已儲存情境時只提醒一次。
+  function filterWorkToClear(filter) {
+    if (!filter) { return null; }
+    if ((filter.savedScenarios || []).length > 0) { return 'saved'; }
+    return filterDraftIsBlank(filter.draft) ? null : 'draft';
   }
 
   // 後端會回傳這次案件資料變更讓哪些畫面快取失效，這裡依回應清掉對應的快取與結果。
@@ -329,22 +338,28 @@
     }
     // 上游修改會清除後面步驟的篩選情境，第五步回到預設狀態。
     if (options && options.filterScenarios) {
-      var hadScenarios = hasFilterWork(state.filter);
+      var cleared = filterWorkToClear(state.filter);
       state.filter.savedScenarios = [];
       state.filter.draft = { name: '', rationale: '', groups: [] };
       state.filter.preview = null;
       state.filter.previewExpired = false;
       state.filterResultRef = null;
       state.filterScenarioCheck = null;
+      state.filterScenarioNeedsReload = false;
       filterDraftRev++;
       // 使用者必須回第五步重做，所以訊息用「需要注意」這一級。
-      if (hadScenarios) { Store.addMessage('前面步驟的資料已更改，已儲存的篩選情境已清除，請重新設定。', 'warn'); }
+      if (cleared) {
+        Store.addMessage(cleared === 'saved'
+          ? '前面步驟的資料已更改，已儲存的篩選情境已清除，請重新設定。'
+          : '前面步驟的資料已更改，第五步的篩選草稿已清除，請重新設定', 'warn');
+      }
     }
   }
 
   var Store = {
     STEPS: STEPS,
-    hasFilterWork: hasFilterWork,
+    filterDraftIsBlank: filterDraftIsBlank,
+    filterWorkToClear: filterWorkToClear,
 
     getState: function () {
       return state;
@@ -465,7 +480,8 @@
     setRuleDefaults: function (defaults) {
       state.ruleDefaults = {
         infSampling: defaults && defaults.infSampling || null,
-        suspiciousKeywordDefaults: defaults && Array.isArray(defaults.suspiciousKeywordDefaults) ? defaults.suspiciousKeywordDefaults.slice() : null
+        suspiciousKeywordDefaults: defaults && Array.isArray(defaults.suspiciousKeywordDefaults) ? defaults.suspiciousKeywordDefaults.slice() : null,
+        fieldValueOptions: defaults && defaults.fieldValueOptions || null
       };
       bump();
     },
@@ -538,6 +554,7 @@
       state.results = { validate: null, prescreen: null };
       state.filterResultRef = null;
       state.filterScenarioCheck = null;
+      state.filterScenarioNeedsReload = false;
       state.reports = [];
       state.validationOutput = { reports: null, template: null };
       state.filter = {
@@ -612,6 +629,7 @@
 
     setFilterResultRef: function (resultRef) {
       state.filterResultRef = resultRef || null;
+      state.filterScenarioNeedsReload = false;
       state.staleState.filter = false;
       bump();
     },
@@ -735,6 +753,9 @@
       // staleState 是 null 表示變更已儲存、但讀不回結果狀態，保留原旗標並顯示後端提醒。
       // 回應帶回的報告清單已依新的情境版本標好先前的版本。是陣列時就換掉，null 或沒有時保留原清單。
       state.filterScenarioCheck = data.filterScenarioCheck || null;
+      var check = state.filterScenarioCheck;
+      state.filterScenarioNeedsReload = state.filter.savedScenarios.length > 0 && data.resultRef === null &&
+        data.staleState === null && !!check && check.status === 'current' && !(check.problems || []).length;
       if (data.staleState) { state.staleState.filter = !!data.staleState.filter; }
       else if (!Object.prototype.hasOwnProperty.call(data, 'staleState')) { state.staleState.filter = false; }
       if (clearDraft) {
