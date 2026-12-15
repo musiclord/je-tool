@@ -135,8 +135,9 @@
       return (
         '<label class="scenario-export-option">' +
           '<input type="checkbox" data-scenario-position="' + position + '"' + checked + '>' +
+          '<span class="scenario-export-option__code">C' + position + '</span> ' +
           '<span class="scenario-export-option__copy">' +
-            '<span class="scenario-export-option__name">C' + position + '，' + Ui.esc(scenario.name) + '</span>' +
+            '<span class="scenario-export-option__name">' + Ui.esc(scenario.name) + '</span>' +
             '<span class="scenario-export-option__meta">' + scenarioOptionMetaHtml(scenario) + '</span>' +
           '</span>' +
         '</label>'
@@ -146,18 +147,16 @@
     return (
       '<section class="scenario-export-selection" aria-labelledby="scenario-export-heading">' +
         '<div class="scenario-export-selection__head">' +
-          '<div>' +
-            '<h3 class="scenario-export-selection__title" id="scenario-export-heading">納入底稿的篩選情境</h3>' +
-            notice +
-          '</div>' +
-          '<div class="panel__actions panel__actions--start">' +
+          '<h3 class="scenario-export-selection__title" id="scenario-export-heading">納入底稿的篩選情境</h3>' +
+          '<div class="panel__actions">' +
+            '<span class="scenario-export-selection__count" data-bind="selected-scenario-count" role="status">已選 ' +
+              selectedScenarioPositions.length + ' / ' + scenarios.length + ' 個情境</span>' +
             '<button type="button" class="btn btn--ghost btn--tiny" data-action="select-all-scenarios">全選</button>' +
             '<button type="button" class="btn btn--ghost btn--tiny" data-action="clear-scenario-selection">全部取消</button>' +
           '</div>' +
         '</div>' +
+        notice +
         '<div class="scenario-export-grid">' + options + '</div>' +
-        '<p class="scenario-export-selection__count" data-bind="selected-scenario-count">已選 ' +
-          selectedScenarioPositions.length + ' / ' + scenarios.length + ' 個情境</p>' +
       '</section>'
     );
   }
@@ -186,13 +185,13 @@
     if (!currentWorkingPaper) { return ''; }
     var tags = (criteriaReport ? ['條件篩選報告', '工作底稿'] : ['工作底稿']).map(function (kind) {
       return '<span class="completion__tag">' + Ui.esc(kind) + '</span>';
-    }).join('');
+    }).join('、');
     return (
       '<section class="completion" data-motion-key="completion" role="status" aria-labelledby="completion-heading">' +
         '<span class="completion__mark" aria-hidden="true">✓</span>' +
         '<div class="completion__copy">' +
           '<h3 class="completion__title" id="completion-heading">案件流程已完成</h3>' +
-          '<div class="completion__tags">' + tags + '</div>' +
+          '<div class="completion__tags">已產生' + tags + '</div>' +
         '</div>' +
       '</section>'
     );

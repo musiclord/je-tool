@@ -132,6 +132,8 @@ test('before validation the overview shows one empty statistics state; afterward
   // 驗證完成後，數字直接取自驗證結果的 stats。第四步摘要裡 GL 的筆數（999）是另一個數字，不能出現在總覽。
   f.store.setResult('validate', validateRun());
   assert.ok(!f.card().querySelector('.overview__population').classList.contains('overview__population--empty'));
+  assert.doesNotMatch(f.text(f.card().querySelector('.overview__population')), /^\s*GL\s*GL/);
+  assert.match(f.text(f.fact('validation.stats.gl-row-count')), /GL 分錄數/);
   assert.match(f.text(f.fact('validation.stats.gl-row-count')), /1,234/);
   assert.match(f.text(f.fact('validation.stats.voucher-count')), /321/);
   assert.match(f.text(f.fact('validation.stats.total-debit')), /98,765\.40/);

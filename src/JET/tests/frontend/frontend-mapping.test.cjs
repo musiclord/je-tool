@@ -608,6 +608,8 @@ test('RDE select all preserves edits and excludes core columns and literal value
   ]);
   f.store.setMappingDraft('gl', 'description', 'Other');
   assert.equal(f.store.getState().mapping.gl.options.rdeFields.length, 1);
+  assert.doesNotMatch(f.render().html, /data-action="(?:select|clear)-all-rde"/);
+  f.store.setMappingDraft('gl', 'description', '');
   f.render().click('clear-all-rde');
   assert.equal(f.store.getState().mapping.gl.options.rdeFields.length, 0);
 });
@@ -895,8 +897,8 @@ test('mapping controls carry names from the field catalog and source values in b
   // 輸入框的預設文字舉例說明要填的代碼。
   assert.match(html, /id="mapping-gl-drCrDebitCode-literal"[^>]*placeholder="[^"]*D/);
   assert.ok(!html.includes('字面值（不是欄位名稱）'));
-  // 表頭與報讀名稱用「JET 欄位」。
-  assert.ok(html.includes('aria-label="來源欄「Manual」對應的 JET 欄位"'));
+  // 表頭與報讀名稱用「配對欄位」。
+  assert.ok(html.includes('aria-label="來源欄「Manual」對應的配對欄位"'));
   assert.equal((html.match(/<select class="map-grid__select"(?![^>]*aria-label=)/g) || []).length, 0, 'every grid select is named');
 
   f.store.setMappingUiMode('classic');
@@ -1002,11 +1004,11 @@ test('RDE selection and type changes preserve actual marked inner scrolling', ()
   }
   let before = container(f.render().html, 220);
   const firstPosition = context.captureContentScrollPositions(before);
-  f.render().toggle('[data-rde-column="Other"]', true);
+  f.render().change('[data-rde-column="Other"]', 'text');
   let after = container(f.render().html, 0); context.restoreContentScrollPositions(after, firstPosition);
   assert.equal(after.element.scrollTop, 220, 'selection must retain the RDE list position');
   const secondPosition = context.captureContentScrollPositions(after);
-  f.render().change('[data-rde-type="Other"]', 'date');
+  f.render().change('[data-rde-column="Other"]', 'date');
   after = container(f.render().html, 0); context.restoreContentScrollPositions(after, secondPosition);
   assert.equal(after.element.scrollTop, 220, 'changing a field type must retain the same list position');
 });
@@ -1028,7 +1030,7 @@ test('a committed mapping has no empty banner and reveals a real warning after e
   f.store.setMappingCommitted('gl', { mapping: before.draft, mode: before.amountMode, options: before.options });
   f.render().click('remap-gl');
   assert.doesNotMatch(f.render().html, /data-bind="mapping-banner-gl"/, '2026-10-09 comment 3 removes the empty reserved space');
-  f.render().toggle('[data-rde-column="Other"]', true);
+  f.render().change('[data-rde-column="Other"]', 'text');
   assert.equal((f.render().html.match(/data-bind="mapping-banner-gl"/g) || []).length, 1);
   assert.match(f.render().html, /配對已修改/);
 });
@@ -1385,26 +1387,26 @@ test('loaded source values survive a text-only project metadata edit', async () 
 
 test('creation date shortcut selects a date RDE and keeps the existing identity when replacing its source', () => {
  const f=fixture();
- f.render().change('[data-rde-created-date]', 'Other');
+ f.render().change('[data-rde-column="Other"]', 'createdDate');
  let wire=f.window.exposedGlCommitPayload({}, 'signed');
  assert.deepEqual(copy(wire.rdeFields), [{sourceColumn:'Other',label:'傳票建立日',valueType:'date'}]);
  f.store.patchGlMappingOptions({rdeFields:[{sourceColumn:'Other',label:'Old',valueType:'text',fieldId:'rde.existing'}]});
- f.render().change('[data-rde-created-date]', 'Other');
+ f.render().change('[data-rde-column="Other"]', 'createdDate');
  assert.match(f.render().html,/這個來源欄目前是「Old」欄位/);
  assert.equal(f.window.exposedGlCommitPayload({},'signed').rdeFields[0].label,'Old');
  f.render().click('confirm-created-date');
  assert.deepEqual(copy(f.window.exposedGlCommitPayload({},'signed').rdeFields), [{sourceColumn:'Other',label:'傳票建立日',valueType:'date',fieldId:'rde.existing'}]);
- f.render().change('[data-rde-created-date]', '__proto__');
+ f.render().change('[data-rde-column="__proto__"]', 'createdDate');
  assert.deepEqual(copy(f.window.exposedGlCommitPayload({},'signed').rdeFields), [{sourceColumn:'__proto__',label:'傳票建立日',valueType:'date',fieldId:'rde.existing'}]);
  f.store.patchGlMappingOptions({rdeFields:[{sourceColumn:'Other',label:'Department',valueType:'text',fieldId:'rde.target'},{sourceColumn:'__proto__',label:'傳票建立日',valueType:'date',fieldId:'rde.created'}]});
  const before=copy(f.window.exposedGlCommitPayload({},'signed').rdeFields);
- f.render().change('[data-rde-created-date]', 'Other');
+ f.render().change('[data-rde-column="Other"]', 'createdDate');
  assert.deepEqual(copy(f.window.exposedGlCommitPayload({},'signed').rdeFields),before);
  assert.match(f.render().html,/另一個「傳票建立日」仍會保留/);
  f.render().click('cancel-created-date');
  assert.deepEqual(copy(f.window.exposedGlCommitPayload({},'signed').rdeFields),before);
  assert.doesNotMatch(f.render().html,/data-action="confirm-created-date"/);
- f.render().change('[data-rde-created-date]', 'Other');
+ f.render().change('[data-rde-column="Other"]', 'createdDate');
  f.render().click('confirm-created-date');
  assert.deepEqual(copy(f.window.exposedGlCommitPayload({},'signed').rdeFields), [
   {sourceColumn:'Other',label:'傳票建立日',valueType:'date',fieldId:'rde.target'},
@@ -1414,12 +1416,12 @@ test('creation date shortcut selects a date RDE and keeps the existing identity 
 test('creation date confirmation cannot mutate another project or an edited field',()=>{
  const f=fixture();
  f.store.patchGlMappingOptions({rdeFields:[{sourceColumn:'Other',label:'Department',valueType:'text',fieldId:'rde.target'}]});
- f.render().change('[data-rde-created-date]','Other');
+ f.render().change('[data-rde-column="Other"]', 'createdDate');
  const pending=f.render();
  f.store.patchGlMappingOptions({rdeFields:[{sourceColumn:'Other',label:'Changed',valueType:'text',fieldId:'rde.target'}]});
  pending.click('confirm-created-date');
  assert.equal(f.window.exposedGlCommitPayload({},'signed').rdeFields[0].label,'Changed');
- f.render().change('[data-rde-created-date]','Other');
+ f.render().change('[data-rde-column="Other"]', 'createdDate');
  const old=f.render();f.store.setProject({projectId:'another'});
  old.click('confirm-created-date');
  assert.doesNotMatch(f.render().html,/data-action="confirm-created-date"/);
@@ -1428,7 +1430,7 @@ test('creation date confirmation cannot mutate another project or an edited fiel
 test('creation date shortcut confirms restoring date type without losing a same-name field identity',()=>{
  const f=fixture();
  f.store.patchGlMappingOptions({rdeFields:[{sourceColumn:'Other',label:'傳票建立日',valueType:'text',fieldId:'rde.created'}]});
- f.render().change('[data-rde-created-date]','Other');
+ f.render().change('[data-rde-column="Other"]', 'createdDate');
  assert.match(f.render().html,/data-action="confirm-created-date"/);
  assert.equal(f.window.exposedGlCommitPayload({},'signed').rdeFields[0].valueType,'text');
  f.render().click('confirm-created-date');

@@ -189,11 +189,17 @@ test('a criteria report counts toward completion only when it covers every saved
   const tags = () => f.$('.completion').querySelectorAll('.completion__tag').map(node => node.textContent);
   f.store.setReports([remapPaper('fresh'), criteria('criteria-all', [1, 2, 3])]);
   assert.deepEqual(tags(), ['條件篩選報告', '工作底稿']);
+  const output = () => f.$('.completion__tags').textContent;
+  assert.match(output(), /已產生.*條件篩選報告、工作底稿/);
+  const css = require('node:fs').readFileSync(require('node:path').join(__dirname, '../../JET/wwwroot/css/app.css'), 'utf8');
+  assert.doesNotMatch(css, /\.completion__tag::before/);
   // 只匯出其中兩個情境時，涵蓋全部情境的條件篩選報告仍算目前版本。
   f.change('[data-scenario-position="3"]', false); f.store.touch();
   assert.deepEqual(tags(), ['條件篩選報告', '工作底稿']);
   f.store.setReports([remapPaper('fresh'), criteria('criteria-part', [1, 2])]);
   assert.deepEqual(tags(), ['工作底稿'], 'a report for only some scenarios is not the current one');
+  assert.match(output(), /已產生.*工作底稿$/);
+  assert.doesNotMatch(output(), /、|條件篩選報告/);
   f.store.setReports([]);
   assert.equal(f.window.JetUi.stepGate(f.state, 5).ok, true, 'step six needs saved scenarios, not an intermediate report file');
 });

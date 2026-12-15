@@ -468,6 +468,48 @@ public sealed class SqliteRepositoryTests
             "SELECT line_item FROM gl WHERE voucher_number='D1' ORDER BY source_row_number ASC LIMIT 1"));
     }
 
+    [Fact]
+    public async Task GlProjection_LineItemUnmapped_AutoNumbersAfterVoucherNumberFillDown()
+    {
+        using var root = new TempProjectRoot();
+        var db = new SqliteProjectDatabase(new JetProjectFolder(root.Path));
+        const string projectId = "voucher-fill-down";
+        await db.EnsureCreatedAsync(projectId, CancellationToken.None);
+        var batch = (await new LocalImportRepository(db).ReplaceBatchAsync(
+            projectId, DatasetKind.Gl, [new ImportSourceInput(Source("a.xlsx"),
+            ["doc", "date", "acc", "name", "desc", "debit", "credit"],
+            ToAsync([
+                Row(2, "A", "100", null),
+                Row(3, "", null, "60"),
+                Row(4, "B", "50", null),
+                Row(5, "", null, "50"),
+                Row(6, "A", null, "40")
+            ]))],
+            CancellationToken.None)).Batch;
+
+        var spec = DualSpec();
+        spec = spec with { Options = spec.Options with { FillDownFields = [GlMappingKeys.VoucherNumber] } };
+        var result = await new LocalGlRepository(db).ProjectStagingToTargetAsync(
+            projectId, batch.BatchId, spec, 10_000, DateParseOptions.Default, DateOnly.MinValue, DateOnly.MaxValue,
+            postingStatusMapped: false, postingStatusPolicy: null, committedUtc: DateTimeOffset.UnixEpoch,
+            CancellationToken.None);
+        Assert.Empty(result.Errors);
+        Assert.Equal(2, result.FillDownCellCount);
+
+        await using var connection = db.CreateConnection(projectId);
+        await connection.OpenAsync();
+        await using var command = connection.CreateCommand();
+        command.CommandText = "SELECT source_row_number, voucher_number, line_item FROM gl ORDER BY source_row_number";
+        await using var reader = await command.ExecuteReaderAsync();
+        var rows = new List<(long Row, string Voucher, string LineItem)>();
+        while (await reader.ReadAsync())
+        {
+            rows.Add((reader.GetInt64(0), reader.GetString(1), reader.GetString(2)));
+        }
+
+        Assert.Equal([(2L, "A", "1"), (3L, "A", "2"), (4L, "B", "1"), (5L, "B", "2"), (6L, "A", "3")], rows);
+    }
+
     /// <summary>
     /// lineItem 未對應時，逐傳票編號必須是冪等的：同一批次投影兩次，
     /// 依 voucher_number 與 source_row_number 讀回的完整編號序列要完全相同。

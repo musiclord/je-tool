@@ -378,6 +378,12 @@ test('step five voucher table shows each entry line item as a bare number in its
   const entries = table.querySelectorAll('tr.voucher-table__entry').map(row => row.querySelectorAll('td').map(td => td.textContent));
   assert.equal(entries.length, 2);
   assert.deepEqual(entries.map(cells => cells.slice(1, 3)), [['', '1'], ['', '2']]);
+  const legend = f.$('.filter-voucher-host .voucher-table__legend');
+  assert.ok(legend, 'the open voucher identifies the rows before horizontal scrolling');
+  assert.match(legend.textContent, /符合條件的分錄/);
+  assert.match(legend.textContent, /參考分錄/);
+  const rowMarkers = table.querySelectorAll('tr.voucher-table__entry').map(row => !!row.querySelector('.voucher-table__hit-mark'));
+  assert.deepEqual(rowMarkers, [true, false]);
   assert.ok(entries.every(cells => cells.length === head.length), 'entry rows have one cell per header column');
   assert.doesNotMatch(table.querySelector('tbody').textContent, /傳票文件項次/);
 });

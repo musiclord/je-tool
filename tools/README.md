@@ -120,7 +120,7 @@ WebView 的安全、當機與快捷鍵設定，以及前後端支援的 action �
 
 各情境做了哪些操作、核對什麼，見 [Gui 情境](harness/gui-driver/README.md)。
 
-所有情境都走正式前端與 action，CDP 只讀取畫面與狀態；選檔回應由固定合成夾具提供，中文組字用 WebView2 的 CDP 組字事件驗證，
+所有情境都走正式前端與 action。驅動程式透過 CDP 送出輸入事件並讀取畫面與狀態。選檔回應由固定合成夾具提供，中文組字用 WebView2 的 CDP 組字事件驗證，
 不代表已實測各家輸入法。兩個篩選情境先用 1024 × 640 邏輯像素與 125% 放大核對網頁寬度 760 至 840px，再把本次視窗調成
 1560 × 1100，核對 1200 至 1260px。診斷時可加 `-GuiScenario <名稱>` 單跑，收據標記 `partial`，不算 `Gui` 通過。
 驅動程式在 `tools/harness/gui-driver/`，外部只能選固定情境，不能傳入 JavaScript、selector 或任意動作，也不用 Selenium、

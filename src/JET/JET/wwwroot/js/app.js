@@ -1849,9 +1849,6 @@
 
     return (
       '<div class="overview__population">' +
-        '<div class="overview-pop__head">' +
-          '<span class="overview__col-eyebrow">GL</span>' +
-        '</div>' +
         '<div class="overview-pop__grid">' +
           overviewPopKpiHtml('validation.stats.gl-row-count', 'GL 分錄數', Ui.countText(stats.glRowCount), '') +
           overviewPopKpiHtml('validation.stats.voucher-count', '傳票數', Ui.countText(stats.voucherCount), '') +
@@ -4047,7 +4044,7 @@
       var now = motionNow();
       removals = removals.filter(function (intent) { return intent.until > now; });
       if (removals.length) {
-        // 只淡出的窗格（data-motion="fade"）也算，例如第三步取消勾選的攸關資料元素欄位。
+        // 只淡出的元素（data-motion="fade"）也算，例如第三步收起的顯示名稱。
         leaving.concat(fadingOut).forEach(function (item) {
           if (item.slot || item.leaving || item.presence < 0.999) { return; }
           var intent = intendedRemoval(item, removals);
@@ -4713,9 +4710,9 @@
     { trigger: '[data-action="pending-remove"]', scope: '.pending-row' },
     { trigger: '[data-remove-posting-value]', scope: '.value-chip' },
     { trigger: '[data-category-remove]', scope: '.category-row' },
-    // 第三步：取消勾選一個攸關資料元素欄位，或按「全部取消」時，收起的名稱與型別先晃一下。勾選時沒有東西消失，所以不會晃。
-    { trigger: '[data-rde-column]', scope: '.rde-field', inside: true, only: '.rde-field__controls' },
-    { trigger: '[data-action="clear-all-rde"]', scope: '[data-motion-key="map-options-gl"]', inside: true, only: '.rde-field__controls' }
+    // 第三步改成不使用時只收起顯示名稱，欄位設定選單留在原位。
+    { trigger: '[data-rde-column]', scope: '.rde-field', inside: true, only: '[data-rde-label]' },
+    { trigger: '[data-action="clear-all-rde"]', scope: '[data-motion-key="map-options-gl"]', inside: true, only: '[data-rde-label]' }
   ];
 
   function bindRemoval() {

@@ -67,6 +67,37 @@ internal sealed class CdpSession : IAsyncDisposable
         await DispatchMouseAsync("mouseReleased", x, y, "left", 0, 1, cancellationToken).ConfigureAwait(false);
     }
 
+    // 讓 WebView2 收到中鍵操作。移動後仍可在放開前讀取捲動位置。
+    internal async Task MiddleScrollAsync(double x, double y, double deltaX, bool hold,
+        Func<Task> observe, CancellationToken cancellationToken)
+    {
+        if (!double.IsFinite(x) || !double.IsFinite(y) || x <= 0 || y <= 0
+            || !double.IsFinite(deltaX) || Math.Abs(deltaX) > 160 || x + deltaX <= 0)
+        {
+            throw new GuiInfrastructureException("middle_scroll_parameters_invalid");
+        }
+
+        await DispatchMouseAsync("mouseMoved", x, y, "none", 0, 0, cancellationToken).ConfigureAwait(false);
+        await DispatchMouseAsync("mousePressed", x, y, "middle", 4, 1, cancellationToken).ConfigureAwait(false);
+        if (!hold)
+            await DispatchMouseAsync("mouseReleased", x, y, "middle", 0, 1, cancellationToken).ConfigureAwait(false);
+        try
+        {
+            for (var step = 1; step <= 4; step++)
+            {
+                await DispatchMouseAsync("mouseMoved", x + deltaX * step / 4, y,
+                    hold ? "middle" : "none", hold ? 4 : 0, 0, cancellationToken).ConfigureAwait(false);
+                await Task.Delay(25, cancellationToken).ConfigureAwait(false);
+            }
+            await observe().ConfigureAwait(false);
+        }
+        finally
+        {
+            if (hold)
+                await DispatchMouseAsync("mouseReleased", x + deltaX, y, "middle", 0, 1, cancellationToken).ConfigureAwait(false);
+        }
+    }
+
     internal Task ScrollAsync(double x, double y, double deltaX, double deltaY, CancellationToken cancellationToken)
     {
         if (!double.IsFinite(x) || !double.IsFinite(y) || x <= 0 || y <= 0

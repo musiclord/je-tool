@@ -4805,8 +4805,12 @@
     "query.completenessDiffPage": {
       "request": {
         "kind": "object",
+        "optional": [
+          "includeMatched"
+        ],
         "fields": {
           "cursor": "null|string",
+          "includeMatched": "boolean",
           "pageSize": "number",
           "search": "null|string",
           "sort": {

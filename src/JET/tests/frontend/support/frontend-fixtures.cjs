@@ -691,7 +691,6 @@ function mappingFixture() {
       addEventListener(event, handler) { delegated.set(event, (delegated.get(event) || []).concat(handler)); },
       querySelector(selector) {
         if (selector === '[data-bind="gl-options"]') return {};
-        if (selector === '[data-rde-created-date]' && container.innerHTML.includes('data-rde-created-date')) return control(selector);
         if (selector === '[data-approval-same-date]' && container.innerHTML.includes('data-approval-same-date')) return control(selector);
         if (selector === '[data-approval-choice]' && container.innerHTML.includes('data-approval-choice')) return control(selector);
         if (/^\[data-bind="(manual-code-add|automatic-code-add|posting-value-add)"\]$/.test(selector)
@@ -709,7 +708,7 @@ function mappingFixture() {
             return target;
           });
         }
-        if (['[data-manual-assign]', '[data-posting-value]', '[data-manual-include]', '[data-rde-column]', '[data-rde-type]', '[data-manual-code-edit]'].includes(selector)) {
+        if (['[data-manual-assign]', '[data-posting-value]', '[data-manual-include]', '[data-rde-column]', '[data-manual-code-edit]'].includes(selector)) {
           const attribute = selector.slice(1, -1);
           return Array.from(container.innerHTML.matchAll(/<(?:input|select)\b[^>]*>/g)).filter(match => match[0].includes(attribute + '=')).map(match => {
             const raw = match[0].match(new RegExp(attribute + '="([^"]*)"'))[1];
@@ -815,10 +814,10 @@ function recordingJetApi(requests, extra = {}) {
 // 呼叫正式的 Ui.initDataPreview。假 DOM 會冒泡、document 的監聽有作用（點面板外關閉「其他資料」選單）。
 // compact：一開始視窗是否在 1360px 以下，f.media.lists[0].change(true/false) 模擬跨過斷點。
 // queryDataPreview 等請求記在 f.requests，由測試 resolve 或 reject。setTimeout 收進 f.timers。
-function dataPreviewFixture({ compact = false } = {}) {
+function dataPreviewFixture({ compact = false, ResizeObserver } = {}) {
   const dom = treeDom({ bubbles: true }), requests = [], timers = timerQueue(), media = fakeMatchMedia(compact);
   const window = { setTimeout: timers.setTimeout, clearTimeout: timers.clearTimeout, matchMedia: media.matchMedia,
-    innerWidth: compact ? 1280 : 1600, addEventListener() {}, removeEventListener() {}, JetFocus: { defer() {} },
+    innerWidth: compact ? 1280 : 1600, ResizeObserver, addEventListener() {}, removeEventListener() {}, JetFocus: { defer() {} },
     CSS: { escape: cssEscape }, JetApi: recordingJetApi(requests) };
   const context = vm.createContext({ window, document: dom.document, setTimeout: timers.setTimeout, clearTimeout: timers.clearTimeout });
   dom.document.body = dom.element('body');

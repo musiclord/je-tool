@@ -374,6 +374,7 @@ function Invoke-JetGuiScenarioStep {
                 [int]$manifest.budget.actionCount -eq [int]$Scenario.expectedActionCount -and
                     [bool]$manifest.assertions.mappingProjectLoaded -and
                     [bool]$manifest.assertions.mappingBaselineReady -and
+                    [bool]$manifest.assertions.mappingPreviewScrollIsolated -and
                     [bool]$manifest.assertions.requiredRailBecameIncomplete -and
                     [bool]$manifest.assertions.requiredRailRecovered -and
                     [bool]$manifest.assertions.mappingFocusPreserved -and

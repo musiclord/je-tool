@@ -3489,8 +3489,10 @@ test('completeness detail shows only the account comparison; the stored-entry ch
     eligibleSource: { rowCount: 123, totalDebit: 4567.89, totalCredit: 4567.89 },
     gl: { rowCount: 123, totalDebit: 4567.89, totalCredit: 4567.89 }, rowCountMatch: true, amountMatch: true } };
   const item = f.v.VALIDATION_ITEMS.find(entry => entry.title === '完整性測試');
-  // 通過時沒有明細，和借貸不平測試通過時一樣。JET 自己做的寫入核對不放到畫面上。
-  assert.equal(f.v.detailHtml(item.detail(data)), '');
+  // 通過時可以查看科目比對，JET 自己做的寫入核對仍不放到畫面上。
+  const passed = f.v.detailHtml(item.detail(data));
+  assert.match(passed, /試算表變動金額_TB/);
+  assert.doesNotMatch(passed, /確認配對時算出|存下後重新計算|核對項目|4,567\.89|123/);
   // 科目不符時只列逐科目比對，沒有寫入核對的兩欄表。
   data.completenessTest.diffAccountCount = 1;
   data.completenessTest.diffAccounts = [{ accountNumber: '1001', accountName: '合成科目', tbAmount: 10, glAmount: 9, diff: 1 }];
@@ -5010,6 +5012,10 @@ test('the account editor reads 200 rows and drops pending classifications when t
 // 清除後按鈕可按，送出空的情境清單。
 test('export selection follows actual checked controls, subset, clear, all and a new saved revision', async () => {
   const f = usageJourneyFixture(); f.draw();
+  const header = f.$('.scenario-export-selection__head');
+  assert.ok(header.querySelector('[data-bind="selected-scenario-count"]'));
+  assert.ok(header.querySelector('[data-action="select-all-scenarios"]'));
+  assert.ok(header.querySelector('[data-action="clear-scenario-selection"]'));
   assert.equal(f.$('[data-bind="selected-scenario-count"]').textContent, '已選 3 / 3 個情境');
   f.change('[data-bind="include-prescreen-report"]', false); f.draw();
   f.change('[data-scenario-position="2"]', false); f.draw();

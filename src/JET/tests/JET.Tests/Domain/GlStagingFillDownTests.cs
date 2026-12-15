@@ -83,6 +83,27 @@ public sealed class GlStagingFillDownTests
     }
 
     [Fact]
+    public void Apply_ChosenLineItemRepeatsOnlyIntoBlanksAndPreservesTheSource()
+    {
+        var spec = Spec(GlMappingKeys.LineItem);
+        var mapping = new Dictionary<string, string>(spec.Mapping, StringComparer.Ordinal)
+        {
+            [GlMappingKeys.LineItem] = "分錄序號"
+        };
+        var fillDown = GlStagingFillDown.Create(spec with { Mapping = mapping })!;
+        var blank = Row(("傳票號碼", "JV-1"));
+
+        fillDown.Apply(1, Row(("分錄序號", "1")));
+        Assert.Equal("1", fillDown.Apply(1, blank)["分錄序號"]);
+        Assert.Equal("1", fillDown.Apply(1, Row())["分錄序號"]);
+        Assert.False(blank.ContainsKey("分錄序號"));
+        Assert.Equal("2", fillDown.Apply(1, Row(("分錄序號", "2")))["分錄序號"]);
+        Assert.Equal("3", fillDown.Apply(1, Row(("分錄序號", "3")))["分錄序號"]);
+        Assert.Equal("3", fillDown.Apply(1, Row())["分錄序號"]);
+        Assert.Equal(3, fillDown.FilledCellCount);
+    }
+
+    [Fact]
     public void Apply_DoesNotCarryValuesIntoTheNextSource()
     {
         var fillDown = GlStagingFillDown.Create(Spec(GlMappingKeys.VoucherNumber))!;

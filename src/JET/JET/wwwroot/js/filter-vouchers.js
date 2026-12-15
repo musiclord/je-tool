@@ -5,13 +5,28 @@
   function positionsText(positions) {
     return positions.map(function (position) { return '第 ' + position.group + ' 組第 ' + position.rule + ' 條'; }).join('、');
   }
+  function matchLabel(row) {
+    return row.isHit ? (row.voucherConditionOnly ? '整張傳票條件成立' : '符合條件的分錄') : '參考分錄';
+  }
+
+  // 展開分錄時只列出當頁出現的狀態。即使右側的符合情形欄還看不到，也能從列首辨認。
+  function entryLegendHtml(detail) {
+    if (!detail || !detail.rows.length) { return ''; }
+    var hit = detail.rows.find(function (entry) { return entry.isHit; });
+    var reference = detail.rows.find(function (entry) { return !entry.isHit; });
+    return '<div class="voucher-table__legend">' +
+      (hit ? '<span class="voucher-table__key voucher-table__key--hit">' + matchLabel(hit) + '</span>' : '') +
+      (reference ? '<span class="voucher-table__key">' + matchLabel(reference) + '</span>' : '') +
+      '</div>';
+  }
+
   // 狀態欄只寫符合哪一組的哪一條，條件的完整讀回放在滑鼠停留時的提示裡，避免和上方的篩選條件重複，
   // 也不另外寫常駐說明。位置與說明都來自後端，畫面不自己判斷命中。
   // 名稱和位置排在同一行，太長時以省略號收尾，讓分錄列和傳票列一樣高。使用者點一下被截斷的那一格，才在原地換行顯示全文。
   // 標籤照後端給的 isHit 與 voucherConditionOnly 決定。voucherConditionOnly 表示整個情境只有整張傳票的條件。
   // 滑鼠提示照原樣放後端的說明，說明裡每一段與每一條各占一行。
   function matchStatusHtml(row) {
-    var label = row.isHit ? (row.voucherConditionOnly ? '整張傳票條件成立' : '符合條件的分錄') : '參考分錄';
+    var label = matchLabel(row);
     // 「分錄」是逐筆判斷的條件，「傳票」是整張傳票的條件。
     var where = [['分錄', row.primaryConditions], ['傳票', row.voucherConditions]]
       .filter(function (pair) { return pair[1] && pair[1].length; })
@@ -218,7 +233,7 @@
         { key: 'hitRowCount', label: '符合情形', className: 'voucher-table__match' },
         { key: 'voucherTotal', label: '金額', className: 'preview-table__amount voucher-table__amount' }
       ].concat(extra.map(function (column) {
-        return { key: null, label: column.label, className: extraClass(column) };
+        return { key: null, columnKey: column.key, label: column.label, className: extraClass(column) };
       })));
       return '<tr>' + cells + '</tr>';
     }
@@ -263,7 +278,8 @@
         var last = !paged && entryIndex === entries.length - 1;
         return '<tr class="voucher-table__entry' + (entry.isHit ? ' voucher-table__entry--hit' : '') + (last ? ' voucher-table__entry--last' : '') + '"' +
             (entryIndex === 0 ? ' id="' + Ui.esc(entriesId(index)) + '"' : '') +
-            ' data-motion-key="' + Ui.esc(id + '-entry-' + row.voucherNumber + '-' + (view.detailHistory.length + 1) + '-' + entryIndex) + '"><td></td><td></td>' +
+            ' data-motion-key="' + Ui.esc(id + '-entry-' + row.voucherNumber + '-' + (view.detailHistory.length + 1) + '-' + entryIndex) + '">' +
+          (entry.isHit ? '<td class="voucher-table__hit-mark"></td>' : '<td></td>') + '<td></td>' +
           // 傳票文件項次自成一欄，分錄列只寫數字，傳票號碼那一格留白。
           cellHtml(entry.lineItem, 'voucher-table__line') +
           cellHtml(entry.glDate) + cellHtml(entry.approvalDate) +
@@ -314,7 +330,8 @@
     }
     function draw() {
       var page = view.page;
-      var searchHtml = Ui.pageSearchHtml('依傳票號碼查看') +
+      var searchHtml = '<div class="voucher-table__tools">' + Ui.pageSearchHtml('依傳票號碼查看') +
+        entryLegendHtml(view.detail) + '</div>' +
         '<p class="page-status" data-page-status role="status" hidden></p>';
       var errorHtml = view.error ? '<p class="form-notice" role="alert">' + Ui.esc(view.error) +
         '</p><button type="button" class="btn btn--ghost btn--tiny" data-voucher-retry>重新載入</button>'

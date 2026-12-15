@@ -14,6 +14,9 @@
   var Ui = global.JetUi;
   // 數字與英文用 Instrument Sans，中文用 Noto Sans TC，和 app.css 的 --font-sans 相同。
   var CHART_FONT = '"Instrument Sans", "Noto Sans TC", "Microsoft JhengHei", sans-serif';
+  // ECharts 把軸名畫在格線外。上方要留出軸名與軸端的間距，下方還要容納刻度文字。
+  var GRID_TOP_WITH_AXIS_NAME = 36;
+  var GRID_BOTTOM_WITH_AXIS_NAME = 48;
   // 圖表顏色和 app.css 的 --chart-* 與重點色同一色系，改色票時兩邊要一起改。
   var BAR_FILL = '#5b8db8';
   var BAR_HOVER = '#1f6c9f';
@@ -100,12 +103,6 @@
     return value.toExponential(2) + '%';
   }
 
-  function clip(text, max) {
-    var value = String(text == null ? '' : text);
-    if (value.length <= max) { return value; }
-    return value.slice(0, max - 1) + '…';
-  }
-
   function tooltipContent(title, lines) {
     return '<div class="overview-bi-tooltip">' +
       '<strong class="overview-bi-tooltip__title">' + Ui.esc(title) + '</strong>' +
@@ -126,6 +123,9 @@
   function prescreenLabel(key) { return Ui.prescreenConditionLabel(key); }
 
   function rulePeriodChartOption(rulePeriod) {
+    // 最右側的刻度以軸端為中心。極小的百分比會用到六位小數。
+    var grid = { left: 198, right: 42, top: 20, bottom: GRID_BOTTOM_WITH_AXIS_NAME };
+    var labelMargin = 12;
     // 不適用的規則不放進圖表，適用但沒有命中的規則仍以 0 保留。
     var rules = rulePeriod.rules.filter(function (rule) { return rule.naReason == null; });
     var labels = rules.map(function (rule) { return prescreenLabel(rule.key); });
@@ -164,7 +164,7 @@
           ]);
         }
       },
-      grid: { left: 198, right: 28, top: 20, bottom: 36 },
+      grid: grid,
       xAxis: {
         type: 'value',
         min: 0,
@@ -190,12 +190,14 @@
         axisTick: { show: false },
         axisLabel: {
           interval: 0,
-          margin: 12,
+          margin: labelMargin,
           align: 'right',
           color: LABEL_FILL,
           fontFamily: CHART_FONT,
           fontSize: 12,
-          formatter: function (value) { return clip(value, 24); }
+          width: grid.left - 2 * labelMargin,
+          overflow: 'truncate',
+          ellipsis: '…'
         }
       },
       series: [{
@@ -250,7 +252,7 @@
         }
       },
       legend: { show: false },
-      grid: { left: 54, right: 58, top: 24, bottom: 76 },
+      grid: { left: 54, right: 58, top: GRID_TOP_WITH_AXIS_NAME, bottom: 76 },
       xAxis: {
         type: 'category',
         data: ticks,
@@ -370,7 +372,7 @@
           return tooltipContent(row.label, lines);
         }
       },
-      grid: { left: 54, right: 56, top: 28, bottom: 72 },
+      grid: { left: 54, right: 56, top: GRID_TOP_WITH_AXIS_NAME, bottom: 72 },
       xAxis: {
         type: 'category',
         data: rows.map(function (row) { return row.label; }),
@@ -382,7 +384,10 @@
           color: LABEL_FILL,
           fontFamily: CHART_FONT,
           fontSize: 12,
-          formatter: function (value) { return clip(value, 10); }
+          // 最窄的圖水平排列七位人員時，每個刻度約有 87px。傾斜時也要讓第一位人員的名稱留在圖內。
+          width: 80,
+          overflow: 'truncate',
+          ellipsis: '…'
         }
       },
       yAxis: [
@@ -453,6 +458,8 @@
   }
 
   function rareAccountChartOption(accounts) {
+    var grid = { left: 218, right: 42, top: 18, bottom: GRID_BOTTOM_WITH_AXIS_NAME };
+    var labelMargin = 8;
     var labels = accounts.map(function (account) {
       return account.accountNumber + (account.accountName ? ' ' + account.accountName : '');
     });
@@ -482,7 +489,7 @@
           return tooltipContent(label, ['分錄 ' + Ui.countText(item.entryCount) + ' 筆']);
         }
       },
-      grid: { left: 218, right: 42, top: 18, bottom: 38 },
+      grid: grid,
       xAxis: {
         type: 'value',
         min: 0,
@@ -506,7 +513,10 @@
           color: LABEL_FILL,
           fontFamily: CHART_FONT,
           fontSize: 12,
-          formatter: function (value) { return clip(value, 24); }
+          margin: labelMargin,
+          width: grid.left - 2 * labelMargin,
+          overflow: 'truncate',
+          ellipsis: '…'
         }
       },
       series: [{

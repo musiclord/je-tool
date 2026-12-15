@@ -329,37 +329,36 @@
     elResize = elAside.querySelector('.data-preview__resize');
     if (!elResize) { return; }
 
-    var dragging = false;
-    var startX = 0;
-    var startWidth = 0;
+    // 讓表格直接收到滑鼠事件，面板只在分隔線範圍內接手主按鍵調寬。
+    function onEdge(event) {
+      if (Store.getState().dataPreviewCollapsed || event.target.closest('table')) { return false; }
+      var edge = elResize.getBoundingClientRect();
+      return event.clientX >= Math.round(edge.left) && event.clientX < Math.round(edge.right);
+    }
 
-    elResize.addEventListener('pointerdown', function (e) {
-      if (Store.getState().dataPreviewCollapsed) { return; } // 收合時把手已經隱藏，這裡再保險檢查一次
-      dragging = true;
-      startX = e.clientX;
-      startWidth = elAside.getBoundingClientRect().width;
-      try { elResize.setPointerCapture(e.pointerId); } catch (_) { /* 少數環境不支援 capture，就當成一般拖曳 */ }
-      document.body.classList.add('is-resizing-preview');
-      e.preventDefault();
+    function markEdge(active) {
+      if (elAside.classList.contains('is-over-preview-edge') === active) { return; }
+      elAside.classList.toggle('is-over-preview-edge', active);
+      if (active) { elAside.title = elResize.title; }
+      else { elAside.removeAttribute('title'); }
+    }
+    elAside.addEventListener('pointermove', function (event) {
+      markEdge(onEdge(event));
+    });
+    elAside.addEventListener('pointerleave', function () {
+      markEdge(false);
     });
 
-    elResize.addEventListener('pointermove', function (e) {
-      if (!dragging) { return; }
-      var next = clampPreviewWidth(startWidth + (startX - e.clientX));
+    Ui.bindWidthDrag(elAside, 'is-resizing-preview', function (event) {
+      if (!onEdge(event)) { return; }
+      return elAside.getBoundingClientRect().width;
+    }, function (startWidth, delta) {
+      var next = clampPreviewWidth(startWidth - delta);
       elAside.style.setProperty('--data-preview-width', next + 'px');
     });
 
-    function endDrag(e) {
-      if (!dragging) { return; }
-      dragging = false;
-      try { elResize.releasePointerCapture(e.pointerId); } catch (_) { /* 同上，忽略 */ }
-      document.body.classList.remove('is-resizing-preview');
-    }
-    elResize.addEventListener('pointerup', endDrag);
-    elResize.addEventListener('pointercancel', endDrag);
-
-    elResize.addEventListener('dblclick', function () {
-      elAside.style.removeProperty('--data-preview-width');
+    elAside.addEventListener('dblclick', function (event) {
+      if (onEdge(event)) { elAside.style.removeProperty('--data-preview-width'); }
     });
   }
 
@@ -636,6 +635,7 @@
     }).join('');
 
     elBody.innerHTML =
+      '<span class="data-preview__gutter" aria-hidden="true"></span>' +
       '<table class="data-preview__table"><thead>' + head + '</thead><tbody>' + body + '</tbody></table>';
     Ui.bindColumnResize(elBody.querySelector('table'));
 

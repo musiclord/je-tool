@@ -486,6 +486,7 @@ internal static class ActionShapeJourney
 
             await CursorPagesAsync("query.accountMappingBlankPage", new JsonObject());
             await PagedAsync("query.completenessDiffPage", new JsonObject(), "accountNumber", "9999");
+            await PagedAsync("query.completenessDiffPage", new JsonObject { ["includeMatched"] = true }, "accountNumber", "9999");
             await PagedAsync("query.voucherBalancePage", new JsonObject(), "voucherNumber", "SHAPE");
             await PagedAsync("query.sourceQualityPage", new JsonObject(), "voucherNumber", "SHAPE");
             foreach (var category in new[] { "blankAccountNumber", "blankVoucherNumber", "blankDescription", "approvalDateNotInPeriod" })

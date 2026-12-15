@@ -1193,7 +1193,8 @@
   function dynamicColumnHeadHtml(columns) {
     // 後端在欄位定義標了 sortable 的固定欄可以點選排序，攸關資料元素欄位只顯示、不能排序。
     return '<tr>' + sortableHeadCellsHtml(null, (columns || []).map(function (col) {
-      return { key: col.sortable ? col.key : null, label: col.label, className: col.isCustom ? 'preview-table__custom' : '' };
+      return { key: col.sortable ? col.key : null, columnKey: col.isCustom ? col.key : null,
+        label: col.label, className: col.isCustom ? 'preview-table__custom' : '' };
     })) + '</tr>';
   }
 
@@ -1202,7 +1203,11 @@
   function sortableHeadCellsHtml(action, columns) {
     return (columns || []).map(function (col) {
       var cls = col.className ? ' class="' + esc(col.className) + '"' : '';
-      if (!col.key) { return '<th' + cls + '>' + esc(col.label) + '</th>'; }
+      if (!col.key) {
+        // 攸關資料元素的報告欄名可能相同。用欄位識別碼記住各自的寬度，仍然不提供排序。
+        var columnKeyAttribute = col.columnKey ? ' data-column-key="' + esc(col.columnKey) + '"' : '';
+        return '<th' + cls + columnKeyAttribute + '>' + esc(col.label) + '</th>';
+      }
       return '<th' + cls + ' data-sort-key="' + esc(col.key) + '" aria-sort="none">' +
         '<button type="button" class="th-sort" data-sort-key="' + esc(col.key) + '" title="排序">' +
         '<span class="th-sort__label">' + esc(col.label) + '</span><span class="th-sort__mark" aria-hidden="true"></span></button></th>';
@@ -1440,7 +1445,7 @@
   // 按兩下把手就回到瀏覽器原本排出的寬度。調整過的寬度只記在這個變數裡，同一種表格翻頁、重畫或切換步驟後照樣套用。
   // 寬度不寫進 Store，也不送後端，所以關掉程式再開就回到預設寬度。
   // 「同一種表格」以表頭各欄的識別依序串成的字串辨認，欄位組成相同的表格共用同一組寬度。
-  // 調整過的那一欄，表頭與每一格都固定成同一個寬度，太長的內容以省略號收尾，並在那一格補上完整文字的滑鼠提示。
+  // 第一次調整時保留每欄的實際寬度。表格比可見範圍窄時，末欄補足剩下的寬度，不移動左邊的分隔線。
   // 被截斷的格子點一下就在原地換行顯示全文，再點一次收回一行，見下面的 bindCellExpand。
   var COLUMN_MIN_WIDTH = 48;
   var COLUMN_MAX_WIDTH = 1600;
@@ -1464,40 +1469,68 @@
     return th.getAttribute('data-column-key') || th.getAttribute('data-sort-key') || columnLabel(th);
   }
 
-  function clampColumnWidth(px) {
-    return Math.min(COLUMN_MAX_WIDTH, Math.max(COLUMN_MIN_WIDTH, Math.round(px)));
+  // 自動排版的寬度可能已超出調整範圍。第一次移動時不能反向跳回上下限。
+  function columnLimits(initial, minimum) {
+    return { min: Math.max(Math.min(COLUMN_MIN_WIDTH, initial), minimum || 0),
+      max: Math.max(COLUMN_MAX_WIDTH, initial, minimum || 0) };
   }
 
-  function storedColumnWidths(table) {
-    return columnWidths[table.getAttribute('data-column-kind')] || null;
+  function setHandleRange(handle, initial, width, minimum) {
+    var limits = columnLimits(initial, minimum);
+    handle.setAttribute('aria-valuemin', String(limits.min));
+    handle.setAttribute('aria-valuemax', String(limits.max));
+    if (width) { handle.setAttribute('aria-valuenow', String(width)); } else { handle.removeAttribute('aria-valuenow'); }
   }
 
-  // 目前的寬度：調整過就用記下的寬度，沒調整過就量表頭現在的寬度。
-  function currentColumnWidth(table, th) {
-    var widths = storedColumnWidths(table);
-    var stored = widths && widths[th.getAttribute('data-column-key')];
-    if (stored) { return stored; }
-    var rect = typeof th.getBoundingClientRect === 'function' ? th.getBoundingClientRect() : null;
-    return rect && rect.width ? rect.width : COLUMN_MIN_WIDTH;
+  function visibleTableEnd(table) {
+    var wrap = table.parentElement;
+    if (!wrap || !wrap.clientWidth) { return 0; }
+    // clientWidth 包含捲動區內距。預覽左側留給分隔線的空間不計入欄寬。
+    var style = global.getComputedStyle && global.getComputedStyle(wrap);
+    var padding = style ? (parseFloat(style.paddingLeft) || 0) + (parseFloat(style.paddingRight) || 0) : 0;
+    return (wrap.scrollLeft || 0) + wrap.clientWidth - padding;
   }
 
-  // 固定或取消一格的寬度。表頭的 min-width 讓欄寬撐到指定值，max-width 讓長內容不會把欄撐開。
-  // 調整過的欄才補滑鼠提示，而且只補在本身沒有提示的格子上。取消時只拿掉這裡補上的提示。
-  function setColumnCellWidth(cell, width, withTitle) {
+  // 末欄至少要碰到可見範圍的右緣。補上的寬度只屬於這個畫面，不記到其他同欄位的表格。
+  function columnMinimum(layout, index, visibleEnd) {
+    if (index !== layout.initial.length - 1) { return layout.minimum; }
+    for (var i = 0; i < layout.initial.length - 1; i++) {
+      visibleEnd -= layout.adjusted[i] || layout.initial[i];
+    }
+    return Math.max(layout.minimum, visibleEnd);
+  }
+
+  function tableColumnMinimum(table) {
+    var style = global.getComputedStyle && global.getComputedStyle(table);
+    return style && style.getPropertyValue ? parseFloat(style.getPropertyValue('--column-min-width')) || 0 : 0;
+  }
+
+  function measuredWidth(th) {
+    return th.getBoundingClientRect ? th.getBoundingClientRect().width : 0;
+  }
+
+  function currentColumnWidth(th) {
+    return parseFloat(th.style.width) || measuredWidth(th) || COLUMN_MIN_WIDTH;
+  }
+
+  function isNumericCell(cell) {
+    return cell.classList.contains('num') || cell.classList.contains('preview-table__amount');
+  }
+
+  // 固定版面後，翻頁時其他欄的數字也可能被截短。數字不能點開換行，保留全文提示。
+  function setColumnCellWidth(cell, width, fixed) {
     if (!cell || !cell.style) { return; }
     var sized = !!width;
-    if (!sized && !(cell.classList && cell.classList.contains('is-column-sized'))) { return; }
-    if (cell.classList) {
+    if (sized || cell.classList.contains('is-column-sized')) {
       cell.classList.toggle('is-column-sized', sized);
       // 恢復原本寬度時，點開的格子一起收回一行。
       if (!sized) { cell.classList.remove(CELL_EXPANDED); }
+      var value = sized ? width + 'px' : '';
+      cell.style.width = value;
+      cell.style.minWidth = value;
+      cell.style.maxWidth = value;
     }
-    var value = sized ? width + 'px' : '';
-    cell.style.width = value;
-    cell.style.minWidth = value;
-    cell.style.maxWidth = value;
-    if (!withTitle) { return; }
-    if (sized) {
+    if (sized || (fixed && isNumericCell(cell))) {
       var text = (cell.textContent || '').trim();
       if (text && !cell.hasAttribute('title') && !cell.querySelector('[title]')) {
         cell.setAttribute('title', text);
@@ -1510,43 +1543,72 @@
   }
 
   // 表頭調整過寬度時，欄名可能以省略號收尾，所以補上完整欄名的滑鼠提示。可以排序的表頭整格是一顆按鈕，
-  // 按鈕自己的提示是「排序」，所以補在按鈕裡的欄名上。本身已有提示的不蓋掉，恢復寬度時只拿掉這裡補上的提示。
+  // 按鈕自己的提示是「排序」，所以補在按鈕裡的欄名上。欄名原有的配對說明接在完整欄名之後，還原欄寬時一併還原。
   function setColumnHeadTitle(th, sized) {
     var target = th.querySelector('.th-sort__label') || th;
+    var original = target.getAttribute('data-column-title');
     if (sized) {
       var label = columnLabel(th);
-      if (label && !target.hasAttribute('title')) {
-        target.setAttribute('title', label);
-        target.setAttribute('data-column-title', '');
+      if (label && original === null) {
+        var hint = target.getAttribute('title') || '';
+        if (hint && hint !== target.getAttribute('aria-description')) { return; }
+        target.setAttribute('data-column-title', hint);
+        target.setAttribute('title', hint ? label + '\n' + hint : label);
       }
-    } else if (target.hasAttribute('data-column-title')) {
-      target.removeAttribute('title');
+    } else if (original !== null) {
+      if (original) { target.setAttribute('title', original); } else { target.removeAttribute('title'); }
       target.removeAttribute('data-column-title');
     }
   }
 
-  // 依記下的寬度重新套用整張表。翻頁或補上新的資料列後也呼叫這裡，新的列才會用同一個寬度。
-  // 跨欄的列（例如分頁列與「正在讀取」列）格數和表頭不同，所以不套用。
-  function applyColumnWidths(table) {
-    if (!table || !table.querySelectorAll || !table.getAttribute('data-column-kind')) { return; }
-    var widths = storedColumnWidths(table) || Object.create(null);
-    var heads = columnHeadCells(table);
-    var perColumn = heads.map(function (th) { return widths[th.getAttribute('data-column-key')] || null; });
-    var anySized = perColumn.some(Boolean);
-    if (!anySized && !table.hasAttribute('data-column-sized')) { return; }
-    if (anySized) { table.setAttribute('data-column-sized', ''); } else { table.removeAttribute('data-column-sized'); }
-    heads.forEach(function (th, index) {
-      setColumnCellWidth(th, perColumn[index], false);
-      setColumnHeadTitle(th, !!perColumn[index]);
-      var handle = th.querySelector('[data-column-resize]');
-      if (handle) {
-        if (perColumn[index]) { handle.setAttribute('aria-valuenow', String(perColumn[index])); } else { handle.removeAttribute('aria-valuenow'); }
+  // 切換資料預覽或調整視窗時，工作區寬度會改變。只重排表頭，不逐列改寫明細。
+  var columnObserver = typeof global.ResizeObserver === 'function' ? new global.ResizeObserver(function (entries) {
+    entries.forEach(function (entry) {
+      var wrap = entry.target;
+      var table = wrap.querySelector('table[data-column-kind]');
+      if (!wrap.isConnected || !table || !table.classList.contains('has-column-widths')) {
+        columnObserver.unobserve(wrap);
+      } else if (wrap.clientWidth) {
+        applyColumnWidths(table, null, true);
       }
     });
+  }) : null;
+
+  // 翻頁或補上新的資料列後也呼叫這裡。跨欄的分頁列與讀取提示不套用個別欄寬。
+  function applyColumnWidths(table, drag, headersOnly) {
+    if (!table || !table.querySelectorAll || !table.getAttribute('data-column-kind')) { return; }
+    var layout = columnWidths[table.getAttribute('data-column-kind')];
+    var sized = table.classList.contains('has-column-widths');
+    if (!layout && !sized) { return; }
+    var visibleEnd = drag ? drag.visibleEnd : visibleTableEnd(table);
+    var heads = columnHeadCells(table);
+    var perColumn = layout ? layout.adjusted : [];
+    var total = 0;
+    heads.forEach(function (th, index) {
+      var floor = layout ? columnMinimum(layout, index, visibleEnd) : 0;
+      var width = Math.max(perColumn[index] || (layout && layout.initial[index]) || 0, floor);
+      total += width;
+      th.style.width = width ? width + 'px' : '';
+      th.classList.toggle('is-column-sized', !!perColumn[index]);
+      if (drag) { return; }
+      setColumnHeadTitle(th, !!perColumn[index]);
+      var handle = th.querySelector('[data-column-resize]');
+      if (handle) { setHandleRange(handle, layout && layout.initial[index] || COLUMN_MIN_WIDTH, width, floor); }
+    });
+    if (columnObserver && table.parentElement && sized !== !!layout) {
+      if (layout) { columnObserver.observe(table.parentElement); }
+      else { columnObserver.unobserve(table.parentElement); }
+    }
+    table.classList.toggle('has-column-widths', !!layout);
+    table.style.tableLayout = layout ? 'fixed' : '';
+    table.style.width = layout ? total + 'px' : '';
+    table.style.minWidth = layout ? '0px' : '';
+    // 固定版面由第一列決定各欄的寬度。放開把手後再補資料格的樣式與提示，拖曳途中不用逐列處理。
+    if (drag || headersOnly) { return; }
     Array.prototype.forEach.call(table.querySelectorAll('tbody tr'), function (row) {
       var cells = row.children;
       if (!cells || cells.length !== heads.length) { return; }
-      for (var i = 0; i < heads.length; i++) { setColumnCellWidth(cells[i], perColumn[i], true); }
+      for (var i = 0; i < heads.length; i++) { setColumnCellWidth(cells[i], perColumn[i], !!layout); }
     });
   }
 
@@ -1559,73 +1621,168 @@
     });
   }
 
-  function setColumnWidth(table, th, px, everywhere) {
+  function setColumnWidth(table, index, px, drag) {
     var kind = table.getAttribute('data-column-kind');
-    var widths = columnWidths[kind] || (columnWidths[kind] = Object.create(null));
-    widths[th.getAttribute('data-column-key')] = clampColumnWidth(px);
-    if (everywhere) { applyColumnWidthsToKind(kind, table); } else { applyColumnWidths(table); }
+    var layout = columnWidths[kind] || { initial: columnHeadCells(table).map(measuredWidth),
+      minimum: tableColumnMinimum(table), adjusted: Object.create(null) };
+    var floor = columnMinimum(layout, index, drag ? drag.visibleEnd : visibleTableEnd(table));
+    var limits = columnLimits(layout.initial[index] || COLUMN_MIN_WIDTH, floor);
+    var width = Math.min(limits.max, Math.max(limits.min, Math.round(px)));
+    if (floor > 0 && px <= floor && (layout.adjusted[index] || layout.initial[index]) < floor + 1) { return; }
+    layout.adjusted[index] = width;
+    columnWidths[kind] = layout;
+    if (drag) { applyColumnWidths(table, drag); } else { applyColumnWidthsToKind(kind, table); }
   }
 
-  function resetColumnWidth(table, th) {
+  function resetColumnWidth(table, index) {
     var kind = table.getAttribute('data-column-kind');
-    var widths = columnWidths[kind];
-    if (!widths) { return; }
-    delete widths[th.getAttribute('data-column-key')];
-    if (!Object.keys(widths).length) { delete columnWidths[kind]; }
+    var layout = columnWidths[kind];
+    if (!layout) { return; }
+    delete layout.adjusted[index];
+    if (!Object.keys(layout.adjusted).length) { delete columnWidths[kind]; }
     applyColumnWidthsToKind(kind, table);
   }
 
-  function bindColumnHandle(table, th, handle) {
+  // WebView2 縮放後，原生中鍵捲動可能選到相鄰表格。直接沿用按下時的容器和畫面座標。
+  var stopTableScroll = null;
+  function startTableScroll(event) {
+    if (stopTableScroll) {
+      stopTableScroll();
+      if (event.button === 1) { event.preventDefault(); }
+      return;
+    }
+    if (event.button !== 1 || event.defaultPrevented || event.target.closest('a[href], input, textarea, select, [contenteditable]')) { return; }
+    var box = event.target.closest('.data-preview__body, .map-grid-wrap, .preview-table__wrap, .account-editor__table, .pending-preview__grid, .dev-panel__grid, .mapping-table-wrap');
+    if (!box || box.scrollWidth <= box.clientWidth) { return; }
+    event.preventDefault();
+
+    var x = event.clientX, y = event.clientY, vx = 0, vy = 0, dragged = false;
+    var frame, lastTime, remainderX = 0, remainderY = 0;
+    var anchor = document.createElement('span');
+    anchor.className = 'table-scroll-anchor';
+    anchor.setAttribute('aria-hidden', 'true');
+    anchor.style.left = x + 'px';
+    anchor.style.top = y + 'px';
+    document.body.appendChild(anchor);
+
+    // 沿用 Chromium 的速度曲線。起點附近留出不捲動的範圍，方便停下來讀資料。
+    function speed(distance) {
+      return Math.abs(distance) <= 15 ? 0 : Math.sign(distance) * Math.min(4, Math.pow(Math.abs(distance), 2.2) * 0.00004);
+    }
+    function move(e) {
+      vx = speed(e.clientX - x);
+      vy = speed(e.clientY - y);
+      if (vx || vy) { dragged = true; }
+    }
+    function advance(time) {
+      if (!document.contains(box) || !box.clientWidth || box.scrollWidth <= box.clientWidth) { stop(); return; }
+      var elapsed = lastTime == null ? 0 : Math.min(time - lastTime, 50);
+      lastTime = time;
+      remainderX += vx * elapsed;
+      remainderY += vy * elapsed;
+      box.scrollLeft += Math.trunc(remainderX);
+      box.scrollTop += Math.trunc(remainderY);
+      remainderX %= 1;
+      remainderY %= 1;
+      frame = global.requestAnimationFrame(advance);
+    }
+    // 點放中鍵後仍可移動滑鼠。按住拖曳則在放開時停止。
+    function release(e) {
+      if (e.button === 1 && dragged) { stop(); }
+    }
+    function stop() {
+      global.cancelAnimationFrame(frame);
+      anchor.remove();
+      document.removeEventListener('mousemove', move);
+      document.removeEventListener('mouseup', release);
+      document.removeEventListener('keydown', stop, true);
+      document.removeEventListener('visibilitychange', stop);
+      global.removeEventListener('blur', stop);
+      stopTableScroll = null;
+    }
+    stopTableScroll = stop;
+    document.addEventListener('mousemove', move);
+    document.addEventListener('mouseup', release);
+    document.addEventListener('keydown', stop, true);
+    document.addEventListener('visibilitychange', stop);
+    global.addEventListener('blur', stop);
+    frame = global.requestAnimationFrame(advance);
+  }
+  if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+    document.addEventListener('mousedown', startTableScroll);
+  }
+
+  // 面板和表頭只用主按鍵調寬，其他指標不能接手或結束這次拖曳。
+  function bindWidthDrag(handle, activeClass, start, move, finish) {
     var drag = null;
     var body = document.body;
     handle.addEventListener('pointerdown', function (event) {
-      if (event.button) { return; }
+      if (drag || event.button !== 0 || event.isPrimary === false) { return; }
+      var state = start(event);
+      if (!state) { return; }
       event.preventDefault();
       event.stopPropagation();
-      drag = { x: event.clientX, width: currentColumnWidth(table, th) };
+      drag = { id: event.pointerId, x: event.clientX, state: state };
       try { handle.setPointerCapture(event.pointerId); } catch (_) { /* 不支援 capture 時照一般拖曳處理 */ }
-      if (body && body.classList) { body.classList.add('is-resizing-column'); }
+      if (body && body.classList) { body.classList.add(activeClass); }
       // 拖曳中表格可能被整個重畫，例如下一頁剛好讀回來。舊把手離開畫面後收不到放開滑鼠的事件，
       // 所以也在 document 上聽，畫面才不會一直停在拖曳中。
       if (document.addEventListener) {
         document.addEventListener('pointerup', endDrag);
         document.addEventListener('pointercancel', endDrag);
       }
+      if (global.addEventListener) { global.addEventListener('blur', endDrag); }
     });
     handle.addEventListener('pointermove', function (event) {
-      if (!drag) { return; }
-      setColumnWidth(table, th, drag.width + event.clientX - drag.x, false);
+      if (!drag || drag.id !== event.pointerId) { return; }
+      move(drag.state, event.clientX - drag.x);
     });
     function endDrag(event) {
-      if (!drag) { return; }
+      if (!drag || (event.type !== 'blur' && drag.id !== event.pointerId)) { return; }
+      var id = drag.id;
       drag = null;
       if (document.removeEventListener) {
         document.removeEventListener('pointerup', endDrag);
         document.removeEventListener('pointercancel', endDrag);
       }
-      try { handle.releasePointerCapture(event.pointerId); } catch (_) { /* 同上 */ }
-      if (body && body.classList) { body.classList.remove('is-resizing-column'); }
-      applyColumnWidthsToKind(table.getAttribute('data-column-kind'), table);
+      if (global.removeEventListener) { global.removeEventListener('blur', endDrag); }
+      try { handle.releasePointerCapture(id); } catch (_) { /* 指標可能已放開。 */ }
+      if (body && body.classList) { body.classList.remove(activeClass); }
+      if (finish) { finish(); }
     }
     handle.addEventListener('pointerup', endDrag);
     handle.addEventListener('pointercancel', endDrag);
+    handle.addEventListener('lostpointercapture', endDrag);
+  }
+
+  function bindColumnHandle(table, th, handle, index) {
+    bindWidthDrag(handle, 'is-resizing-column', function () {
+      return { width: currentColumnWidth(th), visibleEnd: visibleTableEnd(table) };
+    }, function (start, delta) {
+      setColumnWidth(table, index, start.width + delta, start);
+    }, function () {
+      applyColumnWidthsToKind(table.getAttribute('data-column-kind'), table);
+    });
     // 把手在表頭裡，按下與按兩下都不往上傳，免得觸發表頭排序或整列的開關。
     handle.addEventListener('click', function (event) { event.stopPropagation(); });
     handle.addEventListener('dblclick', function (event) {
       event.preventDefault();
       event.stopPropagation();
-      resetColumnWidth(table, th);
+      resetColumnWidth(table, index);
     });
     // 還沒調整過或剛恢復原本寬度的欄沒有記下寬度。聚焦時才量表頭目前的寬度，讓報讀軟體讀得到，不在每次畫表時量版面。
     handle.addEventListener('focus', function () {
-      handle.setAttribute('aria-valuenow', String(clampColumnWidth(currentColumnWidth(table, th))));
+      var layout = columnWidths[table.getAttribute('data-column-kind')];
+      var width = currentColumnWidth(th);
+      var floor = layout ? columnMinimum(layout, index, visibleTableEnd(table)) : tableColumnMinimum(table);
+      setHandleRange(handle, layout && layout.initial[index] || width, width, floor);
     });
     handle.addEventListener('keydown', function (event) {
       var step = event.key === 'ArrowRight' ? COLUMN_KEY_STEP : event.key === 'ArrowLeft' ? -COLUMN_KEY_STEP : 0;
       if (!step) { return; }
       if (event.preventDefault) { event.preventDefault(); }
       if (event.stopPropagation) { event.stopPropagation(); }
-      setColumnWidth(table, th, currentColumnWidth(table, th) + step, true);
+      setColumnWidth(table, index, currentColumnWidth(th) + step);
     });
   }
 
@@ -1654,7 +1811,7 @@
     if (row.children.length !== columnHeadCells(table).length) { return; }
     if (target.closest('button, a, input, select, textarea, label')) { return; }
     if (row.querySelector('[aria-expanded]')) { return; }
-    if (cell.classList.contains('num') || cell.classList.contains('preview-table__amount')) { return; }
+    if (isNumericCell(cell)) { return; }
     var selection = typeof global.getSelection === 'function' ? global.getSelection() : null;
     if (selection && !selection.isCollapsed && String(selection)) { return; }
     if (cell.classList.contains(CELL_EXPANDED)) { cell.classList.remove(CELL_EXPANDED); return; }
@@ -1676,23 +1833,21 @@
     if (!table.getAttribute('data-column-kind')) {
       table.setAttribute('data-column-kind', JSON.stringify(heads.map(columnKey)));
     }
-    heads.forEach(function (th) {
+    heads.forEach(function (th, index) {
       var label = columnLabel(th);
       if (!label || th.querySelector('[data-column-resize]')) { return; }
-      th.setAttribute('data-column-key', columnKey(th));
       th.classList.add('has-column-resize');
       var handle = document.createElement('span');
       handle.className = 'column-resize';
       handle.setAttribute('data-column-resize', '');
       handle.setAttribute('role', 'separator');
       handle.setAttribute('aria-orientation', 'vertical');
-      handle.setAttribute('aria-valuemin', String(COLUMN_MIN_WIDTH));
-      handle.setAttribute('aria-valuemax', String(COLUMN_MAX_WIDTH));
+      setHandleRange(handle, COLUMN_MIN_WIDTH);
       handle.setAttribute('tabindex', '0');
       handle.setAttribute('aria-label', '調整「' + label + '」的欄寬');
       handle.setAttribute('title', '拖曳調整欄寬，按兩下恢復原本的寬度');
       th.appendChild(handle);
-      bindColumnHandle(table, th, handle);
+      bindColumnHandle(table, th, handle, index);
     });
     applyColumnWidths(table);
     bindCellExpand(table);
@@ -3174,6 +3329,7 @@
     sortableHeadCellsHtml: sortableHeadCellsHtml,
     pageSearchHtml: pageSearchHtml,
     bindPagedTable: bindPagedTable,
+    bindWidthDrag: bindWidthDrag,
     bindColumnResize: bindColumnResize,
     applyColumnWidths: applyColumnWidths,
     // DOM 與執行輔助

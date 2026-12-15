@@ -5,8 +5,8 @@
   每個資料集（GL 或 TB）的畫面狀態如下：
     未匯入：顯示警示，提示使用者先匯入資料。
     草稿：顯示編輯表格，以及預覽與確認配對按鈕。
-    已提交：顯示收合摘要卡（包含模式、標準化列數、提交時間與欄位對應清單），
-            卡片底部只有「資料預覽」與「重新配對」兩個動作，沒有編輯表格。
+    已提交：顯示配對摘要與來源資料，可展開簡易清單查看每個欄位的配對。
+            卡片底部有「資料預覽」與「重新配對」兩個動作。
             GL 的日期提醒裡，處理方式是列入 GL(未納入測試) 的那一則，另有一個打開那份資料的「資料預覽」按鈕。
     草稿偏離：顯示編輯表格、「配對已修改」提示，以及重新確認配對與取消變更按鈕。
     來源變更失效：顯示草稿，以及說明來源資料已變更、請檢查配對後再確認的橫幅。
@@ -19,6 +19,9 @@
 
   // 記錄使用者是否按了「重新配對」。按了之後，即使已提交且草稿沒有偏離，也照樣顯示編輯畫面。
   var editing = { gl: false, tb: false };
+  var openMappingLists = new WeakSet();
+  var MAPPING_COLUMN_LABEL = '配對欄位';
+  var REPORT_COLUMN_LABEL = '底稿欄位名稱';
 
   // PBC-GL 與 PBC-TB 的預覽快取，每個資料集一份，batchId 改變時就不再沿用。
   // 形狀：null | { batchId, loading:true } | { batchId, error:true } | { batchId, columns, rows, totalCount }
@@ -413,14 +416,9 @@
     return fieldsForMode(fields, mode).filter(function (field) { return !field.literal; });
   }
 
-  // 反推：某來源欄目前被指派給哪個 JET 欄位（排除字面值欄，避免字面值剛好等於欄名時誤判）。
-  function fieldForColumn(fields, mappingState, column) {
-    var literalKeys = {};
-    fields.forEach(function (f) { if (f.literal) { literalKeys[f.key] = true; } });
-    var draft = mappingState.draft;
-    return Object.keys(draft).filter(function (k) {
-      return !literalKeys[k] && draft[k] === column;
-    })[0] || '';
+  // 同一個來源欄可以有多個用途。草稿和已確認配對都依欄位目錄的順序列出全部用途。
+  function fieldsForColumn(assignable, mapping, column) {
+    return assignable.filter(function (field) { return mapping[field.key] === column; });
   }
 
   // 當前模式適用的字面值欄。只有 GL 的 side 與 flag 模式有借方與貸方代碼，TB 沒有字面值欄。
@@ -596,8 +594,8 @@
     }
     return '<div class="mapping-import" data-bind="mapping-import" data-motion-key="mapping-import">' +
         '<div class="mapping-import__actions">' +
-          '<button type="button" class="btn btn--ghost" data-action="restore-mapping-from-report" data-focus-key="restore-mapping-from-report">由底稿匯入欄位</button>' +
-          '<p class="mapping-import__hint">選 JET 匯出的工作底稿，帶入當時的欄位配對</p>' +
+          '<button type="button" class="btn btn--ghost" data-action="restore-mapping-from-report" data-focus-key="restore-mapping-from-report" aria-describedby="mapping-import-hint">由底稿匯入欄位</button>' +
+          '<p class="mapping-import__hint" id="mapping-import-hint">若有先前匯出的 JET 工作底稿，可沿用當時的欄位配對</p>' +
         '</div>' +
         failure +
         (lines ? '<div class="mapping-import__result" data-bind="mapping-import-result" data-motion-key="mapping-import-result">' + lines + '</div>' : '') +
@@ -713,7 +711,7 @@
 
   // GL 標準化政策在前端先做的檢查，每一條都對應後端 mapping.commit.gl 既有的規則，不另外增加條件。
   // 檢查的項目有：借方與貸方代碼至少填一個且兩者不同、核准日的三種設定互斥、過帳狀態政策至少有一個接受值或接受空白、
-  // 人工與自動代碼各至少有一個值（或明確選擇只指定一側），以及已勾選的攸關資料元素欄位要有顯示名稱。
+  // 人工與自動代碼各至少有一個值（或明確選擇只指定一側），選用的攸關資料元素欄位要有顯示名稱。
   // 人工與自動代碼重複不在這裡檢查，只在確認前提醒，最後由後端判定。
   function glOptionProblems(mappingState) {
     var options = glOptions();
@@ -756,7 +754,7 @@
     if ((options.rdeFields || []).some(function (field) {
       return !field.label || !field.label.trim();
     })) {
-      problems.push('已勾選的攸關資料元素欄位都需要顯示名稱');
+      problems.push('請填寫攸關資料元素欄位的顯示名稱');
     }
 
     return problems;
@@ -884,7 +882,7 @@
     }
 
     var selected = accepted.length
-      ? '<p class="map-options__note" data-motion-key="accepted-values">目前接受：' +
+      ? '<p class="map-options__note map-options__accepted" data-motion-key="accepted-values">目前接受：' +
           accepted.map(function (value) {
             return '<span class="value-chip" data-motion="inline" data-motion-key="' + Ui.esc('accepted-' + value) + '">' + Ui.esc(value) +
               '<button type="button" class="value-chip__remove" data-remove-posting-value="' +
@@ -894,13 +892,13 @@
 
     return '<fieldset class="map-options__group">' +
       '<legend class="map-options__legend">過帳狀態</legend>' +
-      body +
-      selected +
+      '<div class="map-options__posting">' +
+      '<div class="map-options__choices">' + body + selected + '</div>' +
       '<label class="value-option">' +
         '<input type="checkbox" data-option-bind="includeBlank" data-focus-key="gl-include-blank"' +
           (policy.includeBlank ? ' checked' : '') + '>' +
         '<span class="value-option__text">空白也視為已過帳</span>' +
-      '</label>' +
+      '</label></div>' +
       '</fieldset>';
   }
 
@@ -1074,7 +1072,7 @@
       '</fieldset>';
   }
 
-  // 攸關資料元素只列出「沒有被核心欄位配對占用」的來源欄（規則在 Store.availableGlRdeColumns），勾選後才需要填顯示名稱與型別。
+  // 只有尚未用於核心配對的來源欄可供選擇。批次設為文字時保留已選欄位的名稱與資料類型。
   // 型別解析、空白判定與失敗時的整批 rollback 都在系統端處理，畫面不自己猜型別。
   function toggleAllRdeFields(selectAll) {
     var state = Store.getState();
@@ -1093,20 +1091,17 @@
   }
 
   function selectCreationDateRde(column) {
-    var promptShown = !!currentCreationDateRequest();
     pendingCreationDate = null;
-    // 選回空白，或選到已經是傳票建立日的來源欄時，欄位設定不變，也就沒有其他變化會觸發重繪，所以畫面上還留著確認提示時要在這裡收起。
-    function closePrompt() { if (promptShown) { Store.touch(); } }
-    if (Store.availableGlRdeColumns().indexOf(column) < 0) { closePrompt(); return; }
+    if (Store.availableGlRdeColumns().indexOf(column) < 0) { Store.touch(); return; }
     var fields = glOptions().rdeFields || [];
     var occupied = fields.find(function (field) { return field.sourceColumn === column; });
     if (occupied && (occupied.label !== '傳票建立日' || occupied.valueType !== 'date')) {
       pendingCreationDate = { project: Store.getState().project, batch: Store.getState().importState.gl,
-        column: column, fields: JSON.stringify(fields), label: occupied.label };
+        column: column, fields: JSON.stringify(fields), label: occupied.label, valueType: occupied.valueType };
       Store.touch();
       return;
     }
-    if (occupied) { closePrompt(); return; }
+    if (occupied) { Store.touch(); return; }
     var existing = fields.find(function (field) { return field.label === '傳票建立日'; });
     var replacement = Object.assign({}, existing || {}, { sourceColumn: column, label: '傳票建立日', valueType: 'date' });
     var next = fields.map(function (field) { return field === existing ? replacement : field; });
@@ -1123,15 +1118,17 @@
     return pendingCreationDate;
   }
 
-  function creationDateConfirmationHtml() {
-    var request = currentCreationDateRequest();
-    if (!request) { return ''; }
-    var other = (glOptions().rdeFields || []).some(function (field) { return field.label === '傳票建立日'; });
+  function creationDateConfirmationHtml(request) {
+    var other = (glOptions().rdeFields || []).some(function (field) {
+      return field.sourceColumn !== request.column && field.label === '傳票建立日';
+    });
     return '<div role="status" class="map-options__note" data-motion-key="created-date-confirm">這個來源欄目前是「' + Ui.esc(request.label) + '」欄位，' +
       '改成傳票建立日後會以日期讀取' +
       (other ? '，另一個「傳票建立日」仍會保留' : '') +
-      '<button type="button" class="btn btn--ghost" data-action="confirm-created-date">把它改成傳票建立日</button>' +
-      '<button type="button" class="btn btn--ghost" data-action="cancel-created-date">取消</button></div>';
+      '<div class="map-options__inline">' +
+        '<button type="button" class="btn btn--ghost" data-action="confirm-created-date">把它改成傳票建立日</button>' +
+        '<button type="button" class="btn btn--ghost" data-action="cancel-created-date">取消</button>' +
+      '</div></div>';
   }
 
   // 往下填補是對來源欄做的：配到同一個來源欄的欄位一起勾、一起取消。
@@ -1154,24 +1151,32 @@
 
     var rows = candidates.map(function (field) {
       var checked = chosen.indexOf(field.key) >= 0;
+      var hint = '';
+      if (field.key === 'lineItem') { hint = '勾選後，1 下方的空白也會填成 1，不會依序編號'; }
+      if (field.key === 'voucherNumber' && checked && !draft.lineItem) { hint = '先填補傳票號碼，再自動編列項次'; }
+      var hintId = 'fill-down-hint-' + field.key;
       // 每一列有識別：換來源欄或換金額欄位格式後多出或少掉的欄位各自長出來或收起來（app.js 的 JetMotion）。
-      return '<li class="rde-field fill-down-field' + (checked ? ' is-selected' : '') + '" data-motion-key="' + Ui.esc('fill-down-' + field.key) + '">' +
-        '<label class="value-option">' +
+      return '<li class="fill-down-field' + (checked ? ' is-selected' : '') + '" data-motion-key="' + Ui.esc('fill-down-' + field.key) + '">' +
+        '<label class="fill-down-field__option" title="來源欄「' + Ui.esc(draft[field.key]) + '」">' +
+          '<span class="value-option">' +
           '<input type="checkbox" data-fill-down-field="' + Ui.esc(field.key) + '" data-focus-key="fill-down-' + Ui.esc(field.key) + '"' +
+            (hint ? ' aria-describedby="' + hintId + '"' : '') +
             (checked ? ' checked' : '') + '>' +
-          '<span class="value-option__text">' + Ui.esc(field.label) +
-            '<span class="fill-down-field__source">來源欄 ' + Ui.esc(draft[field.key]) + '</span></span>' +
+          '<span class="value-option__text">' + Ui.esc(field.label) + '</span></span>' +
+          (hint ? '<span class="fill-down-field__hint" id="' + hintId + '" aria-hidden="true">' + hint + '</span>' : '') +
         '</label>' +
         '</li>';
     }).join('');
 
     return '<fieldset class="map-options__group" data-motion-key="map-options-fill-down">' +
       '<legend class="map-options__legend">往下填補空白</legend>' +
-      '<p class="map-options__note map-options__note--wide">傳票號碼或日期只寫在每張傳票第一列時勾選，' +
-        '空白格補成同一來源檔內上一列的值</p>' +
-      '<ul class="rde-field-list" data-preserve-scroll="fill-down-fields">' + rows + '</ul>' +
+      '<p class="map-options__note map-options__note--wide">確認配對時，勾選欄位的空白格會沿用同欄上方最近的值。原始檔的內容與格式不變</p>' +
+      (draft.voucherNumber ? '<p class="map-options__note map-options__note--wide">例如，若每張傳票只在第一列填寫號碼，請勾選「傳票號碼」</p>' : '') +
+      '<ul class="fill-down-list" data-preserve-scroll="fill-down-fields">' + rows + '</ul>' +
       '</fieldset>';
   }
+
+  function rdeColumnFocusKey(column) { return 'rde-column-' + column; }
 
   function rdeFieldsHtml(options) {
     var selected = options.rdeFields || [];
@@ -1182,51 +1187,51 @@
       return !!selectedByColumn[column];
     });
 
+    var request = currentCreationDateRequest();
     var rows = columns.map(function (column, index) {
       var hit = selectedByColumn[column];
-      var controls = hit
-        ? '<span class="rde-field__controls" data-motion="fade" data-motion-key="' + Ui.esc('rde-controls-' + column) + '">' +
-            '<label class="visually-hidden" for="rde-label-' + index + '">' +
-              Ui.esc(column) + ' 的顯示名稱</label>' +
-            '<input class="form__input form__input--tiny" type="text" id="rde-label-' + index + '"' +
-              ' data-rde-label="' + Ui.esc(column) + '" data-focus-key="rde-label-' + Ui.esc(column) +
-              '" value="' + Ui.esc(hit.label) +
-              '" maxlength="' + Ui.RDE_MAX_LABEL_LENGTH + '">' +
-            '<label class="visually-hidden" for="rde-type-' + index + '">' +
-              Ui.esc(column) + ' 的資料類型</label>' +
-            '<select id="rde-type-' + index + '" data-rde-type="' + Ui.esc(column) +
-              '" data-focus-key="rde-type-' + Ui.esc(column) + '">' +
-              Ui.RDE_VALUE_TYPES.map(function (t) {
-                return '<option value="' + t.value + '"' +
-                  (hit.valueType === t.value ? ' selected' : '') + '>' + t.label + '</option>';
-              }).join('') +
-            '</select>' +
-          '</span>'
+      var pending = request && request.column === column;
+      var setting = pending ? 'createdDate' : (hit ? hit.valueType : '');
+      var name = Ui.esc(column);
+      var label = hit
+        ? '<label class="visually-hidden" for="rde-label-' + index + '">' + name + ' 的顯示名稱</label>' +
+          '<input class="form__input" type="text" id="rde-label-' + index + '" data-motion="fade" data-motion-key="rde-label-' + name + '"' +
+            ' data-rde-label="' + name + '" data-focus-key="rde-label-' + name + '"' +
+            ' value="' + Ui.esc(hit.label) + '" maxlength="' + Ui.RDE_MAX_LABEL_LENGTH + '">'
         : '';
-      // 每一列有識別：換金額欄位格式後多出或少掉的來源欄各自長出來或收起來（app.js 的 JetMotion）。
-      return '<li class="rde-field' + (hit ? ' is-selected' : '') + '" data-motion-key="' + Ui.esc('rde-field-' + column) + '">' +
-        '<label class="value-option">' +
-          '<input type="checkbox" data-rde-column="' + Ui.esc(column) +
-            '" data-focus-key="rde-column-' + Ui.esc(column) + '"' + (hit ? ' checked' : '') + '>' +
-          '<span class="value-option__text">' + Ui.esc(column) + '</span>' +
-        '</label>' +
-        controls +
-        '</li>';
+      return '<li class="rde-field" data-motion-key="rde-field-' + name + '">' +
+        '<span class="value-option__text">' + name + '</span>' +
+        '<span class="rde-field__controls">' +
+          '<label class="visually-hidden" for="rde-type-' + index + '">' + name + ' 的資料類型</label>' +
+          '<select id="rde-type-' + index + '" data-rde-column="' + name + '" data-focus-key="' + Ui.esc(rdeColumnFocusKey(column)) + '">' +
+            '<option value="">不使用</option>' +
+            Ui.RDE_VALUE_TYPES.map(function (t) {
+              return '<option value="' + t.value + '"' + (setting === t.value ? ' selected' : '') + '>' + t.label + '</option>';
+            }).join('') +
+            '<optgroup label="設為日期並填入顯示名稱">' +
+              '<option value="createdDate"' + (pending ? ' selected' : '') + '>傳票建立日</option>' +
+            '</optgroup>' +
+          '</select>' + label +
+        '</span>' +
+        (pending ? creationDateConfirmationHtml(request) : '') +
+      '</li>';
     }).join('');
 
+    var bulk = columns.length > 1
+      ? '<span class="map-options__inline">' +
+          '<button type="button" class="btn btn--ghost btn--tiny" data-action="select-all-rde" data-focus-key="rde-select-all"' +
+            (allSelected ? ' disabled' : '') + '>未使用欄位設為文字</button>' +
+          '<button type="button" class="btn btn--ghost btn--tiny" data-action="clear-all-rde" data-focus-key="rde-clear-all"' +
+            (selected.length === 0 ? ' disabled' : '') + '>本清單全部不使用</button>' +
+        '</span>' : '';
     return '<fieldset class="map-options__group">' +
       '<legend class="map-options__legend">攸關資料元素欄位</legend>' +
-      '<p class="map-options__note map-options__note--wide">勾選要用於篩選、可靠性抽樣及底稿的欄位</p>' +
-      (columns.length ? '<label>傳票建立日<select data-rde-created-date data-focus-key="rde-created-date"><option value="">選擇建立日期的來源欄</option>' +
-        columns.map(function (column) { return '<option value="' + Ui.esc(column) + '"' + (selected.some(function (f) { return f.label === '傳票建立日' && f.sourceColumn === column; }) ? ' selected' : '') + '>' + Ui.esc(column) + '</option>'; }).join('') + '</select></label>' : '') +
-      creationDateConfirmationHtml() +
       (rows
-        ? '<div class="map-options__inline">' +
-            '<button type="button" class="btn btn--ghost btn--tiny" data-action="select-all-rde" data-focus-key="rde-select-all"' +
-              (allSelected ? ' disabled' : '') + '>全選</button>' +
-            '<button type="button" class="btn btn--ghost btn--tiny" data-action="clear-all-rde" data-focus-key="rde-clear-all"' +
-              (selected.length === 0 ? ' disabled' : '') + '>全部取消</button>' +
-          '</div><ul class="rde-field-list" data-preserve-scroll="rde-fields">' + rows + '</ul>'
+        ? '<div class="rde-toolbar"><span class="map-options__note">選擇要用於篩選及匯出的欄位</span>' + bulk + '</div>' +
+          '<ul class="rde-field-list" data-preserve-scroll="rde-fields">' +
+            '<li class="rde-field rde-field--heading" aria-hidden="true">來源欄位' +
+              '<span class="rde-field__controls"><span>欄位設定</span><span>顯示名稱</span></span></li>' +
+            rows + '</ul>'
         : '<p class="map-options__note">沒有可額外保留的來源欄</p>') +
       '</fieldset>';
   }
@@ -1256,11 +1261,6 @@
 
   function selectedMode(modes, mode) {
     return modes.filter(function (m) { return m.value === (mode === 'flag' ? 'side' : mode); })[0];
-  }
-
-  function modeLabel(modes, mode) {
-    var hit = selectedMode(modes, mode);
-    return hit ? hit.label : mode;
   }
 
   // 金額方式的單選群組。選取的方式要相減或依正負號判斷時，下方說明金額怎麼算，
@@ -1306,8 +1306,11 @@
 
   function summarySection(kind, title, fields, modes, importInfo, mappingState, mode) {
     var committed = mappingState.committed;
+    var listId = 'mapping-list-' + kind;
+    var listOpen = openMappingLists.has(committed);
 
-    var facts = [modeLabel(modes, mode)];
+    var selected = selectedMode(modes, mode);
+    var facts = [selected ? selected.label : mode];
     if (committed.projectedRowCount != null) {
       facts.push('共 ' + Ui.countText(committed.projectedRowCount) + ' 筆');
     }
@@ -1315,14 +1318,21 @@
     if (committed.fillDownCount) {
       facts.push('往下填補 ' + Ui.countText(committed.fillDownCount) + ' 格空白');
     }
+    if (kind === 'gl' && committed.mapping && !committed.mapping.lineItem) {
+      facts.push('傳票文件項次：自動編號');
+    }
 
     return (
       '<section class="mapping-section" data-bind="mapping-' + kind + '" data-motion-key="mapping-' + kind + '-summary">' +
         '<h3 class="mapping-section__title">' + title + '</h3>' +
         '<div class="mapping-summary">' +
           '<p class="mapping-summary__status">已確認配對' +
-            '<span class="mapping-summary__facts">' + facts.map(Ui.esc).join('，') + '</span></p>' +
-          committedTableHtml(kind, fields, importInfo, committed) +
+            '<span class="mapping-summary__facts">' + facts.map(Ui.esc).join('，') + '</span>' +
+            '<button type="button" class="jet-view jet-view--expand" data-mapping-list' +
+              Ui.disclosureAttributes(listOpen, listId) + '>簡易清單</button></p>' +
+          '<div class="mapping-summary__list mapping-table-wrap" id="' + listId + '"' + (listOpen ? '' : ' hidden') + '>' +
+            confirmedListHtml(fields, committed.mapping, mode, selected) + '</div>' +
+          sourceGridHtml(kind, fields, importInfo, committed.mapping, mode, committed) +
           literalNoteHtml(fields, committed) +
           committedOptionsHtml(kind, committed) +
           dateNoticesHtml(kind, committed) +
@@ -1479,27 +1489,26 @@
       facts.map(function (fact) { return '<li>' + Ui.esc(fact) + '</li>'; }).join('') + '</ul>';
   }
 
-  // 唯讀二維對照表：以來源欄作為表頭、下方標示對應到的 JET 欄位，並附上樣本資料列（沿用 sourceCache）。
-  // 已確認配到金額位置的來源欄靠右，數值照原樣顯示，表頭仍然靠左。判斷方式和右側資料預覽的 PBC 兩頁相同。
-  // 還沒確認的草稿表（twoDimMappingTable）全部靠左。
-  function committedTableHtml(kind, fields, importInfo, committed) {
+  // 表格內是匯入時的原始值。編輯和確認後都用來源欄名，避免把借方、貸方兩欄都標成同一個報告金額。
+  function sourceGridHtml(kind, fields, importInfo, mapping, mode, committed) {
     var columns = (importInfo && importInfo.columns) || [];
     var span = Math.max(columns.length, 1);
-    var amountColumns = columns.map(function (col) {
-      var field = fieldForCommitted(fields, committed.mapping, col);
-      return !!(field && field.amount);
+    var assignable = assignableFields(fields, mode);
+    var assignments = columns.map(function (col) { return fieldsForColumn(assignable, mapping, col); });
+    var amountColumns = assignments.map(function (assigned) {
+      return committed && assigned.some(function (field) { return field.amount; });
     });
 
-    var assignRow = columns.map(function (col) {
-      var field = fieldForCommitted(fields, committed.mapping, col);
-      return '<th class="map-grid__cell' + (field ? ' is-assigned' : '') + '">' +
-        (field ? Ui.esc(field.label) + gridReportNoteHtml(fields, field) : '<span class="map-grid__unassigned">(未對應)</span>') +
-        '</th>';
+    var rdeByColumn = Object.create(null);
+    var rde = committed && committed.options && committed.options.rdeFields || [];
+    rde.forEach(function (field) { rdeByColumn[field.sourceColumn] = field; });
+    var headRow = columns.map(function (col, index) {
+      var hint = committed ? gridReportHintAttributes(fields, assignments[index], false, rdeByColumn[col]) : '';
+      return '<th scope="col" class="map-grid__colname"' + hint + '>' + Ui.esc(col) + '</th>';
     }).join('');
-
-    var headRow = columns.map(function (col) {
-      return '<th class="map-grid__colname">' + Ui.esc(col) + '</th>';
-    }).join('');
+    var controls = committed ? '' : '<tr class="map-grid__assign">' + columns.map(function (col, index) {
+      return gridAssignmentHtml(kind, col, fields, assignable, assignments[index]);
+    }).join('') + '</tr>';
 
     var cache = sourceCache[kind];
     var bodyHtml;
@@ -1521,50 +1530,87 @@
       }).join('');
     }
 
-    var note = sourcePagerHtml(kind, cache);
-
-    return '<div class="map-grid-wrap" data-preserve-scroll="map-grid-' + kind + '"><table class="map-grid">' +
-      '<thead><tr class="map-grid__assign">' + assignRow + '</tr>' +
-      '<tr class="map-grid__head">' + headRow + '</tr></thead>' +
-      '<tbody>' + bodyHtml + '</tbody></table></div>' + note;
+    var columnKind = JSON.stringify(['mapping', kind, !!committed, columns]);
+    return '<div class="map-grid-wrap" data-preserve-scroll="map-grid-' + kind + '">' +
+      '<table class="map-grid" data-column-kind="' + Ui.esc(columnKind) + '">' +
+      '<thead><tr class="map-grid__head">' + headRow + '</tr>' + controls + '</thead>' +
+      '<tbody>' + bodyHtml + '</tbody></table></div>' + sourcePagerHtml(kind, cache);
   }
 
-  // 反查某來源欄對應到哪一個非字面值的 JET 欄位（比對 committed.mapping）。
-  function fieldForCommitted(fields, mappingObj, column) {
-    var literalKeys = {};
-    fields.forEach(function (f) { if (f.literal) { literalKeys[f.key] = true; } });
-    var hitKey = Object.keys(mappingObj || {}).filter(function (k) {
-      return !literalKeys[k] && mappingObj[k] === column;
-    })[0];
-    return hitKey ? fields.filter(function (f) { return f.key === hitKey; })[0] : null;
+  // 編輯和確認後都依畫面上的欄位分組。相鄰多列共用同一個底稿欄位時，跨列儲存格和分隔線涵蓋相同範圍。
+  function mappingTableHtml(fields, renderRow, selected) {
+    var body = '';
+    for (var start = 0; start < fields.length;) {
+      var field = fields[start];
+      var end = start + 1;
+      while (end < fields.length && fields[end].report === field.report) { end++; }
+      var span = end - start;
+      body += span > 1 ? '<tbody class="mapping-table__group">' : '<tbody>';
+      body += renderRow(field, reportCellHtml(field, span, selected));
+      for (var i = start + 1; i < end; i++) { body += renderRow(fields[i], ''); }
+      body += '</tbody>';
+      start = end;
+    }
+    return '<table class="mapping-table"><thead><tr><th scope="col">' + MAPPING_COLUMN_LABEL + '</th><th scope="col">來源欄位</th>' +
+      '<th scope="col">' + REPORT_COLUMN_LABEL + '</th></tr></thead>' + body + '</table>';
   }
 
-  // 簡易清單第三欄：這一列的 JET 欄位在報告與資料預覽上的名稱。金額的各種配對位置在報告上合成同一欄，
-  // 畫面上相鄰而且名稱相同，所以只在這一組的第一列畫一格跨過整組，其餘列不畫。
-  function reportCellHtml(shownFields, index) {
-    var field = shownFields[index];
-    if (index > 0 && shownFields[index - 1].report === field.report) { return ''; }
-    var span = 1;
-    while (index + span < shownFields.length && shownFields[index + span].report === field.report) { span++; }
+  // 只列出已指定來源的欄位。借貸代碼和系統產生的值不當成來源欄。
+  function confirmedListHtml(fields, mapping, mode, selected) {
+    var mapped = assignableFields(fields, mode).filter(function (field) { return mapping[field.key]; });
+    return mappingTableHtml(mapped, function (field, reportCell) {
+      return '<tr><td>' + Ui.esc(field.label) + '</td><td>' + Ui.esc(mapping[field.key]) + '</td>' + reportCell + '</tr>';
+    }, selected);
+  }
+
+  function reportCellHtml(field, span, selected) {
+    var note = field.amount && selected && selected.note;
     return '<td class="mapping-table__report"' + (span > 1 ? ' rowspan="' + span + '"' : '') +
-      ' title="' + Ui.esc(field.report) + '">' + Ui.esc(field.report) + '</td>';
+      (note ? ' title="' + Ui.esc(note) + '" aria-description="' + Ui.esc(note) + '"' : '') +
+      '>' + (span > 1 ? '<span class="mapping-table__join" aria-hidden="true"></span>' : '') +
+      Ui.esc(field.report) + '</td>';
   }
 
-  // 對照表格裡選好的欄位下方寫報告上的名稱。同一種金額格式裡有兩個以上的位置對到同一個報告欄時，
+  // 欄位提示列出報告上的名稱。同一種金額格式裡有兩個以上的位置對到同一個報告欄時，
   // 來源欄在報告上不改名，而是合起來算出一欄，所以寫成這一欄用來算出報告上的哪一欄。
   // GL 的金額欄同時屬於單欄金額與借貸別的格式，所以不論選哪一種格式，GL 金額那一組都寫用來算出，
   // 這和報告保留來源欄、另外產生傳票金額欄的做法一致。TB 直接配對年度變動金額時，報告上就是這一欄改了名字。
   // 以後修改金額格式的定義時，要一起核對這個判斷。
-  function gridReportNoteHtml(fields, field) {
-    if (!field || !field.report) { return ''; }
-    var shared = Array.isArray(field.req) && fields.some(function (candidate) {
-      return candidate !== field && candidate.report === field.report && Array.isArray(candidate.req) &&
-        candidate.req.some(function (mode) { return field.req.indexOf(mode) >= 0; });
+  function gridReportHintAttributes(fields, assigned, editable, rde) {
+    var hints = [];
+    if (!editable && assigned.length) {
+      hints.push(MAPPING_COLUMN_LABEL + '：' + assigned.map(function (field) { return field.label; }).join('、'));
+    }
+    if (rde) { hints.push('攸關資料元素欄位：' + rde.label); }
+    assigned.forEach(function (field) {
+      if (!field.report) { return; }
+      var shared = Array.isArray(field.req) && fields.some(function (candidate) {
+        return candidate !== field && candidate.report === field.report && Array.isArray(candidate.req) &&
+          candidate.req.some(function (mode) { return field.req.indexOf(mode) >= 0; });
+      });
+      var text = (shared ? '用來算出：' : REPORT_COLUMN_LABEL + '：') + field.report;
+      if (hints.indexOf(text) < 0) { hints.push(text); }
     });
-    // 說明與欄名各佔一行，兩行都不斷行。欄名保持完整，才能拿來和報告的欄名對照。
-    return '<small class="map-grid__report">' +
-      Ui.esc(shared ? '用來算出：' : '報告上的名稱：') +
-      '<span class="map-grid__report-name">' + Ui.esc(field.report) + '</span></small>';
+    if (editable && assigned.length > 1) { hints.push('共用此來源欄，可在「簡易清單」調整'); }
+    if (!hints.length) { return ''; }
+    var hint = Ui.esc(hints.join('\n'));
+    return ' title="' + hint + '" aria-description="' + hint + '"';
+  }
+
+  function gridAssignmentHtml(kind, col, fields, assignable, assigned) {
+    var attributes = gridReportHintAttributes(fields, assigned, true);
+    if (assigned.length > 1) {
+      var labels = assigned.map(function (field) { return Ui.esc(field.label); }).join('、');
+      return '<td class="map-grid__cell is-assigned"' + attributes + '><span class="map-grid__shared">' + labels + '</span></td>';
+    }
+    var opts = '<option value="">（不對應）</option>' + assignable.map(function (field) {
+      return '<option value="' + field.key + '"' + (field === assigned[0] ? ' selected' : '') + '>' +
+        Ui.esc(field.label) + '</option>';
+    }).join('');
+    return '<td class="map-grid__cell' + (assigned.length ? ' is-assigned' : '') + '">' +
+      '<select class="map-grid__select" data-map-col="' + Ui.esc(col) +
+        '" aria-label="來源欄「' + Ui.esc(col) + '」對應的' + MAPPING_COLUMN_LABEL + '"' + attributes +
+        ' data-focus-key="map-grid-' + kind + '-' + Ui.esc(col) + '">' + opts + '</select></td>';
   }
 
   // 借方與貸方代碼不是來源欄，所以在表格下方另外寫出各自的值。
@@ -1580,60 +1626,7 @@
   }
 
   function twoDimMappingTable(kind, fields, importInfo, mappingState, mode) {
-    var columns = importInfo.columns || [];
-    var assignable = assignableFields(fields, mode);
-    var span = Math.max(columns.length, 1);
-
-    var assignRow = columns.map(function (col) {
-      var assigned = fieldForColumn(fields, mappingState, col);
-      var shared = assignable.filter(function (field) { return mappingState.draft[field.key] === col; });
-      if (shared.length > 1) {
-        return '<th class="map-grid__cell is-assigned"><span class="map-grid__shared">' +
-          shared.map(function (field) { return Ui.esc(field.label); }).join('、') +
-          '</span><small>共用此來源欄，可在「簡易清單」調整</small></th>';
-      }
-      var opts = '<option value="">（不對應）</option>' + assignable.map(function (f) {
-        return '<option value="' + f.key + '"' + (f.key === assigned ? ' selected' : '') + '>' +
-          Ui.esc(f.label) + '</option>';
-      }).join('');
-      return '<th class="map-grid__cell' + (assigned ? ' is-assigned' : '') + '">' +
-        '<select class="map-grid__select" data-map-col="' + Ui.esc(col) +
-          '" aria-label="來源欄「' + Ui.esc(col) + '」對應的 JET 欄位"' +
-          ' data-focus-key="map-grid-' + kind + '-' + Ui.esc(col) + '">' + opts + '</select>' +
-        gridReportNoteHtml(fields, assignable.filter(function (f) { return f.key === assigned; })[0]) +
-        '</th>';
-    }).join('');
-
-    var headRow = columns.map(function (col) {
-      return '<th class="map-grid__colname">' + Ui.esc(col) + '</th>';
-    }).join('');
-
-    var cache = sourceCache[kind];
-    var bodyHtml;
-    if (!cache || cache.batchId !== importInfo.batchId || (cache.loading && !cache.rows)) {
-      bodyHtml = '<tr><td class="map-grid__loading" colspan="' + span + '">載入預覽中…</td></tr>';
-    } else if (cache.error && !cache.rows) {
-      bodyHtml = '<tr><td class="map-grid__loading" colspan="' + span + '">預覽載入失敗</td></tr>';
-    } else if (cache.interruption && !cache.rows) {
-      bodyHtml = '<tr><td class="map-grid__loading" colspan="' + span + '">' + Ui.esc(cache.interruption) + '</td></tr>';
-    } else if (!cache.rows.length) {
-      bodyHtml = '<tr><td class="map-grid__loading" colspan="' + span + '">沒有資料列</td></tr>';
-    } else {
-      bodyHtml = cache.rows.map(function (row) {
-        return '<tr>' + columns.map(function (col, i) {
-          var cell = row[i];
-          return '<td class="map-grid__data' + (cell == null ? ' is-null' : '') + '">' +
-            (cell == null ? '∅' : Ui.esc(cell)) + '</td>';
-        }).join('') + '</tr>';
-      }).join('');
-    }
-
-    var note = sourcePagerHtml(kind, cache);
-
-    return '<div class="map-grid-wrap" data-preserve-scroll="map-grid-' + kind + '"><table class="map-grid">' +
-      '<thead><tr class="map-grid__assign">' + assignRow + '</tr>' +
-      '<tr class="map-grid__head">' + headRow + '</tr></thead>' +
-      '<tbody>' + bodyHtml + '</tbody></table></div>' + note +
+    return sourceGridHtml(kind, fields, importInfo, mappingState.draft, mode, null) +
       (kind === 'gl' && !mappingState.draft.approvalDate
         ? '<label class="map-date-purpose"><input type="checkbox" data-approval-same-date data-focus-key="gl-approval-same-date"' +
           (glOptions().approvalDateMode === 'sameAsGlDate' ? ' checked' : '') + '>核准日與總帳日期相同</label>' : '');
@@ -1759,7 +1752,7 @@
       return field.sourceColumn === sourceColumn;
     });
     if (rde) {
-      return { attribute: 'data-focus-mapping-option', value: 'rde-type-' + sourceColumn };
+      return { attribute: 'data-focus-mapping-option', value: rdeColumnFocusKey(sourceColumn) };
     }
     var key = Object.keys(draft).find(function (candidate) {
       return candidate !== 'drCrDebitCode' && candidate !== 'drCrCreditCode' && draft[candidate] === sourceColumn;
@@ -1867,6 +1860,7 @@
         '<div class="map-layout map-layout--grid" data-motion-key="map-layout-' + kind + '"' + mapLayoutPanelAttributes(kind) + '>' +
           '<div class="map-layout__main">' +
             twoDimMappingTable(kind, fields, importInfo, mappingState, mode) +
+            (kind === 'gl' ? lineItemNote(mappingState.draft.lineItem, true) : '') +
             literalHtml +
           '</div>' +
         '</div>' +
@@ -1878,12 +1872,22 @@
       '</section>';
   }
 
+  function lineItemNote(source, grid) {
+    var note = '同一傳票號碼的分錄依匯入順序從 1 開始編號';
+    if (source) {
+      note = grid
+        ? Ui.esc(source) + ' <button type="button" class="btn btn--ghost btn--tiny" data-action="auto-line-item">改用自動編號</button>'
+        : '若要依傳票號碼從 1 重新編號，請選「自動編號」';
+    }
+    return '<span class="mapping-item-note">' + (grid ? '傳票文件項次　' + (source ? '' : '自動編號。') : '') + note + '</span>';
+  }
+
   function classicEditSection(kind, title, fields, modes, importInfo, mappingState, mode, committed, matches) {
     var banner = mappingBannerHtml(kind, mappingState, committed, matches);
 
     var eligibility = mappingCommitEligibility(fields, mode, mappingState, kind);
     var shownFields = fieldsForMode(fields, mode);
-    var rows = shownFields.map(function (field, index) {
+    var table = mappingTableHtml(shownFields, function (field, reportCell) {
       var required = !field.literal && Ui.isRequired(field, mode);
       var current = mappingState.draft[field.key] || '';
 
@@ -1909,6 +1913,7 @@
           '" aria-label="' + Ui.esc(field.label) + '的來源欄"' +
           ' data-focus-key="mapping-' + kind + '-' + field.key + '">' +
           options + '</select>';
+        if (kind === 'gl' && field.key === 'lineItem') { control += lineItemNote(current, false); }
       }
 
       // 必填欄位在自己那一列標「必填」，還沒選時標籤是琥珀色。借方代碼與貸方代碼只要填一個，
@@ -1917,9 +1922,9 @@
           '<td class="mapping-table__label">' + field.label +
             (field.literal ? ' <em class="mapping-table__req-tag">借貸代碼至少填一個</em>' : required ? ' <em class="mapping-table__req-tag">必填</em>' : '') + '</td>' +
           '<td>' + control + '</td>' +
-          reportCellHtml(shownFields, index) +
+          reportCell +
         '</tr>';
-    }).join('');
+    });
 
     var actions =
       '<button type="button" class="jet-view jet-view--preview panel__action--start" data-action="preview-source-' + kind +
@@ -1940,10 +1945,8 @@
         modeGroupHtml(kind, modes, mode) +
         requiredSummaryHtml(eligibility, mappingState, kind, false) +
         '<div class="map-layout" data-motion-key="map-layout-' + kind + '"' + mapLayoutPanelAttributes(kind) + '>' +
-          '<div class="map-layout__main mapping-table-wrap" data-preserve-scroll="mapping-table-' + kind + '"><table class="mapping-table">' +
-            '<thead><tr><th>JET 欄位</th><th>來源欄位</th><th>報告上的名稱</th></tr></thead>' +
-            '<tbody>' + rows + '</tbody>' +
-          '</table></div>' +
+          '<div class="map-layout__main mapping-table-wrap" data-preserve-scroll="mapping-table-' + kind + '">' +
+            table + '</div>' +
         '</div>' +
         (kind === 'gl' ? glOptionsHtml(importInfo, mappingState) : '') +
         optionProblemsHtml(eligibility, kind) +
@@ -1954,7 +1957,7 @@
   }
 
   // mapping.commit.gl 另外帶的欄位。只有配對了過帳狀態時才帶 postingStatusPolicy，因為後端規定未配對時不得提供。
-  // rdeFields 只送使用者勾選的欄位，新勾選的欄位不帶 fieldId。
+  // rdeFields 只送使用者選用的欄位。新欄位不帶 fieldId。
   function glCommitPayload(mapping, mode) {
     var options = glOptions();
     var payload = {
@@ -2215,15 +2218,21 @@
       });
     });
 
-    section.querySelectorAll('[data-rde-column]').forEach(function (checkbox) {
-      checkbox.addEventListener('change', function () {
-        var column = checkbox.getAttribute('data-rde-column');
-        var fields = (glOptions().rdeFields || []).filter(function (f) {
-          return f.sourceColumn !== column;
-        });
-        if (checkbox.checked) {
-          // 新勾選的欄位刻意不帶 fieldId：後端只接受目前案件既有的 stable ID，新欄一律由後端產生。
-          fields.push({ sourceColumn: column, label: column, valueType: 'text' });
+    section.querySelectorAll('[data-rde-column]').forEach(function (select) {
+      select.addEventListener('change', function () {
+        var column = select.getAttribute('data-rde-column');
+        var setting = select.value;
+        if (setting === 'createdDate') { selectCreationDateRde(column); return; }
+        pendingCreationDate = null;
+        var fields = (glOptions().rdeFields || []).slice();
+        var index = fields.findIndex(function (field) { return field.sourceColumn === column; });
+        if (!setting) {
+          if (index >= 0) { fields.splice(index, 1); }
+        } else if (index >= 0) {
+          fields[index] = Object.assign({}, fields[index], { valueType: setting });
+        } else {
+          // 新欄的識別碼由後端產生。改資料類型時保留原欄位的名稱、順序與識別碼。
+          fields.push({ sourceColumn: column, label: column, valueType: setting });
         }
         Store.patchGlMappingOptions({ rdeFields: fields });
       });
@@ -2242,8 +2251,6 @@
       });
     });
 
-    var creationDate = section.querySelector('[data-rde-created-date]');
-    if (creationDate) { creationDate.addEventListener('change', function () { selectCreationDateRde(creationDate.value); }); }
     var creationRequest = currentCreationDateRequest();
     var confirmCreation = section.querySelector('[data-action="confirm-created-date"]');
     if (confirmCreation) { confirmCreation.addEventListener('click', function () {
@@ -2293,22 +2300,15 @@
               : field;
           })
         });
+        // 改名後原先的確認提示已失效。還原選單時保留正在輸入的文字與焦點。
+        if (creationRequest && pendingCreationDate === creationRequest && !currentCreationDateRequest()) {
+          var row = confirmCreation.closest('.rde-field');
+          row.querySelector('[data-rde-column]').value = creationRequest.valueType;
+          row.querySelector('[data-motion-key="created-date-confirm"]').remove();
+        }
         // 名稱是否空白會影響「確認配對」能不能按，以及待補提示的內容，所以就地更新，失焦時也不重建整步。
         // 如果在 blur 後延遲重建，滑鼠直接點確認鈕時，按鈕會在按下與放開之間被換掉。
         refreshMappingDerived(section, 'gl', Ui.GL_FIELDS);
-      });
-    });
-
-    section.querySelectorAll('[data-rde-type]').forEach(function (select) {
-      select.addEventListener('change', function () {
-        var column = select.getAttribute('data-rde-type');
-        Store.patchGlMappingOptions({
-          rdeFields: (glOptions().rdeFields || []).map(function (field) {
-            return field.sourceColumn === column
-              ? Object.assign({}, field, { valueType: select.value })
-              : field;
-          })
-        });
       });
     });
   }
@@ -2369,6 +2369,7 @@
   function bindMappingSection(container, kind, fields) {
     var section = container.querySelector('[data-bind="mapping-' + kind + '"]');
     if (!section) { return; }
+    Ui.bindColumnResize(section.querySelector('table.map-grid'));
 
     // 設定修改後，各組錯誤與「前往設定」按鈕都保留，只另外標明需要重新確認，避免使用者把上一次的錯誤當成目前設定的結果。
     section.addEventListener('change', function () {
@@ -2416,7 +2417,17 @@
       }, 0);
     });
 
-    // 摘要卡上的動作有重新配對（展開編輯）與資料預覽。
+    var listButton = section.querySelector('[data-mapping-list]');
+    if (listButton) {
+      var committedMapping = Store.getState().mapping[kind].committed;
+      var list = section.querySelector('.mapping-summary__list');
+      listButton.addEventListener('click', function () {
+        list.hidden = !list.hidden;
+        listButton.setAttribute('aria-expanded', String(!list.hidden));
+        if (list.hidden) { openMappingLists.delete(committedMapping); } else { openMappingLists.add(committedMapping); }
+      });
+    }
+
     // 摘要卡和編輯畫面會互換，按下的按鈕也跟著消失，所以展開時把焦點交給編輯畫面的第一個控制項。
     var remapBtn = section.querySelector('[data-action="remap-' + kind + '"]');
     if (remapBtn) {
@@ -2441,9 +2452,16 @@
       });
     });
 
-    // 標頭下拉選單：把來源欄指派給 JET 欄位，維持一對一，字面值欄不算欄位指派。
+    // 來源欄下方的選單把來源欄指派給 JET 欄位，字面值欄不算欄位指派。
     // bump 整步重繪後的捲動與焦點，由 renderContent 依 data-preserve-scroll 與焦點識別屬性統一還原。
     var literalKeys = fields.filter(function (f) { return f.literal; }).map(function (f) { return f.key; });
+    var autoItem = section.querySelector('[data-action="auto-line-item"]');
+    if (autoItem) {
+      autoItem.addEventListener('click', function () {
+        markMappingCommitErrorModified(kind, section);
+        Store.setMappingDraft(kind, 'lineItem', '');
+      });
+    }
     section.querySelectorAll('[data-map-col]').forEach(function (sel) {
       sel.addEventListener('change', function () {
         Store.assignColumnToField(kind, sel.getAttribute('data-map-col'), sel.value, literalKeys);

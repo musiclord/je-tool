@@ -69,8 +69,8 @@ const GL_DETAILS = [
 function glPage(rows, totalCount) {
   return { dataset: 'gl', columns: GL_DETAILS.map(column => column.key), columnDetails: GL_DETAILS, rows, totalCount };
 }
-async function glPreview() {
-  const f = F.dataPreviewFixture();
+async function glPreview(options) {
+  const f = F.dataPreviewFixture(options);
   f.enterWorkflow(); await settle();
   const requests = () => f.requests.filter(request => request.action === 'queryDataPreview');
   requests()[0].resolve({ columns: ['voucherNumber'], rows: [['FIRST']], totalCount: 1 }); await settle();
@@ -78,6 +78,159 @@ async function glPreview() {
   requests().at(-1).resolve(glPage([['JV-1', LONG_DESCRIPTION, '10'], ['JV-2', '短摘要', '20']], 201)); await settle();
   return { ...f, requests, table: () => f.body().querySelector('table') };
 }
+
+test('table outlines stay inside the native scroll area, including the first pixel', () => {
+  const css = F.readWwwroot('css/app.css');
+  for (const selector of ['.preview-table__wrap', '.map-grid-wrap', '.account-editor__table', '.dev-panel__grid']) {
+    const rule = css.split(selector + ' {')[1].split('}')[0];
+    assert.doesNotMatch(rule, /border:\s*1px/, selector);
+  }
+});
+
+test('the left edge is part of the native table scroller and only a primary drag there resizes the preview', async () => {
+  const f = await glPreview();
+  const edge = f.aside().querySelector('.data-preview__resize');
+  const css = F.readWwwroot('css/app.css');
+  const rule = selector => css.split(selector + ' {')[1]?.split('}')[0] || '';
+  assert.match(rule('.data-preview__body'), /padding-inline-start:\s*var\(--preview-grip\)/);
+  assert.doesNotMatch(rule('.data-preview__body'), /(?:border|margin)-inline-start/);
+  assert.match(rule('.data-preview__resize'), /pointer-events:\s*none/);
+  assert.match(rule('.data-preview__gutter'), /position:\s*sticky/);
+  assert.equal(f.body().querySelector('.data-preview__gutter')?.getAttribute('aria-hidden'), 'true');
+  f.aside().getBoundingClientRect = () => ({ width: 436 });
+  edge.getBoundingClientRect = () => ({ left: 844, right: 851 });
+  for (const [x, button] of [[844, 1], [850, 1], [844, 2], [851, 0], [950, 0]]) {
+    const event = f.body().dispatch('pointerdown', { button, pointerId: 4, clientX: x });
+    assert.equal(event.defaultPrevented, false);
+    assert.ok(!f.dom.document.body.classList.contains('is-resizing-preview'));
+  }
+  f.aside().querySelector('[data-ds="pbcGl"]').fire('click');
+  f.requests().at(-1).resolve({ columns: ['Doc'], rows: [['V1']], totalCount: 1 });
+  await settle();
+  assert.equal(f.aside().querySelector('.data-preview__resize'), edge);
+  assert.ok(f.table().parentElement === f.body());
+  const gutter = f.body().querySelector('.data-preview__gutter');
+  assert.ok(gutter);
+  for (const x of [844, 850]) {
+    const event = gutter.dispatch('pointerdown', { button: 0, pointerId: 4, clientX: x });
+    assert.equal(event.defaultPrevented, true);
+    assert.ok(f.dom.document.body.classList.contains('is-resizing-preview'));
+    gutter.dispatch('pointerup', { pointerId: 4 });
+  }
+});
+
+test('middle, secondary and non-primary presses leave preview and column handles idle', async () => {
+  const f = await glPreview();
+  const panel = f.body();
+  f.aside().querySelector('.data-preview__resize').getBoundingClientRect = () => ({ left: 700, right: 707 });
+  f.aside().getBoundingClientRect = () => ({ width: 436 });
+  for (const handle of [panel, handleOf(f.table(), '傳票摘要_JE')]) {
+    for (const input of [{ button: 1 }, { button: 2 }, { button: 0, isPrimary: false }]) {
+      const event = handle.dispatch('pointerdown', { ...input, pointerId: 8, clientX: 700 });
+      assert.equal(event.defaultPrevented, false);
+      assert.equal(event.propagationStopped, false);
+      assert.ok(!f.dom.document.body.classList.contains('is-resizing-preview'));
+      assert.ok(!f.dom.document.body.classList.contains('is-resizing-column'));
+    }
+  }
+});
+
+test('middle scrolling stays with the table where the gesture began, even across the splitter', async () => {
+  const f = await glPreview(), preview = f.body();
+  const center = f.dom.content.appendChild(f.dom.element('div', { class: 'map-grid-wrap' }));
+  const frames = new Map();
+  let seq = 0;
+  f.window.requestAnimationFrame = cb => { frames.set(++seq, cb); return seq; };
+  f.window.cancelAnimationFrame = id => frames.delete(id);
+  function step(time) {
+    const batch = [...frames.values()]; frames.clear();
+    batch.forEach(cb => cb(time));
+  }
+  for (const wrap of [preview, center]) {
+    sizeCell(wrap, 1500, 400);
+    wrap.scrollLeft = wrap.scrollTop = 0;
+  }
+  const edge = preview.querySelector('.data-preview__gutter');
+  const start = { button: 1, clientX: 1060, clientY: 280 };
+  assert.equal(edge.dispatch('mousedown', start).defaultPrevented, true);
+  edge.dispatch('mouseup', start);
+  edge.dispatch('mousemove', { clientX: 1180, clientY: 280 });
+  step(16); step(32);
+  assert.ok(preview.scrollLeft > 0);
+  assert.equal(center.scrollLeft, 0);
+  const right = preview.scrollLeft;
+  center.dispatch('mousemove', { clientX: 904, clientY: 280 });
+  step(48);
+  assert.ok(preview.scrollLeft < right);
+  assert.equal(center.scrollLeft, 0);
+  preview.dispatch('keydown', { key: 'Escape' });
+  assert.equal(frames.size, 0);
+  const left = preview.scrollLeft;
+  center.dispatch('mousedown', { ...start, clientX: 800 });
+  edge.dispatch('mousemove', { ...start, buttons: 4 });
+  step(64); step(80);
+  assert.ok(center.scrollLeft > 0);
+  assert.equal(preview.scrollLeft, left);
+  edge.dispatch('mouseup', start);
+  assert.equal(frames.size, 0);
+  sizeCell(center, 400, 400);
+  assert.equal(center.dispatch('mousedown', start).defaultPrevented, false);
+  assert.equal(edge.dispatch('mousedown', { ...start, button: 0 }).defaultPrevented, false);
+});
+
+test('middle scrolling leaves the start point invisible and uses a system cursor', () => {
+  const css = require('node:fs').readFileSync(require('node:path').join(__dirname, '../../JET/wwwroot/css/app.css'), 'utf8');
+  const rules = css.match(/\.table-scroll-anchor[^{]*\{[^}]*\}/g).join(' ');
+  assert.doesNotMatch(rules, /\b(?:background|border|box-shadow|outline|url)\b/);
+  assert.match(rules, /cursor:\s*all-scroll/);
+});
+
+test('clicking again, replacing a table or leaving the page ends middle scrolling', async () => {
+  const f = await glPreview(), wrap = sizeCell(f.body(), 700, 400);
+  const start = { button: 1, clientX: 700, clientY: 110 };
+  let frame = null;
+  f.window.requestAnimationFrame = cb => { frame = cb; return 1; };
+  f.window.cancelAnimationFrame = () => { frame = null; };
+  for (const target of ['input', 'select', 'textarea']) {
+    const control = wrap.appendChild(f.dom.element(target));
+    assert.equal(control.dispatch('mousedown', start).defaultPrevented, false);
+  }
+  for (const end of ['mousedown', 'visibilitychange', 'detach']) {
+    wrap.dispatch('mousedown', start);
+    wrap.dispatch('mouseup', start);
+    assert.ok(frame);
+    if (end === 'detach') { wrap.remove(); frame(40); }
+    else wrap.dispatch(end, start);
+    assert.equal(frame, null);
+    assert.equal(f.dom.document.body.querySelector('.table-scroll-anchor'), null);
+  }
+});
+
+test('a resize follows only its initiating pointer and stops on lost capture', async () => {
+  const f = await glPreview();
+  const aside = f.aside(), panel = f.body();
+  aside.querySelector('.data-preview__resize').getBoundingClientRect = () => ({ left: 500, right: 507 });
+  aside.getBoundingClientRect = () => ({ width: 436 });
+  aside.style.setProperty = function (key, value) { this[key] = value; };
+  const table = f.table(), col = handleOf(table, '傳票摘要_JE');
+  headerOf(table, '傳票摘要_JE').getBoundingClientRect = () => ({ width: 120 });
+  for (const [handle, read, expected] of [
+    [panel, () => aside.style['--data-preview-width'], '396px'],
+    [col, () => widthOf(table, '傳票摘要_JE'), '160px']
+  ]) {
+    handle.dispatch('pointerdown', { button: 0, clientX: 500, pointerId: 7 });
+    handle.dispatch('pointermove', { clientX: 440, pointerId: 8 });
+    assert.ok(!read());
+    handle.dispatch('pointerup', { pointerId: 8 });
+    handle.dispatch('pointermove', { clientX: 540, pointerId: 7 });
+    assert.equal(read(), expected);
+    handle.dispatch('lostpointercapture', { pointerId: 7 });
+    handle.dispatch('pointermove', { clientX: 420, pointerId: 7 });
+    assert.equal(read(), expected);
+    assert.ok(!f.dom.document.body.classList.contains('is-resizing-preview'));
+    assert.ok(!f.dom.document.body.classList.contains('is-resizing-column'));
+  }
+});
 
 test('column widths distinguish literal separators and built-in property names in source headers', () => {
   const f = F.usageJourneyFixture();
@@ -117,6 +270,144 @@ test('dragging a preview column edge widens that column and shows the full text 
   assert.equal(handleOf(table, '傳票摘要_JE').getAttribute('aria-valuenow'), '280');
   assert.equal(f.requests().length, sent, 'resizing a column never asks the backend');
   assert.doesNotMatch(JSON.stringify(plain(f.store.getState())), /280/, 'the width is not written into the case state');
+});
+
+test('dragging the second edge follows the pointer without reallocating the first or later columns', async () => {
+  const f = await glPreview();
+  const table = f.table(), heads = table.querySelectorAll('thead th');
+  const original = [160.75, 323.5, 123.75];
+  heads.forEach((th, i) => { th.getBoundingClientRect = () => ({ width: original[i] }); });
+  const handle = handleOf(table, '傳票摘要_JE');
+  const layout = () => [table.style.width, ...heads.map(th => th.style.width)];
+  handle.fire('pointerdown', { clientX: 810, pointerId: 7, button: 0 });
+  handle.fire('pointermove', { clientX: 785, pointerId: 7 });
+  assert.deepEqual(layout(), ['583.5px', '160.75px', '299px', '123.75px']);
+  assert.equal(table.style.tableLayout, 'fixed');
+  assert.equal(parseFloat(table.style.minWidth), 0, 'the browser must not redistribute the spare width');
+  handle.fire('pointermove', { clientX: 824, pointerId: 7 });
+  assert.deepEqual(layout(), ['622.5px', '160.75px', '338px', '123.75px']);
+  handle.fire('pointerup', { clientX: 824, pointerId: 7 });
+  assert.deepEqual(layout(), ['622.5px', '160.75px', '338px', '123.75px']);
+  handleOf(table, '傳票號碼_JE').fire('keydown', { key: 'ArrowRight' });
+  assert.deepEqual(layout(), ['638.75px', '177px', '338px', '123.75px']);
+  handle.fire('dblclick');
+  assert.deepEqual(layout(), ['624.25px', '177px', '323.5px', '123.75px']);
+  handleOf(table, '傳票號碼_JE').fire('dblclick');
+  assert.deepEqual(layout(), ['', '', '', '']);
+  assert.equal(table.style.tableLayout, '');
+  assert.equal(table.style.minWidth, '');
+});
+
+test('the last column fills the viewport without changing the dragged edge or saving the spare width', async () => {
+  const resize = F.fakeCharts();
+  const f = await glPreview({ ResizeObserver: resize.ResizeObserver });
+  const table = f.table(), wrap = table.parentElement, heads = table.querySelectorAll('thead th');
+  wrap.clientWidth = 800;
+  heads.forEach((th, i) => { th.getBoundingClientRect = () => ({ width: [200, 400, 200][i] }); });
+  const handle = handleOf(table, '傳票摘要_JE');
+  const last = handleOf(table, '傳票金額_JE');
+  const layout = () => [table.style.width, ...heads.map(th => th.style.width)];
+  handle.fire('pointerdown', { clientX: 600, pointerId: 7, button: 0 });
+  handle.fire('pointermove', { clientX: 450, pointerId: 7 });
+  assert.deepEqual(layout(), ['800px', '200px', '250px', '350px']);
+  handle.fire('pointerup', { clientX: 450, pointerId: 7 });
+  assert.deepEqual(layout(), ['800px', '200px', '250px', '350px']);
+  assert.equal(last.getAttribute('aria-valuenow'), '350');
+  last.fire('keydown', { key: 'ArrowLeft' });
+  assert.deepEqual(layout(), ['800px', '200px', '250px', '350px']);
+  wrap.clientWidth = 540;
+  resize.observers[0].trigger();
+  assert.deepEqual(layout(), ['650px', '200px', '250px', '200px']);
+  wrap.clientWidth = 850;
+  resize.observers[0].trigger();
+  assert.deepEqual(layout(), ['850px', '200px', '250px', '400px']);
+  last.fire('keydown', { key: 'ArrowRight' });
+  assert.deepEqual(layout(), ['866px', '200px', '250px', '416px']);
+  last.fire('dblclick');
+  assert.deepEqual(layout(), ['850px', '200px', '250px', '400px']);
+  handle.fire('dblclick');
+  assert.deepEqual(layout(), ['', '', '', '']);
+  assert.equal(resize.observers[0].observed.length, 0);
+});
+
+test('the preview divider does not add horizontal overflow when a column is narrowed', async () => {
+  const f = await glPreview();
+  const table = f.table();
+  f.body().clientWidth = 367;
+  f.window.getComputedStyle = element => element === f.body() ? { paddingLeft: '7px', paddingRight: '0px' } : {};
+  table.querySelectorAll('thead th').forEach(th => { th.getBoundingClientRect = () => ({ width: 120 }); });
+  drag(table, '傳票摘要_JE', 120, 90);
+  assert.equal(table.style.width, '360px');
+  assert.equal(widthOf(table, '傳票金額_JE'), '150px');
+});
+
+test('a blocked first drag at the last edge does not fix the widths of future pages', async () => {
+  const f = await glPreview();
+  const table = f.table();
+  table.parentElement.clientWidth = 360;
+  table.querySelectorAll('thead th').forEach(th => { th.getBoundingClientRect = () => ({ width: 120 }); });
+  drag(table, '傳票金額_JE', 360, 266);
+  assert.equal(table.style.tableLayout || '', '');
+  assert.equal(table.classList.contains('has-column-widths'), false);
+  assert.equal(widthOf(table, '傳票金額_JE'), '');
+});
+
+test('shrinking a scrolled table keeps the visible left edge and fills through the right edge', async () => {
+  const f = await glPreview();
+  const table = f.table(), wrap = table.parentElement;
+  wrap.clientWidth = 400;
+  wrap.scrollLeft = 200;
+  table.querySelectorAll('thead th').forEach(th => { th.getBoundingClientRect = () => ({ width: 200 }); });
+  const handle = handleOf(table, '傳票摘要_JE');
+  handle.fire('pointerdown', { clientX: 400, pointerId: 7, button: 0 });
+  handle.fire('pointermove', { clientX: 340, pointerId: 7 });
+  assert.equal(table.style.width, '600px');
+  assert.equal(widthOf(table, '傳票摘要_JE'), '140px');
+  assert.equal(widthOf(table, '傳票金額_JE'), '260px');
+  handle.fire('pointerup', { clientX: 340, pointerId: 7 });
+  assert.equal(table.style.width, '600px');
+  assert.equal(wrap.scrollLeft, 200);
+  assert.equal(widthOf(table, '傳票金額_JE'), '260px');
+  handle.fire('keydown', { key: 'ArrowRight' });
+  assert.equal(widthOf(table, '傳票金額_JE'), '244px');
+  assert.equal(table.style.width, '600px');
+  wrap.scrollLeft = 50;
+  handle.fire('keydown', { key: 'ArrowLeft' });
+  assert.equal(table.style.width, '540px');
+  assert.equal(widthOf(table, '傳票金額_JE'), '200px');
+  handle.fire('dblclick');
+  assert.equal(table.style.width, '');
+  assert.equal(table.style.marginRight || '', '');
+});
+
+test('a naturally very wide or narrow column never jumps in the opposite direction at the size limits', async () => {
+  const f = await glPreview();
+  const table = f.table();
+  table.querySelectorAll('thead th').forEach((th, i) => { th.getBoundingClientRect = () => ({ width: [44, 1800, 120][i] }); });
+  const long = handleOf(table, '傳票摘要_JE');
+  const short = handleOf(table, '傳票號碼_JE');
+  long.fire('keydown', { key: 'ArrowRight' });
+  assert.equal(widthOf(table, '傳票摘要_JE'), '1800px');
+  long.fire('keydown', { key: 'ArrowLeft' });
+  assert.equal(widthOf(table, '傳票摘要_JE'), '1784px');
+  short.fire('keydown', { key: 'ArrowLeft' });
+  assert.equal(widthOf(table, '傳票號碼_JE'), '44px');
+  short.fire('keydown', { key: 'ArrowRight' });
+  assert.equal(widthOf(table, '傳票號碼_JE'), '60px');
+});
+
+test('a fixed preview keeps long amounts readable after paging even when only the description was resized', async () => {
+  const f = await glPreview();
+  drag(f.table(), '傳票摘要_JE', 100, 260);
+  f.aside().querySelector('[data-page-next]').fire('click');
+  f.requests().at(-1).resolve(glPage([['JV-201', '摘要', '123456789012.3456']], null));
+  await settle();
+  const [amount] = columnCells(f.table(), '傳票金額_JE');
+  assert.equal(amount.textContent, '123,456,789,012.3456');
+  assert.equal(amount.getAttribute('title'), '123,456,789,012.3456');
+  assert.ok(!amount.classList.contains('is-column-sized'));
+  handleOf(f.table(), '傳票摘要_JE').fire('dblclick');
+  assert.equal(amount.getAttribute('title'), null);
 });
 
 test('a dragged preview width survives the next page and a trip to another dataset', async () => {
@@ -284,6 +575,45 @@ test('an opened preview cell returns to one line on the next page and when the c
 // 第四步的分頁明細表
 // ---------------------------------------------------------------------------
 
+// 來源欄 A 的顯示名稱「傳票金額」和標準欄同名，報告欄名會補上「（A）」。
+// 另一欄直接命名為「傳票金額（A）」時，兩欄的報告欄名相同，欄位識別碼仍不同。
+const SAME_LABEL_COLUMNS = [
+  { key: 'rde.11111111111111111111111111111111', label: '傳票金額（A）_JE', valueType: 'amount', isCustom: true },
+  { key: 'rde.22222222222222222222222222222222', label: '傳票金額（A）_JE', valueType: 'amount', isCustom: true }
+];
+const SAME_LABEL_VALUES = { 'rde.11111111111111111111111111111111': 12, 'rde.22222222222222222222222222222222': 34 };
+
+function checkIndependentWidths(table, row) {
+  const headers = table.querySelectorAll('thead th').slice(-2);
+  const cells = row.querySelectorAll('td').slice(-2);
+  assert.deepEqual(headers.map(th => th.textContent), ['傳票金額（A）_JE', '傳票金額（A）_JE']);
+  assert.ok(headers.every(th => !th.querySelector('.th-sort')), 'custom fields cannot be sorted');
+  assert.deepEqual(cells.map(td => td.textContent), ['12.00', '34.00']);
+  drag(table, '傳票金額（A）_JE', 100, 260);
+  assert.deepEqual(headers.map(th => th.style.width || ''), ['280px', '']);
+  assert.deepEqual(cells.map(td => td.style.width || ''), ['280px', '']);
+  headers[1].querySelector('[data-column-resize]').fire('dblclick');
+  assert.equal(cells[0].style.width, '280px', 'resetting the other column leaves the first width alone');
+}
+
+test('sample details keep separate widths for two RDE columns with the same report name', async () => {
+  const f = F.usageJourneyFixture('validate', { bubbles: true });
+  const data = F.validationResultData();
+  data.infSamplingTest.sampleSize = 1;
+  f.store.setResult('validate', data);
+  const root = f.draw(), sample = root.querySelector('[data-dynamic-page="inf"]');
+  const detail = sample.closest('.rule-detail');
+  root.querySelectorAll('[data-action="toggle-detail"]').find(button =>
+    detail.getAttribute('data-bind') === 'rule-detail-' + button.getAttribute('data-scope') + '-' + button.getAttribute('data-idx')).fire('click');
+  f.request('queryInfSamplePage').resolve({
+    columns: [{ key: 'voucherNumber', label: '傳票號碼_JE', valueType: 'text', sortable: true },
+      ...SAME_LABEL_COLUMNS.map(column => ({ ...column, sortable: false }))],
+    rows: [{ voucherNumber: 'JV-1', customValues: SAME_LABEL_VALUES }], totalCount: 1, nextCursor: null
+  });
+  await settle();
+  checkIndependentWidths(sample.querySelector('table'), sample.querySelector('tbody tr'));
+});
+
 test('a step four detail width stays after the next page and after switching to another step and back', async () => {
   const f = F.usageJourneyFixture('validate', { bubbles: true });
   const data = F.validationResultData();
@@ -390,6 +720,22 @@ function voucherJourney() {
   const f = F.remapFilterPreviewFixture();
   return { ...f, requestsOf: action => f.requests.filter(request => request.action === action) };
 }
+
+test('voucher entries keep separate widths for two RDE columns with the same report name', async () => {
+  const f = F.usageJourneyFixture('filter');
+  const preview = {
+    voucherRequest: { scenarioPosition: 1, scenarioRevision: 'r1', populationScope: 'auditPeriod' },
+    voucherPage: { queryRevision: 'q1', columns: SAME_LABEL_COLUMNS, totalCount: 1, nextCursor: null,
+      rows: [{ voucherNumber: 'JV-1', glDate: '2025-01-01', hitRowCount: 1, totalRowCount: 1, voucherTotal: 5 }] }
+  };
+  f.dom.content.innerHTML = f.window.JetUi.FilterVouchers.summary(preview);
+  f.window.JetUi.FilterVouchers.mount(f.$('.filter-voucher-host'), preview);
+  f.$('[data-voucher-row="0"]').onclick();
+  f.request('queryFilterVoucherRowsPage').resolve({ queryRevision: 'q1', columns: SAME_LABEL_COLUMNS, nextCursor: null,
+    rows: [{ lineItem: '1', isHit: true, amount: 5, customValues: SAME_LABEL_VALUES }] });
+  await settle();
+  checkIndependentWidths(f.$('table.voucher-table'), f.$('tr.voucher-table__entry'));
+});
 
 test('a step five voucher summary width covers the entries, survives the next voucher page and resets on double click', async () => {
   const f = voucherJourney();

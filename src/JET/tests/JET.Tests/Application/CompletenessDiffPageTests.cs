@@ -10,6 +10,35 @@ public sealed class CompletenessDiffPageTests(DemoProjectFixture fixture)
     : IClassFixture<DemoProjectFixture>
 {
     [Fact]
+    public async Task IncludeMatched_ReturnsBalancedAccountsWithPagingAndSearch()
+    {
+        const string action = "query.completenessDiffPage";
+        var page = await fixture.Host.DispatchAsync(action, """{"includeMatched":true,"pageSize":1}""");
+        var first = Assert.Single(page.GetProperty("rows").EnumerateArray());
+        Assert.True(page.GetProperty("totalCount").GetInt64() > 1);
+        Assert.Equal(first.GetProperty("tbAmount").GetDecimal(), first.GetProperty("glAmount").GetDecimal());
+        Assert.Equal(0m, first.GetProperty("diff").GetDecimal());
+        var number = first.GetProperty("accountNumber").GetString();
+        Assert.False(string.IsNullOrWhiteSpace(number));
+        var cursor = page.GetProperty("nextCursor").GetString();
+        Assert.NotNull(cursor);
+        var next = await fixture.Host.DispatchAsync(action,
+            JsonSerializer.Serialize(new { includeMatched = true, pageSize = 1, cursor }));
+        Assert.NotEqual(number, Assert.Single(next.GetProperty("rows").EnumerateArray()).GetProperty("accountNumber").GetString());
+        var found = await fixture.Host.DispatchAsync(action,
+            JsonSerializer.Serialize(new { includeMatched = true, search = number, sort = new { key = "accountNumber", direction = "desc" } }));
+        Assert.Contains(found.GetProperty("rows").EnumerateArray(), row => row.GetProperty("accountNumber").GetString() == number);
+    }
+
+    [Fact]
+    public async Task IncludeMatched_RejectsNonBoolean()
+    {
+        var error = await Assert.ThrowsAsync<JetActionException>(() => fixture.Host.DispatchAsync(
+            "query.completenessDiffPage", """{"includeMatched":"false"}"""));
+        Assert.Equal(JetErrorCodes.InvalidPayload, error.Code);
+    }
+
+    [Fact]
     public async Task WalkAllPages_EqualsFullSet_NoGapNoDupOrderStable()
     {
         var all = new List<string>();

@@ -335,13 +335,13 @@
   // 目前呼叫 num() 的地方都是金額（tbAmount、glAmount、debit、credit）。之後如果要顯示計數，請改用 Ui.countText。
   function num(v) { return Ui.money(v); }
 
-  // 明細查詢規格：id 對應 fetchPage 與 columns，供共用分頁取得每一頁。
-  // fetchPage 只發送對應的 query.*Page action 並回傳 { rows, nextCursor }。columns 是每欄的取值函式，把資料列轉成儲存格內容。
-  // 這裡只負責呼叫 action，差異計算、命中判斷與 SQL 都在後端。金額換算與借貸文字由後端的資料列決定，前端只負責格式化。
-  var DETAIL_PAGE_SPECS = {
-    completeness: {
+  // 全科目與差異明細共用同一組欄位。搜尋、排序與換頁都沿用展開時的查詢範圍。
+  function completenessPageSpec(includeMatched) {
+    return {
       fetchPage: function (cursor, sort, search) {
-        return global.JetApi.queryCompletenessDiffPage({ cursor: cursor, pageSize: 200, sort: sort || null, search: search || null });
+        var request = { cursor: cursor, pageSize: Ui.TABLE_PAGE_SIZE, sort: sort || null, search: search || null };
+        if (includeMatched) { request.includeMatched = true; }
+        return global.JetApi.queryCompletenessDiffPage(request);
       },
       columns: [
         function (r) { return r.accountNumber || ''; },
@@ -350,7 +350,15 @@
         amountColumn(function (r) { return num(r.glAmount); }),
         amountColumn(function (r) { return Ui.moneyDifference(r.diff); })
       ]
-    },
+    };
+  }
+
+  // 明細查詢規格：id 對應 fetchPage 與 columns，供共用分頁取得每一頁。
+  // fetchPage 只發送對應的 query.*Page action 並回傳 { rows, nextCursor }。columns 是每欄的取值函式，把資料列轉成儲存格內容。
+  // 這裡只負責呼叫 action，差異計算、命中判斷與 SQL 都在後端。金額換算與借貸文字由後端的資料列決定，前端只負責格式化。
+  var DETAIL_PAGE_SPECS = {
+    completeness: completenessPageSpec(false),
+    allAccounts: completenessPageSpec(true),
     voucherBalance: {
       fetchPage: function (cursor, sort, search) {
         return global.JetApi.queryVoucherBalancePage({ cursor: cursor, pageSize: 200, sort: sort || null, search: search || null });
@@ -517,43 +525,41 @@
         if (!v) { return null; }
         var eligibility = Ui.completenessEligibility(v);
         var diffAccountCount = Number(v.completenessTest.diffAccountCount);
-        if (diffAccountCount > 0) {
-          var rows = (v.completenessTest.diffAccounts || []).map(function (d) {
-            return [
-              d.accountNumber || '',
-              d.accountName || '',
-              Ui.money(d.tbAmount),
-              Ui.money(d.glAmount),
-              Ui.moneyDifference(d.diff)
-            ];
-          });
-          return {
-            kind: 'table',
-            // 科目與 TB 金額寫 TB 配對後的名稱。GL 金額是各科目分錄金額的合計，差額是兩者相減，都沒有配對後的名稱。
-            columns: [Ui.tbFieldReportName('accountNumber'), Ui.tbFieldReportName('accountName'), Ui.tbFieldReportName('changeAmount'), 'GL 金額', '差額'],
-            numeric: [2, 3, 4],
-            sortAction: 'query.completenessDiffPage', sortKeys: ['accountNumber', 'accountName', 'tbAmount', 'glAmount', 'diff'],
-            searchLabel: '依科目編號查看',
-            rows: rows,
-            prefix: eligibility.reason || eligibility.warning,
-            pageQuery: 'completeness'
-          };
-        }
-        if (!eligibility.isEligible || eligibility.warning) {
-          return { kind: 'reason', text: eligibility.reason || eligibility.warning };
-        }
-        return null;
+        var notice = eligibility.reason || eligibility.warning;
+        if (diffAccountCount === 0 && notice) { return { kind: 'reason', text: notice }; }
+        var rows = (v.completenessTest.diffAccounts || []).map(function (d) {
+          return [
+            d.accountNumber || '',
+            d.accountName || '',
+            Ui.money(d.tbAmount),
+            Ui.money(d.glAmount),
+            Ui.moneyDifference(d.diff)
+          ];
+        });
+        return {
+          kind: 'table',
+          // 科目與 TB 金額寫 TB 配對後的名稱。GL 金額是各科目分錄金額的合計，差額是兩者相減，都沒有配對後的名稱。
+          columns: [Ui.tbFieldReportName('accountNumber'), Ui.tbFieldReportName('accountName'), Ui.tbFieldReportName('changeAmount'), 'GL 金額', '差額'],
+          numeric: [2, 3, 4],
+          sortAction: 'query.completenessDiffPage', sortKeys: ['accountNumber', 'accountName', 'tbAmount', 'glAmount', 'diff'],
+          searchLabel: '依科目編號查看',
+          rows: rows,
+          prefix: notice,
+          pageQuery: diffAccountCount > 0 ? 'completeness' : 'allAccounts'
+        };
       }
     },
     {
       title: '借貸不平測試',
       desc: '依傳票號碼彙總借方與貸方金額，列出不相等的傳票。',
       status: function (v) {
-        if (!v) { return null; }
+        if (!v || v.voucherBalanceTest.unbalancedVoucherCount == null) { return null; }
         var n = Number(v.voucherBalanceTest.unbalancedVoucherCount);
-        return n > 0
-          ? { tone: 'alert', text: Ui.countText(n) + ' 張傳票不平' }
-          : { tone: 'ok', text: '通過' };
+        if (n > 0) { return { tone: 'alert', text: Ui.countText(n) + ' 張傳票不平' }; }
+        if (v.stats && v.stats.voucherCount === 0) {
+          return { tone: 'na', text: v.stats.glRowCount === 0 ? 'GL 分錄數 0 筆' : '無可核對的傳票號碼' };
+        }
+        return { tone: 'ok', text: '通過' };
       },
       detail: function (v) {
         if (!v) { return null; }
@@ -575,6 +581,9 @@
             rows: rows,
             pageQuery: 'voucherBalance'
           };
+        }
+        if (v.stats && v.stats.voucherCount > 0 && v.voucherBalanceTest.unbalancedVoucherCount === 0) {
+          return { kind: 'reason', text: '已核對 ' + Ui.countText(v.stats.voucherCount) + ' 張傳票，借貸不平 0 張' };
         }
         return null;
       }

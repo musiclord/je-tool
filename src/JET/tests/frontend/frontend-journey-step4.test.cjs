@@ -422,6 +422,59 @@ test('running validation shows the backend GL entry count, no population summary
   assert.equal(f.text('.report-output').includes('資料可靠性抽樣清單供核對傳票附件'), false);
 });
 
+test('passed completeness loads all accounts only on expansion and keeps the same scope on search', async () => {
+  const f = await openStep4({ validation: validationResult() });
+  const item = ruleItem(f, '完整性測試');
+  const button = item.querySelector('[data-action="toggle-detail"]');
+  assert.ok(button);
+  assert.equal(button.getAttribute('aria-expanded'), 'false');
+  assert.equal(f.pending('queryCompletenessDiffPage').length, 0);
+  button.dispatch('click');
+  const first = f.request('queryCompletenessDiffPage');
+  assert.deepEqual(plain(first.payload), { includeMatched: true, cursor: null, pageSize: 200, sort: null, search: null });
+  first.resolve({ rows: [{ accountNumber: '1001', accountName: '合成科目', tbAmount: 42, glAmount: 42, diff: 0, notInTb: false }],
+    nextCursor: null, totalCount: 1 });
+  await flush();
+  const detail = ruleItem(f, '完整性測試').querySelector('.rule-detail');
+  assert.deepEqual(detail.querySelectorAll('tbody td').map(td => td.textContent), ['1001', '合成科目', '42.00', '42.00', '0.00']);
+  const search = detail.querySelector('[data-page-search]');
+  search.querySelector('input').value = '1001';
+  search.dispatch('submit');
+  const second = f.pending('queryCompletenessDiffPage')[1];
+  assert.equal(second.payload.includeMatched, true);
+  assert.equal(second.payload.search, '1001');
+});
+
+test('passed voucher balance expands the checked voucher count without loading individual vouchers', async () => {
+  const f = await openStep4({ validation: validationResult() });
+  const item = ruleItem(f, '借貸不平測試');
+  const button = item.querySelector('[data-action="toggle-detail"]');
+  assert.ok(button);
+  assert.equal(button.getAttribute('aria-expanded'), 'false');
+  button.dispatch('click');
+  const panel = ruleItem(f, '借貸不平測試').querySelector('.rule-detail');
+  assert.equal(panel.hidden, false);
+  assert.match(panel.textContent, /12 張/);
+  assert.match(panel.textContent, /借貸不平.*0 張/);
+  assert.equal(f.pending('queryVoucherBalancePage').length, 0);
+  assert.equal(panel.querySelector('table'), null);
+});
+
+test('a run with no numbered vouchers distinguishes blank numbers from an empty GL', async () => {
+  for (const glRowCount of [18, 0]) {
+    const data = validationResult();
+    Object.assign(data.stats, { voucherCount: 0, glRowCount });
+    data.blankRecordsTest.blankVoucherNumberCount = glRowCount;
+    const f = await openStep4({ validation: data });
+    const item = ruleItem(f, '借貸不平測試');
+    const badge = item.querySelector('.rule-status');
+    assert.doesNotMatch(badge.textContent, /通過/);
+    assert.match(badge.textContent, glRowCount ? /傳票號碼/ : /GL.*0 筆/);
+    assert.equal(item.querySelector('[data-action="toggle-detail"]'), null);
+    assert.equal(f.pending('queryVoucherBalancePage').length, 0);
+  }
+});
+
 // 使用者按「執行驗證」，後端回報兩張傳票借貸不平。借貸不平測試的徽章寫出不平的張數，用需要處理的顏色，不寫「通過」。
 test('unbalanced vouchers show their count on the 借貸不平測試 badge instead of 通過', async () => {
   const data = validationResult();

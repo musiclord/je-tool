@@ -6,7 +6,7 @@ require('./support/resource-guard.cjs');
 //   - 在簡易清單指派過帳狀態欄、讀來源值，沒選值時想確認，選值後確認。
 //   - 設定人工與自動代碼，分成只指定一側的代碼與兩側都指定。
 //   - 勾新的攸關資料元素欄並確認，拿到後端發的識別碼後改名再確認。
-//   - 「傳票建立日」下拉選到已經是別的欄位的來源欄，出現確認提示後又選回空白。
+//   - 來源欄改用「傳票建立日」時可選回原類型或取消。
 //   - 取消指派過帳狀態欄後再確認、在簡易清單與對照表格比較能不能確認，以及切換金額格式。
 // 另外核對兩段：傳票核准日只有一個來源選擇（清掉來源欄、舊草稿互相矛盾、取消變更），
 // 以及確認失敗後在文字框打字要標成「設定已修改」。
@@ -34,7 +34,7 @@ const TB_COLUMNS = ['TbAccount', 'TbName', 'TbDebit', 'TbCredit'];
 // 分別設定借貸金額格式的全部必填欄位。
 const DUAL = { voucherNumber: 'Doc', glDate: 'Date', accountNumber: 'Account', accountName: 'Name', description: 'Memo', debitAmount: 'Debit', creditAmount: 'Credit' };
 const classes = node => (node.className || '').split(/\s+/);
-// 簡易清單每一列的 JET 欄位名稱。必填欄位的名稱後面有「必填」標籤，名稱不含標籤的字。
+// 簡易清單每一列的配對欄位名稱。必填欄位的名稱後面有「必填」標籤，名稱不含標籤的字。
 const rowLabel = row => {
   const cell = row.querySelector('.mapping-table__label');
   const tag = cell.querySelector('.mapping-table__req-tag');
@@ -319,12 +319,12 @@ for (const kind of ['manual', 'posting']) test('mapping: when reading ' + kind +
   assert.deepEqual(plain(list.scrolledIntoView), [{ block: 'nearest' }]);
 });
 
-test('mapping: every control has a distinguishable name, the preview button reads 資料預覽 and the list names its header JET 欄位 and its fields 金額 and 借貸別', async () => {
+test('mapping: every control has a distinguishable name, the preview button reads 資料預覽 and the list names its header 配對欄位 and its fields 金額 and 借貸別', async () => {
   const f = journey({ tb: TB_COLUMNS, mode: 'side', draft: { isManual: 'Manual', postingStatus: 'Posting' } });
 
   // 下拉、借方代碼、逐值選項與三個「加入」按鈕都要有可分辨的名稱，名稱取自欄位目錄或來源值。
   // 名稱只比對意思。
-  // 簡易清單：每一列的控制項都以那一列的 JET 欄位命名，名稱彼此不同。
+  // 簡易清單：每一列的控制項都以那一列的配對欄位命名，名稱彼此不同。
   const rows = f.$$('tr.mapping-table__row');
   assert.ok(rows.length > 10, 'the list shows every field of the side format');
   const names = [];
@@ -341,8 +341,8 @@ test('mapping: every control has a distinguishable name, the preview button read
   const tbNames = f.$$('select[data-mapping-key]', 'tb').map(select => select.getAttribute('aria-label'));
   assert.ok(tbNames.length > 0 && tbNames.every(Boolean), 'TB list selects are named too');
 
-  // 表頭「JET 欄位」與欄位名稱「金額」「借貸別」逐字比對。
-  assert.equal(f.$('.mapping-table thead th').textContent, 'JET 欄位');
+  // 表頭「配對欄位」與欄位名稱「金額」「借貸別」逐字比對。
+  assert.equal(f.$('.mapping-table thead th').textContent, '配對欄位');
   const labels = rows.map(rowLabel);
   assert.ok(labels.includes('金額'), 'the single amount field is named 金額');
   assert.ok(labels.includes('借貸別'), 'the debit-credit field is named 借貸別');
@@ -379,13 +379,13 @@ test('mapping: every control has a distinguishable name, the preview button read
   assert.ok(codeNames.length >= 2 && new Set(codeNames).size === codeNames.length, 'code inputs are named one by one');
   assert.equal(f.$$('[data-remove-code]').length, 0);
 
-  // 對照表格：每個表頭下拉以來源欄命名，說明它選的是 JET 欄位。
+  // 對照表格：每個表頭下拉以來源欄命名，說明它選的是配對欄位。
   f.store.setMappingUiMode('grid');
   const gridSelects = f.$$('select[data-map-col]');
   assert.equal(gridSelects.length, GL_COLUMNS.length, 'one select per source column');
   for (const select of gridSelects) {
     const name = select.getAttribute('aria-label');
-    assert.ok(name.includes(select.getAttribute('data-map-col')) && name.includes('JET 欄位'), 'grid select named after its column: ' + name);
+    assert.ok(name.includes(select.getAttribute('data-map-col')) && name.includes('配對欄位'), 'grid select named after its column: ' + name);
   }
   const literal = f.need('input[data-mapping-key="drCrDebitCode"]');
   assert.match(literal.getAttribute('aria-label'), /借方代碼/);
@@ -397,15 +397,99 @@ test('mapping: every control has a distinguishable name, the preview button read
   assert.ok(!f.section().textContent.includes('字面值'), 'the grid uses plain words');
 });
 
-// 簡易清單第三欄寫每個 JET 欄位在報告上的名稱，和右側資料預覽的欄名相同。金額的各種配對位置在報告上合成同一欄，
-// 所以金額那一組只寫一次，一格跨過這一組的每一列。對照表格在選好的欄位下方寫同一個名稱。名稱逐字比對。
-test('mapping: the list shows each field\'s report name, written once for the amount group, and the grids repeat it under chosen fields', async () => {
+test('mapping: the same boundaries enclose only the inputs to a shared output in each amount mode', () => {
+  const f = journey({ tb: TB_COLUMNS, draft: DUAL });
+  const group = kind => f.$$('tbody.mapping-table__group tr', kind).map(rowLabel);
+  const mode = (kind, value) => {
+    const radio = f.need('input[name="mode-' + kind + '"][value="' + value + '"]', kind);
+    radio.checked = true;
+    radio.dispatch('change');
+  };
+  assert.deepEqual(group('gl'), ['借方金額', '貸方金額']);
+  assert.deepEqual(group('tb'), ['借方金額', '貸方金額']);
+  const joins = kind => f.$$('.mapping-table__join', kind);
+  assert.equal(joins('gl').length, 1);
+  assert.equal(joins('tb')[0].getAttribute('aria-hidden'), 'true');
+  mode('gl', 'side');
+  assert.deepEqual(group('gl'), ['金額', '借貸別', '借方代碼', '貸方代碼']);
+  mode('tb', 'openCloseBySide');
+  assert.deepEqual(group('tb'), ['期初借方', '期初貸方', '期末借方', '期末貸方']);
+  assert.equal(joins('gl').length, 1);
+  assert.equal(joins('tb').length, 1);
+  mode('gl', 'signed');
+  mode('tb', 'direct');
+  assert.deepEqual(group('gl'), []);
+  assert.deepEqual(group('tb'), []);
+  assert.equal(joins('gl').length + joins('tb').length, 0);
+});
+
+test('mapping: source headers resize independently of the assignment row, the other ledger and the simple list', () => {
+  const f = journey({ ui: 'grid', columns: ['Doc', 'Memo'], tb: ['Doc', 'Memo'], draft: { voucherNumber: 'Doc' } });
+  const before = f.draftNow();
+  const headers = f.$$('.map-grid__head th');
+  headers.forEach(th => { th.getBoundingClientRect = () => ({ width: 180 }); });
+  const handles = f.$$('.map-grid [data-column-resize]');
+  assert.equal(handles.length, 2);
+  assert.equal(f.$('.map-grid__assign [data-column-resize]'), null);
+  assert.equal(handles[1].dispatch('pointerdown', { button: 1, pointerId: 8 }).defaultPrevented, false);
+  handles[1].dispatch('pointermove', { pointerId: 8, clientX: 400 });
+  assert.ok(!headers[1].style.width);
+  handles[1].dispatch('keydown', { key: 'ArrowRight' });
+  assert.equal(headers[1].style.width, '196px');
+  assert.ok(!f.$$('.map-grid__head th', 'tb')[1].style.width);
+  assert.deepEqual(f.draftNow(), before);
+  handles[1].dispatch('dblclick');
+  assert.ok(!headers[1].style.width);
+  assert.equal(journey({ draft: DUAL }).$('.mapping-table [data-column-resize]'), null);
+});
+
+test('mapping: resizing a confirmed source keeps both the source name and the mapping hint available', () => {
+  const name = '外部帳務系統的完整傳票欄名';
+  const f = journey({ columns: [name, 'Memo'], ui: 'grid', draft: { voucherNumber: name } });
+  f.store.setMappingCommitted('gl', { mapping: { voucherNumber: name }, mode: 'dual', projectedRowCount: 1 });
+  const head = f.need('.map-grid__head th');
+  const hint = head.getAttribute('title');
+  assert.match(hint, /傳票號碼_JE/);
+  head.getBoundingClientRect = () => ({ width: 170 });
+  const handle = head.querySelector('[data-column-resize]');
+  handle.dispatch('pointerdown', { button: 0, pointerId: 7, clientX: 200 });
+  handle.dispatch('pointermove', { pointerId: 7, clientX: 80 });
+  handle.dispatch('pointerup', { pointerId: 7 });
+  assert.equal(head.style.width, '50px');
+  assert.ok(head.getAttribute('title').includes(name));
+  assert.ok(head.getAttribute('title').includes(hint));
+  assert.equal(head.getAttribute('aria-description'), hint);
+  handle.dispatch('dblclick');
+  assert.equal(head.getAttribute('title'), hint);
+});
+
+test('mapping: header hints and workpaper names do not turn into help cursors', () => {
+  const css = require('node:fs').readFileSync(require('node:path').join(__dirname, '../../JET/wwwroot/css/app.css'), 'utf8');
+  const helpRules = css.match(/[^{}]+\{[^{}]*cursor:\s*help\b[^{}]*\}/g) || [];
+  assert.deepEqual(helpRules.filter(rule => /map-grid|mapping-table/.test(rule)), []);
+});
+
+test('mapping: grouped rows have boundaries and narrow lists wrap output names without ellipses', () => {
+  const css = require('node:fs').readFileSync(require('node:path').join(__dirname, '../../JET/wwwroot/css/app.css'), 'utf8');
+  const rule = selector => css.split(selector + ' {')[1]?.split('}')[0] || '';
+  assert.match(rule('.mapping-table__group'), /border-block:\s*1px solid/);
+  assert.doesNotMatch(rule('.mapping-table__group'), /background/);
+  assert.doesNotMatch(rule('.mapping-table__group .mapping-table__report'), /(?:color|font(?:-weight)?):/);
+  const minWidth = rule('.mapping-table').match(/min-width:\s*(\d+)px/);
+  assert.ok(!minWidth || Number(minWidth[1]) <= 316, 'at 332px the list must fit inside both 8px insets');
+  assert.match(rule('.mapping-table td'), /overflow-wrap:\s*anywhere/);
+  assert.doesNotMatch(rule('.mapping-table__report'), /ellipsis|nowrap|overflow:\s*hidden/);
+});
+
+// 簡易清單第三欄寫每個配對欄位的底稿欄位名稱，和右側資料預覽的欄名相同。金額的各種配對位置在報告上合成同一欄，
+// 所以金額那一組只寫一次，一格跨過這一組的每一列。對照表格在欄位提示中提供同一個名稱。名稱逐字比對。
+test('mapping: the list shows each field\'s report name, written once for the amount group, and the grids expose it on demand', async () => {
   const f = journey({ tb: TB_COLUMNS, draft: { voucherNumber: 'Doc', debitAmount: 'Debit', postingStatus: 'Posting' } });
   const reportCells = (kind = 'gl') => f.$$('tr.mapping-table__row', kind).map(row => {
     const cell = row.querySelector('.mapping-table__report');
     return [rowLabel(row), cell === null ? null : cell.textContent, cell === null ? null : Number(cell.getAttribute('rowspan') || 1)];
   });
-  assert.deepEqual(f.$$('.mapping-table thead th').map(th => th.textContent), ['JET 欄位', '來源欄位', '報告上的名稱']);
+  assert.deepEqual(f.$$('.mapping-table thead th').map(th => th.textContent), ['配對欄位', '來源欄位', '底稿欄位名稱']);
   assert.deepEqual(reportCells(), [
     ['傳票號碼', '傳票號碼_JE', 1], ['傳票文件項次', '傳票文件項次_JE_S', 1], ['總帳日期', '總帳日期_JE', 1],
     ['傳票核准日', '傳票核准日_JE', 1], ['會計科目編號', '會計科目編號_JE', 1], ['會計科目名稱', '會計科目名稱_JE', 1],
@@ -423,15 +507,17 @@ test('mapping: the list shows each field\'s report name, written once for the am
   const amountRows = reportCells().filter(([label]) => ['金額', '借貸別', '借方代碼', '貸方代碼'].includes(label));
   assert.deepEqual(amountRows, [['金額', '傳票金額_JE', 4], ['借貸別', null, null], ['借方代碼', null, null], ['貸方代碼', null, null]]);
 
-  // 對照表格：選好的欄位下方寫報告上的名稱。金額這一組的來源欄在報告上合成一欄，寫成用來算出報告上的哪一欄。
+  // 欄位提示區分直接配對與由多個來源欄算出的金額。
   f.store.replaceMappingDraft('gl', { voucherNumber: 'Doc', amount: 'Amount', drCr: 'Side' });
   f.store.setMappingUiMode('grid');
   const gridNote = column => {
-    const cell = f.need('select[data-map-col="' + column + '"]').closest('th');
-    const note = cell.querySelector('.map-grid__report');
-    return note === null ? null : note.textContent;
+    const select = f.need('select[data-map-col="' + column + '"]');
+    assert.equal(select.closest('th'), null, 'the field picker is not a second column heading');
+    assert.doesNotMatch(select.closest('td').textContent, /底稿欄位名稱|報告上的名稱|用來算出/);
+    assert.equal(select.getAttribute('aria-description'), select.getAttribute('title'));
+    return select.getAttribute('title');
   };
-  assert.equal(gridNote('Doc'), '報告上的名稱：傳票號碼_JE');
+  assert.equal(gridNote('Doc'), '底稿欄位名稱：傳票號碼_JE');
   assert.equal(gridNote('Amount'), '用來算出：傳票金額_JE');
   assert.equal(gridNote('Side'), '用來算出：傳票金額_JE');
   assert.equal(gridNote('Memo'), null, 'a column with no JET field has no report name');
@@ -443,12 +529,13 @@ test('mapping: the list shows each field\'s report name, written once for the am
     mapping: { gl: { mapping: DUAL, amountMode: 'dual', approvalDateMode: 'unmapped', committedUtc: '2025-12-31T00:00:00Z' } } },
   { stayOnCurrentStep: true });
   await settleAll();
-  const confirmedNotes = confirmed.$$('.map-grid__assign th').map(th => {
-    const note = th.querySelector('.map-grid__report');
-    return note === null ? null : note.textContent;
+  const confirmedNotes = confirmed.$$('.map-grid thead th').map(th => {
+    assert.doesNotMatch(th.textContent, /底稿欄位名稱|報告上的名稱|用來算出/);
+    const title = th.getAttribute('title');
+    return title && title.split('\n').slice(1).join('\n');
   });
-  assert.deepEqual(confirmedNotes.slice(0, 7), ['報告上的名稱：傳票號碼_JE', '報告上的名稱：總帳日期_JE', '報告上的名稱：會計科目編號_JE',
-    '報告上的名稱：會計科目名稱_JE', '報告上的名稱：傳票摘要_JE', '用來算出：傳票金額_JE', '用來算出：傳票金額_JE']);
+  assert.deepEqual(confirmedNotes.slice(0, 7), ['底稿欄位名稱：傳票號碼_JE', '底稿欄位名稱：總帳日期_JE', '底稿欄位名稱：會計科目編號_JE',
+    '底稿欄位名稱：會計科目名稱_JE', '底稿欄位名稱：傳票摘要_JE', '用來算出：傳票金額_JE', '用來算出：傳票金額_JE']);
   assert.ok(confirmedNotes.slice(7).every(note => note === null), 'unassigned columns have no report name');
 });
 
@@ -456,14 +543,15 @@ test('mapping: the list shows each field\'s report name, written once for the am
 test('mapping: a TB change amount mapped directly shows its report name, while amount columns that are combined say what they compute', async () => {
   const f = journey({ ui: 'grid', tb: TB_COLUMNS });
   const note = (column, kind) => {
-    const cell = f.need('select[data-map-col="' + column + '"]', kind).closest('th');
-    const found = cell.querySelector('.map-grid__report');
-    return found === null ? null : found.textContent;
+    const select = f.need('select[data-map-col="' + column + '"]', kind);
+    assert.equal(select.closest('th'), null);
+    assert.doesNotMatch(select.closest('td').textContent, /底稿欄位名稱|報告上的名稱|用來算出/);
+    return select.getAttribute('title');
   };
   f.store.setMappingMode('tb', 'direct');
   f.store.replaceMappingDraft('tb', { accountNumber: 'TbAccount', changeAmount: 'TbDebit' });
   f.timers.run();
-  assert.equal(note('TbDebit', 'tb'), '報告上的名稱：試算表變動金額_TB');
+  assert.equal(note('TbDebit', 'tb'), '底稿欄位名稱：試算表變動金額_TB');
 
   f.store.setMappingMode('tb', 'debitCredit');
   f.store.replaceMappingDraft('tb', { accountNumber: 'TbAccount', debitAmount: 'TbDebit', creditAmount: 'TbCredit' });
@@ -484,11 +572,64 @@ test('mapping: a TB change amount mapped directly shows its report name, while a
     mapping: { tb: { mapping: { accountNumber: 'TbAccount', accountName: 'TbName', changeAmount: 'TbDebit' }, changeMode: 'direct', committedUtc: '2025-12-31T00:00:00Z' } } },
   { stayOnCurrentStep: true });
   await settleAll();
-  const tbNotes = confirmed.$$('.map-grid__assign th', 'tb').map(th => {
-    const found = th.querySelector('.map-grid__report');
-    return found === null ? null : found.textContent;
+  const tbNotes = confirmed.$$('.map-grid thead th', 'tb').map(th => {
+    assert.doesNotMatch(th.textContent, /底稿欄位名稱|報告上的名稱|用來算出/);
+    return th.getAttribute('title');
   });
-  assert.equal(tbNotes[2], '報告上的名稱：試算表變動金額_TB');
+  assert.equal(tbNotes[2], '配對欄位：年度變動金額\n底稿欄位名稱：試算表變動金額_TB');
+});
+
+test('mapping: raw GL and TB have one source heading per column and a read-only list of confirmed matches', async () => {
+  const f = journey({ ui: 'grid', tb: TB_COLUMNS });
+  const checkHeadings = (kind, columns) => {
+    const heads = f.$$('.map-grid thead th', kind);
+    assert.deepEqual(heads.map(th => th.textContent), columns);
+    assert.ok(heads.every(th => th.getAttribute('scope') === 'col'));
+  };
+  checkHeadings('gl', GL_COLUMNS);
+  checkHeadings('tb', TB_COLUMNS);
+  assert.deepEqual(f.$$('.map-grid__assign td select').map(select => select.getAttribute('data-map-col')), GL_COLUMNS);
+  f.window.JetUi.applyLoadedProject({ project: { projectId: 'grid', currentStep: 2 },
+    importState: { gl: { batchId: 'gl-n', columns: GL_COLUMNS, rowCount: 1 }, tb: { batchId: 'tb-n', columns: TB_COLUMNS, rowCount: 1 } },
+    mapping: {
+      gl: { mapping: DUAL, amountMode: 'dual', approvalDateMode: 'unmapped',
+        rdeFields: [{ fieldId: 'rde.x', sourceColumn: 'Dept', label: '部門', valueType: 'text' }], committedUtc: '2025-12-31T00:00:00Z' },
+      tb: { mapping: { accountNumber: 'TbAccount', accountName: 'TbName', changeAmount: 'TbDebit' },
+        changeMode: 'direct', committedUtc: '2025-12-31T00:00:00Z' }
+    } }, { stayOnCurrentStep: true });
+  await settleAll();
+  checkHeadings('gl', GL_COLUMNS);
+  checkHeadings('tb', TB_COLUMNS);
+  assert.equal(f.$$('.map-grid thead tr').length, 1);
+  assert.equal(f.$$('.map-grid thead tr', 'tb').length, 1);
+  assert.match(f.$$('.map-grid thead th')[12].getAttribute('title'), /攸關資料元素欄位.*部門/);
+  const toggle = '[data-mapping-list]';
+  const list = kind => f.need('.mapping-summary__list', kind);
+  assert.equal(f.need(toggle).getAttribute('aria-expanded'), 'false');
+  const sent = f.requests.length;
+  f.press(toggle);
+  assert.equal(f.need(toggle).getAttribute('aria-expanded'), 'true');
+  assert.equal(f.need(toggle).getAttribute('aria-controls'), list('gl').getAttribute('id'));
+  assert.equal(list('gl').hidden, false);
+  assert.equal(f.need(toggle, 'tb').getAttribute('aria-expanded'), 'false');
+  const rows = kind => list(kind).querySelectorAll('tbody tr').map(row => row.querySelectorAll('td').map(cell => cell.textContent));
+  assert.deepEqual(rows('gl'), [['傳票號碼', 'Doc', '傳票號碼_JE'], ['總帳日期', 'Date', '總帳日期_JE'],
+    ['會計科目編號', 'Account', '會計科目編號_JE'], ['會計科目名稱', 'Name', '會計科目名稱_JE'], ['傳票摘要', 'Memo', '傳票摘要_JE'],
+    ['借方金額', 'Debit', '傳票金額_JE'], ['貸方金額', 'Credit']]);
+  assert.equal(list('gl').querySelectorAll('.mapping-table__report').at(-1).getAttribute('rowspan'), '2');
+  assert.doesNotMatch(list('gl').textContent, /借方減去貸方/);
+  assert.match(list('gl').querySelectorAll('.mapping-table__report').at(-1).getAttribute('title'), /借方減去貸方/);
+  assert.equal(list('gl').querySelectorAll('tbody.mapping-table__group tr').length, 2);
+  assert.equal(list('gl').querySelectorAll('thead th')[2].textContent, '底稿欄位名稱');
+  assert.equal(list('gl').querySelectorAll('select, input').length, 0);
+  f.press(toggle, 'tb');
+  assert.deepEqual(rows('tb')[0], ['會計科目編號', 'TbAccount', '會計科目編號_TB']);
+  assert.deepEqual(rows('tb')[2], ['年度變動金額', 'TbDebit', '試算表變動金額_TB']);
+  assert.doesNotMatch(list('tb').textContent, /借方減去貸方/);
+  assert.equal(list('tb').querySelectorAll('tbody.mapping-table__group').length, 0);
+  f.press(toggle);
+  assert.equal(list('gl').hidden, true);
+  assert.equal(f.requests.length, sent);
 });
 
 test('mapping: the manual and automatic block uses the same half-width slash as its field name', () => {
@@ -586,6 +727,10 @@ test('mapping: a mapped posting status needs an accepted value or blank before c
     comparisonGroups: [['P'], ['U']] });
   await settleAll();
   f.tick('[data-posting-value="P"]', true);
+  const posting = f.need('.map-options__posting');
+  assert.ok(posting.querySelector('.value-option-list'));
+  assert.equal(posting.querySelector('.value-chip__remove').getAttribute('data-remove-posting-value'), 'P');
+  assert.ok(posting.querySelector('[data-option-bind="includeBlank"]'));
   assert.ok(f.commitDisabled() === false);
   assert.equal(f.problems(), '');
   f.press('[data-action="commit-gl"]');
@@ -658,19 +803,39 @@ test('mapping: whether two codes are the same comes from the backend comparison,
   }
 });
 
+test('mapping: one source has one setting, without a second date selector, checkbox or bulk controls', () => {
+  for (const ui of ['classic', 'grid']) {
+    const f = journey({ ui, columns: [...Object.values(DUAL), 'Created'], draft: DUAL });
+    const area = f.legendGroup('攸關資料元素欄位');
+    assert.equal(area.querySelectorAll('select').length, 1);
+    assert.equal(area.querySelectorAll('input[type="checkbox"], [data-action="select-all-rde"], [data-action="clear-all-rde"]').length, 0);
+    const column = 'select[data-rde-column="Created"]';
+    assert.equal(f.need(column).value, '');
+    f.choose(column, 'createdDate');
+    assert.equal(f.need(column).value, 'date');
+    assert.equal(f.need('[data-rde-label="Created"]').value, '傳票建立日');
+    assert.deepEqual(f.optionsNow().rdeFields, [{ sourceColumn: 'Created', label: '傳票建立日', valueType: 'date' }]);
+    f.choose(column, '');
+    assert.equal(f.$('[data-rde-label="Created"]'), null);
+    assert.deepEqual(f.optionsNow().rdeFields, []);
+  }
+});
+
 test('mapping: a new relevant data element field is sent without an id and the id from the backend is reused after renaming', async () => {
   const f = journey({ draft: DUAL });
-  // 攸關資料元素只收使用者勾選的來源欄。新欄一律不帶 fieldId，既有欄沿用後端發的識別碼。
+  // 攸關資料元素只收使用者選取的來源欄。新欄一律不帶 fieldId，既有欄沿用後端發的識別碼。
   // 確認回應的設定會覆寫草稿，下一次確認才會沿用同一個身分，第五步的條件靠這個身分指到欄位。
   // 核心欄位用掉的來源欄不列入攸關資料元素候選。
   const candidates = () => f.$$('[data-rde-column]').map(box => box.getAttribute('data-rde-column'));
   assert.ok(!candidates().includes('Doc') && !candidates().includes('Debit'), 'core columns are not offered');
   assert.ok(candidates().includes('Dept') && candidates().includes('Region'));
-  f.tick('[data-rde-column="Dept"]', true);
-  const typeSelect = f.need('[data-rde-type="Dept"]');
-  assert.deepEqual(typeSelect.querySelectorAll('option').map(option => option.getAttribute('value')), ['text', 'date', 'amount']);
+  f.choose('[data-rde-column="Dept"]', 'text');
+  const typeSelect = f.need('[data-rde-column="Dept"]');
+  assert.deepEqual(typeSelect.querySelectorAll('option').map(option => option.getAttribute('value')), ['', 'text', 'date', 'amount', 'createdDate']);
   const typeLabels = typeSelect.querySelectorAll('option').map(option => option.textContent);
-  assert.ok(/文字/.test(typeLabels[0]) && /日期/.test(typeLabels[1]) && /金額/.test(typeLabels[2]), 'type names: ' + typeLabels.join('、'));
+  assert.ok(/不使用/.test(typeLabels[0]) && /文字/.test(typeLabels[1]) && /日期/.test(typeLabels[2]) && /金額/.test(typeLabels[3]) &&
+    typeLabels[4] === '傳票建立日', 'type names: ' + typeLabels.join('、'));
+  assert.match(typeSelect.querySelector('option[value="createdDate"]').closest('optgroup').getAttribute('label'), /日期.*顯示名稱/);
   f.press('[data-action="commit-gl"]');
   const first = plain(f.last('mappingCommitGl').payload);
   assert.deepEqual(first.rdeFields, [{ sourceColumn: 'Dept', label: 'Dept', valueType: 'text' }], 'a new field never carries an id from the frontend');
@@ -694,21 +859,51 @@ test('mapping: a new relevant data element field is sent without an id and the i
   assert.ok(!candidates().includes('Dept'));
 });
 
-// 「傳票建立日」下拉選到已經勾成別的攸關資料元素的來源欄時，下方出現確認提示。
-// 使用者沒有按提示上的兩顆按鈕，直接把下拉選回空白，或改選已經是傳票建立日的來源欄時，提示跟著收起，欄位設定不變。
-test('mapping: the creation-date prompt goes away when the menu goes back to blank or to a column that is already the creation date', () => {
+// 改選原來的資料類型，或再選已經是傳票建立日的欄位，會收起確認提示並保留原來的設定。
+test('mapping: returning to the original type or choosing an existing creation date dismisses the prompt', () => {
   const dept = { sourceColumn: 'Dept', label: '部門', valueType: 'text' };
   const created = { sourceColumn: 'Region', label: '傳票建立日', valueType: 'date' };
   for (const [next, fields] of [['', [dept]], ['Region', [dept, created]]]) {
     const f = journey({ draft: DUAL, options: { rdeFields: fields } });
     const prompt = () => f.$('[data-action="confirm-created-date"]');
-    f.choose('[data-rde-created-date]', 'Dept');
+    f.choose('[data-rde-column="Dept"]', 'createdDate');
     assert.ok(prompt() !== null, 'choosing a column that is another field asks first');
-    f.choose('[data-rde-created-date]', next);
-    assert.ok(prompt() === null, 'the prompt is gone after choosing ' + (next || 'the blank option'));
+    assert.ok(prompt().closest('li').querySelector('[data-rde-column="Dept"]'));
+    if (next) f.choose('[data-rde-column="Region"]', 'createdDate');
+    else f.choose('[data-rde-column="Dept"]', 'text');
+    assert.ok(prompt() === null, 'the prompt is gone after choosing ' + (next || 'the original type'));
     assert.ok(f.$('[data-action="cancel-created-date"]') === null, 'both buttons go with it');
     assert.deepEqual(f.optionsNow().rdeFields, fields, 'the fields are left as they were');
   }
+});
+
+test('mapping: editing a display name dismisses a pending creation date without replacing the input', () => {
+  for (const edited of ['Dept', 'Region']) {
+    const f = journey({ draft: DUAL });
+    f.choose('[data-rde-column="Dept"]', 'amount');
+    f.choose('[data-rde-column="Region"]', 'text');
+    f.choose('[data-rde-column="Dept"]', 'createdDate');
+    const confirm = f.need('[data-action="confirm-created-date"]');
+    const selector = '[data-rde-label="' + edited + '"]';
+    const input = f.need(selector);
+    f.type(selector, 'Updated');
+    assert.ok(f.need(selector) === input && f.dom.document.activeElement === input);
+    assert.ok(!f.$('[data-action="confirm-created-date"]') && !f.$('[data-action="cancel-created-date"]'), 'expired prompt is removed');
+    assert.equal(f.need('[data-rde-column="Dept"]').value, 'amount');
+    confirm.dispatch('click');
+    assert.equal(f.optionsNow().rdeFields[0].valueType, 'amount');
+    assert.equal(f.optionsNow().rdeFields.find(field => field.sourceColumn === edited).label, 'Updated');
+    f.choose('[data-rde-column="Dept"]', 'createdDate');
+    f.press('[data-action="confirm-created-date"]');
+    assert.equal(f.optionsNow().rdeFields[0].valueType, 'date');
+  }
+});
+
+test('mapping: restoring the date type on a single creation date does not announce a second column', () => {
+  const f = journey({ draft: DUAL, options: { rdeFields: [{ sourceColumn: 'Dept', label: '傳票建立日', valueType: 'text' }] } });
+  f.choose('[data-rde-column="Dept"]', 'createdDate');
+  const row = f.need('[data-action="confirm-created-date"]').closest('li');
+  assert.doesNotMatch(row.textContent, /另一個/);
 });
 
 test('mapping: a debit or credit code is a typed value, not a source column, and does not hide that column from the extra fields', () => {
@@ -717,6 +912,8 @@ test('mapping: a debit or credit code is a typed value, not a source column, and
   f.type('input[data-mapping-key="drCrDebitCode"]', 'Dept');
   f.type('input[data-mapping-key="drCrCreditCode"]', 'Region');
   assert.ok(f.$('[data-rde-column="Dept"]') !== null && f.$('[data-rde-column="Region"]') !== null, 'typed codes do not use up source columns');
+  assert.match(f.need('[data-action="select-all-rde"]').textContent, /未使用.*文字/);
+  assert.match(f.need('[data-action="clear-all-rde"]').textContent, /清單.*不使用/);
   f.press('[data-action="select-all-rde"]');
   const selected = f.optionsNow().rdeFields.map(field => field.sourceColumn);
   assert.ok(selected.includes('Dept') && selected.includes('Region'));
@@ -727,7 +924,7 @@ test('mapping: source columns named like built-in object keys are still offered 
   const f = journey({ columns: [...GL_COLUMNS, 'constructor', 'toString', '__proto__'], draft: DUAL });
   const candidates = f.$$('[data-rde-column]').map(box => box.getAttribute('data-rde-column'));
   for (const column of ['constructor', 'toString', '__proto__']) assert.ok(candidates.includes(column), column + ' is offered');
-  f.tick('[data-rde-column="constructor"]', true);
+  f.choose('[data-rde-column="constructor"]', 'text');
   f.choose('select[data-mapping-key="sourceModule"]', 'Dept');
   assert.deepEqual(f.optionsNow().rdeFields.map(field => field.sourceColumn), ['constructor'], 'mapping another column keeps the field');
 });
@@ -1113,6 +1310,7 @@ test('redraw: clearing a field name blocks confirm with a reason in place, and n
   f.type('[data-rde-label="Dept"]', '  ');
   assert.ok(commit.disabled === true, 'a blank name blocks confirming at once');
   assert.match(f.problems(), /名稱/, 'the notice says a name is missing');
+  assert.doesNotMatch(f.problems(), /勾選/);
   f.type('[data-rde-label="Dept"]', '部門');
   assert.ok(commit.disabled === false, 'a name unblocks confirming');
   assert.equal(f.problems(), '');
@@ -1265,6 +1463,30 @@ test('redraw: redrawing the same step or shortening it while gliding home keeps 
   assert.ok(path.every((value, i) => value <= (i ? path[i - 1] : 400)), 'the page only moves toward the top: ' + path.join(','));
   assert.equal(path.at(-1), 0, 'the glide still ends at the top');
 });
+
+for (const ui of ['classic', 'grid']) {
+  test('mapping: a rejected RDE amount jumps to the correct type selector in ' + ui, async () => {
+    const f = journey({ ui, draft: DUAL });
+    f.choose('[data-rde-column="Dept"]', 'text');
+    f.choose('[data-rde-column="Region"]', 'amount');
+    f.press('[data-action="commit-gl"]');
+    f.last('mappingCommitGl').reject(Object.assign(new Error('有 1 列的值無法讀取。'), {
+      code: 'projection_failed', details: [{ sourceColumn: 'Region', message: '第 3 列的 12.abc 不是有效的金額。' }]
+    }));
+    await settleAll();
+    const jump = f.need('[data-bind="mapping-commit-error-gl"] [data-focus-mapping-option]');
+    jump.focus();
+    jump.dispatch('click');
+    f.timers.run();
+    assert.ok(f.dom.document.activeElement === f.need('select[data-rde-column="Region"]'), 'focus returns to the rejected column');
+    f.choose('[data-rde-column="Region"]', 'text');
+    f.press('[data-action="commit-gl"]');
+    assert.deepEqual(plain(f.last('mappingCommitGl').payload.rdeFields), [
+      { sourceColumn: 'Dept', label: 'Dept', valueType: 'text' },
+      { sourceColumn: 'Region', label: 'Region', valueType: 'text' }
+    ]);
+  });
+}
 
 test('redraw: after typing replaces the required line, a jump to a setting still moves focus to the matching select', async () => {
   // 對照表格上方的名稱標籤不能點，只有確認失敗時的「前往設定」能跳到設定。這裡用它核對切回簡易清單後的定位與防呆。
@@ -1588,7 +1810,10 @@ test('mapping: the import tray appears once GL is imported, says what it does an
   assert.ok(order.indexOf('mapping-import') >= 0 && order.indexOf('mapping-import') < order.indexOf('mapping-gl'), 'the tray is above the GL mapping: ' + order.join(' | '));
   const button = tray().querySelector('[data-action="restore-mapping-from-report"]');
   assert.equal(button.textContent, '由底稿匯入欄位');
-  assert.equal(tray().querySelector('.mapping-import__hint').textContent, '選 JET 匯出的工作底稿，帶入當時的欄位配對');
+  const hint = tray().querySelector('.mapping-import__hint');
+  assert.match(hint.textContent, /已有|先前|既有/);
+  assert.match(hint.textContent, /JET.*工作底稿.*(沿用|帶入).*欄位配對/);
+  assert.ok(hint.id && button.getAttribute('aria-describedby') === hint.id);
   assert.equal(tray().querySelector('[data-bind="mapping-import-result"]'), null, 'nothing is written before a file is brought in');
   button.dispatch('click'); await settleAll();
   const opened = f.requests.filter(request => request.action === 'hostSelectFile');
@@ -1881,6 +2106,101 @@ test('the confirmed mapping summary keeps preview and remap side by side', async
 // 往下填補在第三步確認配對時一起做。使用者勾選已配對的欄位，確認配對時只送勾選的欄位，沒有勾選就不帶 fillDownFields 這個鍵。
 // 配到同一個來源欄的欄位算一起勾選，見後面成組的那則測試。後端回填了幾格，摘要與完成訊息都會寫出來。
 // 拿掉欄位的來源欄時，勾選跟著消失。借方、貸方代碼是字面值，不在清單裡。
+test('mapping: one example shows which column to check when only the first row has a voucher number', () => {
+  const f = journey({ draft: DUAL });
+  const notes = f.legendGroup('往下填補空白').querySelectorAll('.map-options__note');
+  const examples = notes.filter(node => node.textContent.includes('例如'));
+  assert.equal(examples.length, 1);
+  assert.match(examples[0].textContent, /例如，若每張傳票.*(第一列|首列|首筆).*號碼/);
+  assert.match(examples[0].textContent, /勾選.*傳票號碼/);
+  const note = notes.map(node => node.textContent).join('');
+  assert.match(note, /確認配對.*勾選.*空白.*同欄.*上方.*最近/);
+  assert.match(note, /原始檔.*內容.*格式.*不變/);
+  const list = f.need('[data-preserve-scroll="fill-down-fields"]');
+  assert.equal(list.querySelectorAll('[data-fill-down-field]').length, 7);
+  assert.ok(list.classList.contains('fill-down-list'));
+});
+
+test('mapping: the item option explains repeated numbers without suggesting an unmapped voucher field', () => {
+  const f = journey({ draft: { lineItem: 'Line' }, columns: ['Line'] });
+  const group = f.legendGroup('往下填補空白');
+  assert.doesNotMatch(group.textContent, /勾選.*傳票號碼/);
+  const item = f.need('[data-fill-down-field="lineItem"]');
+  assert.match(item.closest('li').textContent, /1.*空白.*1.*不會.*編號/);
+  assert.equal(item.checked, false);
+});
+
+test('mapping: changing to automatic numbering in the grid marks the previous conversion error as stale', async () => {
+  const f = journey({ ui: 'grid', draft: { ...DUAL, lineItem: 'Dept' } });
+  f.press('[data-action="commit-gl"]');
+  f.last('mappingCommitGl').reject(Object.assign(new Error('有 1 列的值無法讀取。'), {
+    code: 'projection_failed', details: [{ sourceColumn: 'Debit', message: '第 3 列的金額無法讀取。' }]
+  }));
+  await settleAll();
+  const error = () => f.need('[data-bind="mapping-commit-error-gl"]').textContent;
+  assert.doesNotMatch(error(), /已修改/);
+  f.press('[data-action="auto-line-item"]');
+  assert.match(error(), /已修改/);
+  assert.match(error(), /第 3 列/);
+});
+
+test('mapping: both layouts let the user replace source items with numbering per voucher', () => {
+  for (const ui of ['classic', 'grid']) {
+    const f = journey({ ui, draft: { ...DUAL, lineItem: 'Dept' } });
+    const item = f.need('[data-fill-down-field="lineItem"]');
+    const row = item.closest('li');
+    assert.equal(row.querySelector('.value-option__text').textContent, '傳票文件項次');
+    assert.match(row.querySelector('.fill-down-field__hint').textContent, /1.*空白.*1.*不會.*編號/);
+    assert.equal(item.getAttribute('aria-describedby'), row.querySelector('.fill-down-field__hint').getAttribute('id'));
+    f.tick('[data-fill-down-field="lineItem"]', true);
+    if (ui === 'classic') {
+      const hint = f.need('[data-mapping-key="lineItem"]').closest('td').querySelector('.mapping-item-note');
+      assert.match(hint.textContent, /傳票號碼.*1.*自動編號/);
+      f.choose('[data-mapping-key="lineItem"]', '');
+    } else {
+      assert.match(f.need('.mapping-item-note').textContent, /傳票文件項次.*Dept.*自動編號/);
+      f.press('[data-action="auto-line-item"]');
+    }
+    assert.equal(f.draftNow().lineItem, undefined);
+    assert.equal(f.$('[data-fill-down-field="lineItem"]'), null);
+    assert.deepEqual(f.optionsNow().fillDownFields, []);
+    assert.match(f.need('.mapping-item-note').textContent, /傳票號碼.*匯入順序.*1/);
+    f.press('[data-action="commit-gl"]');
+    const payload = plain(f.last('mappingCommitGl').payload);
+    assert.equal(Object.hasOwn(payload.mapping, 'lineItem'), false);
+  }
+});
+
+test('mapping: voucher fill-down precedes automatic numbering only when both are selected', async () => {
+  const f = journey({ draft: DUAL });
+  const voucher = () => f.need('[data-fill-down-field="voucherNumber"]').closest('li');
+  assert.doesNotMatch(voucher().textContent, /項次/);
+  f.tick('[data-fill-down-field="voucherNumber"]', true);
+  assert.match(voucher().textContent, /先.*傳票號碼.*再.*項次/);
+  f.choose('[data-mapping-key="lineItem"]', 'Dept');
+  assert.doesNotMatch(voucher().textContent, /項次/);
+  f.choose('[data-mapping-key="lineItem"]', '');
+  f.press('[data-action="commit-gl"]');
+  f.last('mappingCommitGl').resolve(commitReply({ fillDownFields: ['voucherNumber'], fillDownCount: 1 }));
+  await settleAll();
+  f.timers.run();
+  assert.match(f.need('.mapping-summary__facts').textContent, /傳票文件項次.*自動編號/);
+});
+
+test('mapping: four fill-down rows fit before scrolling and the RDE editor stays beside its source', () => {
+  const css = require('node:fs').readFileSync(require('node:path').join(__dirname, '../../JET/wwwroot/css/app.css'), 'utf8');
+  const rule = selector => css.split(selector + ' {')[1]?.split('}')[0] || '';
+  assert.match(rule('.fill-down-list'), /max-height:\s*calc\(4 \* var\(--fill-row-height\)\)/);
+  assert.match(rule('.fill-down-field'), /min-height:\s*var\(--fill-row-height\)/);
+  assert.doesNotMatch(rule('.rde-field__controls'), /margin-left:\s*auto/);
+  const f = journey({ draft: DUAL });
+  assert.equal(f.$('[data-rde-created-date]'), null);
+  f.choose('[data-rde-column="Dept"]', 'text');
+  const row = f.need('[data-rde-column="Dept"]').closest('li');
+  assert.ok(row.querySelector('[data-rde-label="Dept"]') && row.querySelector('select[data-rde-column="Dept"]'));
+  assert.ok(row.querySelector('option[value="createdDate"]'));
+});
+
 test('mapping: fill-down ticks follow the mapped fields, go out only when chosen and come back with the filled count', async () => {
   const f = journey({ draft: DUAL });
   assert.ok(f.legendGroup('往下填補空白') !== null, 'the fill-down group is rendered');
@@ -1888,7 +2208,8 @@ test('mapping: fill-down ticks follow the mapped fields, go out only when chosen
   assert.deepEqual(offered(), ['voucherNumber', 'glDate', 'accountNumber', 'accountName', 'description', 'debitAmount', 'creditAmount'],
     'only fields with a source column, in field order');
   const row = f.need('[data-fill-down-field="voucherNumber"]').closest('li');
-  assert.match(row.textContent, /傳票號碼/); assert.match(row.textContent, /Doc/);
+  assert.equal(row.textContent.trim(), '傳票號碼');
+  assert.match(row.querySelector('label').getAttribute('title'), /來源欄.*Doc/);
 
   f.tick('[data-fill-down-field="glDate"]', true);
   f.tick('[data-fill-down-field="voucherNumber"]', true);

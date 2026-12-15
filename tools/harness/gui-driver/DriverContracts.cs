@@ -39,7 +39,7 @@ internal static class GuiScenarioCatalog
     {
         [StartupSmoke] = [],
         [SyntheticSqliteCreate] = [],
-        [MappingRequiredSync] = ["seed-mapping-ready-project"],
+        [MappingRequiredSync] = ["seed-mapping-ready-project", "minimum-window-125"],
         [EditedReportStillLoads] = ["seed-edited-report-project", "release-visible-surface"],
         [ApprovalMappingModes] = ["seed-mapping-ready-project"],
         [ValidationAutoOutputs] = ["seed-mapping-ready-project", "fill-template-after-auto-export"],
@@ -187,6 +187,7 @@ internal sealed class GuiAssertions
     internal bool StoredOptionalMetadataBlank { get; set; }
     internal bool StoredOperatorMatches { get; set; }
     internal bool MappingProjectLoaded { get; set; }
+    internal bool MappingPreviewScrollIsolated { get; set; }
     internal bool MappingBaselineReady { get; set; }
     internal bool RequiredRailBecameIncomplete { get; set; }
     internal bool RequiredRailRecovered { get; set; }
@@ -282,6 +283,7 @@ internal sealed class GuiRunOutcome
     internal List<object> Stages { get; } = [];
     internal object? LastCreateProbe { get; set; }
     internal object? LastMappingProbe { get; set; }
+    internal List<object> MappingScrolls { get; } = [];
     internal object? LastFilterProbe { get; set; }
 
     internal void RecordStage(string name)
@@ -353,7 +355,7 @@ internal static class ManifestWriter
                 screenshotCount = screenshots.Length
             },
             screenshots,
-            diagnostics = new { stages = outcome.Stages, lastCreateProbe = outcome.LastCreateProbe, lastMappingProbe = outcome.LastMappingProbe, lastFilterProbe = outcome.LastFilterProbe },
+            diagnostics = new { stages = outcome.Stages, lastCreateProbe = outcome.LastCreateProbe, lastMappingProbe = outcome.LastMappingProbe, mappingScrolls = outcome.MappingScrolls, lastFilterProbe = outcome.LastFilterProbe },
             assertions = new
             {
                 documentLoaded = outcome.Assertions.DocumentLoaded,
@@ -376,6 +378,7 @@ internal static class ManifestWriter
                 storedOptionalMetadataBlank = outcome.Assertions.StoredOptionalMetadataBlank,
                 storedOperatorMatches = outcome.Assertions.StoredOperatorMatches,
                 mappingProjectLoaded = outcome.Assertions.MappingProjectLoaded,
+                mappingPreviewScrollIsolated = outcome.Assertions.MappingPreviewScrollIsolated,
                 mappingBaselineReady = outcome.Assertions.MappingBaselineReady,
                 requiredRailBecameIncomplete = outcome.Assertions.RequiredRailBecameIncomplete,
                 requiredRailRecovered = outcome.Assertions.RequiredRailRecovered,

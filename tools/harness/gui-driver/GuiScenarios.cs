@@ -332,6 +332,7 @@ internal static partial class GuiScenarios
             postingPolicyCleared: mapping.options.postingStatusPolicy === null,
             postingIncludesBlank: !!mapping.options.postingStatusPolicy && mapping.options.postingStatusPolicy.includeBlank,
             rdeCount: mapping.options.rdeFields.length,
+            rdeCreationDate: mapping.options.rdeFields.some(f => f.valueType === 'date' && f.label === '傳票建立日'),
             rdeAvailableCount: section ? section.querySelectorAll('[data-rde-column]').length : 0,
             amountMode: mapping.amountMode,
             draftSnapshot: JSON.stringify(mapping.draft),
@@ -582,7 +583,9 @@ internal static partial class GuiScenarios
         await ClickControlAsync(cdp, process, GlSection + "[data-action=\"clear-all-rde\"]", outcome, cancellationToken).ConfigureAwait(false);
         await WaitForMappingPolicyAsync(cdp, process, probe => ReadInt32(probe, "rdeCount") == 0 && original.MatchesCommitted(probe), cancellationToken).ConfigureAwait(false);
         outcome.Assertions.RdeSelectAllAndClearVerified = true;
-        await ClickControlAsync(cdp, process, GlSection + "[data-rde-column]", outcome, cancellationToken).ConfigureAwait(false);
+        await ChooseOptionAsync(cdp, process, GlSection + "select[data-rde-column]", "createdDate", outcome, cancellationToken).ConfigureAwait(false);
+        await WaitForMappingPolicyAsync(cdp, process, probe => ReadInt32(probe, "rdeCount") == 1
+            && ReadBoolean(probe, "rdeCreationDate") && original.MatchesCommitted(probe), cancellationToken).ConfigureAwait(false);
         await ChooseOptionAsync(cdp, process, GlSection + "[data-mapping-key=\"postingStatus\"]", "傳票項次", outcome, cancellationToken).ConfigureAwait(false);
         await ClickControlAsync(cdp, process, GlSection + "[data-option-bind=\"includeBlank\"]", outcome, cancellationToken).ConfigureAwait(false);
         await ClickControlAsync(cdp, process, GlSection + "[data-action=\"restore-gl\"]", outcome, cancellationToken).ConfigureAwait(false);
@@ -724,6 +727,134 @@ internal static partial class GuiScenarios
         outcome.Assertions.ExitRequested = true;
     }
 
+    // 「已確認配對」和 PBC-GL 都顯示同一批來源資料。先量兩張表的資料列，避開表頭、捲軸與下方空白。
+    private const string MappingScrollProbe = """
+        (() => {
+          const content = document.querySelector('[data-bind=content]');
+          const grid = document.querySelector('[data-bind=mapping-gl] .mapping-summary .map-grid-wrap');
+          const preview = document.querySelector('.data-preview__body');
+          const viewport = innerWidth;
+          if (!content || !grid?.querySelector('.map-grid__data') || !preview?.querySelector('tbody td')
+            || !document.querySelector('.data-preview [data-ds=pbcGl][aria-selected=true]')) {
+            return { ready:false, viewport };
+          }
+          const g = grid.getBoundingClientRect(), p = preview.getBoundingClientRect();
+          const gr = grid.querySelector('tbody').getBoundingClientRect();
+          const pr = preview.querySelector('tbody').getBoundingClientRect();
+          const top = Math.max(gr.top, pr.top, 0);
+          const bottom = Math.min(gr.bottom, pr.bottom, g.top + grid.clientHeight, p.top + preview.clientHeight, innerHeight);
+          const y = Math.round((top + bottom) / 2);
+          const gridX = Math.ceil(g.left + 0.5), previewX = Math.ceil(p.left + 0.5);
+          // 捲動時最上層是用來停止捲動的透明區域。分別核對起點與下方實際顯示的資料列。
+          const anchor = document.querySelector('.table-scroll-anchor');
+          const mark = anchor?.getBoundingClientRect();
+          const hit = x => document.elementsFromPoint(x, y).find(node => node !== anchor);
+          const overRows = (box, x) => box.contains(hit(x)) && box.contains(hit(x + 16)?.closest('tbody td') ?? null);
+          const gridRange = grid.scrollWidth - grid.clientWidth, previewRange = preview.scrollWidth - preview.clientWidth;
+          return {
+            ready: viewport > 1200 && viewport < 1260 && gridRange > 100 && previewRange > 100
+              && p.width > 300 && !preview.closest('.data-preview').getAnimations().some(a => a.playState === 'running'),
+            viewport, pixelRatio:devicePixelRatio, gridRange, previewRange,
+            active: !!mark, invisible: !!mark && mark.width === 0 && mark.height === 0,
+            originX:mark ? mark.left + mark.width / 2 : 0, originY:mark ? mark.top + mark.height / 2 : 0,
+            gridX, previewX, y, top, bottom, alignY:Math.round((gr.top + gr.bottom - pr.top - pr.bottom) / 2),
+            overlap:bottom - top > 8 && overRows(grid, gridX) && overRows(preview, previewX),
+            gridLeft:grid.scrollLeft, previewLeft:preview.scrollLeft, gridTop:grid.scrollTop, previewTop:preview.scrollTop,
+            contentLeft:content.scrollLeft, contentTop:content.scrollTop
+          };
+        })()
+        """;
+
+    private static async Task CheckMappingScrollAsync(CdpSession cdp, Process process, GuiRunOutcome outcome,
+        CancellationToken ct)
+    {
+        async Task<JsonElement> Layout(bool requireOverlap)
+        {
+            var timer = Stopwatch.StartNew();
+            string? last = null;
+            return await WaitForProbeAsync(cdp, process, MappingScrollProbe, value => value, probe =>
+            {
+                if (timer.Elapsed > TimeSpan.FromSeconds(8))
+                    throw new GuiCheckException(requireOverlap ? "mapping_preview_rows_not_aligned" : "mapping_preview_tables_unavailable");
+                var current = probe.GetRawText();
+                var settled = current == last;
+                last = current;
+                return settled && ReadBoolean(probe, "ready") && (!requireOverlap || ReadBoolean(probe, "overlap"));
+            }, "application_exited_during_mapping_scroll", ct, probe => outcome.LastMappingProbe = probe);
+        }
+
+        outcome.RecordStage("mapping-preview-scroll");
+        await ClickControlAsync(cdp, process, ".data-preview__rail", outcome, ct);
+        var anchor = await FindControlPointAsync(cdp, process, GlSection + ".mapping-summary__status", ct);
+        var original = await Layout(false);
+        outcome.RecordAction();
+        await cdp.ScrollAsync(ReadDouble(anchor, "x"), ReadDouble(anchor, "y"), 0, ReadDouble(original, "alignY"), ct);
+
+        async Task<bool> Scroll(bool preview, bool hold)
+        {
+            var before = await Layout(true);
+            var target = preview ? "previewLeft" : "gridLeft";
+            var other = preview ? "gridLeft" : "previewLeft";
+            var x = ReadDouble(before, preview ? "previewX" : "gridX");
+            var y = ReadDouble(before, "y");
+            var direction = hold ? 1 : -1;
+            async Task<double> Measure(bool active)
+            {
+                var now = await cdp.EvaluateAsync(MappingScrollProbe, ct);
+                outcome.LastMappingProbe = new { target, hold, before, now };
+                if (ReadBoolean(now, "active") != active)
+                    throw new GuiCheckException(active ? "mapping_middle_scroll_not_active" : "mapping_middle_scroll_still_active");
+                if (active && (Math.Abs(ReadDouble(now, "originX") - x) > 1 || Math.Abs(ReadDouble(now, "originY") - y) > 1))
+                    throw new GuiCheckException("mapping_middle_scroll_wrong_origin");
+                if (active && !ReadBoolean(now, "invisible"))
+                    throw new GuiCheckException("mapping_middle_scroll_visible_marker");
+                if (!ReadBoolean(now, "overlap") || ReadDouble(now, other) != ReadDouble(before, other)
+                    || ReadDouble(now, "contentLeft") != ReadDouble(before, "contentLeft")
+                    || ReadDouble(now, "contentTop") != ReadDouble(before, "contentTop")
+                    || ReadDouble(now, "gridTop") != ReadDouble(before, "gridTop")
+                    || ReadDouble(now, "previewTop") != ReadDouble(before, "previewTop")
+                    || ReadDouble(now, "previewX") != ReadDouble(before, "previewX"))
+                    throw new GuiCheckException(preview ? "preview_middle_scroll_moved_mapping_or_layout"
+                        : "mapping_middle_scroll_moved_preview_or_layout");
+                return direction * (ReadDouble(now, target) - ReadDouble(before, target));
+            }
+
+            // 按住往右捲，放開後應停止。再從同一側點放中鍵往左移出表格，直到按下 Escape。
+            outcome.RecordAction();
+            await cdp.MiddleScrollAsync(x, y, direction * 96, hold, async () =>
+            {
+                var timer = Stopwatch.StartNew();
+                while (await Measure(active: true) < 48 && timer.Elapsed < TimeSpan.FromSeconds(2))
+                    await Task.Delay(50, ct);
+            }, ct);
+            if (!hold) await PressKeyAsync(cdp, "Escape", outcome, ct);
+            await Task.Delay(120, ct);
+            var stopped = await Measure(active: false);
+            await Task.Delay(150, ct);
+            var final = await Measure(active: false);
+            outcome.MappingScrolls.Add(outcome.LastMappingProbe!);
+            if (final != stopped) throw new GuiCheckException("mapping_middle_scroll_did_not_stop");
+            return final > 20;
+        }
+
+        foreach (var hold in new[] { true, false })
+        {
+            var previewMoved = await Scroll(preview: true, hold);
+            var gridMoved = await Scroll(preview: false, hold);
+            if (!previewMoved && !gridMoved)
+                throw new GuiCheckException(hold ? "middle_hold_scroll_not_observed" : "middle_click_scroll_not_observed");
+            if (!previewMoved) throw new GuiCheckException("preview_edge_middle_scroll_not_observed");
+            if (!gridMoved) throw new GuiCheckException("mapping_edge_middle_scroll_not_observed");
+        }
+
+        var aligned = await Layout(true);
+        outcome.RecordAction();
+        await cdp.ScrollAsync(ReadDouble(aligned, "gridX") + 16, ReadDouble(aligned, "y"), 0,
+            ReadDouble(original, "contentTop") - ReadDouble(aligned, "contentTop"), ct);
+        await ClickControlAsync(cdp, process, ".data-preview__collapse", outcome, ct);
+        outcome.Assertions.MappingPreviewScrollIsolated = true;
+    }
+
     private static async Task ExecuteMappingRequiredSyncAsync(
         CdpSession cdp,
         OwnedGuiRun ownedRun,
@@ -732,6 +863,7 @@ internal static partial class GuiScenarios
         CancellationToken cancellationToken)
     {
         outcome.RecordStage("mapping-fixture-open");
+        ResizeFilterWindow(1560, 1100);
         await WaitForFixtureEventAsync(
             ownedRun,
             process,
@@ -762,6 +894,8 @@ internal static partial class GuiScenarios
                 && ReadBoolean(probe, "remapVisible"),
             cancellationToken, outcome).ConfigureAwait(false);
         outcome.Assertions.MappingProjectLoaded = true;
+
+        await CheckMappingScrollAsync(cdp, process, outcome, cancellationToken).ConfigureAwait(false);
 
         outcome.RecordStage("mapping-remap");
         await ClickControlAsync(cdp, process, GlSection + "[data-action=\"remap-gl\"]", outcome, cancellationToken).ConfigureAwait(false);
@@ -1104,7 +1238,9 @@ internal static partial class GuiScenarios
                       'marginLeft', 'marginRight', 'paddingTop', 'paddingBottom', 'top', 'left']))
                   || (holdsElement && !effect.pseudoElement && animates(['transform', 'translate', 'scale']));
               });
-              if (moving) { return { exists: true, ready: false, moving: true, selector: SELECTOR }; }
+              // 加入條件時，中欄隨標籤逐格捲動。這段位移沒有登記在 getAnimations()。
+              var scrolling = element.closest('[data-bind="content"]') && document.querySelector('.arrival-token');
+              if (moving || scrolling) { return { exists: true, ready: false, moving: true, selector: SELECTOR }; }
               var rect = element.getBoundingClientRect();
               var x = rect.left + rect.width / 2;
               var y = rect.top + rect.height / 2;

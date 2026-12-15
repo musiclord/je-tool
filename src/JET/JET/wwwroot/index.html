@@ -122,8 +122,7 @@
              data-preview.js 會在 [data-bind=data-preview-body] 填入表格，並在 __tabs 與 __note 填入頁籤與註記。
              收合狀態記在 state.dataPreviewCollapsed，app.js 依它切換 .data-preview--collapsed，只影響畫面呈現。 -->
         <aside class="data-preview" aria-label="資料預覽" data-bind="data-preview">
-          <!-- 左邊界的拖曳把手：欄位較多時可以拖寬方便檢閱，回到流程時再拖窄或按收合按鈕。
-               寬度寫在行內樣式的 --data-preview-width，只影響畫面呈現，不會寫進 state，也不會放進送往後端的 payload。 -->
+          <!-- 分隔線只標示可以拖曳的範圍，讓中鍵直接落在捲動區。 -->
           <div class="data-preview__resize" role="separator" aria-orientation="vertical"
             aria-label="拖曳調整資料預覽寬度（雙擊還原）" title="拖曳調整寬度，雙擊還原"></div>
           <div class="data-preview__head">
