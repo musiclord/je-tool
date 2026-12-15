@@ -79,6 +79,20 @@ async function glPreview() {
   return { ...f, requests, table: () => f.body().querySelector('table') };
 }
 
+test('column widths distinguish literal separators and built-in property names in source headers', () => {
+  const f = F.usageJourneyFixture();
+  function table(labels) {
+    f.dom.content.innerHTML = '<table><thead><tr>' + labels.map(x => '<th>' + x + '</th>').join('') + '</tr></thead><tbody></tbody></table>';
+    const node = f.$('table');
+    f.window.JetUi.bindColumnResize(node);
+    return node;
+  }
+  drag(table(['X', 'A|B', 'C']), 'X', 100, 260);
+  assert.equal(widthOf(table(['X', 'A', 'B|C']), 'X'), '');
+  assert.equal(widthOf(table(['X', 'A|B', 'C']), 'X'), '280px');
+  assert.ok(Number.isFinite(Number(handleOf(table(['constructor', 'X']), 'constructor').getAttribute('aria-valuenow'))));
+});
+
 test('dragging a preview column edge widens that column and shows the full text on hover without asking the backend', async () => {
   const f = await glPreview();
   const table = f.table(), sent = f.requests().length;

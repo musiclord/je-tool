@@ -112,10 +112,11 @@
         });
       }
     }
-    // 同一份結果同時只會有一個讀取在進行（讀取中再按會直接返回），所以回應不必比對先後，只要確認這份結果還在使用。
+    // 同一份結果一次只讀一頁。讀取中送出的搜尋或清除只保留最後一次，換掉預覽時一併捨棄。
     // 已經不在使用時，不論成功或失敗都不寫進清單，也不留訊息，並把讀取中的記號與還沒套用的排序、搜尋改回送出前的樣子。
     function dropped() {
       if (!view.stillCurrent || view.stillCurrent()) { return false; }
+      view.queuedSearch = null;
       view.loading = false; view.opening = null;
       view.sort = view.appliedSort; view.search = view.appliedSearch;
       return true;
@@ -142,7 +143,20 @@
           view.refresh();
           throw error;
         });
+      }).then(function () {
+        if (view.queuedSearch == null || dropped()) { return; }
+        search(view.queuedSearch);
       });
+    }
+    function search(text) {
+      if (view.loading) {
+        view.queuedSearch = text;
+        updateSearchBox();
+        return;
+      }
+      view.queuedSearch = null;
+      view.search = text;
+      restart();
     }
     function voucherPage(cursor, backwards) {
       read(Api.queryFilterVoucherPage, Object.assign({}, preview.voucherRequest, { cursor: cursor, pageSize: Ui.TABLE_PAGE_SIZE, queryRevision: view.page.queryRevision,
@@ -265,6 +279,15 @@
         (paged ? '<tr class="voucher-table__entry voucher-table__entry--last voucher-table__pager"><td></td>' +
           '<td colspan="' + (columnCount - 1) + '">' + pager + '</td></tr>' : '');
     }
+    function updateSearchBox() {
+      var queued = view.queuedSearch != null;
+      var input = host.querySelector('[data-page-search-input]');
+      input.value = queued ? view.queuedSearch : (view.search || '');
+      host.querySelector('[data-page-search-clear]').hidden = !input.value;
+      var status = host.querySelector('[data-page-status]');
+      status.hidden = !queued;
+      if (queued) { status.textContent = Ui.queuedSearchHint(!view.queuedSearch); }
+    }
     function bindSortAndSearch() {
       host.querySelectorAll('th[data-sort-key]').forEach(function (th) {
         var key = th.getAttribute('data-sort-key');
@@ -280,19 +303,19 @@
       if (!form) { return; }
       var input = form.querySelector('[data-page-search-input]');
       var clear = form.querySelector('[data-page-search-clear]');
-      input.value = view.search || '';
-      clear.hidden = !view.search;
-      form.onsubmit = function (event) { event.preventDefault(); if (view.loading) { return; } view.search = (input.value || '').trim(); restart(); };
+      updateSearchBox();
+      input.addEventListener('input', function () { clear.hidden = !input.value; });
+      form.onsubmit = function (event) { event.preventDefault(); search((input.value || '').trim()); };
       clear.onclick = function () {
-        if (view.loading) { return; }
         // 清除時先輕微快速地晃一下。輸入框本身不會被拿掉，只是被清空，所以直接晃輸入框。
         if (global.JetMotion && typeof global.JetMotion.shake === 'function') { global.JetMotion.shake(input); }
-        view.search = ''; restart();
+        search('');
       };
     }
     function draw() {
       var page = view.page;
-      var searchHtml = Ui.pageSearchHtml('依傳票號碼查看');
+      var searchHtml = Ui.pageSearchHtml('依傳票號碼查看') +
+        '<p class="page-status" data-page-status role="status" hidden></p>';
       var errorHtml = view.error ? '<p class="form-notice" role="alert">' + Ui.esc(view.error) +
         '</p><button type="button" class="btn btn--ghost btn--tiny" data-voucher-retry>重新載入</button>'
         : view.interruption ? Ui.loadInterruptionHtml(view.interruption, { 'data-voucher-retry': true }) : '';

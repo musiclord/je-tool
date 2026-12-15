@@ -121,6 +121,56 @@ function Get-Sha256 {
     (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant()
 }
 
+# 發布副本的工作樹乾淨，也可能有在 GD 另外提交的文件。比對上次同步後的改動，
+# 只放行已核對過的檔案組合。保留原檔的項目不寫回，也不加入這次提交。
+function Get-PreservedSatFiles {
+    param($Manifest, [string] $Destination, [string] $CopyRoot, [string] $RecordPath)
+    $folder = $Manifest.satDocuments.TrimEnd('/')
+    $paths = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+    $last = if (Test-Path -LiteralPath $RecordPath) {
+        Select-String -LiteralPath $RecordPath -Pattern '^\| [^|]+ \| [0-9a-f]{40} \| ([0-9a-f]{40}) \|' | Select-Object -Last 1
+    }
+    $baseline = if ($last) { $last.Matches[0].Groups[1].Value }
+    if ($baseline -and (Invoke-Git $Destination @('merge-base', '--is-ancestor', $baseline, 'HEAD') -AllowFailure).ExitCode -eq 0) {
+        $changed = Invoke-Git $Destination @('diff', '--no-renames', '--name-only', '-z', $baseline, '--', $folder)
+    } else {
+        # 新副本或找不到對應提交時，逐一核對既有的 SAT 檔案。
+        $changed = Invoke-Git $Destination @('ls-files', '-z', '--', $folder)
+    }
+    $others = Invoke-Git $Destination @('ls-files', '-z', '--others', '--exclude-standard', '--', $folder)
+    foreach ($path in (Split-NulList ($changed.Output + $others.Output))) { [void]$paths.Add($path) }
+    if ((Invoke-Git $Destination @('diff', '--cached', '--name-only', '-z', '--', $folder)).Output) {
+        throw '發布副本有已暫存的 SAT 修改，請先確認後再同步。'
+    }
+    $reviews = @{}
+    if ($Manifest.PSObject.Properties['reviewedSatChanges']) {
+        foreach ($review in $Manifest.reviewedSatChanges) {
+            $reviews[$review.path] = $review
+            if ($review.keepDestination -and (Test-Path -LiteralPath (Join-Path $Destination $review.path) -PathType Leaf)) {
+                [void]$paths.Add($review.path)
+            }
+        }
+    }
+    foreach ($path in $paths) {
+        $current = Join-Path $Destination $path
+        $incoming = Join-Path $CopyRoot $path
+        $exists = Test-Path -LiteralPath $current -PathType Leaf
+        $included = Test-Path -LiteralPath $incoming -PathType Leaf
+        if (-not $exists -and -not $included) { continue }
+        if ($exists -and $included) {
+            $before = Get-Sha256 $current
+            $after = Get-Sha256 $incoming
+            if ($before -eq $after) { continue }
+            $review = $reviews[$path]
+            if ($review -and $before -eq $review.destinationSha256 -and $after -eq $review.releaseSha256) {
+                if ($review.keepDestination) { $path }
+                continue
+            }
+        }
+        throw "SAT 文件有尚未核對的差異：$path。請先比對 GD 手改稿與首次送審來源，確認要保留的內容後再同步。"
+    }
+}
+
 function ConvertTo-ReleasePath {
     param([string] $Path)
     $Path.Replace('\', '/')
@@ -553,6 +603,12 @@ try {
     }
     Write-Host '掃描：通過'
 
+    $recordPath = Join-Path $toolRoot 'commits.md'
+    if ($Mirror -or ($SkipTests -and (Test-Path -LiteralPath (Join-Path $Destination '.git')))) {
+        $preserved = @(Get-PreservedSatFiles $manifest $Destination $copyRoot $recordPath)
+        foreach ($file in $preserved) { Write-Host "保留已核對的 GD 原檔：$file" }
+    }
+
     # ---- 4. 建置與測試 ----
 
     if (-not $SkipTests) {
@@ -592,6 +648,7 @@ try {
         ($destinationWasClean -and (Invoke-Git $Destination @('status', '--porcelain', '--untracked-files=all')).Output)) {
         throw '建置期間發布副本的內容有變動。請確認工作樹後再同步。'
     }
+    $preserved = @(Get-PreservedSatFiles $manifest $Destination $copyRoot $recordPath)
 
     # 提交身分和這個儲存庫提交時用的相同。
     $identityName = (Invoke-Git $repoRoot @('config', 'user.name')).Output.Trim()
@@ -668,6 +725,7 @@ try {
     $addedCount = 0
     $updatedCount = 0
     foreach ($target in $release.Keys) {
+        if ($target -in $preserved) { continue }
         $from = Join-Path $copyRoot $target
         $to = Join-Path $Destination $target
         if (Test-Path -LiteralPath $to -PathType Leaf) {
@@ -692,7 +750,7 @@ try {
 
     if ($changes -gt 0) {
         $pathspec = Join-Path $workRoot 'pathspec.txt'
-        $staging = @($release.Keys) + @($removed | Where-Object { $tracked.Contains($_) })
+        $staging = @($release.Keys | Where-Object { $_ -notin $preserved }) + @($removed | Where-Object { $tracked.Contains($_) })
         [IO.File]::WriteAllText($pathspec, ($staging -join "`0"), $utf8)
         # 路徑一律當成字面處理，檔名裡的 [ 與 * 不會被當成萬用字元。
         [void](Invoke-Git $Destination @('--literal-pathspecs', 'add', "--pathspec-from-file=$pathspec", '--pathspec-file-nul'))
@@ -725,7 +783,6 @@ try {
     }
 
     if ($changes -gt 0) {
-        $recordPath = Join-Path $toolRoot 'commits.md'
         if (-not (Test-Path -LiteralPath $recordPath)) {
             [void][IO.Directory]::CreateDirectory((Split-Path $recordPath -Parent))
             [IO.File]::WriteAllText($recordPath, "# 發布副本的提交對應`n`n| 時間 | 這個儲存庫的提交 | 發布副本的提交 | 標籤 |`n|:---|:---|:---|:---|`n", $utf8)

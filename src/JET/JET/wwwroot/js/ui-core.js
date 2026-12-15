@@ -1210,6 +1210,10 @@
   }
 
   // 「依傳票號碼查看」或「依科目編號查看」的搜尋框。送出後從第一頁重新載入，比對在資料庫端完成，畫面上不另外過濾。
+  function queuedSearchHint(cleared) {
+    return cleared ? '讀取完成後接著清除' : '讀取完成後接著搜尋';
+  }
+
   function pageSearchHtml(label) {
     return searchBoxHtml(label, { attributes: { 'data-page-search': true }, inputAttributes: { 'data-page-search-input': true },
       clearAttributes: { 'data-page-search-clear': true } });
@@ -1421,7 +1425,7 @@
       });
     }
     bindSearchBox(form, function (text, cleared) {
-      search(text, cleared ? '讀取完成後接著清除' : '讀取完成後接著搜尋');
+      search(text, queuedSearchHint(cleared));
     });
     if (table) { bindColumnResize(table); }
     refresh(true);
@@ -1441,7 +1445,7 @@
   var COLUMN_MIN_WIDTH = 48;
   var COLUMN_MAX_WIDTH = 1600;
   var COLUMN_KEY_STEP = 16;
-  var columnWidths = {};
+  var columnWidths = Object.create(null);
   var CELL_EXPANDED = 'is-cell-expanded';
   var cellExpandTables = new WeakSet();
 
@@ -1525,7 +1529,7 @@
   // 跨欄的列（例如分頁列與「正在讀取」列）格數和表頭不同，所以不套用。
   function applyColumnWidths(table) {
     if (!table || !table.querySelectorAll || !table.getAttribute('data-column-kind')) { return; }
-    var widths = storedColumnWidths(table) || {};
+    var widths = storedColumnWidths(table) || Object.create(null);
     var heads = columnHeadCells(table);
     var perColumn = heads.map(function (th) { return widths[th.getAttribute('data-column-key')] || null; });
     var anySized = perColumn.some(Boolean);
@@ -1557,7 +1561,7 @@
 
   function setColumnWidth(table, th, px, everywhere) {
     var kind = table.getAttribute('data-column-kind');
-    var widths = columnWidths[kind] || (columnWidths[kind] = {});
+    var widths = columnWidths[kind] || (columnWidths[kind] = Object.create(null));
     widths[th.getAttribute('data-column-key')] = clampColumnWidth(px);
     if (everywhere) { applyColumnWidthsToKind(kind, table); } else { applyColumnWidths(table); }
   }
@@ -1670,7 +1674,7 @@
     if (!table || !table.querySelectorAll) { return; }
     var heads = columnHeadCells(table);
     if (!table.getAttribute('data-column-kind')) {
-      table.setAttribute('data-column-kind', heads.map(columnKey).join('|'));
+      table.setAttribute('data-column-kind', JSON.stringify(heads.map(columnKey)));
     }
     heads.forEach(function (th) {
       var label = columnLabel(th);
@@ -3183,6 +3187,7 @@
     loadInterruptionHtml: loadInterruptionHtml,
     searchBoxHtml: searchBoxHtml,
     bindSearchBox: bindSearchBox,
+    queuedSearchHint: queuedSearchHint,
     money: money,
     moneyDifference: moneyDifference,
     formatDateTime: formatDateTime,

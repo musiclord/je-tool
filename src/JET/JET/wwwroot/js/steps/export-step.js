@@ -125,6 +125,10 @@
 
   function scenarioSelectionHtml(state) {
     var scenarios = state.filter.savedScenarios || [];
+    var notice = Ui.FilterStep && Ui.FilterStep.hasUnsavedScenarioChanges && Ui.FilterStep.hasUnsavedScenarioChanges()
+      ? '<p class="form-notice form-notice--warning" data-bind="export-unsaved-draft">' + Ui.esc(UNSAVED_DRAFT_NOTICE) + '</p>'
+      : '';
+    if (!scenarios.length) { return notice; }
     var options = scenarios.map(function (scenario, index) {
       var position = index + 1;
       var checked = selectedScenarioPositions.indexOf(position) >= 0 ? ' checked' : '';
@@ -144,9 +148,7 @@
         '<div class="scenario-export-selection__head">' +
           '<div>' +
             '<h3 class="scenario-export-selection__title" id="scenario-export-heading">納入底稿的篩選情境</h3>' +
-            (Ui.FilterStep && Ui.FilterStep.hasUnsavedScenarioChanges && Ui.FilterStep.hasUnsavedScenarioChanges()
-              ? '<p class="form-notice form-notice--warning" data-bind="export-unsaved-draft">' + Ui.esc(UNSAVED_DRAFT_NOTICE) + '</p>'
-              : '') +
+            notice +
           '</div>' +
           '<div class="panel__actions panel__actions--start">' +
             '<button type="button" class="btn btn--ghost btn--tiny" data-action="select-all-scenarios">全選</button>' +
@@ -160,9 +162,9 @@
     );
   }
 
-  // 工作表與資料列數只對應某一版已儲存情境的匯出。前面步驟的修改清掉情境，或情境換了版本之後，就不再顯示。
-  function sheetStatsHtml(state) {
-    if (!lastSheetStats || lastSheetStats.sheets.length === 0 || lastSheetStats.revision !== filterRevision(state)) { return ''; }
+  // 沒有儲存情境時，每次匯出的情境版本都是空值。工作表筆數只跟著目前有效的那份底稿顯示。
+  function sheetStatsHtml(currentWorkingPaper) {
+    if (!currentWorkingPaper || !lastSheetStats || lastSheetStats.sheets.length === 0 || lastSheetStats.reportId !== currentWorkingPaper.reportId) { return ''; }
     var rows = lastSheetStats.sheets.map(function (sheet) {
       return '<tr><td>' + Ui.esc(sheet.sheetName) + '</td><td class="preview-table__amount">' +
         Ui.countText(sheet.rowsWritten) + '</td></tr>';
@@ -208,8 +210,6 @@
     var validationResultId = resultId(state.results.validate);
     var scenarioRevision = filterRevision(state);
     var needsScenarioResave = state.filter.savedScenarios.length > 0 && !scenarioRevision;
-    // 沒有已儲存的情境也能產生工作底稿，這時底稿的 step3 與 step4 不會列出任何情境的資料。
-    var noScenario = state.filter.savedScenarios.length === 0;
     var criteriaReport = scenarioRevision
       ? Ui.findCurrentReport(state, 'criteriaSelectionReport', {
           validationResultId: validationResultId,
@@ -232,7 +232,7 @@
         '<h2 class="panel__title">匯出底稿</h2>' +
         (needsScenarioResave ? Ui.filterScenarioProblemsHtml(state) : '') +
         completionSummaryHtml(criteriaReport, currentWorkingPaper) +
-        (noScenario ? '' : scenarioSelectionHtml(state)) +
+        scenarioSelectionHtml(state) +
         prescreenExportOptionHtml(prescreenPlan) +
         '<div class="panel__actions export-actions">' +
           '<button type="button" class="btn" data-action="export-working-paper"' +
@@ -250,7 +250,7 @@
           // 換頁沿用明細表共用的分頁外觀，一頁仍是 50 份文件，只有一頁時不顯示分頁。
           Ui.pageControlsHtml(historyPage + 1, workingPapers.length, { pageSize: HISTORY_PAGE_SIZE,
             previousAttribute: 'data-history-page="-1"', nextAttribute: 'data-history-page="1"' }) +
-          sheetStatsHtml(state) +
+          sheetStatsHtml(currentWorkingPaper) +
         '</section>' +
         Ui.stepFooterHtml(state) +
       '</div>';
@@ -339,7 +339,7 @@
   function exportWorkingPaper(payload, project) {
     return global.JetApi.exportWorkingPaperStream(payload).then(function (data) {
       requireExportActive(project, payload, true);
-      lastSheetStats = { revision: payload.scenarioRevision, sheets: data.sheetStats || [] };
+      lastSheetStats = { reportId: data.publishedReport && data.publishedReport.reportId, sheets: data.sheetStats || [] };
       Store.applyReportExport(data);
       return data;
     });

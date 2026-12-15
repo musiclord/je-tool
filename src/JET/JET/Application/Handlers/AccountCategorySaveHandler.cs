@@ -103,8 +103,7 @@ public sealed class AccountCategorySaveHandler(
                 parentId));
         }
 
-        AccountCategoryInvariant.ValidateReplacement(replacement);
-        AccountCategoryInvariant.ValidateBuiltInLabels(current.Categories, replacement);
+        AccountCategoryInvariant.ValidateForSave(current.Categories, replacement);
         // 新增的分類一定配發新的 ID，所以筆數相同而且每一筆都和現在存的那一筆完全相同，才算沒有修改。
         var unchanged = replacement.Count == existing.Count
             && replacement.All(item => existing.TryGetValue(item.CategoryId, out var persisted) && persisted == item);

@@ -54,7 +54,7 @@ public sealed record AccountCategorySnapshot(
 
 /// <summary>
 /// 整份取代科目分類時必須成立的 Domain invariant。內建 ID 與 semantic role 不能改變，
-/// custom ID 一律是後端產生的 custom.&lt;32hex&gt;。內建分類的名稱能不能換，由 <see cref="ValidateBuiltInLabels"/> 另外檢查。
+/// custom ID 一律是後端產生的 custom.&lt;32hex&gt;。使用者儲存設定時，由 <see cref="ValidateForSave"/> 一併檢查內建分類名稱。
 /// </summary>
 public static class AccountCategoryInvariant
 {
@@ -133,6 +133,15 @@ public static class AccountCategoryInvariant
                 parent = ancestor!.ParentCategoryId;
             }
         }
+    }
+
+    /// <summary>使用者儲存分類設定時，先確認清單完整，再比對內建分類的新舊名稱。</summary>
+    public static void ValidateForSave(
+        IReadOnlyList<AccountCategory> current,
+        IReadOnlyList<AccountCategory> replacement)
+    {
+        ValidateReplacement(replacement);
+        ValidateBuiltInLabels(current, replacement);
     }
 
     /// <summary>

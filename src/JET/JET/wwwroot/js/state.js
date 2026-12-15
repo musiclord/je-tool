@@ -483,7 +483,9 @@
       // 同一個案件只更新原本 project 物件的欄位。各步驟以物件身分判斷「是否換了案件」，
       // 換掉物件會把值摘要、已載入的明細與展開的結果都當成舊案件清掉。該清的結果由下方依後端失效清單處理。
       var current = state.project;
+      var metadataChanged = false;
       if (current && result.project && current.projectId === result.project.projectId) {
+        metadataChanged = ['projectCode', 'clientName', 'prepStartDate'].some(function (key) { return current[key] !== result.project[key]; });
         Object.keys(current).forEach(function (key) {
           if (!Object.prototype.hasOwnProperty.call(result.project, key)) { delete current[key]; }
         });
@@ -493,10 +495,10 @@
       state.project = result.project;
       state.caseId = result.project.projectId;
       state.caseClient = result.project.clientName;
-      Store.applyMutationEffects(result);
+      Store.applyMutationEffects(result, metadataChanged);
     },
 
-    applyMutationEffects: function (result) {
+    applyMutationEffects: function (result, metadataChanged) {
       result = result || {};
       var invalidated = result.invalidatedResults || {};
       invalidateDerivedResults(invalidated);
@@ -505,6 +507,13 @@
           prescreen: !!result.staleState.prescreen, filter: !!result.staleState.filter };
       }
       if (Array.isArray(result.reports)) { state.reports = result.reports.slice(); }
+      else if (result.reportWarning && (metadataChanged || invalidated.filter)) {
+        // 清單讀不回來時仍保留歷史。即使沒有儲存情境，底稿也會隨篩選資料版本一起過期。
+        state.reports = state.reports.map(function (report) {
+          if (!metadataChanged && report.kind !== 'workingPaper' && report.kind !== 'criteriaSelectionReport') { return report; }
+          return Object.assign({}, report, { stale: true });
+        });
+      }
       if (result.reportWarning) { Store.addMessage(result.reportWarning, 'warn'); }
       if (invalidated.validation || invalidated.prescreen || invalidated.filter) { bumpData(); } else { bump(); }
     },

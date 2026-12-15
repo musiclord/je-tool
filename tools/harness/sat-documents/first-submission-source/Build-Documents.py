@@ -53,7 +53,7 @@ from pathlib import Path
 from docx import Document
 from docx.enum.style import WD_STYLE_TYPE
 from docx.enum.table import WD_CELL_VERTICAL_ALIGNMENT, WD_TABLE_ALIGNMENT
-from docx.enum.text import WD_ALIGN_PARAGRAPH
+from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_COLOR_INDEX
 from docx.opc.constants import RELATIONSHIP_TYPE as RT
 from docx.oxml import OxmlElement, parse_xml
 from docx.oxml.ns import nsdecls, qn
@@ -541,7 +541,12 @@ def table(doc, rows: list[list[str]], header: bool = True) -> None:
                 keep_punctuation_inside(paragraph)
                 if c in centered and not is_header:
                     paragraph.alignment = WD_ALIGN_PARAGRAPH.CENTER
-                inline(paragraph, line.strip(), size=TABLE_FONT_PT, bold=label)
+                text = line.strip()
+                highlight = text.startswith("==") and text.endswith("==") and len(text) > 4
+                inline(paragraph, text[2:-2] if highlight else text, size=TABLE_FONT_PT, bold=label)
+                if highlight:
+                    for run in paragraph.runs:
+                        run.font.highlight_color = WD_COLOR_INDEX.YELLOW
     for c, width in enumerate(widths):
         t.columns[c].width = Cm(width)
 

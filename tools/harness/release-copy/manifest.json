@@ -32,6 +32,20 @@
   ],
   "documentProperties": "tools/harness/sat-documents/source/document-properties.json",
   "satDocuments": "docs/SAT/",
+  "reviewedSatChanges": [
+    {
+      "path": "docs/SAT/Technical Document.docx",
+      "destinationSha256": "b8459fde04edd527715004585e494e007d9d6a637ba5d35278ef869b6e6bdbb1",
+      "releaseSha256": "95b5dfaa9a5f64c5259b01383e1fa835f09a46455bae4293690728de06ee466c",
+      "keepDestination": false
+    },
+    {
+      "path": "docs/SAT/Code Review/Code review.xlsx",
+      "destinationSha256": "7c3a127298a8ea448e2495129006f7fbefc475dc7a7d4e6bcb7b9fa267218234",
+      "releaseSha256": "53d1a38869ea7a0545d298a497e9d1ed93f513c35af52d9b6b9702603006580a",
+      "keepDestination": true
+    }
+  ],
   "removeSavedFolderPath": [ "docs/SAT/" ],
   "legacyWorkbooks": {
     "說明": "舊版範本留下的作者、上次儲存者、公司欄位、印表機設定、外部連結與超連結照舊（裁定 2026-11-26-05）。這些檔案改過，雜湊就對不上，掃描會要求重新確認，確認後更新這裡的雜湊。",

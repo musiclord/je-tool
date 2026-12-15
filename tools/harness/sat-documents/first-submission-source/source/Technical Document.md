@@ -8,15 +8,14 @@ toc: true
 | 項目 | 內容 |
 |---|---|
 | 軟體名稱 | JE TOOL（以下簡稱 JET） |
-| 軟體版本 | 首次發布的主要版本為 1.0.0.0，詳細版本為 1.0.0+d05ab。主要版本、assembly 版本與詳細版本均於 JET/Directory.Build.props 指定。 |
+| 軟體版本 | v1.0.0.0 |
 | 文件目的 | 記錄 JET 的功能範圍、技術架構、設計與相關參考資料，供開發、測試、維護及交接使用。 |
-| 尚未定案的資訊 | JET 原始碼所在 repository 的名稱與安全設定、正式需求文件、各項流程的規則、核准與簽核、變更單、發布日期與發布檔，以及問題呈報的窗口等資訊，目前尚未定案。為避免與日後的實際紀錄不符，本文件未列出這些資訊，並在各節的對應項目說明現況。 |
 
 ## 2. Software Overview & Scope
 
-JET 為總帳測試工具，供 KCT、ITA 等相關人員進行總帳資料測試與底稿產出作業。
+**工具用途與使用者。**JET 為總帳測試工具，供 KCT、ITA 等相關人員進行總帳資料測試與底稿產出作業。
 
-主要功能包含欄位配對、完整性測試、進階篩選條件及輸出底稿。各功能的需求與限制請參閱第 3 節，採用的技術與相依項目請參閱第 4 節。
+**主要功能與範圍。**功能包含欄位配對、完整性測試、進階篩選條件及輸出底稿。各功能的需求與限制請參閱第 3 節，採用的技術與相依項目請參閱第 4 節。
 
 **系統邊界、使用假設與限制**
 
@@ -36,19 +35,19 @@ JET 為 Windows 桌面應用程式，使用者依下表的六個步驟操作。
 | 建立案件 | 設定案件名稱、查核期間與期末財報準備日，建立案件資料夾與資料庫。 |
 | 匯入資料 | 匯入 GL 與 TB，以及選用的國定假日、補班日與授權編製人員清單。 |
 | 欄位配對 | 將來源欄位對應至 JET 的標準欄位，確認後產生標準化的 GL 與 TB。 |
-| 資料驗證與測試 | 執行完整性測試、借貸不平測試、資料缺漏輔助檢視與資料可靠性測試，並輸出資料驗證報告與資料可靠性抽樣清單；可另設定科目配對與執行預篩選。 |
-| 進階條件篩選 | 以常用篩選條件、預篩選條件與欄位條件組成篩選情境，預覽並儲存命中的分錄；可另輸出條件篩選報告。 |
+| 資料驗證與測試 | 執行完整性測試、借貸不平測試、資料缺漏輔助檢視與資料可靠性測試；可另執行預篩選。 |
+| 進階條件篩選 | 以常用篩選條件、預篩選結果與欄位條件組成篩選情境，預覽並儲存命中的分錄。 |
 | 匯出底稿 | 輸出工作底稿，並可一併輸出預篩選報告。 |
 
 ## 3. Requirements & Constraints
 
-功能需求依舊版 JET 的功能與查核團隊的作業需求定義，查核程序的名稱以及報告與工作底稿的格式則沿用舊版 JET。
+**需求狀態。**功能需求依舊版 JET 的功能與查核團隊的作業需求定義，查核程序的名稱以及報告與工作底稿的格式則沿用舊版 JET。
 
 **功能需求**
 
 系統應支援下列功能：
 
-- 讀取總帳、試算表及參考資料（XLSX、XLS、CSV 或 Access），並由使用者配對欄位。
+- 讀取總帳、試算表及參考資料（XLSX、XLS、CSV 或 Access），並由審計員配對欄位。
 - 依六個步驟執行資料驗證、預篩選與進階條件篩選。
 - 保存案件資料、進度與設定，畫面以摘要與分頁查詢。
 - 資料修改後，標示並清除需要重新計算的結果。
@@ -71,7 +70,6 @@ JET 為 Windows 桌面應用程式，使用者依下表的六個步驟操作。
 |---|---|
 | 驗收標準 | 自動化測試全數通過，且經 Code Review 核准。 |
 | 需求參考資料 | 舊版 JET 的報告與工作底稿範本，以及系統架構圖（第 6 節）。 |
-| 正式需求文件 | 正式需求文件尚未定案，因此本文件未列出。需求依據見本節的需求狀態與上一列的需求參考資料。 |
 
 ## 4. Technology Stack & Dependencies
 
@@ -93,7 +91,7 @@ JET 為 Windows 桌面應用程式，使用者依下表的六個步驟操作。
 | 輸出檔的保存 | 報告儲存於案件資料夾，再次匯出時取代同名的報告。<br>工作底稿每次匯出另存新檔，檔名附匯出時間，已匯出的工作底稿不覆寫。 |
 | 專案組成 | 方案檔 JET.slnx 含應用程式專案 JET/JET.csproj 與測試專案 tests/JET.Tests/JET.Tests.csproj。應用程式專案編譯為單一 assembly，以資料夾與命名空間劃分為 Bridge、Application、AuditCore、Domain 與 Infrastructure 五個模組；JET 資料夾最上層的原始檔為 Host。各模組的職責見第 6 節。 |
 | 模組介面 | Bridge 依請求名稱，將前端的請求分派至實作 IApplicationActionHandler 的 handler。各 handler 經 Domain 與 AuditCore 定義的資料存取介面，以及 Application 定義的介面，使用資料庫、檔案與視窗的功能。AuditCore 的入口為 JetAuditProgram。 |
-| 相依方向 | Domain 不相依其他模組；AuditCore 不相依 Application、Infrastructure 與 Bridge；Application 與 Bridge 不相依 Infrastructure。Infrastructure 實作 Domain 與 AuditCore 定義的介面。各模組的物件由 AppCompositionRoot 組裝。規則見 Design Principle.docx 第 3 節，並由架構測試檢查。 |
+| 相依方向 | Domain 不相依其他模組；AuditCore 不相依 Application、Infrastructure 與 Bridge；Application 與 Bridge 不相依 Infrastructure。Infrastructure 實作 Domain 定義的介面。各模組的物件由 AppCompositionRoot 組裝。規則見 Design Principle.docx 第 3 節，並由架構測試檢查。 |
 
 **版本、外部相依項目與相容性**
 
@@ -151,16 +149,16 @@ JET 為 Windows 桌面應用程式，使用者依下表的六個步驟操作。
 
 | 項目 | 內容 |
 |---|---|
-| 涵蓋範圍 | repository：JET 的原始碼為單一 repository，含方案檔 JET.slnx、應用程式專案與測試專案。repository 的名稱尚未定案，因此本文件未列出。<br>清冊涵蓋：JET 的 NuGet 套件與存放於 JET/wwwroot 的前端元件。<br>未列入：測試專案另使用的 NuGet 套件。<br>容器：不適用，JET 不以容器發布。 |
-| 排除項目與維護責任 | 清冊不含 GD 環境提供的 Windows、Microsoft 365 與 WebView2 Runtime。發布檔內含的 .NET 10 runtime 亦未列入。開發人員於套件變更時更新清冊。 |
+| 涵蓋範圍 | repository：JET 的原始碼為單一 repository，含方案檔 JET.slnx、應用程式專案與測試專案。<br>清冊涵蓋：JET 的 NuGet 套件與存放於 JET/wwwroot 的前端元件。<br>未列入：測試專案另使用的 NuGet 套件。<br>容器：不適用，JET 不以容器發布。 |
+| 排除項目與維護責任 | 清冊不含 Windows、Microsoft Office、Access Database Engine 與 WebView2 Runtime。發布檔內含的 .NET 10 runtime 亦未列入。開發人員於套件變更時更新清冊。 |
 | 元件資訊 | 下方的元件表列出各元件的名稱、版本、引用方式與授權。 |
 | 直接與間接相依項目 | JET 直接引用 9 個 NuGet 套件，連同間接引用的套件共 23 個。元件表的「引用方式」欄標示直接、間接或前端。 |
 | 產生方式 | 清冊依套件還原結果整理，未使用 SBOM 產生工具，未產出 SPDX 或 CycloneDX 格式的 SBOM。 |
 | 驗證與限制 | 元件與版本依套件還原結果核對，授權依各元件的宣告核對。清冊未列供應商與其他識別碼，也未掃描發布檔。 |
-| 存放與保存期限 | 清冊列於本節；套件與版本宣告於 JET/JET.csproj 與 tests/JET.Tests/JET.Tests.csproj。清冊的存取與分發方式及保存期限尚未定案，因此本文件未列出。 |
-| 版本對應 | 清冊對應第 1 節的首次發布版本。正式建置的 build ID 尚未定案，因此本文件未列出。 |
+| 存放與保存期限 | 清冊列於本節；套件與版本宣告於 JET/JET.csproj 與 tests/JET.Tests/JET.Tests.csproj。存取與分發方式及保存期限：待填寫。 |
+| 版本對應 | 清冊對應 JET 1.0.0.0。 |
 
-所列元件無須另購商業授權。授權聲明檔的現況見第 17 節。元件清冊如下：
+所列元件無須另購商業授權。元件清冊如下。
 
 | 元件 | 版本 | 引用方式 | 授權 |
 |---|---|---|---|
@@ -171,7 +169,7 @@ JET 為 Windows 桌面應用程式，使用者依下表的六個步驟操作。
 | Microsoft.Extensions.Logging | 10.0.15 | 直接 | MIT |
 | Microsoft.Extensions.Logging.Abstractions | 10.0.15 | 直接 | MIT |
 | Microsoft.Web.WebView2 | 1.0.4258.31 | 直接 | Microsoft WebView2 SDK 授權（BSD-3-Clause 形式） |
-| SQLitePCLRaw.bundle_e_sqlite3 | 3.0.5 | 直接 | Apache-2.0；引用的 SQLite 3.53.4 為公有領域（public domain） |
+| SQLitePCLRaw.bundle_e_sqlite3 | 3.0.5 | 直接 | Apache-2.0；內含的 SQLite 3.53.4 為公有領域（public domain） |
 | System.Data.OleDb | 10.0.15 | 直接 | MIT |
 | ClosedXML.Parser | 2.0.0 | 間接 | MIT |
 | DocumentFormat.OpenXml.Framework | 3.5.1 | 間接 | MIT |
@@ -201,8 +199,8 @@ JET 為 Windows 桌面應用程式，使用者依下表的六個步驟操作。
 | 已處置的發現事項 | GHSA-2m69-gcr7-jv3q（CVE-2025-6965）影響早於 3.50.2 的 SQLite 版本；首次發布版本使用的 SQLitePCLRaw.bundle_e_sqlite3 3.0.5 引用 SQLite 3.53.4，不在影響範圍。 |
 | 其他發現事項 | 弱點：前端的 Apache ECharts 5.5.0 有已知弱點 CVE-2026-45249，影響 6.1.0 以前的版本。<br>影響條件：Lines series 搭配 tooltip、未自訂 tooltip 的 formatter，且資料項目設有 name 時，name 內的 HTML 可能於 tooltip 中執行。<br>JET 的使用方式：圖表只使用長條圖、折線圖與散布圖，每個 tooltip 皆自訂 formatter，並將顯示的文字轉為純文字。<br>處置：不符合影響條件，故未處置。 |
 | 誤判 | 無誤判的發現事項。 |
-| 處理責任 | 開發人員負責查詢與處置弱點，規則見 Design Principle.docx 第 8 節。複核與例外核准的責任尚未定案，因此本文件未列出。 |
-| 核准政策與期限 | 元件核准與授權政策、合併與發布的阻擋條件，以及處置期限尚未定案，因此本文件未列出。 |
+| 處理責任 | 開發人員負責查詢與處置弱點，規則見 Design Principle.docx 第 8 節。 |
+| 核准政策 | 元件核准與授權政策、合併與發布的阻擋條件。 |
 | 例外 | 無例外核准。 |
 
 查詢命令：
@@ -217,9 +215,9 @@ dotnet package list --project JET/JET.csproj `
 
 | 項目 | 內容 |
 |---|---|
-| 流程與檢查 | 更新套件後重新查詢弱點並更新元件清冊，規則見 Design Principle.docx 第 8 節。SBOM 與 SCA 於 CI/CD pipeline 的階段、觸發條件、必要檢查與報告的保存期限尚未定案，因此本文件未列出。 |
-| 新弱點的重新評估 | 重新評估的流程尚未定案，因此本文件未列出。 |
-| 各版本的佐證 | 首次發布版本的元件清冊見第 5.1 節，2026-11-24 的弱點查詢結果見第 5.2 節。無未結事項與例外核准。核准決定與簽核日期尚未定案，因此本文件未列出。 |
+| 流程與檢查 | 更新套件後重新查詢弱點並更新元件清冊，規則見 Design Principle.docx 第 8 節。 |
+| 新弱點的重新評估 | ==待填寫。== |
+| 各版本的佐證 | 首次發布版本 1.0.0.0 的元件清冊見第 5.1 節。2026-11-24 的弱點查詢結果見第 5.2 節。無未結事項與例外核准。 |
 
 整體交付流程請參閱第 13 節。
 
@@ -235,7 +233,7 @@ dotnet package list --project JET/JET.csproj `
 
 | 層級 | 模組 | 職責 |
 |---|---|---|
-| Host | Program、Form1、AppCompositionRoot | Program：進入點；先設定將未處理的例外記錄至檔案，再建立主視窗。<br>Form1：建立 WebView2，以 WebView2 的 virtual host name 功能將 JET/wwwroot 資料夾對應為 https://app.jet.local，再載入本機頁面。另處理檔案選取對話框、關閉視窗與 WebView2 處理程序的異常。<br>AppCompositionRoot：建立資料庫的存取物件、日誌、操作監看、處理紀錄與各 handler，交由 ActionDispatcher 分派請求；啟動時於背景查詢使用者全名。 |
+| Host | Program、Form1、AppCompositionRoot | Program：程式進入點，先設定將未處理的例外記錄至檔案，再建立主視窗。<br>Form1：建立 WebView2，以 WebView2 的 virtual host name 功能將 JET/wwwroot 資料夾對應為 https://app.jet.local，再載入本機頁面。另處理檔案選取對話框、關閉視窗與 WebView2 處理程序的異常。<br>AppCompositionRoot：建立資料庫的存取物件、日誌、操作監看、處理紀錄與各 handler，交由 ActionDispatcher 分派請求；啟動時於背景查詢使用者全名。 |
 | Presentation Layer | JET/wwwroot、Bridge | 前端：六個步驟的頁面、資料預覽與「訊息」區；所有請求經 jet-api.js 送出，畫面狀態由 state.js 保存。<br>Bridge：JetWebMessageBridge 接收並回覆 JSON 訊息；ActionDispatcher 依請求名稱找到 handler，於背景執行緒執行並管理取消，並將作業的開始、結束與結果通知操作監看與處理紀錄；WebViewEventPublisher 將進度事件送回前端。 |
 | Application Layer | Application | Handler：每種請求一個。<br>處理順序：讀取並檢查 payload，取得案件資料，呼叫 AuditCore 的查核邏輯，寫入結果後回覆。<br>ProjectSession：保存目前開啟的案件。 |
 | Domain Layer | AuditCore、Domain | AuditCore：入口為 JetAuditProgram，並做資料驗證、預篩選、進階條件篩選與報告輸出的查核邏輯，產生執行這些程序的 SQL 條件。<br>Domain：定義 data contract，即各層之間傳遞資料使用的型別與欄位，例如分頁查詢的結果列、報告輸出的資料與資料存取介面的參數；另定義來源值的整理規則、欄位與篩選規則、資料存取介面、操作監看與處理紀錄的介面、錯誤碼，以及各請求是否須單獨執行。 |
@@ -248,18 +246,18 @@ dotnet package list --project JET/JET.csproj `
 | 前端與後端的通訊 | 前端透過 WebView2 送出 JSON 格式的請求，Bridge 於背景執行緒執行對應的 handler，完成後以同一個 requestId 回覆。檔案選取等視窗操作與取消作業於 UI 執行緒執行。JSON 訊息的格式見第 4 節。 |
 | 進度事件 | 匯入、欄位配對與匯出期間，後端主動送出進度事件；前端以事件更新處理中的提示，結果以請求的回應為準。 |
 | 單獨執行的作業 | 變更案件資料、開啟案件與匯出的請求，同一時間只執行一項，規則見 Design Principle.docx 第 4.3 節；唯讀的查詢與檢視可同時執行。 |
-| 關閉視窗 | Host 呼叫前端的結束流程：確認未儲存的科目分類、儲存目前的步驟並釋放案件鎖後關閉；作業執行中不關閉。<br>案件鎖：開啟案件時於案件根資料夾建立並持有的鎖定檔，另一個 JET 無法同時開啟同一案件。 |
+| 關閉視窗 | Host 呼叫前端的結束流程：確認未儲存的變更、儲存目前的步驟並釋放案件鎖後關閉；作業執行中不關閉。<br>案件鎖：開啟案件時於案件根資料夾建立並持有的鎖定檔，另一個 JET 無法同時開啟同一案件。 |
 | 部署模型 | 單機。每台電腦各自執行 JET，案件資料存放於同一台電腦；部署方式見第 13 節。 |
 | 設計假設 | 見第 2 節的使用假設。 |
 
 | 架構說明 | 理由 | 取捨 |
 |---|---|---|
 | 篩選、彙總與比對由 SQLite 以 SQL 對整張資料表執行 | 前端與後端的記憶體只保留摘要與分頁的明細，無須載入完整的 GL。 | 每次查詢與翻頁皆須存取資料庫。 |
-| 前端採網頁技術，由 WebView2 載入 | 畫面可使用 HTML 與 CSS 排版。 | 前端與後端只能透過 WebView2 傳送 JSON 訊息；每種請求的欄位須於前端與對應的 handler 保持一致。 |
+| 前端採網頁技術，由 WebView2 載入 | GD 環境已有 WebView2 Runtime，無須另行安裝，畫面可使用 HTML 與 CSS 排版。 | 前端與後端只能透過 WebView2 傳送 JSON 訊息；每種請求的欄位須於前端與對應的 handler 保持一致。 |
 | 單機執行，每個案件一個資料夾與資料庫檔 | 無須資料庫伺服器；案件以資料夾為單位複製與搬移。 | 案件只能在本機使用；同一案件同一時間只能由一個 JET 開啟。 |
 | 查核邏輯集中於 AuditCore 與 Domain | 畫面、報告與工作底稿使用同一份判定，便於人工複核。 | 其他模組須引用 AuditCore 的定義，不得自行撰寫；前端須向後端取得金額與查核結果。 |
 | 金額以 Int64 儲存 | SQL 的加總與比對以整數計算，不產生浮點誤差。 | 精度固定為小數第 4 位。 |
-| 發布為 self-contained single-file，即 .NET runtime 與 JET 的程式合併為單一執行檔 JET.exe | 使用者電腦無須安裝 .NET runtime，部署只須複製發布資料夾。 | 發布檔較大；.NET runtime 的安全更新須重新發布 JET。 |
+| 發布為 self-contained single-file，即 .NET runtime 與 JET 的程式合併為單一執行檔 JET.exe | GD 環境無須安裝 .NET runtime，部署只須複製發布資料夾。 | 發布檔較大；.NET runtime 的安全更新須重新發布 JET。 |
 | 請求於背景執行緒執行，變更案件資料的作業同一時間只執行一項 | UI 不因長時間作業而停止回應；避免兩項作業同時改寫同一案件。 | 作業完成或取消前，其他變更案件資料的請求立即回覆 operation_in_progress。 |
 
 ## 7. Diagrams & Technical Design
@@ -294,7 +292,7 @@ dotnet package list --project JET/JET.csproj `
 | 位置 | 內容 |
 |---|---|
 | JET.slnx | 方案檔，含應用程式專案 JET/JET.csproj 與測試專案 tests/JET.Tests/JET.Tests.csproj。 |
-| JET 資料夾最上層的原始檔 | Host：Program.cs 為進入點；Form1.cs 為主視窗與 WebView2 的初始化；AppCompositionRoot.cs 組裝各層的物件；JetApplicationRuntime.cs 於關閉視窗時取消進行中的請求，待請求結束後才釋放案件鎖、案件資料庫的連線與日誌；ProcessCulture.cs 於啟動時將日曆改為西元曆；另有案件根資料夾的解析與使用者全名的查詢。 |
+| JET 資料夾最上層的原始檔 | Host：Program.cs 為進入點；Form1.cs 為主視窗與 WebView2 的初始化；AppCompositionRoot.cs 組裝各層的物件；另有案件根資料夾的解析與使用者全名的查詢。 |
 | JET/wwwroot | 前端：index.html；css；js 為共用的程式，js/steps 為六個步驟的程式；vendor/echarts 為 ECharts；assets 為字型與圖示。 |
 | JET/Bridge | 接收前端的 JSON 訊息、分派請求，並將事件送回前端。 |
 | JET/Application | Handlers：各請求的 handler，案件、匯入、查詢與視窗操作各有子資料夾。<br>Support：handler 共用的 payload 讀取、篩選情境與報告輸出的處理。<br>Ports：handler 使用的介面。<br>Contracts：目前登入的使用者與來源檔參數。 |
@@ -330,7 +328,7 @@ dotnet package list --project JET/JET.csproj `
 | 資料型別 | 金額：Int64，換算規則見 Design Principle.docx 第 4.3 節。<br>日期：以 yyyy-MM-dd 的文字儲存。<br>文字：去除前後空白後儲存；超過長度上限時回覆錯誤。<br>長度上限：鍵值 450 個字元；科目名稱等一般文字 400 個字元；國定假日名稱 256 個字元；摘要不設上限。 |
 | 資料檢查 | 匯入：同一次匯入的來源檔於一個交易內寫入，任一來源檔讀取失敗時整批不寫入。<br>欄位配對：有無法辨識的金額、無任何分錄納入測試，或借貸合計皆為 0 時，整批不寫入。確認時記錄控制總數，資料驗證時以控制總數核對 gl 的筆數與借貸合計。<br>國定假日與補班日：來源檔有空白或無法辨識為日期的值時，整份清單不寫入，錯誤訊息列出該值所在的列號。<br>案件設定：讀取時檢查日期格式、查核期間與數值範圍，不符時視為資料庫損壞。 |
 | 案件設定 | 存放：查核期間、金額存放倍率、民國年選項、隨機種子序號、建案者、期末財報準備日與每週休息日另存於資料庫。<br>金額存放倍率：金額轉為 Int64 時乘上的倍數。<br>民國年選項：日期是否接受民國年的寫法。<br>隨機種子序號：資料可靠性測試抽樣使用的隨機種子，建立案件時產生。<br>修改：查核期間、金額存放倍率、民國年選項、隨機種子序號與建案者於建立案件後不可修改，資料庫以 trigger 拒絕變更；期末財報準備日、客戶名稱、案件編號與每週休息日可修改。<br>不一致時：開啟案件時，案件設定檔與資料庫不同的項目依資料庫改回，並於「訊息」區提示。 |
-| 結果的過期 | 判定：資料變更後哪些結果過期，集中定義於 JET/Domain/Rules 的 AuditDependencyPolicy 類別；寫入資料的程式依該定義清除受影響的結果與篩選情境。<br>匯入 GL 或 TB、確認欄位配對：清除全部結果與篩選情境，並清除科目配對。<br>變更行事曆、科目配對、科目分類、授權編製人員清單或期末財報準備日：清除預篩選、篩選命中與篩選情境。<br>報告：已輸出的報告於報告清單標示為過期。 |
+| 結果過期 | 判定：資料變更後哪些結果過期，集中定義於 JET/Domain/Rules 的 AuditDependencyPolicy 類別；寫入資料的程式依該定義清除受影響的結果與篩選情境。<br>匯入 GL 或 TB、確認欄位配對：清除全部結果與篩選情境，並清除科目配對。<br>變更行事曆、科目配對、科目分類、授權編製人員清單或期末財報準備日：清除預篩選、篩選命中與篩選情境。<br>報告：已輸出的報告於報告清單標示為過期。 |
 | 交易 | 寫入案件資料的作業於交易內執行；取消或失敗時 rollback 交易，規則見 Design Principle.docx 第 4.3 節。 |
 | 版本與移轉 | 版本：案件資料庫於建立案件時產生。案件設定檔另記錄格式版本。<br>移轉：本次為首次發布，沒有先前版本建立的案件須移轉。<br>開啟案件：JET 先檢查案件設定檔的格式版本，再於寫入資料庫之前檢查 schema 版本。任一版本不符時停止開啟，案件設定檔與資料庫維持原狀。 |
 | 保存 | 案件資料：存放於使用者電腦的案件根資料夾，由使用者保存或刪除；JET 不自動清除。<br>刪除案件：永久刪除整個案件資料夾；刪除前列出將一併刪除的報告與工作底稿數。 |
@@ -348,17 +346,25 @@ dotnet package list --project JET/JET.csproj `
 | 項目 | 現行控制 |
 |---|---|
 | 身分驗證與授權 | 登入：JET 未另設登入機制。JET 為單機執行的桌面應用程式，不提供網路服務；使用者須先以 Windows 帳號登入使用者電腦才能執行 JET，身分由 Windows 驗證。使用者登入身分驗證由 Windows 管理，JET 不另外驗證。<br>使用者識別：建案與案件鎖的持有人取自登入的 Windows 帳號。<br>授權：案件資料夾的存取由 Windows 管理。 |
-| 資料保護 | 處理範圍：案件資料於本機處理。<br>案件設定：查核期間、金額存放倍率等建立案件時決定的設定不可修改，資料庫以 trigger 拒絕變更，詳見第 9 節。<br>輸出檔：暫存檔、檔名與不覆寫工作底稿的規則見 Design Principle.docx 第 4.4 節。 |
+| 資料保護 | 處理範圍：案件資料於本機處理。<br>案件設定：查核期間、金額存放倍率等建立案件時決定的設定不可修改，資料庫以 trigger 拒絕變更，見第 9 節。<br>輸出檔：暫存檔、檔名與不覆寫工作底稿的規則見 Design Principle.docx 第 4.4 節。 |
 | 輸入檢查 | SQL：參數化與 allowlist 的規則見 Design Principle.docx 第 4.4 節；allowlist 指程式內預先列出的允許值。<br>案件名稱：只允許文字、數字、半形空白、底線、連字號與括號，最長 100 字，不得為 Windows 保留的裝置名稱。<br>檔案路徑：報告與工作底稿的完整路徑須位於案件資料夾內；案件根資料夾與案件資料夾的路徑不得含 reparse point，即符號連結等指向其他位置的檔案系統連結。<br>來源檔：副檔名限 .xlsx、.xlsm、.xls、.csv、.txt、.mdb、.accdb；以唯讀方式開啟，且不執行檔案內的巨集。<br>日期：payload 的日期須為 yyyy-MM-dd；建立案件時，查核起始日與查核截止日的年份須為 1900 至 2100 年，起始日不晚於截止日。<br>數量：抽樣筆數 1 至 1,048,524 筆；每項清單條件最多 100 個值；每個案件最多 10 個篩選情境。<br>文字長度：見第 9 節。<br>未通過時：請求不執行，回覆錯誤碼與錯誤訊息。<br>分頁：每頁 1 至 200 筆，未指定筆數時每頁 200 筆；指定的筆數超出範圍時，改以範圍內的筆數查詢。<br>使用者全名：Windows 回傳的值去除前後空白後為空字串、含控制字元或超過 256 個字元時，建案者記為帳號短名。 |
 | 機密管理 | JET 不使用密碼、金鑰、token 或含密碼的連線字串。 |
 | 介面與 runtime 的安全 | WebView2 的導覽：本機頁面的網址為 https://app.jet.local，見第 6 節；頁面導覽至其他網址時取消，要求開啟新視窗時不開啟。<br>WebView2 的 host objects：停用。host objects 是將後端物件提供給頁面的 JavaScript 直接呼叫的功能。<br>前端：未使用 iframe，也未引用外部網址的資源。<br>Debug 組態才啟用的功能：資料庫檢視、診斷日誌與示範資料的請求（dev.*、demo.*、project.loadDemo），診斷日誌的寫入，以及 WebView2 的開發人員工具、瀏覽器快速鍵與右鍵選單；Release 組態不註冊這些請求。<br>非預期的例外：例外內容不傳至前端，見 Design Principle.docx 第 4.5 節。 |
-| 弱點通報與處置 | 弱點的通報管道與處置流程尚未定案，因此本文件未列出。第三方元件的弱點處置見第 5.2 節。 |
+| 弱點通報與處置 | ==待填寫== |
 
 ### 10.2 GitHub & Repository Security
 
 GitHub 與程式碼儲存庫安全性文件與佐證報告：請參閱下列資料夾（路徑相對於上層文件資料夾）：.\Github Security Reports。SBOM/SCA 政策與佐證請參閱第 5 節。
 
-JET 原始碼所在 repository 的存取權限、branch protection、required reviews 與 required checks、secret scanning 與 push protection、code scanning、Dependabot alerts 與 dependency review、安全警示的處理，以及 workflow permissions，目前尚未定案，因此本文件未列出。
+| 項目 | 設定 |
+|---|---|
+| 存取權限 | 待填寫 |
+| Branch protection、required reviews 與 required checks | 待填寫 |
+| Secret scanning 與 push protection | 待填寫 |
+| Code scanning | 待填寫 |
+| Dependabot alerts 與 dependency review | 待填寫 |
+| 安全警示的處理 | 待填寫 |
+| Workflow permissions | 待填寫 |
 
 ## 11. Code Review
 
@@ -373,11 +379,11 @@ JET 原始碼所在 repository 的存取權限、branch protection、required re
 | 核准條件 | 依 Code Review/Code review rule.docx 第 5 節：必要的測試全數通過、人工複核完成、固定值與規則經接受或修正，且無未解決的發現事項。無法合理執行的檢查，須經指定的核准人例外核准。 |
 | 安全與第三方元件變更的複核 | 安全：輸入檢查、例外處理與機密資訊的檢查項目見 Code Review/Code review.xlsx。<br>第三方元件：見第 5.2 節。 |
 | 發現事項的處理 | 記錄於 Code Review/Code review.xlsx；修正後重新執行受影響的測試，複核人員複核修正後的程式。 |
-| Pull Request | Pull Request 的規則尚未定案，因此本文件未列出。 |
+| Pull Request | 待填寫 |
 
 ## 12. Testing & Quality Assurance
 
-測試與品質保證文件：請參閱下列檔案（路徑相對於上層文件資料夾）：
+請參閱下列檔案（路徑相對於上層文件資料夾）：
 
 .\New JE Tool_SAT Test Scenario & Results.xlsx
 
@@ -401,14 +407,14 @@ tests/JET.Tests/bin/Debug/net10.0-windows/JET.Tests.exe --filter-not-trait "Test
 node --test --test-concurrency=4 tests/frontend/
 ```
 
-驗收條件為上列命令執行的測試案例全數通過，無失敗與略過。2026-12-07 的執行結果如下，明細詳閱 Code Review/Unit test Report.xlsx。
+驗收條件為上列命令執行的測試案例全數通過，無失敗與略過。執行結果如下，明細見 Code Review/Unit test Report.xlsx。
 
 | 項目 | 結果 |
 |---|---|
 | 後端測試 | 5,432 個測試案例全數通過。 |
 | 前端測試 | 1,095 個測試案例全數通過。 |
 | 程式碼涵蓋率 | 後端的行涵蓋率（line coverage）為 93.1%，共 48,028 行中執行 44,732 行；以 Microsoft.Testing.Extensions.CodeCoverage 量測。 |
-| 涵蓋缺口 | 前端：涵蓋率只量測後端的 C# 程式。前端只負責操作與呈現，金額與查核結果由後端計算，因此前端以前端測試核對畫面內容、送出的請求，以及請求欄位與後端的一致性。<br>後端：行涵蓋率較低的模組為 Host（61.9%）與 Bridge（79.7%）。兩者負責建立視窗及透過 WebView2 收發 JSON 訊息，這些程式須有實際的視窗才會執行，且不含查核邏輯。查核邏輯所在的 AuditCore 與 Domain，行涵蓋率分別為 96.1% 與 95.5%。<br>明細：各模組的行涵蓋率與未涵蓋的範圍，詳閱 Code Review/Unit test Report.xlsx 的「程式碼涵蓋率」工作表。 |
+| 涵蓋缺口 | 前端只負責操作與呈現，金額與查核結果由後端計算，因此本次只量測後端 C# 程式的涵蓋率。前端測試核對畫面內容、送出的請求，以及請求欄位是否與後端一致。<br>後端：行涵蓋率較低的模組為 Host（61.9%）與 Bridge（79.7%）。兩者負責建立視窗及透過 WebView2 收發 JSON 訊息，這些程式須有實際的視窗才會執行，且不含查核邏輯。查核邏輯所在的 AuditCore 與 Domain，行涵蓋率分別為 96.1% 與 95.5%。<br>明細：各模組的行涵蓋率與未涵蓋的範圍，詳閱 Code Review/Unit test Report.xlsx 的「程式碼涵蓋率」工作表。 |
 
 量測程式碼涵蓋率時，後端測試命令另加下列參數：
 
@@ -426,10 +432,9 @@ node --test --test-concurrency=4 tests/frontend/
 | 建置與產物 | 以發布設定檔 JET/Properties/PublishProfiles/FolderProfile.pubxml 發布 Release 組態、win-x64 的 self-contained single-file JET.exe。<br>JET.exe：內含 .NET runtime、SQLite 與 WebView2 的原生程式庫，以及內嵌的偵錯符號。<br>發布資料夾：另含 wwwroot 與 Templates 兩個資料夾。 |
 | Pipeline 階段與各環境的部署順序 | 見 Workflow.xlsx。 |
 | 發布前檢查 | 自動化測試全數通過後產生發布檔；第三方元件的弱點查詢見第 5.2 節。 |
-| 核准 | 部署的核准流程尚未定案，因此本文件未列出。 |
-| 先決條件 | 見第 2 節的使用假設。無安裝程序，發布資料夾複製至使用者電腦後執行 JET.exe。 |
-| 移轉順序 | 本次為首次發布，沒有先前版本建立的案件須移轉。案件資料庫的版本檢查見第 9 節。 |
-| 復原 | 以上一版的發布資料夾取代現行的發布資料夾。本次為首次發布，無上一版。 |
+| 先決條件 | 見第 2 節的使用假設。無安裝程序，發布資料夾複製至 GD 環境的電腦後執行 JET.exe。 |
+| 移轉順序 | 1.0.0.0 為首次發布，無須移轉。後續版本的案件資料庫於開啟案件時升版，見第 9 節。 |
+| 復原 | 以上一版的發布資料夾取代現行的發布資料夾。1.0.0.0 為首次發布，無上一版。 |
 | 部署後確認 | 以一般權限的 Windows 帳號執行 JET，建立案件並完成六個步驟。 |
 
 以 Visual Studio 2026 開啟 JET.slnx 後建置與發布。命令列的發布命令如下：
@@ -449,18 +454,17 @@ dotnet publish JET/JET.csproj -p:PublishProfile=FolderProfile
 | 操作手冊與常見故障 | 報告檔無法寫入：關閉開啟該檔案的程式，確認檔案非唯讀後重新匯出。<br>案件已在另一個 JET 視窗開啟：於該視窗離開案件後再開啟。<br>篩選情境消失：重新匯入資料、變更欄位配對，或變更行事曆、科目配對等設定後，JET 清除已儲存的篩選情境。<br>畫面暫時沒有回應：JET 顯示提示；持續無法操作時，關閉後重新開啟 JET。<br>WebView2 處理程序中止：JET 顯示提示，取消進行中的作業並關閉視窗；重新開啟 JET 後確認最近一次作業的結果。 |
 | 診斷 | 問題回報附錯誤訊息、操作步驟、複製的「訊息」區紀錄與輸出的支援日誌。開發人員依支援日誌的請求、錯誤碼與 SQL statement 的耗時找出發生問題的位置，再以合成測試資料重現。 |
 | 復原 | 作業取消或失敗：執行中的寫入不保留，可重新執行該作業；規則見 Design Principle.docx 第 4.3 節。<br>結果過期：重新執行資料驗證、預篩選或篩選情境。<br>案件資料：以備份的案件資料夾復原，見第 9 節。 |
-| 問題呈報（escalation） | 問題呈報的窗口與流程尚未定案，因此本文件未列出。 |
 
 ## 15. Source Code Change Log
 
 原始碼修訂紀錄：請參閱下列資料夾（路徑相對於上層文件資料夾）：.\程式修訂紀錄
 
-本次為首次發布，原始碼為 repository 的首次 commit，無先前的修訂。修訂紀錄詳閱該資料夾的 git_code_changes_log.txt。
+JET 1.0.0.0 為 repository 的首次 commit，無先前的修訂。修訂紀錄詳閱該資料夾的 git_code_changes_log.txt。
 
 | 項目 | 內容 |
 |---|---|
-| 日期 | 首次 commit 的日期以 repository 的紀錄為準，因此本文件未列出。 |
-| 變更單 | 變更單的編號尚未定案，因此本文件未列出。 |
+| 日期 | ==待填寫== |
+| 變更單 | 待填寫 |
 | Commit | 首次 commit。 |
 | 受影響模組 | 全部原始碼。 |
 | 原因與實作摘要 | 首次發布，功能見第 2 節。 |
@@ -474,17 +478,16 @@ dotnet publish JET/JET.csproj -p:PublishProfile=FolderProfile
 
 | 項目 | 內容 |
 |---|---|
-| 版本與日期 | 主要版本 1.0.0.0，詳細版本 1.0.0+d05ab，首次發布。發布日期尚未定案，因此本文件未列出。 |
+| 版本 | 1.0.0.0，首次發布。 |
 | 新功能 | 六個步驟的功能，見第 2 節。 |
-| 修正、第三方元件與安全更新、不相容變更、升級說明 | 不適用，本次為首次發布。 |
+| 修正、第三方元件與安全更新、不相容變更、升級說明 | 不適用，1.0.0.0 為首次發布。 |
 | 已知問題 | 見第 17 節。 |
-| 發布檔與佐證 | 正式發布的發布檔與佐證尚未定案，因此本文件未列出。 |
 
 ## 17. Known Issues, Technical Debt & References
 
 **限制**
 
-下表為首次發布版本已實作功能的限制。
+下表為 1.0.0.0 已實作功能的限制。
 
 | 事項 | 現況 |
 |---|---|
@@ -496,14 +499,6 @@ dotnet publish JET/JET.csproj -p:PublishProfile=FolderProfile
 **替代處理方式**
 
 - 工作底稿的檔案數達上限時，於案件資料夾刪除不需要的舊工作底稿後再匯出。
-- 日期提醒的欄位、筆數與處理方式記錄於案件資料夾的「案件名稱_GL處理紀錄.txt」。需要個別的值與列號時，重新確認 GL 欄位配對後再次列出。重新確認時清除的結果與設定見第 9 節。
-
-**延後工作**
-
-- 資料驗證報告的「完整性測試出現差異時之指引」工作表沿用舊版 JET 的範本內容，修訂排入後續版本。
-- NuGet 套件的授權聲明檔尚未納入發布資料夾。
-
-延後工作的預定完成版本尚未定案，因此本文件未列出。
 
 **未解決風險**
 

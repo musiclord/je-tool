@@ -42,17 +42,21 @@ internal sealed partial class LegacyReportWriter
     private static readonly IReadOnlyDictionary<string, uint> InfMainColumnsByTargetField =
         new Dictionary<string, uint>(StringComparer.Ordinal)
         {
-            ["傳票號碼_JE"] = 2,
-            ["會計科目編號_JE"] = 3,
-            ["會計科目名稱_JE"] = 4,
-            ["傳票金額_JE"] = 6,
-            ["總帳日期_JE"] = 7,
-            ["傳票核准日_JE"] = 8,
-            ["傳票建立人員_JE"] = 9,
-            ["分錄來源模組_JE"] = 10,
-            ["傳票摘要_JE"] = 11,
-            ["傳票核准人員_JE"] = 12
+            [InfFieldName(JetFieldCatalog.GlVoucherNumber)] = 2,
+            [InfFieldName(JetFieldCatalog.GlAccountNumber)] = 3,
+            [InfFieldName(JetFieldCatalog.GlAccountName)] = 4,
+            [InfFieldName(JetFieldCatalog.GlAmount)] = InfAmountColumn,
+            [InfFieldName(JetFieldCatalog.GlDate)] = InfGlDateColumn,
+            [InfFieldName(JetFieldCatalog.GlApprovalDate)] = 8,
+            [InfFieldName(JetFieldCatalog.GlCreatedBy)] = 9,
+            [InfFieldName(JetFieldCatalog.GlSourceModule)] = 10,
+            [InfFieldName(JetFieldCatalog.GlDescription)] = 11,
+            [InfFieldName(JetFieldCatalog.GlApprovedBy)] = InfLastTemplateRdeColumn
         };
+
+    private static string InfFieldName(string identity) =>
+        JetFieldCatalog.FindGlFieldBySemanticIdentity(identity)?.LegacyFieldName
+        ?? throw new InvalidOperationException($"Missing INF field name for {identity}.");
 
     Task<ExportStats> IInfReportWriter.WriteAsync(
         Stream output,
@@ -240,8 +244,7 @@ internal sealed partial class LegacyReportWriter
                     samples,
                     sourceDefinitions,
                     raw,
-                    customFields,
-                    workbookMetadata.GlMapping.GlOptions?.RdeFields,
+                    rdeColumns,
                     rdeValues,
                     ct);
                 AddStat(stats, stat, progress);
@@ -258,19 +261,23 @@ internal sealed partial class LegacyReportWriter
     {
         var headers = GlRdeOutputNames.For(customFields, registryFields);
         return customFields
-            .Select((field, index) => new InfRdeColumn(field.FieldId, headers[index], field.ValueType))
+            .Select((field, index) => new InfRdeColumn(
+                field.FieldId, headers[index], field.ValueType, InfLastTemplateRdeColumn + 1 + (uint)index))
             .ToArray();
     }
 
-    private sealed record InfRdeColumn(string FieldId, string Header, string ValueType);
+    private sealed record InfRdeColumn(string FieldId, string Header, string ValueType, uint MainColumn);
+
+    private static uint InfLastRdeColumn(IReadOnlyList<InfRdeColumn> columns) =>
+        columns.Count == 0 ? InfLastTemplateRdeColumn : columns[^1].MainColumn;
 
     private static IReadOnlyCollection<string> InfMainMutableCells(
         int rowCount,
         bool approverMapped,
-        int rdeColumnCount)
+        IReadOnlyList<InfRdeColumn> rdeColumns)
     {
-        var lastColumn = InfLastTemplateRdeColumn + (uint)rdeColumnCount;
-        var result = new List<string>(4 + rdeColumnCount + (int)(lastColumn - 1) * rowCount)
+        var lastColumn = InfLastRdeColumn(rdeColumns);
+        var result = new List<string>(4 + rdeColumns.Count + (int)(lastColumn - 1) * rowCount)
         {
             "A1",
             "A2",
@@ -280,9 +287,9 @@ internal sealed partial class LegacyReportWriter
         {
             result.Add("L51");
         }
-        for (var column = InfLastTemplateRdeColumn + 1; column <= lastColumn; column++)
+        foreach (var field in rdeColumns)
         {
-            result.Add(ReportSheetWriter.Reference(column, InfHeaderNameRow));
+            result.Add(ReportSheetWriter.Reference(field.MainColumn, InfHeaderNameRow));
         }
         for (var row = InfFirstSampleRow; row < InfFirstSampleRow + (uint)rowCount; row++)
         {
@@ -304,7 +311,7 @@ internal sealed partial class LegacyReportWriter
         IReadOnlyDictionary<long, IReadOnlyDictionary<string, string?>> rdeValues,
         CancellationToken cancellationToken)
     {
-        var lastColumn = InfLastTemplateRdeColumn + (uint)rdeColumns.Count;
+        var lastColumn = InfLastRdeColumn(rdeColumns);
         cells.SetText("A1", $"公司名稱 [{context.Project.CompanyName}]");
         cells.SetText(
             "A2",
@@ -315,11 +322,9 @@ internal sealed partial class LegacyReportWriter
         {
             cells.SetText("L51", "傳票核准人員");
         }
-        for (var index = 0; index < rdeColumns.Count; index++)
+        foreach (var field in rdeColumns)
         {
-            cells.SetText(
-                ReportSheetWriter.Reference(InfLastTemplateRdeColumn + 1 + (uint)index, InfHeaderNameRow),
-                rdeColumns[index].Header);
+            cells.SetText(ReportSheetWriter.Reference(field.MainColumn, InfHeaderNameRow), field.Header);
         }
 
         for (var index = 0; index < Math.Max(InfReportSampleSize, samples.Count); index++)
@@ -385,10 +390,9 @@ internal sealed partial class LegacyReportWriter
                 CharacterFormat(12));
 
             var sampleRde = rdeValues[sample.EntryId];
-            for (var rdeIndex = 0; rdeIndex < rdeColumns.Count; rdeIndex++)
+            foreach (var rde in rdeColumns)
             {
-                var rde = rdeColumns[rdeIndex];
-                var reference = ReportSheetWriter.Reference(InfLastTemplateRdeColumn + 1 + (uint)rdeIndex, row);
+                var reference = ReportSheetWriter.Reference(rde.MainColumn, row);
                 var value = sampleRde[rde.FieldId];
                 // 金額和 F 欄一樣寫成數值。日期和 G、H 欄一樣寫成 yyyy-MM-dd 的文字，文字照原樣寫。
                 if (value is not null && rde.ValueType == RdeFieldValueTypeNames.Amount)
@@ -482,7 +486,7 @@ internal sealed partial class LegacyReportWriter
 
         var cells = new DirectTemplateCellEditor(
             worksheet,
-            InfMainMutableCells(rowCount, approverMapped, rdeColumns.Count),
+            InfMainMutableCells(rowCount, approverMapped, rdeColumns),
             stylePatcher);
         FillInfMainCells(
             cells,
@@ -512,7 +516,7 @@ internal sealed partial class LegacyReportWriter
         {
             EnsureMinimumColumnWidth(
                 worksheet,
-                InfLastTemplateRdeColumn + 1 + (uint)index,
+                rdeColumns[index].MainColumn,
                 rdeWidths[index]);
         }
 
@@ -544,9 +548,9 @@ internal sealed partial class LegacyReportWriter
                 InsertInfRdeCells(row, rowIndex, rdeColumns);
             }
         }
-        ShiftInfMergedCells(worksheet, added);
+        ShiftInfMergedCells(worksheet, rdeColumns);
         ShiftInfDataValidations(worksheet, added);
-        ShiftInfColumnDefinitions(worksheet, added);
+        ShiftInfColumnDefinitions(worksheet, rdeColumns);
     }
 
     /// <summary>
@@ -574,11 +578,11 @@ internal sealed partial class LegacyReportWriter
 
         var anchor = Prototype(InfLastTemplateRdeColumn);
         Cell previous = anchor;
-        for (var index = 0; index < rdeColumns.Count; index++)
+        foreach (var field in rdeColumns)
         {
             var prototype = rowIndex < InfFirstSampleRow
                 ? anchor
-                : rdeColumns[index].ValueType switch
+                : field.ValueType switch
                 {
                     RdeFieldValueTypeNames.Amount => Prototype(InfAmountColumn),
                     RdeFieldValueTypeNames.Date => Prototype(InfGlDateColumn),
@@ -586,7 +590,7 @@ internal sealed partial class LegacyReportWriter
                 };
             var inserted = new Cell
             {
-                CellReference = ReportSheetWriter.Reference(InfLastTemplateRdeColumn + 1 + (uint)index, rowIndex)
+                CellReference = ReportSheetWriter.Reference(field.MainColumn, rowIndex)
             };
             if (prototype.StyleIndex is { } style)
             {
@@ -621,8 +625,9 @@ internal sealed partial class LegacyReportWriter
     /// 表格裡 L 欄右邊的合併範圍往右移。「攸關資料元素」與「非財務類型RDE」這兩個結束在 L 欄的表頭延伸到最後一個新欄，
     /// 新欄的第 51、52 列和 L 欄一樣各自合併。
     /// </summary>
-    private static void ShiftInfMergedCells(Worksheet worksheet, uint added)
+    private static void ShiftInfMergedCells(Worksheet worksheet, IReadOnlyList<InfRdeColumn> rdeColumns)
     {
+        var added = (uint)rdeColumns.Count;
         var merges = worksheet.GetFirstChild<MergeCells>()
             ?? throw new InvalidDataException("INF template worksheet has no merged cells.");
         foreach (var merge in merges.Elements<MergeCell>())
@@ -646,11 +651,11 @@ internal sealed partial class LegacyReportWriter
                 merge.Reference = InfRange(firstColumn, firstRow, lastColumn + added, lastRow);
             }
         }
-        for (var column = InfLastTemplateRdeColumn + 1; column <= InfLastTemplateRdeColumn + added; column++)
+        foreach (var field in rdeColumns)
         {
             merges.Append(new MergeCell
             {
-                Reference = InfRange(column, InfHeaderNameRow, column, InfHeaderLastRow)
+                Reference = InfRange(field.MainColumn, InfHeaderNameRow, field.MainColumn, InfHeaderLastRow)
             });
         }
         merges.Count = (uint)merges.Elements<MergeCell>().Count();
@@ -681,8 +686,9 @@ internal sealed partial class LegacyReportWriter
     /// M 欄起的欄寬定義往右移，最後一段仍然結束在工作表的最右邊。新欄照 L 欄的定義，之後再依內容放寬。
     /// 範本的 L 欄必須有只涵蓋它自己的定義。
     /// </summary>
-    private static void ShiftInfColumnDefinitions(Worksheet worksheet, uint added)
+    private static void ShiftInfColumnDefinitions(Worksheet worksheet, IReadOnlyList<InfRdeColumn> rdeColumns)
     {
+        var added = (uint)rdeColumns.Count;
         var columns = worksheet.GetFirstChild<Columns>()
             ?? throw new InvalidDataException("INF template worksheet has no column definitions.");
         Column? rdeTemplate = null;
@@ -715,11 +721,11 @@ internal sealed partial class LegacyReportWriter
         }
 
         var previous = rdeTemplate;
-        for (var column = InfLastTemplateRdeColumn + 1; column <= InfLastTemplateRdeColumn + added; column++)
+        foreach (var field in rdeColumns)
         {
             var inserted = (Column)rdeTemplate.CloneNode(true);
-            inserted.Min = column;
-            inserted.Max = column;
+            inserted.Min = field.MainColumn;
+            inserted.Max = field.MainColumn;
             previous.InsertAfterSelf(inserted);
             previous = inserted;
         }
@@ -952,15 +958,14 @@ internal sealed partial class LegacyReportWriter
         IReadOnlyList<InfSampleRow> samples,
         IReadOnlyList<FieldInfo> sourceDefinitions,
         IReadOnlyDictionary<long, string> raw,
-        IReadOnlyList<GlRdeFieldMetadata> customFields,
-        IReadOnlyList<GlRdeFieldMetadata>? registryFields,
+        IReadOnlyList<InfRdeColumn> rdeColumns,
         IReadOnlyDictionary<long, IReadOnlyDictionary<string, string?>> rdeValues,
         CancellationToken cancellationToken)
     {
         // 來源欄的表頭照其他報告明細的寫法，讀值與比對樣式仍用來源欄名。攸關資料元素的表頭照舊版加 _JE。
-        var outputColumns = headerNames.Concat(GlRdeOutputNames.For(customFields, registryFields)).ToArray();
+        var outputColumns = headerNames.Concat(rdeColumns.Select(field => field.Header)).ToArray();
         var styles = InfAllFieldsStyles(columns, sourceDefinitions, stylePatcher)
-            .Concat(Enumerable.Repeat(InfAllFieldsBaseStyle, customFields.Count))
+            .Concat(Enumerable.Repeat(InfAllFieldsBaseStyle, rdeColumns.Count))
             .ToArray();
         var widths = new ExcelDisplayWidthTracker(outputColumns);
         var projectedRows = new List<IReadOnlyList<string?>>(samples.Count);
@@ -969,7 +974,7 @@ internal sealed partial class LegacyReportWriter
             cancellationToken.ThrowIfCancellationRequested();
             var rawJson = raw[sample.EntryId];
             var values = ParseRawValues(rawJson, columns)
-                .Concat(customFields.Select(field => rdeValues[sample.EntryId][field.FieldId]))
+                .Concat(rdeColumns.Select(field => rdeValues[sample.EntryId][field.FieldId]))
                 .ToArray();
             widths.Observe(values);
             projectedRows.Add(values);

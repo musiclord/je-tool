@@ -103,6 +103,58 @@ test('the left progress, the overview count and the step-six completion agree in
   }
 });
 
+function withoutSavedScenarios() {
+  const f = usageJourneyFixture();
+  f.store.setSavedScenarios([]);
+  f.store.setFilterResultRef(null);
+  return f;
+}
+
+test('the first unsaved draft is signalled without requiring a scenario to export', async () => {
+  const f = withoutSavedScenarios();
+  f.draw('export');
+  assert.equal(f.$('[data-bind="export-unsaved-draft"]'), null);
+  f.draw('filter');
+  f.click('[data-common-card="blankDescription"]');
+  f.draw('export');
+  assert.ok(!!f.$('[data-bind="export-unsaved-draft"]'));
+  assert.equal(f.$('[data-action="export-working-paper"]').disabled, false);
+  f.change('[data-bind="include-prescreen-report"]', false);
+  f.click('[data-action="export-working-paper"]'); await settle();
+  assert.deepEqual(plain(f.request('exportWorkingPaperStream').payload.scenarioPositions), []);
+});
+
+for (const action of ['revalidate', 'edit project', 'change account mapping']) {
+  test('an outdated working paper without scenarios no longer completes the case or shows its counts after ' + action, async () => {
+    const f = withoutSavedScenarios();
+    f.draw('export');
+    f.change('[data-bind="include-prescreen-report"]', false);
+    f.click('[data-action="export-working-paper"]'); await settle();
+    const publishedReport = paper('first', { scenarioRevision: null });
+    f.request('exportWorkingPaperStream').resolve({ publishedReport, reports: [publishedReport],
+      sheetStats: [{ sheetName: 'Synthetic', rowsWritten: 12345 }] });
+    await settle(); f.draw();
+    assert.ok(!!f.$('.completion'));
+    assert.match(f.dom.content.textContent, /12,345/);
+    if (action === 'revalidate') {
+      f.store.setResult('validate', { resultRef: { resultId: 'v2' }, completenessTest: { eligibility: { isEligible: true } } });
+      f.store.applyMutationEffects({ reports: [{ ...publishedReport, stale: true }] });
+    } else if (action === 'change account mapping') {
+      const validation = { reportId: 'validation', kind: 'validationReport', stale: false };
+      f.store.setReports([publishedReport, validation]);
+      f.store.applyMutationEffects({ invalidatedResults: { validation: false, prescreen: true, filter: true, filterScenarios: true },
+        staleState: null, reports: null, reportWarning: 'Synthetic' });
+      assert.equal(f.state.reports[1].stale, false);
+    } else {
+      f.store.updateProjectMetadata({ project: { ...f.state.project, projectCode: 'P2' }, reports: null, reportWarning: 'Synthetic' });
+    }
+    f.draw();
+    assert.equal(!!f.$('.completion'), false);
+    assert.doesNotMatch(f.dom.content.textContent, /12,345/);
+    assert.equal(f.state.reports[0].reportId, 'first');
+  });
+}
+
 test('exporting a workingPaper completes the case inside step six, and a re-run validation withdraws it while the history stays', async () => {
   const f = usageJourneyFixture('export', { redraw: true });
   f.store.setStepIndex(5);

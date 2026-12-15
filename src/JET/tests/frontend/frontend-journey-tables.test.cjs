@@ -429,6 +429,50 @@ test('a voucher continuation page without a total keeps the first page count', a
   assert.equal(host.querySelector('[data-voucher-next]').disabled, false);
 });
 
+for (const outcome of ['success', 'cancel', 'failure', 'clear', 'clear first search', 'discard']) {
+  test('voucher page read keeps only the last submitted search for the same preview: ' + outcome, async () => {
+    const f = filterJourney();
+    await draftVoucherList(f);
+    const pages = () => f.requestsOf('queryFilterVoucherPage');
+    const host = f.$('.filter-voucher-host');
+    function search(value) {
+      const form = host.querySelector('[data-page-search]');
+      form.querySelector('[data-page-search-input]').value = value;
+      form.onsubmit({ preventDefault() {} });
+    }
+    if (outcome === 'clear') search('SYN');
+    else host.querySelector('[data-voucher-next]').onclick();
+    const pending = pages()[1];
+    search('old');
+    const cleared = outcome === 'clear' || outcome === 'clear first search';
+    if (cleared) {
+      const clear = host.querySelector('[data-page-search-clear]');
+      assert.equal(clear.hidden, false);
+      assert.match(host.querySelector('[data-page-status]').textContent, /搜尋/);
+      clear.onclick();
+      assert.equal(host.querySelector('[data-page-search-input]').value, '');
+      assert.match(host.querySelector('[data-page-status]').textContent, /清除/);
+    } else search(' SYN-A ');
+    assert.equal(pages().length, 2);
+    if (outcome === 'discard') f.store.setFilterPreview(null);
+    if (outcome === 'cancel') pending.reject({ code: 'operation_cancelled' });
+    else if (outcome === 'failure') pending.reject(new Error('synthetic page failure'));
+    else pending.resolve({ queryRevision: 'q1', rows: [], nextCursor: null });
+    await settle();
+    if (outcome === 'discard') {
+      assert.equal(pages().length, 2);
+      return;
+    }
+    assert.equal(pages().length, 3, 'a search submitted during a read starts after the read settles');
+    assert.equal(pages()[2].payload.cursor, null);
+    assert.equal(pages()[2].payload.search, cleared ? null : 'SYN-A');
+    pages()[2].resolve({ queryRevision: 'q1', rows: [{ voucherNumber: 'SYN-A', totalRowCount: 1, hitRowCount: 1 }], nextCursor: null });
+    await settle();
+    assert.match(host.querySelector('tbody').textContent, /SYN-A/);
+    assert.equal(host.querySelector('[data-page-search-input]').value, cleared ? '' : 'SYN-A');
+  });
+}
+
 for (const outcome of ['success', 'failure']) test('voucher in-flight ' + outcome + ' survives a step redraw and updates the newly mounted table', async () => {
   const f = filterJourney(); await draftVoucherList(f);
   const oldHost = f.$('.filter-voucher-host'); oldHost.querySelector('[data-voucher-next]').onclick();

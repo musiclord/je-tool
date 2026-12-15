@@ -1,6 +1,6 @@
 # JET action 介面契約
 
-更新日期：2026-12-03
+更新日期：2026-12-15
 
 這份文件是前端、WebView2 Bridge 與 C# 處理器之間的 action 登錄表。它適合用來搜尋 action 名稱，
 不需要逐段閱讀。
@@ -253,7 +253,9 @@ GL、TB、科目配對、授權編製人員清單、國定假日與補班日匯�
 後端的 `UpstreamMutationInvalidationListTests` 核對回應宣告的範圍和案件資料庫實際清掉的範圍相同，也核對清單涵蓋每個回應帶 `invalidatedResults` 的 action；
 前端測試核對畫面上每個送出這類修改的地方，都把回應交給 `Store.applyMutationEffects`。新增這類 action 時，要加進這份清單。
 分類設定內容相同的儲存不列進這份清單，因為畫面不會送出這種儲存；它的回應由 `MutationInvalidationStateTests` 與 `UpstreamMutationClearsFilterScenariosTests` 核對。
-變更已提交、卻讀不回目前結果狀態時，回應仍成功：`staleState` 與 `reports` 回 null，前端保留畫面上的值，
+變更已提交、卻讀不回目前結果狀態時，回應仍成功。`staleState` 與 `reports` 回 null，前端保留原有的報告紀錄。
+清單更新失敗時，若案件編號、客戶名稱或期末財報準備日已變更，既有報告都視為過期。
+若僅依 `invalidatedResults.filter` 得知篩選資料已失效，則將條件篩選報告與工作底稿視為過期。
 `reportWarning` 說明變更已儲存、重新開啟案件就會更新。支援日誌記一筆 `workflow_state.read_failed`，只寫讀取階段與錯誤類型。
 `filterScenarios` 為 true 時，後端已刪除全部已儲存的篩選情境與命中，前端應把第五步回到預設狀態。
 `accountMapping` 為 true 時，後端已在來源修改的同一交易清除科目配對、原始配對列及配對匯入狀態，分類定義保留。
