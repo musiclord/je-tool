@@ -944,6 +944,28 @@ test('source-existence warnings use full-source evidence rather than the truncat
   assert.ok(html.includes('data-action="commit-gl">'), 'warnings do not add a frontend gate');
 });
 
+// JET 預先填好人工 1、自動 0。使用者把來源的值都歸類好，而這兩個預設值仍在原本的位置時，不提醒來源裡沒有它們。
+// 使用者自己加的代碼、改過任一側的預設值，或只指定一側的代碼時，照樣提醒。
+test('the untouched default codes 1 and 0 are not reported as missing from the source, other missing codes still are', async () => {
+  const f = readyGlMappingFixture();
+  const policy = (manualValues, automaticValues, unlistedValueKind = 'reject') =>
+    f.store.patchGlMappingOptions({ manualAutoPolicy: { manualValues, automaticValues, unlistedValueKind, blankValueKind: 'reject' } });
+  policy(['1', 'Y', 'TYPO'], ['0', 'N']);
+  f.render().click('load-manual-profile');
+  f.pending[0].resolve({ blankCount: 0, distinctCount: 2, truncated: false, values: [{ value: 'N', count: 9 }, { value: 'Y', count: 3 }],
+    comparisonGroups: [['1'], ['0'], ['Y'], ['N'], ['TYPO']], missingComparisonValues: ['1', '0', 'TYPO'] }); await settle();
+  assert.match(f.render().html, /「TYPO」：來源裡沒有這個值/, 'a code the auditor added is still named, without the defaults');
+  policy(['1', 'Y'], ['0', 'N']);
+  assert.doesNotMatch(f.render().html, /來源裡沒有這個值|mapping-preflight-gl/);
+  f.render().click('manual-entry-codes');
+  assert.doesNotMatch(f.render().html, /來源裡沒有這個值/, 'the code boxes do not mark them either');
+  assert.deepEqual(copy(f.store.getState().mapping.gl.options.manualAutoPolicy.manualValues), ['1', 'Y'], 'the codes are kept');
+  policy(['1', 'Y'], ['N']);
+  assert.match(f.render().html, /「1」：來源裡沒有這個值/, 'one default was removed, so the auditor has edited the codes');
+  policy(['1'], [], 'automatic');
+  assert.match(f.render().html, /「1」：來源裡沒有這個值/, 'with codes on one side only, a missing code changes every row');
+});
+
 test('preflight names conflicts outside the display plus known blank and unclassified values without blocking', async () => {
   const f = readyGlMappingFixture();
   f.store.patchGlMappingOptions({ manualAutoPolicy: { manualValues: ['Ghost'], automaticValues: ['ghost'],

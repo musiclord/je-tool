@@ -62,7 +62,7 @@ public sealed class PrescreenPageTests
             after.GetProperty("totalCount").GetInt64());
     }
 
-    // 最新一筆預篩選結果是舊版規則算的，開案時不會交給畫面，明細也不列。
+    // 最新一筆預篩選結果是舊版規則算的，開啟案件時不會交給畫面，明細也不列。
     [Fact]
     public async Task Page_LatestPrescreenResultFromOldRuleLogic_ListsNoEntries()
     {

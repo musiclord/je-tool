@@ -54,7 +54,7 @@ public sealed class CaseLimitJourneyTests
 
     /// <summary>
     /// 案件名稱最長 100 字。案件資料夾、資料庫、報告與底稿的路徑都在這個名稱的資料夾裡，
-    /// 最長的中文名稱要能走完建案到底稿，之後從清單重新開啟、讀到兩份報告，再刪除案件。
+    /// 最長的中文名稱要能走完建立案件到底稿，之後從清單重新開啟、讀到兩份報告，再刪除案件。
     /// </summary>
     [Theory]
     [InlineData(ProjectDocument.DefaultDatabaseProvider)]

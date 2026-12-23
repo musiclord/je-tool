@@ -1,4 +1,5 @@
 using System.Text.Json;
+using JET.Domain;
 
 namespace JET.Application;
 

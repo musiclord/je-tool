@@ -88,7 +88,7 @@ public sealed class UpstreamMutationInvalidationListTests
             Assert.True(count > 0, $"修改前 {table} 要有資料，才看得出這次修改有沒有清掉它。");
         }
 
-        // 儲存科目配對那一種送法會先重做上面的準備，這裡已經準備好，所以直接送出儲存。
+        // MutateAsync 儲存科目配對前會自己再做一次上面的準備。這裡已經準備好，所以直接送出儲存。
         var response = listedCase == "accountMapping.save"
             ? await host.DispatchAsync("accountMapping.save", """{"changes":[{"accountNumber":"1000","categoryId":"builtin.others"}]}""")
             : await MutationInvalidationStateTests.MutateAsync(host, prepared.Id, listedCase);

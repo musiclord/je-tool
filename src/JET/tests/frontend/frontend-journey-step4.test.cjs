@@ -887,11 +887,11 @@ test('the trailing zeros card names the number of zeros taken from the confirmed
 test('a prescreen rule that cannot run shows only the backend sentence, on its badge and in its opened detail', async () => {
   const f = await openStep4({ validation: validationResult() });
   const cases = [
-    ['期末財報準備日起核准之分錄', 'prepPeriodApproval', '合成原因：甲欄尚未選擇來源欄，請回第三步欄位配對補上。'],
-    ['未預期出現之特定借貸組合', 'unexpectedAccountPair', '合成原因：科目配對中尚無乙分類的科目，請先在第四步設定。'],
-    ['依分錄編製者彙總', 'preparerSummary', '合成原因：丙欄尚未選擇來源欄，請回第三步欄位配對補上。'],
-    ['假日過帳／核准之分錄', 'holidayActivity', '合成原因：尚未上傳丁檔，請先在第二步上傳。'],
-    ['非授權編製人員之分錄', 'nonAuthorizedPreparer', '合成原因：尚未匯入戊清單，請先在第二步匯入。']
+    ['期末財報準備日起核准之分錄', 'prepPeriodApproval', '合成原因：甲欄尚未選擇來源欄，請回「欄位配對」補上。'],
+    ['未預期出現之特定借貸組合', 'unexpectedAccountPair', '合成原因：科目配對中尚無乙分類的科目，請先到「資料驗證與測試」設定。'],
+    ['依分錄編製者彙總', 'preparerSummary', '合成原因：丙欄尚未選擇來源欄，請回「欄位配對」補上。'],
+    ['假日過帳／核准之分錄', 'holidayActivity', '合成原因：尚未上傳丁檔，請先到「匯入資料」上傳。'],
+    ['非授權編製人員之分錄', 'nonAuthorizedPreparer', '合成原因：尚未匯入戊清單，請先到「匯入資料」匯入。']
   ];
   const overrides = {};
   for (const [, key, naReason] of cases) {
@@ -913,7 +913,7 @@ test('a prescreen rule that cannot run shows only the backend sentence, on its b
 });
 
 test('without the approval date mapping, the weekend and holiday cards keep the posting side, open its entries and say only the posting date was checked', async () => {
-  const note = '合成說明：只檢查了總帳日期。庚欄尚未選擇來源欄，請回第三步欄位配對補上。';
+  const note = '合成說明：只檢查了總帳日期。庚欄尚未選擇來源欄，請回「欄位配對」補上。';
   const f = await openStep4({ validation: validationResult() });
   await runPrescreen(f, prescreenResult('p-step4-activity', {
     weekendActivity: { status: 'V', naReason: null, approvalNaReason: note, postingCount: 2, approvalCount: null },
@@ -935,7 +935,7 @@ test('without the approval date mapping, the weekend and holiday cards keep the 
 // ---- 傳票核准日不可用時「核准日不在期間」無法執行 ----
 // 後端送回的筆數是 null，原因寫出缺什麼與到哪裡補。畫面和預篩選規則卡一樣只顯示這一句，不寫「通過」，也沒有分錄明細可載入。
 test('without the approval date mapping, the out-of-period approval item cannot run and shows only the backend sentence', async () => {
-  const reason = '合成原因：辛欄尚未選擇來源欄，請回第三步欄位配對補上。';
+  const reason = '合成原因：辛欄尚未選擇來源欄，請回「欄位配對」補上。';
   const data = validationResult({ resultId: 'v-step4-no-approval' });
   data.blankRecordsTest = { status: 'na', blankVoucherNumberCount: 0, blankAccountNumberCount: 0, blankDescriptionCount: 0,
     approvalDateNotInPeriodCount: null, approvalDateNotInPeriodNaReason: reason, blankRows: [] };
@@ -1711,7 +1711,7 @@ test('reliability sample count defaults to 59 and sends a chosen count', async (
   assert.deepEqual(plain(f.request('validateRun').payload), { sampleSize: 120 });
 });
 
-// 抽樣的預設筆數與上限、摘要的預設字詞都照開案時後端送來的值。這裡用和正式值不同的合成值，確認畫面沒有自己的一份。
+// 抽樣的預設筆數與上限、摘要的預設字詞都照開啟案件時後端送來的值。這裡用和正式值不同的合成值，確認畫面沒有自己的一份。
 test('the sample count default and limit and the default description keywords come from project.load', async () => {
   const CASE = { projectId: '合成案件', databaseProvider: 'sqlite' };
   const f = await bootFullApp([CASE]);
@@ -1743,7 +1743,7 @@ test('the sample count default and limit and the default description keywords co
   assert.deepEqual(plain(check.conditions[0].values), ['合成甲', '合成乙']);
 });
 
-// 開案回應沒有抽樣的預設筆數與上限時，畫面不自己補一個數字：輸入框空白、沒有上限、不能填，「執行驗證」也不能按。
+// 開啟案件的回應沒有抽樣的預設筆數與上限時，畫面不自己補一個數字：輸入框空白、沒有上限、不能填，「執行驗證」也不能按。
 test('without the sampling defaults from project.load the sample count stays empty and validation cannot run', async () => {
   const CASE = { projectId: '合成案件', databaseProvider: 'sqlite' };
   const f = await bootFullApp([CASE]);

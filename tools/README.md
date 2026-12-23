@@ -23,10 +23,19 @@ pwsh -NoProfile -File tools/verify.ps1 -Command ReleaseCandidate -Configuration 
 `Context` 是唯讀導覽，回傳 `observed`，不是測試通過。它從 `development-status.md` 的目前大型計畫連結讀取現行摘要，
 列出程式、文件、工具及 Agent 轉接檔的工作樹變更，以及近期最多八組驗證的最新可讀收據；不讀資料目錄與案件內容，
 不建立收據、不拿共享鎖、不改工作樹，也不自動啟動其他驗證。近期收據只查最新二十個執行目錄，相同命令、組態、篩選
-及情境只列最近一次，最新失敗不會被較舊的通過蓋掉；相同 HEAD 的既有收據也不保證目前未提交的內容已驗證。
+及情境只列最近一次。`Mutation` 依 `mutationScope` 分列，舊紀錄沿用 `mutation.scope.name`。
+每個範圍保留最近的結果。`startHead` 和 `head` 分別是驗證開始和結束時的提交。舊紀錄可能缺少開始時的版本。
+即使兩次的提交相同，也無法證明目前未提交的內容已驗證。
 它也列出裁定總表 `docs/rulings.md` 與名詞表 `docs/glossary.md` 的則數與待使用者確認的則數，不印內容。
-計畫可用 `<!-- jet-context:start -->` 和 `<!-- jet-context:end -->` 標出接續摘要；沒有標記就取第一節，最多 7,000 字元。
-Context 自己的行為由 `Contract -ContractScenario Context` 驗證。
+計畫用 `<!-- jet-context:start -->` 和 `<!-- jet-context:end -->` 標出交接摘要。`plan.source` 為 `marked` 時表示讀到標記內的內容。
+缺少有效摘要時會提示，並用 `excerpt` 標出開頭摘錄。兩種內容都最多 7,000 字元。
+`checksToReview` 依所有觀察到的改動與最近 120 個執行目錄比對，與收尾腳本共用判斷。前 40 筆路徑和最近八組結果的顯示上限不影響這個比對。
+`null` 表示無法核對，空清單表示沒有這類提醒。檔案時間與提交相同仍不足以證明驗證範圍正確。
+主工作階段可附 `-TeamJson` 核對分工，需要時才用。內容是 `phase` 與 `members`，每位成員寫 `id`、可寫入的 `writes` 與相依的 `uses`，
+`phase` 用 `plan`、`integrate` 或 `precommit`。`integrate` 時每位成員另列 `changed` 與 `result`，`precommit` 再加上 `review`。
+路徑從儲存庫根目錄算起，不接受絕對路徑與萬用字元。結果在 `team`，例如 `write_conflict` 表示兩人要改同一個檔案，`shared_dependency` 表示要一起核對。
+沒有提醒不代表測試通過，也不代表取得 Git 授權。其他命令帶入分工資料會回傳結束碼 3。
+`Contract -ContractScenario Context` 用合成資料核對導覽、分工、開場與收尾，也會讀取專案的 Agent 設定，檢查註冊方式與禁令。
 
 `Build` 預設先執行 Restore，再以 `--no-restore` 建置；確定 NuGet 還原資產已存在時才用 `-NoRestore`。
 
@@ -38,16 +47,33 @@ Context 自己的行為由 `Contract -ContractScenario Context` 驗證。
 並固定補跑架構檢查；選不到測試或遇到跳過都不算通過。`Public` 不接受 `-Filter`，依固定種子跑完目前安全且不需外部服務的
 公開測試，至少要找到 3,000 個案例。`public-skip-policy.json` 目前沒有允許略過的群組，任何跳過都會讓公開測試失敗。
 
-`Focused`、`Public` 與 `Package` 讓不同測試類別平行執行，同時執行的類別數等於 CPU 執行緒數；同一類別裡的測試依序執行。
-`tools/verify.ps1` 目前沒有限制 CPU 用量的參數。吃滿 CPU 的命令執行前先問使用者方不方便（裁定 2026-12-08-06），
-哪些命令算吃滿 CPU 見 `AGENTS.md`「測試」。使用者要求限制用量時怎麼做，見 `.agents/harness/development-workflow.md`「驗收與關閉」。
+`Focused`、`Public` 與 `Package` 讓不同測試類別平行執行，同一類別裡的測試依序執行。同時執行的類別數預設最多 6 個，
+而且不超過 CPU 執行緒數的一半，其餘留給使用者操作電腦。16 個執行緒的電腦在 2026-12-22 實測，限制 6 個時公開的後端測試花 132 秒，
+前兩天沒有限制時是 119 到 162 秒，沒有變慢。要調整時用 `-MaxThreads` 加上一個正整數，例如下面的命令一次最多執行 4 個測試類別：
+
+```powershell
+pwsh -NoProfile -File tools/verify.ps1 -Command Public -MaxThreads 4
+```
+
+- `Focused`、`Public`、`Package`、`Gui`、`Excel` 與 `ReleaseCandidate` 都會執行 C# 測試，所以都接受這個參數，並把值交給測試程式的
+  `--max-threads`。沒有指定時用上面的預設值。`ReleaseCandidate` 把值交給它執行的 Public、Package、Gui 與 Excel。
+  `Excel` 的測試原本就逐一執行，加上這個參數後執行方式相同。
+- 前端測試一次最多執行 4 個測試檔。`Public`、`ReleaseCandidate` 與 `Contract -ContractScenario FrontendMapping`
+  一次執行的檔數取 4 和上限之中較小的一個。
+- 同步發布副本的工具自己執行測試，不受這個上限限制。
+- `Restore`、`Build`、`Documentation`、`Mutation` 與其他 `Contract` 情境加上這個參數時，回傳結束碼 3。`Mutation` 原本就固定逐一執行測試。
+- 這個參數只限制同時執行幾個測試。建置、發布、Gui 情境與原生 Excel 照常使用 CPU，單一測試用多少 CPU 也不受它限制。
+- 收據中每個測試步驟的 `command` 會列出實際交給測試程式的參數，可以用來確認這次有沒有限制。
+
+完整 `Public` 可以直接執行，其他會長時間占用 CPU 的命令在開工時一次問完（裁定 2026-12-23-16），
+包括哪些命令見 `AGENTS.md`「時間與驗證的分寸」。使用者要求限制用量時怎麼做，見 `.agents/harness/development-workflow.md`「驗收與關閉」。
 執行前先確認這次要帶的參數與條件，避免漏了參數又重跑，見同一節（裁定 2026-12-08-39）。
 檢查實際經過時間上限的測試放在 `TimingSensitive` 集合，等其他測試結束後單獨執行。`Excel`
 仍逐一執行。xUnit 依 UniqueID 排定類別先後，同一個 clone 路徑每次順序相同；`src/JET/tests/JET.Tests/LongRunningFirstCollectionOrderer.cs`
 把耗時最長的 `ActionShapeContractTests` 排第一，避免它最後獨自拖長整段測試。
 
 內容相同的合成案件在一個測試程序裡只用正式 action 建一次，之後每個測試把案件資料夾複製到自己的暫存目錄再開啟，
-做法在 `src/JET/tests/JET.Tests/Application/CaseTemplates.cs`。要檢查建案者身分或建案過程本身的測試，
+做法在 `src/JET/tests/JET.Tests/Application/CaseTemplates.cs`。要檢查建案者身分或建立案件的過程本身的測試，
 例如進度事件、稽核紀錄與日誌，呼叫 `DemoProjectPipeline.SetupAsync` 或 `ReportRevisionStateTests.PrepareAsync` 時加 `fromScratch: true`。
 
 ## 各路線的範圍
@@ -91,6 +117,7 @@ pwsh -NoProfile -File tools/verify.ps1 -Command Mutation -Configuration Release 
 用 FolderProfile 發布，核對 x64 單檔執行檔、八份範本、`wwwroot`、安全設定及禁止出現的執行期資料。測試範圍固定包含
 `ReportTrustJourneyTests` 與 `ProjectReportStoreTests`，框架自身測試會確認兩組沒有從選取條件中消失。暫存封裝完成後自動移除，
 只保留清單與有限大小的紀錄。實際 publish 占用較多 CPU 與磁碟，執行前先確認本機負載。
+發布前先核對版本設定。發布後再讀取 `JET.exe` 的檔案版本與產品版本，兩者都要和 `JET.csproj` 的 `JetReleaseVersion` 相同。
 
 ### Gui
 
@@ -112,7 +139,7 @@ WebView 的安全、當機與快捷鍵設定，以及前後端支援的 action �
 驅動程式讀回它的權杖，確認沒有提高權限、Administrators 群組只用於拒絕或不存在、完整性等級不高於中，結果記在情境紀錄的
 `process.identity`，每次啟動都確認過才算通過（裁定 2026-11-09-01、2026-11-09-02）。調整視窗大小時找 JET 唯一看得見、
 沒有擁有者的主視窗，不用 `Process.MainWindowHandle`，因為輸入指示器的小視窗也屬於 JET 程序。
-完整執行要幾分鐘並占用 CPU，何時執行見 `AGENTS.md`「測試」。
+完整執行要幾分鐘並占用 CPU，何時執行見 `AGENTS.md`「時間與驗證的分寸」。
 
 選到 `single-file-relaunch` 時，`Gui` 先用 `FolderProfile` 把 `AgentGuiTest` 組態打包成單一執行檔，放在這次執行的 `scratch`，
 命令結束時隨 `scratch` 刪除。`AgentGuiTest.targets` 只在帶 `JetAgentGuiOwnedBundle=true`、輸出在 `artifacts/harness/runs/` 底下時放行，
@@ -139,7 +166,7 @@ EdgeDriver 或網路下載。這些結果不代表原生檔案對話框已驗收
 原生 Excel 部分只驗證開啟、重算和另存副本，沒有操作範本原檔填寫，也沒有測試 Excel 佔用中的再次匯出。
 驅動程式只能選設定檔中的六種合成工作簿，可在使用者已開啟 Excel 時執行，但只管理本次建立、已確認 PID 的 Excel 行程；
 Excel 不可用、工作簿無法開啟或無法證明行程歸屬時，結果是 `blocked`。這條路線不讀 `data/test-case/`。
-這條路線也算吃滿 CPU 的工作，執行前先問使用者方不方便，見 `AGENTS.md`「測試」（裁定 2026-12-08-36）。
+這條路線也算會長時間占用 CPU 的工作，在開工時一次問完，見 `AGENTS.md`「時間與驗證的分寸」（裁定 2026-12-08-36、2026-12-23-16）。
 
 ### ReleaseCandidate
 
@@ -151,8 +178,12 @@ Public、Package、Gui 與 Excel，任何一步不通過就停止；收尾時快
 ### 共享鎖、記憶體上限與 Contract
 
 Restore、Build 和 Documentation 不使用共享鎖，其餘正式命令都使用。發布副本的同步工具整段執行期間也拿這把鎖，
-同步時別的正式命令會被擋下，結束碼是 2。`Contract` 只檢查驗證框架本身的鎖、子程序、逾時、
-輸出大小、JSON 紀錄及安全清理，通過不代表產品測試已通過。
+同步時別的正式命令會被擋下，結束碼是 2。
+
+`Contract` 預設執行 `Normal`，只確認基本的子程序執行、鎖與清理。要查特定行為就指定情境。
+例如 `Contract -ContractScenario Context` 通過時，只能據此判斷交接功能，前端行為須另查 `FrontendMapping`。
+`Normal` 以外的 `Contract` 情境、單一 `Gui` 情境和 `Focused` 都標記 `partial=true`。讀取較早的結果時也核對實際選取的範圍。
+框架整體的自我檢查見「驗證框架自身測試」。
 
 建置、發布、.NET 測試與前端測試都在本次專屬的 Windows Job 裡以較低優先權執行。整個程序樹合計的已認可記憶體超過
 `lanes.json` 的 `limits.maximumProcessTreeMemoryMegabytes`（目前 8192 MB）時，框架立刻結束整個程序樹，該步驟判定為 `failed`，
@@ -214,7 +245,8 @@ ReleaseCandidate 需要 Node.js。
   上限可用 `JET_TEST_MAX_RSS_MB` 與 `JET_TEST_MAX_SECONDS` 調整。2026-10-13 曾有測試失敗時沿著假 DOM 的父子連結不停展開，
   占用數十 GB 記憶體讓整台電腦停擺；共用夾具已把這些連結改成不可列舉。
 - FrontendMapping 與前端改壞工具一次最多執行 4 個測試檔，數值在 `src/JET/tests/frontend/support/resource-guard-marker.cjs`，
-  合計最多 4 × 2048 MB，不超過框架給整個步驟的 8192 MB。自己用 `node --test` 一次跑多個測試檔時，也加 `--test-concurrency=4`。
+  合計最多 4 × 2048 MB，不超過框架給整個步驟的 8192 MB。`-MaxThreads` 只能把 FrontendMapping 的檔數調低。
+  自己用 `node --test` 一次跑多個測試檔時，也加 `--test-concurrency=4`。
 
 前端測試的假後端要和正式後端一致。`src/JET/tests/JET.Tests/Application/ActionShapeJourney.cs` 照審計員的順序用正式 dispatcher
 在 SQLite 案件走一遍合成流程，把每個 action 收到的資料與回應的欄位和型別寫在 `src/JET/tests/JET.Tests/Fixtures/action-shapes.json`；
@@ -251,7 +283,7 @@ try {
 ## 發布副本
 
 `tools/harness/release-copy/JetReleaseCopy.ps1` 從這個儲存庫產生發布副本 je-tool-clean，也就是交給 GD 測試環境與公司 GitHub
-的程式庫。首次送審的程式與範本固定取自 `d05abf29`，同步時另帶入該次送審的文件補充。工具在 `artifacts/release-copy/`
+的程式庫。使用者指示同步之前，發布副本停在 `1.0.0+d05ab`，不執行這支工具（裁定 2026-12-21-06）。工具在 `artifacts/release-copy/`
 組成發布副本、掃描，再建置並執行 C# 與前端測試，通過後才寫進 je-tool-clean。這些建置與測試檢查的是發布副本，
 不留收據，也不能代替這個儲存庫的 `Public`。參數、每一步做什麼，以及 GD 測試環境怎麼取得程式，見
 [`harness/release-copy/README.md`](harness/release-copy/README.md)。
@@ -267,7 +299,7 @@ SAT 流程中要改用開發版較新的提交當首次送審版本時，照同�
   使用 `Jet` 開頭的 PascalCase；C# 專案、專案裡的資料夾與原始碼檔（測試也算）、型別、namespace 和組件名稱依 .NET 慣例使用 PascalCase。
   產品程式的取名方法見 [`../docs/naming-conventions.md`](../docs/naming-conventions.md)。
 - 驗證框架的主模組 `tools/harness/JetHarness.psm1` 只留主函式 `Invoke-JetHarness`，其餘函式依職責分在同目錄的
-  `JetHarness.Foundation.ps1`、`JetHarness.Artifacts.ps1`、`JetHarness.Results.ps1`、`JetHarness.Steps.ps1`、
+  `JetHarness.Foundation.ps1`、`JetHarness.Evidence.ps1`、`JetHarness.Team.ps1`、`JetHarness.Artifacts.ps1`、`JetHarness.Results.ps1`、`JetHarness.Steps.ps1`、
   `JetHarness.Lanes.ps1` 與 `JetHarness.ReleaseCandidate.ps1`，由主模組點號載入。新增或改名這類檔案時，
   同步改主模組的載入清單與 `Get-JetRunnerIdentity` 的檔案清單，收據才會記到它的雜湊；`tools/tests/verify-contract.tests.ps1` 會檢查。
 - `bin/`、`obj/`、`artifacts/` 和 `TestResults/` 都是本機產物，不進 Git。

@@ -44,7 +44,7 @@ public sealed class FilterQueryFreshnessTests
         var context = await DemoProjectPipeline.SetupAsync(host, databaseProvider: provider);
         await host.DispatchAsync("filter.commit", ScenarioPayload("999999999999"));
         // 上游修改會清除下游，所以行事曆修改會連情境一起清掉，不會留下待重算的零筆結果。
-        // 這裡改用開案時規則升版的方式整批取代情境，製造出待重算的狀態。
+        // 這裡改用開啟案件時規則升版的方式整批取代情境，製造出待重算的狀態。
         await SavedScenarioReplay.ReplaceLikeRuleUpgradeAsync(host, context.ProjectId, provider);
         Assert.Equal(1, await FilterStaleAsync(host, context.ProjectId, provider));
 

@@ -47,7 +47,7 @@ function preparers({ top5SharePct = 90 } = {}) {
 function concentration(extra = {}) {
   return { status: 'V', naReason: null, preparers: preparers(), distinctAccountCount: 42,
     rareAccounts: [
-      // 後端已排好順序，使用次數由少到多，次數相同時依後端規則。前端照原順序畫，不會自己重排。
+      // 後端依使用次數由少到多排序，次數相同時依後端規則。這裡故意把次數多的科目排在前面，確認前端照收到的順序畫，不會自己重排。
       { accountNumber: '9002', accountName: '合成第二', entryCount: 2 },
       { accountNumber: '9001', accountName: '合成第一', entryCount: 1 }
     ], ...extra };
@@ -167,6 +167,14 @@ test('before validation the overview shows one empty statistics state; afterward
   assert.deepEqual(plain(f.requests), [], 'the overview never calls the backend');
 });
 
+test('without a validation result the overview says so once instead of repeating it on the next line', () => {
+  const f = setup({ charts: false });
+  f.store.setResult('validate', null);
+  f.open();
+  f.card().querySelector('[data-overview-review="3"]').fire('click');
+  assert.equal((f.card().querySelector('.overview-step-detail').textContent.match(/尚無可用結果/g) || []).length, 1);
+});
+
 test('the six stage tabs follow the ARIA tabs keyboard contract, explain unfinished and locked stages, and never move the workflow', () => {
   const f = setup({ charts: false });
   // 案件只做到匯入時，欄位配對可以處理但還沒完成，後面三步在等待前置步驟。
@@ -239,6 +247,7 @@ test('across all six stages every visible fact appears on exactly one surface an
     assert.equal(text.split('2025-11-30').length - 1, 1, 'stage ' + index + ': the audit period end appears once');
   }
   // 總覽的全部事實，清單是寫死的。資料庫、執行識別碼與規則版本不在清單裡。
+  // 這個案件的預篩選與條件篩選都做完了，所以沒有「資料驗證與後續操作」那一項。
   assert.deepEqual([...union].sort(), [
     'export.scenario-count', 'export.working-paper', 'export.working-paper-bytes',
     'filter.criteria-report', 'filter.current-result', 'filter.saved-scenarios',
@@ -246,7 +255,7 @@ test('across all six stages every visible fact appears on exactly one surface an
     'mapping.gl.commit', 'mapping.tb.commit',
     'prescreen.current-result',
     'project.audit-period', 'project.case-id', 'project.created-at', 'project.operator',
-    'validation.completeness', 'validation.current-result',
+    'validation.current-result',
     'validation.stats.gl-row-count', 'validation.stats.total-credit', 'validation.stats.total-debit', 'validation.stats.voucher-count',
     'workflow.aggregate',
     'workflow.location',
@@ -257,6 +266,36 @@ test('across all six stages every visible fact appears on exactly one surface an
   assert.doesNotMatch(f.card().textContent, /p-ov|synthetic-logic-7/);
   assert.doesNotMatch(f.card().textContent, /執行識別碼|規則版本|技術資訊/);
   assert.deepEqual(plain(f.requests), []);
+});
+
+// 預篩選與條件篩選都有目前版本的結果之後，第四步不再提示接下來可以執行這兩項，只留驗證結果。
+// 還缺其中一項，或結果已經過期時，提示照舊。完整性檢查的提醒和這句無關，兩項都做完仍然看得到。
+test('the validation stage stops offering prescreening and filtering once both have current results, and keeps a completeness reminder', () => {
+  const f = setup({ charts: false });
+  completeCase(f);
+  const scenario = { name: '空白摘要', rationale: '空白摘要', groups: [{ join: 'AND', matchScope: 'row',
+    conditions: [{ join: 'AND', type: 'fieldValue', field: 'description', operator: 'isBlank', includeBlank: false }] }] };
+  f.store.setSavedScenarios([scenario]);
+  f.store.setFilterResultRef({ revision: 'r1', populationScope: 'auditPeriod', generatedUtc: '2025-12-02T05:00:00Z' });
+  f.open();
+  f.card().querySelector('#overview-stage-tab-3').fire('click');
+  const next = () => f.text(f.fact('validation.completeness'));
+  assert.equal(next(), '', 'both are done');
+  assert.match(f.text(f.fact('validation.current-result')), /已有結果/);
+  assert.match(f.text(f.fact('prescreen.current-result')), /已有結果/);
+  f.store.setStaleState({ filter: true });
+  assert.match(next(), /可執行預篩選或進階條件篩選/, 'an outdated filter result still needs work');
+  f.store.setStaleState({ filter: false, prescreen: true });
+  assert.match(next(), /可執行預篩選或進階條件篩選/, 'an outdated prescreen result still needs work');
+  f.store.setStaleState({ prescreen: false });
+  assert.equal(next(), '');
+  const warned = validateRun(); warned.completenessTest.eligibility = { isEligible: true, reason: null, warning: '合成：GL 與 TB 有差異。' };
+  f.store.setResult('validate', warned);
+  f.store.setResult('prescreen', prescreenResult());
+  f.store.setSavedScenarios([scenario]);
+  f.store.setFilterResultRef({ revision: 'r1', populationScope: 'auditPeriod', generatedUtc: '2025-12-02T05:00:00Z' });
+  assert.match(next(), /合成：GL 與 TB 有差異。/);
+  assert.doesNotMatch(next(), /可執行/);
 });
 
 test('the overview title is the client name, or the case name when no client is filled in, and the name is not repeated', () => {
@@ -305,6 +344,24 @@ test('analyses appear only with validation statistics, after the statistics, in 
   assert.equal(f.charts.charts.length, 0, 'nothing is drawn while every section is collapsed');
 });
 
+test('both prescreen charts explain unusable results without drawing historical numbers as current', () => {
+  const f = setup();
+  f.store.setResult('validate', validateRun());
+  f.store.setResult('prescreen', prescreenResult());
+  f.store.setStaleState({ prescreen: true });
+  f.open();
+  for (const key of ['concentration', 'rule-period']) {
+    f.toggle(key, true);
+    assert.match(f.section(key).textContent, /預篩選.*無法沿用/);
+    assert.match(f.section(key).textContent, /資料驗證與測試.*執行預篩選/);
+    assert.ok(f.section(key).querySelector('[data-overview-chart]') === null);
+  }
+  f.store.setResult('prescreen', prescreenResult());
+  for (const key of ['concentration', 'rule-period']) {
+    assert.ok(f.section(key).querySelector('[data-overview-chart]') !== null);
+  }
+});
+
 test('the concentration section explains a missing run and each not-applicable result instead of showing zero', () => {
   const f = setup();
   f.store.setResult('validate', validateRun());
@@ -345,7 +402,7 @@ test('the amount distribution draws the backend bins and keeps missing cumulativ
   f.open();
   f.toggle('amount', true);
   const content = () => f.section('amount').querySelector('.overview__analysis-content');
-  // validate.run 一定帶完整級距，開案讀回時後端也會檢查級距，由 NewCaseResultFieldsTests 核對。
+  // validate.run 一定帶完整級距，開啟案件讀回時後端也會檢查級距，由 NewCaseResultFieldsTests 核對。
   const run = validateRun(), snapshot = JSON.stringify(run);
   f.store.setResult('validate', run);
   f.timers.run();

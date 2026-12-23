@@ -10,7 +10,7 @@ namespace JET.Tests.Application;
 
 /// <summary>
 /// 這組測試逐字核對第五步篩選情境需要修改、無法儲存或無法重新計算時回報的原因句。
-/// 條件內容損毀時，開案只寫一次「條件內容無法讀取」，儲存時則標在那一條條件上。是哪一種損毀，只用英文原因代號寫進支援日誌。
+/// 條件內容損毀時，開啟案件只寫一次「條件內容無法讀取」，儲存時則標在那一條條件上。是哪一種損毀，只用英文原因代號寫進支援日誌。
 /// 條件用到的欄位已不存在時寫「此條件使用的欄位已不存在」。科目分類寫第四步分類設定裡目前的名稱。
 /// 預期句子一律寫死，不由被測程式算出。所有資料都是合成值。
 /// </summary>
@@ -19,7 +19,7 @@ public sealed class FilterScenarioReasonTextTests
     private const string OlderVersion = "filter-2026-10-06-v18";
     private const string CorruptRuleSentence = "此條件內容有誤，請刪除後重新設定";
 
-    // ── 開案：損毀的舊情境 ────────────────────────────────────────────────────────
+    // ── 開啟案件：損毀的舊情境 ────────────────────────────────────────────────────────
 
     [Theory]
     [InlineData("sqlite")]
@@ -170,8 +170,8 @@ public sealed class FilterScenarioReasonTextTests
         Assert.Equal(
             new[]
             {
-                "科目配對中尚無歸類為「合成營業收入」的科目，請先在第四步設定",
-                "科目配對中尚無歸類為「合成應收帳款」「合成現金」或「合成預收款項」的科目，請先在第四步設定"
+                "科目配對中尚無歸類為「合成營業收入」的科目，請先到「資料驗證與測試」設定",
+                "科目配對中尚無歸類為「合成應收帳款」「合成現金」或「合成預收款項」的科目，請先到「資料驗證與測試」設定"
             },
             error.Details!.Where(detail => detail.Rule == 2).Select(detail => detail.Message).ToArray());
     }

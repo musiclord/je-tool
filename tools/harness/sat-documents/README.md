@@ -8,8 +8,15 @@
 定稿對齊的版本、怎麼產生、哪些檔案沿用原檔、敏感度標籤從哪裡搬回（裁定 2026-12-08-02），見[首次送審的 SAT 文件](../../../.agents/harness/sat-first-submission.md)。
 修改定稿時不能用這裡的來源整份重新產生，因為開發版的來源已經和送審版不同。改寫定稿用的來源與腳本在本目錄的 `first-submission-source/`，用法見[那裡的說明](first-submission-source/README.md)。
 
-這裡的腳本與來源產生的是開發版的 `docs/SAT/`。這一份是之後版本更新用的文件，不會帶進發布副本。
+這裡的腳本與來源產生的是開發版的 `docs/SAT/`。SAT 改以開發版為基礎之後，送審的就是這一份（裁定 2026-12-21-06）。
 腳本產生的 Office 檔不帶公司的敏感度標籤，開發版的 `docs/SAT/` 平常也不帶，要送審時再從原檔搬（裁定 2026-12-08-56）。
+
+開發版的 Word 與 Excel 依 `je-tool-clean` 的手改稿排版，內容依開發版的程式與量測結果更新。
+技術文件的表格、表頭與各欄文字一律靠左。每一處「待填寫」都寫成 `==待填寫==`，產生時標成黃色（裁定 2026-12-22-03）。`==` 可以只包住一句話裡的幾個字。
+複核表沿用檢查項目與下拉選單，人工填寫欄位留白。
+補充既有規則時，`Build-ReviewData.py` 的 `supplement` 會在原文下方另起一行，保留原題、結果欄與備註欄的位置。
+本機工作稿另存人工意見。更新工作稿時逐列核對原題與適用條件，不能只照列號搬移結果。
+兩版的程式與測試不同，重新產生時使用本目錄的 `source/`。這次比對的範圍見[開發版 SAT 文件更新紀錄](../../../docs/specs/2026-11-30-next-release-feedback-plan.md#2026-12-16-依發布副本更新開發版-sat-文件)。
 
 ## 來源與成品
 
@@ -22,15 +29,15 @@
 | Workflow.xlsx | source/workflow.json | Build-Workflow.py |
 | Diagrams/ERD.txt、ERD.png | 產品程式的建表語句，分組與關聯在 source/diagrams/erd.json | Build-Diagrams.mjs |
 | Diagrams/Structure Diagrams/Class Diagram.txt 與同名 .png | source/diagrams/uml.json | Build-Diagrams.mjs |
-| Diagrams/Structure Diagrams/Component Diagram.txt 與同名 .png | source/diagrams/component.json | Build-Diagrams.mjs |
+| Diagrams/Structure Diagrams/Component Diagram.txt、Deployment Diagram.txt 與同名 .png | source/diagrams/architecture.json；位置與走線在 architecture/views | Build-ArchitectureDiagrams.mjs |
 | Diagrams/Behavior diagrams/Activity Diagram.txt 與同名 .png | source/diagrams/activity.json | Build-Diagrams.mjs |
-| Technical Document 第 6 節的系統架構圖 source/diagrams/framework.png | source/diagrams/framework.json | Build-Diagrams.mjs |
+| Technical Document 第 6 節的系統架構圖與 Diagrams/System Architecture.png | source/diagrams/architecture.json；位置與走線在 architecture/views | Build-ArchitectureDiagrams.mjs 產生 source/diagrams/framework.png，Build-Documents.py 嵌入並另存附件 |
 | 程式修訂紀錄/git_code_changes_log.txt | 直接編輯，見下方「提交紀錄」 | 無 |
 | Github Security Reports | GitHub 匯出的檔案，見下方「GitHub 安全報告」 | 無 |
 
 成品的文件屬性裡，作者與上次儲存者寫在 source/document-properties.json，是使用者指定的值；Build-Documents.py、Update-WordFields.ps1、Set-WorkbookPrint.py 與 Build-Workflow.py 都照它寫，活頁簿沒有文件屬性時由 Set-WorkbookPrint.py 補上（裁定 2026-11-25-05）。要換人時只改這個檔，再重新產生。
 
-Technical Document 第 6、7、9 節照範本指向架構文件的資料夾，寫成 `..\architecture`，從 docs/SAT 看就是 docs/architecture；這是文件裡唯一指向 docs/SAT 以外的路徑。
+Technical Document 第 6、7、9 節的圖表都放在 `.\Diagrams`。第 7 節列出圖名、內容與檔案位置。
 
 元件清冊是 source/dependencies.csv。送審只提交 `src/JET`，文件不能指向這個資料夾，所以 Technical Document 第 5.1 節的元件表直接列出直接與間接引用的元件、版本與授權；測試專案另外用到的套件只寫數量。更新 NuGet 套件後同步修改這份清冊、source/package-summary.json 的數量與第 5 節的表格，並重新查詢漏洞、核對授權；查詢結果存成 source/security-check.json，不要沿用先前的「未列出漏洞」。
 
@@ -38,6 +45,7 @@ Technical Document 第 6、7、9 節照範本指向架構文件的資料夾，�
 
 Python 腳本需要 Python 3。Build-Documents.py 用到 python-docx，Set-WorkbookPrint.py 與 Build-Workflow.py 用到 lxml；其他 Python 腳本只用內建模組。
 Build-Workbooks.mjs 需要 Node.js 與 @oai/artifact-tool，Build-Diagrams.mjs 需要 Node.js、@viz-js/viz 與 sharp。
+Build-ArchitectureDiagrams.mjs 需要 Node.js、playwright-core、sharp 與電腦上的 Microsoft Edge，找不到套件時會自己改用下面那個執行環境附的套件。
 使用 Codex 提供的執行環境時，Python、Node.js 與這些套件可從 `%USERPROFILE%\.cache\codex-runtimes\codex-primary-runtime\dependencies` 取得。
 Node.js 找不到套件時，先確認這個目錄裡的 `node/node_modules` 是否有該套件；套件已存在，可能只是目前腳本的搜尋位置沒有連到它。
 套件不裝進產品專案。另建 Python 虛擬環境時也放在儲存庫外，避免被誤加進 Git。下方命令的 python 指的是這些環境中的 python.exe；PowerShell 用引號包住執行檔路徑時，前面要加 `&` 才會執行。
@@ -80,7 +88,14 @@ python tools/harness/sat-documents/Export-SatEvidence.py --trx "$out/result.trx"
 `reviewCases` 另外記下案例檔的 SHA-256；Build-Workbooks.mjs 發現它和 source/code-review.json 記的雜湊不同時，全部案例寫未執行。案例檔在 Build-ReviewData.py 執行後又改過時，轉換工具停止。
 轉換工具從 source/code-review.json 讀案例的編號，所以改過案例之後，先執行 Build-ReviewData.py 再轉換。
 測試資料與預期結果留在案例檔，不印進活頁簿；案例檔的寫法見下一節。
-「測試案例」上方四列是自動化測試、測試資料、執行日期與結果；表格有測試項目、輸入條件、預期結果、案例數與結果五欄。每項查核邏輯一列有底色的標題，底下每個測試項目一列。測試項目、輸入條件與預期結果的文字寫在 Build-ReviewData.py 的 `test_items`，用自己的話寫，不抄案例檔的案例名稱；每一項用分類或案例編號指出核對它的案例，腳本會確認每個案例恰好屬於一項。案例數是那一項的案例個數，結果在全部通過時寫通過，有失敗或未執行的案例時寫失敗或未執行。表頭在每一頁重複，工作表不凍結窗格。
+「測試案例」先列自動化測試、測試資料、執行日期及結果，再按查核邏輯分組。每列說明一項測試的輸入條件與預期結果，保留判定所需的數字和例外。
+`Build-ReviewData.py` 的 `test_items` 用分類或編號對應案例。每個案例只計入一項，表格不照抄案例名稱。
+各項列出案例數，結果依執行情形顯示「通過」「失敗」或「未執行」。全數通過時，摘要只列一次總數。
+報告的表頭及各欄靠左。列印時每頁重複表頭，同一組若能排在一頁內就不拆頁。工作表不凍結窗格。
+
+「測試結果」的其他測試範圍，以及「核心查核邏輯」的日期判讀與篩選測試統計，寫在 `Build-Workbooks.mjs`。
+這些文字不會隨測試數字自動更新。更動測試類別或統計範圍時，一併核對實際執行結果、共用的測試與本次增減的原因。
+
 只改了案例、不重新量測全部測試時，用 `--cases-trx` 單獨更新案例的結果，測試總數、測試環境與涵蓋率都不動：
 
 ```powershell
@@ -104,7 +119,9 @@ python tools/harness/sat-documents/Export-SatEvidence.py --cases-trx artifacts/h
 
 報告的標題、測試資料、驗收條件、涵蓋率量測方式與模組名稱 Host 寫在 Export-SatEvidence.py，轉換時寫進 source/test-record.json。
 Host 指 JET 資料夾最上層、不屬於任何子資料夾的原始檔，名稱寫在 `ROOT_MODULE`。只改文字、不重新執行測試時，腳本與 JSON 兩邊要改成一樣。
-「程式碼涵蓋率」工作表最後一欄寫各模組沒涵蓋的範圍與測試方式，文字也寫在 Export-SatEvidence.py 的 `COVERAGE_NOTES`。
+「程式碼涵蓋率」最後一欄取自 `Export-SatEvidence.py` 的 `COVERAGE_NOTES`，每個模組用一段話說明測試方式與未涵蓋的範圍。
+行涵蓋率較低時簡述原因，不另訂驗收門檻。`FRONTEND_NOTE` 在合計下方說明未量測 JavaScript 行涵蓋率的原因及前端測試範圍。
+「測試結果」的量測方式取自 `MEASURE`，只說明後端統計方式。
 量測結果出現沒有說明的模組，或 `COVERAGE_NOTES` 有這次沒量到的模組時，轉換工具停止。
 重新量測後，依新的逐行資料確認每一句仍是事實再轉換；沒涵蓋的主要是哪幾類程式改變時，句子跟著改。
 
@@ -143,7 +160,7 @@ Host 指 JET 資料夾最上層、不屬於任何子資料夾的原始檔，名�
 1. 修改 source 的 Markdown 或資料來源。Build-ReviewData.py 會確認固定值清單的每一項仍在程式裡，也確認複核範圍列的測試類別仍在測試專案裡；找不到時腳本停止。它也讀測試專案的案例定義 Fixtures/audit-logic-cases.json，把每個案例的編號與所屬的查核邏輯，以及腳本裡寫的測試項目，寫進 source/code-review.json，並在複核範圍每一項邏輯的測試類別加上 AuditLogicCaseTests；案例定義只有這一份，測試類別 AuditLogicCaseTests 執行的也是它。案例的查核邏輯不在複核範圍、某一項邏輯沒有案例、案例編號重複、案例指到清單沒有的固定值、固定值清單有一項既沒有案例也不在「未列案例」的名單，或測試類別不在測試專案時，腳本停止。複核人員填過的 Code review.xlsx 要另存，重新產生會蓋掉填寫的內容。
 2. 執行 Build-Documents.py，產生四份 Word 文件。版面與樣式照公司範本：A4、四邊邊界 2.54 公分、沒有頁首與頁尾，字型是 Office 佈景主題的 Aptos 與新細明體，標題、目錄與內文用範本的樣式；設定值寫在腳本開頭的說明與常數，範本檔不放進儲存庫。第一頁是封面：Markdown 開頭的 `title` 是封面標題，也是文件屬性的標題；有 `subtitle` 時加一行副標題；`toc: true` 時下面是置中粗體的「Table of Contents」與目錄，正文從第二頁開始。`body` 指定一般段落的樣式，Technical Document 與 Design Principle 用範本的內文2；段落開頭寫 `{內文1} ` 時改用內文1。獨立一行的 `**名稱**` 是段落的小標。段落裡寫 `<br>` 會在同一段裡換行。Technical Document 第 2 到第 5 節項目多的段落寫成小標加「項目、內容」兩欄的表格。`cover: plain` 標記公司提供的 Code review rule，它的文件屬性不寫主旨；`cover: rules` 標記自己寫的 Unit test rule，目錄標籤的版面和 Code review rule 相同。除了 Code review rule，其他文件的主旨是腳本開頭的 `PRODUCT` 與 `VERSION`。Markdown 裡連續的「1. 」編號行會變成一份 Word 自動編號的清單，數字由 Word 產生，段落文字不含數字；公司的 Code review rule 靠這個做法讓段落文字和原文相同。「- 」項目前面縮排兩個以上的空白時，是上一個項目底下的第二層項目；設計原則的 UX 用它把各點放在四個類別底下。圖片寫成 `![圖名](檔案)`，圖名同時是圖片的替代文字與圖下方的圖名。表格的儲存格裡寫 `<br>` 會換一行，每一行是儲存格裡的一個段落。再執行 Update-WordFields.ps1，在背景用 Word 更新目錄與功能變數、重新分頁並存檔。Word 存檔時會把這台電腦的 Office 使用者名稱寫進「上次儲存者」，所以腳本在 Word 結束後把文件屬性的作者與上次儲存者改回 source/document-properties.json 寫的值，再檢查每份文件的內部 XML；找到 Windows 使用者名稱、Office 使用者名稱、電腦名稱或本機路徑時報錯。最後轉成 PDF，逐頁檢查排版。要先看結果再覆蓋 docs/SAT 時，Build-Documents.py 加 `--output <資料夾>`，Update-WordFields.ps1 加 `-Root <資料夾>`。
 3. 執行 Build-Workbooks.mjs，產生三份 Excel 文件，再執行 Set-WorkbookPrint.py 設定列印範圍與分頁；只要重新產生其中一份活頁簿時，兩支腳本都在最後加上它的名稱，例如 `"Code Review/Code review"`，其餘兩份不會被改寫；活頁簿多了沒有列印規則的工作表時，Set-WorkbookPrint.py 會停止。產生套件會用自己的產品名稱替活頁簿內嵌的佈景主題命名，Set-WorkbookPrint.py 把主題名稱改成 Office，並確認每個內部檔案都搜尋不到那幾個產品名稱，找到時停止。它也替沒有檢視設定的工作表補上 sheetViews，少了這一段時 Excel 會把列高讀成一半；把產生套件留下的預設字型改成 Microsoft JhengHei，並把欄寬換算回原設計，因為換字型後 Excel 會把欄寬放大約 6%；每張工作表加上置中的頁尾「第 N 頁，共 M 頁」。分頁點放在分組之間，合併儲存格的一組不會被切到兩頁；「測試案例」的一個測試項目不跨頁；不能再切開的一組列比一頁還高時，Set-WorkbookPrint.py 停止。用 Excel 核對下拉選單、公式及列印版面。
-4. 執行 Build-Diagrams.mjs，產生實體關聯圖、類別圖、元件圖、活動圖與系統架構圖。資料表與欄位直接讀產品程式的建表語句；每個類別、元件、關係與活動節點都在來源的 JSON 記了可核對的檔案與字串，在程式裡找不到時腳本停止。元件圖另外掃描程式裡各元件之間的引用：每一組引用都要畫在圖上、寫在註記，或列在 component.json 的 undrawn 並說明原因，否則腳本停止。系統架構圖要先產生，Build-Documents.py 才嵌得到新圖。
+4. 執行 Build-Diagrams.mjs，產生實體關聯圖、類別圖與活動圖。資料表與欄位直接讀產品程式的建表語句；每個類別、關係與活動節點都在來源的 JSON 記了可核對的檔案與字串，在程式裡找不到時腳本停止。再執行 Build-ArchitectureDiagrams.mjs，產生系統架構圖、元件圖、部署圖與資料驗證循序圖，規則見下方「架構圖」。系統架構圖要先產生，Build-Documents.py 才嵌得到新圖。
 5. 執行 Build-Workflow.py，產生 Workflow.xlsx。流程圖最上面一列寫各欄的負責角色，最左邊一欄寫階段。來源 source/workflow.json 記錄角色名稱、階段名稱、每個圖形的種類、文字與位置，以及每條連接線的起點、終點、折點與 Pass、Fail 標籤；座標的寫法在檔案開頭的「說明」。角色名稱只寫角色，不寫機構、部門或團隊的名稱；產生後解開 Workflow.xlsx，確認內部檔案搜尋不到這些名稱。`cells` 記錄公司範本裡不屬於角色名稱、階段名稱與連接線標籤的儲存格，可以只合併不寫字，也可以指定靠左或用標籤的字級；圖形文字裡的換行會寫成同一個段落裡的分行，和公司範本相同。流程圖是 Excel 的原生圖形與肘形接點，版面是橫向 A4 縮成一頁。圖形重疊、連接線的起點或終點不存在、連接線穿過圖形時，腳本停止，不產生檔案。產生後用 Excel 在背景開啟並轉成 PDF，確認沒有修復提示、箭頭方向正確。
 6. 執行文件檢查。
 
@@ -154,11 +171,12 @@ pwsh -NoProfile -File tools/harness/sat-documents/Update-WordFields.ps1
 node tools/harness/sat-documents/Build-Workbooks.mjs <專案根目錄>
 python tools/harness/sat-documents/Set-WorkbookPrint.py
 node tools/harness/sat-documents/Build-Diagrams.mjs <專案根目錄>
+node tools/harness/sat-documents/Build-ArchitectureDiagrams.mjs
 python tools/harness/sat-documents/Build-Workflow.py
 pwsh -NoProfile -File tools/verify.ps1 -Command Documentation
 ```
 
-若套件由外部執行環境提供，將兩支 .mjs 腳本複製到本次暫存目錄，並在該處建立指向套件目錄的 node_modules 連接點，再執行腳本。參數仍填本專案根目錄。例如在專案根目錄執行：
+若套件由外部執行環境提供，將 Build-Workbooks.mjs 與 Build-Diagrams.mjs 複製到本次暫存目錄，並在該處建立指向套件目錄的 node_modules 連接點，再執行腳本。參數仍填本專案根目錄。例如在專案根目錄執行：
 
 ```powershell
 $repositoryRoot = (Resolve-Path '.').Path
@@ -173,18 +191,44 @@ Copy-Item -LiteralPath 'tools/harness/sat-documents/Build-Workbooks.mjs', 'tools
 
 這個連接點只讓暫存腳本讀取既有套件，不變更套件目錄。
 
-五張圖都由 Build-Diagrams.mjs 以 Graphviz 繪製。系統架構圖的來源是 source/diagrams/framework.json，嵌入 Technical Document 第 6 節，不另外放進 docs/SAT。其餘四張同時輸出 PlantUML 格式的文字定義；這台電腦沒有 PlantUML，文字定義沒有實際轉過圖，改語法時要對照 plantuml.com 的官方說明。
+類別圖、活動圖與實體關聯圖由 Build-Diagrams.mjs 以 Graphviz 繪製，外觀是白底黑線，英文用 Arial，中文用微軟正黑體。
+系統架構圖、元件圖、部署圖與循序圖的畫法見下一節。產生技術文件時，Build-Documents.py 將 source/diagrams/framework.png 嵌入第 6 節，並將同一張圖另存為輸出資料夾下的 `Diagrams/System Architecture.png`。
+附件的其餘各圖同時輸出 PlantUML 格式的文字定義。這台電腦沒有 PlantUML，文字定義沒有實際轉過圖，改語法時要對照 plantuml.com 的官方說明。
+
+### 架構圖
+
+系統架構圖、元件圖、部署圖與資料驗證循序圖共用 source/diagrams/architecture.json 這一份模型。
+循序圖不送審，和四張圖的可編輯檔一起放在 `docs/architecture/`，檔名是 `validation-sequence.png` 與 `architecture.drawio`。四張圖另外各輸出一份 SVG，放大不會模糊，也放在這個資料夾，不送審。
+
+內容照下面的標準（裁定 2026-12-23-01 到 2026-12-23-11）：
+
+- 一張圖只講一件事。系統架構圖畫組成、外部軟體、通訊與資料去向。元件圖畫程式之間的相依與介面實作。部署圖畫執行時的程序、檔案與位置。
+- 程式、檔案與產品有原文名稱的，方塊標題寫原文，沒有的才用中文。
+- 系統架構圖與元件圖在標題下面寫技術或內容，以及一行職責。移除多餘的文字時，不能把架構資訊一起刪掉。
+- 部署圖先挑出關鍵資訊，再用文字輔助。每個方塊寫名稱，加一行最關鍵的資訊，例如檔案的格式或內容、程式的用途、資料夾的位置。核心的程序與資料庫可以寫兩行。不能把文字全部拿掉，也不能把細節全部寫上去。
+- 技術文件已經寫過的作業系統版本、產品說明與版本號不畫在圖上，也不加附註段落。
+- 圖例只列看圖不容易理解的符號，用詞照一般技術文件的說法。
+- 查不到程式依據的事不畫，改善建議也不畫。
+
+改圖時先改模型或 `architecture/views`，再執行腳本。可編輯檔直接改也可以，但下次執行時會被蓋掉。
+腳本核對下面幾件事，有一項不符就停止，也不改寫現有的圖：
+
+- 模型的每個元件、關係與步驟，都能在程式裡找到一處對應的片段。
+- 程式裡各部分之間的引用，都畫在元件圖上，或列在模型的 `references` 並說明原因。
+- 文字沒有超出方塊，方塊、標籤與線沒有重疊，線沒有交叉。
+- 系統架構圖放進技術文件後，字不小於 8 點，高度不超過 20 公分。
+- 用 draw.io 檢視器開啟可編輯檔，線與文字的位置和圖檔相同。電腦沒有安裝檢視器時略過這一項。
 
 改文字時要一起改的地方：
 
-- 工作表名稱寫死在 Build-Workbooks.mjs 與 Set-WorkbookPrint.py。技術文件第 12 節的「涵蓋缺口」引用「程式碼涵蓋率」，
-  Export-SatEvidence.py 的 `COVERAGE_NOTES` 引用「測試案例」。改名時這些地方要一起改。
+- 工作表名稱寫在 `Build-Workbooks.mjs` 與 `Set-WorkbookPrint.py`。改名時一併核對 `Export-SatEvidence.py` 的 `COVERAGE_NOTES` 對「測試案例」的引用。
+  「程式碼涵蓋率」的數字及說明須與技術文件第 12 節「測試結果與涵蓋率」一致。
 - 活頁簿的文字有一部分寫死在腳本。Build-ReviewData.py 會重新產生 source/code-review.json，Export-SatEvidence.py 會重新產生 source/test-record.json，腳本與 JSON 要一起改。
 - 圖表的文字在 source/diagrams 的 JSON。改完要重新產生圖檔。系統架構圖改了以後，還要重新產生技術文件才嵌得到新圖。
 
 ## 提交紀錄
 
-開發版的 `git_code_changes_log.txt` 照製作規範「這是首次 commit」寫一筆，首次送審的寫法見首次送審的規定。部門儲存庫的正式提交日期與人員以該儲存庫的實際紀錄為準。
+開發版的 `git_code_changes_log.txt` 沿用發布副本的格式，只記「首次提交：JET 1.0.0.0」。首次提交的日期與人員以部門儲存庫的實際紀錄為準。
 開發期間在個人儲存庫的 commit 不列進這份紀錄。首次 commit 完成後，在部門儲存庫執行下面的命令，用輸出取代檔案內容：
 
 ```powershell

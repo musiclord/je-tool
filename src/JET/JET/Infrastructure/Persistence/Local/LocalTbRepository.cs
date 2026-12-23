@@ -71,7 +71,7 @@ public sealed class LocalTbRepository(ILocalProjectDatabase database, ILogger<Lo
             """;
         select.AddWithValue("@batchId", batchId);
 
-        await using var insert = database.CreateBulkRowWriter(connection, transaction, "tb", TargetColumns);
+        await using var insert = database.CreateBulkRowWriter(connection, transaction, JetSchemaCatalog.TbTableName, TargetColumns);
 
         var errors = new ProjectionErrorCollector();
         var insertedCount = 0;

@@ -7,7 +7,7 @@ namespace JET.Application;
 /// <summary>
 /// 會改資料的 action 寫入之後，回應裡附上這次寫入作廢了哪些結果，以及目前的結果狀態與報告清單。
 /// 畫面只照這些內容顯示，不自己推算。
-/// 驗證、預篩選與篩選結果現在能不能當成目前的結果，只由 <see cref="Resolve"/> 判斷。開案、寫入情境、其他會改資料的 action
+/// 驗證、預篩選與篩選結果現在能不能當成目前的結果，只由 <see cref="Resolve"/> 判斷。開啟案件、寫入情境、其他會改資料的 action
 /// 與匯出之後都用它。單筆驗證或預篩選結果能不能用，由 <see cref="Resolve"/>、查詢與匯出共用 <see cref="IsUsableResult"/> 判斷。
 /// 相近的另外三個問題各有負責的地方，不在這裡判斷。存好的命中要不要重算、查詢途中資料有沒有變，由
 /// <see cref="FilterHitMaterializeService"/> 判斷。這次輸出用到的情境能不能套用目前規則，由重算前的檢查與

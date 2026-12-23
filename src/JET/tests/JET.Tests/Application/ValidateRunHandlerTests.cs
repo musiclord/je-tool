@@ -257,7 +257,7 @@ public sealed class ValidateRunHandlerTests(DemoProjectFixture fixture) : IClass
 
     /// <summary>
     /// 每個案件有自己的種子：validate.run 回應的 seed 必須等於這個案件 project.json 存下的 sampleSeed，而不是全域常數。
-    /// 種子在建案時產生後就不再改變，所以同一案件執行兩次的 seed 也要相等，抽樣結果才能重現。
+    /// 種子在建立案件時產生後就不再改變，所以同一案件執行兩次的 seed 也要相等，抽樣結果才能重現。
     /// 預期值直接讀 project.json 核對。
     /// </summary>
     [Fact]

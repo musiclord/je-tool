@@ -566,7 +566,7 @@ public sealed class LocalImportRepository(ILocalProjectDatabase database, ILogge
 
         throw new JetActionException(
             JetErrorCodes.ColumnMismatch,
-            $"檔案「{sourceFileName}」的欄位與其他來源不一致（{string.Join("，", parts)}）。本次未匯入。請先在 Excel 把欄位對齊後再匯入。");
+            $"檔案「{sourceFileName}」的欄位與其他來源不一致（{string.Join("，", parts)}），請先在 Excel 對齊欄位再匯入");
     }
 
     private async Task<BatchSourceWriteResult> WriteBatchSourceAsync(
@@ -810,15 +810,15 @@ public sealed class LocalImportRepository(ILocalProjectDatabase database, ILogge
 
     internal static string StagingTableFor(DatasetKind kind) => kind switch
     {
-        DatasetKind.Gl => "pbc_gl",
-        DatasetKind.Tb => "pbc_tb",
+        DatasetKind.Gl => JetSchemaCatalog.PbcGlTableName,
+        DatasetKind.Tb => JetSchemaCatalog.PbcTbTableName,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null)
     };
 
     internal static string TargetTableFor(DatasetKind kind) => kind switch
     {
         DatasetKind.Gl => JetSchemaCatalog.GlTableName,
-        DatasetKind.Tb => "tb",
+        DatasetKind.Tb => JetSchemaCatalog.TbTableName,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null)
     };
 }

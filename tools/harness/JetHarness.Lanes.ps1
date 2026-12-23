@@ -546,7 +546,8 @@ function Invoke-JetExcelFixtureStep {
         [Parameter(Mandatory = $true)] [string] $RunDirectory,
         [Parameter(Mandatory = $true)] [string] $ScratchDirectory,
         [Parameter(Mandatory = $true)] $Registry,
-        [Parameter(Mandatory = $true)] [int] $TimeoutSeconds
+        [Parameter(Mandatory = $true)] [int] $TimeoutSeconds,
+        [int] $MaxThreads = 0
     )
 
     $sourceRoot = Join-Path $ScratchDirectory 'excel-source'
@@ -575,7 +576,8 @@ function Invoke-JetExcelFixtureStep {
         -EnvironmentVariablesToRemove $environmentToRemove `
         -EnvironmentVariablesToSet ([ordered]@{ $fixtureVariable = $sourceRoot }) `
         -SensitiveValuesToRedact @($sourceRoot) `
-        -SkipPolicy NoSkips
+        -SkipPolicy NoSkips `
+        -MaxThreads $MaxThreads
 
     if ($step.status -cne 'passed') {
         return $step

@@ -48,14 +48,20 @@ public sealed class ProjectReportStore : IReportStore, IReportPublishingStore
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<ProjectReportStore> _logger;
     private readonly Action<string, string, bool> _moveFile;
+    private readonly Func<CancellationToken, Task<string>>? _operatorName;
+    private readonly ISupportCaseHistory? _history;
     private static readonly LocalExportOutputFiles OutputFiles = new();
 
     public ProjectReportStore(
         JetProjectFolder folder,
         TimeProvider? timeProvider = null,
-        ILogger<ProjectReportStore>? logger = null)
+        ILogger<ProjectReportStore>? logger = null,
+        Func<CancellationToken, Task<string>>? operatorName = null,
+        ISupportCaseHistory? history = null)
         : this(folder, File.Move, timeProvider, logger)
     {
+        _operatorName = operatorName;
+        _history = history;
     }
 
     internal ProjectReportStore(
@@ -190,7 +196,7 @@ public sealed class ProjectReportStore : IReportStore, IReportPublishingStore
 
         if (changedCount > 0)
         {
-            await PublishManifestAsync(paths, after, cancellationToken).ConfigureAwait(false);
+            await PublishManifestAsync(paths, after, [], null, cancellationToken).ConfigureAwait(false);
         }
 
         return changedCount;
@@ -200,7 +206,7 @@ public sealed class ProjectReportStore : IReportStore, IReportPublishingStore
         string projectId,
         CancellationToken cancellationToken)
     {
-        // 刪案只需要排除其他報告寫入。這裡不讀也不改任何案件內檔案。
+        // 刪除案件只需要排除其他報告寫入。這裡不讀也不改任何案件內檔案。
         var paths = GetProjectPaths(projectId);
         return await AcquireLeaseAsync(paths, cancellationToken).ConfigureAwait(false);
     }
@@ -212,6 +218,9 @@ public sealed class ProjectReportStore : IReportStore, IReportPublishingStore
         CancellationToken cancellationToken)
     {
         ValidateWriteRequests(requests);
+        var operatorName = _operatorName is not null && requests.Any(request => request.Kind == ReportKind.WorkingPaper)
+            ? await _operatorName(cancellationToken).ConfigureAwait(false)
+            : string.Empty;
         var paths = GetProjectPaths(projectId);
         SupportOperationStage.Enter("report_lease");
         await using var lease = await AcquireLeaseAsync(paths, cancellationToken).ConfigureAwait(false);
@@ -266,7 +275,12 @@ public sealed class ProjectReportStore : IReportStore, IReportPublishingStore
                     generatedUtc,
                     bytes,
                     LastWriteUtc: null,
-                    Stale: false);
+                    Stale: false)
+                {
+                    WorkingPaperExport = request.Kind == ReportKind.WorkingPaper
+                        ? new WorkingPaperExport(SupportBuildInfo.AppVersion, request.WorkingPaperProjectCode ?? string.Empty, operatorName)
+                        : null
+                };
                 staged.Add(new StagedReport(stagePath, finalPath, report));
             }
 
@@ -337,13 +351,11 @@ public sealed class ProjectReportStore : IReportStore, IReportPublishingStore
                 var publishedNames = published
                     .Select(report => report.RelativeFileName)
                     .ToHashSet(StringComparer.OrdinalIgnoreCase);
-                var after = retained
-                    .Where(report => !publishedNames.Contains(report.RelativeFileName))
-                    .Concat(published)
-                    .ToArray();
+                var previous = retained.Where(report => !publishedNames.Contains(report.RelativeFileName)).ToArray();
                 // 發布階段不再接受取消。索引成功後才算完成，失敗則連同報告檔一起還原。
                 SupportOperationStage.Enter("report_manifest_write");
-                await PublishManifestAsync(paths, after, CancellationToken.None).ConfigureAwait(false);
+                var beforeCleanup = retained.Length < originalRetained.Length ? originalRetained : null;
+                await PublishManifestAsync(paths, previous, published, beforeCleanup, CancellationToken.None).ConfigureAwait(false);
                 return Array.AsReadOnly(published.ToArray());
             }
             catch (Exception exception)
@@ -413,15 +425,21 @@ public sealed class ProjectReportStore : IReportStore, IReportPublishingStore
     private static Report[] RetainWithinCapacity(ProjectPaths paths, Report[] original, int newCount)
     {
         if (original.Length + newCount <= MaxManifestEntries) { return original; }
-        var retained = original.Where(report => report.Kind != ReportKind.WorkingPaper
-            || !IsConfirmedMissing(ResolveContainedPath(paths.ProjectDirectory, report.RelativeFileName))).ToArray();
+        var retained = RemoveMissingWorkingPapers(paths, original);
         if (retained.Length + newCount > MaxManifestEntries)
         {
-            throw new JetActionException(JetErrorCodes.FileReadError,
-                $"報告清單已達 {CountText.Format(MaxManifestEntries)} 筆，請先在案件資料夾刪除不需要的舊底稿後重新匯出。");
+            throw ManifestFull();
         }
         return retained;
     }
+
+    private static Report[] RemoveMissingWorkingPapers(ProjectPaths paths, IEnumerable<Report> reports) =>
+        reports.Where(report => report.Kind != ReportKind.WorkingPaper
+            || !IsConfirmedMissing(ResolveContainedPath(paths.ProjectDirectory, report.RelativeFileName))).ToArray();
+
+    // 移出案件資料夾的底稿會在下次匯出時從清單拿掉，空出位置。
+    private static JetActionException ManifestFull() =>
+        new(JetErrorCodes.FileReadError, "報告清單已滿，請將用不到的舊底稿移出案件資料夾後重新匯出");
 
     private static bool IsConfirmedMissing(string path)
     {
@@ -568,6 +586,7 @@ public sealed class ProjectReportStore : IReportStore, IReportPublishingStore
         }
 
         return new ProjectPaths(
+            projectId,
             projectDirectory,
             JetProjectFolder.GetLockPathBesideProject(root, projectDirectory, LockPrefix),
             Path.Combine(projectDirectory, ManifestFileName));
@@ -636,29 +655,9 @@ public sealed class ProjectReportStore : IReportStore, IReportPublishingStore
         ProjectPaths paths,
         CancellationToken cancellationToken)
     {
-        if (!File.Exists(paths.ManifestPath))
-        {
-            return [];
-        }
-
-        ManifestEntry?[]? entries;
         try
         {
-            var info = new FileInfo(paths.ManifestPath);
-            if (info.Length > MaxManifestBytes)
-            {
-                throw new JsonException("manifest exceeds the size limit");
-            }
-
-            await using var input = new FileStream(
-                paths.ManifestPath,
-                FileMode.Open,
-                FileAccess.Read,
-                FileShare.Read,
-                bufferSize: 64 * 1024,
-                FileOptions.Asynchronous | FileOptions.SequentialScan);
-            entries = await JsonSerializer.DeserializeAsync<ManifestEntry?[]>(input, StorageJsonOptions, cancellationToken)
-                .ConfigureAwait(false);
+            return await ReadReportsAsync(paths.ProjectDirectory, cancellationToken).ConfigureAwait(false);
         }
         catch (JsonException)
         {
@@ -675,7 +674,28 @@ public sealed class ProjectReportStore : IReportStore, IReportPublishingStore
             ReportStoreDiagnostics.ManifestReset(_logger, "read");
             return [];
         }
+    }
 
+    // 清單以整檔替換發布。案件記錄只讀取已發布的內容，不取得發布鎖，也不處理損壞的清單。
+    internal static async Task<IReadOnlyList<Report>> ReadReportsAsync(string directory, CancellationToken cancellationToken)
+    {
+        var path = Path.Combine(directory, ManifestFileName);
+        if (!File.Exists(path))
+        {
+            return [];
+        }
+
+        var info = new FileInfo(path);
+        if (info.Length > MaxManifestBytes)
+        {
+            throw new JsonException("manifest exceeds the size limit");
+        }
+
+        await using var input = new FileStream(
+            path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete,
+            bufferSize: 64 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan);
+        var entries = await JsonSerializer.DeserializeAsync<ManifestEntry?[]>(input, StorageJsonOptions, cancellationToken)
+            .ConfigureAwait(false);
         if (entries is null)
         {
             return [];
@@ -684,7 +704,7 @@ public sealed class ProjectReportStore : IReportStore, IReportPublishingStore
         var reports = new List<Report>(entries.Length);
         foreach (var entry in entries)
         {
-            var report = FromManifestEntry(entry, paths.ProjectDirectory);
+            var report = FromManifestEntry(entry, directory);
             if (report is not null)
             {
                 reports.Add(report);
@@ -704,7 +724,7 @@ public sealed class ProjectReportStore : IReportStore, IReportPublishingStore
             || entry.Bytes < 0)
         {
             // 讀不懂的舊紀錄與屬於工作檔的帳戶對應範本都不列出。檔案本身還在資料夾裡。
-            // 檔名不能當成案件資料夾裡的一個檔案時也算讀不懂，否則之後每個用到路徑的地方都會丟例外，連開案都失敗。
+            // 檔名不能當成案件資料夾裡的一個檔案時也算讀不懂，否則之後每個用到路徑的地方都會丟例外，連開啟案件都失敗。
             return null;
         }
 
@@ -723,12 +743,17 @@ public sealed class ProjectReportStore : IReportStore, IReportPublishingStore
             generatedUtc.Value.ToUniversalTime(),
             entry.Bytes,
             entry.LastWriteUtc?.ToUniversalTime(),
-            entry.Stale);
+            entry.Stale)
+        {
+            WorkingPaperExport = kind == ReportKind.WorkingPaper ? entry.WorkingPaperExport : null
+        };
     }
 
     private async Task PublishManifestAsync(
         ProjectPaths paths,
-        IReadOnlyList<Report> reports,
+        IReadOnlyList<Report> previous,
+        IReadOnlyList<Report> published,
+        IReadOnlyList<Report>? beforeCleanup,
         CancellationToken cancellationToken)
     {
         var temporaryPath = ResolveContainedPath(
@@ -744,12 +769,36 @@ public sealed class ProjectReportStore : IReportStore, IReportPublishingStore
                 bufferSize: 64 * 1024,
                 FileOptions.Asynchronous | FileOptions.WriteThrough))
             {
-                await JsonSerializer.SerializeAsync(
-                    output,
-                    reports.Select(ToManifestEntry).ToArray(),
-                    StorageJsonOptions,
-                    cancellationToken).ConfigureAwait(false);
+                // 檔名和匯出資訊長度不一，依實際寫出的 UTF-8 位元組數核對讀取上限。
+                await WriteEntriesAsync(previous).ConfigureAwait(false);
+                if (output.Length > MaxManifestBytes)
+                {
+                    var retained = RemoveMissingWorkingPapers(paths, previous);
+                    if (retained.Length < previous.Count)
+                    {
+                        beforeCleanup ??= previous;
+                        output.SetLength(0);
+                        await WriteEntriesAsync(retained).ConfigureAwait(false);
+                    }
+                }
+
+                if (output.Length > MaxManifestBytes)
+                {
+                    throw ManifestFull();
+                }
+
                 await output.FlushAsync(cancellationToken).ConfigureAwait(false);
+
+                Task WriteEntriesAsync(IEnumerable<Report> retained) =>
+                    JsonSerializer.SerializeAsync(output, retained.Concat(published).Select(ToManifestEntry).ToArray(),
+                        StorageJsonOptions, cancellationToken);
+            }
+
+            // 上次匯出時若案件記錄被占用，清單可能是唯一保有匯出版本的地方。
+            if (beforeCleanup is not null)
+            {
+                await PreserveExportHistoryAsync(paths, beforeCleanup).ConfigureAwait(false);
+                cancellationToken.ThrowIfCancellationRequested();
             }
 
             _moveFile(temporaryPath, paths.ManifestPath, true);
@@ -757,6 +806,29 @@ public sealed class ProjectReportStore : IReportStore, IReportPublishingStore
         finally
         {
             DeleteFileBestEffort(temporaryPath);
+        }
+    }
+
+    private async Task PreserveExportHistoryAsync(ProjectPaths paths, IReadOnlyList<Report> reports)
+    {
+        try
+        {
+            await ProcessingLogFile.WriteAsync(paths.ProjectDirectory, paths.ProjectId, [],
+                checkPapers: true, _history, reports).ConfigureAwait(false);
+        }
+        // 檔案被其他程式改過段落或存成別的編碼時，關閉檔案沒有用。移開之後，JET 會依報告清單另寫一份新的。
+        catch (Exception exception) when (exception is InvalidDataException or DecoderFallbackException)
+        {
+            throw new JetActionException(JetErrorCodes.FileReadError,
+                "無法讀取「案件記錄.txt」，請將這個檔案移出案件資料夾後重新匯出底稿",
+                innerException: exception);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            if (ExportFileWriteErrors.IsDiskFull(exception)) throw ExportFileWriteErrors.DiskFull(exception);
+            throw new JetActionException(JetErrorCodes.FileReadError,
+                "無法寫入「案件記錄.txt」，請關閉這個檔案後重新匯出底稿",
+                innerException: exception);
         }
     }
 
@@ -768,7 +840,8 @@ public sealed class ProjectReportStore : IReportStore, IReportPublishingStore
         report.GeneratedUtc.ToUniversalTime(),
         report.Bytes,
         report.LastWriteUtc?.ToUniversalTime(),
-        report.Stale);
+        report.Stale,
+        report.WorkingPaperExport);
 
     private static string BuildFileName(
         string projectId,
@@ -796,7 +869,7 @@ public sealed class ProjectReportStore : IReportStore, IReportPublishingStore
             return $"{prefix}_{suffix}.xlsx";
         }
 
-        // 版本檔的檔名用本地時間，和使用者在檔案總管看到的時間一致。同一秒內再匯出就補流水號。
+        // 工作底稿的檔名用本地時間，和使用者在檔案總管看到的時間一致。同一秒內再匯出就補流水號。
         var stamp = generatedUtc.ToLocalTime().ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture);
         var candidate = $"{prefix}_{suffix}_{stamp}.xlsx";
         for (var sequence = 2;
@@ -938,6 +1011,7 @@ public sealed class ProjectReportStore : IReportStore, IReportPublishingStore
     }
 
     private sealed record ProjectPaths(
+        string ProjectId,
         string ProjectDirectory,
         string LockPath,
         string ManifestPath);
@@ -950,7 +1024,8 @@ public sealed class ProjectReportStore : IReportStore, IReportPublishingStore
         DateTimeOffset? GeneratedUtc,
         long Bytes,
         DateTimeOffset? LastWriteUtc,
-        bool Stale);
+        bool Stale,
+        WorkingPaperExport? WorkingPaperExport);
 
     private sealed record StagedReport(string StagePath, string FinalPath, Report Report);
 

@@ -54,7 +54,10 @@
 | anthropics/skills PR #1806，https://github.com/anthropics/skills/pull/1806 | 2026-09-23，尚未合併 | 不適用 | 點名禁止的實測數字；第二層預設是從它的樣本頁觀察，未經統計 |
 | educlopez/ui-craft，https://github.com/educlopez/ui-craft | 無版本號；第三方介紹頁寫最後推送 2026-09-03 | MIT | 篩選控制不搶主要動作、相關的篩選分在一起。它把篩選鍵做成沒有框的按鈕，不採用 |
 | abdiraimov-otabek/dashboard-design-skill，https://github.com/abdiraimov-otabek/dashboard-design-skill | README 標示 2.0，頁面沒有日期 | MIT | 一張卡用細線分組，勝過好幾張浮動卡。它把建議的篩選做成近似膠囊的晶片，不採用 |
-| edisonmbli/refactoring-ui-skill，https://github.com/edisonmbli/refactoring-ui-skill | 待查核。2026-11-03 讀的是 s0xDk 帳號的同名儲存庫 https://github.com/s0xDk/refactoring-ui-skill ，頁面沒有日期 | 待查核。s0xDk 的版本是 MIT，不含原書 | 動作分主要、次要與第三級；組外的間距大於組內；降低其他元素來突顯重點。它把第三級動作做成連結，使用者要看得出能按，不採用。這幾點讀自 s0xDk 的版本 |
+| [edisonmbli/refactoring-ui-skill](https://github.com/edisonmbli/refactoring-ui-skill) | 2026-12-16 查閱 [技能原文](https://github.com/edisonmbli/refactoring-ui-skill/blob/main/skills/refactoring-ui/SKILL.md) | [MIT](https://github.com/edisonmbli/refactoring-ui-skill/blob/main/LICENSE)，不含原書 | 先查主次與分組，再查間距、字體與色彩。依對操作的影響排序，區分實際畫面和只讀程式的判斷。 |
+
+2026-11-03 讀的是 [s0xDk 的同名專案](https://github.com/s0xDk/refactoring-ui-skill)。當時採用組外間距大於組內、降低其他元素來突顯重點的做法。
+JET 的按鍵要看得出能按，因此保留按鍵外觀，未採用把第三級動作做成連結的建議。
 
 ## 使用者 2026-11-12 指定參考的 skill
 
@@ -65,7 +68,7 @@
 | 來源 | 用途 |
 |:---|:---|
 | blader/humanizer，https://github.com/blader/humanizer | 寫作指引，找出並改寫帶 AI 味的文字，例子以英文為主。畫面文字仍照本 skill 的「畫面文字」寫 |
-| edisonmbli/refactoring-ui-skill，https://github.com/edisonmbli/refactoring-ui-skill | 內容待查核。上表原本記的是 s0xDk 帳號的同名儲存庫，那一份講版面層級、間距與動作主次的原則，網址已改成使用者給的這一個 |
+| edisonmbli/refactoring-ui-skill，https://github.com/edisonmbli/refactoring-ui-skill | 用於檢查畫面，查核日期與授權見上表。 |
 | Leonxlnx/taste-skill，https://github.com/Leonxlnx/taste-skill | 和上表同一個儲存庫，用途見上表 |
 | DietrichGebert/ponytail，https://github.com/DietrichGebert/ponytail | 待查核，這次沒有讀它的內容 |
 
@@ -154,7 +157,7 @@
 - MDN 的 interest invokers 說明 https://developer.mozilla.org/en-US/docs/Web/API/Popover_API/Using_interest_invokers （頁面 2025-12-09 修改，早於 2026 年 9 月）寫 `interestfor` 只能掛在連結、按鈕與 `area` 上，格子不能直接觸發。HTML 的 `focusgroup` 從 Chrome 150 開始支援（https://developer.chrome.com/blog/new-in-chrome-150 ，2026-06-30，早於 2026 年 9 月），二維的格狀導覽延後處理（Adrian Roselli 的測試文章 https://adrianroselli.com/2026/07/focusgroup-tests.html ，2026-07-05，早於 2026 年 9 月）。JET 實際使用的 WebView2 版本沒有確認，這兩項都不採用。
 - 2026 年 9 月之後談 AI 介面特徵的文章多是個人部落格與社群討論，只用來找出要刪的字，不當成規則的唯一依據。
 - 使用者 2026-12-02 決定：固定表頭改成不透明底色（裁定 2026-12-02-08）；拖曳欄寬不另加不必拖曳的方法，被截斷的格子只用滑鼠開合（裁定 2026-12-02-07）；
-  表格框內和頁面同時捲動這件事，先做一份只有頁面捲動、表頭固定在頁面上的樣張給使用者看，看過再決定。
+  表格框內和頁面同時捲動這件事，使用者 2026-12-22 決定維持現在的做法，不採用只有頁面捲動的設計（裁定 2026-12-22-11）。
 
 查不到的資料：
 

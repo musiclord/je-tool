@@ -4,11 +4,11 @@
 // 長作業涵蓋的使用者操作：
 //   - 按「執行驗證」與「執行預篩選」以及匯入時，忙碌畫面顯示經過時間。
 //   - 忙碌中又按了別的按鈕。
-//   - 開案時按「取消作業」。產生工作底稿途中取消，分成取消成功、動作剛好做完與取消失敗三種情形。
+//   - 開啟案件時按「取消作業」。產生工作底稿途中取消，分成取消成功、動作剛好做完與取消失敗三種情形。
 //   - 長作業成功與失敗後在訊息面板看到的句子，以及後端錯誤沒有附原因的情形。另外直接用 Ui.run 走過「完成後重新整理」的規則。
-//   - 開案載入完成、還在讀訊息紀錄時的取消鈕，按下取消時動作剛好做完，以及選授權編製人員清單時連續兩個可以取消的請求。
+//   - 開啟案件載入完成、還在讀訊息紀錄時的取消鈕，按下取消時動作剛好做完，以及選授權編製人員清單時連續兩個可以取消的請求。
 //   - 第五步按「重新檢查並儲存情境」時畫面重畫，展開的已儲存情境在背景再預覽一次，取消鈕仍然對準正在進行的作業。
-//   - 各處的操作被取消，或後端回覆另一項作業還在進行。涵蓋案件清單上的開案、重新整理、刪除與輸出支援日誌，建立與修改案件，
+//   - 各處的操作被取消，或後端回覆另一項作業還在進行。涵蓋案件清單上的開啟案件、重新整理、刪除與輸出支援日誌，建立與修改案件，
 //     確認配對，匯入清單重讀來源與重新檢視，授權編製人員清單的來源檔預覽，驗證報告與科目配對範本，以及第五步儲存情境。
 //   - 按「開始匯入」後看匯入中的橫幅、收起的按鈕與進度，匯入失敗後按鈕會回來。
 //   - 已經有作業在跑時再按一次下列操作，這些操作都不會開始，畫面和按下前一樣：開始匯入，展開來源預覽，
@@ -38,7 +38,7 @@ const { unchecked } = require('./support/action-contract.cjs');
 
 const CASE = { projectId: '合成案件', databaseProvider: 'sqlite' };
 
-// 從案件清單開案，回到第四步「資料驗證」所需的狀態：GL、TB 都已匯入並確認配對。
+// 從案件清單開啟案件，回到第四步「資料驗證」所需的狀態：GL、TB 都已匯入並確認配對。
 async function openCaseAtValidation() {
   const f = await boot([CASE]);
   f.click('[data-action="picker-open"]');
@@ -234,10 +234,10 @@ test('a refresh runs once after the operation is no longer busy, only on success
   assert.equal(f.messages()[0].level, 'error');
 });
 
-// 取消中的按鈕狀態在開案時核對。
+// 取消中的按鈕狀態在開啟案件時核對。
 test('opening a case can be cancelled with the request that is actually running', async () => {
   const f = await boot([CASE]);
-  // 背景讀取訊息紀錄不是可以取消的作業，所以取消鈕仍然對準開案的請求。
+  // 背景讀取訊息紀錄不是可以取消的作業，所以取消鈕仍然對準開啟案件的請求。
   f.click('[data-action="picker-open"]');
   const load = f.request('project.load');
   f.api.logRecent({});
@@ -304,7 +304,7 @@ test('cancelling records the operation and its progress at that moment, a finish
 
 // ---- 取消鈕對準哪一個請求，以及取消與「另一項作業還在進行」不算失敗 ----
 
-// 從案件清單開案到指定的步驟，arrange 用 store 佈置那一步需要的前置狀態。
+// 從案件清單開啟案件到指定的步驟，arrange 用 store 佈置那一步需要的前置狀態。
 async function openCaseAt(stepIndex, arrange) {
   const f = await boot([CASE]);
   f.click('[data-action="picker-open"]');
@@ -334,7 +334,7 @@ const NOT_FAILURES = [{ name: 'cancelled', error: CANCELLED, level: 'info' }, { 
 const noErrorLine = (f, label) => assert.deepEqual(f.messages().filter(m => m.level === 'error'), [], label + ': nothing is logged as an error');
 
 test('the cancel button goes away once the request it cancels has answered, also when cancel was pressed just as it finished', async () => {
-  // 開案時先載入案件，再讀訊息紀錄。讀訊息紀錄這一段不能取消，所以取消鈕會收起，不會再指向已經結束的載入。
+  // 開啟案件時先載入案件，再讀訊息紀錄。讀訊息紀錄這一段不能取消，所以取消鈕會收起，不會再指向已經結束的載入。
   let f = await boot([CASE]);
   f.click('[data-action="picker-open"]');
   let load = f.request('project.load');
@@ -502,7 +502,7 @@ test('on the case list, cancelling the open or being told another operation is r
   noErrorLine(f, 'case list');
   assert.deepEqual(f.messages()[0], { text: '另一項作業還在進行，請等它完成後再試。', level: 'warn' });
 
-  // Debug 組建裡，開案真的失敗後按下診斷日誌匯出，如果遇到另一項作業還在進行，錯誤框裡原本的開案失敗原因會照樣留著。
+  // Debug 組建裡，開啟案件真的失敗後按下診斷日誌匯出，如果遇到另一項作業還在進行，錯誤框裡原本的開啟案件失敗原因會照樣留著。
   const g = await boot([CASE]);
   g.store.setDevToolsEnabled(true); await flush();
   g.click('[data-action="picker-open"]');
@@ -516,7 +516,7 @@ test('on the case list, cancelling the open or being told another operation is r
 
 test('creating a case and saving the case details leave their error boxes empty when cancelled or another operation is running', async () => {
   for (const { name, error } of NOT_FAILURES) {
-    // 案件已經建立，但接著的開案被取消或遇到另一項作業。這時 JET 解除這個案件的鎖定、回到案件清單，清單上方沒有錯誤框。
+    // 案件已經建立，但接著的開啟案件被取消或遇到另一項作業。這時 JET 解除這個案件的鎖定、回到案件清單，清單上方沒有錯誤框。
     const f = await boot([]);
     f.click('[data-action="picker-new"]'); await flush();
     const form = namedForm(stepBody(f).querySelector('[data-bind="create-form"]'));
@@ -662,7 +662,7 @@ test('the validation reports and the account mapping template are not marked 尚
     f.fail(f.request('export.accountMappingTemplate'), error); await flush();
     assert.equal(f.state().busy, false, name);
     assert.ok(stepBody(f).querySelector('[data-validation-output="template"]') === null, name + ': no status line is left in the template block');
-    // 這是開案後第一次建立範本，按下前這一區沒有任何狀態。取消後回到那個樣子，按鈕也可以再按。
+    // 這是開啟案件後第一次建立範本，按下前這一區沒有任何狀態。取消後回到那個樣子，按鈕也可以再按。
     assert.equal(f.state().validationOutput.template, null, name + ': the template block is back to how it was before the press');
     assert.equal(stepBody(f).querySelector('[data-action="ensure-account-mapping-template"]').disabled, false, name + ': the template can be built again');
     press(f, '[data-action="select-account-jet"]'); await flush();
@@ -910,7 +910,7 @@ test('on the case list, opening a case while the list is still loading does not 
   assert.deepEqual(plain(f.state().projects.map(p => p.projectId)), ['合成案件', '合成另一案'], 'the refreshed list is shown');
 });
 
-// 開案真的失敗、原因還在清單上方時，如果在別的作業進行中又按了開啟案件、重新整理或確認刪除，這些操作都不會開始，原因也照樣留著。
+// 開啟案件真的失敗、原因還在清單上方時，如果在別的作業進行中又按了開啟案件、重新整理或確認刪除，這些操作都不會開始，原因也照樣留著。
 test('on the case list, a press that starts nothing because another operation is running leaves the error box and the row to delete alone', async () => {
   for (const pressed of ['picker-open', 'picker-refresh-local', 'modal-confirm']) {
     const f = await boot([CASE]);

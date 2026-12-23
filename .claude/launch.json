@@ -10,15 +10,6 @@
       "autoPort": false
     },
     {
-      "name": "JET browser host",
-      "runtimeExecutable": "dotnet",
-      "runtimeArgs": ["run", "--project", "tools/harness/browser-host/BrowserHost.csproj", "-c", "Debug", "--no-launch-profile"],
-      "port": 4244,
-      "url": "http://127.0.0.1:4244",
-      "env": { "PORT": "4244" },
-      "autoPort": false
-    },
-    {
       "name": "JET browser host (Claude)",
       "runtimeExecutable": "dotnet",
       "runtimeArgs": ["run", "--project", "tools/harness/browser-host/BrowserHost.csproj", "-c", "Debug", "--no-launch-profile", "--artifacts-path", "artifacts/browser-host-claude/build"],

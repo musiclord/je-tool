@@ -79,12 +79,12 @@ public sealed class JsonFileProjectStoreTests
         createdUtc ?? DateTimeOffset.UtcNow,
         CurrentStep: 1,
         ProjectDocument.CurrentSchemaVersion,
-        // 目前版本建案時一定寫入 INF 抽樣種子與版本，缺這些欄位的文件會被當成設定檔損壞而拒絕。
+        // 目前版本建立案件時一定寫入 INF 抽樣種子與版本，缺這些欄位的文件會被當成設定檔損壞而拒絕。
         SampleSeed: 1_234_567,
         SampleSeedVersion: JetAuditProgram.CurrentInfSamplingAlgorithmVersion);
 
     // project.json 寫到磁碟後才換檔。斷電無法在自動測試裡重現，
-    // 所以這裡核對寫出的內容和 File.WriteAllTextAsync 寫出的一模一樣（UTF-8 不加 BOM），建案與之後的儲存都一樣，也沒有留下暫存檔。
+    // 所以這裡核對寫出的內容和 File.WriteAllTextAsync 寫出的一模一樣（UTF-8 不加 BOM），建立案件與之後的儲存都一樣，也沒有留下暫存檔。
     [Fact]
     public async Task ProjectJson_WrittenToDiskBeforePublishing_KeepsTheSameBytes()
     {
@@ -175,7 +175,7 @@ public sealed class JsonFileProjectStoreTests
         Assert.Contains(
             published.ProjectCode,
             new[] { "SYNTHETIC-FIRST", "SYNTHETIC-SECOND" });
-        // 建案中的標記和 project.json 一起發布，資料庫建好、建案完成後才刪，所以剛發布的資料夾裡有這兩個檔。
+        // 「建立中」標記和 project.json 一起發布，資料庫建好、案件建立完成後才刪，所以剛發布的資料夾裡有這兩個檔。
         var publishedFiles = Directory.GetFiles(folder.GetProjectDirectory(projectId))
             .Select(path => Path.GetFileName(path))
             .Order(StringComparer.Ordinal)
@@ -712,7 +712,7 @@ public sealed class JsonFileProjectStoreTests
         Assert.Null(await store.FindAsync("not-a-guid", CancellationToken.None));
     }
 
-    // project.json 是唯讀的，其他程式修改後存檔時會被擋下。JET 建案與儲存時照常寫入，寫完再設回唯讀。
+    // project.json 是唯讀的，其他程式修改後存檔時會被擋下。JET 建立案件與儲存時照常寫入，寫完再設回唯讀。
     [Fact]
     public async Task CreateAndSave_LeaveProjectJsonReadOnly_SoOtherProgramsCannotOverwriteIt()
     {
@@ -735,7 +735,7 @@ public sealed class JsonFileProjectStoreTests
         Assert.Empty(Directory.GetFiles(folder.GetProjectDirectory(document.ProjectId), "*.tmp"));
     }
 
-    // 以前的版本建立的案件，設定檔不是唯讀。下一次儲存時，例如開案時記下開啟時間，就會設成唯讀。
+    // 以前的版本建立的案件，設定檔不是唯讀。下一次儲存時，例如開啟案件時記下開啟時間，就會設成唯讀。
     [Fact]
     public async Task Save_ProjectJsonWithoutReadOnly_SetsItReadOnlyAfterSaving()
     {

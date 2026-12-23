@@ -48,9 +48,13 @@ public sealed class SupportCaseHistoryTests
         Assert.Equal("case_created", Field(Single(log, "support.history_started"), "history_start"));
         Assert.All(Events(log, "support.case_opened"), opened => Assert.Equal(provider, Field(opened, "database_provider")));
         Assert.Equal(["create", "load"], Events(log, "support.case_opened").Select(opened => Field(opened, "opened_by")));
+        const string expectedVersion = "1.0.0.0";
+        Assert.Equal(expectedVersion, Field(log.Metadata, "appVersion"));
+        Assert.Equal(expectedVersion, Field(log.Metadata, "informationalVersion"));
         Assert.All(Events(log, "support.history_process"), process =>
         {
-            Assert.False(string.IsNullOrEmpty(Field(process, "app_version")));
+            Assert.Equal(expectedVersion, Field(process, "app_version"));
+            Assert.Equal(expectedVersion, Field(process, "informational_version"));
             Assert.Matches("^[0-9a-f]{32}$", Field(process, "module_version_id")!);
         });
 

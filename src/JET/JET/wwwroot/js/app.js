@@ -384,6 +384,11 @@
     renderIdentityBadge(state);
     Ui.setText('case-id', state.caseId || '尚未建立');
     Ui.setText('case-client', state.caseClient || '—');
+    // 視窗窄時名稱以刪節號縮短，滑鼠停在上面看得到全名。
+    [['case-id', state.caseId], ['case-client', state.caseClient]].forEach(function (item) {
+      var value = Ui.$(item[0]);
+      if (value) { value.setAttribute('title', item[1] || ''); }
+    });
     Ui.setText('case-period', state.view === 'picker' ? '—' : (auditPeriodText(state) || '—'));
   }
 
@@ -506,7 +511,7 @@
   // 案件清單看不到訊息面板，所以另外放一個「輸出支援日誌」。
   // 它只給開發人員用，和 DEV 面板一樣只在 Debug 組建出現（依 system.ping 回傳的 devToolsEnabled），
   // 放在卡片外的頁尾。開啟案件後，訊息面板上的「輸出支援日誌」在 Release 組建也有。
-  // 這裡不帶 projectId，後端會把全部去識別化的紀錄匯出到 logs 資料夾。剛發生開案或刪除失敗時，
+  // 這裡不帶 projectId，後端會把全部去識別化的紀錄匯出到 logs 資料夾。剛發生開啟案件或刪除失敗時，
   // 頁尾也會出現輸出原始診斷日誌的按鈕，並帶上同一次的 correlation。
   function pickerFooterHtml(state) {
     if (!state.devToolsEnabled) { return ''; }
@@ -694,7 +699,7 @@
             Store.setPickerSupportLogPath(data.filePath);
           });
         }, {
-          // 失敗時把原因寫在案件清單的錯誤框，並保留原本的開案失敗資訊，所以 DEV 按鈕仍會出現。
+          // 失敗時把原因寫在案件清單的錯誤框，並保留原本的開啟案件失敗資訊，所以 DEV 按鈕仍會出現。
           inlineError: true,
           onError: function (message, error) {
             if (Ui.isCancelledOrInProgress(error)) { return; }
@@ -879,6 +884,8 @@
     return (p.periodStart || '—') + ' ～ ' + (p.periodEnd || '—');
   }
 
+  var EXPORTED_WITHOUT_SCENARIOS = '沒有儲存情境，已匯出不含篩選結果的底稿';
+
   // 每個步驟收合時那一行的一句摘要。內容只讀既有的 state 欄位，前端不計算業務數值。
   function stepSummary(state, index, status) {
     var id = Store.STEPS[index].id;
@@ -907,11 +914,14 @@
     }
 
     if (id === 'validate') {
-      return state.results.validate ? '已完成資料驗證' : '準備執行資料驗證';
+      if (!state.results.validate) { return '準備執行資料驗證'; }
+      var eligibility = Ui.completenessEligibility(state.results.validate);
+      return eligibility.isEligible ? '已完成資料驗證' : eligibility.reason;
     }
 
     if (id === 'filter') {
       var n = state.filter.savedScenarios.length;
+      if (!n && Ui.currentWorkingPaperReport(state)) { return EXPORTED_WITHOUT_SCENARIOS; }
       return n > 0 ? '已儲存 ' + n + ' 個篩選情境' : '設定並儲存篩選情境';
     }
 
@@ -926,16 +936,14 @@
 
   // 目前步驟標題旁的進入條件提示，顯示下一步還缺哪些進入條件，只用於呈現。最後一步不顯示。
   // 後端給的原因是一句完整的話，照原句寫。其他缺少的項目接在「尚缺：」後面，判斷和頁尾共用 Ui.stepGateMissingText。
-  function entryConditionHtml(state, index) {
-    if (index >= Store.STEPS.length - 1) { return ''; }
-    var gate = Ui.stepGate(state, index + 1);
-    if (gate.ok) { return ''; }
+  function entryConditionHtml(gate) {
+    if (!gate || gate.ok) { return ''; }
     return '<span class="stepflow-item__cond">' + Ui.esc(Ui.stepGateMissingText([gate], '尚缺：')) + '</span>';
   }
 
   // 使用者自己按的操作失敗或被阻擋、那個操作又沒有就地錯誤框時，在目前步驟標題下方寫出動作與原因。
   // 失敗用紅色。被阻擋用琥珀色，因為那代表前置條件還沒完成，操作本身並沒有執行失敗。
-  // 內容由 Ui.run 寫入 state.operationFailure，重試任何操作或換步驟時清掉。
+  // 內容讀自 state.operationFailure，重試任何操作或換步驟時清掉。
   function operationFailureHtml(state, index) {
     var failure = state.operationFailure;
     if (!failure || failure.stepIndex !== index || !failure.message) { return ''; }
@@ -1001,10 +1009,12 @@
     if (pres.status === 'current') {
       // 標題旁的狀態字和流程總覽裡同一階段的狀態字相同，都由 overviewStageStatus 判斷。
       var statusWord = Ui.esc(OVERVIEW_STAGE_STATUS[overviewStageStatus(state, index)]);
+      var gate = index < Store.STEPS.length - 1 ? Ui.stepGate(state, index + 1) : null;
+      var attention = gate && gate.reason ? ' stepflow-item--attention' : '';
       // 手動收合時只顯示一行摘要，否則展開，body 交給各步驟的繪製程式。
       if (state.stepFlowCollapsed) {
         return (
-          '<div class="stepflow-item stepflow-item--current stepflow-item--collapsed" ' +
+          '<div class="stepflow-item stepflow-item--current stepflow-item--collapsed' + attention + '" ' +
             'data-step-index="' + index + '" data-step-toggle role="button" tabindex="0">' + STEP_RAIL +
             '<span class="stepflow-item__caret">▸</span>' +
             '<span class="stepflow-item__name">' + label + '</span>' +
@@ -1015,13 +1025,13 @@
         );
       }
       return (
-        '<div class="stepflow-item stepflow-item--current">' + STEP_RAIL +
+        '<div class="stepflow-item stepflow-item--current' + attention + '">' + STEP_RAIL +
           '<div class="stepflow-item__head" data-step-index="' + index + '" data-step-toggle role="button" tabindex="0">' +
             '<span class="stepflow-item__caret stepflow-item__caret--current">▾</span>' +
             '<h3 class="stepflow-item__title" data-bind="current-step-title" data-step-index="' + index +
               '" tabindex="-1">' + label + '</h3>' +
             '<span class="stepflow-item__status"><span class="stepflow-item__flag">' + statusWord + '</span>' +
-              entryConditionHtml(state, index) + '</span>' +
+              entryConditionHtml(gate) + '</span>' +
           '</div>' +
           operationFailureHtml(state, index) +
           '<div class="stepflow-item__body"></div>' +
@@ -1052,13 +1062,15 @@
       );
     }
 
-    // locked 的步驟顯示成淡化的一列並附上鎖定原因，使用者不能點擊。
+    // 相鄰步驟卡在同一件事時只顯示一次原因，逐列報讀時仍能聽到。
+    var previous = index > 0 && Ui.stepPresentation(state, index - 1);
+    var repeated = previous && previous.status === 'locked' && previous.lockedReason === pres.lockedReason;
     return (
       '<div class="stepflow-item stepflow-item--locked">' + STEP_RAIL +
         '<span class="stepflow-item__spacer-caret"></span>' +
         '<span class="stepflow-item__spacer-mark"></span>' +
         '<span class="stepflow-item__name stepflow-item__name--locked">' + label + '</span>' +
-        '<span class="stepflow-item__reason">' + Ui.esc(pres.lockedReason) + '</span>' +
+        '<span class="stepflow-item__reason' + (repeated ? ' visually-hidden' : '') + '">' + Ui.esc(pres.lockedReason) + '</span>' +
       '</div>'
     );
   }
@@ -1650,6 +1662,7 @@
   }
 
   // 訊息面板的收合、展開與未讀徽章。徽章依未讀訊息裡最嚴重的等級顯示：有錯誤時紅底加「!」，有需要注意時琥珀底加「!」，其他維持灰底。
+  // 有錯誤或需要注意的訊息時，數字只算這兩種，使用者才知道有幾件事要處理。都是一般訊息時算全部。
   // aria-label 也用文字說出等級，不只靠顏色區分。開關固定在欄底，展開與收合是同一顆按鈕。
   function renderMessagesPanel(state) {
     var panel = document.querySelector('[data-bind="messages-panel"]');
@@ -1665,20 +1678,21 @@
 
     var badge = Ui.$('message-badge');
     if (badge) {
-      badge.hidden = state.messagesUnseen === 0;
-      badge.textContent = state.messagesUnseen > 99 ? '99+' : String(state.messagesUnseen);
-
-      var worst = 'info';
-      for (var i = 0; i < Math.min(state.messagesUnseen, state.messages.length); i++) {
-        var level = messageLevel(state.messages[i].level);
-        if (level === 'error') { worst = 'error'; break; }
-        if (level === 'warn') { worst = 'warn'; }
-      }
-      badge.classList.toggle('messages__badge--error', worst === 'error');
-      badge.classList.toggle('messages__badge--warn', worst === 'warn');
-      badge.setAttribute('aria-label', state.messagesUnseen + ' 則新訊息' +
-        (worst === 'error' ? '，含錯誤' : (worst === 'warn' ? '，含需要注意' : '')));
+      var alerts = state.messages.slice(0, state.messagesUnseen).map(function (message) {
+        return messageLevel(message.level);
+      }).filter(function (level) { return level !== 'info'; });
+      var hasError = alerts.indexOf('error') >= 0;
+      var count = alerts.length || state.messagesUnseen;
+      badge.hidden = count === 0;
+      badge.textContent = count > 99 ? '99+' : String(count);
+      badge.classList.toggle('messages__badge--error', hasError);
+      badge.classList.toggle('messages__badge--warn', alerts.length > 0 && !hasError);
+      badge.setAttribute('aria-label', count +
+        (hasError ? ' 則錯誤或需要注意的新訊息' : (alerts.length ? ' 則需要注意的新訊息' : ' 則新訊息')));
     }
+
+    var read = panel.querySelector('[data-action="messages-read"]');
+    if (read) { read.hidden = state.messagesUnseen === 0; }
   }
 
   /* ---- 流程總覽（modal）：只供檢視的補充視窗 ----------------------------------
@@ -1865,7 +1879,7 @@
   function overviewRulePeriodHtml(state) {
     var validate = state.results.validate;
     if (!validate || !validate.stats) { return ''; }
-    return global.JetOverviewBi.rulePeriodHtml(state.results.prescreen);
+    return global.JetOverviewBi.rulePeriodHtml(state.results.prescreen, state.staleState.prescreen);
   }
 
   /* 分錄金額級距的筆數與累積分布（ECDF），直接顯示
@@ -1882,7 +1896,7 @@
   function overviewConcentrationHtml(state) {
     var validate = state.results.validate;
     if (!validate || !validate.stats) { return ''; }
-    return global.JetOverviewBi.concentrationHtml(state.results.prescreen, overviewConcentrationTab);
+    return global.JetOverviewBi.concentrationHtml(state.results.prescreen, overviewConcentrationTab, state.staleState.prescreen);
   }
 
   // 三組分析都涵蓋整個查核期間，所以個別的 accordion 只放分析名稱。
@@ -2016,6 +2030,12 @@
     );
   }
 
+  // 已儲存情境有版本，不代表命中結果都已依目前規則算好。規則改變後結果會標成過期，匯出時又可能只重算選定的情境，
+  // 所以除了版本，還要看過期旗標 staleState.filter。
+  function overviewFilterResultRef(state) {
+    return state.staleState.filter ? null : Ui.currentFilterResultRef(state);
+  }
+
   function overviewImportFact(key, label, item, unit) {
     if (!item) { return overviewFactHtml(key, label, '尚未匯入', ''); }
     var value = '已匯入';
@@ -2056,28 +2076,34 @@
     }
     if (index === 3) {
       var validation = state.results.validate;
-      var prescreen = state.results.prescreen;
+      var prescreen = state.staleState.prescreen ? null : state.results.prescreen;
+      var prescreenStatus = state.staleState.prescreen ? '選用，結果無法沿用' : '選用，尚未執行';
       var eligibility = Ui.completenessEligibility(validation);
+      // 預篩選與條件篩選都有目前版本的結果之後，不再提示可以執行這兩項，只留完整性檢查的提醒。
+      var bothDone = eligibility.isEligible && prescreen && state.filter.savedScenarios.length > 0 && overviewFilterResultRef(state);
+      var nextAction = eligibility.isEligible ? (bothDone ? '' : '可執行預篩選或進階條件篩選') : eligibility.reason;
       return overviewFactHtml('validation.current-result', '資料驗證',
-        validation ? '目前版本已有結果' : '目前版本需重新執行',
+        !validation ? '尚無可用結果' : (eligibility.isEligible ? '目前版本已有結果' : '目前版本需重新執行'),
         validation && validation.resultRef ? overviewWhen(validation.resultRef.generatedUtc) : '') +
-        overviewFactHtml('validation.completeness', '資料驗證與後續操作', validation
-          ? (eligibility.isEligible ? '可執行預篩選或進階條件篩選' : eligibility.reason)
-          : '尚無可用結果', eligibility.warning || '') +
+        (validation && (nextAction || eligibility.warning)
+          ? overviewFactHtml('validation.completeness', '資料驗證與後續操作',
+            nextAction || eligibility.warning, nextAction ? eligibility.warning || '' : '')
+          : '') +
         overviewFactHtml('prescreen.current-result', '預篩選',
-          prescreen ? '目前版本已有結果' : '選用，尚未執行',
+          prescreen ? '目前版本已有結果' : prescreenStatus,
           prescreen && prescreen.resultRef ? overviewWhen(prescreen.resultRef.generatedUtc) : '');
     }
     if (index === 4) {
       var criteria = overviewCurrentCriteriaReport(state);
       var resultRef = Ui.currentFilterResultRef(state);
-      // 改用新規則後，情境已有版本，結果仍可能待重算。只匯出部分情境也不能當成全案都算完。
-      var resultsReady = resultRef && !state.staleState.filter;
+      var resultsReady = overviewFilterResultRef(state);
       var filterStatus = state.filterScenarioNeedsReload ? Ui.FILTER_RESULT_UNAVAILABLE : '目前版本需重新執行';
       if (resultRef) { filterStatus = resultsReady ? '目前版本已有結果' : '查看或匯出時，依目前規則重算所需的結果'; }
-      return overviewFactHtml('filter.saved-scenarios', '已儲存情境', state.filter.savedScenarios.length
-        ? state.filter.savedScenarios.length + ' 個'
-        : '尚未儲存', '') +
+      var count = state.filter.savedScenarios.length;
+      if (!count) {
+        filterStatus = Ui.currentWorkingPaperReport(state) ? EXPORTED_WITHOUT_SCENARIOS : '尚未儲存篩選情境';
+      }
+      return overviewFactHtml('filter.saved-scenarios', '已儲存情境', count + ' 個', '') +
         overviewFactHtml('filter.current-result', '條件篩選', filterStatus,
           resultsReady ? overviewWhen(resultRef.generatedUtc) : '') +
         overviewFactHtml('filter.criteria-report', '條件篩選報告',
@@ -4713,7 +4739,7 @@
     { trigger: '[data-action="pending-remove"]', scope: '.pending-row' },
     { trigger: '[data-remove-posting-value]', scope: '.value-chip' },
     { trigger: '[data-category-remove]', scope: '.category-row' },
-    // 第三步改成不使用時只收起顯示名稱，欄位設定選單留在原位。
+    // 使用者在第三步把攸關資料元素的欄位改成「不使用」時，只收起顯示名稱，欄位設定的選單留在原位。
     { trigger: '[data-rde-column]', scope: '.rde-field', inside: true, only: '[data-rde-label]' },
     { trigger: '[data-action="clear-all-rde"]', scope: '[data-motion-key="map-options-gl"]', inside: true, only: '[data-rde-label]' }
   ];
@@ -4768,7 +4794,7 @@
         }
       });
     }
-    // 取消鈕對準的 request 一結束就清掉對象。同一項作業後面還有不能取消的階段時（例如開案後讀訊息紀錄），
+    // 取消鈕對準的 request 一結束就清掉對象。同一項作業後面還有不能取消的階段時（例如開啟案件後讀訊息紀錄），
     // 取消鈕會收起，不會對準已經結束的 request。
     if (global.JetApi && typeof global.JetApi.onRequestFinished === 'function') {
       global.JetApi.onRequestFinished(function (request) {
@@ -4838,7 +4864,7 @@
                 Store.addMessage('作業已完成，結果已保留，後續作業已取消', 'info');
               } else {
                 // 進度接進訊息時拿掉「工作底稿：」的冒號，免得一句出現兩個冒號。
-                var snapshot = latest.busyDetail
+                var snapshot = Ui.progressInMessage(latest.busyDetail)
                   ? '，當時進度：' + Ui.progressInMessage(latest.busyDetail)
                   : '';
                 Store.addMessage(
@@ -4860,6 +4886,15 @@
     document.querySelectorAll('[data-action="messages-toggle"]').forEach(function (btn) {
       btn.addEventListener('click', Store.toggleMessagesPanel);
     });
+    var readMessagesButton = document.querySelector('[data-action="messages-read"]');
+    if (readMessagesButton) {
+      readMessagesButton.addEventListener('click', function () {
+        Store.markMessagesRead();
+        // 按鈕按完就收起，焦點交給旁邊的「訊息」開關。
+        var rail = document.querySelector('[data-action="messages-toggle"]');
+        if (rail) { rail.focus(); }
+      });
+    }
     var copyMessagesButton = document.querySelector('[data-action="messages-copy"]');
     if (copyMessagesButton) {
       copyMessagesButton.addEventListener('click', function () {

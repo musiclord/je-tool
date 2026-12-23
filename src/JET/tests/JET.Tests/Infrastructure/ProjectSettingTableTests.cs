@@ -6,7 +6,7 @@ using Xunit;
 namespace JET.Tests.Infrastructure;
 
 /// <summary>
-/// 案件資料庫的 project_setting 只有一列，建案時和資料表在同一個交易裡寫入。建案後不能改的欄位與刪除整列由觸發器擋下，
+/// 案件資料庫的 project_setting 只有一列，建立案件時和資料表在同一個交易裡寫入。建立案件後不能改的欄位與刪除整列由觸發器擋下，
 /// 期末財報準備日與每週休息日可以改。沒有這一列或記的值不合法時，讀取會回報資料庫損壞，不會改用設定檔的值補上。
 /// </summary>
 public sealed class ProjectSettingTableTests
@@ -107,7 +107,7 @@ public sealed class ProjectSettingTableTests
         using var root = new TempProjectRoot();
         var (database, projectId) = await CreateAsync(root, withSettings: false);
         await ExecuteAsync(database, projectId, InsertRow("1"));
-        // 準備日與休息日可以改。建案後不能改的欄位先移除觸發器再寫入，模擬資料庫內容損壞。
+        // 準備日與休息日可以改。建立案件後不能改的欄位先移除觸發器再寫入，模擬資料庫內容損壞。
         await ExecuteAsync(database, projectId,
             "DROP TRIGGER trg_project_setting_fixed;" + $"UPDATE project_setting SET {column} = {value};");
 

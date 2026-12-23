@@ -134,7 +134,7 @@ public sealed class OpenXmlMappingMetadataReaderFieldInfoSheetTests
                 new OpenXmlMappingMetadataReader().ReadAsync(path, CancellationToken.None));
 
             Assert.Equal(JetErrorCodes.MappingMetadataMissing, ex.Code);
-            Assert.Equal("這份檔案沒有「自動化工具-檔案欄位資訊」工作表，請改選工作底稿，或直接在下方選擇欄位。", ex.Message);
+            Assert.Equal("這份檔案沒有「自動化工具-檔案欄位資訊」工作表，請改選工作底稿或直接選擇欄位", ex.Message);
         }
         finally
         {
@@ -158,7 +158,7 @@ public sealed class OpenXmlMappingMetadataReaderFieldInfoSheetTests
                 new OpenXmlMappingMetadataReader().ReadAsync(path, CancellationToken.None));
 
             Assert.Equal(JetErrorCodes.MappingMetadataMissing, ex.Code);
-            Assert.Equal("「自動化工具-檔案欄位資訊」裡找不到 GL 的欄位對照表，請改選工作底稿，或直接在下方選擇欄位。", ex.Message);
+            Assert.Equal("「自動化工具-檔案欄位資訊」裡找不到 GL 的欄位對照表，請改選工作底稿或直接選擇欄位", ex.Message);
         }
         finally
         {
@@ -210,7 +210,7 @@ public sealed class OpenXmlMappingMetadataReaderFieldInfoSheetTests
         var unsupported = await Assert.ThrowsAsync<JetActionException>(() => reader.ReadAsync(csv, CancellationToken.None));
         var notFound = await Assert.ThrowsAsync<JetActionException>(() => reader.ReadAsync(missing, CancellationToken.None));
 
-        Assert.Equal("由底稿匯入欄位只支援 .xlsx，請改選工作底稿，或直接在下方選擇欄位。", unsupported.Message);
+        Assert.Equal("由底稿匯入欄位只支援 .xlsx，請改選工作底稿或直接選擇欄位", unsupported.Message);
         Assert.Equal("找不到指定的檔案，請重新選擇，或直接在下方選擇欄位。", notFound.Message);
     }
 

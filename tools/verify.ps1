@@ -13,11 +13,13 @@
 [CmdletBinding()]
 param(
     [string] $Command = 'Help',
+    [string] $TeamJson = '',
     [string] $Configuration = 'Debug',
     [switch] $NoRestore,
     [switch] $CollectCoverage,
     [string] $Filter = '',
     [string] $MutationScope = '',
+    [string] $MaxThreads = '',
     [string] $WaitSeconds = '0',
     [string] $TimeoutSeconds = '1800',
     [string] $EvidenceRoot = 'artifacts/harness/runs',
@@ -38,11 +40,13 @@ try {
     $exitCode = Invoke-JetHarness `
         -RepositoryRoot $repositoryRoot `
         -Command $Command `
+        -TeamJson $TeamJson `
         -Configuration $Configuration `
         -NoRestore:$NoRestore `
         -CollectCoverage:$CollectCoverage `
         -Filter $Filter `
         -MutationScope $MutationScope `
+        -MaxThreads $MaxThreads `
         -WaitSeconds $WaitSeconds `
         -TimeoutSeconds $TimeoutSeconds `
         -EvidenceRoot $EvidenceRoot `

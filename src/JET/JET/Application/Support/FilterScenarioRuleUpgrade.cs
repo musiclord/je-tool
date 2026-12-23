@@ -33,7 +33,7 @@ internal static class FilterScenarioRuleMessages
         + "請到「進階條件篩選」修改後儲存。";
 }
 
-/// <summary>開案時檢查已儲存篩選情境能否改用目前規則的四種結果。</summary>
+/// <summary>開啟案件時檢查已儲存篩選情境能否改用目前規則的四種結果。</summary>
 internal enum FilterScenarioUpgradeStatus
 {
     /// <summary>沒有情境，或每個情境都已是目前規則版本、篩選範圍為查核期間，而且用目前規則檢查合格。</summary>
@@ -102,9 +102,9 @@ internal sealed record FilterScenarioBatchWrite(
 /// <summary>
 /// 規則版本升級後，判斷已儲存情境能否直接改用目前規則。這是純函式：不讀寫資料庫，
 /// 檢查與 <see cref="FilterHitMaterializeService"/> 補算前相同（Parse 加 Validate，forSave 為 false），
-/// 避免「判斷可改版、補算卻失敗」。開案時只要一筆不符合，整批都不改版。
+/// 避免「判斷可改版、補算卻失敗」。開啟案件時只要一筆不符合，整批都不改版。
 /// 篩選範圍不是查核期間的情境不會自動改版，避免改版時默默把篩選範圍改成查核期間。
-/// 逐筆檢查 <see cref="Review"/> 由開案，以及儲存、移除、重新檢查情境這三個動作共用。
+/// 逐筆檢查 <see cref="Review"/> 由開啟案件，以及儲存、移除、重新檢查情境這三個動作共用。
 /// </summary>
 internal static partial class FilterScenarioRuleUpgrade
 {
@@ -146,8 +146,8 @@ internal static partial class FilterScenarioRuleUpgrade
             return Inconsistent();
         }
 
-        // 開案也逐一檢查：開案和儲存、移除、重新檢查用同一段逐筆檢查，已是目前版本的情境也檢查，
-        // 因其他資料改變而不合格的情境開案時就列出，不會解鎖後查詢才失敗。條件內容讀不出來的情境也逐筆列出，
+        // 開啟案件也逐一檢查：開啟案件和儲存、移除、重新檢查用同一段逐筆檢查，已是目前版本的情境也檢查，
+        // 因其他資料改變而不合格的情境開啟案件時就列出，不會解鎖後查詢才失敗。條件內容讀不出來的情境也逐筆列出，
         // 使用者才能移除它。
         var problems = Problems(Review(scenarios, validationContext, moneyScale));
         if (problems.Count > 0)
@@ -169,8 +169,8 @@ internal static partial class FilterScenarioRuleUpgrade
     }
 
     /// <summary>
-    /// 逐筆檢查：條件內容讀不出來、篩選範圍不是查核期間、版本無法辨識或比目前版本新，以及用目前規則（forSave 為 false）
-    /// 檢查條件內容。已是目前版本的情境也一樣檢查，要不要略過由呼叫端決定。
+    /// 逐筆檢查條件內容能不能讀取、篩選範圍是不是查核期間、版本能不能辨識以及有沒有比目前版本新，
+    /// 再用目前規則（forSave 為 false）檢查條件內容。已是目前版本的情境也一樣檢查，要不要略過由呼叫端決定。
     /// </summary>
     internal static IReadOnlyList<FilterScenarioReviewItem> Review(
         IReadOnlyList<SavedFilterScenario> scenarios,
@@ -313,7 +313,7 @@ internal static partial class FilterScenarioRuleUpgrade
 
     /// <summary>
     /// 待修正清單用的原因：損毀條件的通用句不論幾條，換成一次「條件內容無法讀取」，放在第一條損毀條件的位置。
-    /// 其他原因照原樣。開案、儲存、移除、重新檢查情境與重新計算都用這裡。
+    /// 其他原因照原樣。開啟案件、儲存、移除、重新檢查情境與重新計算都用這裡。
     /// </summary>
     internal static IReadOnlyList<string> ListReasons(IReadOnlyList<string> messages)
     {

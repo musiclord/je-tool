@@ -36,7 +36,7 @@
   var prescreenPickerHtml = forward('prescreenPickerHtml');
   var effectiveConditionJoin = forward('effectiveConditionJoin');
   var readBackHtml = forward('readBackHtml');
-  var populationScopeHtml = forward('populationScopeHtml');
+  var savedScenarioCheckHtml = forward('savedScenarioCheckHtml');
   var syncSuggestedMetadata = forward('syncSuggestedMetadata');
   var scenarioBuilderHtml = forward('scenarioBuilderHtml');
   var savedFeedbackText = forward('savedFeedbackText');
@@ -165,7 +165,7 @@
     return (
       '<section class="rule-card">' +
         '<h3 class="rule-card__title" data-preview-title tabindex="-1">預覽結果</h3>' +
-        '<div data-bind="preview-pane-body" data-motion-key="preview-pane-body"' + (preview ? '' : ' data-empty="1"') + '>' + body + '</div>' +
+        '<div class="filter-preview__body" data-bind="preview-pane-body" data-motion-key="preview-pane-body"' + (preview ? '' : ' data-empty="1"') + '>' + body + '</div>' +
       '</section>'
     );
   }
@@ -184,7 +184,7 @@
     container.innerHTML =
       '<div class="panel panel--wide filter-workspace" data-motion-key="filter-panel">' +
         '<h2 class="panel__title">進階條件篩選</h2>' +
-        populationScopeHtml(state) +
+        savedScenarioCheckHtml(state) +
         '<div class="filter-work-tabs" role="tablist" aria-label="篩選工作區">' +
           paneButton('filter', '篩選與檢視') + paneButton('saved', '已儲存情境（' + saved.length + '）') + '</div>' +
         '<section data-filter-pane="filter" id="filter-pane-filter" role="tabpanel" aria-labelledby="filter-tab-filter" data-motion-pane data-motion-key="filter-pane-filter"' + (FilterStep.viewState.workspacePane === 'filter' ? '' : ' hidden') + '>' +
@@ -624,7 +624,7 @@
 
     // 回傳儲存作業的 Promise，讓「儲存並編輯」這類對話框等儲存結束再決定要不要繼續。
     // 只送這一個情境，儲存情境才不會卡住：其他已儲存情境由後端照資料庫原樣保留，
-    // 開案時無法套用目前規則的情境不會擋住這次儲存。
+    // 開啟案件時無法套用目前規則的情境不會擋住這次儲存。
     function saveScenario(asCopy) {
       syncSuggestedMetadata(container);
       if (!scenarioGate(container, true, asCopy)) { return Promise.resolve(SAVE_NOT_SENT); }

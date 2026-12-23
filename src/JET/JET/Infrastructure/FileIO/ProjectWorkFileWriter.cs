@@ -1,18 +1,15 @@
 using JET.Domain;
 
-namespace JET.Application;
+namespace JET.Infrastructure;
 
 /// <summary>
-/// 寫出案件資料夾裡給使用者編輯的工作檔，也就是科目配對與行事曆範本。先寫進暫存檔，寫完再改名蓋過同名檔。
-/// 這類檔案不列入報告清單，JET 也不核對內容。使用者用 Excel 開啟、填寫、存回原檔再匯回，都是預期中的用法。
+/// 在本機的案件資料夾寫出工作檔。先寫進同一個資料夾的暫存檔，寫完再改成正式檔名，所以中途失敗不會留下半份檔案，也不會動到原檔。
 /// </summary>
-internal static class ProjectWorkFileWriter
+public sealed class ProjectWorkFileWriter(
+    IProjectExportLocator projectLocator,
+    IExportOutputFiles outputFiles) : IProjectWorkFileWriter
 {
-    internal sealed record WriteResult(string FilePath, bool Created);
-
-    public static async Task<WriteResult> WriteAsync(
-        IProjectExportLocator projectLocator,
-        IExportOutputFiles outputFiles,
+    public async Task<ProjectWorkFile> WriteAsync(
         string projectId,
         string fileName,
         Func<Stream, CancellationToken, Task> writeAsync,
@@ -20,8 +17,6 @@ internal static class ProjectWorkFileWriter
         Action? publishing = null,
         bool onlyIfMissing = false)
     {
-        ArgumentNullException.ThrowIfNull(projectLocator);
-        ArgumentNullException.ThrowIfNull(outputFiles);
         ArgumentNullException.ThrowIfNull(writeAsync);
         if (string.IsNullOrWhiteSpace(fileName)
             || !string.Equals(Path.GetFileName(fileName), fileName, StringComparison.Ordinal))
@@ -46,7 +41,7 @@ internal static class ProjectWorkFileWriter
         cancellationToken.ThrowIfCancellationRequested();
         if (onlyIfMissing && File.Exists(finalPath))
         {
-            return new WriteResult(finalPath, Created: false);
+            return new ProjectWorkFile(finalPath, Created: false);
         }
 
         var temporaryPath = Path.Combine(
@@ -80,7 +75,7 @@ internal static class ProjectWorkFileWriter
             catch (IOException) when (onlyIfMissing && File.Exists(finalPath))
             {
                 // 內容產生之後，如果另一個程序才把工作檔放進來，也要保留那個檔案，所以不會先刪除再改名。
-                return new WriteResult(finalPath, Created: false);
+                return new ProjectWorkFile(finalPath, Created: false);
             }
             catch (UnauthorizedAccessException exception)
             {
@@ -89,7 +84,7 @@ internal static class ProjectWorkFileWriter
                     $"{fileName} 無法寫入，請關閉開啟這個檔案的程式，並確認檔案不是唯讀且有寫入權限。",
                     innerException: exception);
             }
-            return new WriteResult(finalPath, Created: true);
+            return new ProjectWorkFile(finalPath, Created: true);
         }
         catch (IOException exception) when ((exception.HResult & 0xFFFF) is 32 or 33)
         {

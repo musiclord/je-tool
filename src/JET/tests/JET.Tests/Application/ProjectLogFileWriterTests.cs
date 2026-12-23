@@ -1,5 +1,5 @@
-using JET.Application;
 using JET.Domain;
+using JET.Infrastructure;
 using Xunit;
 
 namespace JET.Tests.Application;
@@ -28,8 +28,7 @@ public sealed class ProjectLogFileWriterTests
             throw expected;
         }
 
-        var actual = await Record.ExceptionAsync(() => ProjectLogFileWriter.WriteAsync(
-            fixture, "synthetic-project", new ProjectLogFile("JET-log-test", "診斷日誌"), Lines(), CancellationToken.None));
+        var actual = await Record.ExceptionAsync(() => WriteLogAsync(fixture, Lines()));
 
         Assert.Same(expected, actual);
         Assert.Empty(Directory.GetFileSystemEntries(fixture.Path));
@@ -47,13 +46,16 @@ public sealed class ProjectLogFileWriterTests
             yield return "{\n\"message\":\"invalid multiline input\"}";
         }
 
-        var exception = await Assert.ThrowsAsync<JetActionException>(() => ProjectLogFileWriter.WriteAsync(
-            fixture, "synthetic-project", new ProjectLogFile("JET-log-test", "診斷日誌"), Lines(), CancellationToken.None));
+        var exception = await Assert.ThrowsAsync<JetActionException>(() => WriteLogAsync(fixture, Lines()));
 
         Assert.Equal(JetErrorCodes.SupportLogExportFailed, exception.Code);
         Assert.Equal("診斷日誌無法寫入案件資料夾，請確認磁碟空間與資料夾權限。", exception.Message);
         Assert.Empty(Directory.GetFiles(fixture.Path));
     }
+
+    private static Task<string> WriteLogAsync(ProjectDirectory project, IAsyncEnumerable<string> lines) =>
+        new ProjectLogFileWriter(project, System.IO.Path.Combine(project.Path, "logs")).WriteAsync(
+            "synthetic-project", new ProjectLogFile("JET-log-test", "診斷日誌"), lines, CancellationToken.None);
 
     private sealed class ProjectDirectory : IProjectExportLocator, IDisposable
     {

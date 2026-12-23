@@ -6,7 +6,7 @@ using SQLitePCL;
 namespace JET.Infrastructure;
 
 /// <summary>
-/// <see cref="ILocalProjectDatabase"/> 的 SQLite 實作：建立每個案件 jet.db 的連線，負責建表，並在開案時核對結構。
+/// <see cref="ILocalProjectDatabase"/> 的 SQLite 實作：建立每個案件 jet.db 的連線，負責建表，並在開啟案件時核對結構。
 /// 每個案件一個資料庫檔，一個檔案裡只有一個案件的資料，所以資料表沒有 project_id 欄。
 /// 傳入監看模組時，這裡建立的每條連線都把語句的執行通知它。監看模組只記錄，不改變語句的執行與結果。
 /// </summary>
@@ -561,7 +561,7 @@ public sealed class SqliteProjectDatabase(JetProjectFolder folder, ISqlStatement
 
     private readonly ProjectSchema _projectSchema = CurrentSchema;
 
-    /// <summary>指定案件資料庫的結構。測試用它確認定版後新增的表與欄位在開啟時補上。</summary>
+    /// <summary>指定案件資料庫的結構。測試用它確認首次發布之後新增的表與欄位，會在開啟案件時補上。</summary>
     internal SqliteProjectDatabase(
         JetProjectFolder folder, ProjectSchema schema, ISqlStatementObserver? statementObserver = null)
         : this(folder, statementObserver)
@@ -570,14 +570,14 @@ public sealed class SqliteProjectDatabase(JetProjectFolder folder, ISqlStatement
         _projectSchema = schema;
     }
 
-    /// <summary>一律重新核對結構，新資料庫在這裡建表，不寫入案件設定。只有建案與直接讀寫資料表的程式會建立新的資料庫。</summary>
+    /// <summary>一律重新核對結構，新資料庫在這裡建表，不寫入案件設定。只有建立案件與直接讀寫資料表的程式會建立新的資料庫。</summary>
     public Task EnsureCreatedAsync(string projectId, CancellationToken cancellationToken) =>
         _readiness.EnsureCreatedAsync(
             GetDatabasePath(projectId),
             ct => EnsureCreatedCoreAsync(projectId, allowCreate: true, settings: null, ct),
             cancellationToken);
 
-    /// <summary>建案時呼叫：一律重新核對結構，新資料庫在這裡建表，同一個交易裡寫入案件設定。</summary>
+    /// <summary>建立案件時呼叫：一律重新核對結構，新資料庫在這裡建表，同一個交易裡寫入案件設定。</summary>
     public Task EnsureCreatedAsync(
         string projectId, ProtectedProjectSettings settings, CancellationToken cancellationToken)
     {
@@ -589,8 +589,8 @@ public sealed class SqliteProjectDatabase(JetProjectFolder folder, ISqlStatement
     }
 
     /// <summary>
-    /// 這個多載不傳入案件設定，開案時呼叫的是下一個傳入 settingsIfCreating 的多載。每次呼叫都重新核對結構，不建立新的資料庫。
-    /// 建案中斷留下的案件在這裡建好資料表，但不寫入案件設定。
+    /// 這個多載不傳入案件設定，開啟案件時呼叫的是下一個傳入 settingsIfCreating 的多載。每次呼叫都重新核對結構，不建立新的資料庫。
+    /// 建立到一半的案件在這裡建好資料表，但不寫入案件設定。
     /// </summary>
     public Task EnsureExistingAsync(string projectId, CancellationToken cancellationToken) =>
         _readiness.EnsureExistingAsync(
@@ -600,7 +600,7 @@ public sealed class SqliteProjectDatabase(JetProjectFolder folder, ISqlStatement
             cancellationToken);
 
     /// <summary>
-    /// 開案時呼叫，行為和不傳設定的多載相同。建案中斷留下的案件在這裡把初始化做完時，才向呼叫端取得案件設定並寫入。
+    /// 開啟案件時呼叫，行為和不傳設定的多載相同。建立到一半的案件在這裡把初始化做完時，才向呼叫端取得案件設定並寫入。
     /// </summary>
     public Task EnsureExistingAsync(
         string projectId,
@@ -631,13 +631,13 @@ public sealed class SqliteProjectDatabase(JetProjectFolder folder, ISqlStatement
         var databasePath = GetDatabasePath(projectId);
         if (!allowCreate)
         {
-            // 開案與讀寫只用已經建好的資料庫：檔案不見或是 0 位元組時比照無法開啟的案件回報，
+            // 開啟案件與讀寫只用已經建好的資料庫：檔案不見或是 0 位元組時比照無法開啟的案件回報，
             // 不默默建出空的資料庫。
             LocalSchemaReadiness.RequireDatabaseFile(projectId, databasePath);
         }
         else if (LocalSchemaReadiness.IsEmptyFile(databasePath))
         {
-            // 建立時遇到 0 位元組的檔案，只會是建案中斷留下的，所以連同記錄檔刪掉再建。
+            // 建立時遇到 0 位元組的檔案，只會是建立案件中斷留下的，所以連同記錄檔刪掉再建。
             DeleteDatabaseFiles(projectId);
         }
 
@@ -649,7 +649,7 @@ public sealed class SqliteProjectDatabase(JetProjectFolder folder, ISqlStatement
         var requiresCompletion = existing && await _projectSchema.CheckAsync(connection, cancellationToken);
         if (!existing && !allowCreate)
         {
-            // 開案與讀寫時找不到 schema_info 表，同樣當成資料庫沒有內容，在任何寫入之前回報，檔案保持原狀。
+            // 開啟案件與讀寫時找不到 schema_info 表，同樣當成資料庫沒有內容，在任何寫入之前回報，檔案保持原狀。
             throw LocalSchemaReadiness.EmptyDatabase(projectId);
         }
 
@@ -748,7 +748,7 @@ public sealed class SqliteProjectDatabase(JetProjectFolder folder, ISqlStatement
     }
 
     /// <summary>
-    /// 離開案件、開案失敗與結束 JET 時呼叫：先清掉這個案件的連線池，再併回並清空記錄檔。併回用的連線是這個程序
+    /// 離開案件、開啟案件失敗與結束 JET 時呼叫：先清掉這個案件的連線池，再併回並清空記錄檔。併回用的連線是這個程序
     /// 最後一條連線，關閉時 SQLite 會刪掉記錄檔與共用記憶體檔，JET 不再開著 jet.db。正在執行的查詢用完連線後才關閉。
     /// </summary>
     public Task CloseAsync(string projectId, CancellationToken cancellationToken)

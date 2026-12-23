@@ -470,7 +470,7 @@ public sealed class SupportCaseHistoryStore : ISupportCaseHistory, IDisposable
     private static SupportDiagnosticLogEntry ProcessEntry(string? processInstance) =>
         Generated(
             processInstance,
-            "support.history_process",
+            SupportEventNames.HistoryProcess,
             "process writes this case history",
             new Dictionary<string, object?>(StringComparer.Ordinal)
             {
@@ -531,7 +531,7 @@ public sealed class SupportCaseHistoryStore : ISupportCaseHistory, IDisposable
         /// <summary>這個程序開過這個案件，之後寫不進去都算缺口。</summary>
         public bool Prepared { get; set; }
 
-        /// <summary>案件已刪除後不再寫入，重新建立同名案件時由 Prepare 清除。</summary>
+        /// <summary>為 true 時不再寫入這個案件的紀錄。刪除案件資料夾之前設為 true，重新建立同名案件時由 Prepare 改回 false。</summary>
         public bool Forgotten { get; set; }
 
         public bool CreatedNow { get; set; }

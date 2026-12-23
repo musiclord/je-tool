@@ -30,7 +30,7 @@
     caseClient: null,
     accountMappingGeneration: 0, // 後端清除科目配對時，連尚未儲存的編輯草稿一併作廢。
     messages: [],
-    messagesPanelOpen: false,  // 「狀態與訊息」預設收合為右側窄欄
+    messagesPanelOpen: false,  // 「狀態與訊息」預設收合，左欄底部只留「訊息」那一列
     messagesUnseen: 0,         // 收合期間新增的訊息數（展開時與離開案件時歸零）
     stepFlowCollapsed: false,  // 文件流的目前步驟是否被手動收合。只用於畫面，不儲存也不送到後端
     dataPreviewCollapsed: false, // 右欄常駐資料預覽是否收合。和 stepFlowCollapsed 一樣只用於畫面，不儲存也不送到後端
@@ -49,8 +49,9 @@
     // 案件清單會用琥珀色的「需要注意」提示代替「無法完成操作」。
     pickerFeedbackLevel: 'error',
     // 使用者自己按下的操作失敗或被擋下，而且那個操作沒有自己的就地錯誤框時，在目前步驟標題下方顯示一次
-    // { id, label, message, level: 'error' | 'warn', stepIndex }。它只用於畫面，不儲存也不送到後端。
-    // 每次 Ui.run 開始、換步驟、開案、換案或回案件清單時都會清掉。
+    // { id, label, message, level: 'error' | 'warn', stepIndex, waiting }。它只用於畫面，不儲存也不送到後端。
+    // 每次 Ui.run 開始、開始離開案件、換步驟、開啟案件、切換案件或回案件清單時都會清掉。
+    // waiting 表示提示只是請使用者等候，背景讀取都做完時也會清掉。
     operationFailure: null,
     project: null,             // 目前案件的 metadata，由 project.load 或 create 回傳
     // project.load 回傳的抽樣筆數預設值與上限 infSampling { defaultSampleSize, maximumSampleSize }，
@@ -65,7 +66,7 @@
       authorizedPreparer: null,
       calendar: null           // { holidayCount, makeupDayCount, calendarImported, nonWorkingDays, nonWorkingDaysConfigured }
     },
-    // committed 是已提交的快照 { projectedRowCount, committedUtc, mapping, mode }，重新開案時 projectedRowCount 可能是 null。
+    // committed 是已提交的快照 { projectedRowCount, committedUtc, mapping, mode }。projectedRowCount 是確認配對時寫入的筆數，重新開啟案件時由後端帶回。
     // GL 另帶 options 與後端算好的 availableGlFields（第五步依它停用用到未配對欄位的入口），
     // 以及 neverBlankGlFields（GL 中每一筆都有值的欄位，第五步不替它們提供「空白」的選項）。
     // invalidatedByImport 表示來源變更讓配對失效，畫面會顯示說明橫幅，重新提交後解除。
@@ -87,12 +88,12 @@
     // 欄位配對畫面的版面偏好，整個 session 都有效，resetWorkflow 不會清掉。
     // 值是 'classic'（預設的三欄表）或 'grid'（二維表）。
     mappingUiMode: 'classic',
-    // 最近一次 validate.run 與 prescreen.run 的回應，重新開案時從 project.load 的 validationResult 與 prescreenResult 還原。
+    // 最近一次 validate.run 與 prescreen.run 的回應，重新開啟案件時從 project.load 的 validationResult 與 prescreenResult 還原。
     results: { validate: null, prescreen: null },
-    // 篩選結果版本與案件內的報告索引，重新開案時從 project.load 還原。
+    // 篩選結果版本與案件內的報告索引，重新開啟案件時從 project.load 還原。
     // 報告只保留回應裡的中繼資料，絕對路徑與報告內容都不放在這裡。
     filterResultRef: null,
-    // 開案或寫入時檢查已儲存情境的結果。它只用來說明下一步，可否匯出仍看情境版本。
+    // 開啟案件或寫入時檢查已儲存情境的結果。它只用來說明下一步，可否匯出仍看情境版本。
     filterScenarioCheck: null,
     // 情境已通過檢查，但寫入後讀不到結果狀態時，請使用者重新開啟案件。
     filterScenarioNeedsReload: false,
@@ -307,7 +308,8 @@
       !written(draft.name, draft.__nameDirty) && !written(draft.rationale, draft.__rationaleDirty));
   }
 
-  // 上游畫面、科目分類對話框與清除後的訊息共用同一個判斷。有已儲存情境時只提醒一次。
+  // 前面各步驟的畫面、科目分類對話框與清除後的訊息共用同一個判斷。已儲存情境和未儲存的草稿都有時只回傳 saved，
+  // 使用者只會看到一則提醒。
   function filterWorkToClear(filter) {
     if (!filter) { return null; }
     if ((filter.savedScenarios || []).length > 0) { return 'saved'; }
@@ -350,8 +352,8 @@
       // 使用者必須回第五步重做，所以訊息用「需要注意」這一級。
       if (cleared) {
         Store.addMessage(cleared === 'saved'
-          ? '前面步驟的資料已更改，已儲存的篩選情境已清除，請重新設定。'
-          : '前面步驟的資料已更改，第五步的篩選草稿已清除，請重新設定', 'warn');
+          ? '篩選情境已隨前面步驟的更改清除，請重新設定'
+          : '篩選草稿已隨前面步驟的更改清除，請重新設定', 'warn');
       }
     }
   }
@@ -380,14 +382,16 @@
       notify();
     },
 
-    // 寫入操作失敗的步驟提示，格式見 state.operationFailure。由 Ui.run 呼叫，level 只會是 error 或 warn。
+    // 寫入操作失敗的步驟提示，格式見 state.operationFailure。level 只會是 error 或 warn。
+    // 多半由 Ui.run 呼叫。離開案件失敗，以及第六步儲存科目分類後停止匯出，不是 Ui.run 判定的失敗，由各自的流程呼叫。
     setOperationFailure: function (failure) {
       state.operationFailure = failure ? {
         id: ++operationFailureSeq,
         label: failure.label || '',
         message: failure.message || '',
         level: failure.level === 'warn' ? 'warn' : 'error',
-        stepIndex: failure.stepIndex
+        stepIndex: failure.stepIndex,
+        waiting: !!failure.waiting
       } : null;
       notify();
     },
@@ -409,7 +413,7 @@
     },
 
     // 把 system.whoAmI 的結果寫入 state，只用來顯示右上角的身分徽章與 picker 上的註記。
-    // 比照 stepFlowCollapsed 這類只用於畫面的狀態：只呼叫 notify，不呼叫 bump、不儲存，resetWorkflow 不清除，也不送到後端。
+    // 換案件時保留目前帳號，不隨案件儲存或送到後端。
     setCurrentUser: function (user) {
       state.currentUser = user || null;
       notify();
@@ -494,7 +498,8 @@
       bump();
     },
 
-    // 修改案件資料只更新後端回傳的摘要與失效狀態，不套用開案流程，也不丟棄未儲存的篩選草稿。
+    // 修改案件資料只更新後端回傳的摘要與失效狀態，不套用開啟案件的流程。
+    // 篩選情境與未儲存的篩選草稿要不要清掉，照後端回應的失效清單決定，前端不自行判斷。
     updateProjectMetadata: function (result) {
       // 同一個案件只更新原本 project 物件的欄位。各步驟以物件身分判斷「是否換了案件」，
       // 換掉物件會把值摘要、已載入的明細與展開的結果都當成舊案件清掉。該清的結果由下方依後端失效清單處理。
@@ -565,6 +570,7 @@
       };
       filterDraftRev++; // 草稿被整份重置，在途的預覽回應一併作廢
       state.currentStepIndex = 0;
+      state.stepFlowCollapsed = false;
       state.operationFailure = null;
       state.messages = [];
       state.messagesUnseen = 0;
@@ -620,7 +626,7 @@
     },
 
     // 執行完成時只清掉自己那一項的過期旗標，對應後端的 ResultStaleStateSql.ClearResultWithinAsync 與 ClearFilterWithinAsync。
-    // 執行的回應本身就是後端儲存的結果摘要，裡面沒有 staleState。開案時才由 setStaleState 套用後端讀回的旗標。
+    // 執行的回應本身就是後端儲存的結果摘要，裡面沒有 staleState。開啟案件時才由 setStaleState 套用後端讀回的旗標。
     setResult: function (kind, summary) {
       state.results[kind] = summary || null;
       if (summary) { state.staleState[kind === 'validate' ? 'validation' : kind] = false; }
@@ -966,7 +972,7 @@
     },
 
     // 失效旗標只由 setImportResult 與 restorePreviousMapping 設定。任何明確設定提交狀態的呼叫，
-    // 包括重新開案時設成 null，都會解除它。
+    // 包括重新開啟案件時設成 null，都會解除它。
     setMappingCommitted: function (kind, result) {
       // 載入案件時，草稿與提交結果可能來自同一份 JSON，所以這裡另存一份獨立的快照，編輯草稿時才不會改到還原用的內容。
       state.mapping[kind].committed = result ? JSON.parse(JSON.stringify(result)) : null;
@@ -1002,6 +1008,12 @@
       if (state.messagesPanelOpen) {
         state.messagesUnseen = 0;
       }
+      notify();
+    },
+
+    // 不打開訊息就把未讀的數字清掉，訊息照樣留在清單裡。
+    markMessagesRead: function () {
+      state.messagesUnseen = 0;
       notify();
     },
 

@@ -17,7 +17,7 @@ namespace JET.Tests.Application;
 /// </summary>
 public sealed class GlFieldAvailabilityWorkflowTests
 {
-    private const string FieldFix = "，請回第三步欄位配對補上。";
+    private const string FieldFix = "，請回「欄位配對」補上。";
     private const string ApprovalDateMissing = "「傳票核准日」尚未選擇來源欄";
     private const string CreatedByMissing = "「傳票建立人員」尚未選擇來源欄";
 
@@ -149,9 +149,9 @@ public sealed class GlFieldAvailabilityWorkflowTests
                 static rule => rule.GetProperty("naReason").GetString(),
                 StringComparer.Ordinal);
 
-        const string prepStartDate = "尚未填寫期末財報準備日，請先在第一步按「修改案件資料」填寫";
-        const string noCategory = "科目配對中尚無任何科目設定分類，請先在第四步設定";
-        const string noPreparerList = "尚未匯入授權編製人員清單，請先在第二步匯入";
+        const string prepStartDate = "尚未填寫期末財報準備日，請先到「建立案件」按「修改案件資料」填寫";
+        const string noCategory = "科目配對中尚無任何科目設定分類，請先到「資料驗證與測試」設定";
+        const string noPreparerList = "尚未匯入授權編製人員清單，請先到「匯入資料」匯入";
         var expected = new Dictionary<string, (string? PrescreenReason, string[] FilterReasons)>(StringComparer.Ordinal)
         {
             [PrescreenRuleKeys.PrepPeriodApproval] = (ApprovalDateMissing + FieldFix + prepStartDate + "。", [ApprovalDateMissing, prepStartDate]),
@@ -219,7 +219,7 @@ public sealed class GlFieldAvailabilityWorkflowTests
         var holiday = prescreen.GetProperty("holidayActivity");
         Assert.Equal("na", holiday.GetProperty("status").GetString());
         Assert.Equal(
-            "尚未上傳國定假日清單，請先在第二步「國定假日與補班日」上傳。" + ApprovalDateMissing + FieldFix,
+            "尚未上傳國定假日清單，請先到「匯入資料」的「國定假日與補班日」上傳。" + ApprovalDateMissing + FieldFix,
             holiday.GetProperty("naReason").GetString());
         Assert.Equal(JsonValueKind.Null, holiday.GetProperty("approvalNaReason").ValueKind);
         // 週末卡不需要假日檔，照常顯示總帳日期那一側。
@@ -236,7 +236,7 @@ public sealed class GlFieldAvailabilityWorkflowTests
         // 「非營業日」也看週末，所以沒有清單時照常可用。
         using var host = new HandlerTestHost();
         await SetupAsync(host, provider);
-        const string noHolidayList = "尚未上傳國定假日清單，請先在第二步「國定假日與補班日」上傳";
+        const string noHolidayList = "尚未上傳國定假日清單，請先到「匯入資料」的「國定假日與補班日」上傳";
 
         var prescreen = await host.DispatchAsync("prescreen.run");
         var prescreenReasons = prescreen.GetProperty("rulePeriod").GetProperty("rules").EnumerateArray()
@@ -274,7 +274,7 @@ public sealed class GlFieldAvailabilityWorkflowTests
         // 這裡只上傳國定假日清單，確認兩份清單各自判斷。
         using var host = new HandlerTestHost();
         await SetupAsync(host, provider, holidays: ["2025-03-04"]);
-        const string noMakeupList = "尚未上傳補班日清單，請先在第二步「國定假日與補班日」上傳";
+        const string noMakeupList = "尚未上傳補班日清單，請先到「匯入資料」的「國定假日與補班日」上傳";
         foreach (var op in new[] { "isMakeupDay", "isNotMakeupDay" })
         {
             var error = await Assert.ThrowsAsync<JetActionException>(() => host.DispatchAsync(

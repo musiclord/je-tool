@@ -210,7 +210,7 @@ public sealed class JetRuleRequirementsTests
     [Fact]
     public void Unmet_NullFacts_AreNotChecked()
     {
-        // GL 欄位清單是 null 只出現在沒有配對資料的獨立測試。假日檔是 null 表示第五步不擋。
+        // GL 欄位清單與假日檔的狀態是 null 時都不檢查，這種情形只出現在沒有案件資料的獨立測試。第四步與第五步都會帶入實際狀態。
         var unmet = JetRuleRequirements.Unmet(
             JetRuleRequirements.PrescreenRules[PrescreenRuleKeys.HolidayApproval],
             Facts(availableGlFields: null, hasHolidayCalendar: null));
@@ -227,42 +227,47 @@ public sealed class JetRuleRequirementsTests
         {
             Field(JetFieldCatalog.GlCreatedBy),
             "「傳票建立人員」尚未選擇來源欄",
-            "「傳票建立人員」尚未選擇來源欄，請回第三步欄位配對補上。"
+            "「傳票建立人員」尚未選擇來源欄，請回「欄位配對」補上。"
         },
         {
             Kind(JetRulePrerequisiteKind.PrepStartDate),
-            "尚未填寫期末財報準備日，請先在第一步按「修改案件資料」填寫",
-            "尚未填寫期末財報準備日，請先在第一步按「修改案件資料」填寫。"
+            "尚未填寫期末財報準備日，請先到「建立案件」按「修改案件資料」填寫",
+            "尚未填寫期末財報準備日，請先到「建立案件」按「修改案件資料」填寫。"
         },
         {
             Kind(JetRulePrerequisiteKind.AccountMapping),
-            "科目配對中尚無任何科目設定分類，請先在第四步設定",
-            "科目配對中尚無任何科目設定分類，請先在第四步設定。"
+            "科目配對中尚無任何科目設定分類，請先到「資料驗證與測試」設定",
+            "科目配對中尚無任何科目設定分類，請先到「資料驗證與測試」設定。"
         },
         {
             Kind(JetRulePrerequisiteKind.AnyAccountCategory),
-            "科目配對中尚無任何科目設定分類，請先在第四步設定",
-            "科目配對中尚無任何科目設定分類，請先在第四步設定。"
+            "科目配對中尚無任何科目設定分類，請先到「資料驗證與測試」設定",
+            "科目配對中尚無任何科目設定分類，請先到「資料驗證與測試」設定。"
         },
         {
             Kind(JetRulePrerequisiteKind.RevenueCategory),
-            "科目配對中尚無歸類為「營業收入」的科目，請先在第四步設定",
-            "科目配對中尚無歸類為「營業收入」的科目，請先在第四步設定。"
+            "科目配對中尚無歸類為「營業收入」的科目，請先到「資料驗證與測試」設定",
+            "科目配對中尚無歸類為「營業收入」的科目，請先到「資料驗證與測試」設定。"
         },
         {
             Kind(JetRulePrerequisiteKind.CounterpartCategory),
-            "科目配對中尚無歸類為「應收帳款」「Cash」或「Receipt in advance」的科目，請先在第四步設定",
-            "科目配對中尚無歸類為「應收帳款」「Cash」或「Receipt in advance」的科目，請先在第四步設定。"
+            "科目配對中尚無歸類為「應收帳款」「Cash」或「Receipt in advance」的科目，請先到「資料驗證與測試」設定",
+            "科目配對中尚無歸類為「應收帳款」「Cash」或「Receipt in advance」的科目，請先到「資料驗證與測試」設定。"
         },
         {
             Kind(JetRulePrerequisiteKind.AuthorizedPreparer),
-            "尚未匯入授權編製人員清單，請先在第二步匯入",
-            "尚未匯入授權編製人員清單，請先在第二步匯入。"
+            "尚未匯入授權編製人員清單，請先到「匯入資料」匯入",
+            "尚未匯入授權編製人員清單，請先到「匯入資料」匯入。"
         },
         {
             Kind(JetRulePrerequisiteKind.HolidayCalendar),
-            "尚未上傳國定假日清單，請先在第二步「國定假日與補班日」上傳",
-            "尚未上傳國定假日清單，請先在第二步「國定假日與補班日」上傳。"
+            "尚未上傳國定假日清單，請先到「匯入資料」的「國定假日與補班日」上傳",
+            "尚未上傳國定假日清單，請先到「匯入資料」的「國定假日與補班日」上傳。"
+        },
+        {
+            Kind(JetRulePrerequisiteKind.MakeupCalendar),
+            "尚未上傳補班日清單，請先到「匯入資料」的「國定假日與補班日」上傳",
+            "尚未上傳補班日清單，請先到「匯入資料」的「國定假日與補班日」上傳。"
         }
     };
 
@@ -271,41 +276,40 @@ public sealed class JetRuleRequirementsTests
     public void Sentences_FilterReasonAndPrescreenSentence(
         JetRulePrerequisite prerequisite, string filterReason, string prescreenSentence)
     {
-        // 分類名稱被使用者改過時寫新的名稱。第四步的句子沒有清單最後那句下一步，GL 欄位的句子另外接上要到哪裡補。
+        // 使用者改過分類名稱時，句子寫新的名稱。第五步在清單最後統一寫 GL 欄位要到哪裡補，所以它的原因句不寫這一段。
+        // 第四步沒有這份清單，所以 GL 欄位的原因句自己接上要到哪裡補。
         var labels = AccountCategoryLabels.BuiltIn with { Revenue = "營業收入", Receivables = "應收帳款" };
 
         Assert.Equal(filterReason, JetRuleRequirements.Reason(prerequisite, labels));
         Assert.Equal(prescreenSentence, JetRuleRequirements.PrescreenSentence(prerequisite, labels));
     }
 
-    // 第五步畫面的停用說明指到其他步驟時寫步驟名稱，缺什麼的部分和第四步的句子相同。
-    public static TheoryData<JetRulePrerequisite, string> ScreenReasonCases => new()
-    {
-        { Field(JetFieldCatalog.GlCreatedBy), "「傳票建立人員」尚未選擇來源欄" },
-        { Kind(JetRulePrerequisiteKind.PrepStartDate), "尚未填寫期末財報準備日，請先到「建立案件」按「修改案件資料」填寫" },
-        { Kind(JetRulePrerequisiteKind.AccountMapping), "科目配對中尚無任何科目設定分類，請先到「資料驗證與測試」設定" },
-        { Kind(JetRulePrerequisiteKind.AnyAccountCategory), "科目配對中尚無任何科目設定分類，請先到「資料驗證與測試」設定" },
-        { Kind(JetRulePrerequisiteKind.RevenueCategory), "科目配對中尚無歸類為「營業收入」的科目，請先到「資料驗證與測試」設定" },
-        {
-            Kind(JetRulePrerequisiteKind.CounterpartCategory),
-            "科目配對中尚無歸類為「應收帳款」「Cash」或「Receipt in advance」的科目，請先到「資料驗證與測試」設定"
-        },
-        { Kind(JetRulePrerequisiteKind.AuthorizedPreparer), "尚未匯入授權編製人員清單，請先到「匯入資料」匯入" },
-        { Kind(JetRulePrerequisiteKind.HolidayCalendar), "尚未上傳國定假日清單，請先到「匯入資料」的「國定假日與補班日」上傳" },
-        { Kind(JetRulePrerequisiteKind.MakeupCalendar), "尚未上傳補班日清單，請先到「匯入資料」的「國定假日與補班日」上傳" }
-    };
-
+    // 預篩選報告交給主管複核，只寫為什麼沒有執行，不寫要到 JET 的哪個步驟補。
     [Theory]
-    [MemberData(nameof(ScreenReasonCases))]
-    public void ScreenReason_NamesTheStepToGoTo(JetRulePrerequisite prerequisite, string screenReason)
+    [MemberData(nameof(SentenceCases))]
+    public void ReportReason_KeepsOnlyWhatIsMissing(
+        JetRulePrerequisite prerequisite, string filterReason, string prescreenSentence)
     {
-        var labels = AccountCategoryLabels.BuiltIn with { Revenue = "營業收入", Receivables = "應收帳款" };
+        var missing = filterReason.Split("，請")[0];
 
-        Assert.Equal(screenReason, JetRuleRequirements.ScreenReason(prerequisite, labels));
+        Assert.Equal(missing, JetRuleRequirements.ReportReason(prescreenSentence));
+        Assert.DoesNotContain("請", missing);
+        Assert.NotNull(prerequisite);
+    }
+
+    [Fact]
+    public void ReportReason_KeepsEverySentenceOfACombinedReason()
+    {
+        Assert.Equal(
+            "尚未上傳國定假日清單。「傳票核准日」尚未選擇來源欄",
+            JetRuleRequirements.ReportReason(
+                "尚未上傳國定假日清單，請先到「匯入資料」的「國定假日與補班日」上傳。「傳票核准日」尚未選擇來源欄，請回「欄位配對」補上。"));
+        // 原因句裡沒有下一步時照原句。
+        Assert.Equal("測試未執行", JetRuleRequirements.ReportReason("測試未執行"));
     }
 
     // GL 欄位沒有配對時，第五步畫面在原因後面接的下一步。
     [Fact]
-    public void ScreenGlFieldNextStep_NamesTheMappingStep() =>
-        Assert.Equal("，請回「欄位配對」補上", JetRuleRequirements.ScreenGlFieldNextStep);
+    public void GlFieldNextStep_NamesTheMappingStep() =>
+        Assert.Equal("，請回「欄位配對」補上", JetRuleRequirements.GlFieldNextStep);
 }

@@ -1,56 +1,49 @@
+using System.Collections.Concurrent;
 using ClosedXML.Excel;
-using JET.Application;
+using JET.Domain;
 
 namespace JET.Infrastructure;
 
 /// <summary>
-/// 把示範案件的資料寫成 xlsx 檔，供內部測試使用。用無參數的建構子時，同一個程序裡每種檔案只寫一次，
-/// 寫在系統暫存資料夾，之後都回傳同一份。用 internal 建構子時，把四份內容固定的檔案寫到指定的資料夾。
-/// 檔名固定，取自示範資料。科目代號這類代碼欄寫成文字儲存格，日期寫成 DateTime，旗標寫成 1 或 0，
-/// 用來確認匯入時讀檔程式的型別正規化。
+/// 把示範案件的資料寫成 xlsx 檔，供內部測試使用。同一個物件收到同一份資料時，每種檔案只寫一次，之後都回傳同一份。
+/// 沒有指定資料夾時，每個檔案寫在系統暫存資料夾底下各自的子資料夾。用 internal 建構子指定資料夾時，檔案直接寫在那個資料夾，
+/// 檔名又固定取自示範資料，所以一個資料夾只放一份示範資料。
+/// 科目代號這類代碼欄寫成文字儲存格，日期寫成 DateTime，旗標寫成 1 或 0，用來確認匯入時讀檔程式的型別正規化。
 /// </summary>
 public sealed class DemoWorkbookWriter : IDemoFileWriter
 {
-    private static readonly Lazy<DemoExportedFile> GlFile =
-        new(() => WriteGlCore(DemoDataFactory.Create(), outputDirectory: null));
-    private static readonly Lazy<DemoExportedFile> TbFile =
-        new(() => WriteTbCore(DemoDataFactory.Create(), outputDirectory: null));
-    private static readonly Lazy<DemoExportedFile> AccountMappingFile =
-        new(() => WriteAccountMappingCore(DemoDataFactory.Create(), outputDirectory: null));
-    private static readonly Lazy<DemoExportedFile> AuthorizedPreparerFile =
-        new(() => WriteAuthorizedPreparerCore(DemoDataFactory.Create(), outputDirectory: null));
-
-    private readonly Lazy<DemoExportedFile>? _runOwnedGlFile;
-    private readonly Lazy<DemoExportedFile>? _runOwnedTbFile;
-    private readonly Lazy<DemoExportedFile>? _runOwnedAccountMappingFile;
-    private readonly Lazy<DemoExportedFile>? _runOwnedAuthorizedPreparerFile;
+    private readonly ConcurrentDictionary<(string FileName, DemoProjectData Data), Lazy<DemoExportedFile>> _files = new();
+    private readonly string? _outputDirectory;
 
     public DemoWorkbookWriter()
     {
     }
 
-    internal DemoWorkbookWriter(string outputRoot, DemoProjectData? fixtureData = null)
+    internal DemoWorkbookWriter(string outputRoot)
     {
-        var outputDirectory = Path.GetFullPath(outputRoot);
-        _runOwnedGlFile = new(() => WriteGlCore(fixtureData ?? DemoDataFactory.Create(), outputDirectory));
-        _runOwnedTbFile = new(() => WriteTbCore(fixtureData ?? DemoDataFactory.Create(), outputDirectory));
-        _runOwnedAccountMappingFile =
-            new(() => WriteAccountMappingCore(fixtureData ?? DemoDataFactory.Create(), outputDirectory));
-        _runOwnedAuthorizedPreparerFile =
-            new(() => WriteAuthorizedPreparerCore(fixtureData ?? DemoDataFactory.Create(), outputDirectory));
+        _outputDirectory = Path.GetFullPath(outputRoot);
     }
 
     public Task<DemoExportedFile> WriteGlAsync(DemoProjectData data, CancellationToken cancellationToken)
-        => Task.FromResult(_runOwnedGlFile?.Value ?? GlFile.Value);
+        => WriteOnce(data, data.GlFileName, WriteGlCore);
 
     public Task<DemoExportedFile> WriteTbAsync(DemoProjectData data, CancellationToken cancellationToken)
-        => Task.FromResult(_runOwnedTbFile?.Value ?? TbFile.Value);
+        => WriteOnce(data, data.TbFileName, WriteTbCore);
 
     public Task<DemoExportedFile> WriteAccountMappingAsync(DemoProjectData data, CancellationToken cancellationToken)
-        => Task.FromResult(_runOwnedAccountMappingFile?.Value ?? AccountMappingFile.Value);
+        => WriteOnce(data, data.AccountMappingFileName, WriteAccountMappingCore);
 
     public Task<DemoExportedFile> WriteAuthorizedPreparerAsync(DemoProjectData data, CancellationToken cancellationToken)
-        => Task.FromResult(_runOwnedAuthorizedPreparerFile?.Value ?? AuthorizedPreparerFile.Value);
+        => WriteOnce(data, data.AuthorizedPreparerFileName, WriteAuthorizedPreparerCore);
+
+    // 同時收到多個相同的請求時，由 Lazy 確保只有一個執行緒寫檔。
+    private Task<DemoExportedFile> WriteOnce(
+        DemoProjectData data,
+        string fileName,
+        Func<DemoProjectData, string?, DemoExportedFile> write)
+        => Task.FromResult(_files.GetOrAdd(
+            (fileName, data),
+            _ => new Lazy<DemoExportedFile>(() => write(data, _outputDirectory))).Value);
 
     private static DemoExportedFile WriteGlCore(DemoProjectData data, string? outputDirectory)
     {

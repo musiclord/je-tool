@@ -1,6 +1,10 @@
 #requires -Version 7.4
 [CmdletBinding()]
-param([string] $RepositoryRoot = ([IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../..'))))
+param(
+    [string] $RepositoryRoot = ([IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../..'))),
+    # tools/verify.ps1 的 MaxThreads，0 表示沒有指定。
+    [int] $MaxThreads = 0
+)
 $ErrorActionPreference = 'Stop'
 
 # 前端行為測試的檔案自動收集：下面兩個資料夾第一層的 frontend-*.test.cjs 全部交給同一次 node --test。
@@ -33,6 +37,18 @@ function Get-JetUnguardedFrontendTests {
     param([Parameter(Mandatory)] [AllowEmptyCollection()] [string[]] $Files)
     $guardPattern = 'require\(\s*[''"](?:\./support/|(?:\.\./)+src/JET/tests/frontend/support/)(?:resource-guard|frontend-fixtures)\.cjs[''"]\s*\)'
     [string[]]@($Files | Where-Object { [IO.File]::ReadAllText($_) -notmatch $guardPattern } | ForEach-Object { [IO.Path]::GetFileName($_) })
+}
+
+# 同時執行的測試檔數不超過共用上限；指定的 MaxThreads 更小時照 MaxThreads。
+function Get-JetFrontendTestConcurrency {
+    param([Parameter(Mandatory)] [int] $Maximum, [Parameter(Mandatory)] [int] $MaxThreads)
+    if ($MaxThreads -gt 0) { return [Math]::Min($Maximum, $MaxThreads) }
+    return $Maximum
+}
+
+$concurrencyCases = @(foreach ($threads in @(0, 1, 2, 4, 16)) { Get-JetFrontendTestConcurrency -Maximum 4 -MaxThreads $threads })
+if (($concurrencyCases -join ',') -cne '4,1,2,4,4') {
+    throw "MaxThreads must only lower the number of frontend test files that run at once: $($concurrencyCases -join ', ')"
 }
 
 # 先用合成目錄確認收集規則本身：收進第一層的前端測試，排除另有路線的預覽測試，擋下其他測試檔。
@@ -100,6 +116,8 @@ $parallel = 0
 if ($LASTEXITCODE -ne 0 -or -not [int]::TryParse("$parallelText".Trim(), [ref]$parallel) -or $parallel -lt 1) {
     throw "Could not read MAX_PARALLEL_TEST_FILES from src/JET/tests/frontend/support/resource-guard-marker.cjs: $parallelText"
 }
+$parallel = Get-JetFrontendTestConcurrency -Maximum $parallel -MaxThreads $MaxThreads
+Write-Output "Frontend test files run at most $parallel at a time."
 & $node --test "--test-concurrency=$parallel" @selected
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 & (Join-Path $PSScriptRoot 'public-frontend-contract.tests.ps1') -RepositoryRoot $RepositoryRoot

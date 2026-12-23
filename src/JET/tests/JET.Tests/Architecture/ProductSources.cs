@@ -16,6 +16,13 @@ internal static class ProductSources
     internal static string Product(params string[] parts) =>
         File.ReadAllText(Path.Combine([ProductRoot, .. parts]));
 
+    /// <summary>產品的每個 C# 原始檔，路徑以產品專案為起點並用斜線分隔，不含建置產生的檔案。</summary>
+    internal static IEnumerable<string> CSharpFiles() =>
+        Directory.EnumerateFiles(ProductRoot, "*.cs", SearchOption.AllDirectories)
+            .Select(file => Path.GetRelativePath(ProductRoot, file).Replace('\\', '/'))
+            .Where(file => !file.Split('/').Any(part => part is "bin" or "obj"))
+            .Order(StringComparer.Ordinal);
+
     internal static string Frontend(params string[] parts) =>
         Product(["wwwroot", "js", .. parts]);
 

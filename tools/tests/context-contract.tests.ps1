@@ -17,13 +17,15 @@ function Put([string] $Relative, [string] $Value) {
     [IO.File]::WriteAllText($path, $Value, [Text.UTF8Encoding]::new($false))
 }
 function Context {
-    & $module { param($root, $contextScript); . $contextScript; Get-JetContext -RepositoryRoot $root } `
-        $fixture (Join-Path $RepositoryRoot 'tools/harness/JetContext.ps1')
+    param([string] $TeamJson = '')
+    & $module { param($root, $contextScript, $team); . $contextScript; Get-JetContext -RepositoryRoot $root -TeamJson $team } `
+        $fixture (Join-Path $RepositoryRoot 'tools/harness/JetContext.ps1') $TeamJson
 }
 try {
     & $module {
         $script:contextGitMissing = $false
         $script:contextStatusReadOnly = $false
+        $script:extraChanges = @()
         function script:Invoke-JetGitLines {
             param([string] $RepositoryRoot, [string[]] $Arguments)
             if ($script:contextGitMissing) { throw 'simulated missing git' }
@@ -36,7 +38,7 @@ try {
             $lines = switch ($operation) {
                 'branch' { 'main' }
                 'rev-parse' { 'synthetic-head' }
-                'status' { ' M src/JET/JET/Example.cs'; 'M  docs/guide.md' }
+                'status' { ' M src/JET/JET/Example.cs'; 'M  docs/guide.md'; $script:extraChanges }
                 'ls-files' { 'tools/harness/NewExample.ps1' }
             }
             [pscustomobject]@{ ExitCode = 0; Lines = @($lines) }
@@ -65,9 +67,12 @@ try {
     Check ($result.status -ceq 'observed' -and $result.readOnly) 'Context is observation, never a test pass.'
     Check ($result.plan.path -ceq 'docs/specs/current.md') 'Use the active section, not history links.'
     Check ($result.plan.text.Contains('固定 6 位') -and -not $result.plan.text.Contains('動態尾零')) 'The brief must exclude superseded history.'
+    Check ($result.plan['source'] -ceq 'marked') 'A handoff must distinguish a selected brief from a fallback excerpt.'
     Check ($result.workspace.counts.product -eq 1 -and $result.workspace.counts.harness -eq 1 -and $result.workspace.counts.docs -eq 1) 'Include untracked tools and distinguish changed areas.'
     Check ($before -ceq $after -and -not (Test-Path (Join-Path $fixture 'artifacts'))) 'Observation must not write receipts or change sources.'
     Check (& $module { $script:contextStatusReadOnly }) 'Git status must disable optional index refresh writes.'
+    Check ($result['checksToReview'] -contains 'Public' -and $result['checksToReview'] -contains 'Contract') 'Every host must see the changes requiring a check.'
+    Check ($null -eq $result['team']) 'Ordinary Context needs no assignment record.'
     Check (-not (($result | ConvertTo-Json -Depth 15).Contains('SYNTHETIC_PRIVATE_CONTENT'))) 'Do not read private fixtures.'
     $rulings = $result.references.rulings
     Check ($rulings.path -ceq 'docs/rulings.md' -and $rulings.rulings -eq 2 -and $rulings.pendingConfirmation -eq 1 -and
@@ -78,6 +83,7 @@ try {
     Put 'docs/specs/current.md' "# 計畫`n## 當前工作`n新的決定`n## 歷史`n舊決定"
     $result = Context
     Check ($result.plan.text -ceq '新的決定') 'An unmarked plan remains usable without a formatting gate or cache.'
+    Check ($result.plan['source'] -ceq 'excerpt' -and $result.notices.Count -gt 0) 'Do not present the first section as the current handoff.'
     Put 'docs/specs/current.md' ('# Plan' + "`n" + ('x' * 7100))
     $result = Context
     Check ($result.plan.truncated -and $result.plan.text.Length -eq 7000) 'Bound large excerpts and disclose truncation.'
@@ -133,6 +139,19 @@ try {
     $result = Context
     $contracts = @($result.recentEvidence | Where-Object command -CEQ 'Contract')
     Check ($contracts.Count -eq 2 -and $contracts[0].contractScenario -ceq 'FrontendMapping' -and $contracts[1].contractScenario -ceq 'Context') 'Different contract scenarios stay identifiable and are not deduplicated together.'
+    Check ($contracts[0].partial -and $contracts[1].partial) 'Old single-scenario receipts must count as diagnostics even if partial was false.'
+    Check (@($result.recentEvidence | Where-Object { $_.command -ceq 'Focused' -and $_.partial }).Count -eq 2) 'Focused is a diagnostic, including older receipts.'
+    foreach ($case in @(@('19','GlProjectionGuard','failed'), @('20','MoneyScaling','passed'))) {
+        $run = '20260918-' + $case[0] + '0000000-88888888888888888888888888888888'
+        Put ($prefix + $run + '/receipt.json') (@{
+            command = 'Mutation'; configuration = 'Release'; status = $case[2]; filter = $null; partial = $false
+            mutation = @{ scope = @{ name = $case[1] } }; repository = @{ head = 'synthetic-head' }
+            completedUtc = '2026-09-18T' + $case[0] + ':00:00Z'
+        } | ConvertTo-Json -Depth 5)
+    }
+    $mutations = @((Context).recentEvidence | Where-Object command -CEQ 'Mutation')
+    Check ($mutations.Count -eq 2 -and $mutations[0].mutationScope -ceq 'MoneyScaling' -and
+        $mutations[1].mutationScope -ceq 'GlProjectionGuard' -and $mutations[1].status -ceq 'failed') 'A different mutation scope cannot hide a failure.'
 
     # Agent adapters affect a handoff even when no product file changed.
     & $module { $script:contextGitMissing = $false }
@@ -140,6 +159,141 @@ try {
     $arguments = & $module { $script:contextStatusArguments }
     Check ($arguments -ccontains 'CLAUDE.md' -and $arguments -ccontains '.claude' -and $arguments -ccontains '.github/copilot-instructions.md') 'Include cross-agent adapters in the observed working tree.'
     Check ($arguments -ccontains '.codex' -and $arguments -ccontains '.agents') 'Include Codex settings and shared agent hooks in the observed working tree.'
+
+    # Run the real hooks against synthetic Git replies, paths and timestamps, without touching the working tree.
+    [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
+    Put 'tools/verify.ps1' ''
+    Put 'tools/harness/documentation-check.json' '{"files":["AGENTS.md"]}'
+    Put 'hook-fixture.ps1' @'
+param($ScriptPath, $SimulateFailure)
+$env:CLAUDE_PROJECT_DIR = $PSScriptRoot
+function git {
+    $global:LASTEXITCODE = 0
+    if ($args -contains '--show-toplevel') { return $PSScriptRoot }
+    if ($args -contains 'status') {
+        if ($SimulateFailure -eq 'yes') { $global:LASTEXITCODE = 1; return }
+        return ' M src/example.cs', ' M AGENTS.md', ' M tools/example.ps1', ' M .agents/hooks/session-context.ps1'
+    }
+    if ($args -contains '@{upstream}') { $global:LASTEXITCODE = 1; return }
+    if ($args -contains '--abbrev-ref') { return 'main' }
+    if ($args -contains 'rev-parse') { return 'synthetic-head' }
+    throw 'Unexpected Git request.'
+}
+& $ScriptPath
+'@
+    $OutputEncoding = [Text.UTF8Encoding]::new($false)
+    function Invoke-SyntheticHook([string]$Hook, [string]$FailStatus = 'no', [string]$Payload = '{}') {
+        $scriptPath = Join-Path $RepositoryRoot ".agents/hooks/$Hook.ps1"
+        $output = $Payload | & ([Environment]::ProcessPath) -NoProfile -NonInteractive -File (Join-Path $fixture 'hook-fixture.ps1') $scriptPath $FailStatus
+        Check ($LASTEXITCODE -eq 0) 'Hooks are advisory.'
+        if ($output) { return (ConvertFrom-Json -InputObject ($output -join '')) }
+    }
+    function Add-HookRun([int]$Minute, [string]$Command, [string]$Status, [string]$Scenario = '',
+        [string]$Head = 'synthetic-head', [string]$StartHead = $Head) {
+        $stamp = [datetime]::new(2026,9,18,21,$Minute,0,[DateTimeKind]::Utc)
+        $run = $stamp.ToString('yyyyMMdd-HHmmssfff') + '-' + ('9' * 32)
+        Put ($prefix + $run + '/receipt.json') (@{
+            command = $Command; status = $Status; contractScenario = $Scenario; partial = $false
+            repository = @{ head = $Head; startHead = $StartHead }; startedUtc = $stamp; completedUtc = $stamp.AddSeconds(45)
+        } | ConvertTo-Json)
+    }
+    foreach ($path in 'src/example.cs', 'AGENTS.md', 'tools/example.ps1', '.agents/hooks/session-context.ps1') {
+        Put $path ''
+        [IO.File]::SetLastWriteTimeUtc((Join-Path $fixture $path), [datetime]::new(2026,9,18,21,0,30,[DateTimeKind]::Utc))
+    }
+    Add-HookRun 0 Public passed
+    Add-HookRun 1 Documentation passed
+    Add-HookRun 2 Contract passed Normal
+    Add-HookRun 3 Contract failed Context
+    # 平台用標準輸入傳 UTF-8 的 JSON。主控台預設編碼是 Big5 時，中文也不能讓提醒消失。
+    foreach ($text in 'plain', '查', '查核期') {
+        $edit = @{ tool_input = @{ file_path = (Join-Path $fixture 'AGENTS.md'); new_string = $text } } | ConvertTo-Json -Compress
+        $notice = Invoke-SyntheticHook managed-doc-notice -Payload $edit
+        Check ($null -ne $notice -and $notice.hookSpecificOutput.additionalContext.Contains('AGENTS.md')) "The managed document notice must read UTF-8 input: $text"
+    }
+    $opening = (Invoke-SyntheticHook session-context).hookSpecificOutput.additionalContext
+    Check ($opening -match 'Normal' -and $opening -match 'Context.*failed' -and $opening -notmatch 'SYNTHETIC_PRIVATE_CONTENT') 'Show a newer failed diagnostic independently from the default probe.'
+    Check ($opening -match 'Focused.*failed' -and $opening -match 'Focused.*passed' -and
+        $opening -notmatch 'ExampleTests|OtherTests') 'A different filter cannot erase failures or expose the filter text.'
+    $unknown = (Invoke-SyntheticHook session-context yes).hookSpecificOutput.additionalContext
+    Check ($unknown -match '無法|未能' -and $unknown -notmatch '乾淨') 'A failed status query cannot mean a clean tree.'
+    Add-HookRun 4 Contract failed Normal
+    $diagnostic = Invoke-SyntheticHook verification-debt
+    Check ($null -ne $diagnostic -and $diagnostic.systemMessage -match 'Context') 'Hook changes require the Context scenario, not just a basic probe.'
+    Add-HookRun 5 Contract passed Context
+    Add-HookRun 6 ReleaseCandidate passed '' 'other-head'
+    $reminder = Invoke-SyntheticHook verification-debt
+    Check ($null -ne $reminder -and $reminder.systemMessage -match 'Public' -and $reminder.systemMessage -match 'Contract' -and
+        $reminder.systemMessage -notmatch 'Documentation|Context') 'Mid-run edits, stale snapshots and a newer failure are not covered by older passes or a diagnostic.'
+    Add-HookRun 7 Public passed
+    Add-HookRun 8 Contract passed Normal
+    Check ($null -eq (Invoke-SyntheticHook verification-debt)) 'Fresh passes should clear the reminder.'
+    Add-HookRun 9 Public passed '' 'synthetic-head' 'previous-head'
+    $changedHead = Invoke-SyntheticHook verification-debt
+    Check ($null -ne $changedHead -and $changedHead.systemMessage -match 'Public') 'A change of HEAD during verification must keep the reminder.'
+    Add-HookRun 10 Public passed
+    Remove-Item -LiteralPath (Join-Path $fixture 'src/example.cs')
+    Check ((Invoke-SyntheticHook verification-debt).systemMessage -match 'Public') 'A missing file has no reliable edit timestamp.'
+
+    # The 40-path display limit must never hide a changed adapter or a conflicting assignment.
+    & $module { $script:extraChanges = @(1..40 | ForEach-Object { " M docs/guide$_.md" }) + ' M .codex/hooks.json' }
+    $many = Context
+    Check ($many.workspace.truncated -and $many.checksToReview -contains 'Contract -ContractScenario Context') 'Check adapter changes beyond the display window.'
+    $existing = (Context '{"phase":"plan","members":[{"id":"hooks","writes":[".codex/hooks.json"]}]}').team
+    Check ($existing.findings.Count -gt 0 -and $existing.findings.code -contains 'existing_change') 'Alert the coordinator before assigning an already changed file outside the display window.'
+    & $module { $script:extraChanges = @(' M AGENTS.md', ' M "src/With Space.cs"') }
+    Put 'tools/harness/documentation-check.json' '{'
+    $unknown = Context
+    Check ($unknown.checksToReview -contains 'Documentation') 'A broken policy cannot dismiss document checks.'
+    Check ($unknown.workspace.paths.path -contains 'src/With Space.cs') 'Match quoted Git paths with assignment paths.'
+    Put 'tools/harness/documentation-check.json' '{"files":["AGENTS.md"]}'
+    & $module { $script:extraChanges = @() }
+    $writer = @{id='backend'; writes=@('src/JET/JET/Example.cs')}
+    $reader = @{id='review'; writes=@(); uses=@('src/JET/JET/Example.cs')}
+    $group = @{phase='plan'; members=@($writer, $reader)}
+    function Check-Team { (Context ($group | ConvertTo-Json -Depth 6 -Compress)).team }
+    $pair = Check-Team
+    Check ($pair.findings.code -contains 'shared_dependency') 'A consumer of a changing contract must recheck it.'
+    $reader.writes = @('SRC\JET\JET\Example.cs')
+    Check ((Check-Team).findings.code -contains 'write_conflict') 'Windows path aliases must have one writer.'
+    $reader.writes = @()
+    $reader.uses = @()
+    $group.phase = 'integrate'
+    $reader.changed = @('docs/guide.md')
+    $reader.result = 'not_run'
+    $incomplete = Check-Team
+    Check ($incomplete.findings.code -contains 'unassigned_write' -and $incomplete.findings.code -contains 'missing_report') 'Read-only writes and incomplete reports need follow-up.'
+    $writer.changed = @('src/JET/JET/Example.cs','tools/harness/NewExample.ps1')
+    $writer.result = 'failed'
+    $reader.changed = @()
+    $gap = Check-Team
+    Check ($gap.findings.code -contains 'unassigned_write' -and $gap.findings.code -contains 'failed' -and
+        $gap.findings.code -contains 'unreported_change') 'Compare the plan, reports and workspace without attributing other changes.'
+    $writer.writes = @('src/JET/JET/Example.cs','tools/harness/NewExample.ps1','docs/guide.md')
+    $writer.changed = $writer.writes
+    $writer.result = 'passed'
+    $reader.result = 'passed'
+    $group.phase = 'precommit'
+    $group.review = @{by='backend'; diff=$true; plan=$true; results=$true}
+    $self = Check-Team
+    Check ($self.findings.code -contains 'review_not_independent' -and $self.findings.code -contains 'review_incomplete') 'A writer cannot confirm their own pre-commit review or omit untested scope.'
+    $group.review.by = 'review'
+    $group.review.notRun = $true
+    $complete = Check-Team
+    Check ($complete.findings.Count -eq 0 -and $complete.status -ceq 'observed') 'Aligned reports remain observations, never a test pass.'
+    $writer.writes = @('../data/test-case/SYNTHETIC_PRIVATE_CONTENT')
+    $unsafe = Check-Team
+    Check ($unsafe.status -ceq 'invalid' -and ($unsafe | ConvertTo-Json -Depth 6) -notmatch 'SYNTHETIC_PRIVATE_CONTENT') 'Invalid paths must never be read or echoed.'
+    Check ((Context '{').team.status -ceq 'invalid') 'Malformed input must not hide ordinary context.'
+    Check ((Context '{"phase":"plan","members":[{"id":"a","writes":["src/../private"]}]}').team.status -ceq 'invalid') 'Reject traversal within a permitted root.'
+    Check ((Context '{"phase":"plan","members":[{"id":"a","writes":[]},{"id":"A","writes":[]}]}').team.status -ceq 'invalid') 'Identity aliases cannot indicate independence.'
+    & $module { $script:contextGitMissing = $true }
+    $offline = Context '{"phase":"integrate","members":[{"id":"review","writes":[],"changed":[],"result":"not_run"}]}'
+    Check ($null -eq $offline.checksToReview -and $offline.team.findings.code -contains 'workspace_unknown' -and
+        $offline.team.findings.code -contains 'not_run') 'A missing workspace or skipped test is not a clean review.'
+    & $module { $script:contextGitMissing = $false }
+    . (Join-Path $PSScriptRoot 'agent-settings.tests.ps1')
+    Invoke-JetAgentSettingsTests $RepositoryRoot
 
     Remove-Item -LiteralPath (Join-Path $fixture 'docs/glossary.md') -Force
     $result = Context

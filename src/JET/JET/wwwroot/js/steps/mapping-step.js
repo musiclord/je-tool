@@ -331,9 +331,17 @@
       : '<p class="map-options__note" role="status">正在核對清單代碼是否出現在來源裡…</p>';
   }
 
+  // JET 預先填好人工 1、自動 0。這兩個預設值都還在原本的位置時，來源沒有它們也不提醒，因為使用者沒有填過這兩個代碼。
+  function untouchedDefaultCode(value) {
+    var policy = glOptions().manualAutoPolicy, defaults = Ui.MANUAL_AUTO_DEFAULTS;
+    return defaults.manualValues.concat(defaults.automaticValues).indexOf(value) >= 0 &&
+      defaults.manualValues.every(function (code) { return policy.manualValues.indexOf(code) >= 0; }) &&
+      defaults.automaticValues.every(function (code) { return policy.automaticValues.indexOf(code) >= 0; });
+  }
+
   function missingSourceCode(value, column) {
     var profile = valueProfiles('gl')[column];
-    return !!profile && (profile.missingSourceValues || []).indexOf(value) >= 0;
+    return !!profile && (profile.missingSourceValues || []).indexOf(value) >= 0 && !untouchedDefaultCode(value);
   }
 
   // 需要時才取得來源欄的值分布：只送 mapping.valueProfile，載入完成後呼叫 touch() 重繪。
@@ -544,7 +552,7 @@
     container.innerHTML =
       '<div class="panel panel--wide panel--mapping" data-motion-key="mapping-panel">' +
         '<h2 class="panel__title">欄位配對</h2>' +
-        Ui.downstreamResetNoticeHtml(state) +
+        Ui.downstreamResetNoticeHtml(state, { clearsAccountMapping: true }) +
         restoreFromReportHtml(state) +
         mappingSection('gl', 'GL 欄位配對', Ui.GL_FIELDS, Ui.GL_MODES,
           state.importState.gl, state.mapping.gl, state.mapping.gl.amountMode) +
@@ -558,6 +566,7 @@
     bindMappingSection(container, 'gl', Ui.GL_FIELDS);
     bindMappingSection(container, 'tb', Ui.TB_FIELDS);
     Ui.bindStepFooter(container);
+    Ui.setStepEditing(container, container.querySelector('[data-action="commit-gl"], [data-action="commit-tb"]'));
   }
 
   // 「由底稿匯入欄位」：從 JET 匯出的工作底稿或其他有配對紀錄的 JET 報告帶入當時的欄位配對，填成草稿，使用者按確認配對才儲存。
@@ -1537,7 +1546,7 @@
       '<tbody>' + bodyHtml + '</tbody></table></div>' + sourcePagerHtml(kind, cache);
   }
 
-  // 編輯和確認後都依畫面上的欄位分組。相鄰多列共用同一個底稿欄位時，跨列儲存格和分隔線涵蓋相同範圍。
+  // 編輯中與確認後的簡易清單都由這裡畫，只看實際列出的欄位。相鄰幾列的底稿欄位相同時合成一組，讓跨列儲存格和分隔線涵蓋同樣的列。
   function mappingTableHtml(fields, renderRow, selected) {
     var body = '';
     for (var start = 0; start < fields.length;) {
@@ -2545,7 +2554,7 @@
       commitBtn.addEventListener('click', function () {
         // 確認配對會清除第四步已儲存和未儲存的科目分類。還有沒儲存的分類時先詢問使用者，沒有時直接確認。
         if (!Ui.pendingAccountCategoryCount()) { commitMapping(); return; }
-        Ui.confirmPendingAccountCategories('確認配對後，「資料驗證與測試」裡已儲存和未儲存的科目分類都會清除。', '繼續確認', { saveable: false })
+        Ui.confirmPendingAccountCategories('確認配對會清除全部科目分類，包含 {count} 個科目尚未儲存的變更', '繼續確認', { saveable: false })
           .then(function (proceed) { if (proceed) { commitMapping(); } });
       });
     }
@@ -2600,7 +2609,7 @@
             committed.fillDownCount = data.fillDownCount || 0;
             // 這次投影由 GL 借方平均算出的尾數 0 的個數，第四步卡片與第五步預設跟著更新。
             committed.zerosThreshold = data.zerosThreshold || null;
-            // 這次投影遇到的日期提醒。後端把它和配對一起存下，重開案件時從開案的回應帶回同一份。
+            // 這次投影遇到的日期提醒。後端把它和配對一起存下，重開案件時從開啟案件的回應帶回同一份。
             committed.dateNotices = Array.isArray(data.dateNotices) ? data.dateNotices : [];
           }
           Store.setMappingCommitted(kind, committed);

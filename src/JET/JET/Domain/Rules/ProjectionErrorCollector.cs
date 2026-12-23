@@ -10,7 +10,6 @@ internal sealed class ProjectionErrorCollector
     private readonly Dictionary<(string Field, string Reason, string? Code), Group> _groups = [];
 
     internal int TotalErrorCount { get; private set; }
-    internal IReadOnlyList<RowProjectionError> Samples => _samples;
 
     internal void Observe(RowProjectionError error)
     {

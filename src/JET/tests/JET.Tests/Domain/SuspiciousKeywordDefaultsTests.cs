@@ -5,12 +5,11 @@ namespace JET.Tests.Domain;
 
 public sealed class SuspiciousKeywordDefaultsTests
 {
-    // 預設關鍵字是舊版 R2 的 24 個詞，不含「帳外」，
-    // 這兩個測試確認它不在清單裡。
+    // 預設關鍵字是舊版 JET 的 R2 規則用的 24 個詞，裡面沒有「帳外」。
     [Fact]
     public void Defaults_RetainLegacySimplifiedVariants_WithoutOffBookKeyword()
     {
-        // 這是舊版 R2 的固定字串集合，繁簡轉換不推廣到其他人員或科目識別值。
+        // 這些簡體寫法直接列在清單裡，因為程式比對摘要時不會自己把繁體和簡體互相轉換。
         foreach (var keyword in new[] { "调整", "回转", "冲销", "重分类", "避险", "重编", "错误", "计画外", "预算外" })
             Assert.Contains(keyword, SuspiciousKeywordDefaults.Defaults);
         Assert.DoesNotContain("帳外", SuspiciousKeywordDefaults.Defaults);

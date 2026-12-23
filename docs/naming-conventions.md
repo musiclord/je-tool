@@ -167,6 +167,8 @@ JET 有好幾套從 1 或 0 開始的編號，同一個數字在不同地方指�
 ## 資料庫
 
 - 表與欄的取法見上面第 1 到 4 條與第 6 條。每張表都列在名詞表的「資料庫表名」，文件檢查會核對建表程式和這份清單一致。
+- 表名以 `JetSchemaCatalog` 的登錄為準。SQL 裡直接寫表名，測試會核對每個表名都登錄過。表名要當成值傳遞時，用 `JetSchemaCatalog` 的常數，
+  例如 `GlTableName`。資料集種類的值 `gl`、`tb` 與 `account_mapping` 和表名同字，仍由 `DatasetKindNames` 決定，不用表名常數。
 - 索引用 `ix_` 開頭，接表名與欄名，例如 `ix_gl_account`；觸發條件用 `trg_` 開頭，接表名與用途，例如 `trg_operation_log_no_update`。
   名詞表確認過的 `idx_filter_hit_entry` 是現有的例外。
 - 定版之後新增表或欄位時，登記方式見 [`jet-guide.md`](jet-guide.md) 第 8 節。
@@ -227,6 +229,7 @@ JET 有好幾套從 1 或 0 開始的編號，同一個數字在不同地方指�
 | `TerminologyUnificationFrontendTests` | 畫面文字不出現已停用的字樣。它不檢查識別字。 |
 | `SupportEventNameOwnershipTests` | 支援日誌的事件名稱由 `SupportEventNames` 定義，寫入端與讀取端都用常數。 |
 | `LayerDependencyTests` | 各層只依賴可以依賴的層。 |
+| `SqlTableNameCatalogTests` | SQL 裡的表名都登錄在 `JetSchemaCatalog`，表名當成值時用登錄表的常數。打錯或漏改時指出檔案與行號。寫成另一張登錄過的表查不出來，由固定答案的測試把關。用逗號連接的第二張表也查不出來，所以資料表之間用 JOIN 連接。 |
 | 文件檢查 `tools/verify.ps1 -Command Documentation` | 名詞表的「資料庫表名」和建表程式一致；「不再使用的名稱」沒有出現在產品程式。 |
 | 建置時的命名檢查 | 私有的執行個體欄位用底線開頭的 camelCase，私有的 static 欄位與常數用 PascalCase，違反就建置失敗。規則寫在 `src/JET/.editorconfig`，違規代號 IDE1006 設成 error；`src/JET/Directory.Build.props` 打開 `EnforceCodeStyleInBuild`，因為命令列建置預設不檢查程式風格。 |
 | `IdentifierNamingTests` | 產品程式與 C# 測試宣告的名稱，不用畫面步驟與底稿工作表的序號、規則舊代號、版本號與開發經過的字，例如 `Step41`、`R3`、`V20`、`SinglePurpose`；宣告的名稱從編譯好的組件讀出。原始檔名不用序號、規則舊代號與版本號。原始碼裡的暫存表、測試註冊的 SQLite 函式與暫存檔名不用工作表序號，例如 `jet_step41_hit_voucher`。其他字串與註解不在檢查範圍。開發儲存庫多編進 `tools/harness/development-repository-tests` 的檔案，也照同一套規則檢查。 |

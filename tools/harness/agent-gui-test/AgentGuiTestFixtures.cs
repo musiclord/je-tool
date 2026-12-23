@@ -279,7 +279,7 @@ internal sealed class AgentGuiTestFixtures
             JsonElement tbFile;
             if (seed.MappingReadyOnly)
             {
-                var writer = new DemoWorkbookWriter(DemoWorkbookRootPath, activeDemo);
+                var writer = new DemoWorkbookWriter(DemoWorkbookRootPath);
                 var gl = await writer.WriteGlAsync(activeDemo, cancellationToken).ConfigureAwait(false);
                 var tb = await writer.WriteTbAsync(activeDemo, cancellationToken).ConfigureAwait(false);
                 glFile = JsonSerializer.SerializeToElement(new { filePath = gl.FilePath, fileName = gl.FileName });

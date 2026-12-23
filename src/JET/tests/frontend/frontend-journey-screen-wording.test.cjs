@@ -101,6 +101,63 @@ test('a backend reason beside the heading and in the overview stands as its own 
   assert.equal(overview.querySelector('.overview-step-detail__attention p').textContent, reason);
 });
 
+test('validation overview and rerun button distinguish no result, unusable results and usable warnings', () => {
+  const f = remapAppFixture();
+  buildState(f, 3);
+  f.store.setStepIndex(3);
+  const current = () => {
+    const overview = f.dom.element();
+    overview.innerHTML = f.app.overviewHtml(f.state);
+    return overview.querySelector('[data-overview-fact-key="validation.current-result"] .overview-step-fact__value').textContent;
+  };
+  assert.match(current(), /尚無/);
+  const result = validationResultData('old');
+  result.completenessTest.eligibility = { isEligible: false, reason: '合成結果已過期，請按「重新執行驗證」。' };
+  f.store.setResult('validate', result);
+  assert.match(current(), /需重新執行/);
+  f.app.renderContent(f.state, f.store.STEPS[3]);
+  assert.equal(f.$('[data-action="run-validate"]').classList.contains('btn--ghost'), false);
+  const usable = validationResultData('current');
+  usable.completenessTest.eligibility.warning = '合成差異';
+  f.store.setResult('validate', usable);
+  assert.match(current(), /已有結果/);
+  f.app.renderContent(f.state, f.store.STEPS[3]);
+  assert.equal(f.$('[data-action="run-validate"]').classList.contains('btn--ghost'), true);
+});
+
+test('a collapsed validation step announces the same recovery action and clears it after a usable result', () => {
+  const f = remapAppFixture();
+  buildState(f, 3);
+  f.store.setStepIndex(3);
+  f.store.setStepFlowCollapsed(true);
+  const summary = () => {
+    f.app.renderContent(f.state, f.store.STEPS[3]);
+    return f.$('.stepflow-item--collapsed .stepflow-item__summary').textContent;
+  };
+  assert.match(summary(), /準備執行/);
+  const reason = '合成結果已過期，請按「重新執行驗證」。';
+  const previous = validationResultData('old');
+  previous.completenessTest.eligibility = { isEligible: false, reason };
+  f.store.setResult('validate', previous);
+  assert.equal(summary(), reason);
+  f.store.setResult('validate', validationResultData('new'));
+  assert.equal(summary(), '已完成資料驗證');
+});
+
+test('consecutive locked steps share one visible reason and retain each accessible explanation', () => {
+  const f = remapAppFixture();
+  for (const [level, reason] of [[0, '需先建立案件'], [1, '需先完成資料匯入'], [2, '需先確認配對']]) {
+    buildState(f, level);
+    f.store.setStepIndex(level);
+    f.app.renderContent(f.state, f.store.STEPS[level]);
+    const rows = f.$('[data-bind="content"]').querySelectorAll('.stepflow-item--locked');
+    assert.equal(rows.length, f.store.STEPS.length - level - 1);
+    const labels = rows.map(row => row.querySelector('.stepflow-item__reason'));
+    assert.ok(labels.every(label => label.textContent === reason));
+    assert.deepEqual(labels.map(label => !label.classList.contains('visually-hidden')), labels.map((_, i) => i === 0));
+  }
+});
+
 test('the collapsed current step shows the same status words', () => {
   const f = remapAppFixture();
   buildState(f, 2); f.store.setStepIndex(1); f.store.setStepFlowCollapsed(true);

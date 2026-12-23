@@ -300,7 +300,7 @@ public static partial class JetAuditProgram
             // 只支援目前的 INF 抽樣演算法版本。案件沒有記錄版本或版本不同時直接拒絕，不會改用目前的排序法重新抽樣。
             if (snapshot.SampleSeedVersion != InfSamplingPrf.CurrentAlgorithmVersion)
             {
-                // 開案與資料驗證前都已擋下抽樣設定不對的案件，畫面照正常操作走不到這裡。
+                // 開啟案件與資料驗證前都已擋下抽樣設定不對的案件，畫面照正常操作走不到這裡。
                 throw JetPayloadRejection.Create(JetErrorCodes.InvalidProjectSchema, "inf_algorithm_version_legacy");
             }
         }

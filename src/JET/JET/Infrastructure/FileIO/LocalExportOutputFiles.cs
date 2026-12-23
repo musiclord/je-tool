@@ -1,5 +1,3 @@
-using JET.Domain;
-
 namespace JET.Infrastructure;
 
 /// <summary>在本機的案件資料夾建立匯出用的輸出檔，報告暫存檔與科目配對範本的工作檔共用。</summary>

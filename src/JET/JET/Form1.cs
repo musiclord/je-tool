@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using JET.Application;
 using JET.Bridge;
@@ -23,16 +24,15 @@ namespace JET
         private readonly string _webViewUserDataFolder;
         private WebView2? _webView;
         private JetWebMessageBridge? _bridge;
-        private IDisposable? _shutdownExecutionLease;
         private bool _hostExitRequested;
-        private bool _frontendExitDispatchPending;
+        private long? _frontendExitRequestedAt;
         private bool _webViewUnusable;
         private bool _webViewUnresponsiveNoticeShown;
         internal const string WebViewInitializationFailureMessage =
             "JET 畫面無法啟動，請重新開啟 JET。";
         internal const string WebViewInitializationFailureSource = "Form1.WebViewInitialization";
         internal const string WebViewProcessFailureMessage =
-            "JET 畫面已中止，請重新開啟 JET，並確認最近一次操作的結果。";
+            "JET 畫面已中止，請重新開啟並確認最近一次操作的結果";
 
         internal static bool BrowserAcceleratorsEnabled
         {
@@ -49,9 +49,31 @@ namespace JET
         internal static bool RequiresWebViewRestart(CoreWebView2ProcessFailedKind kind) =>
             kind is CoreWebView2ProcessFailedKind.BrowserProcessExited or CoreWebView2ProcessFailedKind.RenderProcessExited;
 
+        /// <summary>
+        /// 使用者再按一次關閉鈕時，能不能不等前端回覆就直接關閉。<paramref name="waited"/> 是先前的離開要求已經等候的時間，
+        /// 沒有等候中的要求時是 null。前端正常時會立刻回覆，所以等候 5 秒以上才算卡住。
+        /// 使用者還沒看到沒有回應的提示時照舊等候，因為直接關閉會跳過未儲存內容的詢問。
+        /// </summary>
+        internal static bool CanCloseWithoutFrontendReply(TimeSpan? waited, bool unresponsiveNoticeShown) =>
+            waited >= TimeSpan.FromSeconds(5) && unresponsiveNoticeShown;
+
         public Form1()
         {
             _runtime = AppCompositionRoot.CreateRuntime(this, _eventPublisher);
+            _dispatcher = _runtime.Dispatcher;
+            _webViewUserDataFolder = GetDefaultWebViewUserDataFolder();
+
+            InitializeComponent();
+            ConfigureWindowChrome();
+            InitializeWebViewHost();
+        }
+
+        /// <summary>
+        /// 使用呼叫端建好的 runtime，其餘和正式的主視窗相同。
+        /// </summary>
+        internal Form1(JetApplicationRuntime runtime)
+        {
+            _runtime = runtime;
             _dispatcher = _runtime.Dispatcher;
             _webViewUserDataFolder = GetDefaultWebViewUserDataFolder();
 
@@ -160,6 +182,12 @@ namespace JET
         /// </summary>
         public void RequestExit()
         {
+            // 前端卡住時直接關閉視窗，WebView2 會在視窗拆除途中才結束等候中的腳本。這時視窗已經在關閉，不必再排一次。
+            if (IsDisposed || Disposing)
+            {
+                return;
+            }
+
             BeginInvoke((Action)(() =>
             {
                 _hostExitRequested = true;
@@ -312,47 +340,65 @@ namespace JET
                 return;
             }
 
-            if (_shutdownExecutionLease is null)
+            using var executionLease = _runtime.TryAcquireShutdownExecutionLease();
+            if (executionLease is null)
             {
-                _shutdownExecutionLease = _runtime.TryAcquireShutdownExecutionLease();
-                if (_shutdownExecutionLease is null)
+                e.Cancel = true;
+                _hostExitRequested = false;
+                if (e.CloseReason == CloseReason.WindowsShutDown)
                 {
-                    e.Cancel = true;
-                    _hostExitRequested = false;
-                    if (e.CloseReason == CloseReason.WindowsShutDown)
-                    {
-                        // Windows 關機或登出時作業還在進行：拒絕關機，把原因登記給 Windows，由關機畫面列出 JET 和這句話。
-                        // 回覆 Windows 之前不跳出對話框，以免對話框擋住這次回覆。
-                        ShutdownBlockReasonCreate(Handle, BusyExitMessage);
-                    }
-                    else if (_webViewUnusable)
-                    {
-                        MessageBox.Show(this, "JET 正在停止作業，完成後會關閉視窗。", "JET 正在停止作業");
-                    }
-                    else
-                    {
-                        NotifyBusyNativeExitAsync();
-                    }
-                    base.OnFormClosing(e);
-                    return;
+                    // Windows 關機或登出時作業還在進行：拒絕關機，把原因登記給 Windows，由關機畫面列出 JET 和這句話。
+                    // 回覆 Windows 之前不跳出對話框，以免對話框擋住這次回覆。
+                    ShutdownBlockReasonCreate(Handle, BusyExitMessage);
                 }
+                else if (_webViewUnusable)
+                {
+                    MessageBox.Show(this, "JET 正在停止作業，完成後會關閉視窗。", "JET 正在停止作業");
+                }
+                else
+                {
+                    NotifyBusyNativeExitAsync();
+                }
+                base.OnFormClosing(e);
+                return;
+            }
+
+            // 已經可以關閉，撤回先前關機時登記給 Windows 的原因。沒有登記過時撤回也沒有影響。
+            if (IsHandleCreated)
+            {
+                ShutdownBlockReasonDestroy(Handle);
             }
 
             try
             {
-                // 已經可以關閉，撤回先前關機時登記給 Windows 的原因。沒有登記過時撤回也沒有影響。
-                if (IsHandleCreated)
+                // Windows 關機時這裡只是在回答能不能關機，之後仍可能取消，所以等關機成立才由 OnFormClosed 釋放 runtime。
+                // 執行閘也在回答後就放開。JET 太久沒有回答時，Windows 不一定會再通知結果，繼續持有會讓 JET 不能再操作。
+                if (e.CloseReason != CloseReason.WindowsShutDown)
                 {
-                    ShutdownBlockReasonDestroy(Handle);
+                    _runtime.Dispose();
                 }
+            }
+            finally
+            {
+                base.OnFormClosing(e);
+            }
+        }
 
+        /// <summary>
+        /// Windows 關機成立時在這裡釋放 runtime。作業還在進行而 JET 拒絕關機，Windows 仍強制關機時也會走到這裡。
+        /// 其他關閉原因在 <see cref="OnFormClosing"/> 已經釋放過，重複釋放沒有影響。
+        /// </summary>
+        protected override void OnFormClosed(FormClosedEventArgs e)
+        {
+            try
+            {
+                // 作業還在進行時取不到執行閘，仍要釋放。釋放時會先取消作業，再等它結束。
+                using var executionLease = _runtime.TryAcquireShutdownExecutionLease();
                 _runtime.Dispose();
             }
             finally
             {
-                _shutdownExecutionLease?.Dispose();
-                _shutdownExecutionLease = null;
-                base.OnFormClosing(e);
+                base.OnFormClosed(e);
             }
         }
 
@@ -382,12 +428,18 @@ namespace JET
 
         private async void RequestFrontendExitAsync()
         {
-            if (_frontendExitDispatchPending)
+            if (_frontendExitRequestedAt is { } requestedAt)
             {
+                if (CanCloseWithoutFrontendReply(Stopwatch.GetElapsedTime(requestedAt), _webViewUnresponsiveNoticeShown))
+                {
+                    // 前端卡住而不會回覆，改成直接關閉。OnFormClosing 仍會先取共用的閘，作業還在進行時照樣不關閉。
+                    RequestExit();
+                }
+
                 return;
             }
 
-            _frontendExitDispatchPending = true;
+            _frontendExitRequestedAt = Stopwatch.GetTimestamp();
             try
             {
                 if (_webView?.CoreWebView2 is null)
@@ -398,6 +450,7 @@ namespace JET
 
                 var invoked = await _webView.CoreWebView2.ExecuteScriptAsync(
                     "(function () { if (window.JetUi && window.JetApi && window.JetApi.isReady && window.JetApi.isReady()) { window.JetUi.exitApp(); return true; } return false; })();");
+                _webViewUnresponsiveNoticeShown = false;
                 if (!string.Equals(invoked, "true", StringComparison.Ordinal))
                 {
                     // 前端還沒準備好時，沒有案件的 action 會和關閉交錯，所以直接關閉。下一次 OnFormClosing
@@ -412,7 +465,7 @@ namespace JET
             }
             finally
             {
-                _frontendExitDispatchPending = false;
+                _frontendExitRequestedAt = null;
             }
         }
 
@@ -420,10 +473,10 @@ namespace JET
         {
             // 作業還在進行時關閉視窗，提示交給畫面上「退出」與「回首頁」用的同一個前端函式。
             // 要說哪一句由前端依目前有沒有可以取消的作業決定，這裡不另寫句子。
-            // 前端還沒載入或沒有這個函式時，才跳出寫著 BusyExitMessage 的對話框。
+            // 前端還沒載入、沒有這個函式，或卡住而沒有回覆先前的離開要求時，才跳出寫著 BusyExitMessage 的對話框。
             try
             {
-                if (_webView?.CoreWebView2 is null)
+                if (_webView?.CoreWebView2 is null || _frontendExitRequestedAt is not null)
                 {
                     throw new InvalidOperationException("WebView is unavailable.");
                 }
@@ -437,6 +490,12 @@ namespace JET
             }
             catch (Exception)
             {
+                // 視窗拆除時，等候中的腳本才會結束。這時已經在關閉，不再顯示作業進行中的提示。
+                if (IsDisposed || Disposing)
+                {
+                    return;
+                }
+
                 MessageBox.Show(
                     this,
                     BusyExitMessage,
@@ -495,6 +554,8 @@ namespace JET
                 args.Handled = true;
             };
             _webView.CoreWebView2.ProcessFailed += OnWebViewProcessFailed;
+            // 前端送得出訊息，代表先前的卡住已經結束。下次再卡住時要重新提醒，關閉視窗時也不能沿用先前那一次的提示。
+            _webView.CoreWebView2.WebMessageReceived += (_, _) => _webViewUnresponsiveNoticeShown = false;
 
             _bridge = new JetWebMessageBridge(_webView.CoreWebView2, _dispatcher);
             _bridge.Attach();

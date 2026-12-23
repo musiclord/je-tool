@@ -78,6 +78,12 @@ public sealed record CommittedMapping(
     /// TB 配對與上次確認的配對沒有這份數字，是 null。
     /// </summary>
     public GlTotals? GlTotals { get; init; }
+
+    /// <summary>
+    /// 確認配對時寫入 GL 或 TB 的筆數，和那次確認配對回應的筆數相同，讀目前已確認的配對時一起帶出。
+    /// 上次確認的配對沒有這個數字，是 null。
+    /// </summary>
+    public long? ProjectedRowCount { get; init; }
 }
 
 public interface IMappingStateStore

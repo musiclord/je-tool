@@ -36,7 +36,7 @@ public interface ILockService
 }
 
 /// <summary>
-/// 刪除案件前取得互斥鎖的結果，取不到時立即回傳而不等待。刪案用的 lease 需要標記完成：
+/// 刪除案件前取得互斥鎖的結果，取不到時立即回傳而不等待。刪除案件用的 lease 需要標記完成：
 /// 資料庫還沒成功刪除就離開 lease 時，不能誤放掉目前 session 原本持有的案件鎖。刪除 commit 之後，由 handler 明確標記完成。
 /// </summary>
 public abstract record ProjectDeletionLockOutcome
@@ -49,14 +49,14 @@ public abstract record ProjectDeletionLockOutcome
         : ProjectDeletionLockOutcome;
 }
 
-/// <summary>刪案用的互斥 lease。只有資料庫刪除已經 commit 時才呼叫 <see cref="Complete"/>。</summary>
+/// <summary>刪除案件用的互斥 lease。只有資料庫刪除已經 commit 時才呼叫 <see cref="Complete"/>。</summary>
 public interface IProjectDeletionLockLease : IAsyncDisposable
 {
     void Complete();
 }
 
 /// <summary>
-/// project.delete 專用的互斥介面。它和一般的案件鎖分開，因為刪案的 lease 要等資料庫刪除成功才算完成，
+/// project.delete 專用的互斥介面。它和一般的案件鎖分開，因為刪除案件的 lease 要等資料庫刪除成功才算完成，
 /// 詳見 <see cref="IProjectDeletionLockLease"/>。SQLite 案件用和案件鎖同一把檔案鎖，保護閒置中的案件。
 /// </summary>
 public interface IProjectDeletionLockService

@@ -33,7 +33,7 @@ public sealed class JsonFileProjectStore(JetProjectFolder folder) : IProjectStor
         // 新案件先在同一個根目錄下建一個名稱不重複的暫存資料夾，把 project.json 完整寫好，
         // 再把暫存資料夾改名成正式的案件資料夾。改名成功的那一刻案件才算存在。
         // 寫入被取消或讀寫失敗時只清掉暫存資料夾，不會留下寫到一半的正式資料夾，讓同名案件之後永遠建不起來。
-        // 兩個建案同時用同一個名稱時，只有一方改名成功。
+        // 兩個建立案件的操作同時用同一個名稱時，只有一方改名成功。
         Directory.CreateDirectory(folder.RootPath);
         var stagingDirectory = Path.Combine(
             folder.RootPath,
@@ -41,7 +41,7 @@ public sealed class JsonFileProjectStore(JetProjectFolder folder) : IProjectStor
         Directory.CreateDirectory(stagingDirectory);
         try
         {
-            // 建案中的標記和 project.json 一起發布，資料庫建好、建案完成後才刪掉（見 JetProjectFolder.CreationMarkerFileName）。
+            // 「建立中」標記和 project.json 一起發布，資料庫建好、案件建立完成後才刪掉（見 JetProjectFolder.CreationMarkerFileName）。
             await File.WriteAllBytesAsync(
                 Path.Combine(stagingDirectory, JetProjectFolder.CreationMarkerFileName),
                 [],
@@ -151,8 +151,8 @@ public sealed class JsonFileProjectStore(JetProjectFolder folder) : IProjectStor
 
     /// <summary>
     /// 案件清單上本機案件的資料庫狀態：資料庫檔不見或是 0 位元組時回原因句，其餘回 null。
-    /// 建案中的標記還在時是上一次建案中斷，開案時會把初始化做完，照常列出。
-    /// 只看檔案在不在與大小，不開資料庫。檔案裡沒有資料表的情形在開案時檢查。
+    /// 「建立中」標記還在時是上一次建立案件中斷，開啟案件時會把初始化做完，照常列出。
+    /// 只看檔案在不在與大小，不開資料庫。檔案裡沒有資料表的情形在開啟案件時檢查。
     /// </summary>
     private string? LocalDatabaseProblem(string projectId, string databaseProvider)
     {
@@ -222,7 +222,7 @@ public sealed class JsonFileProjectStore(JetProjectFolder folder) : IProjectStor
     /// <summary>
     /// 這個資料夾是否確定是 DuckDB 或 SQL Server 案件：設定檔記錄了 SQLite 以外的種類，
     /// 或沒有記錄種類、資料夾裡只有 DuckDB 的資料庫檔。案件清單用它藏起讀不通的這種案件，
-    /// 建案用它說明名稱已被這種案件占用。判斷不出來或沒有這個資料夾時回傳 false。
+    /// 建立案件用它說明名稱已被這種案件占用。判斷不出來或沒有這個資料夾時回傳 false。
     /// </summary>
     public async Task<bool> IsRetiredProviderCaseAsync(string projectId, CancellationToken cancellationToken)
     {
@@ -359,7 +359,7 @@ public sealed class JsonFileProjectStore(JetProjectFolder folder) : IProjectStor
 
     /// <summary>
     /// 案件設定檔記著抽樣種子等設定。JET 寫好設定檔就設成唯讀，用其他程式修改它時會存不了檔，
-    /// JET 自己要換檔或刪除案件時才取消唯讀。設不成唯讀時不讓這次建案或儲存失敗，因為設定檔已經寫好，
+    /// JET 自己要換檔或刪除案件時才取消唯讀。設不成唯讀時不讓這次建立案件或儲存失敗，因為設定檔已經寫好，
     /// 下一次儲存會再設一次。設定檔不在時什麼都不做。
     /// </summary>
     private static void SetReadOnly(string path)
@@ -545,7 +545,7 @@ public sealed class JsonFileProjectStore(JetProjectFolder folder) : IProjectStor
                     throw ProjectReadError(projectId);
                 }
 
-                // 清單、開案與刪案都必須指向實際讀取的資料夾，不讓複本沿用原案的識別碼。
+                // 清單、開啟案件與刪除案件都必須指向實際讀取的資料夾，不讓複本沿用原案件的識別碼。
                 // 金額倍率缺少或無效時不補預設值，避免改變已存資料的金額。
                 // Windows 的同一資料夾不因請求使用不同大小寫而變成另一個案件，回傳的仍是設定中的正式識別碼。
                 if (!string.Equals(document.ProjectId, projectId, StringComparison.OrdinalIgnoreCase)

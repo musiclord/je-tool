@@ -54,7 +54,6 @@ internal sealed class ReportSheetWriter : IDisposable
     private readonly string _name;
     private readonly WorksheetPart _part;
     private readonly SpreadsheetXmlWriter _writer;
-    private readonly List<string> _merges = [];
     private readonly ReportSheetOptions? _options;
     private readonly Func<uint, uint> _mapStyle;
     private readonly SheetUsedRange _declaredRange;
@@ -156,8 +155,6 @@ internal sealed class ReportSheetWriter : IDisposable
         WriteRowCore(rowIndex, cells, height);
         _dataRows++;
     }
-
-    public void AddMerge(string range) => _merges.Add(range);
 
     public void Protect() => _protect = true;
 
@@ -335,17 +332,6 @@ internal sealed class ReportSheetWriter : IDisposable
                 SelectLockedCells = false,
                 SelectUnlockedCells = false
             }.WriteTo(_writer);
-        }
-
-        if (_merges.Count > 0)
-        {
-            var merges = new MergeCells { Count = (uint)_merges.Count };
-            foreach (var range in _merges)
-            {
-                merges.Append(new MergeCell { Reference = range });
-            }
-
-            merges.WriteTo(_writer);
         }
 
         if (_options?.PageMargins is { } margins)

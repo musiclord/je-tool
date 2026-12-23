@@ -125,7 +125,7 @@
 
   function scenarioSelectionHtml(state) {
     var scenarios = state.filter.savedScenarios || [];
-    var notice = Ui.FilterStep && Ui.FilterStep.hasUnsavedScenarioChanges && Ui.FilterStep.hasUnsavedScenarioChanges()
+    var notice = Ui.FilterStep && Ui.FilterStep.hasUnsavedConditions()
       ? '<p class="form-notice form-notice--warning" data-bind="export-unsaved-draft">' + Ui.esc(UNSAVED_DRAFT_NOTICE) + '</p>'
       : '';
     if (!scenarios.length) { return notice; }
@@ -161,29 +161,36 @@
     );
   }
 
-  // 沒有儲存情境時，每次匯出的情境版本都是空值。工作表筆數只跟著目前有效的那份底稿顯示。
+  // 工作表筆數只在目前有效的底稿就是這次匯出的那一份時顯示。
+  // 沒有已儲存的情境時，每次匯出的情境版本都是空值，分不出是哪一份底稿，所以比對 reportId。
   function sheetStatsHtml(currentWorkingPaper) {
     if (!currentWorkingPaper || !lastSheetStats || lastSheetStats.sheets.length === 0 || lastSheetStats.reportId !== currentWorkingPaper.reportId) { return ''; }
     var rows = lastSheetStats.sheets.map(function (sheet) {
       return '<tr><td>' + Ui.esc(sheet.sheetName) + '</td><td class="preview-table__amount">' +
         Ui.countText(sheet.rowsWritten) + '</td></tr>';
     }).join('');
+    // 版本紀錄把最新的底稿排在最上面，這張表卻在清單下方，所以寫出檔名，避免看成最下面那份底稿的列數。
     return (
-      '<div class="preview-table__wrap">' +
-        '<table class="preview-table">' +
-          '<thead><tr><th>工作表</th><th>資料列數</th></tr></thead>' +
-          '<tbody>' + rows + '</tbody>' +
-        '</table>' +
-      '</div>'
+      '<section class="sheet-counts" aria-labelledby="sheet-counts-heading">' +
+        '<h4 class="sheet-counts__title" id="sheet-counts-heading">本次匯出：' + Ui.esc(currentWorkingPaper.fileName) + '</h4>' +
+        '<div class="preview-table__wrap">' +
+          '<table class="preview-table">' +
+            '<thead><tr><th>工作表</th><th>資料列數</th></tr></thead>' +
+            '<tbody>' + rows + '</tbody>' +
+          '</table>' +
+        '</div>' +
+      '</section>'
     );
   }
 
-  /* 完成摘要：目前版本的工作底稿已經產生時（Ui.currentWorkingPaperReport），在這一步顯示完成狀態，
-     判斷方式和左側進度、流程總覽相同。流程只有六步，最後一步就是匯出底稿，STEPS、進入條件、進度儲存與 action
-     都沒有「完成」這一步。條件篩選報告是另外產出的報告，沒有它也會顯示完成。 */
-  function completionSummaryHtml(criteriaReport, currentWorkingPaper) {
-    if (!currentWorkingPaper) { return ''; }
-    var tags = (criteriaReport ? ['條件篩選報告', '工作底稿'] : ['工作底稿']).map(function (kind) {
+  /* 完成摘要：第六步完成時（Ui.stepComplete）顯示完成狀態，和左側進度、流程總覽用同一個判斷。
+     流程只有六步，最後一步就是匯出底稿，STEPS、進入條件、進度儲存與 action 都沒有「完成」這一步。預篩選報告與條件篩選報告是另外產出的報告，沒有它們也會顯示完成，有目前版本時一起列出。 */
+  function completionSummaryHtml(state, criteriaReport) {
+    if (!Ui.stepComplete(state, Store.STEPS.length - 1)) { return ''; }
+    var prescreen = state.staleState.prescreen ? null : state.results.prescreen;
+    var prescreenReport = prescreen && prescreen.resultRef &&
+      Ui.findCurrentReport(state, 'prescreenReport', { prescreenResultId: prescreen.resultRef.resultId });
+    var tags = [prescreenReport && '預篩選報告', criteriaReport && '條件篩選報告', '工作底稿'].filter(Boolean).map(function (kind) {
       return '<span class="completion__tag">' + Ui.esc(kind) + '</span>';
     }).join('、');
     return (
@@ -230,7 +237,7 @@
       '<div class="panel" data-motion-key="export-panel">' +
         '<h2 class="panel__title">匯出底稿</h2>' +
         (needsScenarioResave ? Ui.filterScenarioProblemsHtml(state) : '') +
-        completionSummaryHtml(criteriaReport, currentWorkingPaper) +
+        completionSummaryHtml(state, criteriaReport) +
         scenarioSelectionHtml(state) +
         prescreenExportOptionHtml(prescreenPlan) +
         '<div class="panel__actions export-actions">' +
@@ -392,11 +399,14 @@
       }
 
       // 要先補跑預篩選、第四步又有還沒儲存的科目分類時，和第四步的「執行預篩選」一樣先問。
-      // 選「儲存並繼續」會清掉已儲存情境，這次匯出就不再送出。
+      // 選「儲存並繼續」會清掉已儲存情境，這次匯出就不再送出，因為產生的底稿會少了使用者勾選的情境。
       if (plan.needsRun && Ui.pendingAccountCategoryCount()) {
-        Ui.confirmPendingAccountCategories('預篩選只會使用已儲存的分類。', '先不儲存').then(function (proceed) {
+        Ui.confirmPendingAccountCategories('不儲存就執行預篩選會沿用 {count} 個科目原本的分類', '先不儲存').then(function (proceed) {
           var latest = Store.getState();
-          if (proceed && latest.project === project && filterRevision(latest) === payload.scenarioRevision) { exportWithPrescreen(); }
+          if (!proceed || latest.project !== project) { return; }
+          if (filterRevision(latest) === payload.scenarioRevision) { exportWithPrescreen(); return; }
+          Store.setOperationFailure({ label: '產生工作底稿', level: 'warn', stepIndex: latest.currentStepIndex,
+            message: '篩選情境已清除，請重新設定後再產生工作底稿' });
         });
         return;
       }

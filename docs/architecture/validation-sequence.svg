@@ -1,0 +1,86 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="816pt" height="545pt" viewBox="-6 -6 816 545" font-family="'Segoe UI','Microsoft JhengHei',sans-serif"><title>資料驗證循序圖</title><rect x="-6" y="-6" width="816" height="545" fill="#FFFFFF"/><g id="title"><text x="0" y="15.25" text-anchor="start" font-size="15" font-weight="700" fill="#25303B">資料驗證循序圖</text></g>
+<g id="user"><g fill="none" stroke="#25303B" stroke-width="1.2"><ellipse cx="17" cy="27.5" rx="3.5" ry="3.5" fill="#FFFFFF"/><path d="M17 31V42.67M10 33.33H24M17 42.67L10 52M17 42.67L24 52"/></g><text x="17" y="64.67" text-anchor="middle" font-size="10.5" font-weight="700" fill="#25303B">使用者</text></g>
+<g id="frontend"><rect x="44" y="24" width="112" height="42" fill="#E6EEF6" stroke="#3C5C7C" stroke-width="0.9"/><text x="100" y="43.17" text-anchor="middle" font-size="10.5" font-weight="700" fill="#25303B">wwwroot</text><text x="100" y="54.8" text-anchor="middle" font-size="8" fill="#45515D">HTML、CSS、JavaScript</text></g>
+<g id="bridge"><rect x="170" y="24" width="112" height="42" fill="#E6EEF6" stroke="#3C5C7C" stroke-width="0.9"/><text x="226" y="37.67" text-anchor="middle" font-size="10.5" font-weight="700" fill="#25303B">Bridge</text><text x="226" y="49.3" text-anchor="middle" font-size="8" fill="#45515D">JetWebMessageBridge</text><text x="226" y="60.3" text-anchor="middle" font-size="8" fill="#45515D">ActionDispatcher</text></g>
+<g id="app"><rect x="296" y="24" width="112" height="42" fill="#E6EEF6" stroke="#3C5C7C" stroke-width="0.9"/><text x="352" y="43.17" text-anchor="middle" font-size="10.5" font-weight="700" fill="#25303B">Application</text><text x="352" y="54.8" text-anchor="middle" font-size="8" fill="#45515D">ValidateRunHandler</text></g>
+<g id="auditcore"><rect x="436" y="24" width="112" height="42" fill="#E6EEF6" stroke="#3C5C7C" stroke-width="0.9"/><text x="492" y="37.67" text-anchor="middle" font-size="10.5" font-weight="700" fill="#25303B">AuditCore</text><text x="492" y="49.3" text-anchor="middle" font-size="8" fill="#45515D">JetAuditProgram</text><text x="492" y="60.3" text-anchor="middle" font-size="8" fill="#45515D">ValidationProcedures 等</text></g>
+<g id="persistence"><rect x="558" y="24" width="124" height="42" fill="#E6EEF6" stroke="#3C5C7C" stroke-width="0.9"/><text x="620" y="37.67" text-anchor="middle" font-size="10.5" font-weight="700" fill="#25303B">Persistence、Sql</text><text x="620" y="49.3" text-anchor="middle" font-size="8" fill="#45515D">LocalValidationRunRepository</text><text x="620" y="60.3" text-anchor="middle" font-size="8" fill="#45515D">JsonFileProjectStore 等</text></g>
+<g id="boundary.case"><rect x="692" y="24" width="112" height="42" fill="none" stroke="#5C7A6E" stroke-width="1" stroke-dasharray="2,2.5"/><text x="748" y="43.17" text-anchor="middle" font-size="10.5" font-weight="700" fill="#25303B">案件資料夾</text><text x="748" y="54.8" text-anchor="middle" font-size="8" fill="#45515D">jet.db、project.json</text></g>
+<g id="life.user"><polyline points="17,68 17,513" fill="none" stroke="#8894A0" stroke-width="0.8" stroke-dasharray="3,3"/></g>
+<g id="life.frontend"><polyline points="100,66 100,513" fill="none" stroke="#8894A0" stroke-width="0.8" stroke-dasharray="3,3"/></g>
+<g id="life.bridge"><polyline points="226,66 226,513" fill="none" stroke="#8894A0" stroke-width="0.8" stroke-dasharray="3,3"/></g>
+<g id="life.app"><polyline points="352,66 352,513" fill="none" stroke="#8894A0" stroke-width="0.8" stroke-dasharray="3,3"/></g>
+<g id="life.auditcore"><polyline points="492,66 492,513" fill="none" stroke="#8894A0" stroke-width="0.8" stroke-dasharray="3,3"/></g>
+<g id="life.persistence"><polyline points="620,66 620,513" fill="none" stroke="#8894A0" stroke-width="0.8" stroke-dasharray="3,3"/></g>
+<g id="life.boundary.case"><polyline points="748,66 748,513" fill="none" stroke="#8894A0" stroke-width="0.8" stroke-dasharray="3,3"/></g>
+<g id="frame.tx"><rect x="290" y="207" width="514" height="176" fill="none" stroke="#66717B" stroke-width="0.9"/></g>
+<g id="frame.tx.tag"><rect x="290" y="207" width="56" height="14" fill="#FFFFFF" stroke="#66717B" stroke-width="0.9"/><text x="318" y="217.15" text-anchor="middle" font-size="9" font-weight="700" fill="#25303B">transaction</text></g>
+<g id="frame.tx.if"><rect x="359" y="208.5" width="92.41" height="10.5" fill="#FFFFFF"/><text x="360" y="217.65" text-anchor="start" font-size="9" fill="#25303B">失敗時 jet.db 全部復原</text></g>
+<g id="frame.loop"><rect x="366" y="226" width="430" height="66" fill="none" stroke="#66717B" stroke-width="0.9"/></g>
+<g id="frame.loop.tag"><rect x="366" y="226" width="30" height="14" fill="#FFFFFF" stroke="#66717B" stroke-width="0.9"/><text x="381" y="236.15" text-anchor="middle" font-size="9" font-weight="700" fill="#25303B">loop</text></g>
+<g id="frame.loop.if"><rect x="401" y="227.5" width="38" height="10.5" fill="#FFFFFF"/><text x="402" y="236.65" text-anchor="start" font-size="9" fill="#25303B">各項查詢</text></g>
+<g id="active.frontend.88"><rect x="97" y="88" width="6" height="417.5" fill="#E6EEF6" stroke="#3C5C7C" stroke-width="0.7"/></g>
+<g id="active.bridge.102.5"><rect x="223" y="102.5" width="6" height="403" fill="#E6EEF6" stroke="#3C5C7C" stroke-width="0.7"/></g>
+<g id="active.app.141"><rect x="349" y="141" width="6" height="321.5" fill="#E6EEF6" stroke="#3C5C7C" stroke-width="0.7"/></g>
+<g id="active.persistence.160"><rect x="617" y="160" width="6" height="9.5" fill="#E6EEF6" stroke="#3C5C7C" stroke-width="0.7"/></g>
+<g id="active.auditcore.179"><rect x="489" y="179" width="6" height="10" fill="#E6EEF6" stroke="#3C5C7C" stroke-width="0.7"/></g>
+<g id="active.persistence.198.5"><rect x="617" y="198.5" width="6" height="206.5" fill="#E6EEF6" stroke="#3C5C7C" stroke-width="0.7"/></g>
+<g id="active.auditcore.246.5"><rect x="489" y="246.5" width="6" height="9.5" fill="#E6EEF6" stroke="#3C5C7C" stroke-width="0.7"/></g>
+<g id="active.boundary.case.265.5"><rect x="745" y="265.5" width="6" height="19.5" fill="#EDF3F0" stroke="#5C7A6E" stroke-width="0.7"/></g>
+<g id="active.app.313.5"><rect x="353" y="313.5" width="6" height="38.5" fill="#E6EEF6" stroke="#3C5C7C" stroke-width="0.7"/></g>
+<g id="active.auditcore.333"><rect x="489" y="333" width="6" height="9.5" fill="#E6EEF6" stroke="#3C5C7C" stroke-width="0.7"/></g>
+<g id="active.boundary.case.371"><rect x="745" y="371" width="6" height="6" fill="#EDF3F0" stroke="#5C7A6E" stroke-width="0.7"/></g>
+<g id="active.persistence.424"><rect x="617" y="424" width="6" height="24" fill="#E6EEF6" stroke="#3C5C7C" stroke-width="0.7"/></g>
+<g id="active.boundary.case.443"><rect x="745" y="443" width="6" height="7.5" fill="#EDF3F0" stroke="#5C7A6E" stroke-width="0.7"/></g>
+<g id="active.persistence.481.5"><rect x="617" y="481.5" width="6" height="9.5" fill="#E6EEF6" stroke="#3C5C7C" stroke-width="0.7"/></g>
+<g id="step.press"><polyline points="17,88 91,88" fill="none" stroke="#34475A" stroke-width="1"/><polygon points="97,88 90,91 90,85" fill="#34475A"/></g>
+<g id="step.press.label"><rect x="22.87" y="75" width="70.25" height="9.5" fill="#FFFFFF"/><text x="58" y="83.47" text-anchor="middle" font-size="8.5" fill="#25303B">1. 按「執行驗證」</text></g>
+<g id="step.request"><polyline points="103,102.5 222.5,102.5" fill="none" stroke="#34475A" stroke-width="1"/><polyline points="216.5,105.7 223,102.5 216.5,99.3" fill="none" stroke="#34475A" stroke-width="1"/></g>
+<g id="step.request.label"><rect x="117.67" y="89.5" width="90.67" height="9.5" fill="#FFFFFF"/><text x="163" y="97.97" text-anchor="middle" font-size="8.5" fill="#25303B">2. validate.run 傳送請求</text></g>
+<g id="step.lock"><polyline points="229,109.5 246,109.5 246,119.5 235,119.5" fill="none" stroke="#34475A" stroke-width="1"/><polygon points="229,119.5 236,116.5 236,122.5" fill="#34475A"/></g>
+<g id="step.lock.label"><rect x="249" y="109" width="125.68" height="9.5" fill="#FFFFFF"/><text x="250" y="117.47" text-anchor="start" font-size="8.5" fill="#25303B">3. TryAcquire() 擋下其他寫入作業</text></g>
+<g id="step.dispatch"><polyline points="229,141 343,141" fill="none" stroke="#34475A" stroke-width="1"/><polygon points="349,141 342,144 342,138" fill="#34475A"/></g>
+<g id="step.dispatch.label"><rect x="238.59" y="128" width="100.83" height="9.5" fill="#FFFFFF"/><text x="289" y="136.47" text-anchor="middle" font-size="8.5" fill="#25303B">4. HandleAsync() 背景執行</text></g>
+<g id="step.read-state"><polyline points="355,160 611,160" fill="none" stroke="#34475A" stroke-width="1"/><polygon points="617,160 610,163 610,157" fill="#34475A"/></g>
+<g id="step.read-state.label"><rect x="375.66" y="147" width="132.68" height="9.5" fill="#FFFFFF"/><text x="442" y="155.47" text-anchor="middle" font-size="8.5" fill="#25303B">5. FindAsync() 讀取欄位配對與設定</text></g>
+<g id="step.plan"><polyline points="355,179 483,179" fill="none" stroke="#34475A" stroke-width="1"/><polygon points="489,179 482,182 482,176" fill="#34475A"/></g>
+<g id="step.plan.label"><rect x="387.92" y="166" width="68.17" height="9.5" fill="#FFFFFF"/><text x="422" y="174.47" text-anchor="middle" font-size="8.5" fill="#25303B">6. Plan() 規劃查核</text></g>
+<g id="step.execute"><polyline points="355,198.5 611,198.5" fill="none" stroke="#34475A" stroke-width="1"/><polygon points="617,198.5 610,201.5 610,195.5" fill="#34475A"/></g>
+<g id="step.execute.label"><rect x="363.07" y="185.5" width="119.86" height="9.5" fill="#FFFFFF"/><text x="423" y="193.97" text-anchor="middle" font-size="8.5" fill="#25303B">7. ExecuteAsync() 執行查核計畫</text></g>
+<g id="step.get-sql"><polyline points="617,246.5 501,246.5" fill="none" stroke="#34475A" stroke-width="1"/><polygon points="495,246.5 502,243.5 502,249.5" fill="#34475A"/></g>
+<g id="step.get-sql.label"><rect x="520.75" y="233.5" width="70.51" height="9.5" fill="#FFFFFF"/><text x="556" y="241.97" text-anchor="middle" font-size="8.5" fill="#25303B">8. 取得條件與 SQL</text></g>
+<g id="step.run-sql"><polyline points="623,265.5 739,265.5" fill="none" stroke="#34475A" stroke-width="1"/><polygon points="745,265.5 738,268.5 738,262.5" fill="#34475A"/></g>
+<g id="step.run-sql.label"><rect x="661.5" y="252.5" width="45.01" height="9.5" fill="#FFFFFF"/><text x="684" y="260.98" text-anchor="middle" font-size="8.5" fill="#25303B">9. 執行 SQL</text></g>
+<g id="step.rows"><polyline points="745,285 623.5,285" fill="none" stroke="#34475A" stroke-width="0.9" stroke-dasharray="4,2.5"/><polyline points="629.5,281.8 623,285 629.5,288.2" fill="none" stroke="#34475A" stroke-width="0.9"/></g>
+<g id="step.rows.label"><rect x="646.58" y="272" width="74.84" height="9.5" fill="#FFFFFF"/><text x="684" y="280.48" text-anchor="middle" font-size="8.5" fill="#25303B">10. 筆數與部分明細</text></g>
+<g id="step.judge-request"><polyline points="617,313.5 365,313.5" fill="none" stroke="#34475A" stroke-width="1"/><polygon points="359,313.5 366,310.5 366,316.5" fill="#34475A"/></g>
+<g id="step.judge-request.label"><rect x="373.61" y="300.5" width="136.78" height="9.5" fill="#FFFFFF"/><text x="442" y="308.98" text-anchor="middle" font-size="8.5" fill="#25303B">11. 回呼 finalize(facts) 判定查詢結果</text></g>
+<g id="step.judge"><polyline points="359,333 483,333" fill="none" stroke="#34475A" stroke-width="1"/><polygon points="489,333 482,336 482,330" fill="#34475A"/></g>
+<g id="step.judge.label"><rect x="371.23" y="320" width="101.54" height="9.5" fill="#FFFFFF"/><text x="422" y="328.48" text-anchor="middle" font-size="8.5" fill="#25303B">12. Finalize() 判定各項狀態</text></g>
+<g id="step.record"><polyline points="359,352 616.5,352" fill="none" stroke="#34475A" stroke-width="0.9" stroke-dasharray="4,2.5"/><polyline points="610.5,355.2 617,352 610.5,348.8" fill="none" stroke="#34475A" stroke-width="0.9"/></g>
+<g id="step.record.label"><rect x="371.78" y="339" width="100.45" height="9.5" fill="#FFFFFF"/><text x="422" y="347.48" text-anchor="middle" font-size="8.5" fill="#25303B">13. ResultRecord 驗證摘要</text></g>
+<g id="step.commit"><polyline points="623,371 739,371" fill="none" stroke="#34475A" stroke-width="1"/><polygon points="745,371 738,374 738,368" fill="#34475A"/></g>
+<g id="step.commit.label"><rect x="644.89" y="347" width="78.22" height="20.5" fill="#FFFFFF"/><text x="684" y="355.48" text-anchor="middle" font-size="8.5" fill="#25303B">14. 寫入結果</text><text x="684" y="366.48" text-anchor="middle" font-size="8.5" fill="#25303B">CommitAsync() 提交</text></g>
+<g id="step.saved"><polyline points="617,405 355.5,405" fill="none" stroke="#34475A" stroke-width="0.9" stroke-dasharray="4,2.5"/><polyline points="361.5,401.8 355,405 361.5,408.2" fill="none" stroke="#34475A" stroke-width="0.9"/></g>
+<g id="step.saved.label"><rect x="383.28" y="392" width="117.45" height="9.5" fill="#FFFFFF"/><text x="442" y="400.48" text-anchor="middle" font-size="8.5" fill="#25303B">15. ResultRecord 已存好的摘要</text></g>
+<g id="step.advance"><polyline points="355,424 611,424" fill="none" stroke="#34475A" stroke-width="1"/><polygon points="617,424 610,427 610,421" fill="#34475A"/></g>
+<g id="step.advance.label"><rect x="372.71" y="411" width="138.59" height="9.5" fill="#FFFFFF"/><text x="442" y="419.48" text-anchor="middle" font-size="8.5" fill="#25303B">16. SaveAsync() 必要時更新案件進度</text></g>
+<g id="step.write-settings"><polyline points="623,443 739,443" fill="none" stroke="#34475A" stroke-width="1"/><polygon points="745,443 738,446 738,440" fill="#34475A"/></g>
+<g id="step.write-settings.label"><rect x="644.9" y="430" width="78.21" height="9.5" fill="#FFFFFF"/><text x="684" y="438.48" text-anchor="middle" font-size="8.5" fill="#25303B">17. 寫回 project.json</text></g>
+<g id="step.done"><polyline points="349,462.5 229.5,462.5" fill="none" stroke="#34475A" stroke-width="0.9" stroke-dasharray="4,2.5"/><polyline points="235.5,459.3 229,462.5 235.5,465.7" fill="none" stroke="#34475A" stroke-width="0.9"/></g>
+<g id="step.done.label"><rect x="239.82" y="449.5" width="98.36" height="9.5" fill="#FFFFFF"/><text x="289" y="457.98" text-anchor="middle" font-size="8.5" fill="#25303B">18. JsonElement 驗證摘要</text></g>
+<g id="step.checkpoint"><polyline points="229,481.5 611,481.5" fill="none" stroke="#34475A" stroke-width="1"/><polygon points="617,481.5 610,484.5 610,478.5" fill="#34475A"/></g>
+<g id="step.checkpoint.label"><rect x="243.03" y="468.5" width="157.93" height="9.5" fill="#FFFFFF"/><text x="322" y="476.98" text-anchor="middle" font-size="8.5" fill="#25303B">19. CheckpointAsync() 將 WAL 併回 jet.db</text></g>
+<g id="step.response"><polyline points="223,505.5 103.5,505.5" fill="none" stroke="#34475A" stroke-width="1"/><polyline points="109.5,502.3 103,505.5 109.5,508.7" fill="none" stroke="#34475A" stroke-width="1"/></g>
+<g id="step.response.label"><rect x="106.99" y="481.5" width="112.01" height="20.5" fill="#FFFFFF"/><text x="163" y="489.98" text-anchor="middle" font-size="8.5" fill="#25303B">20. PostWebMessageAsJson()</text><text x="163" y="500.98" text-anchor="middle" font-size="8.5" fill="#25303B">回傳驗證摘要</text></g>
+<g id="legend"><text x="0" y="529.15" text-anchor="start" font-size="9" font-weight="700" fill="#25303B">圖例</text></g>
+<g id="legend.component"><rect x="28" y="520" width="22" height="12" fill="#E6EEF6" stroke="#3C5C7C" stroke-width="0.9"/></g>
+<g id="legend.component.text"><text x="54" y="529.65" text-anchor="start" font-size="9" fill="#25303B">JET 元件</text></g>
+<g id="legend.storage"><rect x="103.64" y="520" width="22" height="12" fill="none" stroke="#5C7A6E" stroke-width="1" stroke-dasharray="2,2.5"/></g>
+<g id="legend.storage.text"><text x="129.64" y="529.65" text-anchor="start" font-size="9" fill="#25303B">資料夾</text></g>
+<g id="legend.sync"><polyline points="170.64,526 190.64,526" fill="none" stroke="#34475A" stroke-width="1"/><polygon points="196.64,526 189.64,529 189.64,523" fill="#34475A"/></g>
+<g id="legend.sync.text"><text x="200.64" y="529.65" text-anchor="start" font-size="9" fill="#25303B">呼叫並等待</text></g>
+<g id="legend.async"><polyline points="259.64,526 285.14,526" fill="none" stroke="#34475A" stroke-width="1"/><polyline points="279.14,529.2 285.64,526 279.14,522.8" fill="none" stroke="#34475A" stroke-width="1"/></g>
+<g id="legend.async.text"><text x="289.64" y="529.65" text-anchor="start" font-size="9" fill="#25303B">非同步訊息</text></g>
+<g id="legend.reply"><polyline points="348.64,526 374.14,526" fill="none" stroke="#34475A" stroke-width="0.9" stroke-dasharray="4,2.5"/><polyline points="368.14,529.2 374.64,526 368.14,522.8" fill="none" stroke="#34475A" stroke-width="0.9"/></g>
+<g id="legend.reply.text"><text x="378.64" y="529.65" text-anchor="start" font-size="9" fill="#25303B">回覆</text></g></svg>

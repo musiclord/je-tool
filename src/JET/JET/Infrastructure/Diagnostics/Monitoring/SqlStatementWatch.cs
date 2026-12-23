@@ -26,7 +26,6 @@ public sealed class SqlStatementWatch
     private long _callStartedTimestamp;
     private int _step;
     private long _sqlTicks;
-    private long _longestCallTicks;
     private long _rowsRead;
     private int _finished;
 
@@ -54,8 +53,6 @@ public sealed class SqlStatementWatch
     internal SqlStep Step => (SqlStep)Volatile.Read(ref _step);
 
     internal long SqlTicks => Interlocked.Read(ref _sqlTicks);
-
-    internal long LongestCallTicks => Interlocked.Read(ref _longestCallTicks);
 
     internal long RowsRead => Interlocked.Read(ref _rowsRead);
 
@@ -87,11 +84,6 @@ public sealed class SqlStatementWatch
 
         var ticks = Stopwatch.GetTimestamp() - started;
         Interlocked.Add(ref _sqlTicks, ticks);
-        if (ticks > Interlocked.Read(ref _longestCallTicks))
-        {
-            Interlocked.Exchange(ref _longestCallTicks, ticks);
-        }
-
         Operation?.AddSqlTicks(ticks);
     }
 

@@ -38,13 +38,13 @@ public sealed class ProjectHandlersTests
         Assert.True(File.Exists(Path.Combine(projectDir, "project.json")));
         Assert.True(File.Exists(Path.Combine(projectDir, "jet.db")));
 
-        // 建案後 session 已經設定好，不必先 load 就能使用 dev.db.overview。
+        // 建立案件後 session 已經設定好，不必先 load 就能使用 dev.db.overview。
         var overview = await host.DispatchAsync("dev.db.overview");
         Assert.True(overview.GetProperty("tables").GetArrayLength() >= 7);
     }
 
     /// <summary>
-    /// 每個案件各自的 INF 抽樣種子在建案時隨機產生一次，寫進 project.json 的 sampleSeed，
+    /// 每個案件各自的 INF 抽樣種子在建立案件時隨機產生一次，寫進 project.json 的 sampleSeed，
     /// 值落在 [1, 2147483646]，避開 0 與 SQL 模數 2147483647 的倍數，同時寫入
     /// 目前的 sampleSeedVersion。缺少版本的 project.json 在讀取時就會被拒絕。
     /// 這裡直接讀 project.json 的原始 JSON 來斷言，不依賴 ProjectDocument 型別。
@@ -71,7 +71,7 @@ public sealed class ProjectHandlersTests
             doc.RootElement.GetProperty("sampleSeedVersion").GetInt32());
     }
 
-    /// <summary>兩次獨立建案的種子不同，表示每次建案都重新隨機產生，沒有共用一個全域常數。兩個種子剛好相同的機率極小，可以接受，遇到時重跑就會通過。</summary>
+    /// <summary>兩次獨立建立案件的種子不同，表示每次建立案件都重新隨機產生，沒有共用一個全域常數。兩個種子剛好相同的機率極小，可以接受，遇到時重跑就會通過。</summary>
     [Fact]
     public async Task Create_TwoProjects_HaveDistinctSampleSeeds()
     {

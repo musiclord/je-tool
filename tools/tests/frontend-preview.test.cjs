@@ -164,6 +164,10 @@ test('page reuses current production scripts and does not install preview into p
   assert.match(html, /data-preview-mode="worst-input"/);
   const productIndex = fs.readFileSync(path.join(root, 'src/JET/JET/wwwroot/index.html'), 'utf8');
   assert.ok(!productIndex.includes('/preview/'));
+  const policy = source => /http-equiv="Content-Security-Policy" content="([^"]*)"/.exec(source)[1];
+  assert.match(policy(productIndex), /connect-src 'none'/);
+  assert.equal(policy(html), policy(productIndex).replace("connect-src 'none'", "connect-src 'self'"));
+  assert.ok(!html.includes('<style'), 'inline style blocks are not applied under the content security policy');
   assert.ok(!fs.existsSync(path.join(root, 'src/JET/JET/wwwroot/fixtures.json')));
 });
 
@@ -241,6 +245,7 @@ test('server exposes only preview resources, never repository or write endpoints
     assert.equal(await request('/runtime/css/app.css'), 200);
     assert.equal(await request('/preview/replay.js'), 200);
     assert.equal(await request('/preview/worst-case.js'), 200);
+    assert.equal(await request('/preview/preview.css'), 200);
     assert.equal(await request('/.git/config'), 404);
     assert.equal(await request('/runtime/%2e%2e/%2e%2e/AGENTS.md'), 409);
     assert.equal(await request('/runtime/css/app.css', 'POST'), 405);

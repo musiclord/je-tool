@@ -72,7 +72,7 @@
     resetExpanded();
   });
 
-  // 成功匯入後，依這次回應換掉那一項的開著檔案提醒，這次沒有提醒時拿掉舊的。
+  // 來源檔正被其他程式開啟時，後端會在匯入的回應裡附上提醒。成功匯入後，用這次的提醒換掉同一項資料原本的提醒，這次沒有提醒時就清掉舊的。
   function rememberOpenElsewhere(key, data) {
     var warnings = data && Array.isArray(data.openElsewhereWarnings) ? data.openElsewhereWarnings : [];
     if (warnings.length) { openElsewhere[key] = warnings.slice(); } else { delete openElsewhere[key]; }
@@ -104,7 +104,7 @@
     container.innerHTML =
       '<div class="panel" data-motion-key="import-panel">' +
         '<h2 class="panel__title">匯入資料</h2>' +
-        Ui.downstreamResetNoticeHtml(state) +
+        Ui.downstreamResetNoticeHtml(state, { clearsAccountMapping: true }) +
         '<div class="import-tasklist">' +
           datasetTask('gl', 'GL (總帳明細)', imp.gl) +
           datasetTask('tb', 'TB (試算表)', imp.tb) +
@@ -120,6 +120,8 @@
     bindAuthorizedPreparerCard(container);
     bindCalendarCard(container);
     Ui.bindStepFooter(container);
+    Ui.setStepEditing(container, (wizard.kind && expanded[wizard.kind]) ||
+      (preparerDraft && expanded.authorizedPreparer) || (expanded.tb && !imp.tb));
   }
 
   /* ---- 任務清單（把四張卡片收成四列，展開時才嵌入完整的卡片）------------- */
@@ -335,8 +337,8 @@
         if (global.JetMotion && typeof global.JetMotion.removing === 'function') {
           global.JetMotion.removing({ keys: ['preparer-summary', 'preparer-preview-action', 'preparer-clear-action'], wait: 15000 });
         }
+        // 移除的是已匯入的清單。使用者可能已經選好接著要匯入的新檔案，所以 preparerDraft 留著。
         return global.JetApi.importAuthorizedPreparerClear({}).then(function (result) {
-          preparerDraft = null;
           delete openElsewhere.authorizedPreparer;
           Store.setAuthorizedPreparerState(null);
           Store.applyMutationEffects(result);
@@ -415,7 +417,7 @@
         '<h3 class="import-card__title">國定假日與補班日</h3>' +
         // 開著檔案的提醒只在日曆已匯入時才畫。畫面上沒有會清掉日曆的操作，這裡和科目配對托盤用同一個原則。
         (calendar && calendar.calendarImported ? openElsewhereHtml('holiday') + openElsewhereHtml('makeupDay') : '') +
-        '<p class="calendar-nonworking__hint">國定假日清單讀 Date_of_Holiday 欄，補班日清單讀 Date_of_MakeUpday 欄，日期格式 2026-12-31</p>' +
+        '<p class="calendar-nonworking__hint">國定假日清單讀 Date_of_Holiday 欄，補班日清單讀 Date_of_MakeUpday 欄，日期格式 2026-12-31，欄名放在第 2 列</p>' +
         '<div class="import-card__actions">' +
           '<button type="button" class="btn btn--ghost" data-action="import-holiday">上傳國定假日清單</button>' +
           '<button type="button" class="btn btn--ghost" data-action="import-makeup">上傳補班日清單</button>' +
@@ -582,7 +584,7 @@
   function summaryFaceHtml(kind, info) {
     var justBadge = '';
     if (justImported && justImported.kind === kind) {
-      var label = justImported.mode === 'append' ? '剛剛加入新檔' : '剛剛重新匯入';
+      var label = justImported.mode === 'append' ? '剛剛加入新檔' : (justImported.first ? '剛剛匯入' : '剛剛重新匯入');
       justBadge = '<p class="import-card__just" data-bind="just-imported-' + kind + '" data-motion-key="' + Ui.esc('just-' + kind) + '">' +
         '<span class="import-card__just-mark" aria-hidden="true">✓</span> ' + label + '</p>';
     }
@@ -733,7 +735,7 @@
           (failed
             ? '<p class="pending-row__error" role="alert" data-motion-key="' + Ui.esc('pending-error-' + pendingMotionKey(item)) + '">' +
                 '<span class="pending-row__error-title">讀不出檔案</span>' +
-                '<span class="pending-row__error-reason">' + Ui.esc(item.inspectError) +
+                '<span class="pending-row__error-reason">' + Ui.esc(pendingErrorReason(item)) +
                 Ui.esc(retryHintAfter(item.inspectError,
                   item.inspectErrorCode === 'empty_workbook' ? ''
                     : item.fileType === 'csv' ? '可改選編碼或分隔符重試'
@@ -805,6 +807,13 @@
   // 從來沒有檢視成功的來源沒有工作表可選，維持只顯示「重新檢視」。
   function keepsHeaderRowOnError(item) {
     return item.fileType !== 'csv' && item.fileType !== 'access' && !!item.sheetName;
+  }
+
+  // 文字檔讀不到任何內容時，原因指向畫面上「欄名在第幾列」那一格。後端不知道畫面有沒有這一格，所以由這裡寫。
+  function pendingErrorReason(item) {
+    return item.inspectErrorCode === 'empty_workbook' && item.fileType === 'csv' && (item.headerRow || 1) === 1
+      ? '檔案「' + item.fileName + '」找不到欄名，請確認「欄名在第幾列」'
+      : item.inspectError;
   }
 
   // 重試提示接在失敗原因後面。原因以中文句號結尾時直接接上，其他原因中間隔一個空格。
@@ -924,7 +933,7 @@
       confirmBtn.addEventListener('click', function () {
         // 匯入會清除第四步已儲存和未儲存的科目分類，所以還有沒儲存的分類時先問，沒有時直接匯入。
         if (!Ui.pendingAccountCategoryCount() || !includedWizardItems().length) { confirmWizard(kind, label); return; }
-        Ui.confirmPendingAccountCategories('匯入後，「資料驗證與測試」裡已儲存和未儲存的科目分類都會清除。', '繼續匯入', { saveable: false })
+        Ui.confirmPendingAccountCategories('匯入會清除全部科目分類，包含 {count} 個科目尚未儲存的變更', '繼續匯入', { saveable: false })
           .then(function (proceed) { if (proceed) { confirmWizard(kind, label); } });
       });
     }
@@ -1294,8 +1303,8 @@
       Store.touch();
       return invoke({ mode: wizard.mode, sources: sources }).then(function (data) {
         unsubscribe();
-        justImported = { kind: kind, mode: wizard.mode };
-        // 先收起匯入精靈再寫入新資料：寫入時的那次重繪就畫出結果與「剛剛重新匯入」徽章。順序反過來時，
+        justImported = { kind: kind, mode: wizard.mode, first: !Store.getState().importState[kind] };
+        // 先收起匯入精靈再寫入新資料：寫入時的那次重繪就畫出結果與「剛剛匯入」這類徽章。順序反過來時，
         // 那次重繪仍是「匯入中」，收起精靈又不會再重繪，卡片會多停約 4 秒，徽章也不會出現。
         resetWizard();
         rememberOpenElsewhere(kind, data);

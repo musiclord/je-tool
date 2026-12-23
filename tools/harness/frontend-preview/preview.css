@@ -1,0 +1,5 @@
+/* 合成預覽頁底部切換資料的按鈕列。正式頁面不會載入這個檔案。 */
+#preview-data{position:fixed;bottom:8px;left:50%;transform:translateX(-50%);z-index:40;display:flex;gap:3px;max-width:calc(100% - 16px);padding:4px;background:#e5e5e5;border:1px solid #aaa;border-radius:8px;font:12px/1.4 system-ui;box-shadow:0 2px 8px #0002}
+#preview-data button{border:0;border-radius:5px;padding:5px 9px;background:transparent;color:#333;font:inherit;white-space:nowrap;cursor:pointer}
+#preview-data button[aria-pressed="true"]{background:white;box-shadow:0 1px 3px #0002}
+#preview-data button:focus-visible{outline:2px solid #415e7c;outline-offset:1px}

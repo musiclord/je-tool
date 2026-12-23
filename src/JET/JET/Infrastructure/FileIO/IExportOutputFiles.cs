@@ -1,4 +1,6 @@
-namespace JET.Domain;
+using JET.Domain;
+
+namespace JET.Infrastructure;
 
 /// <summary>
 /// 匯出時寫在案件資料夾裡的輸出檔。實作在建立、寫入、定位、清空與關檔時遇到磁碟已滿或沒有寫入權限，
@@ -19,7 +21,7 @@ public abstract class ExportOutputStream : Stream
 }
 
 /// <summary>
-/// 在案件資料夾建立匯出用輸出檔的埠，實作在 Infrastructure。埠放在 Domain，Application 寫工作檔時就不必依賴 Infrastructure。
+/// 在案件資料夾建立輸出檔。工作檔的寫出程式透過它開檔，測試可以換成會記下呼叫次序或模擬磁碟已滿的版本。
 /// </summary>
 public interface IExportOutputFiles
 {

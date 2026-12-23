@@ -90,7 +90,6 @@
   }
 
   var POPULATION_SCOPE_AUDIT = 'auditPeriod';
-  var POPULATION_SCOPE_DEFINITION = '總帳日期在查核期間內、過帳狀態符合設定的分錄列入 GL，其餘列入 GL(未納入測試)';
 
   function selectedPopulationScope() {
     return POPULATION_SCOPE_AUDIT;
@@ -381,28 +380,18 @@
     return !!global.JetMotion && typeof global.JetMotion.allowed === 'function' && global.JetMotion.allowed() ? 'smooth' : 'auto';
   }
 
-  function populationScopeHtml(state) {
-    var unavailable = state.filter.savedScenarios.length > 0 && !committedPopulationScope(state);
-    var statusClass = unavailable
-      ? 'population-scope__status population-scope__status--pending'
-      : 'population-scope__status';
+  // 已儲存的情境還沒有可用版本時，在兩個分頁上方列出原因與處理方式。
+  function savedScenarioCheckHtml(state) {
+    if (state.filter.savedScenarios.length === 0 || committedPopulationScope(state)) { return ''; }
     // 情境已通過檢查而只缺結果狀態時，使用者不必再儲存一次。
     return (
-      '<section class="population-scope" aria-labelledby="population-scope-heading">' +
-        '<div class="population-scope__head">' +
-          '<div>' +
-            // GL 的定義放在標題的滑鼠提示裡，常駐文字只有狀態與下一步。
-            '<h3 class="population-scope__title" id="population-scope-heading" title="' + Ui.esc(POPULATION_SCOPE_DEFINITION) + '">GL：查核期間內的分錄</h3>' +
-          '</div>' +
-        '</div>' +
-        '<div class="' + statusClass + '"' + (unavailable ? '' : ' hidden') + '>' +
-          (unavailable ? Ui.filterScenarioProblemsHtml(state) : '') +
-          (unavailable && !state.filterScenarioNeedsReload
-            ? '<button type="button" class="btn btn--ghost btn--tiny" data-action="resave-scenarios">' +
-                '重新檢查並儲存情境</button>'
-            : '') +
-        '</div>' +
-      '</section>'
+      '<div class="saved-scenario-check">' +
+        Ui.filterScenarioProblemsHtml(state) +
+        (state.filterScenarioNeedsReload
+          ? ''
+          : '<button type="button" class="btn btn--ghost btn--tiny" data-action="resave-scenarios">' +
+              '重新檢查並儲存情境</button>') +
+      '</div>'
     );
   }
 
@@ -454,9 +443,17 @@
 
   // 頁籤與摺疊區的檢視狀態。
   function bindWorkspacePanes(container) {
+    // 主要按鈕只有一顆：正在組條件時是「儲存情境」，沒有條件或在看已儲存情境時是「下一步」。
+    function updatePrimaryAction() {
+      Ui.setStepEditing(container, FilterStep.viewState.workspacePane === 'filter' &&
+        FilterStep.draftConditionCounts(Store.getState().filter.draft).conditions > 0);
+    }
+
+    updatePrimaryAction();
     container.querySelectorAll('[data-filter-pane-select]').forEach(function (button) {
       button.addEventListener('click', function () {
         FilterStep.viewState.workspacePane = button.dataset.filterPaneSelect;
+        updatePrimaryAction();
         Ui.selectTab(button);
         showOnly(container.querySelectorAll('[data-filter-pane]'), function (pane) { return pane.dataset.filterPane === FilterStep.viewState.workspacePane; },
           function () { if (FilterStep.viewState.workspacePane === 'saved') { restoreSavedViews(container); } });
@@ -506,7 +503,7 @@
   FilterStep.announceClearedComposition = announceClearedComposition;
   FilterStep.fillSmoothly = fillSmoothly;
   FilterStep.smoothScroll = smoothScroll;
-  FilterStep.populationScopeHtml = populationScopeHtml;
+  FilterStep.savedScenarioCheckHtml = savedScenarioCheckHtml;
   FilterStep.paneButton = paneButton;
   FilterStep.restoreViewState = restoreViewState;
   FilterStep.restoreSavedViews = restoreSavedViews;

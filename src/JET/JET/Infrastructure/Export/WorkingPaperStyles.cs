@@ -217,7 +217,7 @@ internal static class WorkingPaperStyles
 
     private static CellFormats BuildCellFormats()
     {
-        // 順序對應上方的索引常數。每個格式都設定 ApplyFont、ApplyFill 與 ApplyAlignment，讓 Excel 明確套用對應設定。
+        // 順序對應上方的索引常數。每個格式都設定 ApplyFont 與 ApplyAlignment，有填色的格式才設定 ApplyFill，讓 Excel 明確套用對應設定。
         var defaultXf = TopAligned(FontRegular, fillId: 0, horizontalLeft: false, wrap: false);
         var boldXf = TopAligned(FontBold, fillId: 0, horizontalLeft: true, wrap: false);
         var boldWrapXf = TopAligned(FontBold, fillId: 0, horizontalLeft: false, wrap: true);

@@ -225,10 +225,10 @@ public sealed class PrescreenRulePeriodTests
         // 預期值寫的是規則需求表裡的句子。
         AssertNotApplicable(
             rules["unexpectedAccountPair"],
-            "科目配對中尚無任何科目設定分類，請先在第四步設定。");
+            "科目配對中尚無任何科目設定分類，請先到「資料驗證與測試」設定。");
         AssertNotApplicable(
             rules["nonAuthorizedPreparer"],
-            "尚未匯入授權編製人員清單，請先在第二步匯入。");
+            "尚未匯入授權編製人員清單，請先到「匯入資料」匯入。");
     }
 
     private static IReadOnlyDictionary<string, JsonElement> ReadRules(JsonElement rulePeriod) =>

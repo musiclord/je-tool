@@ -57,7 +57,7 @@ public sealed class FilterVoucherQueryService(IFilterVoucherRepository repositor
         {
             var saved = await scenarioStore.ListAsync(projectId, ct);
             _ = FilterPopulationScopeParser.RequireCurrentRevision(saved);
-            // 結果標成過期時（例如開案時整批改用新規則），和高風險條件彙總一樣先用目前規則重算全部情境，再讀存好的結果。
+            // 結果標成過期時（例如開啟案件時整批改用新規則），和高風險條件彙總一樣先用目前規則重算全部情境，再讀存好的結果。
             if (materializeService is not null
                 && await materializeService.MaterializeForConcurrentQueryAsync(projectId, ct) is { } refreshed)
             {

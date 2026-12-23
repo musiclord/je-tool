@@ -79,7 +79,7 @@ public sealed class RetiredFilterConditionTypeTests
     private static string Definition(string group) =>
         $$"""{"logicVersion":"filter-2026-10-08-v19","name":"合成舊情境","rationale":"不自動轉換","groups":[{{group}}]}""";
 
-    // 開案檢查把情境列為待修正並寫出原因，重新寫回時原文不改。
+    // 開啟案件檢查把情境列為待修正並寫出原因，重新寫回時原文不改。
     private static void AssertListedAndKept(string definition, string message)
     {
         var saved = new SavedFilterScenario(1, "合成舊情境", "不自動轉換", definition, DateTimeOffset.UnixEpoch);

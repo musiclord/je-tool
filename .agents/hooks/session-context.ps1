@@ -32,9 +32,10 @@ try {
         exit 0
     }
 
-    $porcelain = @(& git -C $root status --porcelain 2>$null)
+    $porcelain = @(& git -C $root --no-optional-locks status --porcelain 2>$null)
+    $statusKnown = $LASTEXITCODE -eq 0
     $modified = @($porcelain | Where-Object { $_ -notmatch '^\?\?' }).Count
-    $untracked = @($porcelain | Where-Object { $_ -match '^\?\?' }).Count
+    $untracked = $porcelain.Count - $modified
 
     $upstream = (& git -C $root rev-parse --abbrev-ref '@{upstream}' 2>$null)
     $sync = '沒有追蹤的遠端分支'
@@ -48,7 +49,9 @@ try {
         }
     }
 
-    $treeState = if ($modified -eq 0 -and $untracked -eq 0) {
+    $treeState = if (-not $statusKnown) {
+        '無法讀取，請另查 git status'
+    } elseif ($modified -eq 0 -and $untracked -eq 0) {
         '乾淨'
     } else {
         "$modified 個已追蹤檔案有改動、$untracked 個未追蹤項目"
@@ -57,76 +60,49 @@ try {
     $lines.Add("- Branch ``$branch``，HEAD ``$head``，$sync。")
     $lines.Add("- 工作樹：$treeState。")
 
-    # ---- 最近一次各命令的驗證收據 ------------------------------------------
-    $runsRoot = Join-Path $root 'artifacts/harness/runs'
-    if (Test-Path -LiteralPath $runsRoot -PathType Container) {
-        # 只採完整執行的收據：單跑一個 GUI 情境、單一篩選或單一契約情境的診斷收據另列，不冒充整條命令通過。
-        # 由新到舊掃，直到每個命令都找到一份完整收據，最多掃 2000 個執行目錄。
-        $latest = [ordered]@{}
-        $diagnostics = [ordered]@{}
-        # 原本也列 Provider，隨 DuckDB 與 SQL Server 移除（裁定 2026-11-06-08）；PrivateCase 也在使用者 2026-11-24
-        # 要求下移除。不在清單裡的舊收據不再列出。
-        $expectedCommands = @('Build', 'Contract', 'Documentation', 'Excel', 'Focused', 'Gui', 'Mutation', 'Package',
-            'Public', 'ReleaseCandidate', 'Restore')
-        $recent = Get-ChildItem -LiteralPath $runsRoot -Directory -ErrorAction SilentlyContinue |
-                  Sort-Object Name -Descending |
-                  Select-Object -First 2000
-        foreach ($dir in $recent) {
-            if ($latest.Count -ge $expectedCommands.Count) { break }
-            $receiptPath = Join-Path $dir.FullName 'receipt.json'
-            if (-not (Test-Path -LiteralPath $receiptPath -PathType Leaf)) { continue }
-            try {
-                $receipt = Get-Content -LiteralPath $receiptPath -Raw -Encoding utf8 | ConvertFrom-Json
-            } catch { continue }
-            $command = [string]$receipt.command
-            if ([string]::IsNullOrWhiteSpace($command) -or $expectedCommands -cnotcontains $command) { continue }
-            $isPartial = $false
-            foreach ($name in @('partial')) {
-                $property = $receipt.PSObject.Properties[$name]
-                if ($null -ne $property -and [bool]$property.Value) { $isPartial = $true }
-            }
-            foreach ($name in @('filter', 'guiScenario')) {
-                $property = $receipt.PSObject.Properties[$name]
-                if ($null -ne $property -and -not [string]::IsNullOrWhiteSpace([string]$property.Value)) { $isPartial = $true }
-            }
-            $completed = $null
-            try {
-                $completed = ([datetime]$receipt.completedUtc).ToUniversalTime().ToString('yyyy-MM-dd')
-            } catch { $completed = $null }
-            $entry = [pscustomobject]@{
-                Status    = [string]$receipt.status
-                Completed = $completed
-                Head      = [string]$receipt.repository.head
-            }
-            if ($isPartial) {
-                if (-not $diagnostics.Contains($command)) { $diagnostics[$command] = $entry }
-                continue
-            }
-            if (-not $latest.Contains($command)) { $latest[$command] = $entry }
+    # 依實際範圍顯示最新一次結果。篩選文字與原始紀錄不送進開場脈絡。
+    . (Join-Path $PSScriptRoot '../../tools/harness/JetHarness.Evidence.ps1')
+    $currentHead = (& git -C $root rev-parse HEAD 2>$null)
+    $seen = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+    $focused = [ordered]@{}
+    $lines.Add('- 最近 120 個執行目錄內各範圍最新的可讀結果。單項診斷只代表該項，同一 HEAD 也不能證明目前的修改已驗證。')
+    foreach ($receipt in Get-JetRecentReceipts $root) {
+        $command = [string]$receipt['command']
+        if ($command -cnotin @('Build','Contract','Documentation','Excel','Focused','Gui','Mutation','Package','Public','ReleaseCandidate','Restore')) { continue }
+        $status = [string]$receipt['status']
+        if ($status -cnotmatch '^[a-z_]{1,32}$') { continue }
+        if (-not $seen.Add((Get-JetRunSelectionKey $receipt))) { continue }
+        $label = $command
+        if ($command -ceq 'Contract') {
+            $scenario = [string]$receipt['contractScenario']
+            if ($scenario -cnotmatch '^[A-Za-z0-9_-]{1,64}$') { $scenario = '情境不明' }
+            $label = "Contract $scenario"
+            if ($scenario -ceq 'Normal') { $label += '（基本檢查）' }
+        } elseif ($command -ceq 'Mutation') {
+            $label = 'Mutation ' + ((Get-JetMutationScopeName $receipt) ?? '範圍不明')
+        } elseif ($command -ceq 'Gui' -and $receipt['guiScenario'] -cmatch '^[A-Za-z0-9_-]{1,100}$') {
+            $label += ' ' + $receipt['guiScenario']
         }
-
-        $currentHead = (& git -C $root rev-parse HEAD 2>$null)
-        if ($latest.Count -gt 0) {
-            $lines.Add('- 最近一次各命令的完整執行收據（只描述當次執行，改動後不能沿用）：')
-            foreach ($command in $latest.Keys) {
-                $entry = $latest[$command]
-                $when = if ($entry.Completed) { $entry.Completed } else { '時間不明' }
-                $sameHead = if ($entry.Head -and $entry.Head -eq $currentHead) { '同一 HEAD' } else { '不同 HEAD' }
-                $lines.Add("  - $command : $($entry.Status)（$when，$sameHead）")
-            }
+        if ($receipt['configuration'] -cmatch '^[A-Za-z0-9_-]{1,32}$') { $label += ' ' + $receipt['configuration'] }
+        if (Test-JetPartialRun $receipt) { $label += '（單項診斷）' }
+        $when = '時間不明'
+        if ($receipt['completedUtc'] -is [datetime]) { $when = $receipt.completedUtc.ToUniversalTime().ToString('yyyy-MM-dd') }
+        $runHead = $receipt['repository']?['head']
+        $startHead = $receipt['repository']?['startHead']
+        $match = if (-not $runHead -or -not $currentHead) { 'HEAD 不明' }
+            elseif ($startHead -and $startHead -cne $runHead) { '執行時 HEAD 變動' }
+            elseif ($runHead -cne $currentHead) { '不同 HEAD' }
+            elseif (-not $startHead) { '開始時 HEAD 不明' }
+            else { '同一 HEAD' }
+        if ($command -ceq 'Focused') {
+            $group = "$label : $status（$match）"
+            $focused[$group] = 1 + [int]$focused[$group]
+        } else {
+            $lines.Add("  - $label : $status（$when，$match）")
         }
-        $onlyDiagnostics = @($diagnostics.Keys | Where-Object { -not $latest.Contains($_) })
-        if ($onlyDiagnostics.Count -gt 0) {
-            $lines.Add('- 下列命令最近只有單項診斷的收據（單一情境或單一篩選），不算該命令通過：')
-            foreach ($command in $onlyDiagnostics) {
-                $entry = $diagnostics[$command]
-                $when = if ($entry.Completed) { $entry.Completed } else { '時間不明' }
-                $lines.Add("  - $command : $($entry.Status)（$when，單項診斷）")
-            }
-        }
-    } else {
-        $lines.Add('- `artifacts/harness/runs/` 不存在：這台機器還沒有任何本機驗證收據。')
     }
+    foreach ($group in $focused.Keys) { $lines.Add("  - $group 共 $($focused[$group]) 個篩選條件") }
+    if ($seen.Count -eq 0) { $lines.Add('  - 查無可讀的本機驗證結果。') }
 
     $lines.Add('')
     $lines.Add('接續大型開發前，先讀 `docs/development-status.md` 的「目前大型計畫」與「已知但延後的事項」，')

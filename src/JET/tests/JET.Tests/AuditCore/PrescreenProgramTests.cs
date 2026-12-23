@@ -61,17 +61,17 @@ public sealed class PrescreenProgramTests
         // 第四步的原因由規則需求表產生。
         // 第四步與第五步對同一條規則給同一個原因，畫面只顯示後端一句寫出缺什麼、到哪裡補的原因，
         // 預期值是規則需求表的句子。一條規則缺幾項就依表列順序各寫一句，科目配對沒有匯入時只寫這一項。
-        const string approvalDateMissing = "「傳票核准日」尚未選擇來源欄，請回第三步欄位配對補上。";
-        const string createdByMissing = "「傳票建立人員」尚未選擇來源欄，請回第三步欄位配對補上。";
-        const string holidayCalendarMissing = "尚未上傳國定假日清單，請先在第二步「國定假日與補班日」上傳。";
+        const string approvalDateMissing = "「傳票核准日」尚未選擇來源欄，請回「欄位配對」補上。";
+        const string createdByMissing = "「傳票建立人員」尚未選擇來源欄，請回「欄位配對」補上。";
+        const string holidayCalendarMissing = "尚未上傳國定假日清單，請先到「匯入資料」的「國定假日與補班日」上傳。";
         AssertSkipped(
             result,
             "prep_period_approval",
-            approvalDateMissing + "尚未填寫期末財報準備日，請先在第一步按「修改案件資料」填寫。");
+            approvalDateMissing + "尚未填寫期末財報準備日，請先到「建立案件」按「修改案件資料」填寫。");
         AssertSkipped(
             result,
             "unexpected_account_pair",
-            "科目配對中尚無任何科目設定分類，請先在第四步設定。");
+            "科目配對中尚無任何科目設定分類，請先到「資料驗證與測試」設定。");
         AssertSkipped(
             result,
             "preparer_summary",
@@ -91,13 +91,12 @@ public sealed class PrescreenProgramTests
         AssertSkipped(
             result,
             "non_authorized_preparer",
-            "尚未匯入授權編製人員清單，請先在第二步匯入。" + createdByMissing);
+            "尚未匯入授權編製人員清單，請先到「匯入資料」匯入。" + createdByMissing);
     }
 
-    // 第四步存下的原因句也照原句寫進預篩選報告的「N/A（…）」與處理紀錄，所以到哪裡補照舊寫步驟編號。
-    // 第五步畫面的停用說明改寫步驟名稱，那一組寫法不能混進存下的原因。
+    // 第四步的原因句寫步驟名稱，不寫第幾步。預篩選報告只取原因句裡缺什麼的部分。
     [Fact]
-    public void Finalize_StoredReasons_KeepStepNumbersInsteadOfTheScreenWording()
+    public void Finalize_StoredReasons_NameTheStepInsteadOfItsNumber()
     {
         var reasons = new[]
             {
@@ -112,24 +111,20 @@ public sealed class PrescreenProgramTests
 
         foreach (var sentence in new[]
                  {
-                     "「傳票核准日」尚未選擇來源欄，請回第三步欄位配對補上。",
-                     "「傳票建立人員」尚未選擇來源欄，請回第三步欄位配對補上。",
-                     "尚未填寫期末財報準備日，請先在第一步按「修改案件資料」填寫。",
-                     "尚未匯入授權編製人員清單，請先在第二步匯入。",
-                     "尚未上傳國定假日清單，請先在第二步「國定假日與補班日」上傳。",
-                     "科目配對中尚無任何科目設定分類，請先在第四步設定。",
-                     "科目配對中尚無歸類為「Revenue」的科目，請先在第四步設定。",
-                     "科目配對中尚無歸類為「Receivables」「Cash」或「Receipt in advance」的科目，請先在第四步設定。"
+                     "「傳票核准日」尚未選擇來源欄，請回「欄位配對」補上。",
+                     "「傳票建立人員」尚未選擇來源欄，請回「欄位配對」補上。",
+                     "尚未填寫期末財報準備日，請先到「建立案件」按「修改案件資料」填寫。",
+                     "尚未匯入授權編製人員清單，請先到「匯入資料」匯入。",
+                     "尚未上傳國定假日清單，請先到「匯入資料」的「國定假日與補班日」上傳。",
+                     "科目配對中尚無任何科目設定分類，請先到「資料驗證與測試」設定。",
+                     "科目配對中尚無歸類為「Revenue」的科目，請先到「資料驗證與測試」設定。",
+                     "科目配對中尚無歸類為「Receivables」「Cash」或「Receipt in advance」的科目，請先到「資料驗證與測試」設定。"
                  })
         {
             Assert.Contains(reasons, reason => reason.Contains(sentence, StringComparison.Ordinal));
         }
 
-        Assert.All(reasons, reason =>
-        {
-            Assert.DoesNotContain("請先到「", reason, StringComparison.Ordinal);
-            Assert.DoesNotContain("請回「欄位配對」", reason, StringComparison.Ordinal);
-        });
+        Assert.All(reasons, reason => Assert.DoesNotMatch("第[一二三四五六]步", reason));
     }
 
     [Fact]
@@ -152,7 +147,7 @@ public sealed class PrescreenProgramTests
         Assert.Equal(0, result.Data.HolidayApprovalCount);
     }
 
-    // 0 的個數照舊版由 GL 算出，再由請求帶入。上面那則核對 Finalize 照請求帶出的個數。
+    // 0 的個數照舊版由 GL 算出，再由請求帶入。Finalize 有沒有照請求帶出個數，由 Finalize_MissingDependencies_DiscardsSkippedRawFactsAndPreservesPrecedence 核對，下面這個測試不重複核對。
 
     [Fact]
     public void Finalize_AllApplicable_PreservesRawCountsAndBoundedSummaries()
@@ -262,7 +257,7 @@ public sealed class PrescreenProgramTests
 
         Assert.Equal("na", result.Concentration.Status);
         // 第四步與第五步給同一個原因，預期值是規則需求表的句子。
-        Assert.Equal("「傳票建立人員」尚未選擇來源欄，請回第三步欄位配對補上。", result.Concentration.NaReason);
+        Assert.Equal("「傳票建立人員」尚未選擇來源欄，請回「欄位配對」補上。", result.Concentration.NaReason);
         Assert.Null(result.Concentration.Preparers);
         Assert.Null(result.Concentration.RareAccounts);
         Assert.Null(result.Concentration.DistinctAccountCount);

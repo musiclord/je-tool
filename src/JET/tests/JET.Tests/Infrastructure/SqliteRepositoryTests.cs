@@ -332,7 +332,7 @@ public sealed class SqliteRepositoryTests
         var mappingStore = new LocalMappingStateStore(db);
         var projectId = Guid.NewGuid().ToString("N");
         Directory.CreateDirectory(folder.GetProjectDirectory(projectId));
-        // 只有建案會建立案件資料庫，讀寫前的檢查不順便建表，所以照建案的做法先建表。
+        // 案件資料庫只在建立案件時產生，讀寫前的檢查不順便建表，所以照建立案件的做法先建表。
         await db.EnsureCreatedAsync(projectId, CancellationToken.None);
 
         // 建立批次 A（gl，3 列），投影出 target 資料，並儲存 GL 的配對
@@ -395,7 +395,7 @@ public sealed class SqliteRepositoryTests
         var importRepo = new LocalImportRepository(db);
         var projectId = Guid.NewGuid().ToString("N");
         Directory.CreateDirectory(folder.GetProjectDirectory(projectId));
-        // 照建案的做法先建表。
+        // 照建立案件的做法先建表。
         await db.EnsureCreatedAsync(projectId, CancellationToken.None);
 
         var batch = (await importRepo.ReplaceBatchAsync(
@@ -433,7 +433,7 @@ public sealed class SqliteRepositoryTests
         var importRepo = new LocalImportRepository(db);
         var projectId = Guid.NewGuid().ToString("N");
         Directory.CreateDirectory(folder.GetProjectDirectory(projectId));
-        // 照建案的做法先建表。
+        // 照建立案件的做法先建表。
         await db.EnsureCreatedAsync(projectId, CancellationToken.None);
 
         // 交錯送入：批次排序鍵 source_row_number 照送入順序排列，D1 在第 1、3、4 位，D2 在第 2、5 位。
@@ -525,7 +525,7 @@ public sealed class SqliteRepositoryTests
         var importRepo = new LocalImportRepository(db);
         var projectId = Guid.NewGuid().ToString("N");
         Directory.CreateDirectory(folder.GetProjectDirectory(projectId));
-        // 照建案的做法先建表。
+        // 照建立案件的做法先建表。
         await db.EnsureCreatedAsync(projectId, CancellationToken.None);
 
         // 多傳票交錯送入（無 lineItem）。
@@ -580,7 +580,7 @@ public sealed class SqliteRepositoryTests
         var importRepo = new LocalImportRepository(db);
         var projectId = Guid.NewGuid().ToString("N");
         Directory.CreateDirectory(folder.GetProjectDirectory(projectId));
-        // 照建案的做法先建表。
+        // 照建立案件的做法先建表。
         await db.EnsureCreatedAsync(projectId, CancellationToken.None);
 
         // 缺少 doc 鍵時，投影後的 voucher_number 為 NULL，有鍵但值為空字串則不算。這些列仍然填入 debit，確保可以投影。
@@ -651,7 +651,7 @@ public sealed class SqliteRepositoryTests
         var importRepo = new LocalImportRepository(db);
         var projectId = Guid.NewGuid().ToString("N");
         Directory.CreateDirectory(folder.GetProjectDirectory(projectId));
-        // 照建案的做法先建表。
+        // 照建立案件的做法先建表。
         await db.EnsureCreatedAsync(projectId, CancellationToken.None);
 
         // 來源有項次欄 "ln"，值有跳號（10、20）。對應這一欄後，投影要照原值保留 10、20，不會重新編成 1、2。
@@ -700,7 +700,7 @@ public sealed class SqliteRepositoryTests
         var importRepo = new LocalImportRepository(db);
         var projectId = Guid.NewGuid().ToString("N");
         Directory.CreateDirectory(folder.GetProjectDirectory(projectId));
-        // 照建案的做法先建表。
+        // 照建立案件的做法先建表。
         await db.EnsureCreatedAsync(projectId, CancellationToken.None);
 
         // 重現借貸欄都誤配到傳票總額的情況：每列借方等於貸方，DualAmount 算出的逐列淨額都是 0，整批 GL 的金額全部變成 0。
@@ -736,7 +736,7 @@ public sealed class SqliteRepositoryTests
         var importRepo = new LocalImportRepository(db);
         var projectId = Guid.NewGuid().ToString("N");
         Directory.CreateDirectory(folder.GetProjectDirectory(projectId));
-        // 照建案的做法先建表。
+        // 照建立案件的做法先建表。
         await db.EnsureCreatedAsync(projectId, CancellationToken.None);
 
         // 每一列都有 desc 鍵，但值都是空字串。其餘必填欄正常，金額也不會全是 0（借方、貸方各 100）。
@@ -781,7 +781,7 @@ public sealed class SqliteRepositoryTests
         var importRepo = new LocalImportRepository(db);
         var projectId = Guid.NewGuid().ToString("N");
         Directory.CreateDirectory(folder.GetProjectDirectory(projectId));
-        // 照建案的做法先建表。
+        // 照建立案件的做法先建表。
         await db.EnsureCreatedAsync(projectId, CancellationToken.None);
 
         var batch = (await importRepo.ReplaceBatchAsync(
@@ -809,7 +809,7 @@ public sealed class SqliteRepositoryTests
         var importRepo = new LocalImportRepository(db);
         var projectId = Guid.NewGuid().ToString("N");
         Directory.CreateDirectory(folder.GetProjectDirectory(projectId));
-        // 照建案的做法先建表。
+        // 照建立案件的做法先建表。
         await db.EnsureCreatedAsync(projectId, CancellationToken.None);
 
         var batch = (await importRepo.ReplaceBatchAsync(
@@ -845,7 +845,7 @@ public sealed class SqliteRepositoryTests
         var importRepo = new LocalImportRepository(db);
         var projectId = Guid.NewGuid().ToString("N");
         Directory.CreateDirectory(folder.GetProjectDirectory(projectId));
-        // 照建案的做法先建表。
+        // 照建立案件的做法先建表。
         await db.EnsureCreatedAsync(projectId, CancellationToken.None);
 
         var rows = new List<StagingRow>
@@ -903,7 +903,7 @@ public sealed class SqliteRepositoryTests
         var importRepo = new LocalImportRepository(db);
         var projectId = Guid.NewGuid().ToString("N");
         Directory.CreateDirectory(folder.GetProjectDirectory(projectId));
-        // 照建案的做法先建表。
+        // 照建立案件的做法先建表。
         await db.EnsureCreatedAsync(projectId, CancellationToken.None);
 
         // 1) 照畫面上的順序先匯入 GL 與 TB，再投影 GL，寫入 gl_control_total（stored_row_count=2）。
@@ -966,7 +966,7 @@ public sealed class SqliteRepositoryTests
         var importRepo = new LocalImportRepository(db);
         var projectId = Guid.NewGuid().ToString("N");
         Directory.CreateDirectory(folder.GetProjectDirectory(projectId));
-        // 照建案的做法先建表。
+        // 照建立案件的做法先建表。
         await db.EnsureCreatedAsync(projectId, CancellationToken.None);
 
         // 建立測試資料：U1（借 300、貸 100，不平 +200）、U2（借 50、貸 50，平衡）、U3（借 0、貸 30，不平 -30）
@@ -1037,7 +1037,7 @@ public sealed class SqliteRepositoryTests
         var importRepo = new LocalImportRepository(db);
         var projectId = Guid.NewGuid().ToString("N");
         Directory.CreateDirectory(folder.GetProjectDirectory(projectId));
-        // 照建案的做法先建表。
+        // 照建立案件的做法先建表。
         await db.EnsureCreatedAsync(projectId, CancellationToken.None);
 
         // 「核准日不在期間」以核准日 approval_date 判定，配對鍵是 approvalDate，和舊版 JET 的「Approval date out of period」相同。
@@ -1134,7 +1134,7 @@ public sealed class SqliteRepositoryTests
         var inspector = new LocalDevDatabaseInspector(db);
         var projectId = Guid.NewGuid().ToString("N");
         Directory.CreateDirectory(folder.GetProjectDirectory(projectId));
-        // 照建案的做法先建表。
+        // 照建立案件的做法先建表。
         await db.EnsureCreatedAsync(projectId, CancellationToken.None);
 
         await importRepo.ReplaceBatchAsync(

@@ -309,7 +309,7 @@ public sealed class ExportCriteriaSelectionReportHandler(
             ?? throw new JetActionException(JetErrorCodes.ProjectNotFound, ProjectFolderMessages.ActiveProjectMissing);
 
         // 儲存情境時已經算好並存下各情境結果，匯出報告會直接使用既有結果而不重算，只以重算前的同一套檢查確認情境仍可套用。
-        // 結果標成過期時（例如開案時整批改用新規則），才用目前規則重算全部情境。
+        // 結果標成過期時（例如開啟案件時整批改用新規則），才用目前規則重算全部情境。
         SupportOperationStage.Enter("filter_materialize");
         await materializeService.EnsureHitsForExportAsync(
             projectId,

@@ -113,21 +113,15 @@ async function openCase(page, name) {
   await waitIdle(page);
 }
 
-/** 第五步已存情境的「編輯、複製、移除」收在「操作」摘要選單；先展開所在的 details 再點。 */
+/** 第五步已儲存情境的「編輯、複製、移除」收在「操作」選單。選單還沒打開時，先按打開它的按鈕再點。 */
 async function menuAction(page, selector) {
   const target = page.locator(selector).first();
   if (!(await target.isVisible().catch(() => false))) {
-    await target.locator('xpath=ancestor::details[1]/summary').click({ timeout: 10000 });
+    const menuId = await target.locator('xpath=ancestor::*[@role="menu"][1]').getAttribute('id', { timeout: 10000 });
+    await page.locator(`button[aria-controls="${menuId}"]`).click({ timeout: 10000 });
     await page.waitForTimeout(250);
   }
   await target.click({ timeout: 10000 });
-}
-
-/** 第二步每一類資料都由「操作：名稱」按鈕展開，展開後才有該資料的動作按鈕。 */
-async function importRowAction(page, rowName, selector) {
-  await page.locator(`button[aria-label="操作：${rowName}"]`).first().click({ timeout: 10000 });
-  await page.waitForTimeout(300);
-  await click(page, selector);
 }
 
 async function savedPane(page) {
@@ -518,7 +512,10 @@ async function run(page, name, body) {
   await run(page, '12-clear-authorized-list', async ({ check }) => {
     await openCase(page, COMMON);
     await goStep(page, 1);
-    await importRowAction(page, '授權編製人員清單', '[data-action="clear-authorized-preparer"]');
+    // 第二步每一類資料平常收成一列，展開後才有移除名單的按鈕。
+    await click(page, '[data-task-toggle="authorizedPreparer"]');
+    await page.waitForTimeout(300);
+    await click(page, '[data-action="clear-authorized-preparer"]');
     await page.waitForTimeout(500);
     const confirm = page.getByRole('button', { name: /確認移除|移除名單|確定/ }).filter({ visible: true }).first();
     if (await confirm.isVisible().catch(() => false)) await confirm.click();
@@ -588,6 +585,7 @@ async function run(page, name, body) {
   await browser.close();
   const failed = results.flatMap(r => r.checks.filter(c => !c.ok).map(c => `${r.phase}: ${c.label} → ${JSON.stringify(c.detail)}`));
   const errors = results.flatMap(r => r.consoleErrors.map(e => `${r.phase}: ${e.text}`))
+    .concat(consoleErrors.filter(e => e.phase === 'start').map(e => `頁面載入: ${e.text}`))
     .concat(results.flatMap(r => r.failedActions.map(a => `${r.phase}: ${a.action} ${a.code} ${a.message}`)));
   console.log(failed.length || errors.length
     ? ['不符項目：', ...failed, ...errors].join('\n')

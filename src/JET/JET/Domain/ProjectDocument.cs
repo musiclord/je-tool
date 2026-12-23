@@ -8,8 +8,8 @@ namespace JET.Domain;
 /// 請使用者刪除後重建。比它新的案件是較新版本的 JET 寫過的，請使用者改用較新版本開啟。
 /// DatabaseProvider 標示會計資料存在哪種資料庫，只接受 "sqlite"。設定檔一定會寫明這一欄，缺少時視為設定檔損壞。
 /// 標示為 "duckdb" 或 "sqlServer" 的案件，案件清單不列出，JET 也不動它們的資料夾。
-/// SampleSeed 是每個案件自己的 INF 抽樣種子，建案時隨機產生一次，之後不再改變。
-/// SampleSeedVersion 是 INF 抽樣演算法的版本。兩者都在建案時寫入，缺任一欄位或版本不對都視為設定檔損壞，
+/// SampleSeed 是每個案件自己的 INF 抽樣種子，建立案件時隨機產生一次，之後不再改變。
+/// SampleSeedVersion 是 INF 抽樣演算法的版本。兩者都在建立案件時寫入，缺任一欄位或版本不對都視為設定檔損壞，
 /// 讀取 project.json 時明確拒絕，不會改用固定種子或其他排序方式。
 /// CalendarImported 是存在設定檔裡的標記，表示日期檔曾經成功匯入並取代原有內容。新案件一律明確寫 false，
 /// 才分得出合法的零筆匯入和從未匯入。缺欄位時一律視為尚未匯入。
@@ -144,13 +144,13 @@ public interface IProjectStore
     /// <summary>
     /// 這個名稱的資料夾是不是 DuckDB 或 SQL Server 案件：設定檔記錄了 SQLite 以外的種類，
     /// 或沒有記錄種類、資料夾裡只有 DuckDB 資料庫檔。這類案件不列在案件清單，JET 也不動它的資料夾。
-    /// 列出案件清單，以及建案時遇到同名資料夾，都用這一個判斷。判斷不出來時回傳 false。
+    /// 列出案件清單，以及建立案件時遇到同名資料夾，都用這一個判斷。判斷不出來時回傳 false。
     /// </summary>
     Task<bool> IsRetiredProviderCaseAsync(string projectId, CancellationToken cancellationToken)
         => Task.FromResult(false);
 
     /// <summary>
-    /// 建案完成、資料庫建好之後呼叫，刪掉和設定檔一起發布的建案中標記。
+    /// 案件建立完成、資料庫建好之後呼叫，刪掉和設定檔一起發布的「建立中」標記。
     /// 沒有使用這種標記的實作不必做任何事。
     /// </summary>
     Task CompleteCreateAsync(string projectId, CancellationToken cancellationToken) => Task.CompletedTask;

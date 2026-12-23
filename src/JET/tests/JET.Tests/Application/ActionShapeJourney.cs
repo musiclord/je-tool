@@ -31,6 +31,26 @@ internal static class ActionShapeJourney
     };
 
     /// <summary>
+    /// 列出會改資料、寫入後由 WorkflowResultStateSupport.AfterMutationAsync 讀回結果狀態與報告清單的 action。
+    /// accountCategory.save 也走同一段程式，但這個流程走得到它讀不回報告清單的情形，所以在 <see cref="UnreachedKinds"/> 分開宣告。
+    /// </summary>
+    private static readonly string[] MutationActions =
+    [
+        "project.update",
+        "import.gl.fromFile",
+        "import.tb.fromFile",
+        "import.accountMapping.fromFile",
+        "import.authorizedPreparer.fromFile",
+        "import.authorizedPreparer.clear",
+        "import.holiday.fromFile",
+        "import.makeupDay.fromFile",
+        "calendar.setNonWorkingDays",
+        "mapping.commit.gl",
+        "mapping.commit.tb",
+        "accountMapping.save",
+    ];
+
+    /// <summary>
     /// 列出正式後端會回傳、但這個流程沒辦法穩定走到的型別。每一項都寫明哪段程式會產生它、為什麼走不到，產生契約時再加進對應的路徑。
     /// 如果流程之後走到了，這項宣告會被判定為多餘而失敗，這時要從這裡拿掉。前端測試如果要刻意假造正式後端根本不會回傳的資料，
     /// 請改用 action-contract.cjs 的 unchecked，不要列在這裡。
@@ -65,6 +85,16 @@ internal static class ActionShapeJourney
         // ImportAccountMappingFromFileHandler 只在匯入完成後計算兩種差異數失敗時回 null，這時匯入本身已經完成。這種失敗無法穩定重現。
         ("import.accountMapping.fromFile response.mappingOnlyCount", "null"),
         ("import.accountMapping.fromFile response.unmappedCount", "null"),
+        // 後端存好變更後才讀結果狀態與報告清單。讀不回來時仍回報成功，讀不到的項目回 null，另外附上一句提醒。
+        // 這幾個 action 的這三個欄位都由同一段程式產生。這個流程只在 accountCategory.save 讓報告清單檔被占用，其他 action 走不到這種情形。
+        // 結果狀態讀取失敗的情形沒辦法穩定重現，所以 accountCategory.save 也要宣告 staleState。
+        ("accountCategory.save response.staleState", "null"),
+        .. MutationActions.SelectMany(action => new[]
+        {
+            ($"{action} response.staleState", "null"),
+            ($"{action} response.reports", "null"),
+            ($"{action} response.reportWarning", "string"),
+        }),
     ];
 
     private const string Scope = "auditPeriod";
@@ -125,6 +155,27 @@ internal static class ActionShapeJourney
             throw new InvalidOperationException($"{action} 應該以 {expectedCode} 擋下，卻成功了。");
         }
 
+        // 報告已產生後，寫入操作紀錄失敗時，正式回應會在 warnings 裡附上提醒。
+        // 同一個案件稍後還要重開，所以只讓這次匯出的操作紀錄寫入失敗，保留資料表與原有紀錄。
+        async Task<JsonElement> ExportWithOperationLogWarningAsync(string projectId, string action, object payload)
+        {
+            await ReportRevisionStateTests.ExecuteAsync(host, projectId, "sqlite", $"""
+                CREATE TRIGGER synthetic_report_log_failure AFTER INSERT ON operation_log
+                WHEN NEW.operation = '{ProjectOperations.ReportPublish}'
+                BEGIN
+                    SELECT RAISE(ABORT, 'synthetic report log failure');
+                END;
+                """);
+            try
+            {
+                return await Send(action, payload);
+            }
+            finally
+            {
+                await ReportRevisionStateTests.ExecuteAsync(host, projectId, "sqlite", "DROP TRIGGER synthetic_report_log_failure;");
+            }
+        }
+
         async Task<JsonElement> Demo(string action)
         {
             var response = await DemoProjectPipeline.DispatchDemoFixtureAsync(action);
@@ -146,7 +197,7 @@ internal static class ActionShapeJourney
             await Send("system.whoAmI");
             await Send("project.listLocal");
 
-            // 第一步建案：create-step.js 的建案表單。期末財報準備日先填和查核期間不相符的年份，後端會回警告。
+            // 第一步建立案件：create-step.js 的建立案件的表單。期末財報準備日先填和查核期間不相符的年份，後端會回警告。
             // 之後修改案件資料時先清空、再填錯一次，最後改回示範值。
             var demo = await Demo("project.loadDemo");
             var project = demo.GetProperty("project");
@@ -177,9 +228,9 @@ internal static class ActionShapeJourney
             // 每個新案件的抽樣種子是隨機的，而合成總帳有總帳日期空白的列，抽到和沒抽到這些列時，抽樣明細的形狀不同。
             // 這裡把種子固定下來，每次產生的契約才會相同。
             await FixSampleSeedAsync(projectId);
-            // ui-core.js 開案只送案件識別 projectId，之後回案件清單時重讀本機案件。
+            // ui-core.js 開啟案件只送案件識別 projectId，之後回案件清單時重讀本機案件。
             await Send("project.load", new { projectId });
-            // 使用者在 JET 以外改了設定檔的建案者：重新開案時照案件資料庫改回，回應列出改回的項目。
+            // 使用者在 JET 以外改了設定檔的建案者：重新開啟案件時照案件資料庫改回，回應列出改回的項目。
             await EditSettingsFileAsync(projectId, document => document["operatorId"] = "合成的另一位建案者");
             await Send("project.load", new { projectId });
             await Send("project.listLocal");
@@ -494,7 +545,7 @@ internal static class ActionShapeJourney
                 await PagedAsync("query.blankRecordsPage", new JsonObject { ["category"] = category }, "voucherNumber", "SHAPE");
             }
 
-            await Send("export.validationReports", new { resultId = validationResultId });
+            await ExportWithOperationLogWarningAsync(projectId, "export.validationReports", new { resultId = validationResultId });
             await Send("export.accountMappingTemplate", new { resultId = validationResultId, onlyIfMissing = true });
             await Send("export.accountMappingTemplate", new { resultId = validationResultId, onlyIfMissing = false });
 
@@ -509,7 +560,7 @@ internal static class ActionShapeJourney
             }
 
             await PagedAsync("query.infSamplePage", new JsonObject(), "voucherNumber", "SHAPE");
-            await Send("export.prescreenReport", new { resultId = prescreenResultId });
+            await ExportWithOperationLogWarningAsync(projectId, "export.prescreenReport", new { resultId = prescreenResultId });
 
             // 第五步進階條件篩選：filter-step.js 的預覽、命中傳票、儲存、高風險條件彙總與篩選條件報告。
             var amountDraft = Scenario("合成大額分錄", "合成：金額大於門檻。", new JsonArray
@@ -680,10 +731,10 @@ internal static class ActionShapeJourney
             await Send("query.highRiskSummaryScenarios");
             await PagedAsync("query.highRiskSummaryVoucherPage", new JsonObject(), "voucherNumber", "SHAPE");
             await PagedAsync("query.highRiskSummaryRowPage", new JsonObject(), "voucherNumber", "SHAPE");
-            var criteria = await Send("export.criteriaSelectionReport", new { validationResultId, revision });
+            var criteria = await ExportWithOperationLogWarningAsync(projectId, "export.criteriaSelectionReport", new { validationResultId, revision });
 
             // 第六步匯出底稿：export-step.js。
-            var workingPaper = await Send("export.workingPaperStream", new
+            var workingPaper = await ExportWithOperationLogWarningAsync(projectId, "export.workingPaperStream", new
             {
                 validationResultId, scenarioRevision = revision, scenarioPositions = new[] { 1, 2, 3, 4 },
             });
@@ -803,7 +854,7 @@ internal static class ActionShapeJourney
                 scenarioPosition = 1, cursor = (string?)null, pageSize = 200, sort = (object?)null, search = (string?)null,
             });
 
-            // 較早版本的 JET 留下的案件：第三個情境改成用較早的規則版本存下、條件用到已拿掉的攸關金額欄。開案、重新檢查、
+            // 較早版本的 JET 留下的案件：第三個情境改成用較早的規則版本存下、條件用到已拿掉的攸關金額欄。開啟案件、重新檢查、
             // 新增與修改其他情境時，它都列在條件失效提示裡。使用者先移除新增的情境，最後移除失效的情境。
             await RewriteAsOlderScenarioAsync(projectId, 3, moneyFieldId);
             var reopened = await Send("project.load", new { projectId });

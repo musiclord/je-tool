@@ -17,18 +17,18 @@ public sealed record CurrentPrincipal(string Name)
     private const int MaxUserFullNameLength = 256;
 
     /// <summary>
-    /// Windows 帳號的使用者全名查詢，啟動時就在背景開始，建案時才取結果。
+    /// Windows 帳號的使用者全名查詢，啟動時就在背景開始，建立案件時才取結果。
     /// 沒有查詢時（例如測試注入的身分），建案者用帳號短名。
     /// </summary>
     public Task<string?>? UserFullName { get; init; }
 
-    /// <summary>建案時最多等使用者全名多久，等不到就用帳號短名。</summary>
+    /// <summary>建立案件時最多等使用者全名多久，等不到就用帳號短名。</summary>
     public TimeSpan UserFullNameWait { get; init; } = TimeSpan.FromSeconds(3);
 
     /// <summary>
     /// 建案者記錄的名稱：使用者全名去掉前後空白後可以用就用它，否則用帳號短名。
     /// 查詢失敗、等超過 <see cref="UserFullNameWait"/>、全名空白、含控制字元或超過長度上限時，都改用帳號短名，
-    /// 建案照常進行，也不跳出提示。Windows 帳號沒有全名時，舊版 JET 也是用帳號。
+    /// 照常建立案件，也不跳出提示。Windows 帳號沒有全名時，舊版 JET 也是用帳號。
     /// 舊版會把前後的空白、控制字元與過長的全名照原樣寫出，這裡刻意不照做，讓報告上的名稱好讀。
     /// </summary>
     public async Task<string> ResolveCreatorNameAsync(CancellationToken cancellationToken)

@@ -1,6 +1,7 @@
 """Build the SAT Word documents from tools/harness/sat-documents/source/*.md.
 
 Outputs: the documents listed in DOCUMENTS, at the paths given there under docs/SAT.
+The technical document also includes its architecture diagram as a separate PNG in Diagrams.
 
 Usage: Build-Documents.py [--output <folder>] [<source name> ...]
 --output writes the documents under that folder instead of docs/SAT, with the same relative
@@ -487,7 +488,7 @@ def column_widths(rows: list[list[str]], budget: float = TEXT_WIDTH_CM) -> list[
     return [w * scale for w in widths]
 
 
-def table(doc, rows: list[list[str]], header: bool = True) -> None:
+def table(doc, rows: list[list[str]], header: bool = True, *, technical: bool = False) -> None:
     rows = [r for r in rows if not all(re.fullmatch(r":?-{3,}:?", c.strip()) for c in r)]
     columns = len(rows[0])
     rows = [r + [""] * (columns - len(r)) for r in rows]
@@ -496,7 +497,7 @@ def table(doc, rows: list[list[str]], header: bool = True) -> None:
     body = rows[1:] if header else rows
     centered = {c for c in range(columns) if body and all(display_width(r[c]) <= 3 for r in body)}
     t = doc.add_table(rows=len(rows), cols=columns)
-    t.alignment = WD_TABLE_ALIGNMENT.CENTER
+    t.alignment = WD_TABLE_ALIGNMENT.LEFT if technical else WD_TABLE_ALIGNMENT.CENTER
     t.autofit = False
     pr = t._tbl.tblPr
     borders = OxmlElement("w:tblBorders")
@@ -534,12 +535,14 @@ def table(doc, rows: list[list[str]], header: bool = True) -> None:
                 fmt.space_before = Pt(1)
                 fmt.space_after = Pt(1)
                 fmt.line_spacing = 1.15
-                # Keep the header row (and the first body row) on the same page as the rest of the table,
-                # and the last three rows together, so a table never carries just one or two rows over.
-                fmt.keep_with_next = r < (2 if header else 1) or last - 2 <= r < last
+                # Keep each short technical table together. In other documents only group
+                # the header and first rows, and the final three rows.
+                fmt.keep_with_next = r < last if technical else r < (2 if header else 1) or last - 2 <= r < last
                 off_grid(paragraph)
                 keep_punctuation_inside(paragraph)
-                if c in centered and not is_header:
+                if technical:
+                    paragraph.alignment = WD_ALIGN_PARAGRAPH.LEFT
+                elif c in centered and not is_header:
                     paragraph.alignment = WD_ALIGN_PARAGRAPH.CENTER
                 text = line.strip()
                 highlight = text.startswith("==") and text.endswith("==") and len(text) > 4
@@ -752,6 +755,7 @@ def leads_to_table_code_or_image(lines: list[str], index: int) -> bool:
 
 
 def build(name: str, output: Path) -> None:
+    technical = name == "Technical Document"
     lines = (SOURCE / f"{name}.md").read_text(encoding="utf-8-sig").splitlines()
     meta, lines = parse_front_matter(lines)
     body_style = meta.get("body", "Normal")
@@ -799,12 +803,17 @@ def build(name: str, output: Path) -> None:
             while i < len(lines) and lines[i].strip().startswith("|"):
                 rows.append([v.strip() for v in lines[i].strip().strip("|").split("|")])
                 i += 1
-            table(doc, rows)
+            table(doc, rows, technical=technical)
             continue
         image_match = re.fullmatch(r"!\[([^]]*)\]\(([^)]+)\)", stripped)
         if image_match:
             lead_in = False
-            figure(doc, image_match.group(1), SOURCE / image_match.group(2))
+            image = SOURCE / image_match.group(2)
+            figure(doc, image_match.group(1), image)
+            if technical and image == SOURCE / "diagrams/framework.png":
+                attachment = output / "Diagrams/System Architecture.png"
+                attachment.parent.mkdir(parents=True, exist_ok=True)
+                attachment.write_bytes(image.read_bytes())
             i += 1
             continue
         if stripped.startswith("### "):

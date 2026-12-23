@@ -8,8 +8,8 @@ Gemini CLI 與 Google Antigravity 的共用規則權威；本檔只是 Copilot �
 
 - 回覆使用者，以及交給子代理或其他工作階段的指示，一律用繁體中文。
 - 未經使用者明確授權，不 stage、commit、push、變更 remote，也不主動提議這些操作。
-- 使用者說要提交時，提交後一併推送。這個儲存庫推送後，接著用 `tools/harness/release-copy/JetReleaseCopy.ps1`
-  同步發布副本，再提交推送發布副本，步驟見 `tools/harness/release-copy/README.md`。
+- 使用者說要提交時，提交後一併推送，只推這個儲存庫。發布副本 je-tool-clean 暫停同步，等使用者指示時才用
+  `tools/harness/release-copy/JetReleaseCopy.ps1` 同步，步驟見 `tools/harness/release-copy/README.md`。
 - 禁止 `git add -A`、`git add --all`、`git add -u`、`git add .` 與 `git write-tree`；獲准後只加入明確路徑。
 - Commit、PR 與同步說明不得自行加入 `Co-Authored-By`、`Generated with` 或其他 AI 署名。
 - `AGENTS.md` 所列的本機私人資料目錄只能在本機讀取，用來核對業務邏輯；不寫入、不複製進儲存庫、不上傳、不記錄，

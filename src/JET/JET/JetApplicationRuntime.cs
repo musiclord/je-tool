@@ -4,8 +4,8 @@ namespace JET;
 
 /// <summary>
 /// 管理 <c>AppCompositionRoot</c> 建好的 dispatcher 與資源，從啟動到關閉都由它負責。
-/// 啟動工作在背景執行，視窗不必等它完成就能出現。關閉時先取消啟動工作與進行中的請求，等它們結束後再釋放 logger，
-/// 背景工作才不會在安裝程式或測試開始清除資源之後回頭寫入。
+/// 啟動工作在背景執行，視窗不必等它完成就能出現。關閉時先取消啟動工作與進行中的請求，預設最多等待 2 秒。
+/// 進行中的請求全部結束後才釋放 logger 等資源，請求才不會在安裝程式或測試開始清除資源之後回頭寫入。
 /// </summary>
 public sealed class JetApplicationRuntime : IDisposable
 {
@@ -40,7 +40,8 @@ public sealed class JetApplicationRuntime : IDisposable
     /// <summary>
     /// 關閉視窗前用來取得共用的執行閘。目前有作業正在執行而取不到時不等待，立刻回傳 null。
     /// 這把閘和 dispatcher、<c>ProjectReleaseLockHandler</c> 用的是同一個。
-    /// 呼叫端取得 lease 之後，要持有到 <see cref="Dispose"/> 返回才釋放。
+    /// 真的要關閉視窗時，呼叫端要持有到 <see cref="Dispose"/> 返回才釋放。Windows 詢問能不能關機時，
+    /// 只用它確認沒有作業，回答後就釋放。
     /// </summary>
     internal IDisposable? TryAcquireShutdownExecutionLease() =>
         Dispatcher.TryAcquireExecutionLease();

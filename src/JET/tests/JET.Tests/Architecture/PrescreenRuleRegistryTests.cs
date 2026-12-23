@@ -166,9 +166,9 @@ public sealed class PrescreenRuleRegistryTests
             titles.Keys.Except(singleRuleCards, StringComparer.Ordinal).Order(StringComparer.Ordinal));
     }
 
-    /// <summary>處理紀錄寫預篩選結果時，兩份彙總的名稱也讀規則定義，不另寫一份。</summary>
+    /// <summary>案件記錄只寫 PBC 轉換，不能引入預篩選規則與彙總名稱。</summary>
     [Fact]
-    public void ProcessingLog_ReadsAggregateRuleTitlesFromTheDefinitions()
+    public void ProcessingLog_DoesNotTakeADependencyOnPrescreenRules()
     {
         var entries = ReadProduct("Infrastructure", "ProcessingLog", "ProcessingLogEntries.cs");
         foreach (var key in new[] { "preparerSummary", "rareAccounts" })
@@ -176,8 +176,10 @@ public sealed class PrescreenRuleRegistryTests
             Assert.DoesNotContain(PrescreenRuleDefinitions.ByKey[key].Title, entries, StringComparison.Ordinal);
         }
 
-        Assert.Contains("PrescreenRuleDefinitions.ByKey[JetRuleRequirements.PreparerSummary].Title", entries, StringComparison.Ordinal);
-        Assert.Contains("PrescreenRuleDefinitions.ByKey[JetRuleRequirements.RareAccounts].Title", entries, StringComparison.Ordinal);
+        Assert.DoesNotContain("PrescreenRuleDefinitions", entries, StringComparison.Ordinal);
+        var recorder = ReadProduct("Infrastructure", "ProcessingLog", "ProcessingLogRecorder.cs");
+        Assert.DoesNotContain("prescreen.run", recorder, StringComparison.Ordinal);
+        Assert.DoesNotContain("query.filterVoucherPage", recorder, StringComparison.Ordinal);
     }
 
     private static string ReadProduct(params string[] segments) =>

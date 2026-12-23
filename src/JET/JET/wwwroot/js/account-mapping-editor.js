@@ -342,35 +342,37 @@
     return Object.keys(model.changes).length;
   }
 
-  // 儲存科目分類會清除預篩選結果與第五步的篩選情境，連還沒存的條件也會清掉，所以對話框要先寫明。
-  function workClearedBySave() {
-    var state = Store.getState();
-    return {
-      prescreen: !!(state.results && state.results.prescreen),
-      filterWork: Store.filterWorkToClear(state.filter)
-    };
-  }
-
-  function clearingNote(cleared) {
-    if (!cleared.filterWork) { return cleared.prescreen ? '儲存會清除預篩選結果。' : ''; }
-    var label = cleared.filterWork === 'draft' ? '目前的篩選草稿' : '篩選情境';
-    return '儲存會清除' + (cleared.prescreen ? '預篩選結果和' : '') + label + '。';
+  // 對話框的內文，一兩句講完。儲存科目分類也會清除預篩選結果，但重新執行就有，所以只寫使用者要重做的篩選情境與草稿。
+  // hasDraft 表示第五步有還沒儲存的條件。leaving 時它不論怎麼選都留不住，否則只有儲存科目分類才會清掉它。
+  function pendingBody(count, consequence, clearedWork, hasDraft, leaving) {
+    var savedCleared = clearedWork === 'saved' ? '全部篩選情境' : '';
+    var draftCleared = clearedWork && hasDraft && !leaving ? '篩選草稿' : '';
+    var cleared = savedCleared + (savedCleared && draftCleared ? '和' : '') + draftCleared;
+    var number = Ui.countText(count);
+    var body = consequence.replace('{count}', number) + (consequence && cleared ? '，儲存則會清除' + cleared : '');
+    if (!consequence) {
+      body = cleared ? '儲存這 ' + number + ' 個科目的分類會清除' + cleared : number + ' 個科目的分類尚未儲存';
+    }
+    return body + (hasDraft && leaving ? (cleared ? '。' : '，') + '未儲存的篩選條件一律不會保留' : '');
   }
 
   // 離開第四步、執行預篩選或離開案件前，如果還有沒儲存的分類就先詢問，用的是第五步篩選情境也在用的共用對話框
   // （Ui.confirmUnsaved）。回傳 Promise<boolean>，true 表示可以繼續。
-  // consequence 說明不儲存會怎樣，continueLabel 是「不儲存也繼續」那顆按鈕的文字。
+  // consequence 說明不儲存會怎樣，{count} 換成還沒儲存的科目數。留空表示變更仍留在畫面上，沒有東西會失去。
+  // continueLabel 是「不儲存也繼續」那顆按鈕的文字。
   // options.saveable 為 false 時不提供「儲存並繼續」，因為匯入 GL 或 TB、確認配對與匯入科目配對檔本身就會清除或取代
   // 已儲存的分類，先存也留不住。
+  // options.leavingCase 為 true 表示要離開案件，這時第五步還沒儲存的條件不論選哪一顆按鈕都留不住，所以不寫成儲存的後果。
   function confirmPending(consequence, continueLabel, options) {
     var count = pendingCount();
     if (!count) { return Promise.resolve(true); }
     var saveable = !(options && options.saveable === false);
-    var cleared = saveable ? workClearedBySave() : { prescreen: false, filterWork: null };
+    var clearedWork = saveable ? Store.filterWorkToClear(Store.getState().filter) : null;
     return Ui.confirmUnsaved({
       id: 'account-pending',
       title: '科目分類尚未儲存',
-      body: '有 ' + Ui.countText(count) + ' 個科目的分類尚未儲存。' + consequence + clearingNote(cleared),
+      body: pendingBody(count, consequence, clearedWork, !!Ui.FilterStep && Ui.FilterStep.hasUnsavedConditions(),
+        !!(options && options.leavingCase)),
       continueLabel: continueLabel || '先不儲存',
       saveLabel: '儲存並繼續',
       // 儲存失敗時錯誤由 Ui.run 顯示。
@@ -379,7 +381,7 @@
           .then(function () { return pendingCount() === 0; });
       } : null,
       // 會清除篩選情境或已儲存的分類時，預設停在「留在這裡」，按 Enter 不會直接清掉。
-      focusStay: !!cleared.filterWork || !saveable
+      focusStay: !!clearedWork || !saveable
     });
   }
 

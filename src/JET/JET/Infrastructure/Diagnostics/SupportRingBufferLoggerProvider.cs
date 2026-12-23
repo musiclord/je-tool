@@ -84,7 +84,7 @@ internal sealed class SupportRingBufferLogger(string category, SupportRingBuffer
         // 取消不算失敗，所以另記成一筆，不占失敗摘要的保留名額。
         SupportEventNames.ActionCancelled,
         // 主要工作已完成或已失敗之後，附帶步驟又失敗時記這一筆。
-        // 附帶步驟包括更新案件步驟、刪除案件資料夾、放開案件鎖、開案時讀取存下的日期提醒，以及案件資料庫的收尾。
+        // 附帶步驟包括更新案件步驟、刪除案件資料夾、放開案件鎖、開啟案件時讀取存下的日期提醒，以及案件資料庫的收尾。
         SupportEventNames.ActionStepFailed,
         SupportEventNames.ActionPayloadRejected,
         "import.milestone",
@@ -112,7 +112,7 @@ internal sealed class SupportRingBufferLogger(string category, SupportRingBuffer
         SupportEventNames.SqlCancelled,
         SupportEventNames.SqlFailed,
         SupportEventNames.ExportProgress,
-        // 處理紀錄寫不進案件資料夾：只記哪一份紀錄、錯誤類型與還沒寫進去的筆數，不記內容或路徑。
+        // 案件記錄寫不進案件資料夾：只記哪一份紀錄、錯誤類型與還沒寫進去的筆數，不記內容或路徑。
         SupportEventNames.ProcessingLogWriteFailed,
     };
 
@@ -208,7 +208,7 @@ internal sealed class SupportRingBufferLogger(string category, SupportRingBuffer
         "rows_written",
         "sheet_rows",
         "marked_rows",
-        // processing_log.write_failed：哪一份處理紀錄（gl、tb）與還沒寫進去的筆數。
+        // 案件記錄寫入失敗時，保留失敗的環節與還沒寫進去的筆數。
         "log_target",
         "pending_entries",
     };

@@ -719,7 +719,7 @@ internal static class DirectTemplateWorksheetRewriter
         catch
         {
             // 複製到副本或回到開頭時失敗，緩衝裡還沒寫進檔案的內容在關檔時會再寫一次。暫存資料夾的磁碟已滿時，
-            // 這次又會丟出新的錯誤，蓋掉原本的原因。副本已經用不到了，在這裡安靜地放掉。檔案一定關閉，關閉時跟著刪除。
+            // 這次寫入又會丟出新的錯誤，蓋掉原本的原因。副本已經用不到了，所以在這裡關閉它並忽略關閉時的錯誤，副本檔案會在關閉時自動刪除。
             ExportResources.ReleaseAll(sourceCopy);
             throw;
         }

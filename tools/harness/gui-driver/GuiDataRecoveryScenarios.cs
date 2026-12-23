@@ -215,7 +215,9 @@ internal static partial class GuiScenarios
         await Check("document.querySelector('[data-ap-column]').value==='員工代碼' && JSON.stringify(ap)===" + previous.GetRawText() + " && !!state.results.prescreen && state.filter.savedScenarios.length===1");
         await Click("[data-action=commit-authorized-preparer]");
         await Check("ap.rowCount===2 && ap.sourceColumn==='員工代碼' && ap.sourceRowCount===4 && ap.blankRowCount===1 && ap.duplicateRowCount===1 && !state.results.prescreen && !!state.results.validate");
-        await Check("state.filter.savedScenarios.length===0 && state.filter.draft.groups.length===0 && state.messages.filter(m=>m.text==='前面步驟的資料已更改，已儲存的篩選情境已清除，請重新設定。').length===1 && !document.querySelector('[data-bind=downstream-reset-notice]')");
+        // 匯入授權名單不清除科目配對。第二步重新匯入 GL 或 TB 會清除它，所以篩選情境清掉後，這一步的提示仍然要在。
+        // 第四步的修改不清除科目配對，後面執行預篩選時核對那一步沒有提示。
+        await Check("state.filter.savedScenarios.length===0 && state.filter.draft.groups.length===0 && state.messages.filter(m=>m.text==='篩選情境已隨前面步驟的更改清除，請重新設定').length===1 && !!state.importState.accountMapping && !!document.querySelector('[data-bind=downstream-reset-notice]')");
         await Click("[data-action=preview-authorized-preparer]");
         await Check("document.querySelector('.data-preview__table')?.textContent.includes('E01') && document.querySelector('.data-preview__table')?.textContent.includes('E02')");
         await FindControlPointAsync(cdp, process, "[data-bind=import-card-authorized-preparer]", ct);
@@ -230,7 +232,7 @@ internal static partial class GuiScenarios
         await Check("ap===null && !!state.results.validate && !document.querySelector('[data-action=clear-authorized-preparer]')");
         await Click("[data-bind=step-nav] [data-step-index='3']");
         await Click("[data-action=run-prescreen]");
-        await Check("!!state.results.prescreen.nonAuthorizedPreparer.naReason");
+        await Check("!!state.results.prescreen?.nonAuthorizedPreparer.naReason && !!state.importState.accountMapping && !document.querySelector('[data-bind=downstream-reset-notice]')");
         await Click("[data-action=app-back-picker]");
         await Click("[data-action=picker-open][data-project-id=agent-gui-export-ready]");
         await Click("[data-bind=step-nav] [data-step-index='1']");
@@ -275,7 +277,7 @@ internal static partial class GuiScenarios
         // 裁定 2026-10-16-08：預覽分開顯示傳票數量與分錄筆數，舊句式「符合條件：1 筆分錄」已移除（前端測試的第一次失敗見計畫紀錄）；
         // 改讀「符合條件的分錄筆數」那一格，數字仍是 1。
         const string hit = "Array.from(document.querySelectorAll('[data-bind=scenario-preview-0][data-loaded] .stat-card')).some(card=>card.querySelector('.stat-card__label')?.textContent==='符合條件的分錄筆數' && card.querySelector('.stat-card__value')?.textContent==='1')";
-        const string cleared = "state.filter.savedScenarios.length===0 && state.filter.draft.groups.length===0 && state.messages.some(m=>m.text==='前面步驟的資料已更改，已儲存的篩選情境已清除，請重新設定。')";
+        const string cleared = "state.filter.savedScenarios.length===0 && state.filter.draft.groups.length===0 && state.messages.some(m=>m.text==='篩選情境已隨前面步驟的更改清除，請重新設定')";
         // 第五步用到 GL 沒有配對的欄位時，使用者選了「停用並寫原因」（裁定 2026-10-22-05）：核准人員沒有配對時，
         // 「編製人員與核准人員相同」的卡片停用、收在「尚不可用」裡並寫出缺的欄位，按不下去，也就不會走到儲存。原本這裡點這張卡、
         // 按儲存，再讀儲存失敗的說明（第一次失敗是停用的卡片捲動超過次數上限）。

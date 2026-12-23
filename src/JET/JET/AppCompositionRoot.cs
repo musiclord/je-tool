@@ -111,17 +111,6 @@ public static partial class AppCompositionRoot
         // 操作監看模組只從旁記錄長時間的操作、跑太久或沒有正常結束的 SQL 與匯出進度，操作的流程與結果不受它影響。
         // 它只接在 dispatcher、SQLite 命令、事件發布與進入步驟的紀錄這四個地方。
         var operationMonitor = new OperationMonitor(loggerFactory.CreateLogger<OperationMonitor>(), operationMonitorOptions);
-        // 處理紀錄模組在操作成功後，把處理 GL 與 TB 的經過寫進案件資料夾給使用者追蹤，同樣不改變操作的流程與結果。
-        // 它只接在 dispatcher 與事件發布兩個地方。讀情境的條件與筆數時，它執行和畫面相同的唯讀查詢。
-        IReadOnlyDictionary<string, IApplicationActionHandler>? queryHandlers = null;
-        var processingLog = new ProcessingLogRecorder(
-            folder,
-            currentPrincipal.ResolveCreatorNameAsync,
-            (action, payload, cancellationToken) =>
-                queryHandlers is not null && queryHandlers.TryGetValue(action, out var handler)
-                    ? handler.HandleAsync(payload, cancellationToken)
-                    : throw new InvalidOperationException($"處理紀錄只能執行唯讀查詢，沒有 {action}。"),
-            loggerFactory.CreateLogger<ProcessingLogRecorder>());
         // 只支援 SQLite 案件，每個案件資料夾一個 jet.db。
         var sqliteDatabase = new SqliteProjectDatabase(
             folder,
@@ -130,10 +119,12 @@ public static partial class AppCompositionRoot
                 : new AdditionalSqlStatementObserver(operationMonitor, additionalSqlStatementObserver));
         var baseReportStore = new ProjectReportStore(
             folder,
-            logger: loggerFactory.CreateLogger<ProjectReportStore>());
+            logger: loggerFactory.CreateLogger<ProjectReportStore>(),
+            operatorName: currentPrincipal.ResolveCreatorNameAsync,
+            history: supportCaseHistory);
         var session = new ProjectSession();
-        // 開啟中的案件讀設定時，以案件資料庫記的設定為準。案件清單、建案、開案、刪除案件與刪除前預覽的 handler，
-        // 以及只顯示資料庫種類的開發者資料庫總覽，直接使用設定檔的 store。開案會自己比對兩邊的設定並提醒使用者，
+        // 開啟中的案件讀設定時，以案件資料庫記的設定為準。案件清單、建立案件、開啟案件、刪除案件與刪除前預覽的 handler，
+        // 以及只顯示資料庫種類的開發者資料庫總覽，直接使用設定檔的 store。開啟案件會自己比對兩邊的設定並提醒使用者，
         // 其他幾個 handler 的作業不依賴這些設定。
         IProjectStore protectedProjectStore = new ProtectedSettingsProjectStore(
             projectStore, new LocalProjectSettingStore(sqliteDatabase));
@@ -153,7 +144,7 @@ public static partial class AppCompositionRoot
             // dispatcher 與 concurrent query 的條件式補算共用同一個非阻塞的作業互斥鎖。
             var actionExecutionGate = new ActionExecutionGate();
 
-            // SQLite 的整組 repository 只組一次。建案與載入依案件的資料庫種類從 catalog 選組，連同案件編號存進 session。
+            // SQLite 的整組 repository 只組一次。建立案件與載入依案件的資料庫種類從 catalog 選組，連同案件編號存進 session。
             // 其他動作在一開始取 session 的快照，只用快照裡那一組。刪除沒有開啟的案件時，依那個案件自己的 project.json
             // 從 catalog 選組，不會動到 session。catalog 只認得 SQLite，其他種類回 unsupported_provider。
             var repositoryCatalog = CreateProjectRepositoryCatalog(
@@ -177,12 +168,16 @@ public static partial class AppCompositionRoot
             var demoFileWriter = new DemoWorkbookWriter();
 #endif
             var hostDialogProjectContext = new HostDialogProjectContext(session, folder);
-            // 建案與開案在進入新案件之前，先離開畫面沒有離開成的前一個案件。
+            // 建立案件與開啟案件在進入新案件之前，先離開畫面沒有離開成的前一個案件。
             var sessionDeparture = new ProjectSessionDeparture(
                 session, currentPrincipal, sqliteDatabase, loggerFactory.CreateLogger<ProjectSessionDeparture>());
             // 發給前端的事件照原樣送出後，匯出進度另外交給監看模組寫進日誌。
-            var events = new MonitoredEventPublisher(eventPublisher ?? new NullEventPublisher(), operationMonitor, processingLog);
+            var events = new MonitoredEventPublisher(eventPublisher ?? new NullEventPublisher(), operationMonitor);
             var cancellationRegistry = new RequestCancellationRegistry();
+            var workFiles = new ProjectWorkFileWriter(folder, new LocalExportOutputFiles());
+            // 不屬於任何案件的日誌輸出到 %LOCALAPPDATA%\JET\logs\。測試會改用暫存目錄，以免寫進實際的 %LOCALAPPDATA%。
+            var logFiles = new ProjectLogFileWriter(
+                folder, Path.Combine(userProfileDirectory ?? GetUserProfileDirectory(), "logs"));
 
             List<IApplicationActionHandler> handlers =
             [
@@ -268,14 +263,12 @@ public static partial class AppCompositionRoot
             new ExportCriteriaSelectionReportHandler(protectedProjectStore, session, events),
             // 科目配對範本是給使用者填寫的工作檔，直接寫進案件資料夾，不經過報告 store。
             new ExportAccountMappingTemplateHandler(
-                accountMappingTemplateWriter, protectedProjectStore, folder, new LocalExportOutputFiles(), session, events),
+                accountMappingTemplateWriter, protectedProjectStore, workFiles, session, events),
             new LogAppendHandler(session),
             new LogRecentHandler(session),
             new SupportLogExportHandler(
                 supportDiagnostic,
-                folder,
-                // 省略 projectId 時輸出到 %LOCALAPPDATA%\JET\logs\。測試會改用暫存目錄，以免寫進實際的 %LOCALAPPDATA%。
-                Path.Combine(userProfileDirectory ?? GetUserProfileDirectory(), "logs"),
+                logFiles,
                 supportCaseHistory),
             new HostSelectFileHandler(hostShell, hostDialogProjectContext),
             new HostSelectFilesHandler(hostShell, hostDialogProjectContext),
@@ -283,7 +276,7 @@ public static partial class AppCompositionRoot
             new HostExitAppHandler(hostShell)
             ];
 
-            // 開發者工具 action 只在 Debug 組建註冊，所以 Release 組建呼叫 dev.db.* 會回傳 unknown action。
+            // 開發者工具 action 只在 Debug 組建註冊，所以 Release 組建呼叫 dev.db.* 時會回傳 bridge_error。
             if (enableDevTools)
             {
                 handlers.Add(new DevDbOverviewHandler(projectStore, session));
@@ -293,7 +286,7 @@ public static partial class AppCompositionRoot
                 handlers.Add(new DevLogExportFileHandler(
                     diagnostic!,
                     diagnosticFile?.FilePath,
-                    folder,
+                    logFiles,
                     MonitorSettings(operationMonitor.Options)));
             }
 
@@ -305,9 +298,24 @@ public static partial class AppCompositionRoot
                 }
             }
 
-            queryHandlers = handlers
-                .Where(static handler => handler.Action.StartsWith("query.", StringComparison.Ordinal))
-                .ToDictionary(static handler => handler.Action, StringComparer.Ordinal);
+            // 使用者確認配對後要寫案件記錄時，只讀同一個案件已存好的配對與控制總數，不另外掃描分錄。
+            var processingLog = new ProcessingLogRecorder(
+                folder,
+                currentPrincipal.ResolveCreatorNameAsync,
+                async (projectId, kind) =>
+                {
+                    var active = session.RequireActive();
+                    if (active.ProjectId != projectId)
+                    {
+                        throw new InvalidOperationException("案件已切換。");
+                    }
+
+                    var project = await protectedProjectStore.FindAsync(projectId, CancellationToken.None);
+                    var mapping = await active.Repositories.MappingStates.FindAsync(projectId, kind, CancellationToken.None);
+                    return (project, mapping);
+                },
+                loggerFactory.CreateLogger<ProcessingLogRecorder>(),
+                history: supportCaseHistory);
 
             // SQLite 的錯誤由 LocalEngineErrors 轉成 JET 的錯誤碼。Bridge 只收這個 delegate，所以不依賴 Infrastructure。
             // 認不得的例外仍回 bridge_error。
@@ -395,11 +403,10 @@ public static partial class AppCompositionRoot
     }
 
     /// <summary>
-    /// 先把事件照原樣交給原本的發布者，再讓監看模組與處理紀錄模組讀取匯出進度。
-    /// 兩者在記錄過程中發生錯誤時會直接忽略，不會影響前端收到的事件與原本的發布結果。
+    /// 事件先送到畫面，監看模組讀取匯出進度時的錯誤不影響發布結果。
     /// </summary>
     private sealed class MonitoredEventPublisher(
-        IJetEventPublisher inner, IOperationMonitor monitor, IProcessingLog processingLog) : IJetEventPublisher
+        IJetEventPublisher inner, IOperationMonitor monitor) : IJetEventPublisher
     {
         public void Publish(string eventName, object payload)
         {
@@ -411,15 +418,6 @@ public static partial class AppCompositionRoot
             catch (Exception)
             {
                 // 監看只做記錄，出錯時直接略過，事件已經照常發布。
-            }
-
-            try
-            {
-                processingLog.ObservePublishedEvent(eventName, payload);
-            }
-            catch (Exception)
-            {
-                // 處理紀錄只做記錄，出錯時直接略過，事件已經照常發布。
             }
         }
     }

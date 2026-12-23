@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.RegularExpressions;
 using NetArchTest.Rules;
 using Xunit;
 
@@ -142,31 +143,48 @@ public class LayerDependencyTests
             Format("Bridge 依賴了 Infrastructure（傳輸層不得短路到 provider 實作）", result));
     }
 
+    /// <summary>
+    /// Infrastructure 實作 Domain 與 AuditCore 定義的介面，不得依賴 Application。兩層共用的介面與資料型別放在 Domain。
+    /// </summary>
     [Fact]
-    public void Infrastructure_TypesDependingOnApplication_MatchDocumentedWhitelist()
+    public void Infrastructure_ShouldNot_DependOn_Application()
     {
-        var expected = new[]
-        {
-            "JET.Infrastructure.DemoWorkbookWriter"
-        };
-        var actual = Types.InAssembly(ProductionAssembly)
+        var result = Types.InAssembly(ProductionAssembly)
             .That().ResideInNamespace(InfrastructureNamespace)
-            .And().HaveDependencyOn(ApplicationNamespace)
-            .GetTypes()
-            .Select(type => type.FullName ?? type.Name)
-            .OrderBy(static name => name, StringComparer.Ordinal)
-            .ToArray();
+            .ShouldNot().HaveDependencyOn(ApplicationNamespace)
+            .GetResult();
 
         Assert.True(
-            expected.OrderBy(static name => name, StringComparer.Ordinal).SequenceEqual(actual),
-            "Infrastructure 依賴 Application 的型別必須精確等於文件化白名單。" +
-            "\n預期：\n  " + string.Join("\n  ", expected) +
-            "\n實際：\n  " + string.Join("\n  ", actual) +
-            "\n新增反向依賴前，先評估把共用 DTO 下沉 Domain。");
+            result.IsSuccessful,
+            Format("Infrastructure 依賴了 Application（共用的介面與資料型別要放在 Domain）", result));
     }
 
     /// <summary>
-    /// 正向對照，用來確認這組檢查本身有效：若分析引擎正常，Application 內「依賴 Domain」的型別必為非空
+    /// 只引用外層的常數或 <c>nameof</c> 時，編譯後不會留下引用紀錄，上面讀組件的檢查看不出來，所以再讀一次原始碼。
+    /// </summary>
+    [Theory]
+    [InlineData("Domain", "AuditCore", "Application", "Infrastructure", "Bridge")]
+    [InlineData("AuditCore", "Application", "Infrastructure", "Bridge")]
+    [InlineData("Application", "Infrastructure")]
+    [InlineData("Bridge", "Infrastructure")]
+    [InlineData("Infrastructure", "Application")]
+    public void LayerSources_DoNotNameForbiddenLayers(string layer, params string[] forbidden)
+    {
+        var name = new Regex(
+            $@"\bJET\.(?:{string.Join('|', forbidden)})\b|(?<![\w.])(?:{string.Join('|', forbidden)})\.[A-Z]\w*",
+            RegexOptions.CultureInvariant);
+        var files = ProductSources.CSharpFiles()
+            .Where(file => file.StartsWith(layer + "/", StringComparison.Ordinal))
+            .ToArray();
+        Assert.NotEmpty(files);
+
+        Assert.Empty(files.SelectMany(file => CSharpSourceText.Statements(ProductSources.Product(file))
+            .SelectMany(statement => name.Matches(statement.Text))
+            .Select(match => $"{file}: {match.Value}")));
+    }
+
+    /// <summary>
+    /// 正向對照，用來確認這組檢查本身有效：若分析引擎正常，Application 與 Infrastructure 內「依賴 Domain」的型別必為非空
     /// （大量 handler 都注入並使用 Domain 契約）。這條若失敗，代表 NetArchTest 根本沒讀到 IL 依賴，
     /// 上面各條 ShouldNot 不論程式怎麼寫都會直接通過，失去檢查作用。
     /// </summary>
@@ -179,6 +197,13 @@ public class LayerDependencyTests
             .GetTypes();
 
         Assert.NotEmpty(applicationTypesUsingDomain);
+
+        var infrastructureTypesUsingDomain = Types.InAssembly(ProductionAssembly)
+            .That().ResideInNamespace(InfrastructureNamespace)
+            .And().HaveDependencyOn(DomainNamespace)
+            .GetTypes();
+
+        Assert.NotEmpty(infrastructureTypesUsingDomain);
     }
 
     private static string Format(string headline, NetArchTest.Rules.TestResult result)

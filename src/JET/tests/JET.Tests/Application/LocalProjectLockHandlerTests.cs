@@ -119,7 +119,7 @@ public sealed class LocalProjectLockHandlerTests
             () => host.DispatchAsync("project.saveProgress", """{ "currentStep": 2 }"""));
         Assert.Equal(JetErrorCodes.NoActiveProject, noSession.Code);
 
-        // 同名重建 SQLite 案件，驗證刪案後的同名新案件照常建立資料庫檔。
+        // 同名重建 SQLite 案件，驗證刪除案件後的同名新案件照常建立資料庫檔。
         await host.DispatchAsync("project.create", CreatePayload(projectId, provider));
         Assert.True(File.Exists(Path.Combine(root.Path, projectId, DatabaseFileName(provider))));
     }

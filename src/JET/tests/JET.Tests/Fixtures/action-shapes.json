@@ -55,7 +55,7 @@
           },
           "revision": "number",
           "staleState": {
-            "kind": "object",
+            "kind": "null|object",
             "fields": {
               "filter": "boolean",
               "prescreen": "boolean",
@@ -101,9 +101,9 @@
               "validation": "boolean"
             }
           },
-          "reportWarning": "null",
+          "reportWarning": "null|string",
           "reports": {
-            "kind": "array",
+            "kind": "array|null",
             "items": {
               "kind": "object",
               "fields": {
@@ -133,7 +133,7 @@
           },
           "rowCount": "number",
           "staleState": {
-            "kind": "object",
+            "kind": "null|object",
             "fields": {
               "filter": "boolean",
               "prescreen": "boolean",
@@ -175,9 +175,9 @@
             "items": "number"
           },
           "ok": "boolean",
-          "reportWarning": "null",
+          "reportWarning": "null|string",
           "reports": {
-            "kind": "array",
+            "kind": "array|null",
             "items": {
               "kind": "object",
               "fields": {
@@ -206,7 +206,7 @@
             }
           },
           "staleState": {
-            "kind": "object",
+            "kind": "null|object",
             "fields": {
               "filter": "boolean",
               "prescreen": "boolean",
@@ -430,7 +430,7 @@
           },
           "warnings": {
             "kind": "array",
-            "items": null
+            "items": "string"
           }
         }
       }
@@ -498,7 +498,7 @@
           },
           "warnings": {
             "kind": "array",
-            "items": null
+            "items": "string"
           }
         }
       }
@@ -569,7 +569,7 @@
           },
           "warnings": {
             "kind": "array",
-            "items": null
+            "items": "string"
           }
         }
       }
@@ -659,7 +659,7 @@
           },
           "warnings": {
             "kind": "array",
-            "items": null
+            "items": "string"
           }
         }
       }
@@ -1952,9 +1952,9 @@
             "kind": "array",
             "items": "string"
           },
-          "reportWarning": "null",
+          "reportWarning": "null|string",
           "reports": {
-            "kind": "array",
+            "kind": "array|null",
             "items": {
               "kind": "object",
               "fields": {
@@ -1984,7 +1984,7 @@
           },
           "rowCount": "number",
           "staleState": {
-            "kind": "object",
+            "kind": "null|object",
             "fields": {
               "filter": "boolean",
               "prescreen": "boolean",
@@ -2018,9 +2018,9 @@
               "validation": "boolean"
             }
           },
-          "reportWarning": "null",
+          "reportWarning": "null|string",
           "reports": {
-            "kind": "array",
+            "kind": "array|null",
             "items": {
               "kind": "object",
               "fields": {
@@ -2049,7 +2049,7 @@
             }
           },
           "staleState": {
-            "kind": "object",
+            "kind": "null|object",
             "fields": {
               "filter": "boolean",
               "prescreen": "boolean",
@@ -2092,9 +2092,9 @@
             "kind": "array",
             "items": "string"
           },
-          "reportWarning": "null",
+          "reportWarning": "null|string",
           "reports": {
-            "kind": "array",
+            "kind": "array|null",
             "items": {
               "kind": "object",
               "fields": {
@@ -2126,7 +2126,7 @@
           "sourceColumn": "string",
           "sourceRowCount": "number",
           "staleState": {
-            "kind": "object",
+            "kind": "null|object",
             "fields": {
               "filter": "boolean",
               "prescreen": "boolean",
@@ -2190,9 +2190,9 @@
             "kind": "array",
             "items": "string"
           },
-          "reportWarning": "null",
+          "reportWarning": "null|string",
           "reports": {
-            "kind": "array",
+            "kind": "array|null",
             "items": {
               "kind": "object",
               "fields": {
@@ -2238,7 +2238,7 @@
             }
           },
           "staleState": {
-            "kind": "object",
+            "kind": "null|object",
             "fields": {
               "filter": "boolean",
               "prescreen": "boolean",
@@ -2278,9 +2278,9 @@
             "kind": "array",
             "items": "string"
           },
-          "reportWarning": "null",
+          "reportWarning": "null|string",
           "reports": {
-            "kind": "array",
+            "kind": "array|null",
             "items": {
               "kind": "object",
               "fields": {
@@ -2309,7 +2309,7 @@
             }
           },
           "staleState": {
-            "kind": "object",
+            "kind": "null|object",
             "fields": {
               "filter": "boolean",
               "prescreen": "boolean",
@@ -2387,9 +2387,9 @@
             "kind": "array",
             "items": "string"
           },
-          "reportWarning": "null",
+          "reportWarning": "null|string",
           "reports": {
-            "kind": "array",
+            "kind": "array|null",
             "items": {
               "kind": "object",
               "fields": {
@@ -2418,7 +2418,7 @@
             }
           },
           "staleState": {
-            "kind": "object",
+            "kind": "null|object",
             "fields": {
               "filter": "boolean",
               "prescreen": "boolean",
@@ -2520,9 +2520,9 @@
             "kind": "array",
             "items": "string"
           },
-          "reportWarning": "null",
+          "reportWarning": "null|string",
           "reports": {
-            "kind": "array",
+            "kind": "array|null",
             "items": {
               "kind": "object",
               "fields": {
@@ -2568,7 +2568,7 @@
             }
           },
           "staleState": {
-            "kind": "object",
+            "kind": "null|object",
             "fields": {
               "filter": "boolean",
               "prescreen": "boolean",
@@ -2881,9 +2881,9 @@
               }
             }
           },
-          "reportWarning": "null",
+          "reportWarning": "null|string",
           "reports": {
-            "kind": "array",
+            "kind": "array|null",
             "items": {
               "kind": "object",
               "fields": {
@@ -2912,7 +2912,7 @@
             }
           },
           "staleState": {
-            "kind": "object",
+            "kind": "null|object",
             "fields": {
               "filter": "boolean",
               "prescreen": "boolean",
@@ -3005,9 +3005,9 @@
           },
           "ok": "boolean",
           "projectedRowCount": "number",
-          "reportWarning": "null",
+          "reportWarning": "null|string",
           "reports": {
-            "kind": "array",
+            "kind": "array|null",
             "items": {
               "kind": "object",
               "fields": {
@@ -3036,7 +3036,7 @@
             }
           },
           "staleState": {
-            "kind": "object",
+            "kind": "null|object",
             "fields": {
               "filter": "boolean",
               "prescreen": "boolean",
@@ -3988,6 +3988,7 @@
                       "includeBlank": "boolean"
                     }
                   },
+                  "projectedRowCount": "number",
                   "rdeFields": {
                     "kind": "array",
                     "items": {
@@ -4018,6 +4019,7 @@
                       "debitAmount": "string"
                     }
                   },
+                  "projectedRowCount": "number",
                   "sourceBatchId": "string"
                 }
               }
@@ -4669,9 +4671,9 @@
               "rocDateEnabled": "boolean"
             }
           },
-          "reportWarning": "null",
+          "reportWarning": "null|string",
           "reports": {
-            "kind": "array",
+            "kind": "array|null",
             "items": {
               "kind": "object",
               "fields": {
@@ -4700,7 +4702,7 @@
             }
           },
           "staleState": {
-            "kind": "object",
+            "kind": "null|object",
             "fields": {
               "filter": "boolean",
               "prescreen": "boolean",

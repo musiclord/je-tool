@@ -39,7 +39,7 @@ internal static class DemoProjectPipeline
     }
 
     /// <param name="fromScratch">
-    /// true 時在這個 host 上照順序送出每個 action。要檢查建案過程本身（進度事件、稽核紀錄、日誌）的測試才需要。
+    /// true 時在這個 host 上照順序送出每個 action。要檢查建立案件的過程本身（進度事件、稽核紀錄、日誌）的測試才需要。
     /// </param>
     public static async Task<Context> SetupAsync(
         HandlerTestHost host,

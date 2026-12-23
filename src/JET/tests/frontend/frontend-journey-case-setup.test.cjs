@@ -3,7 +3,7 @@
 //
 // 這裡測的使用者操作如下。
 //   建立與修改案件：
-//   - 填表建立案件。建案時後端指出某一欄、沒有指出欄位、指出不在白名單的欄位，各失敗一次。修改案件資料時失敗。
+//   - 填表建立案件。建立案件時後端指出某一欄、沒有指出欄位、指出不在白名單的欄位，各失敗一次。修改案件資料時失敗。
 //   - 填表到一半 Windows 身分才送到、表單剛打開就點進欄位，以及建好以後在頁首與案件清單看到案件名稱與客戶名稱。
 //   - 表單填到一半時別的作業失敗，步驟上方出現失敗提示，接著送出表單。建立案件與修改案件資料各測一次。
 //   - 案件建好後接著開啟時失敗或被取消，回到案件清單再從清單開啟。JET 釋放不了案件鎖時，使用者再按一次「建立案件」。
@@ -19,7 +19,7 @@
 // jet-api 會把後端回覆錯誤時帶的 field 放到 err.field，這部分由 frontend-journey-transport.test.cjs 測試。
 // 流程總覽的標題由 frontend-journey-overview.test.cjs 測試。
 //
-// 這個檔案前面的測試刻意不檢查訊息面板的句子（例如建案成功、非工作日已更新或沒有變更、匯入完成）、步驟提示框與操作名稱，
+// 這個檔案前面的測試刻意不檢查訊息面板的句子（例如建立案件成功、非工作日已更新或沒有變更、匯入完成）、步驟提示框與操作名稱，
 // 這些集中在後面「訊息面板的句子」那一段檢查。後端的原因句子都用合成字串，只確認它原樣顯示，不比對正式的句子。
 // 斷言不直接拿假 DOM 節點當失敗值，節點只用 === 轉成布林值。預期值一律寫死，action payload 用 deepEqual 精確比對，並確認沒有 `__` 鍵。
 const test = require('node:test');
@@ -57,7 +57,7 @@ function createFixture() {
   return { ...f, focus, page };
 }
 
-// 建案表單沒有資料儲存方式，一律建 SQLite 案件。
+// 建立案件的表單沒有資料儲存方式，一律建 SQLite 案件。
 const VALID_CREATE = { projectName: '合成案件甲', projectCode: 'SYN-01', clientName: '合成客戶股份有限公司',
   periodStart: '2025-01-01', periodEnd: '2025-12-31', prepStartDate: '2025-12-20' };
 
@@ -79,7 +79,7 @@ test('the create form collects the case details without an operator field and la
   assert.match(operator.textContent, /合成審計員/);
 
   // 第一步的標籤不帶括號說明。「案件編號」與「客戶名稱」不寫「（選填）」，因為必填欄已經用星號標示。
-  // 這兩個標籤逐字比對。建案表單沒有「資料儲存方式」這一欄，建案一律是 SQLite。
+  // 這兩個標籤逐字比對。建立案件的表單沒有「資料儲存方式」這一欄，建立案件一律是 SQLite。
   const rows = form.querySelectorAll('.form__row');
   const labels = rows.map(labelText);
   for (const label of ['案件編號', '客戶名稱']) assert.ok(labels.includes(label), label + ' is the exact label');
@@ -123,12 +123,76 @@ test('creating a case sends exactly the entered details without an operator, the
   f.app.render();
   assert.equal(f.$('[data-bind="case-id"]').textContent, '合成案件甲');
   assert.equal(f.$('[data-bind="case-client"]').textContent, '合成客戶股份有限公司');
+  // 視窗窄的時候名稱會以刪節號縮短，滑鼠停在上面要看得到全名。
+  assert.equal(f.$('[data-bind="case-id"]').getAttribute('title'), '合成案件甲');
+  assert.equal(f.$('[data-bind="case-client"]').getAttribute('title'), '合成客戶股份有限公司');
 
   // 建好以後，第一步顯示的建案者是後端記下的名稱。
   const summary = f.draw('create').querySelector('.kv-list').textContent;
   assert.match(summary, /合成案件甲/);
   assert.match(summary, /合成審計員/);
   assert.ok(f.draw('create').querySelector('[data-bind="create-form"]') === null, 'the form is replaced by the case summary');
+});
+
+test('starting another case opens the form even when the previous step was collapsed', async () => {
+  const f = await bootFullApp([]);
+  f.click('[data-action="picker-new"]'); await flush();
+  f.store.setStepFlowCollapsed(true); await flush();
+  assert.ok(f.$('.stepflow-item--collapsed'));
+  f.click('[data-action="app-back-picker"]'); await flush();
+  f.reply('project.releaseLock', {}); await flush();
+  f.reply('project.listLocal', { projects: [] }); await flush();
+  f.click('[data-action="picker-new"]'); await flush();
+  assert.ok(f.$('[data-bind="create-form"]'));
+  assert.equal(f.state().stepFlowCollapsed, false);
+});
+
+test('the case picker lists cases without their audit period and still shows why a case cannot be read', () => {
+  const f = remapAppFixture();
+  f.store.resetWorkflow();
+  f.store.setView('picker');
+  f.store.setProjects([
+    { projectId: '合成甲', periodStart: '2024-04-01', periodEnd: '2025-03-31', clientName: '合成客戶' },
+    { projectId: '合成丙', loadError: { message: '合成讀取錯誤' } }
+  ], null);
+  f.app.renderPicker(f.state);
+  const open = f.$('[data-action="picker-open"][data-project-id="合成甲"]');
+  assert.equal(open.getAttribute('aria-label'), '開啟案件 合成甲');
+  assert.doesNotMatch(open.textContent, /查核期間|2024-04-01|2025-03-31/);
+  assert.match(f.$('[data-action="picker-open"][data-project-id="合成丙"]').textContent, /合成讀取錯誤/);
+});
+
+// 建立案件的表單先填案件與客戶，再填查核期間，每一欄各占一行。
+test('creating a case asks for the case and client first and the audit period afterwards, one field per line', () => {
+  const form = createFixture().page();
+  const rows = form.querySelectorAll('.form__row');
+  assert.deepEqual(rows.map(row => row.querySelector('input').getAttribute('name')),
+    ['projectName', 'projectCode', 'clientName', 'periodStart', 'periodEnd', 'prepStartDate']);
+  assert.equal(new Set(rows.map(row => row.parentElement)).size, 1, 'no two fields share a line');
+});
+
+test('editing case details gives priority to saving while keeping navigation available', () => {
+  const f = usageJourneyFixture('create', { redraw: true });
+  f.store.setProject({ projectId: '合成甲', periodStart: '2025-01-01', periodEnd: '2025-12-31' });
+  const next = () => f.$('[data-action="step-next"]');
+  assert.equal(next().classList.contains('btn--ghost'), false);
+  f.click('[data-action="edit-project-metadata"]');
+  assert.equal(next().classList.contains('btn--ghost'), true);
+  assert.equal(next().disabled, false);
+  f.click('[data-action="cancel-project-metadata"]');
+  assert.equal(next().classList.contains('btn--ghost'), false);
+});
+
+// 修改案件資料的欄位順序和建立案件相同，先案件編號再客戶名稱，打開後從第一欄開始填。
+test('editing case details asks for the case number before the client, in the same order as creating a case', () => {
+  const f = usageJourneyFixture('create', { redraw: true });
+  const focused = [];
+  f.window.JetFocus = { defer() {}, deferFirst(selectors) { focused.push(...selectors); } };
+  f.store.setProject({ projectId: '合成甲', clientName: '合成客戶', projectCode: 'SYN-01', periodStart: '2025-01-01', periodEnd: '2025-12-31' });
+  f.click('[data-action="edit-project-metadata"]');
+  const form = f.$('[data-bind="project-update-form"]');
+  assert.deepEqual(form.querySelectorAll('input[name]').map(input => input.getAttribute('name')), ['projectCode', 'clientName', 'prepStartDate']);
+  assert.deepEqual(focused, ['[data-bind="project-update-form"] [name="projectCode"]']);
 });
 
 test('the case list names each case by its case name and lists the client and case number separately', () => {
@@ -217,7 +281,7 @@ test('a failed save of the case details marks the preparation date only when the
     // 「期末財報準備日」只比對意思，列數與順序則精確比對。
     const updateLabels = form.querySelectorAll('.form__row').map(labelText);
     assert.equal(updateLabels.length, 3);
-    assert.deepEqual(updateLabels.slice(0, 2), ['客戶名稱', '案件編號']);
+    assert.deepEqual(updateLabels.slice(0, 2), ['案件編號', '客戶名稱']);
     assert.match(updateLabels[2], /準備日/);
     assert.deepEqual(updateLabels.filter(label => /選填|（|\(/.test(label)), [], 'no label carries a bracketed note');
     fill(form, { clientName: ' 新合成客戶 ', projectCode: 'SYN-02', prepStartDate: '2025-12-20' });
@@ -321,6 +385,21 @@ function calendarRow(f) {
 
 const calendarDone = f => calendarRow(f).querySelector('.import-task__mark--done') !== null;
 const calendarMeta = f => calendarRow(f).querySelector('.import-task__meta').textContent;
+
+// 編輯資料時主要按鈕是當下要按的那一顆，「下一步」改成次要按鈕但仍然可以按。
+test('replacing a source file makes the next step secondary until the choice is cancelled', () => {
+  const f = importFixture();
+  const next = () => f.$('[data-action="step-next"]');
+  f.store.setImportResult('gl', { batchId: 'gl', rowCount: 2, columns: ['Account'] });
+  f.store.setImportResult('tb', { batchId: 'tb', rowCount: 2, columns: ['Account'] });
+  assert.equal(next().classList.contains('btn--ghost'), false);
+  f.click('[data-task-toggle="gl"]');
+  f.click('[data-action="wizard-replace-gl"]');
+  assert.equal(next().classList.contains('btn--ghost'), true);
+  assert.equal(next().disabled, false);
+  f.click('[data-action="wizard-cancel"]');
+  assert.equal(next().classList.contains('btn--ghost'), false);
+});
 
 test('choosing GL and TB source files offers exactly the seven supported file types and the guidance says which kinds of file are supported', async () => {
   const f = importFixture();

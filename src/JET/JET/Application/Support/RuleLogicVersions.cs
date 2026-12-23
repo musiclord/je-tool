@@ -83,7 +83,7 @@ internal static class RuleLogicVersions
     /// <summary>
     /// 儲存一個情境時用：條件先只保留各類型用得到的屬性（<see cref="FilterConditionWireFields"/>），再蓋版本。
     /// 呼叫前必須已通過解析與驗證，已停用或損毀的寫法才不會被默默改成合格。照原樣寫回的其他情境、
-    /// 移除、重新檢查與開案升級用 <see cref="StampFilterDefinition"/>，只蓋上版本與篩選範圍。這些情境的條件屬性在下一次儲存時才整理。
+    /// 移除、重新檢查與開啟案件時的升級用 <see cref="StampFilterDefinition"/>，只蓋上版本與篩選範圍。這些情境的條件屬性在下一次儲存時才整理。
     /// </summary>
     public static string StampSavedFilterDefinition(JsonElement scenario)
     {

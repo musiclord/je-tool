@@ -149,35 +149,23 @@ internal static class JetRuleRequirements
     }
 
     /// <summary>
-    /// 第五步畫面在 GL 欄位沒有配對的原因後面接的下一步。前端 ui-core.js 的 GL_FIELD_NEXT_STEP 逐字照抄這一句。
+    /// GL 欄位沒有配對的原因後面接的下一步。前端 ui-core.js 的 GL_FIELD_NEXT_STEP 逐字照抄這一句。
     /// </summary>
-    internal const string ScreenGlFieldNextStep = "，請回「欄位配對」補上";
+    internal const string GlFieldNextStep = "，請回「欄位配對」補上";
 
     /// <summary>
-    /// 第五步儲存與預覽時檢查條件用的原因，結尾不加句號。已儲存情境的檢查結果會照這一句寫進處理紀錄，
-    /// 所以句子用步驟編號指出要去哪裡補。第四步的原因句也由這一句接成，見 <see cref="PrescreenSentence"/>。
-    /// 第五步的下一步由畫面在清單最後寫一次，所以 GL 欄位的句子只寫原因。其他句子的下一步和通用說法不同，所以句子裡自己帶下一步。
+    /// 規則缺少前置條件的原因，寫出缺什麼與到哪個步驟補，結尾不加句號。
+    /// 第五步的停用說明、儲存與預覽，以及第四步都用這一句，預篩選報告另見 <see cref="ReportReason"/>。前端 ui-core.js 的 rulePrerequisiteReason 逐字照抄。
+    /// 第五步在清單最後只寫一次 GL 欄位的下一步，所以這裡的 GL 欄位句子只寫原因，要寫下一步的呼叫端自己接上 <see cref="GlFieldNextStep"/>。
     /// </summary>
     internal static string Reason(JetRulePrerequisite prerequisite, AccountCategoryLabels labels)
     {
         ArgumentNullException.ThrowIfNull(prerequisite);
         ArgumentNullException.ThrowIfNull(labels);
-        return WithDirection(Missing(prerequisite, labels), StepNumberDirection(prerequisite.Kind));
+        var missing = Missing(prerequisite, labels);
+        return Direction(prerequisite.Kind) is { } direction ? missing + "，" + direction : missing;
     }
 
-    /// <summary>
-    /// 第五步畫面停用說明用的原因，結尾不加句號。和 <see cref="Reason"/> 只差在到哪裡補寫步驟名稱，
-    /// 因為這一句只顯示在畫面上，不寫進報告與處理紀錄。前端 ui-core.js 的 rulePrerequisiteReason 逐字照抄這一句。
-    /// GL 欄位的句子同樣只寫原因，畫面再接上 <see cref="ScreenGlFieldNextStep"/>。
-    /// </summary>
-    internal static string ScreenReason(JetRulePrerequisite prerequisite, AccountCategoryLabels labels)
-    {
-        ArgumentNullException.ThrowIfNull(prerequisite);
-        ArgumentNullException.ThrowIfNull(labels);
-        return WithDirection(Missing(prerequisite, labels), StepNameDirection(prerequisite.Kind));
-    }
-
-    // 缺什麼。兩種寫法的原因共用這一段，只有到哪裡補不同。
     private static string Missing(JetRulePrerequisite prerequisite, AccountCategoryLabels labels) => prerequisite.Kind switch
     {
         JetRulePrerequisiteKind.GlField =>
@@ -193,20 +181,8 @@ internal static class JetRuleRequirements
         _ => throw new ArgumentOutOfRangeException(nameof(prerequisite), prerequisite.Kind, null)
     };
 
-    // 到哪裡補，寫步驟編號。GL 欄位的下一步由各用處自己接，所以是 null。
-    private static string? StepNumberDirection(JetRulePrerequisiteKind kind) => kind switch
-    {
-        JetRulePrerequisiteKind.GlField => null,
-        JetRulePrerequisiteKind.PrepStartDate => "請先在第一步按「修改案件資料」填寫",
-        JetRulePrerequisiteKind.AccountMapping or JetRulePrerequisiteKind.AnyAccountCategory
-            or JetRulePrerequisiteKind.RevenueCategory or JetRulePrerequisiteKind.CounterpartCategory => "請先在第四步設定",
-        JetRulePrerequisiteKind.AuthorizedPreparer => "請先在第二步匯入",
-        JetRulePrerequisiteKind.HolidayCalendar or JetRulePrerequisiteKind.MakeupCalendar => "請先在第二步「國定假日與補班日」上傳",
-        _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null)
-    };
-
-    // 到哪裡補，寫步驟名稱。GL 欄位的下一步由畫面接上 ScreenGlFieldNextStep，所以是 null。
-    private static string? StepNameDirection(JetRulePrerequisiteKind kind) => kind switch
+    // 寫出缺少的前置條件要到哪裡補上。GL 欄位的下一步由呼叫端自己接，所以是 null。
+    private static string? Direction(JetRulePrerequisiteKind kind) => kind switch
     {
         JetRulePrerequisiteKind.GlField => null,
         JetRulePrerequisiteKind.PrepStartDate => "請先到「建立案件」按「修改案件資料」填寫",
@@ -217,15 +193,12 @@ internal static class JetRuleRequirements
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null)
     };
 
-    private static string WithDirection(string missing, string? direction) =>
-        direction is null ? missing : missing + "，" + direction;
-
     /// <summary>
     /// 第四步的原因句，一個原因一句，寫出缺什麼、到哪裡補。第四步沒有第五步清單最後那句下一步，所以 GL 欄位的句子另外接上到哪裡補。
     /// </summary>
     internal static string PrescreenSentence(JetRulePrerequisite prerequisite, AccountCategoryLabels labels) =>
         prerequisite.Kind == JetRulePrerequisiteKind.GlField
-            ? Reason(prerequisite, labels) + "，請回第三步欄位配對補上。"
+            ? Reason(prerequisite, labels) + GlFieldNextStep + "。"
             : Reason(prerequisite, labels) + "。";
 
     /// <summary>第四步一項檢查的原因：沒有滿足的前置條件依序各寫一句，接成一段。</summary>
@@ -234,6 +207,22 @@ internal static class JetRuleRequirements
         ArgumentNullException.ThrowIfNull(unmet);
         return string.Concat(unmet.Select(prerequisite => PrescreenSentence(prerequisite, labels)));
     }
+
+    /// <summary>
+    /// 預篩選報告的 N/A 原因。第四步存下的原因句同時寫了缺什麼與要到哪個步驟補，報告給複核的人看，所以只留缺什麼。
+    /// </summary>
+    internal static string ReportReason(string prescreenSentences)
+    {
+        ArgumentNullException.ThrowIfNull(prescreenSentences);
+        return string.Join("。", prescreenSentences
+            .Split('。', StringSplitOptions.RemoveEmptyEntries)
+            .Select(sentence => sentence.LastIndexOf(NextStepStart, StringComparison.Ordinal) is var index and >= 0
+                ? sentence[..index]
+                : sentence));
+    }
+
+    // 每一種下一步都接在原因後面，並以這兩個字開頭。
+    private const string NextStepStart = "，請";
 
     private static IReadOnlyList<JetRulePrerequisite> CatalogField(string? field) =>
         field is not null && JetFieldCatalog.GlFields.Any(candidate =>

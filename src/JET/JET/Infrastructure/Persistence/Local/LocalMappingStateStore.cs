@@ -1,5 +1,7 @@
 using System.Data.Common;
+using System.Globalization;
 using System.Text.Json;
+using JET.AuditCore;
 using JET.Domain;
 
 namespace JET.Infrastructure;
@@ -132,7 +134,7 @@ public sealed class LocalMappingStateStore(ILocalProjectDatabase database) : IMa
     }
 
     // 存下的清單缺了欄位、元素是 null 或根本不是清單時，和 JSON 壞掉一樣丟 JsonException，
-    // 呼叫端照讀不出來處理。讀得出來的每一則都和確認配對時回應的形狀相同。
+    // 呼叫端會當成沒有提醒。讀得出來的每一則提醒，欄位都和確認配對時回應的相同。
     private static IReadOnlyList<GlDateNotice> ReadGlDateNotices(string json)
     {
         using var document = JetJsonStorage.Parse(json);
@@ -156,7 +158,7 @@ public sealed class LocalMappingStateStore(ILocalProjectDatabase database) : IMa
         CancellationToken cancellationToken) =>
         ReadAsync(projectId, kind, previous: false, cancellationToken);
 
-    // 上次確認的配對只用來帶回草稿。那一列讀不出來時（例如格式版本不是現行版本）當作沒有，不能因此擋住開案，
+    // 上次確認的配對只用來帶回草稿。那一列讀不出來時（例如格式版本不是現行版本）當作沒有，不能因此擋住開啟案件，
     // 也不擋住確認 GL 配對，見 TryReadRow。開不了資料庫這類錯誤照常往外丟，和讀目前配對的 FindAsync 一樣。
     // 目前配對那一列讀不出來時也照常往外丟。
     public Task<CommittedMapping?> FindPreviousAsync(
@@ -178,17 +180,25 @@ public sealed class LocalMappingStateStore(ILocalProjectDatabase database) : IMa
 
         var committed = await ReadRowWithinAsync(connection, kind, previous, cancellationToken);
 
-        if (committed is null || previous || kind != DatasetKind.Gl)
+        if (committed is null || previous)
         {
             return committed;
+        }
+
+        if (kind == DatasetKind.Tb)
+        {
+            await using var count = connection.CreateCommand();
+            count.CommandText = "SELECT COUNT(*) FROM tb;";
+            return committed with { ProjectedRowCount = Convert.ToInt64(await count.ExecuteScalarAsync(cancellationToken), CultureInfo.InvariantCulture) };
         }
 
         // 目前已確認的 GL 配對和控制總數在同一個交易寫下，這裡一起讀出。
         // TrailingZeroThreshold 用這份控制總數算出預篩選「分錄金額中有連續 0 的尾數」要比對幾個 0。
         await using var totals = connection.CreateCommand();
-        totals.CommandText = MappingStateSerialization.GlTotalsQuery("gl_control_total");
+        totals.CommandText = MappingStateSerialization.GlTotalsQuery(JetSchemaCatalog.GlControlTotalTableName);
         await using var totalsReader = await totals.ExecuteReaderAsync(cancellationToken);
-        return committed with { GlTotals = await MappingStateSerialization.ReadGlTotalsAsync(totalsReader, cancellationToken) };
+        var glTotals = await MappingStateSerialization.ReadGlTotalsAsync(totalsReader, cancellationToken);
+        return committed with { GlTotals = glTotals, ProjectedRowCount = glTotals?.PbcRowCount };
     }
 
     /// <summary>
@@ -206,7 +216,7 @@ public sealed class LocalMappingStateStore(ILocalProjectDatabase database) : IMa
         bool previous,
         CancellationToken cancellationToken)
     {
-        var table = previous ? "field_mapping_previous" : "field_mapping";
+        var table = previous ? JetSchemaCatalog.FieldMappingPreviousTableName : JetSchemaCatalog.FieldMappingTableName;
         await using var command = connection.CreateCommand();
         command.CommandText =
             $"""

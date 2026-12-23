@@ -7,7 +7,7 @@ namespace JET.Application;
 
 /// <summary>
 /// 存、刪、改名或重新檢查情境時用到的資料庫介面，由 handler 從作用中案件逐一取出後傳入。
-/// 報告清單也從這裡標記先前的版本並讀回，讓第六步不必重新開案就看得到。
+/// 報告清單也從這裡標記先前的版本並讀回，讓第六步不必重新開啟案件就看得到。
 /// </summary>
 internal sealed record FilterScenarioStores(
     IFilterScenarioStore Scenarios,
@@ -385,7 +385,7 @@ internal static class FilterScenarioBatchWriter
 
     /// <summary>
     /// 只改名稱與動機時的回應，形狀和儲存情境相同。命中沒有重算，所以結果狀態照資料庫讀回。
-    /// 有情境要修改時和開案一樣不給版本，篩選結果視為過期。
+    /// 有情境要修改時和開啟案件一樣不給版本，篩選結果視為過期。
     /// </summary>
     internal static async Task<object> RespondAfterRenameAsync(
         FilterScenarioStores stores,
@@ -403,7 +403,7 @@ internal static class FilterScenarioBatchWriter
 
     /// <summary>
     /// 寫入已經提交，之後即使請求被取消，也照樣讀回寫入後的狀態放進回應，所以這裡不帶呼叫端的取消。
-    /// 有沒有情境要修改，和開案一樣交給結果狀態的判斷，有的話不給版本，篩選結果視為過期。
+    /// 有沒有情境要修改，和開啟案件一樣交給結果狀態的判斷，有的話不給版本，篩選結果視為過期。
     /// 報告清單依這份狀態標出先前的版本後讀回，讀不回時回 null 並附提醒，已提交的變更不會因此報成失敗。
     /// </summary>
     private static async Task<(WorkflowResultStateSupport.CurrentSnapshot? Current, object[]? Reports, string? ReportWarning)> ReadStateAfterWriteAsync(

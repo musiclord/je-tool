@@ -184,11 +184,13 @@
     {
       "id": "claude-imports-agents",
       "file": "CLAUDE.md",
+      "markdownLine": true,
       "text": "@AGENTS.md"
     },
     {
       "id": "gemini-imports-agents",
       "file": "GEMINI.md",
+      "markdownLine": true,
       "text": "@./AGENTS.md"
     },
     {
@@ -270,7 +272,7 @@
     { "id": "agents-to-readable-docs-skill", "file": "AGENTS.md", "target": ".agents/skills/jet-readable-docs/SKILL.md" },
     { "id": "agents-to-tools-readme", "file": "AGENTS.md", "target": "tools/README.md" },
     { "id": "agents-to-status", "file": "AGENTS.md", "target": "docs/development-status.md" },
-    { "id": "copilot-to-agents", "file": ".github/copilot-instructions.md", "target": "AGENTS.md" },
+    { "id": "copilot-to-agents", "file": ".github/copilot-instructions.md", "target": "AGENTS.md", "markdownLink": true },
     { "id": "readme-to-project-context", "file": "README.md", "target": "docs/project-context.md" },
     { "id": "readme-to-verify", "file": "README.md", "target": "tools/verify.ps1" },
     { "id": "contributing-to-workflow", "file": "CONTRIBUTING.md", "target": ".agents/harness/development-workflow.md" },

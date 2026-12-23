@@ -6,7 +6,7 @@ using Xunit;
 namespace JET.Tests.Application;
 
 /// <summary>
-/// 授權編製人員清單有幾人出現在 GL 的建立人員（matchedPreparerCount）。開案、確認 GL 配對與匯入清單時都會算。
+/// 授權編製人員清單有幾人出現在 GL 的建立人員（matchedPreparerCount）。開啟案件、確認 GL 配對與匯入清單時都會算。
 /// 比對前建立人員要去掉前後空白再轉大寫。轉大寫用 JET 換上的 upper 函式，每呼叫一次就從 SQLite 回到 .NET 一次。
 /// GL 列數加倍、建立人員還是同幾種寫法時，轉大寫的次數不應跟著增加，比對結果也不變。
 ///

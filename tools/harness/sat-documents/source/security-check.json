@@ -1,10 +1,9 @@
 {
   "scope": "JET 應用程式的 23 個直接與間接 NuGet 套件，以套件還原清單為準；測試專案另行查詢。",
-  "checkedDate": "2026-11-24",
-  "tool": ".NET 10 SDK 的 dotnet package list，參數 --project JET/JET.csproj --no-restore --include-transitive --format json --output-version 1；測試專案改用 --project tests/JET.Tests/JET.Tests.csproj",
+  "checkedDate": "2026-12-22",
+  "tool": ".NET 10 SDK 執行 dotnet package list --project src/JET/JET.slnx --no-restore --source https://api.nuget.org/v3/index.json --include-transitive --format json，分別查詢 --vulnerable、--deprecated 及 --outdated。",
   "sources": [
-    "https://api.nuget.org/v3/index.json",
-    "本機 SDK 套件來源"
+    "https://api.nuget.org/v3/index.json"
   ],
   "outputVersion": 1,
   "vulnerable": {
@@ -29,32 +28,178 @@
       },
       {
         "path": "src/JET/tests/JET.Tests/JET.Tests.csproj",
-        "result": "間接引用的 Microsoft.Testing.Extensions.Telemetry 標示為停止維護",
-        "packages": [
-          {
-            "id": "Microsoft.Testing.Extensions.Telemetry",
-            "resolvedVersion": "2.5.2",
-            "relation": "間接",
-            "reasons": [
-              "Legacy"
-            ],
-            "alternative": null,
-            "inPublishOutput": false
-          }
-        ]
+        "result": "未列出停止維護的套件"
       }
     ]
   },
   "frontend": [
     {
       "component": "Apache ECharts",
-      "version": "5.5.0",
+      "version": "6.1.0",
       "advisory": "CVE-2026-45249",
-      "source": "https://security.apache.org/projects/echarts/CVE-2026-45249.osv.json",
+      "source": "https://security.apache.org/projects/echarts/",
       "affected": "6.1.0 以前的版本",
       "condition": "Lines series 搭配 tooltip、未自訂 tooltip.formatter，且 series.data[i].name 有值時，name 內的 HTML 經 innerHTML 寫入 tooltip。",
-      "assessment": "不符合影響條件：JET/wwwroot/js/overview-bi.js 只使用 bar、line 與 scatter series，四個 tooltip 皆自訂 formatter，顯示的文字經 HTML 跳脫。",
-      "checkedDate": "2026-11-24"
+      "assessment": "6.1.0 已包含修正。流程總覽未使用 Lines series，圖表提示文字經 HTML 跳脫。",
+      "checkedDate": "2026-12-22"
+    },
+    {
+      "component": "ZRender",
+      "version": "6.1.0",
+      "advisory": "CVE-2021-39227",
+      "source": "https://github.com/advisories/GHSA-fhv8-fx5f-7fxf",
+      "affected": "4.3.2 及更早版本，以及從 5.0.0 起至 5.2.1 之前的版本",
+      "assessment": "隨 Apache ECharts 6.1.0 提供的 ZRender 6.1.0 不在公告版本範圍。",
+      "checkedDate": "2026-12-22"
     }
-  ]
+  ],
+  "review": {
+    "owner": "開發人員",
+    "scope": "NuGet 套件、內含的原生程式庫及隨附的前端元件。",
+    "procedure": "核對實際版本、編譯選項、使用方式與原廠修正，並查閱 CVE Program 記錄。撤銷、誤報、不適用及待確認的項目分別記錄。無法重現或懷疑由 AI 產生時仍須查證。",
+    "recheck": "發布前及元件異動時核對。公告更新或使用條件改變時，重新評估未結案的項目。"
+  },
+  "nugetAssessment": [
+    "產品直接引用 12 個套件，含間接引用共 23 個。另有 34 個套件僅供測試。",
+    "測試專案改用 Microsoft.Testing.Extensions.Telemetry 2.5.3。更新後未再列出 2.5.2 的停止維護通知。",
+    "以 .NET 10 為目標的 Microsoft.Data.Sqlite、Microsoft.Extensions.Logging 及 System.Data.OleDb 採用 10.0.16。ClosedXML 0.105.1 要求 SixLabors.Fonts 低於 3.0.0，採用 Apache-2.0 授權的 1.0.1。"
+  ],
+  "sqlite": {
+    "version": "3.55.0",
+    "provider": "Microsoft.Data.Sqlite 10.0.16",
+    "bundle": "SQLitePCLRaw.bundle_e_sqlite3 3.0.5",
+    "platform": "win-x64",
+    "fts5": true,
+    "sources": [
+      "https://www.sqlite.org/cves.html",
+      "https://www.sqlite.org/chronology.html",
+      "https://www.sqlite.org/releaselog/3_55_0.html",
+      "https://www.cve.org/CVERecord?id=CVE-2026-51296",
+      "https://www.nuget.org/packages/SQLite/3.55.0",
+      "https://github.com/CVEProject/cvelistV5",
+      "https://github.com/advisories/GHSA-2m69-gcr7-jv3q"
+    ],
+    "assessments": [
+      {
+        "status": "已包含修正",
+        "ids": [
+          "CVE-2025-6965"
+        ],
+        "basis": "影響早於 3.50.2 的 SQLite 版本。"
+      },
+      {
+        "status": "已包含修正",
+        "ids": [
+          "CVE-2026-119371",
+          "CVE-2026-119372",
+          "CVE-2026-119373",
+          "CVE-2026-119374",
+          "CVE-2026-119375",
+          "CVE-2026-119376",
+          "CVE-2026-119377",
+          "CVE-2026-119378",
+          "CVE-2026-119379",
+          "CVE-2026-119591"
+        ],
+        "basis": "原廠列明 3.54.0 已修正。"
+      },
+      {
+        "status": "不在公告版本範圍",
+        "ids": [
+          "CVE-2026-145576",
+          "CVE-2026-145577"
+        ],
+        "basis": "CVE-2026-145576 影響 3.53.2 之前的 zipfile 擴充功能。CVE-2026-145577 影響 3.54.0 之前的版本。"
+      },
+      {
+        "status": "不在公告版本範圍",
+        "ids": [
+          "CVE-2026-156327",
+          "CVE-2026-156328",
+          "CVE-2026-156329",
+          "CVE-2026-156330",
+          "CVE-2026-156331",
+          "CVE-2026-156332",
+          "CVE-2026-156333",
+          "CVE-2026-156334",
+          "CVE-2026-156335"
+        ],
+        "basis": "CVE Program 列出的受影響版本上限均早於 3.55.0。"
+      },
+      {
+        "status": "不適用",
+        "ids": [
+          "CVE-2026-119586"
+        ],
+        "basis": "涉及 SQLite 命令列工具的 .recover 指令。JET 透過程式庫存取案件。"
+      },
+      {
+        "status": "REJECTED",
+        "ids": [
+          "CVE-2026-51296",
+          "CVE-2026-51297",
+          "CVE-2026-51300",
+          "CVE-2026-51302",
+          "CVE-2026-51303",
+          "CVE-2026-51304"
+        ],
+        "basis": "原廠指出無法重現，疑為 AI 產生的不實內容。逐筆查閱 CVE Program，六筆均已撤銷。"
+      },
+      {
+        "status": "PUBLISHED",
+        "basis": "原生程式庫已啟用 FTS5，JET 程式碼未見建立或查詢 FTS5 資料表。未證實 JET 可觸發，涉及外來資料庫的情境仍須追蹤。",
+        "action": "原廠發布新版、案件讀取方式變更或使用全文檢索時，核對修正與使用條件，更新後重跑案件讀寫及匯出測試。",
+        "records": [
+          {
+            "id": "CVE-2026-152923",
+            "condition": "FTS5 排序查詢與輔助函式",
+            "source": "https://www.cve.org/CVERecord?id=CVE-2026-152923"
+          },
+          {
+            "id": "CVE-2026-154739",
+            "condition": "FTS5 鄰近詞查詢",
+            "source": "https://www.cve.org/CVERecord?id=CVE-2026-154739"
+          },
+          {
+            "id": "CVE-2026-154740",
+            "condition": "FTS5 前綴索引，涉及特製資料庫",
+            "source": "https://www.cve.org/CVERecord?id=CVE-2026-154740"
+          },
+          {
+            "id": "CVE-2026-154741",
+            "condition": "FTS5 醒目提示函式，涉及特製資料庫",
+            "source": "https://www.cve.org/CVERecord?id=CVE-2026-154741"
+          },
+          {
+            "id": "CVE-2026-154742",
+            "condition": "FTS5 啟用 secure-delete 時的特定更新作業",
+            "source": "https://www.cve.org/CVERecord?id=CVE-2026-154742"
+          }
+        ]
+      }
+    ]
+  },
+  "runtime": {
+    "component": ".NET runtime",
+    "minimumVersion": "10.0.16",
+    "sources": [
+      "https://builds.dotnet.microsoft.com/dotnet/release-metadata/10.0/releases.json",
+      "https://github.com/dotnet/core/blob/main/release-notes/10.0/10.0.16/10.0.16.md"
+    ],
+    "assessment": "發布的執行檔內含 .NET runtime，版本由建置環境的 SDK 決定。SDK 10.0.403 內建 10.0.14，缺少 10.0.15 與 10.0.16 的安全修正。JET.csproj 訂定最低版本 10.0.16，SDK 內建的版本較舊時改用這一版。",
+    "fixedAdvisories": [
+      "CVE-2026-133285",
+      "CVE-2026-136570",
+      "CVE-2026-128145",
+      "CVE-2026-133293",
+      "CVE-2026-135352",
+      "CVE-2026-139922",
+      "CVE-2026-114151",
+      "CVE-2026-114152",
+      "CVE-2026-114158",
+      "CVE-2026-114159",
+      "CVE-2026-118745"
+    ],
+    "checkedDate": "2026-12-22"
+  }
 }

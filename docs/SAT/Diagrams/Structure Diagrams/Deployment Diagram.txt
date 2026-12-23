@@ -1,0 +1,35 @@
+@startuml
+title 部署圖
+
+node "使用者電腦" as boundary_computer {
+  artifact "來源檔\n.xlsx、.csv、.accdb 等" as sources
+  node "ACE OLE DB\n讀取 Access 檔" as ace
+  folder "安裝資料夾" as boundary_install {
+    artifact "JET.exe\n內含 .NET 與 SQLite" as file_exe
+    artifact "Templates\n報告與底稿等範本" as file_templates
+    artifact "wwwroot\nHTML、CSS、JavaScript" as file_web
+  }
+  node "JET.exe process\n.NET 10、WinForms\n匯入、驗證、篩選與匯出" as boundary_exe
+  node "WebView2 Runtime\nBrowser process、Renderer process\n顯示操作畫面" as webview2
+  folder "案件資料夾 每個案件一個，預設 %USERPROFILE%\JET\*" as boundary_case {
+    database "jet.db\nSQLite\n匯入資料與查核結果" as db
+    artifact "報告與工作底稿\n.xlsx" as outputs
+    artifact "project.json\n案件設定" as file_settings
+    artifact "案件記錄.txt\n處理經過" as file_records
+  }
+  folder "%TEMP%\n匯出與 SQLite 的暫存檔" as boundary_temp
+  folder "%LOCALAPPDATA%\JET\n瀏覽器資料與日誌" as boundary_local
+}
+
+sources --> boundary_exe : 匯入
+boundary_exe --> ace : 載入
+file_exe --> boundary_exe : 啟動
+file_templates --> boundary_exe : 讀取
+file_web --> webview2 : 載入
+boundary_exe --> webview2 : 啟動
+webview2 <--> boundary_exe : JSON 請求與回應
+boundary_exe <--> boundary_case : 讀寫
+boundary_exe <--> boundary_temp : 讀寫
+boundary_exe --> boundary_local : 寫入
+webview2 <--> boundary_local : 讀寫
+@enduml

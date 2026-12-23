@@ -1,6 +1,20 @@
 # JET 架構與流程圖
 
-首次 SAT 的現行 SQLite 架構請看 [Technical Document](<../SAT/Technical Document.docx>) 第 6 節，實體關聯圖、類別圖、元件圖與活動圖在 [Diagrams](../SAT/Diagrams/) 資料夾。
+首次 SAT 的現行 SQLite 架構請看 [Technical Document](<../SAT/Technical Document.docx>) 第 6 節，實體關聯圖、類別圖、元件圖、部署圖與活動圖在 [Diagrams](../SAT/Diagrams/) 資料夾。
+放大不會模糊的版本是 [系統架構圖](system-architecture.svg)、[元件圖](component.svg)、[部署圖](deployment.svg)與[循序圖](validation-sequence.svg)。
+四張圖都可以用 draw.io 開啟 [architecture.drawio](architecture.drawio) 編輯，產生方式見[產生工具的說明](../../tools/harness/sat-documents/README.md#架構圖)。
+
+## 資料驗證循序圖
+
+![按下「執行驗證」之後各元件的執行順序](validation-sequence.png)
+
+- 圖上畫的是一次成功的資料驗證。第 5、6、8、12、14、16、17、19 步的回覆省略不畫。
+- 第 14 步之後失敗時，已經存好的驗證結果仍會保留。
+- 第 11 步是 `ValidateRunHandler` 先交給資料存取元件的回呼。
+- 第 19 步由 Bridge 透過 Domain 定義的介面呼叫，所以元件圖上沒有從 Bridge 直接連到 `Persistence、Sql` 的線。
+- 第 20 步之後，前端會接著要求產生驗證報告與科目配對範本，不在這張圖的範圍。
+
+## 依程式快照繪製的詳細圖表
 
 下列詳細圖表依固定的程式快照繪製，快照之後的修改不在圖上；快照的版本記在 [manifest.json](diagrams/manifest.json)。
 入口分成 7 組，共 25 張 Archify 圖與 10 個 LikeC4 視圖。

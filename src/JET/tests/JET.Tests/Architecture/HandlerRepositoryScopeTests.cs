@@ -7,7 +7,8 @@ namespace JET.Tests.Architecture;
 /// <summary>
 /// handler 從作用中案件的資料庫組（<see cref="ProjectRepositories"/>）取 repository，
 /// 建構式不列出依賴。這裡逐一讀原始碼，確認每個 handler 用到的資料庫組屬性恰好是下表列的那些，
-/// 讓依賴範圍不因收整組而變寬。這裡也確認沒有漏列的 handler，以及只有選組的程式碼能拿到整組。
+/// 避免 handler 多用了表上沒有列的 repository。這裡也確認沒有漏列的 handler，
+/// 以及只有替案件選擇資料庫組的程式碼能提到整個資料庫組的型別。
 /// </summary>
 public sealed partial class HandlerRepositoryScopeTests
 {
@@ -24,7 +25,7 @@ public sealed partial class HandlerRepositoryScopeTests
         // 更新案件資料也要讀目前版本，回傳以後端為準的結果與報告狀態。
         ("ProjectUpdateHandler", "Project/ProjectUpdateHandler.cs", "FilterScenarios,ReportStore,ResultStaleStates,Results"),
         ("ProjectReleaseLockHandler", "Project/ProjectSessionHandlers.cs", "LockService"),
-        // 建案與開案前離開前一個案件，和 project.releaseLock 一樣只放掉它的案件鎖。
+        // 建立案件與開啟案件前離開前一個案件，和 project.releaseLock 一樣只放掉它的案件鎖。
         ("ProjectSessionDeparture", "Project/ProjectSessionDeparture.cs", "LockService"),
         ("QueryAccountMappingDifferencePageHandler", "Query/QueryAccountMappingDifferencePageHandler.cs", "AccountMappingDifferences"),
         ("QueryAccountMappingBlankPageHandler", "Query/QueryAccountMappingBlankPageHandler.cs", "AccountMappingBlankPages"),
@@ -200,7 +201,7 @@ public sealed partial class HandlerRepositoryScopeTests
     }
 
     /// <summary>
-    /// 只有選組的地方能拿到整組：session、catalog、資料庫組本身，以及依案件文件選組的建案、載入、刪除。
+    /// 只有選組的地方能拿到整組：session、catalog、資料庫組本身，以及依案件文件選組的建立案件、載入、刪除。
     /// 其他 Application 或 Bridge 程式碼都不得提到整組的型別或 <c>.Repositories</c>。
     /// </summary>
     [Fact]

@@ -318,6 +318,15 @@ test('the contract wrapper hands back the not-ready sentence of jet-api.js as it
   assert.equal(contractJetApi({ NOT_READY_MESSAGE: '合成說明' }, []).NOT_READY_MESSAGE, '合成說明');
 });
 
+test('report export responses accept empty warnings and restrict each reminder to a string', () => {
+  const { checkResponse, contract } = require('./support/action-contract.cjs');
+  for (const action of ['export.validationReports', 'export.prescreenReport', 'export.criteriaSelectionReport', 'export.workingPaperStream']) {
+    checkResponse(action, { warnings: [] });
+    checkResponse(action, { warnings: ['合成匯出提醒'] });
+    assert.equal(contract.actions[action].response.fields.warnings.items, 'string', action);
+  }
+});
+
 test('full app fixture runs init() through the real jet-api.js and boot stops at the local case list', async () => {
   const f = await support.bootFullApp([{ projectId: '合成甲案', clientName: '合成客戶甲', databaseProvider: 'sqlite' }]);
   // 啟動時依序送出連線檢查、目前使用者與本機案件清單的請求，不讀線上案件清單。

@@ -727,7 +727,7 @@ public sealed class IntakeMappingProgramTests
 
         Assert.Same(document, plan.Document);
         Assert.Equal(ProjectDocument.DefaultMoneyScale, plan.Document.MoneyScale);
-        // 建案時記下的 SampleSeed 就是抽樣實際使用的種子，建案計畫不改動它。
+        // 建立案件時記下的 SampleSeed 就是抽樣實際使用的種子，建立案件時的計畫不改動它。
         Assert.Equal(31, plan.Document.SampleSeed);
         Assert.Equal(JetAuditProgram.CurrentInfSamplingAlgorithmVersion, plan.Document.SampleSeedVersion);
     }

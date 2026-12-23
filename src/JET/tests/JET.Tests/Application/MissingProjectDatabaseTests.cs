@@ -9,8 +9,8 @@ namespace JET.Tests.Application;
 
 /// <summary>
 /// 本機案件的資料庫不見或變成 0 位元組時，比照無法開啟的案件處理，不會自動建立空的資料庫。
-/// 建立案件的初始化程序也要穩健：只有建案會建表，開案與讀寫遇到資料庫不見或沒有內容時照實回報，檔案保持原狀。
-/// 建案中斷留下的案件有建案中的標記，開案時會把初始化做完。
+/// 建立案件的初始化程序也要穩健：只有建立案件會建表，開啟案件與讀寫遇到資料庫不見或沒有內容時照實回報，檔案保持原狀。
+/// 建立到一半的案件有「建立中」標記，開啟案件時會把初始化做完。
 /// </summary>
 public sealed class MissingProjectDatabaseTests
 {
@@ -32,7 +32,7 @@ public sealed class MissingProjectDatabaseTests
             () => host.DispatchAsync("project.load", $$"""{ "projectId": "{{name}}" }"""));
         Assert.Equal(JetErrorCodes.FileReadError, rejected.Code);
         Assert.Equal(expected, rejected.Message);
-        Assert.False(File.Exists(databasePath), "開案不得替資料庫遺失的案件建出新檔");
+        Assert.False(File.Exists(databasePath), "開啟案件時不得替資料庫遺失的案件建出新檔");
 
         // 案件鎖已經釋放：另一個執行個體再開，得到的仍是同一個原因，而不是案件被鎖定。
         using var otherInstance = new HandlerTestHost(projectsRootPath: root.Path);
@@ -101,7 +101,7 @@ public sealed class MissingProjectDatabaseTests
         var databasePath = DatabasePath(root.Path, name, provider);
         var markerPath = new JetProjectFolder(root.Path).GetCreationMarkerPath(name);
 
-        // 重現建案中斷：設定檔與建案中的標記已經發布，資料庫還沒建好。
+        // 重現建立案件中斷：設定檔與「建立中」標記已經發布，資料庫還沒建好。
         DeleteDatabaseFiles(databasePath);
         if (zeroByteFile)
         {
@@ -111,12 +111,12 @@ public sealed class MissingProjectDatabaseTests
 
         using var host = new HandlerTestHost(projectsRootPath: root.Path);
         var listed = FindListed(await host.DispatchAsync("project.listLocal"), name);
-        Assert.False(listed.TryGetProperty("loadError", out _), "建案中斷的案件照常列出，開案時把初始化做完");
+        Assert.False(listed.TryGetProperty("loadError", out _), "建立到一半的案件照常列出，開啟案件時把初始化做完");
 
         var loaded = await host.DispatchAsync("project.load", $$"""{ "projectId": "{{name}}" }""");
         Assert.Equal(name, loaded.GetProperty("project").GetProperty("projectId").GetString());
-        Assert.True(new FileInfo(databasePath).Length > 0, "開案時把資料庫建好");
-        Assert.False(File.Exists(markerPath), "初始化做完後刪掉建案中的標記");
+        Assert.True(new FileInfo(databasePath).Length > 0, "開啟案件時把資料庫建好");
+        Assert.False(File.Exists(markerPath), "初始化做完後刪掉「建立中」標記");
     }
 
     [Theory]
@@ -128,7 +128,7 @@ public sealed class MissingProjectDatabaseTests
         using var host = new HandlerTestHost(projectsRootPath: root.Path);
         await host.DispatchAsync("project.create", CreatePayload(name, provider));
 
-        // 建案後連線還開著時，資料表可能只在記錄檔裡。案件清單只看檔案大小，所以資料庫檔本身不得是 0 位元組。
+        // 建立案件後連線還開著時，資料表可能只在記錄檔裡。案件清單只看檔案大小，所以資料庫檔本身不得是 0 位元組。
         Assert.True(new FileInfo(DatabasePath(root.Path, name, provider)).Length > 0);
         Assert.False(File.Exists(new JetProjectFolder(root.Path).GetCreationMarkerPath(name)));
         var listed = FindListed(await host.DispatchAsync("project.listLocal"), name);

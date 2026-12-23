@@ -60,11 +60,11 @@ public sealed class ButtonNameUnificationFrontendTests
     [Fact]
     public void UnsavedAccountCategoryDialog_NamesTheActionTheAuditorPressed()
     {
-        // 改動會被丟掉時，第二顆按鈕寫「不儲存，直接」再接使用者按下的按鈕名稱。改動留在畫面上時寫「先不儲存」。
+        // 變更會被捨棄時，第二顆按鈕寫「不儲存，直接」再接使用者按下的按鈕名稱。變更留在畫面上時寫「先不儲存」。
         var core = Script("ui-core.js");
-        Assert.Contains("confirmPendingAccountCategories('退出後，這些改動不會保留。', '不儲存，直接退出')", core, StringComparison.Ordinal);
-        Assert.Contains("confirmPendingAccountCategories('回首頁後，這些改動不會保留。', '不儲存，直接回首頁')", core, StringComparison.Ordinal);
-        const string beforePrescreen = "Ui.confirmPendingAccountCategories('預篩選只會使用已儲存的分類。', '先不儲存')";
+        Assert.Contains("confirmPendingAccountCategories('直接退出會捨棄 {count} 個科目的分類變更', '不儲存，直接退出', ", core, StringComparison.Ordinal);
+        Assert.Contains("confirmPendingAccountCategories('直接回首頁會捨棄 {count} 個科目的分類變更', '不儲存，直接回首頁', ", core, StringComparison.Ordinal);
+        const string beforePrescreen = "Ui.confirmPendingAccountCategories('不儲存就執行預篩選會沿用 {count} 個科目原本的分類', '先不儲存')";
         Assert.Contains(beforePrescreen, Script("steps", "validate-step.js"), StringComparison.Ordinal);
         Assert.Contains(beforePrescreen, Script("steps", "export-step.js"), StringComparison.Ordinal);
     }

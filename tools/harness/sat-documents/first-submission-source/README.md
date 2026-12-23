@@ -13,7 +13,7 @@
 
 | 檔案 | 內容 |
 |:---|:---|
-| `Build-Documents.py` | 產生首次送審的 Word，保留技術文件指定的螢光筆標示。 |
+| `Build-Documents.py` | 產生首次送審的 Word。技術文件的表格與欄內文字靠左，指定的待填項目保留黃色標記。 |
 | `Build-ReviewData.py` | 固定值清單、程式位置與「測試案例」的測試項目照送審版的程式寫，例如「報告明細列數上限」的程式位置是 `AuditCore/ValidationReportProgram.cs` 與 `AuditCore/PrescreenReportProgram.cs`。 |
 | `Export-SatEvidence.py` | `COVERAGE_NOTES` 照送審版的量測結果寫各模組沒涵蓋的範圍。 |
 | `global.json` | 重新量測時放在副本 `src` 的上一層，固定建置用的 .NET SDK 版本。 |
@@ -22,13 +22,13 @@
 | `source/release-notes.json` | 腳本只讀 `version`，寫進兩份活頁簿的「軟體與版本」。 |
 | `source/dependencies.csv`、`source/package-summary.json`、`source/security-check.json` | 技術文件第 5 節元件表與弱點查詢的依據資料，腳本不讀。 |
 | `source/document-properties.json` | 文件屬性的作者與上次儲存者，和開發版相同。 |
-| `source/diagrams/framework.png` | 定稿技術文件第 6 節內嵌的系統架構圖。 |
+| `source/diagrams/framework.png` | 嵌入技術文件第 6 節，並另存為 `Diagrams/System Architecture.png`。 |
 
 下面這些不在這個資料夾：
 
 - `Build-Workbooks.mjs`、`Set-WorkbookPrint.py` 與 `Update-WordFields.ps1` 用上一層開發版的腳本，上面的核對用的是 2026-12-08 上一層的版本。
   開發版之後改了這三支腳本時，改用定稿提交進儲存庫時的版本，也就是提交 `d5503ec`。
-- `Workflow.xlsx` 與 `版本更新紀錄.xlsx` 沿用 2026-11-25 提交 `a941d9c` 的原檔，只改了文字，不由腳本產生，所以這裡沒有 `workflow.json`。圖表也沿用 `a941d9c` 的檔案。
+- `Workflow.xlsx` 與 `版本更新紀錄.xlsx` 沿用 2026-11-25 提交 `a941d9c` 的原檔，只改了文字，不由腳本產生，所以這裡沒有 `workflow.json`。除系統架構圖外，其他圖表沿用同一次提交的檔案。
 - 2026-12-07 量測時的原始結果檔 `result.trx`、`jet.cobertura.xml` 與 `frontend.junit.xml`。它們帶有這台電腦的使用者名稱、電腦名稱與完整路徑，所以不放進儲存庫。
   寫進文件的數字都在 `source/test-record.json`，要重新量測時照下一節做。
 
@@ -55,6 +55,7 @@
    搬的時候要帶三樣：這個檔、`_rels/.rels` 裡指向它的 Relationship，以及 `[Content_Types].xml` 裡它的 Override。
    現有的定稿已經帶標籤，也可以直接從定稿的同名檔取。
 5. 比對成品與 GD 手改稿，只將確認過的檔案放回 `first-submission/`。保留 `Code review.xlsx`，再照首次送審的規定做交付前的確認。
+   同步工具會從指定送審版本取出系統架構圖。核對發布副本的 `Diagrams/System Architecture.png` 與第 6 節的圖相同即可，無須再把附件放入 `first-submission/`。
 
 只改文字時不必重新量測。測試或程式改了，要重新量測時，照上一層 README 的「更新測試紀錄」在送審版程式的副本上執行測試，
 結果檔留在儲存庫外，再用這裡的 `Export-SatEvidence.py` 轉換。重新量測會占滿 CPU，執行前先問使用者方不方便（裁定 2026-12-08-06）。

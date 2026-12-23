@@ -9,11 +9,11 @@ internal interface IProjectSessionPublisher
     bool Leave(string expectedProjectId);
 }
 
-/// <summary>作用中案件的快照：案件編號連同建案或載入時選定的那一組資料存取物件。</summary>
+/// <summary>作用中案件的快照：案件編號連同建立案件或載入時選定的那一組資料存取物件。</summary>
 internal sealed record ActiveProject(string ProjectId, ProjectRepositories Repositories);
 
 /// <summary>
-/// 執行期 session：記住目前載入的 projectId，以及建案或載入時依資料庫種類選定的那一組 repository，
+/// 執行期 session：記住目前載入的 projectId，以及建立案件或載入時依資料庫種類選定的那一組 repository，
 /// 不保存資料內容。Infrastructure 不讀這份狀態，由 handler 取得後以參數傳給 repository。
 /// </summary>
 public sealed class ProjectSession : IProjectSessionPublisher
@@ -44,7 +44,7 @@ public sealed class ProjectSession : IProjectSessionPublisher
         }
     }
 
-    /// <summary>在同一個鎖裡一起換上目前案件與它的資料庫組，建案與載入成功時使用。</summary>
+    /// <summary>在同一個鎖裡一起換上目前案件與它的資料庫組，建立案件與載入成功時使用。</summary>
     internal void Enter(string projectId, ProjectRepositories repositories)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(projectId);

@@ -10,7 +10,7 @@ public static partial class ProjectNameRules
 {
     public const int MaxLength = 100;
 
-    /// <summary>案件名稱空白時的訊息。建案畫面送出前的檢查照抄這一句。</summary>
+    /// <summary>案件名稱空白時的訊息。建立案件的畫面送出前的檢查照抄這一句。</summary>
     public const string BlankNameMessage = "案件名稱不可為空白。";
 
     // 只允許 Unicode 文字、數字、空白、底線、連字號以及半形與全形括號，其餘字元（含 . / \ : * ? " < > |）一律拒絕。

@@ -20,13 +20,15 @@ function Get-JetContextSection {
 function Get-JetContextBrief {
     param([string] $Text)
     $match = [regex]::Match($Text, '(?s)<!-- jet-context:start -->(?<body>.*?)<!-- jet-context:end -->')
-    if (-not $match.Success) {
+    $marked = $match.Success -and -not [string]::IsNullOrWhiteSpace($match.Groups['body'].Value)
+    if (-not $marked) {
         $match = [regex]::Match($Text, '(?ms)^## [^\r\n]+\r?\n(?<body>.*?)(?=^## |\z)')
     }
     $body = if ($match.Success) { $match.Groups['body'].Value.Trim() } else { $Text.Trim() }
     $truncated = $body.Length -gt 7000
     if ($truncated) { $body = $body.Substring(0, 7000) }
     return [ordered]@{
+        source = if ($marked) { 'marked' } else { 'excerpt' }
         text = $body
         truncated = $truncated
         startLine = if ($match.Success) { 1 + ([regex]::Matches($Text.Substring(0, $match.Groups['body'].Index), '\n')).Count } else { 1 }
@@ -81,7 +83,7 @@ function Get-JetGlossarySummary {
 }
 
 function Get-JetContext {
-    param([string] $RepositoryRoot)
+    param([string] $RepositoryRoot, [string] $TeamJson = '')
     $notices = [Collections.Generic.List[string]]::new()
     $plan = $null
     try {
@@ -97,7 +99,8 @@ function Get-JetContext {
                 throw [InvalidDataException]::new('Active plan link is outside docs/specs.')
             }
             $brief = Get-JetContextBrief (Read-JetContextText $RepositoryRoot $relative)
-            $plan = [ordered]@{ path = $relative; startLine = $brief.startLine; text = $brief.text; truncated = $brief.truncated }
+            $plan = [ordered]@{ path = $relative; source = $brief.source; startLine = $brief.startLine; text = $brief.text; truncated = $brief.truncated }
+            if ($brief.source -eq 'excerpt') { $notices.Add('計畫未標出交接摘要。摘錄取自開頭，請另查目前進度與本次要求。') }
         }
         elseif ($links.Count -gt 1) { $notices.Add('目前大型計畫有多個不同連結，請依本次任務判斷；工具未自行選擇。') }
         else { $notices.Add('開發現況沒有指出現行計畫，可從本次任務與專案方向直接開始。') }
@@ -111,11 +114,12 @@ function Get-JetContext {
     catch { $notices.Add('名詞表未能讀取；取名或改名前直接開 docs/glossary.md。') }
 
     $workspace =[ordered]@{ branch = $null; head = $null; available = $false; scope = 'tracked and untracked code, docs and tools; excludes data'; counts = @{}; paths = @(); truncated = $false }
+    $items = @()
     try {
         $branch = Invoke-JetGitLines $RepositoryRoot @('branch', '--show-current')
         $head = Invoke-JetGitLines $RepositoryRoot @('rev-parse', '--verify', 'HEAD')
         $paths = @('AGENTS.md', 'CLAUDE.md', 'GEMINI.md', '.github/copilot-instructions.md', '.claude', '.codex', 'docs', 'tools', 'src', '.agents')
-        $changed = Invoke-JetGitLines $RepositoryRoot (@('--no-optional-locks', 'status', '--porcelain=v1', '--untracked-files=no', '--') + $paths)
+        $changed = Invoke-JetGitLines $RepositoryRoot (@('--no-optional-locks', 'status', '--porcelain=v1', '--no-renames', '--untracked-files=no', '--') + $paths)
         $untracked = Invoke-JetGitLines $RepositoryRoot (@('ls-files', '--others', '--exclude-standard', '--') + $paths)
         if ($changed.ExitCode -ne 0 -or $untracked.ExitCode -ne 0) { throw [InvalidOperationException]::new('Git status unavailable.') }
         $workspace.available = $true
@@ -123,9 +127,9 @@ function Get-JetContext {
         if ($head.ExitCode -eq 0) { $workspace.head = $head.Lines -join '' }
         $items = @(
             foreach ($line in $changed.Lines) {
-                if ($line.Length -ge 4) { [ordered]@{ state = $line.Substring(0, 2); path = $line.Substring(3) } }
+                if ($line.Length -ge 4) { [ordered]@{ state = $line.Substring(0, 2); path = $line.Substring(3).Trim('"') } }
             }
-            foreach ($line in $untracked.Lines) { [ordered]@{ state = '??'; path = $line } }
+            foreach ($line in $untracked.Lines) { [ordered]@{ state = '??'; path = $line.Trim('"') } }
         )
         foreach ($item in $items) {
             $area = switch -Regex ($item.path) {
@@ -143,6 +147,19 @@ function Get-JetContext {
     }
     catch { $notices.Add('Git 狀態未能取得，未將工作樹推定為乾淨；可直接查核目前檔案。') }
 
+    # 顯示清單有長度上限。核對分工與驗證時要用全部路徑。
+    $allPaths = @($items | ForEach-Object { $_.path })
+    $checks = $null
+    if ($workspace.available) {
+        try { $checks = @(Get-JetChecksToReview -Root $RepositoryRoot -Changed $allPaths -Head $workspace.head) }
+        catch { $notices.Add('無法判讀需要核對的驗證，請依實際差異查驗。') }
+    }
+    $team = $null
+    if ($TeamJson.Length -gt 0) {
+        $team = Get-JetTeamReview -Json $TeamJson -Changed $allPaths -Available $workspace.available
+        if ($team.status -eq 'invalid') { $notices.Add('無法解析分工資料。請依 tools/README.md 的說明核對格式和相對路徑。') }
+    }
+
     $evidence = [Collections.Generic.List[object]]::new()
     $seenSelections = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
     try {
@@ -155,7 +172,7 @@ function Get-JetContext {
                 $relative = 'artifacts/harness/runs/' + $directory.Name + '/receipt.json'
                 try {
                     $receipt = Read-JetContextText $RepositoryRoot $relative | ConvertFrom-Json -AsHashtable -Depth 30
-                    $selection = ConvertTo-Json -InputObject @($receipt.command, $receipt.configuration, $receipt.filter, $receipt['contractScenario'], $receipt['guiScenario']) -Compress
+                    $selection = Get-JetRunSelectionKey $receipt
                     if (-not $seenSelections.Add($selection)) { continue }
                     # Only summary fields; never reproduce raw logs or exception messages.
                     $evidence.Add([ordered]@{
@@ -166,7 +183,9 @@ function Get-JetContext {
                         filter = $receipt.filter
                         contractScenario = $receipt['contractScenario']
                         guiScenario = $receipt['guiScenario']
-                        partial = $receipt.partial
+                        mutationScope = Get-JetMutationScopeName $receipt
+                        partial = Test-JetPartialRun $receipt
+                        startHead = $receipt['repository']?['startHead']
                         head = $receipt.repository.head
                         completedUtc = $receipt.completedUtc
                         appliesToCurrentTree = 'not_verified'
@@ -195,8 +214,10 @@ function Get-JetContext {
         plan = $plan
         references = $references
         workspace = $workspace
+        checksToReview = $checks
+        team = $team
         recentEvidence = @($evidence.ToArray())
-        evidenceWindow = 'latest receipt per command/configuration/filter/scenario, up to 8 selections from the newest 20 run directories; not a full validation history'
+        evidenceWindow = 'latest receipt per command/configuration/filter/scenario/mutation scope, up to 8 selections from the newest 20 run directories; not a full validation history'
         evidenceMeaning = '收據只證明當次執行；相同 HEAD 也不代表目前未提交內容已驗證。'
         availableChecks = $availableChecks
         navigation = @('docs/project-context.md', 'docs/jet-guide.md', 'docs/rulings.md', 'docs/glossary.md', 'docs/action-contract-manifest.md', '.agents/harness/development-workflow.md', 'tools/README.md')

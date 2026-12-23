@@ -1023,7 +1023,7 @@ public static partial class JetAuditProgram
         var dateColumn = FindColumn(columns, dateKey)
             ?? throw new JetActionException(
                 JetErrorCodes.ProjectionFailed,
-                $"檔案缺少「{dateKey}」欄，請確認所選檔案。");
+                $"檔案第 2 列沒有 {dateKey} 欄，請把欄名放在第 2 列。");
         var nameColumn = FindColumn(columns, nameKey);
         var flagColumn = flagKey is null ? null : FindColumn(columns, flagKey);
 

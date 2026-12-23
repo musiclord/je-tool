@@ -505,7 +505,9 @@ function New-JetTestArguments {
         [string[]] $IncludeValues = @(),
         [AllowNull()] [string[]] $ProtectedMethodPatterns = $null,
         # Collections：不同測試類別平行執行。None：依序執行。
-        [ValidateSet('None', 'Collections')] [string] $Parallelism = 'None'
+        [ValidateSet('None', 'Collections')] [string] $Parallelism = 'None',
+        # 同時執行的測試數量上限，0 表示不指定，由測試程式照 CPU 執行緒數決定。
+        [int] $MaxThreads = 0
     )
 
     $arguments = New-Object 'System.Collections.Generic.List[string]'
@@ -524,6 +526,10 @@ function New-JetTestArguments {
             '--parallel', $Parallelism.ToLowerInvariant(),
             '--seed', ([string]$Registry.testSettings.seed))) {
         $arguments.Add([string]$argument)
+    }
+    if ($MaxThreads -gt 0) {
+        $arguments.Add('--max-threads')
+        $arguments.Add([string]$MaxThreads)
     }
 
     if ($IncludeKind -cne 'None') {
@@ -601,7 +607,8 @@ function Invoke-JetTestStep {
         [switch] $CollectCoverage,
         # 這一步一定要跑到的測試類別；任何一個類別沒有測試結果，這一步就算失敗。
         [string[]] $RequiredTestClasses = @(),
-        [ValidateSet('None', 'Collections')] [string] $Parallelism = 'None'
+        [ValidateSet('None', 'Collections')] [string] $Parallelism = 'None',
+        [int] $MaxThreads = 0
     )
 
     $testExecutableRelative = "src/JET/tests/JET.Tests/bin/$Configuration/$($Registry.testSettings.targetFramework)/JET.Tests.exe"
@@ -622,7 +629,8 @@ function Invoke-JetTestStep {
         -IncludeKind $IncludeKind `
         -IncludeValues $IncludeValues `
         -ProtectedMethodPatterns $ProtectedMethodPatterns `
-        -Parallelism $Parallelism
+        -Parallelism $Parallelism `
+        -MaxThreads $MaxThreads
     if ($CollectCoverage) {
         $arguments += @('--coverage', '--coverage-output-format', 'cobertura',
             '--coverage-output', (Join-Path $resultsDirectory 'coverage.cobertura.xml'))

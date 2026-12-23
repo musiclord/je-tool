@@ -74,12 +74,12 @@ public sealed class ProjectLoadHandler : IApplicationActionHandler
         {
             // 載入時完整檢查一次建表與版本。之後同一程序內的讀寫只確認檔案仍在。
             // 程式開著時用舊的備份覆蓋已關閉的案件，這裡會重新檢查版本，可以升版的就升版，無法升版的就拒絕。
-            // 開案不建立新的資料庫：本機案件的資料庫不見或沒有內容時，比照無法開啟的案件回報。
+            // 開啟案件不建立新的資料庫：本機案件的資料庫不見或沒有內容時，比照無法開啟的案件回報。
             SupportOperationStage.Enter("database_open");
-            // 上一次建案在資料庫建好之前中斷時，使用者沒有拿到這個案件，這裡照建案的做法把資料庫建完：
-            // 種子重新產生，建案者取目前的 Windows 身分，金額存放倍率與民國年選項用建案的預設值。
-            // 設定檔裡的這些值不採用，以免有人直接編輯設定檔、做出一個中斷的建案，就能指定種子或冒用建案者。
-            // 查核期間與期末財報準備日是建案時使用者填的，所以照設定檔。每週休息日和建案時一樣不設定。
+            // 上一次建立案件在資料庫建好之前中斷時，使用者沒有拿到這個案件，這裡照建立案件的做法把資料庫建完：
+            // 種子重新產生，建案者取目前的 Windows 身分，金額存放倍率與民國年選項用建立案件的預設值。
+            // 設定檔裡的這些值不採用，以免有人直接編輯設定檔、做出一個建立到一半的案件，就能指定種子或冒用建案者。
+            // 查核期間與期末財報準備日是建立案件時使用者填的，所以照設定檔。每週休息日和建立案件時一樣不設定。
             var settingsCreatedHere = false;
             var openingDocument = document;
             await repositories.DatabaseInitializer.EnsureExistingAsync(
@@ -100,9 +100,9 @@ public sealed class ProjectLoadHandler : IApplicationActionHandler
                 },
                 cancellationToken);
 
-            // 查核期間、隨機種子這些設定以案件資料庫為準。設定檔在 JET 以外被改過時，之後整個開案都用資料庫的值，
+            // 查核期間、隨機種子這些設定以案件資料庫為準。設定檔在 JET 以外被改過時，之後案件開啟期間都用資料庫的值，
             // 記下上次開啟時間的那一次存檔也一併把設定檔改回。回應列出改回的項目，由畫面提醒使用者。
-            // 剛補完建案時，資料庫的設定是這裡剛產生的，不算設定檔被改過，所以不提醒。
+            // 剛補完建立到一半的案件時，資料庫的設定是這裡剛產生的，不算設定檔被改過，所以不提醒。
             var recordedSettings = await repositories.ProjectSettings.ReadAsync(document.ProjectId, cancellationToken);
             IReadOnlyList<string> settingsRestored = settingsCreatedHere ? [] : recordedSettings.DifferingItems(document);
             document = recordedSettings.ApplyTo(document);
@@ -214,6 +214,8 @@ public sealed class ProjectLoadHandler : IApplicationActionHandler
                         neverBlankGlFields = JetFieldCatalog.NeverBlankGlFields(glMapping.Mapping, glOptions),
                         // 確認配對時存下的日期提醒，內容和那次確認配對的回應相同，第三步摘要照樣列出。
                         dateNotices = glDateNotices,
+                        // 確認配對時寫入的筆數，第三步摘要照樣列出。TB 也一樣。
+                        projectedRowCount = glMapping.ProjectedRowCount,
                         sourceBatchId = glMapping.SourceBatchId,
                         committedUtc = glMapping.CommittedUtc
                     },
@@ -221,6 +223,7 @@ public sealed class ProjectLoadHandler : IApplicationActionHandler
                     {
                         mapping = tbMapping.Mapping,
                         changeMode = tbMapping.ModeName,
+                        projectedRowCount = tbMapping.ProjectedRowCount,
                         sourceBatchId = tbMapping.SourceBatchId,
                         committedUtc = tbMapping.CommittedUtc
                     }
@@ -349,13 +352,13 @@ public sealed class ProjectLoadHandler : IApplicationActionHandler
             catch (Exception releaseError)
             {
                 // 放鎖失敗時不往外丟出，保留原本載入案件或儲存上次開啟時間時發生的例外。
-                // 案件鎖沒有放掉時，下次開案可能顯示案件已被開啟，所以支援日誌另外記一筆。
+                // 案件鎖沒有放掉時，下次開啟案件可能顯示案件已被開啟，所以支援日誌另外記一筆。
                 if (_logger is not null) SupportStepDiagnostics.StepFailed(_logger, "lock_release", releaseError);
             }
 
             if (acquiredThisCall && _databaseCheckpoint is not null)
             {
-                // 沒有進入這個案件：開案途中開過的資料庫連線一併關閉，JET 不再開著它的資料庫檔（見 IProjectDatabaseCheckpoint）。
+                // 沒有進入這個案件：開啟案件途中開過的資料庫連線一併關閉，JET 不再開著它的資料庫檔（見 IProjectDatabaseCheckpoint）。
                 await ProjectDatabaseCheckpointSteps.TryCloseAsync(_databaseCheckpoint, document.ProjectId, _logger);
             }
 
@@ -400,7 +403,7 @@ public sealed class ProjectLoadHandler : IApplicationActionHandler
     }
 
     /// <summary>
-    /// 日期提醒只是讓使用者回頭看的說明，存下的內容讀不出來時當成沒有提醒，開案照常進行。重新確認配對時會再存一份。
+    /// 日期提醒只是讓使用者回頭看的說明，存下的內容讀不出來時當成沒有提醒，照常開啟案件。重新確認配對時會再存一份。
     /// 支援日誌只記步驟代號與例外的型別、位置，不記存下的內容。
     /// </summary>
     private async Task<IReadOnlyList<GlDateNotice>> ReadGlDateNoticesAsync(

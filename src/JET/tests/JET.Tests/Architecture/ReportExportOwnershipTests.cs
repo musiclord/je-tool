@@ -1,3 +1,5 @@
+using JET.Application;
+using JET.Domain;
 using Xunit;
 
 namespace JET.Tests.Architecture;
@@ -56,7 +58,10 @@ public sealed class ReportExportOwnershipTests
         Assert.DoesNotContain("JetAuditProgram.Plan(", handler, StringComparison.Ordinal);
         Assert.DoesNotContain("ReportExecutionPort", handler, StringComparison.Ordinal);
         Assert.DoesNotContain("IReportStore", handler, StringComparison.Ordinal);
-        Assert.Contains("ProjectWorkFileWriter.WriteAsync(", handler, StringComparison.Ordinal);
+        Assert.Contains("workFiles.WriteAsync(", handler, StringComparison.Ordinal);
+        Assert.Contains(
+            typeof(ExportAccountMappingTemplateHandler).GetConstructors().Single().GetParameters(),
+            parameter => parameter.Name == "workFiles" && parameter.ParameterType == typeof(IProjectWorkFileWriter));
         Assert.Contains("ProjectFileNames.AccountMappingTemplate(", handler, StringComparison.Ordinal);
     }
 

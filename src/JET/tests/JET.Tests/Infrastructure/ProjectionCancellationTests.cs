@@ -68,7 +68,7 @@ public sealed class ProjectionCancellationTests
         ILocalProjectDatabase database = new SqliteProjectDatabase(folder);
         var projectId = Guid.NewGuid().ToString("N");
         Directory.CreateDirectory(folder.GetProjectDirectory(projectId));
-        // 只有建案會建立案件資料庫，讀寫前的檢查不順便建表，所以照建案的做法先建表。
+        // 案件資料庫只在建立案件時產生，讀寫前的檢查不順便建表，所以照建立案件的做法先建表。
         await database.EnsureCreatedAsync(projectId, CancellationToken.None);
         await AssertCancellationRollbackAsync(
             new LocalImportRepository(database),

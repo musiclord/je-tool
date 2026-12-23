@@ -13,7 +13,7 @@ namespace JET.Infrastructure;
 /// 儲存格文字寫進活頁簿前的編碼，以及 JET 讀回自己寫的文字時的還原，依 Excel 文字的 _xHHHH_ 跳脫格式：
 /// XML 不允許的字元寫成 _xHHHH_。CR 也這樣寫，因為讀取 XML 時 CR 會被換成 LF。原文裡會被讀成跳脫格式的底線則寫成 _x005F_。
 /// Tab、LF 與成對的 surrogate 照原樣寫入。報告與範本的文字儲存格只透過這裡建立。
-/// 文字寫成 inline string 還是寫進共用字串表，也只在這裡決定：工作表屬於寫法和 Excel 存檔時相同的正式輸出時，
+/// 文字寫成 inline string 還是寫進共用字串表，也只在這裡決定。工作表所屬的正式輸出選了 <see cref="FormalWorkbookLayout.SameAsExcel"/> 時，
 /// <see cref="SetText"/> 與 <see cref="SetVerbatimText"/> 把文字寫進共用字串表，格子只放編號。其他活頁簿寫成 inline string。
 /// JET 讀回用的隱藏紀錄與工作底稿用名稱帶 Inline 的方法，不論哪一種活頁簿都寫成 inline string。
 /// 文字一律加 xml:space="preserve"：Excel 依這個屬性決定空白怎麼處理，加了才保證前後空白與連續空白照原樣保留。
@@ -49,7 +49,7 @@ internal static class ExcelText
 
     /// <summary>
     /// 把 <paramref name="cell"/> 寫成文字格，文字寫進 <paramref name="part"/> 這張工作表。超過每格上限時截斷，並記在這張工作表的截斷格數。
-    /// 這張工作表屬於寫法和 Excel 存檔時相同的正式輸出時，文字寫進共用字串表，格子只放編號。其他活頁簿寫成 inline string。
+    /// 這張工作表所屬的正式輸出選了 <see cref="FormalWorkbookLayout.SameAsExcel"/> 時，文字寫進共用字串表，格子只放編號。其他活頁簿寫成 inline string。
     /// </summary>
     public static void SetText(Cell cell, string value, WorksheetPart part) =>
         SetEncodedText(cell, EncodeWithinLimit(value, part), part);

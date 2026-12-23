@@ -22,12 +22,14 @@ internal sealed partial class LegacyReportWriter
         "因於資料欄未配對時未配對編制人員欄位，故此預篩選程序未執行";
 
     /// <summary>
-    /// 「財報準備日起核准」只因傳票核准日不可用而不能執行時，第四步存下的原因句。
+    /// 「財報準備日起核准」只因傳票核准日不可用而不能執行時，報告寫的原因。
     /// 和這句相同時照舊版寫「沒有設定傳票核准日欄位」，其他原因（例如期末財報準備日留空）照 JET 寫出原因。
+    /// 案件裡存的原因句後面接了下一步，而且較早版本的寫法不同，所以只比對缺少什麼的部分。
     /// </summary>
-    private static readonly string ApprovalDateUnavailableReason = JetRuleRequirements.PrescreenSentences(
-        [new JetRulePrerequisite(JetRulePrerequisiteKind.GlField, JetFieldCatalog.GlApprovalDate)],
-        AccountCategoryLabels.BuiltIn);
+    private static readonly string ApprovalDateUnavailableReason = JetRuleRequirements.ReportReason(
+        JetRuleRequirements.PrescreenSentences(
+            [new JetRulePrerequisite(JetRulePrerequisiteKind.GlField, JetFieldCatalog.GlApprovalDate)],
+            AccountCategoryLabels.BuiltIn));
 
     // 舊版 JET 把摘要頁第三欄整欄設成自動換行，不論內容都套用。
     private static readonly WorkbookStylePatch PrescreenDescriptionColumnWrap =
@@ -370,7 +372,7 @@ internal sealed partial class LegacyReportWriter
             $"D{row}",
             projection.NaReason is not { } naReason
                 ? DetailSheetResultText(null, sheetName)
-                : notApplicableMessage ?? $"N/A（{naReason}）");
+                : notApplicableMessage ?? NotApplicableText(naReason));
         cells.SetText($"E{row}", "N/A");
         cells.SetText($"F{row}", "N/A");
     }
@@ -382,10 +384,12 @@ internal sealed partial class LegacyReportWriter
             : $"符合預篩選條件之明細項請詳 [{sheetName}] 工作表";
 
     private static string NotApplicableResultText(PrescreenReportDetailPlan detail) =>
-        detail.Kind == PrescreenReportDetailKind.PrepPeriodApproval
-        && string.Equals(detail.NaReason, ApprovalDateUnavailableReason, StringComparison.Ordinal)
+        detail is { Kind: PrescreenReportDetailKind.PrepPeriodApproval, NaReason: { } reason }
+        && string.Equals(JetRuleRequirements.ReportReason(reason), ApprovalDateUnavailableReason, StringComparison.Ordinal)
             ? PrescreenApprovalDateNotMappedMessage
-            : $"N/A（{detail.NaReason ?? "前置條件不足，未執行"}）";
+            : NotApplicableText(detail.NaReason ?? "前置條件不足，未執行");
+
+    private static string NotApplicableText(string reason) => $"N/A（{JetRuleRequirements.ReportReason(reason)}）";
 
     // 範本缺了要讀的儲存格或共用字串時丟 InvalidDataException，匯出會回報無法填入內附的範本。
     internal static string ReadTemplateCellText(

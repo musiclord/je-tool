@@ -334,7 +334,7 @@ public sealed class FilterScenarioValidatorTests
     /* ---- 考量特殊科目類別配對（specialAccountCategoryPair）---------------- */
 
     // 四種科目配對條件缺分類時用同一句。
-    private const string SpecialPairMappingError = "科目配對中尚無任何科目設定分類，請先在第四步設定";
+    private const string SpecialPairMappingError = "科目配對中尚無任何科目設定分類，請先到「資料驗證與測試」設定";
 
     private static FilterConditionSpec SpecialPairRule(
         string? pairMode, string? debitCategory, string? creditCategory) =>
@@ -544,7 +544,7 @@ public sealed class FilterScenarioValidatorTests
     [Fact]
     public void Validate_PairAnchorMode_IgnoresUnusedSide()
     {
-        // 錨定模式只判定使用中的那一側，另一側留空不是錯誤，讀回時也不宣稱未使用的分類。
+        // 錨定模式只指定借方或貸方其中一側，驗證也只檢查指定的那一側。另一側留空不是錯誤，條件讀回時也不會寫出另一側的分類。
         var rule = PairIdsRule(
             FilterConditionType.AccountPair,
             AccountPairModes.CreditAnchor,
@@ -608,7 +608,7 @@ public sealed class FilterScenarioValidatorTests
 
     /* ---- 常用篩選條件的卡片與專用型別 ------------------------------------------- */
 
-    // 常用篩選條件的來源代碼是 common，名稱、輔助函式與案例用卡片代號。
+    // 從常用篩選條件加入的情境，來源代碼是 common。下面的輔助方法與測試案例用卡片代號指定要測哪一張卡片。
 
     private static FilterConditionSpec CommonRule(FilterConditionType type, int? windowDays = null, params string[] keywords) =>
         new(FilterJoin.And, type, null, null, keywords, null, null, WindowDays: windowDays);

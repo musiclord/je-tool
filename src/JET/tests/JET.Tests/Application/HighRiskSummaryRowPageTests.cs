@@ -231,7 +231,7 @@ public sealed class HighRiskSummaryRowPageTests
         await host.DispatchAsync("filter.commit", ThreeScenarioPayload());
 
         // 透過正式流程讓結果失效，但保留情境定義。
-        // 上游修改會清除下游，行事曆修改會連情境一起清掉，所以這裡改用開案時規則升版的做法，整批取代情境。
+        // 上游修改會清除下游，行事曆修改會連情境一起清掉，所以這裡改用開啟案件時規則升版的做法，整批取代情境。
         await SavedScenarioReplay.ReplaceLikeRuleUpgradeAsync(host, ctx.ProjectId);
         Assert.Equal(0, await DemoProjectPipeline.QueryScalarAsync(host, ctx.ProjectId,
             "SELECT COUNT(*) FROM filter_hit;"));

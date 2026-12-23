@@ -911,7 +911,7 @@ public sealed class FilterHandlersTests(DemoProjectFixture fixture) : IClassFixt
     [Fact]
     public async Task ProjectLoad_OutdatedFilterLogicVersion_RecalculatesWithCurrentRules()
     {
-        // 開案時不要求使用者逐一重新儲存情境。舊版本但仍符合目前規則的情境，
+        // 開啟案件時不要求使用者逐一重新儲存情境。舊版本但仍符合目前規則的情境，
         // 由 project.load 改成目前版本並清掉舊命中，第一次查詢時才用新規則重算。
         // 這裡斷言已經改版，而且查得到命中。
         using var host = new HandlerTestHost();

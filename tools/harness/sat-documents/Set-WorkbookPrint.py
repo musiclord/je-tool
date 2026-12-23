@@ -33,11 +33,11 @@ KEEP_GROUPS={'複核紀錄':['複核規則','編號'],'複核範圍':['查核邏
 KEEP_REST={'複核紀錄':'編號'}
 # Sheets whose rows under a band stay together up to the next band: a group of cases under its heading is not cut by a page
 # when it fits on one; a longer group breaks between its cases.
-KEEP_RUNS=[]
+KEEP_RUNS=['測試案例']
 # A4 in points, and the share of a page the rows may fill: Excel's own measure of a row differs a little from the stored height.
 PAPER=(595.3,841.9);FILL=0.9;POINTS_PER_PIXEL=0.75
 # Sheet name -> columns whose text is indented one step from the heading row down, so it does not touch the text of the column before it.
-INDENT={'固定值與規則':['D']}
+INDENT={'固定值與規則':['D'],'測試案例':['B','C','D']}
 # Page footer of every sheet, centred, with the same wording, font and colour as the footer of the Word documents.
 # The footer keeps its own size when the sheet is scaled to the page width.
 FOOTER='&C&"Microsoft JhengHei,Regular"&9&K5B6773第 &P 頁，共 &N 頁'

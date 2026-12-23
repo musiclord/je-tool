@@ -545,9 +545,9 @@
       "wantPrescreen_merge2": {"fromSides": ["bottom"], "toSides": ["top"]},
       "prescreen_merge2": {"fromSides": ["bottom"], "toSides": ["right"]},
       "merge2_nextStep": {"fromSides": ["bottom"], "toSides": ["top"], "toExact": true},
-      "locked_merge3": {"via": [[930, 1236], [644, 1236]]},
+      "locked_merge3": {"via": [[928, 1236], [644, 1236]]},
       "nextStep_merge3": {"fromSides": ["bottom"], "fromExact": true, "toSides": ["left"]},
-      "reject_merge3": {"via": [[1075, 1300]]},
+      "reject_merge3": {"via": [[1056, 1300]]},
       "merge3_finish": {"fromSides": ["bottom"], "toSides": ["top"]}
     },
     "order": [

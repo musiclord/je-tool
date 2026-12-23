@@ -52,7 +52,7 @@ public sealed class FieldInfoSheetRoundTripTests
                 break;
             case GlAmountMode.AmountWithSide:
             case GlAmountMode.AmountWithFlag:
-                // 借方、貸方代碼兩側都填，但看得見的表只寫借方代碼，所以推回時沒有貸方代碼，見 AssertGlDraftMatchesSpec。
+                // 借方、貸方代碼兩側都填，欄位資訊表也會寫出兩側的代碼，所以推回時兩側都在，見 AssertGlDraftMatchesSpec。
                 mapping[GlMappingKeys.Amount] = "Amount";
                 mapping[GlMappingKeys.DrCr] = "DC";
                 mapping[GlMappingKeys.DrCrDebitCode] = mode == GlAmountMode.AmountWithFlag ? "1" : "D";

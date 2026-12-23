@@ -1,4 +1,3 @@
-using System.Text;
 using System.Text.RegularExpressions;
 using JET.Tests.Infrastructure;
 using Xunit;
@@ -73,15 +72,18 @@ public sealed partial class GlExcludedPopulationReadGuardTests
         new("JET/Infrastructure/Persistence/Local/LocalImportRepository.cs",
             "DatasetKind.Gl => JetSchemaCatalog.GlTableName",
             "只用在重新匯入前的 DELETE。"),
-        new("JET/Infrastructure/Persistence/Local/LocalDataPreviewRepository.cs",
-            "StagingPreviewAsync(connection, \"gl\", \"pbc_gl\"",
-            "這裡的 \"gl\" 是資料集種類，用來找 PBC-GL 的匯入批次；讀的是 pbc_gl，不是 GL 分錄表。"),
+        new("JET/Application/Support/FilterConditionSqlRenderer.cs",
+            "{JetSchemaCatalog.GlTableName}：GL 的分錄",
+            "把條件轉成畫面文字時的資料表說明，不讀資料。"),
+        new("JET/Application/Support/FilterConditionSqlRenderer.cs",
+            "GeneratedRegex(@\"\\b\" + JetSchemaCatalog.GlTableName",
+            "把條件轉成畫面文字時認出 gl 的別名，不讀資料。"),
     ];
 
     // 下面第一則 Theory 案例就是表名當成值傳入的寫法。
     // GL 分錄表名是 gl，和資料集種類的值 "gl" 同字，逐字找 "gl" 會把資料集種類都當成表名。
     // 所以只有三種情形算表名：用表名常數
-    // JetSchemaCatalog.GlTableName、字串帶 schema 限定（"{s}.gl"），或字串 "gl" 和其他表名字串或 SQL 文字寫在同一句。
+    // JetSchemaCatalog.GlTableName、字串帶 schema 限定（"{s}.gl"），或字串 "gl" 和其他表名、表名常數或 SQL 文字寫在同一句。
     [Fact]
     public void ProductionCode_DoesNotPassTheGlEntryTableNameAsAValue_ExceptListedNonReads()
     {
@@ -123,6 +125,7 @@ public sealed partial class GlExcludedPopulationReadGuardTests
     [InlineData("var sql = Select(columns, \"{s}.gl\", \"{s}.gl_rde_value\", paging);")]
     [InlineData("var rows = Read(connection, \"gl\", \"WHERE entry_id > @cursor\");")]
     [InlineData("var table = JetSchemaCatalog.GlTableName;")]
+    [InlineData("var rows = Read(connection, \"gl\", JetSchemaCatalog.GlRdeValueTableName);")]
     [InlineData("var sql = Select(columns, \"{prefix}gl\", paging);")]
     public void Detector_FlagsTheGlEntryTableNamePassedAsAValue(string source)
     {
@@ -225,7 +228,7 @@ public sealed partial class GlExcludedPopulationReadGuardTests
     private static IReadOnlyList<UnscopedRead> UnscopedReads(string text)
     {
         var reads = new List<UnscopedRead>();
-        foreach (var (offset, statement) in Statements(text))
+        foreach (var (offset, statement) in CSharpSourceText.Statements(text))
         {
             var matches = GlRead().Matches(statement)
                 .Where(match => !DeleteBefore().IsMatch(statement[..match.Index]))
@@ -235,242 +238,18 @@ public sealed partial class GlExcludedPopulationReadGuardTests
                 continue;
             }
 
-            var line = 1 + CountNewLines(text, offset) + CountNewLines(statement, matches[0].Index);
+            var line = 1 + CSharpSourceText.CountNewLines(text, offset) + CSharpSourceText.CountNewLines(statement, matches[0].Index);
             reads.Add(new UnscopedRead(line, Whitespace().Replace(statement.Trim(), " ")));
         }
 
         return reads;
     }
 
-    /// <summary>以分號與大括號切開原始碼並跳過字串、字元與註解，回傳每句的起點與去掉註解後的文字。</summary>
-    private static IEnumerable<(int Offset, string Text)> Statements(string text)
-    {
-        var buffer = new StringBuilder();
-        var start = 0;
-        var segment = 0;
-        var i = 0;
-        while (i < text.Length)
-        {
-            var c = text[i];
-            if (c == '/' && Peek(text, i + 1) == '/')
-            {
-                buffer.Append(text, segment, i - segment);
-                var newline = text.IndexOf('\n', i);
-                i = newline < 0 ? text.Length : newline;
-                segment = i;
-                continue;
-            }
-
-            if (c == '/' && Peek(text, i + 1) == '*')
-            {
-                buffer.Append(text, segment, i - segment);
-                var end = text.IndexOf("*/", i + 2, StringComparison.Ordinal);
-                i = end < 0 ? text.Length : end + 2;
-                segment = i;
-                continue;
-            }
-
-            if (c == '\'')
-            {
-                i = SkipCharLiteral(text, i);
-                continue;
-            }
-
-            if (c is '$' or '@' or '"')
-            {
-                var end = SkipStringLiteral(text, i);
-                if (end >= 0)
-                {
-                    i = end;
-                    continue;
-                }
-            }
-
-            if (c is ';' or '{' or '}')
-            {
-                buffer.Append(text, segment, i + 1 - segment);
-                yield return (start, buffer.ToString());
-                buffer.Clear();
-                start = i + 1;
-                segment = i + 1;
-            }
-
-            i++;
-        }
-
-        buffer.Append(text, segment, text.Length - segment);
-        if (start < text.Length)
-        {
-            yield return (start, buffer.ToString());
-        }
-    }
-
-    /// <summary>text[i] 是字串前綴（$、@）或引號時回傳字串結束後的位置，否則回傳 -1。處理一般、逐字、原始與插補字串。</summary>
-    private static int SkipStringLiteral(string text, int i)
-    {
-        var j = i;
-        while (j < text.Length && text[j] is '$' or '@')
-        {
-            j++;
-        }
-
-        if (j >= text.Length || text[j] != '"')
-        {
-            return -1;
-        }
-
-        var interpolated = text.AsSpan(i, j - i).Contains('$');
-        var verbatim = text.AsSpan(i, j - i).Contains('@');
-        if (text.AsSpan(j).StartsWith("\"\"\"", StringComparison.Ordinal))
-        {
-            var quotes = 0;
-            while (j + quotes < text.Length && text[j + quotes] == '"')
-            {
-                quotes++;
-            }
-
-            var close = text.IndexOf(new string('"', quotes), j + quotes, StringComparison.Ordinal);
-            return close < 0 ? text.Length : close + quotes;
-        }
-
-        j++;
-        while (j < text.Length)
-        {
-            var c = text[j];
-            if (verbatim)
-            {
-                if (c == '"')
-                {
-                    if (Peek(text, j + 1) == '"')
-                    {
-                        j += 2;
-                        continue;
-                    }
-
-                    return j + 1;
-                }
-            }
-            else
-            {
-                if (c == '\\')
-                {
-                    j += 2;
-                    continue;
-                }
-
-                if (c == '"')
-                {
-                    return j + 1;
-                }
-            }
-
-            if (interpolated && c == '{')
-            {
-                if (Peek(text, j + 1) == '{')
-                {
-                    j += 2;
-                    continue;
-                }
-
-                j = SkipInterpolationHole(text, j + 1);
-                continue;
-            }
-
-            j++;
-        }
-
-        return j;
-    }
-
-    private static int SkipInterpolationHole(string text, int i)
-    {
-        var depth = 1;
-        while (i < text.Length)
-        {
-            var c = text[i];
-            if (c is '$' or '@' or '"')
-            {
-                var end = SkipStringLiteral(text, i);
-                if (end >= 0)
-                {
-                    i = end;
-                    continue;
-                }
-            }
-
-            if (c == '\'')
-            {
-                i = SkipCharLiteral(text, i);
-                continue;
-            }
-
-            if (c == '{')
-            {
-                depth++;
-            }
-            else if (c == '}')
-            {
-                depth--;
-                if (depth == 0)
-                {
-                    return i + 1;
-                }
-            }
-
-            i++;
-        }
-
-        return i;
-    }
-
-    private static int SkipCharLiteral(string text, int i)
-    {
-        var j = i + 1;
-        while (j < text.Length)
-        {
-            if (text[j] == '\\')
-            {
-                j += 2;
-                continue;
-            }
-
-            if (text[j] == '\'')
-            {
-                return j + 1;
-            }
-
-            if (text[j] == '\n')
-            {
-                return j;
-            }
-
-            j++;
-        }
-
-        return j;
-    }
-
-    private static char Peek(string text, int index) => index < text.Length ? text[index] : '\0';
-
-    private static int CountNewLines(string text, int endExclusive)
-    {
-        var count = 0;
-        for (var i = 0; i < endExclusive && i < text.Length; i++)
-        {
-            if (text[i] == '\n')
-            {
-                count++;
-            }
-        }
-
-        return count;
-    }
-
     /// <summary>每個陳述句（註解已去除）裡，GL 分錄表名單獨成為字串值的地方，例如當成參數傳給另一段組 SQL 的程式。</summary>
     private static IReadOnlyList<UnscopedRead> TableNameValues(string text)
     {
         var values = new List<UnscopedRead>();
-        foreach (var (offset, statement) in Statements(text))
+        foreach (var (offset, statement) in CSharpSourceText.Statements(text))
         {
             var index = TableNameValueIndex(statement);
             if (index < 0)
@@ -478,7 +257,7 @@ public sealed partial class GlExcludedPopulationReadGuardTests
                 continue;
             }
 
-            var line = 1 + CountNewLines(text, offset) + CountNewLines(statement, index);
+            var line = 1 + CSharpSourceText.CountNewLines(text, offset) + CSharpSourceText.CountNewLines(statement, index);
             values.Add(new UnscopedRead(line, Whitespace().Replace(statement.Trim(), " ")));
         }
 
@@ -487,7 +266,7 @@ public sealed partial class GlExcludedPopulationReadGuardTests
 
     /// <summary>
     /// 陳述句裡 GL 分錄表名被當成值的位置，沒有時回傳 -1。字串 "gl" 也是資料集種類的值，
-    /// 只在同一句還有別的表名字串或 SQL 文字時才算表名。表名常數與帶 schema 限定的字串一律算表名。
+    /// 只在同一句還有別的表名或 SQL 文字時才算表名。表名常數與帶 schema 限定的字串一律算表名。
     /// </summary>
     private static int TableNameValueIndex(string statement)
     {
@@ -510,6 +289,7 @@ public sealed partial class GlExcludedPopulationReadGuardTests
         }
 
         var sqlContext = statement.Contains("CommandText", StringComparison.Ordinal)
+            || TableNameConstant().IsMatch(statement)
             || StringLiterals().Matches(statement).Any(literal =>
                 SqlText().IsMatch(literal.Groups["text"].Value)
                 || OtherTableNames.Contains(literal.Groups["text"].Value));
@@ -527,6 +307,9 @@ public sealed partial class GlExcludedPopulationReadGuardTests
 
     [GeneratedRegex(@"\b(?:FROM|JOIN)\s+(?:\{\{?[A-Za-z_]*\}\}?\.?|\[[^\]]+\]\.)?gl\b", RegexOptions.IgnoreCase)]
     private static partial Regex GlRead();
+
+    [GeneratedRegex(@"\bJetSchemaCatalog\.\w+TableName\b")]
+    private static partial Regex TableNameConstant();
 
     [GeneratedRegex(@"\bGlTableName\b")]
     private static partial Regex GlTableNameConstant();

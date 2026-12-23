@@ -77,7 +77,7 @@ public sealed class InterruptedWriteProcessTests
         var before = await SnapshotAsync(projects, name, provider);
         Assert.Equal(3, before["gl"].Length);
 
-        // 子程式開案後重新匯入大檔，或改用另一欄當摘要重新確認配對，在寫到一半時被強制結束，來不及離開案件或做任何結束程序。
+        // 子程式開啟案件後重新匯入大檔，或改用另一欄當摘要重新確認配對，在寫到一半時被強制結束，來不及離開案件或做任何結束程序。
         var ready = Path.Combine(workspace.Path, "ready.json");
         using (var child = StartChild(workspace.Path, projects, Role(provider, operation), name, largeGl, ready))
         {

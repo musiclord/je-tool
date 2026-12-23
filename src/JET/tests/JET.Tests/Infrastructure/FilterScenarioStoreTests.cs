@@ -31,7 +31,7 @@ public sealed class FilterScenarioStoreTests
         using var root = new TempProjectRoot();
         var projectId = Guid.NewGuid().ToString("N");
         var database = databaseFactory(new JetProjectFolder(root.Path));
-        // 只有建案會建立案件資料庫，讀寫前的檢查不順便建表，所以照建案的做法先建表。
+        // 案件資料庫只在建立案件時產生，讀寫前的檢查不順便建表，所以照建立案件的做法先建表。
         await database.EnsureCreatedAsync(projectId, CancellationToken.None);
         var store = new LocalFilterScenarioStore(database);
         await store.ReplaceAllAsync(
@@ -55,7 +55,7 @@ public sealed class FilterScenarioStoreTests
         using var root = new TempProjectRoot();
         var projectId = Guid.NewGuid().ToString("N");
         var database = databaseFactory(new JetProjectFolder(root.Path));
-        // 照建案的做法先建表。
+        // 照建立案件的做法先建表。
         await database.EnsureCreatedAsync(projectId, CancellationToken.None);
         var store = new LocalFilterScenarioStore(database);
         await store.ReplaceAllAsync(

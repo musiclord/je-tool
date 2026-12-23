@@ -7,7 +7,7 @@ using Xunit;
 namespace JET.Tests.Application;
 
 /// <summary>
-/// 開案時判斷已儲存情境能否改用目前規則的純函式。只有整批都符合目前規則、版本是較舊的已知格式、
+/// 開啟案件時判斷已儲存情境能否改用目前規則的純函式。只有整批都符合目前規則、版本是較舊的已知格式、
 /// 且篩選範圍是查核期間時才改版。其餘情況整批不動。
 /// </summary>
 public sealed class FilterScenarioRuleUpgradeTests
@@ -59,8 +59,8 @@ public sealed class FilterScenarioRuleUpgradeTests
     [Fact]
     public void CurrentBatch_IsRevalidatedOnLoad()
     {
-        // 開案也要逐一檢查，沒有「已是目前版本就不驗證」的捷徑。
-        // 不合格的目前版本情境，開案就列在待修正清單。合格的目前版本仍回 Current，這部分由 CurrentValidBatch_StaysCurrentWithoutNewVersions 核對。
+        // 開啟案件也要逐一檢查，沒有「已是目前版本就不驗證」的捷徑。
+        // 不合格的目前版本情境，開啟案件就列在待修正清單。合格的目前版本仍回 Current，這部分由 CurrentValidBatch_StaysCurrentWithoutNewVersions 核對。
         var result = Evaluate(Saved(1, Definition(RuleLogicVersions.Filter, rule: UnknownRdeRule)));
 
         Assert.Equal(FilterScenarioUpgradeStatus.NeedsEdit, result.Status);
@@ -70,7 +70,7 @@ public sealed class FilterScenarioRuleUpgradeTests
         Assert.Equal("情境1", problem.Name);
     }
 
-    // 開案也逐一檢查：已是目前版本、但因其他資料改變而不合格的情境，開案時就列在待修正清單。
+    // 開啟案件也逐一檢查：已是目前版本、但因其他資料改變而不合格的情境，開啟案件時就列在待修正清單。
     // 合格的目前版本照舊回 Current，不會重新產生版本。
     [Fact]
     public void CurrentVersionThatNoLongerValidates_IsListedOnLoad()
@@ -87,7 +87,7 @@ public sealed class FilterScenarioRuleUpgradeTests
         Assert.NotEmpty(problem.Messages);
     }
 
-    // 已儲存情境對金額選了「空白」：金額來源空白時存成 0，這種條件一定是 0 筆。開案時用正式的檢查環境列出來，
+    // 已儲存情境對金額選了「空白」：金額來源空白時存成 0，這種條件一定是 0 筆。開啟案件時用正式的檢查環境列出來，
     // 原因要寫出該改用什麼。同一批裡對金額選「非空白」的情境不會改變結果，所以不列出來。
     [Fact]
     public void SavedBlankAmountCondition_IsListedOnLoadWithWhatToUseInstead()

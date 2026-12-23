@@ -2,7 +2,7 @@
 // 案件清單的情境測試。
 //
 // 這裡測的使用者操作：開啟 JET 看到本機案件清單、按「重新整理案件清單」時成功與失敗、刪除一個案件時失敗、成功與
-// 資料夾沒刪乾淨、開一個會失敗的案件後輸出支援日誌、清單還在讀取時想開案或新增案件、按「退出」但視窗關不掉而回到案件清單，
+// 資料夾沒刪乾淨、開一個會失敗的案件後輸出支援日誌、清單還在讀取時想開啟案件或新增案件、按「退出」但視窗關不掉而回到案件清單，
 // 以及開著 JET 切到其他程式再回來。
 //
 // 夾具是支援模組的 fullAppFixture，經 bootFullApp 開啟 JET 並停在案件清單，本檔把 bootFullApp 叫做 boot。
@@ -176,13 +176,13 @@ test('a case that fails to open keeps the auditor on the list with the reason, a
   f.store.setDevToolsEnabled(true); await flush();
   f.click('[data-action="picker-open"][data-project-id="合成甲案"]');
   const load = f.request('project.load');
-  // 開案請求只帶案件名稱。
+  // 開啟案件請求只帶案件名稱。
   assert.deepEqual(plain(load.payload), { projectId: '合成甲案' });
   f.clock.advance(1200);
   f.fail(load, { code: 'file_read_error', message: '合成：案件資料讀不出來' }, 'load-correlation'); await flush();
   assert.equal(f.state().view, 'picker');
   assert.equal(f.state().project, null);
-  // 開案失敗訊息包含「開啟案件」及原因。
+  // 開啟案件失敗訊息包含「開啟案件」及原因。
   const box = errorBox(f);
   assert.equal(box.role, 'alert');
   assert.equal(box.body, '開啟案件失敗：合成：案件資料讀不出來（耗時 1.2 秒）。');

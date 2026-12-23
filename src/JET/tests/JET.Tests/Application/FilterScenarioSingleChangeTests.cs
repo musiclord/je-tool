@@ -9,11 +9,11 @@ namespace JET.Tests.Application;
 
 /// <summary>
 /// 第五步篩選情境一次只存或刪一個。
-/// 開案時有情境不能套用目前規則時，使用者仍要能一個一個改或刪。這時其他情境照資料庫原樣保留，不整批重新檢查，
+/// 開啟案件時有情境不能套用目前規則時，使用者仍要能一個一個改或刪。這時其他情境照資料庫原樣保留，不整批重新檢查，
 /// 錯誤也只會屬於正在編輯的情境。全部改好或刪掉之前，高風險條件彙總、報告與第六步照樣鎖住。
 /// </summary>
 /// <remarks>
-/// 每個操作都透過「照畫面送法」的輔助方法送出。輔助方法記住畫面上的已儲存情境清單（開案與每次回應的 <c>scenarios</c>），
+/// 每個操作都透過「照畫面送法」的輔助方法送出。輔助方法記住畫面上的已儲存情境清單（開啟案件與每次回應的 <c>scenarios</c>），
 /// 照畫面的送法組請求，所以測試失敗時重現的是使用者在畫面上會遇到的錯誤。
 /// </remarks>
 public sealed class FilterScenarioSingleChangeTests
@@ -23,7 +23,7 @@ public sealed class FilterScenarioSingleChangeTests
 
     private sealed record StoredScenario(int Position, string Name, string Rationale, string DefinitionJson, string SavedUtc);
 
-    // ── 開案也逐一檢查：開案與儲存用同一套檢查 ────────────────
+    // ── 開啟案件也逐一檢查：開啟案件與儲存用同一套檢查 ────────────────
 
     [Theory]
     [InlineData("sqlite")]
@@ -53,7 +53,7 @@ public sealed class FilterScenarioSingleChangeTests
         Assert.True(loaded.GetProperty("staleState").GetProperty("filter").GetBoolean());
         Assert.Equal(before, await ReadScenariosAsync(host, context.ProjectId, provider));
 
-        // 開案列出後，可以照樣一個一個改好。
+        // 開啟案件列出後，可以照樣一個一個改好。
         var screen = new Screen();
         screen.Show(loaded.GetProperty("filterScenarios"));
         var response = await SaveLikeTheScreenAsync(host, screen, 2, Fixed(screen, 2));
@@ -798,7 +798,7 @@ public sealed class FilterScenarioSingleChangeTests
     private static Task<long> StaleFlagAsync(HandlerTestHost host, string projectId, string provider) =>
         ScalarAsync(host, projectId, provider, "SELECT filter_stale FROM result_stale_state WHERE singleton=1;");
 
-    /// <summary>畫面上目前的已儲存情境清單：開案時取得，每次成功回應後換成回應的 <c>scenarios</c>。</summary>
+    /// <summary>畫面上目前的已儲存情境清單：開啟案件時取得，每次成功回應後換成回應的 <c>scenarios</c>。</summary>
     private sealed class Screen
     {
         public List<JsonElement> Saved { get; } = [];
@@ -818,7 +818,7 @@ public sealed class FilterScenarioSingleChangeTests
     /// <summary>
     /// 存三個合法情境「情境甲」（借方）、「情境乙」（貸方）、「情境丙」（借方），三個都改成舊版本。
     /// 甲在第 1 組最後加上已停用的回溯過帳條件，乙在第 1 組最前面插一條配對裡沒有的攸關資料元素欄位條件。
-    /// 開案確認待修正清單，畫面清單取自開案回應。開案之前的狀態每種組合只建一次，每個測試複製一份再開案（<see cref="CaseTemplates"/>）。
+    /// 開啟案件確認待修正清單，畫面清單取自開啟案件的回應。開啟案件之前的狀態每種組合只建一次，每個測試複製一份再開啟案件（<see cref="CaseTemplates"/>）。
     /// </summary>
     private static async Task<(HandlerTestHost Host, Screen Screen, string ProjectId)> PrepareAsync(
         string provider, bool invalidFirst, bool invalidSecond)

@@ -25,10 +25,10 @@ public sealed class ExportFileWriteErrorTests
     /// <summary>Windows 的 ERROR_DISK_FULL 包成 HRESULT 的值。</summary>
     private const int DiskFullHResult = unchecked((int)0x80070070);
 
-    private const string CaseDiskFull = "案件所在磁碟的空間不足，檔案未產生，請釋放空間後再試一次。";
+    private const string CaseDiskFull = "案件所在磁碟的空間不足，請釋放空間後再試一次";
 
     private const string CaseFolderNoWriteAccess =
-        "無法寫入案件資料夾，檔案未產生，請確認資料夾不是唯讀且 Windows 帳號可以寫入。";
+        "無法寫入案件資料夾，請確認資料夾不是唯讀且 Windows 帳號可以寫入";
 
     private const string CaseId = "匯出檔寫入錯誤案件";
 
@@ -150,7 +150,7 @@ public sealed class ExportFileWriteErrorTests
 
         Assert.NotNull(translated);
         Assert.Equal(JetErrorCodes.FileReadError, translated.Code);
-        Assert.Equal("案件所在磁碟的空間不足，請釋放空間後再試一次。", translated.Message);
+        Assert.Equal(CaseDiskFull, translated.Message);
     }
 
     [Fact]
@@ -159,10 +159,8 @@ public sealed class ExportFileWriteErrorTests
         using var root = new TempProjectRoot();
         Directory.CreateDirectory(root.Path);
 
-        var exception = await Assert.ThrowsAsync<JetActionException>(() => ProjectWorkFileWriter.WriteAsync(
-            new SingleProjectLocator(root.Path),
-            new LocalExportOutputFiles(),
-            CaseId,
+        var exception = await Assert.ThrowsAsync<JetActionException>(() => WriteWorkFileAsync(
+            root.Path,
             "合成工作檔.xlsx",
             async (output, cancellationToken) =>
             {
@@ -173,6 +171,84 @@ public sealed class ExportFileWriteErrorTests
 
         Assert.Equal(JetErrorCodes.FileReadError, exception.Code);
         Assert.Equal(CaseDiskFull, exception.Message);
+        Assert.Empty(Directory.GetFiles(root.Path));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData(" ")]
+    [InlineData(@"..\合成工作檔.xlsx")]
+    [InlineData(@"子資料夾\合成工作檔.xlsx")]
+    public async Task WorkFile_NameIsNotAPlainFileName_IsRejectedBeforeWriting(string fileName)
+    {
+        using var root = new TempProjectRoot();
+        Directory.CreateDirectory(root.Path);
+
+        var exception = await Assert.ThrowsAsync<JetActionException>(() => WriteWorkFileAsync(
+            root.Path, fileName, (_, _) => throw new InvalidOperationException("不應該開始寫檔"), CancellationToken.None));
+
+        Assert.Equal(JetErrorCodes.InvalidPayload, exception.Code);
+        Assert.Equal("工作檔名稱無效。", exception.Message);
+        Assert.Empty(Directory.GetFileSystemEntries(root.Path));
+    }
+
+    [Fact]
+    public async Task WorkFile_CaseFolderMissing_IsReportedAsMissingCase()
+    {
+        using var root = new TempProjectRoot();
+        var missing = Path.Combine(root.Path, "不存在的案件");
+
+        var exception = await Assert.ThrowsAsync<JetActionException>(() => WriteWorkFileAsync(
+            missing, "合成工作檔.xlsx", (_, _) => Task.CompletedTask, CancellationToken.None));
+
+        Assert.Equal(JetErrorCodes.ProjectNotFound, exception.Code);
+        Assert.Equal("找不到案件資料夾，無法寫入工作檔。", exception.Message);
+        Assert.False(Directory.Exists(missing));
+    }
+
+    /// <summary>
+    /// 用記下呼叫次序的輸出檔包住真正的檔案，核對內容寫進磁碟並關檔之後，才通知即將發布並改成正式檔名。
+    /// </summary>
+    [Fact]
+    public async Task WorkFile_ReachesTheDiskAndClosesBeforeItGetsItsFinalName()
+    {
+        using var root = new TempProjectRoot();
+        Directory.CreateDirectory(root.Path);
+        var finalPath = Path.Combine(root.Path, "合成工作檔.xlsx");
+        var files = new RecordingOutputFiles();
+
+        await WriteWorkFileAsync(
+            root.Path,
+            "合成工作檔.xlsx",
+            async (output, cancellationToken) => await output.WriteAsync(new byte[] { 1, 2, 3 }, cancellationToken),
+            CancellationToken.None,
+            files,
+            publishing: () => files.Calls.Add(File.Exists(finalPath) ? "publishing-after-rename" : "publishing"));
+
+        Assert.Equal(["create", "write", "flush", "flush-to-disk", "close", "publishing"], files.Calls);
+        Assert.Matches(@"^\.合成工作檔-[0-9a-f]{32}\.tmp$", files.CreatedName);
+        Assert.Equal(new byte[] { 1, 2, 3 }, await File.ReadAllBytesAsync(finalPath));
+        Assert.Equal([finalPath], Directory.GetFiles(root.Path));
+    }
+
+    [Fact]
+    public async Task WorkFile_WriterFails_ClosesTheFailedFileAndNeverPublishes()
+    {
+        using var root = new TempProjectRoot();
+        Directory.CreateDirectory(root.Path);
+        var writerError = new InvalidOperationException("寫出程式回報的錯誤（合成）");
+        var files = new RecordingOutputFiles();
+
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => WriteWorkFileAsync(
+            root.Path,
+            "合成工作檔.xlsx",
+            (_, _) => throw writerError,
+            CancellationToken.None,
+            files,
+            publishing: () => files.Calls.Add("publishing")));
+
+        Assert.Same(writerError, exception);
+        Assert.Equal(["create", "close-after-failure"], files.Calls);
         Assert.Empty(Directory.GetFiles(root.Path));
     }
 
@@ -205,10 +281,8 @@ public sealed class ExportFileWriteErrorTests
         Directory.CreateDirectory(root.Path);
         var writerError = new JetActionException(JetErrorCodes.FileReadError, "寫出程式回報的錯誤（合成）");
 
-        var exception = await Assert.ThrowsAsync<JetActionException>(() => ProjectWorkFileWriter.WriteAsync(
-            new SingleProjectLocator(root.Path),
-            new LocalExportOutputFiles(),
-            CaseId,
+        var exception = await Assert.ThrowsAsync<JetActionException>(() => WriteWorkFileAsync(
+            root.Path,
             "合成工作檔.xlsx",
             (output, _) =>
             {
@@ -244,7 +318,7 @@ public sealed class ExportFileWriteErrorTests
             }));
 
         Assert.Equal(JetErrorCodes.FileReadError, exception.Code);
-        Assert.Equal("Windows 暫存資料夾所在磁碟的空間不足，檔案未產生，請釋放空間後再試一次。", exception.Message);
+        Assert.Equal("Windows 暫存資料夾所在磁碟的空間不足，請釋放空間後再試一次", exception.Message);
         Assert.Equal(DiskFullHResult, Assert.IsAssignableFrom<IOException>(exception.InnerException).HResult);
     }
 
@@ -263,7 +337,7 @@ public sealed class ExportFileWriteErrorTests
 
         Assert.Equal(JetErrorCodes.FileReadError, exception.Code);
         Assert.Equal(
-            "無法寫入 Windows 暫存資料夾，檔案未產生，請確認 Windows 帳號可以寫入暫存資料夾。",
+            "無法寫入 Windows 暫存資料夾，請確認 Windows 帳號可以寫入暫存資料夾",
             exception.Message);
         Assert.IsType<UnauthorizedAccessException>(exception.InnerException);
     }
@@ -328,10 +402,8 @@ public sealed class ExportFileWriteErrorTests
         DenyCreatingFiles(root.Path);
         try
         {
-            var exception = await Assert.ThrowsAsync<JetActionException>(() => ProjectWorkFileWriter.WriteAsync(
-                new SingleProjectLocator(root.Path),
-                new LocalExportOutputFiles(),
-                CaseId,
+            var exception = await Assert.ThrowsAsync<JetActionException>(() => WriteWorkFileAsync(
+                root.Path,
                 "合成工作檔.xlsx",
                 (_, _) =>
                 {
@@ -463,13 +535,28 @@ public sealed class ExportFileWriteErrorTests
             $"在剩餘空間之外寫出應該回報案件所在磁碟已滿，實際是 {flush?.GetType().Name ?? "沒有錯誤"}：{flush?.Message}");
     }
 
+    private static Task WriteWorkFileAsync(
+        string caseDirectory,
+        string fileName,
+        Func<Stream, CancellationToken, Task> writeAsync,
+        CancellationToken cancellationToken,
+        IExportOutputFiles? outputFiles = null,
+        Action? publishing = null) =>
+        new ProjectWorkFileWriter(
+            new SingleProjectLocator(caseDirectory), outputFiles ?? new LocalExportOutputFiles()).WriteAsync(
+            CaseId,
+            fileName,
+            writeAsync,
+            cancellationToken,
+            publishing);
+
     private static FileSystemAccessRule CreatingFilesDenied() => new(
         WindowsIdentity.GetCurrent().User!,
         FileSystemRights.CreateFiles,
         AccessControlType.Deny);
 
     /// <summary>在這個資料夾本身加上拒絕目前帳號建立檔案的規則，這條規則不會繼承到子資料夾。</summary>
-    private static void DenyCreatingFiles(string directory)
+    internal static void DenyCreatingFiles(string directory)
     {
         var info = new DirectoryInfo(directory);
         var security = info.GetAccessControl();
@@ -477,7 +564,7 @@ public sealed class ExportFileWriteErrorTests
         info.SetAccessControl(security);
     }
 
-    private static void AllowCreatingFiles(string directory)
+    internal static void AllowCreatingFiles(string directory)
     {
         var info = new DirectoryInfo(directory);
         var security = info.GetAccessControl();
@@ -578,6 +665,91 @@ public sealed class ExportFileWriteErrorTests
             {
                 throw new IOException("磁碟已滿（合成）", DiskFullHResult);
             }
+        }
+    }
+
+    /// <summary>建立真正的輸出檔，並記下每一個動作的次序。</summary>
+    private sealed class RecordingOutputFiles : IExportOutputFiles
+    {
+        public List<string> Calls { get; } = [];
+
+        public string? CreatedName { get; private set; }
+
+        public ExportOutputStream CreateNew(string path, FileOptions options)
+        {
+            Calls.Add("create");
+            CreatedName = Path.GetFileName(path);
+            return new RecordingOutput(new LocalExportOutputFiles().CreateNew(path, options), Calls);
+        }
+    }
+
+    private sealed class RecordingOutput(ExportOutputStream inner, List<string> calls) : ExportOutputStream
+    {
+        private bool _closed;
+
+        public override bool CanRead => inner.CanRead;
+
+        public override bool CanSeek => inner.CanSeek;
+
+        public override bool CanWrite => inner.CanWrite;
+
+        public override long Length => inner.Length;
+
+        public override long Position
+        {
+            get => inner.Position;
+            set => inner.Position = value;
+        }
+
+        public override void Flush() => inner.Flush();
+
+        public override Task FlushAsync(CancellationToken cancellationToken)
+        {
+            calls.Add("flush");
+            return inner.FlushAsync(cancellationToken);
+        }
+
+        public override void FlushToDisk()
+        {
+            calls.Add("flush-to-disk");
+            inner.FlushToDisk();
+        }
+
+        public override int Read(byte[] buffer, int offset, int count) => inner.Read(buffer, offset, count);
+
+        public override long Seek(long offset, SeekOrigin origin) => inner.Seek(offset, origin);
+
+        public override void SetLength(long value) => inner.SetLength(value);
+
+        public override void Write(byte[] buffer, int offset, int count)
+        {
+            calls.Add("write");
+            inner.Write(buffer, offset, count);
+        }
+
+        public override ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            calls.Add("write");
+            return inner.WriteAsync(buffer, cancellationToken);
+        }
+
+        public override ValueTask CloseAfterFailedWriteAsync()
+        {
+            calls.Add("close-after-failure");
+            _closed = true;
+            return inner.CloseAfterFailedWriteAsync();
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing && !_closed)
+            {
+                _closed = true;
+                calls.Add("close");
+                inner.Dispose();
+            }
+
+            base.Dispose(disposing);
         }
     }
 

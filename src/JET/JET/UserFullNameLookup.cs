@@ -12,7 +12,7 @@ internal static class UserFullNameLookup
 {
     /// <summary>
     /// 在背景開始查詢。網域電腦連不到網域控制站時 Windows 可能要等一陣子才回應，
-    /// 所以不在介面執行緒上查。建案時只等有限的時間。
+    /// 所以不在介面執行緒上查。建立案件時只等有限的時間。
     /// </summary>
     public static Task<string?> Start(string qualifiedAccount) =>
         Task.Run(() => Read(qualifiedAccount, ReadFullName));

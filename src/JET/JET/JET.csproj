@@ -1,8 +1,13 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk" TreatAsLocalProperty="JetReleaseVersion">
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>
+    <JetReleaseVersion>1.0.0.0</JetReleaseVersion>
+    <Version>$(JetReleaseVersion)</Version>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <!-- 發布的 JET.exe 內含 .NET 執行環境，這是最低可用的版本，包含到 2026 年 12 月為止的安全修正。 -->
+    <JetMinimumRuntimeVersion>10.0.16</JetMinimumRuntimeVersion>
     <Nullable>enable</Nullable>
     <UseWindowsForms>true</UseWindowsForms>
     <Configurations>Debug;Release</Configurations>
@@ -11,6 +16,27 @@
     <!-- 發布只產生 win-x64 版本。 -->
     <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
   </PropertyGroup>
+
+  <Target Name="CheckJetPublishVersion" BeforeTargets="PrepareForPublish" DependsOnTargets="GetAssemblyVersion">
+    <Error Condition="'$(Version)' != '$(JetReleaseVersion)' or
+                      '$(AssemblyVersion)' != '$(JetReleaseVersion)' or
+                      '$(FileVersion)' != '$(JetReleaseVersion)' or
+                      '$(InformationalVersion)' != '$(JetReleaseVersion)' or
+                      '$(IncludeSourceRevisionInInformationalVersion)' != 'false'"
+           Text="JET 的組件、檔案及產品版本須為 $(JetReleaseVersion)，且不得附加原始碼識別碼。" />
+  </Target>
+
+  <!-- 發布用的電腦安裝較舊的 SDK 時，SDK 會包進較舊的執行環境，這裡改用最低可用的版本。SDK 內建的版本較新時照用。 -->
+  <Target Name="UseMinimumJetRuntime" BeforeTargets="ProcessFrameworkReferences">
+    <ItemGroup>
+      <KnownFrameworkReference Update="@(KnownFrameworkReference)"
+                               LatestRuntimeFrameworkVersion="$(JetMinimumRuntimeVersion)"
+                               Condition="'%(KnownFrameworkReference.TargetFramework)' == 'net10.0' and
+                                          ('%(KnownFrameworkReference.Identity)' == 'Microsoft.NETCore.App' or
+                                           '%(KnownFrameworkReference.Identity)' == 'Microsoft.WindowsDesktop.App') and
+                                          $([MSBuild]::VersionLessThan('%(KnownFrameworkReference.LatestRuntimeFrameworkVersion)', '$(JetMinimumRuntimeVersion)'))" />
+    </ItemGroup>
+  </Target>
 
   <ItemGroup>
     <Content Include="wwwroot\**\*">
@@ -26,18 +52,20 @@
   <ItemGroup>
     <!-- ClosedXML 只用在開發用的示範檔 DemoWorkbookWriter。匯入時用 DocumentFormat.OpenXml 的 SAX 方式讀取。 -->
     <PackageReference Include="ClosedXML" Version="0.105.1" />
+    <!-- 指定 ClosedXML 使用的數字格式與字型程式庫。字型程式庫沿用 Apache-2.0 授權的版本。 -->
+    <PackageReference Include="ExcelNumberFormat" Version="1.2.0" />
+    <PackageReference Include="SixLabors.Fonts" Version="1.0.1" />
     <PackageReference Include="DocumentFormat.OpenXml" Version="3.5.1" />
     <PackageReference Include="ExcelDataReader" Version="3.9.0" />
-    <PackageReference Include="System.Data.OleDb" Version="10.0.15" />
-    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.15" />
-    <!-- 直接引用較新的 bundle，取代 Microsoft.Data.Sqlite 間接引用的 2.1.x。原生程式庫改由 SQLite 套件提供，
-         版本不得低於 CVE-2025-6965（GHSA-2m69-gcr7-jv3q）建議的 3.50.2。公告列為受影響的
-         SQLitePCLRaw.lib.e_sqlite3 因此不會出現在套件還原結果中。 -->
+    <PackageReference Include="System.Data.OleDb" Version="10.0.16" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.16" />
+    <!-- 直接指定原生 SQLite 的版本，避免只還原到 bundle 要求的最低版本。 -->
     <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="3.0.5" />
+    <PackageReference Include="SQLite" Version="3.55.0" />
     <!-- 診斷日誌用 Microsoft.Extensions.Logging 與 LoggerMessage 來源產生器 -->
-    <PackageReference Include="Microsoft.Extensions.Logging" Version="10.0.15" />
-    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.15" />
-    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4258.31" />
+    <PackageReference Include="Microsoft.Extensions.Logging" Version="10.0.16" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.16" />
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4402.50" />
   </ItemGroup>
 
   <ItemGroup>

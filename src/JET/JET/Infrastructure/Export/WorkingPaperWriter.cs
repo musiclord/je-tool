@@ -693,7 +693,7 @@ internal sealed partial class WorkingPaperWriter(
 
         /// <param name="pageLayout">第一頁的檢視與列印版面，續頁照著寫。沒有給時續頁不寫這些設定。</param>
         /// <param name="unlockedColumns">
-        /// 有鎖定區的續頁用的兩樣資料：各欄要套上的不鎖定樣式，由左到右分段蓋滿每一欄，以及沒有設定寬度的欄要用的範本預設欄寬。
+        /// 有鎖定區的續頁用的兩樣資料。Styles 是各欄要套上的不鎖定樣式，分段由左到右蓋滿每一欄。Width 是範本的預設欄寬，給沒有設定寬度的欄用。
         /// </param>
         internal static SheetWriter CreateContinuation(
             string name,

@@ -410,6 +410,40 @@ test('card names name the draft, a custom condition in the same group is named a
   assert.equal(f.draft().name, '空白摘要、傳票摘要 包含任一文字「」等3項條件');
 });
 
+// 季底前借記收入那張卡填了天數以後，自動帶入的名稱把 X 換成天數，跟著使用者逐字輸入更新。
+// 天數清空或超出 1 到 92 的整數時名稱寫回 X。卡片上的名稱與動機維持常用篩選條件清單的原文。
+test('the quarter-end card puts the typed number of days in the automatic name and leaves the card and rationale text alone', () => {
+  const f = buildFixture();
+  const name = () => [f.draft().name, f.$('[data-bind="scenario-name"]').value];
+  const named = days => { const text = '在該季度前 ' + days + ' 天借記收入的會計分錄'; return [text, text]; };
+  f.click('[data-common-card="' + REVENUE + '"]');
+  assert.deepEqual(name(), named('X'), 'no days yet');
+  const type = value => { const node = f.$('[data-rule-bind="windowDays"]'); node.value = value; node.fire('input'); };
+  for (const [value, shown] of [['1', '1'], ['10', '10'], ['', 'X'], ['0', 'X'], ['93', 'X'], ['92', '92'], ['5.5', 'X'], ['-5', 'X'], ['05', '5']]) {
+    type(value);
+    assert.deepEqual(name(), named(shown), 'days ' + JSON.stringify(value));
+  }
+  assert.equal(f.draft().rationale, '期末前 X天內收入科目有迴轉分錄，表示收入認列過程中可能存在不適當的調整或更正(案件團隊須提供天數)');
+  assert.equal(cardName(f, REVENUE), '在該季度前 X 天借記收入的會計分錄');
+  assert.equal(f.draft().groups[0].conditions[0].__commonCard, REVENUE, 'the condition is still this card');
+  assert.equal(f.api.toWireDraft(f.draft()).groups[0].conditions[0].windowDays, '05', 'the typed value is sent as typed');
+});
+
+// 使用者自己打的名稱不會被天數蓋掉，清空名稱之後才又跟著天數。加上第二張卡時兩張卡都寫進名稱。
+test('typing a name stops the days from replacing it and clearing the name lets the days back in', () => {
+  const f = buildFixture();
+  f.click('[data-common-card="' + REVENUE + '"]');
+  const type = (selector, value) => { const node = f.$(selector); node.value = value; node.fire('input'); };
+  type('[data-bind="scenario-name"]', '季底前 X 天自訂名稱');
+  type('[data-rule-bind="windowDays"]', '7');
+  assert.equal(f.draft().name, '季底前 X 天自訂名稱');
+  type('[data-bind="scenario-name"]', '');
+  type('[data-rule-bind="windowDays"]', '8');
+  assert.equal(f.draft().name, '在該季度前 8 天借記收入的會計分錄');
+  f.click('[data-common-card="blankDescription"]');
+  assert.equal(f.draft().name, '在該季度前 8 天借記收入的會計分錄、空白摘要');
+});
+
 // 查核截止日、期末財報準備日、核准人員與建立人員都已配對，有一個文字型攸關資料元素欄位的案件狀態。
 const FIELDS_READY = { glMapping: { approvedBy: 'Checker', createdBy: 'Maker' },
   rdeFields: [{ fieldId: 'rde.dept', sourceColumn: 'Dept', label: '部門', valueType: 'text' }] };

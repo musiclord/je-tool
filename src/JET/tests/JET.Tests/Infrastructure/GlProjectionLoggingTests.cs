@@ -101,7 +101,7 @@ public sealed class GlProjectionLoggingTests
         var db = new SqliteProjectDatabase(folder);
         var projectId = Guid.NewGuid().ToString("N");
         Directory.CreateDirectory(folder.GetProjectDirectory(projectId));
-        // 只有建案會建立案件資料庫，讀寫前的檢查不順便建表，所以照建案的做法先建表。
+        // 案件資料庫只在建立案件時產生，讀寫前的檢查不順便建表，所以照建立案件的做法先建表。
         await db.EnsureCreatedAsync(projectId, CancellationToken.None);
 
         // 用沒有接 logger 的 import repository 寫入 staging 測試資料，這些寫入才不會記進診斷緩衝區

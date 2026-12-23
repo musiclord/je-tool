@@ -308,4 +308,15 @@ gl ||--o{ filter_hit : entry_id
 gl ||--o{ filter_hit_condition : entry_id
 gl ||--o{ inf_sample : entry_id
 account_mapping |o--o{ gl : account_number
+
+legend right
+  <b>圖例</b>
+  ~* 不可空白（主鍵或 NOT NULL）
+  PK 主鍵
+  UK 唯一值
+  兩條短線 剛好一
+  圓圈加短線 零或一
+  圓圈加三叉線 零或多
+  連線表示資料表之間對應的欄位，資料庫未宣告外鍵
+endlegend
 @enduml

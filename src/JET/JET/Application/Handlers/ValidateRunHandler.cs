@@ -68,7 +68,7 @@ public sealed class ValidateRunHandler : IApplicationActionHandler
             document.SampleSeedVersion);
         if (!sampleSeedResolution.IsValid)
         {
-            // 開案時已擋下抽樣設定損壞的案件，畫面照正常操作走不到這裡。
+            // 開啟案件時已擋下抽樣設定損壞的案件，畫面照正常操作走不到這裡。
             throw JetPayloadRejection.Create(JetErrorCodes.FileReadError, "inf_seed_corrupt_after_load");
         }
         var sampleSeed = sampleSeedResolution.Seed;

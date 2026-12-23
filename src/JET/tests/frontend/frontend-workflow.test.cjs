@@ -10,11 +10,11 @@ const vm = require('node:vm');
 // remapAppFixture 的根節點結構和共用模組不同，本檔用自己的一份。
 const { root, settle, plain, treeDom, parsedControlDom, lazyControlDom, validationFixture, stepScreensFixture, validationResultData, validationReportList,
   savedBlankDescription, usageJourneyFixture, filterOperationFixture, remapFilterPreviewFixture, overviewDialogFixture, remapPaper, remapPrescreen,
-  FILTER_STEP_FILES, FILTER_STEP_PARTS, readFilterStep, filterStepExposure, LOADED_RULE_DEFAULTS } = require('./support/frontend-fixtures.cjs');
+  FILTER_STEP_FILES, FILTER_STEP_PARTS, readFilterStep, filterStepExposure, LOADED_RULE_DEFAULTS, textWithoutTags } = require('./support/frontend-fixtures.cjs');
 // 本檔自己組的假後端也包進 contractJetApi，送出的資料與假回應同樣和正式後端的形狀核對。
 const { contractJetApi, unchecked } = require('./support/action-contract.cjs');
 // 上游修改清除篩選情境時的訊息。
-const UPSTREAM_RESET_MESSAGE = '前面步驟的資料已更改，已儲存的篩選情境已清除，請重新設定。';
+const UPSTREAM_RESET_MESSAGE = '篩選情境已隨前面步驟的更改清除，請重新設定';
 // 已存滿 10 個情境時的提醒。
 const SCENARIO_LIMIT_MESSAGE = '最多可儲存 10 個篩選情境，請先移除不需要的情境。';
 
@@ -502,7 +502,7 @@ test('auditor wording identifies the actual workbook field and the result being 
   // 這裡比對標題去掉標記後的文字，鎖住名稱本身。
   const title = fs.readFileSync(path.join(root, '../index.html'), 'utf8').match(/<h1 class="app-header__title">([\s\S]*?)<\/h1>/);
   assert.ok(title, 'index.html 缺少頂部標題');
-  assert.equal(title[1].replace(/<[^>]*>/g, ''), 'JE Tool');
+  assert.equal(textWithoutTags(title[1]), 'JE Tool');
   for (const file of ['ui-core.js', 'overview-bi.js', 'steps/validate-step.js']) {
     assert.doesNotMatch(fs.readFileSync(path.join(root, file), 'utf8'), /低頻/, file);
   }
@@ -800,7 +800,7 @@ test('pending account categories ask before leaving the validation step and hono
   }
   assert.equal(editor.pendingCount(), 1);
   f.window.JetUi.gotoStep(4);
-  assert.match(modal().textContent, /^科目分類尚未儲存有 1 個科目的分類尚未儲存。儲存會清除篩選情境。/);
+  assert.match(modal().textContent, /^科目分類尚未儲存儲存這 1 個科目的分類會清除全部篩選情境/);
   assert.equal(f.state.currentStepIndex, 3, 'nothing moves before the auditor chooses');
   choose('stay'); await settle();
   assert.equal(modal(), null); assert.equal(f.state.currentStepIndex, 3);
@@ -822,7 +822,7 @@ test('pending account categories ask before leaving the validation step and hono
   assert.equal(f.state.filter.savedScenarios.length, 0, 'saving categories clears the saved scenarios');
 });
 
-// 回首頁或退出時選「不儲存」，只會詢問一次就繼續離開。對話框已經寫明這些改動不會保留。
+// 回首頁或退出時選「不儲存」，只會詢問一次就繼續離開。對話框已經寫明會捨棄這些變更。
 test('leaving the case with unsaved account categories asks once and then departs', async () => {
   const f = usageJourneyFixture('validate');
   f.dom.document.body = f.dom.element('body'); f.dom.document.removeEventListener = () => {};
@@ -834,7 +834,7 @@ test('leaving the case with unsaved account categories asks once and then depart
   const modals = () => f.dom.document.body.querySelectorAll('[data-bind="account-pending-modal"]');
   f.window.JetUi.backToPickerFromHeader();
   assert.equal(modals().length, 1);
-  assert.match(modals()[0].textContent, /回首頁後，這些改動不會保留。/);
+  assert.match(modals()[0].textContent, /直接回首頁會捨棄 1 個科目的分類變更/);
   const dialog = modals()[0];
   dialog.fire('click', { target: dialog.querySelector('[data-pending-choice="continue"]') }); await settle();
   assert.equal(modals().length, 0, 'choosing not to save does not ask again');
@@ -869,7 +869,7 @@ function resolveCategorySave(f) {
     staleState: { validation: false, prescreen: true, filter: false }, reports: [] });
 }
 
-// 儲存科目分類會清除預篩選結果與篩選情境，對話框要先寫明。會清掉情境時，預設按鈕停在「留在這裡」。
+// 儲存科目分類會清除篩選情境，對話框要先寫明。預篩選結果重新執行就有，不寫。會清掉情境時，預設按鈕停在「留在這裡」。
 // 存完後前往最遠還能進入的步驟。沒有情境也能匯出底稿，清掉情境後第六步仍開著，所以存完照樣前往第六步。
 test('the pending-categories dialog says what saving clears and lands on the furthest open step', async () => {
   const f = await pendingCategoryJourney();
@@ -877,7 +877,7 @@ test('the pending-categories dialog says what saving clears and lands on the fur
   assert.equal(f.window.JetUi.stepGate(f.state, 5).ok, true, 'saved scenarios make the export step reachable');
   const modal = () => f.dom.document.body.querySelector('[data-bind="account-pending-modal"]');
   f.window.JetUi.gotoStep(5);
-  assert.match(modal().textContent, /有 1 個科目的分類尚未儲存。儲存會清除預篩選結果和篩選情境。/);
+  assert.match(modal().textContent, /儲存這 1 個科目的分類會清除全部篩選情境/);
   assert.equal(f.dom.document.activeElement.getAttribute('data-pending-choice'), 'stay', 'Enter does not clear the saved scenarios');
   modal().fire('click', { target: modal().querySelector('.modal__actions [data-pending-choice="save"]') });
   resolveCategorySave(f); await settle(); await settle();
@@ -885,6 +885,18 @@ test('the pending-categories dialog says what saving clears and lands on the fur
   assert.equal(f.window.JetUi.stepGate(f.state, 5).ok, true, 'the export step stays open without saved scenarios');
   assert.equal(f.state.currentStepIndex, 5, 'the save moves on to the requested export step instead of staying behind');
   assert.ok(f.state.messages.some(m => m.text === UPSTREAM_RESET_MESSAGE));
+
+  // 已儲存的情境和還沒儲存的條件都有時，儲存會把兩樣都清掉，所以兩樣都要寫。
+  const both = await pendingCategoryJourney(), draft = () => both.state.filter.draft.groups.reduce((sum, group) => sum + group.conditions.length, 0);
+  both.store.setStepIndex(4); both.draw('filter'); both.click(cardSelector(BLANK)); both.draw('filter');
+  assert.equal(draft(), 1);
+  const validated = both.state.results.validate; both.state.results.validate = null; both.store.setStepIndex(3); both.draw('validate'); both.state.results.validate = validated;
+  both.window.JetUi.gotoStep(5);
+  const bothDialog = both.dom.document.body.querySelector('[data-bind="account-pending-modal"]');
+  assert.match(bothDialog.textContent, /儲存這 1 個科目的分類會清除全部篩選情境和篩選草稿/);
+  bothDialog.fire('click', { target: bothDialog.querySelector('.modal__actions [data-pending-choice="save"]') });
+  resolveCategorySave(both); await settle(); await settle();
+  assert.equal(draft(), 0); assert.equal(both.state.filter.savedScenarios.length, 0);
 
   // 沒有情境、沒有預篩選結果時，對話框不提清除，預設按鈕回到「儲存並繼續」。
   // 夾具的驗證摘要只有放行需要的欄位，和 pendingCategoryJourney 一樣先拿掉再畫第四步。
@@ -894,7 +906,7 @@ test('the pending-categories dialog says what saving clears and lands on the fur
   applyPendingCategory(f, 'builtin.cash');
   f.state.results.validate = validation;
   f.window.JetUi.gotoStep(4);
-  assert.doesNotMatch(modal().textContent, /儲存會清除/);
+  assert.match(modal().textContent, /1 個科目的分類尚未儲存/); assert.doesNotMatch(modal().textContent, /清除/);
   assert.equal(f.dom.document.activeElement.getAttribute('data-pending-choice'), 'save');
 });
 
@@ -926,7 +938,7 @@ for (const content of ['empty group', 'conditions', 'name', 'rationale']) {
     ui.gotoStep(4);
     const dialog = f.dom.document.body.querySelector('[data-bind="account-pending-modal"]');
     assert.equal(dialog.textContent.includes('篩選草稿'), hasDraft);
-    assert.equal(dialog.textContent.includes('預篩選結果'), content === 'conditions');
+    assert.doesNotMatch(dialog.textContent, /預篩選/, 'the prescreen can simply be run again');
     assert.doesNotMatch(dialog.textContent, /篩選情境/);
     assert.equal(f.dom.document.activeElement.getAttribute('data-pending-choice'), hasDraft ? 'stay' : 'save');
     dialog.fire('click', { target: dialog.querySelector('.modal__actions [data-pending-choice="save"]') });
@@ -939,7 +951,7 @@ for (const content of ['empty group', 'conditions', 'name', 'rationale']) {
     assert.equal(notices.length, hasDraft ? 1 : 0);
     if (hasDraft) {
       assert.equal(notices[0].level, 'warn');
-      assert.match(notices[0].text, /資料已更改.*篩選草稿.*清除.*重新設定/);
+      assert.match(notices[0].text, /篩選草稿.*前面步驟.*清除.*重新設定/);
       assert.doesNotMatch(notices[0].text, /已儲存/);
     }
   });
@@ -955,7 +967,7 @@ for (const finalChoice of ['continue', 'save']) test('closing twice with unsaved
   f.window.JetUi.exitApp(); f.window.JetUi.exitApp();
   assert.equal(modals().length, 1, 'a second close request does not stack another dialog');
   // 頂列按鈕叫「退出」，確認框與離開時的忙碌提示跟著寫「退出」，和「回首頁」用按鈕名稱的寫法一致。
-  assert.match(modals()[0].textContent, /退出後，這些改動不會保留。儲存會清除篩選情境。/);
+  assert.match(modals()[0].textContent, /直接退出會捨棄 1 個科目的分類變更，儲存則會清除全部篩選情境/);
   assert.match(modals()[0].textContent, /不儲存，直接退出/);
   choose('stay'); await settle();
   assert.equal(modals().length, 0);
@@ -981,7 +993,7 @@ test('running prescreen asks first only when account categories are unsaved', as
   f.ui.accountMappingEditor.pendingCount = () => 2;
   f.ui.accountMappingEditor.confirmPending = (consequence, label) => { calls.push([consequence, label]); return Promise.resolve(answer); };
   f.controls().click('[data-action="run-prescreen"]'); await settle();
-  assert.deepEqual(calls, [['預篩選只會使用已儲存的分類。', '先不儲存']]);
+  assert.deepEqual(calls, [['不儲存就執行預篩選會沿用 {count} 個科目原本的分類', '先不儲存']]);
   assert.equal(f.requests.filter(r => r.action === 'prescreenRun').length, 0, 'staying keeps prescreen from running');
   answer = true;
   f.controls().click('[data-action="run-prescreen"]'); await settle();
@@ -1015,7 +1027,7 @@ for (const kind of ['gl', 'tb']) test(kind + ' import asks about unsaved account
   f.draw();
   const pending = stubPendingCategories(f);
   f.click('[data-action="wizard-confirm"]'); await settle();
-  assert.deepEqual(pending.calls, [['匯入後，「資料驗證與測試」裡已儲存和未儲存的科目分類都會清除。', '繼續匯入', false]]);
+  assert.deepEqual(pending.calls, [['匯入會清除全部科目分類，包含 {count} 個科目尚未儲存的變更', '繼續匯入', false]]);
   assert.equal(f.requests.some(r => r.action === action), false, 'staying keeps the import from being sent');
   pending.proceed(); f.draw();
   f.click('[data-action="wizard-confirm"]'); await settle();
@@ -1030,7 +1042,7 @@ for (const kind of ['gl', 'tb']) test(kind + ' mapping commit asks about unsaved
   const action = kind === 'gl' ? 'mappingCommitGl' : 'mappingCommitTb';
   const pending = stubPendingCategories(f);
   f.click('[data-action="commit-' + kind + '"]'); await settle();
-  assert.deepEqual(pending.calls, [['確認配對後，「資料驗證與測試」裡已儲存和未儲存的科目分類都會清除。', '繼續確認', false]]);
+  assert.deepEqual(pending.calls, [['確認配對會清除全部科目分類，包含 {count} 個科目尚未儲存的變更', '繼續確認', false]]);
   assert.equal(f.requests.some(r => r.action === action), false, 'staying keeps the mapping from being committed');
   pending.proceed();
   f.click('[data-action="commit-' + kind + '"]'); await settle();
@@ -1043,7 +1055,7 @@ test('importing an account mapping file asks about unsaved account categories be
   f.draw(); f.click('[data-action="toggle-account-excel"]'); f.draw(); f.click('[data-action="toggle-account-excel"]'); f.draw();
   const pending = stubPendingCategories(f);
   f.click('[data-action="import-account-mapping"]'); await settle();
-  assert.deepEqual(pending.calls, [['匯入會取代全部科目分類，未儲存的改動會清除。', '繼續匯入', false]]);
+  assert.deepEqual(pending.calls, [['匯入會取代全部科目分類，包含 {count} 個科目尚未儲存的變更', '繼續匯入', false]]);
   assert.equal(f.requests.some(r => r.action === 'hostSelectFile'), false, 'staying does not open the file dialog');
   pending.proceed();
   f.click('[data-action="import-account-mapping"]'); await settle();
@@ -1059,12 +1071,71 @@ test('the dialog before importing an account mapping file offers only staying or
   const modal = () => f.dom.document.body.querySelector('[data-bind="account-pending-modal"]');
   f.click('[data-action="import-account-mapping"]');
   assert.equal(modal().querySelector('.modal__body').textContent,
-    '有 1 個科目的分類尚未儲存。匯入會取代全部科目分類，未儲存的改動會清除。');
+    '匯入會取代全部科目分類，包含 1 個科目尚未儲存的變更');
   assert.deepEqual(modal().querySelectorAll('.modal__actions button').map(button => button.textContent), ['留在這裡', '繼續匯入']);
   assert.equal(f.dom.document.activeElement.getAttribute('data-pending-choice'), 'stay');
   modal().fire('click', { target: modal().querySelector('[data-pending-choice="continue"]') }); await settle();
   assert.equal(f.requests.filter(r => r.action === 'hostSelectFile').length, 1, 'continuing opens the file dialog');
   assert.equal(f.requests.some(r => r.action === 'accountMappingSave'), false);
+});
+
+// 選了有多個工作表的 Excel 檔之後，仍可切回「在 JET 配對」改分類。回來按「匯入這個工作表」時，
+// 和按「匯入科目配對範本」一樣先詢問。這裡停在工作表已選好、另有一個未儲存科目分類的畫面。
+async function sheetChoiceWithPendingCategory() {
+  const f = await pendingCategoryJourney();
+  f.state.results.validate = null;
+  f.click('[data-account-cancel]'); f.draw();
+  assert.equal(f.window.JetUi.accountMappingEditor.pendingCount(), 0);
+  f.click('[data-action="toggle-account-excel"]'); f.draw();
+  f.click('[data-action="import-account-mapping"]');
+  f.request('hostSelectFile').resolve({ filePath: 'synthetic.xlsx', fileName: 'synthetic.xlsx' }); await settle();
+  f.request('importInspectFile').resolve({ fileType: 'xlsx', worksheets: [{ name: '甲', columns: ['a'], rowCountEstimate: 2 }, { name: '乙', columns: ['b'], rowCountEstimate: 2 }] });
+  await settle(); f.draw();
+  f.change('[data-account-mapping-sheet]', '乙');
+  f.click('[data-action="select-account-jet"]'); f.draw();
+  applyPendingCategory(f, 'builtin.revenue');
+  f.click('[data-action="toggle-account-excel"]'); f.draw();
+  const modal = () => f.dom.document.body.querySelector('[data-bind="account-pending-modal"]');
+  return { ...f, modal, imports: () => f.requests.filter(r => r.action === 'importAccountMappingFromFile'),
+    async choose(choice) { modal().fire('click', { target: modal().querySelector('.modal__actions [data-pending-choice="' + choice + '"]') }); await settle(); } };
+}
+
+test('importing the chosen worksheet asks about unsaved account categories with the same question as choosing the file', async () => {
+  const f = await sheetChoiceWithPendingCategory();
+  f.click('[data-action="import-account-mapping-sheet"]'); await settle();
+  assert.equal(f.imports().length, 0, 'nothing is imported before the answer');
+  assert.ok(f.modal() !== null, 'the question is shown');
+  assert.equal(f.modal().querySelector('.modal__body').textContent,
+    '匯入會取代全部科目分類，包含 1 個科目尚未儲存的變更');
+  assert.deepEqual(f.modal().querySelectorAll('.modal__actions button').map(button => button.textContent), ['留在這裡', '繼續匯入']);
+  assert.equal(f.dom.document.activeElement.getAttribute('data-pending-choice'), 'stay');
+  await f.choose('stay');
+  assert.equal(f.imports().length, 0, 'staying sends nothing');
+  assert.equal(f.window.JetUi.accountMappingEditor.pendingCount(), 1, 'the unsaved category is kept');
+  assert.ok(f.$('[data-bind="account-mapping-sheet-pick"]') !== null, 'the worksheet choice is kept');
+  f.click('[data-action="import-account-mapping-sheet"]'); await settle();
+  await f.choose('continue');
+  assert.equal(f.imports().length, 1);
+  assert.deepEqual(plain(f.imports()[0].payload), { filePath: 'synthetic.xlsx', fileName: 'synthetic.xlsx', sheetName: '乙' });
+  assert.equal(f.requests.some(r => r.action === 'accountMappingSave'), false);
+});
+
+for (const changed of ['file', 'case']) test('continuing the worksheet import sends nothing when the ' + changed + ' changed while the question was open', async () => {
+  const f = await sheetChoiceWithPendingCategory();
+  f.click('[data-action="import-account-mapping-sheet"]'); await settle();
+  assert.ok(f.modal() !== null, 'the question is shown');
+  if (changed === 'file') f.click('[data-action="cancel-account-mapping-sheet"]');
+  else f.store.setProject({ projectId: 'other-synthetic', periodStart: '2025-01-01', periodEnd: '2025-12-31' });
+  await f.choose('continue');
+  assert.equal(f.imports().length, 0);
+});
+
+test('continuing to choose an account mapping file opens nothing when the case changed while the question was open', async () => {
+  const f = await sheetChoiceWithPendingCategory(), before = f.requests.filter(r => r.action === 'hostSelectFile').length;
+  f.click('[data-action="import-account-mapping"]'); await settle();
+  f.store.setProject({ projectId: 'other-synthetic', periodStart: '2025-01-01', periodEnd: '2025-12-31' });
+  await f.choose('continue');
+  assert.equal(f.requests.filter(r => r.action === 'hostSelectFile').length, before);
 });
 
 // 分類設定儲存後，原本要套用到已刪分類的待儲存改動會被拿掉，
@@ -1132,7 +1203,7 @@ function fixture() {
     const events = {};
     let html = '', plain = '', retry;
     return { value: '', hidden: false, disabled: false, isConnected: true, parentElement: null,
-      get innerHTML() { return html; }, set innerHTML(value) { html = value; plain = value.replace(/<[^>]*>/g, ''); retry = null; },
+      get innerHTML() { return html; }, set innerHTML(value) { html = value; plain = textWithoutTags(value); retry = null; },
       get textContent() { return plain; }, set textContent(value) { plain = value; html = value; retry = null; },
       classList: { toggle() {} },
       getAttribute: key => attributes[key] || null,
@@ -1712,8 +1783,10 @@ test('failed or cancelled full imports retain selection and old data, retry alon
 // 匯入成功後，寫入新資料的那一次重繪就要畫出結果與徽章。之後收起精靈時不會再重繪，所以如果這次沒畫出來，
 // 卡片會多停在「匯入中…」，「剛剛重新匯入」徽章也不會出現。這裡在資料更新的那一次通知就重畫並檢查。
 // 按鈕名稱是「加入」與「更換」。加入後的徽章寫「剛剛加入新檔」，不會寫成「已加入來源」。
-for (const [mode, badge, other] of [['replace', /剛剛重新匯入/, /剛剛加入新檔/], ['append', /剛剛加入新檔/, /剛剛重新匯入|已加入來源/]])
-test('a finished ' + mode + ' import shows the result and the just-imported badge in the same update', async () => {
+// 案件裡還沒有這份資料時是第一次匯入，徽章寫「剛剛匯入」。
+for (const [mode, imported, badge, other] of [['replace', true, /剛剛重新匯入/, /剛剛加入新檔/], ['append', true, /剛剛加入新檔/, /剛剛重新匯入|已加入來源/],
+  ['replace', false, /剛剛匯入/, /重新匯入|剛剛加入新檔/]])
+test('a finished ' + mode + ' import ' + (imported ? 'over existing data' : 'into an empty case') + ' shows the result and the just-imported badge in the same update', async () => {
   const f = fixture(), calls = [];
   const api = f.window.JetApi;
   api.hostSelectFiles = async () => ({ files: [{ filePath: 'synthetic.csv', fileName: 'synthetic.csv' }] });
@@ -1722,7 +1795,7 @@ test('a finished ' + mode + ' import shows the result and the just-imported badg
   api.on = () => {}; api.off = () => {};
   const context = vm.createContext({ window: f.window, document: { querySelector: () => null }, setTimeout: () => 0, clearTimeout() {} });
   vm.runInContext(fs.readFileSync(path.join(root, 'steps/import-step.js'), 'utf8'), context);
-  f.store.setImportResult('gl', { batchId: 'old', rowCount: 1, columns: ['doc','amount'], sources: [] });
+  if (imported) f.store.setImportResult('gl', { batchId: 'old', rowCount: 1, columns: ['doc','amount'], sources: [] });
   function render() {
     const actions = new Map();
     function control(name, attributes = {}) {
@@ -1857,6 +1930,24 @@ test('authorized list preview explains Excel title rows and removal says the lis
   assert.match(message, /已移除授權編製人員清單/);
   assert.doesNotMatch(message, /情境設定仍保留/);
   assert.doesNotMatch(message, /依賴清單的結果會重新計算/);
+});
+
+// 先選好新檔與人員識別欄位、再移除舊清單時，新檔還沒匯入，移除成功後留在畫面上，可以直接匯入。
+test('removing the imported authorized list keeps the newly chosen file ready to import', async () => {
+  const f = authorizedPreparerReviewFixture(); f.openCard();
+  f.store.setAuthorizedPreparerState({ rowCount: 2, sourceColumn: 'Old' });
+  f.render().click('import-authorized-preparer'); await settle();
+  let page = f.render(); page.control('column').value = 'Employee ID'; page.control('column').fire('change');
+  f.render().click('clear-authorized-preparer'); f.clears[0].resolve({ cleared: true }); await settle();
+  assert.equal(f.store.getState().importState.authorizedPreparer, null, 'the imported list is removed');
+  page = f.render();
+  assert.match(page.html(), /來源檔：synthetic\.xlsx/, 'the chosen file is still shown');
+  assert.match(page.html(), /Employee ID" selected/, 'the chosen column is kept');
+  assert.doesNotMatch(page.html(), /commit-authorized-preparer" disabled/);
+  page.click('commit-authorized-preparer');
+  assert.equal(f.imports.length, 1);
+  assert.equal(f.imports[0].payload.filePath, 'synthetic.xlsx');
+  assert.equal(f.imports[0].payload.sourceColumn, 'Employee ID');
 });
 
 test('GL mapping success refreshes the authorized list comparison without another invalidation', async () => {
@@ -2000,7 +2091,7 @@ function commonCardFixture() {
     api.refreshAutomaticMetadata(draft); store.setFilterDraft(draft);
     return draft;
   }
-  const text = html => html.replace(/<[^>]+>/g, '');
+  const text = textWithoutTags;
   function editSaved(index) {
     const nodes = new Map();
     function node(selector) {
@@ -2498,6 +2589,20 @@ test('a text file whose header row is set past its content is not told to change
   const html = w.render().html();
   assert.match(html, /從第 90 列起沒有內容/);
   assert.doesNotMatch(html, /可改選編碼或分隔符重試/);
+});
+
+// 文字檔讀不到任何內容時，訊息請使用者確認「欄名在第幾列」，那一格就在同一列。換編碼也讀不出內容，所以不接重試提示。
+test('a text source without any content points to the header row field shown on the same line', async () => {
+  const w = importWizardFixture(api => {
+    api.hostSelectFiles = async () => ({ files: [{ filePath: 'C:\\in\\blank.csv', fileName: 'blank.csv' }] });
+    api.importInspectFile = async () => { const e = new Error('檔案「blank.csv」找不到欄名，請確認第一個有內容的列是欄名。'); e.code = 'empty_workbook'; throw e; };
+  });
+  w.open();
+  w.render().click('wizard-pick'); await settle();
+  const page = w.render();
+  assert.match(page.html(), /檔案「blank\.csv」找不到欄名，請確認「欄名在第幾列」</);
+  assert.ok(page.control('bind:headerRow:0'), 'the field named in the message is on screen');
+  assert.doesNotMatch(page.html(), /第一個有內容的列|可改選編碼/);
 });
 
 // 原因以句號結尾時，重試提示直接接在句號後面，中間不留空格。
@@ -3216,7 +3321,7 @@ function filterEditorsFixture() {
     ui.FilterValues.bind(dom, rule, state, () => changes++);
     return { html, dom, input(key, value) { const node = dom.querySelector('[data-value-key="' + key + '"]'); assert.ok(node, key + ' rendered'); node.value = value; node.fire(node.tagName === 'SELECT' || node.type === 'checkbox' ? 'change' : 'input'); }, changes: () => changes };
   }
-  return { window, store, ui, api, editor, text: html => html.replace(/<[^>]+>/g, '') };
+  return { window, store, ui, api, editor, text: textWithoutTags };
 }
 
 test('editing a saved keyword or digit pattern preserves the original operand until the user changes it', () => {
@@ -4147,7 +4252,7 @@ test('reopening uses persisted date-reuse summary without an extra source scan',
     validationResult: { voucherNumberAcrossGlDates: { voucherNumberCount: 1, entryCount: 4 } },
     staleState: { validation: false, prescreen: false, filter: false } }, { stayOnCurrentStep: true });
   const dom = parsedControlDom(''); f.window.exposedCreate.render(dom, f.store.getState());
-  // 寫「筆分錄」的理由同上一個建案頁測試。
+  // 寫「筆分錄」的理由同上一個建立案件頁面測試。
   assert.match(dom.innerHTML, /1\s*個傳票號碼/); assert.match(dom.innerHTML, /4\s*筆分錄/);
   assert.equal(f.requests.length, 0, 'summary rendering does not fetch GL rows');
 });
@@ -4833,7 +4938,7 @@ test('calendar card has no template or folder button and keeps the upload button
  assert.doesNotMatch(html,/open-calendar-folder/);
  assert.match(html,/data-action="import-holiday"/);
  assert.match(html,/data-action="import-makeup"/);
- assert.match(html,/國定假日清單讀 Date_of_Holiday 欄，補班日清單讀 Date_of_MakeUpday 欄，日期格式 2026-12-31</);
+ assert.match(html,/國定假日清單讀 Date_of_Holiday 欄，補班日清單讀 Date_of_MakeUpday 欄，日期格式 2026-12-31，欄名放在第 2 列</);
  assert.doesNotMatch(html,/2025 年資料/);
  const dom=parsedControlDom(html);api.bindCalendarCard(dom);
  assert.ok(dom.querySelector('[data-action="import-holiday"]'));
@@ -5025,21 +5130,12 @@ test('validation, filter and import steps show no duplicate period or population
   assert.equal(f.state.results.validate, data);
   f.draw('filter');
   assert.equal(!!f.$('[data-action="preview-population"]'), false);
-  assert.match(f.dom.content.textContent, /GL：查核期間內的分錄/);
+  assert.doesNotMatch(f.dom.content.textContent, /GL：查核期間內的分錄/);
   f.draw('import');
   assert.match(f.dom.content.textContent, /GL \(總帳明細\)/);
   assert.match(f.dom.content.textContent, /TB \(試算表\)/);
   const preview = fs.readFileSync(path.join(root, 'data-preview.js'), 'utf8');
   assert.match(preview, /label: 'PBC-GL'/); assert.match(preview, /label: 'PBC-TB'/);
-});
-
-// 第五步「GL：查核期間內的分錄」的滑鼠提示寫出列入 GL 的兩個條件與其餘分錄的去處，整句是使用者定的。
-test('the step five GL heading tooltip names both conditions and where the other entries go', () => {
-  const f = usageJourneyFixture('validate');
-  f.store.setResult('validate', validationResultData());
-  f.draw('filter');
-  assert.equal(f.$('#population-scope-heading').getAttribute('title'),
-    '總帳日期在查核期間內、過帳狀態符合設定的分錄列入 GL，其餘列入 GL(未納入測試)');
 });
 
 // 後端沒有給判定時，畫面自己的原因也寫出要按的按鈕：從未執行過寫「執行驗證」，結果不完整寫「重新執行驗證」。
@@ -5174,10 +5270,10 @@ for (const changed of [true, false]) test('weekly calendar consumes the authorit
 
 for (const step of ['create', 'import', 'mapping', 'validate']) test('upstream notice is rendered in ' + step + ' and disappears after scenarios clear', () => {
   const f = usageJourneyFixture(step); if (step === 'validate') f.state.results.validate = null; f.draw();
-  if (step === 'create') { assert.doesNotMatch(f.dom.content.textContent, /更改已設定好的資料，會清除後面步驟的設定/); f.click('[data-action="edit-project-metadata"]'); f.draw(); }
-  assert.match(f.dom.content.textContent, /更改已設定好的資料，會清除後面步驟的設定/);
+  if (step === 'create') { assert.doesNotMatch(f.dom.content.textContent, /更改已設定好的資料會清除後面步驟的設定/); f.click('[data-action="edit-project-metadata"]'); f.draw(); }
+  assert.match(f.dom.content.textContent, /更改已設定好的資料會清除後面步驟的設定/);
   f.store.applyMutationEffects({ invalidatedResults: { filter: true, filterScenarios: true } }); f.draw();
-  assert.doesNotMatch(f.dom.content.textContent, /更改已設定好的資料，會清除後面步驟的設定/);
+  assert.doesNotMatch(f.dom.content.textContent, /更改已設定好的資料會清除後面步驟的設定/);
 });
 
 test('rule upgrade lists each affected scenario and rechecks the current saved list through the button', async () => {
@@ -5965,7 +6061,7 @@ test('changing the non-business-day condition stops counting it as that card, fi
   values.groups[0].conditions[0].windowDays = '10'; values.groups[0].conditions[1].keywords = '999999';
   kept.api.refreshAutomaticMetadata(values);
   assert.deepEqual(plain(values.groups[0].conditions.map(r => r.__commonCard)), [REVENUE, TRAILING]);
-  assert.equal(values.name, '在該季度前 X 天借記收入的會計分錄、' + TRAILING_NAME);
+  assert.equal(values.name, '在該季度前 10 天借記收入的會計分錄、' + TRAILING_NAME);
 });
 
 test('an old saved scenario without naming origins is sent back without inventing them', () => {
@@ -6018,7 +6114,7 @@ test('earlier steps show one plain sentence only while filter scenarios exist', 
   const f = namingFixture();
   assert.equal(f.window.JetUi.downstreamResetNoticeHtml(f.store.getState()), '');
   f.store.setSavedScenarios([savedBlankDescription()]);
-  assert.match(f.window.JetUi.downstreamResetNoticeHtml(f.store.getState()), />更改已設定好的資料，會清除後面步驟的設定。</);
+  assert.match(f.window.JetUi.downstreamResetNoticeHtml(f.store.getState()), />更改已設定好的資料會清除後面步驟的設定</);
   for (const file of ['steps/import-step.js', 'steps/mapping-step.js', 'steps/validate-step.js', 'steps/create-step.js'])
     assert.match(fs.readFileSync(path.join(root, file), 'utf8'), /Ui\.downstreamResetNoticeHtml\(/, file);
 });
@@ -6029,8 +6125,25 @@ test('earlier steps also show the sentence when only an unsaved filter draft exi
   const f = namingFixture();
   f.store.setFilterDraft({ name: '', rationale: '', groups: [{ join: 'and', conditions: [{ type: 'drCrOnly', drCr: 'debit' }] }] });
   assert.equal(f.store.getState().filter.savedScenarios.length, 0);
-  assert.match(f.window.JetUi.downstreamResetNoticeHtml(f.store.getState()), />更改已設定好的資料，會清除後面步驟的設定。</);
+  assert.match(f.window.JetUi.downstreamResetNoticeHtml(f.store.getState()), />更改已設定好的資料會清除後面步驟的設定</);
 });
+
+// 重新匯入或重新確認 GL、TB 會清除已儲存的科目配對，所以第二步與第三步只有科目配對時也要先提醒。
+// 第一步與第四步的修改不清除科目配對，不顯示。
+for (const [step, shown] of [['create', false], ['import', true], ['mapping', true], ['validate', false]]) {
+  test('a saved account mapping without filter work ' + (shown ? 'shows' : 'does not show') + ' the reset sentence in ' + step, () => {
+    const f = usageJourneyFixture(step);
+    f.store.setSavedScenarios([]); f.store.setFilterResultRef(null);
+    f.state.results.validate = null;
+    if (step === 'create') { f.draw(); f.click('[data-action="edit-project-metadata"]'); }
+    const sentence = () => { f.draw(); const node = f.$('[data-bind="downstream-reset-notice"]'); return node && node.textContent; };
+    assert.equal(sentence(), null, 'nothing to clear yet');
+    f.store.setAccountMappingState({ batchId: 'mapping-saved', rowCount: 3, hasAnyCategory: true });
+    assert.equal(sentence(), shown ? '更改已設定好的資料會清除後面步驟的設定' : null);
+    f.store.setAccountMappingState(null);
+    assert.equal(sentence(), null, 'the sentence goes away with the account mapping');
+  });
+}
 
 // GL 或 TB 重新匯入、重新確認配對讓資料驗證失效時，
 // 第四步「用 Excel 配對」不顯示舊資料的科目配對檔狀態，下次驗證後才會重新寫出這一句。
@@ -6112,7 +6225,7 @@ test('preparation date form consumes the authoritative clearing response', async
   f.updates[0].resolve({ project: { ...syntheticMetadata(), prepStartDate: '2024-02-20' }, ...usageEffects(true) }); await settle();
   const state = f.store.getState(); assert.equal(state.filter.savedScenarios.length, 0); assert.equal(state.filter.draft.groups.length, 0);
   assert.equal(state.messages.filter(m => m.text === UPSTREAM_RESET_MESSAGE).length, 1);
-  assert.doesNotMatch(f.render().html(), /更改已設定好的資料，會清除後面步驟的設定/);
+  assert.doesNotMatch(f.render().html(), /更改已設定好的資料會清除後面步驟的設定/);
 });
 
 test('template buttons distinguish preserving existing work from explicit rebuild', async () => {
@@ -7262,7 +7375,8 @@ test('a failed workingPaper export shows a red notice under the step title until
   assert.equal(item.querySelector('.messages__text').textContent, logged.text);
   const closed = f.badge();
   assert.equal(closed.hidden, false); assert.match(closed.className, /messages__badge--error/);
-  assert.equal(closed.getAttribute('aria-label'), f.state.messagesUnseen + ' 則新訊息，含錯誤');
+  assert.equal(closed.textContent, '1');
+  assert.equal(closed.getAttribute('aria-label'), '1 則錯誤或需要注意的新訊息');
   // 再按一次時步驟提示框就會拿掉，這次成功了，所以提示框不會再出現。
   f.exportOnce({ sheetStats: [], reports: [] }); await settle();
   assert.equal(f.state.operationFailure, null); f.show(); assert.ok(f.failureNotice() === null, 'no step notice');
@@ -7432,12 +7546,34 @@ test('message levels show an amber mark for attention, none for general notes, a
   assert.match(item.className, /messages__item--warn/); assert.ok(item.querySelector('.messages__mark'));
   assert.equal(item.querySelector('.visually-hidden').textContent, '需要注意：');
   assert.match(f.badge().className, /messages__badge--warn/);
-  assert.equal(f.badge().getAttribute('aria-label'), f.state.messagesUnseen + ' 則新訊息，含需要注意');
+  assert.equal(f.badge().getAttribute('aria-label'), '1 則需要注意的新訊息');
   f.store.addMessage('合成失敗。', 'error'); f.store.addMessage('合成之後的一般說明。', 'info');
   const badge = f.badge();
   assert.match(badge.className, /messages__badge--error/); assert.doesNotMatch(badge.className, /messages__badge--warn/);
-  assert.equal(badge.getAttribute('aria-label'), '4 則新訊息，含錯誤');
+  assert.equal(badge.getAttribute('aria-label'), '2 則錯誤或需要注意的新訊息');
   f.store.toggleMessagesPanel(); assert.equal(f.badge().hidden, true, 'opening the panel clears the unseen count');
+});
+
+// 左下角的數字在有錯誤或需要注意的訊息時只算這兩種，都是一般訊息時才算全部。
+// 「標為已讀」不用打開訊息就把數字清掉，訊息仍留在清單裡，之後的新訊息重新算起。
+test('the message count covers only errors and reminders when there are any, and 標為已讀 clears it without opening the list', () => {
+  const f = stepFailureFixture();
+  const count = () => { const badge = f.badge(); return badge.hidden ? null : badge.textContent; };
+  assert.equal(count(), null);
+  for (const text of ['合成一', '合成二', '合成三']) f.store.addMessage(text, 'info');
+  assert.equal(count(), '3', 'only general messages: all of them count');
+  f.store.addMessage('合成需要注意。', 'warn');
+  assert.equal(count(), '1');
+  f.store.addMessage('合成失敗。', 'error'); f.store.addMessage('合成之後的一般說明。', 'info');
+  assert.equal(count(), '2');
+  assert.match(f.badge().className, /messages__badge--error/);
+  f.store.markMessagesRead();
+  assert.equal(count(), null);
+  assert.equal(f.state.messagesPanelOpen, false, 'the list stays closed');
+  assert.equal(f.state.messages.length, 6, 'the messages are kept');
+  f.store.addMessage('合成後來的說明。', 'info');
+  assert.equal(count(), '1', 'an error already read does not colour or count again');
+  assert.doesNotMatch(f.badge().className, /messages__badge--(error|warn)/);
 });
 
 test('a successful long operation leaves one completion message with seconds, or minutes after a minute', async () => {
@@ -7519,7 +7655,7 @@ test('a removed GL field, an unknown field and a field no longer in the mapping 
   assert.equal(f.ui.glFieldReadback(state, 'glDate'), '總帳日期');
 });
 
-// 開案時不另外還原篩選範圍，因為篩選範圍只有查核期間一種，開案後一律是 auditPeriod。
+// 開啟案件時不另外還原篩選範圍，因為篩選範圍只有查核期間一種，開啟案件後一律是 auditPeriod。
 // 停用欄位的名稱照 project.load 帶回的顯示，畫面狀態裡沒有自己的一份名稱表。
 test('opening a case keeps the removed field names from project.load and the audit-period population', () => {
   const f = stepScreensFixture(); f.store.resetWorkflow();

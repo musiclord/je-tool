@@ -86,7 +86,7 @@ public sealed class ReportRevisionStateTests
         Assert.True(old.GetProperty("stale").GetBoolean());
     }
 
-    // 第五步改了情境之後，先前匯出的條件篩選報告與工作底稿在這次回應的報告清單裡就標成先前的版本，不必重新開案或再匯出。
+    // 第五步改了情境之後，先前匯出的條件篩選報告與工作底稿在這次回應的報告清單裡就標成先前的版本，不必重新開啟案件或再匯出。
     [Theory]
     [InlineData("sqlite", "filter.scenario.save")]
     [InlineData("sqlite", "filter.scenario.remove")]
@@ -159,7 +159,7 @@ public sealed class ReportRevisionStateTests
 
     /// <summary>
     /// 同一種資料庫在一個測試程序裡只建一次，之後每個測試複製一份（<see cref="CaseTemplates"/>）。
-    /// <paramref name="fromScratch"/> 為 true 時在這個 host 上照順序建案，給要檢查建案者身分或建案過程的測試。
+    /// <paramref name="fromScratch"/> 為 true 時在這個 host 上照順序建立案件，給要檢查建案者身分或建立案件的過程的測試。
     /// </summary>
     internal static async Task<Prepared> PrepareAsync(HandlerTestHost host, string provider, bool fromScratch = false)
     {

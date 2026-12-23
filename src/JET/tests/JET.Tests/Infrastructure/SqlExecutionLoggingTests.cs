@@ -42,7 +42,7 @@ public sealed class SqlExecutionLoggingTests
             var folder = new JetProjectFolder(_root.Path);
             var database = new SqliteProjectDatabase(folder);
             Directory.CreateDirectory(folder.GetProjectDirectory(ProjectId));
-            // 只有建案會建立案件資料庫，讀寫前的檢查不順便建表，所以照建案的做法先建表。
+            // 案件資料庫只在建立案件時產生，讀寫前的檢查不順便建表，所以照建立案件的做法先建表。
             database.EnsureCreatedAsync(ProjectId, CancellationToken.None).GetAwaiter().GetResult();
             Repo = new LocalImportRepository(database, _factory.CreateLogger<LocalImportRepository>());
         }

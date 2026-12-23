@@ -187,7 +187,7 @@ public sealed class GlRowProjectorTests
                 [GlMappingKeys.Amount] = "amt",
                 [GlMappingKeys.DrCr] = "借貸別",
                 [GlMappingKeys.DrCrDebitCode] = "D",
-                [GlMappingKeys.DrCrCreditCode] = "C" // 同一合成案例的 creditRow 明確使用 C。
+                [GlMappingKeys.DrCrCreditCode] = "C" // 下面 creditRow 的借貸別是 C，所以這裡也設定貸方代碼。
             },
             GlAmountMode.AmountWithSide);
 

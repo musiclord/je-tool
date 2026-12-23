@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
+using JET.AuditCore;
 using JET.Domain;
 
 namespace JET.Application;
@@ -52,7 +53,7 @@ internal static partial class FilterConditionSqlRenderer
             return match.Value;
         });
 
-        var notes = new List<string> { "gl：GL 的分錄，一筆一列。方括號裡是 GL 檔的欄名。" };
+        var notes = new List<string> { $"{JetSchemaCatalog.GlTableName}：GL 的分錄，一筆一列。方括號裡是 GL 檔的欄名。" };
         foreach (var (column, note) in ComputedColumnNotes(moneyScale))
         {
             if (keptColumns.Contains(column)) notes.Add(note);
@@ -137,12 +138,12 @@ internal static partial class FilterConditionSqlRenderer
 
     private static readonly (string Table, string Note)[] TableNotes =
     [
-        ("gl_rde_value", "gl_rde_value：攸關資料元素的值，一筆分錄的一個欄位一列。金額同樣乘上倍率存成整數。"),
-        ("account_mapping", "account_mapping：科目配對，每個會計科目編號配到的科目類別。"),
-        ("account_category", "account_category：科目類別。"),
-        ("account_category_path", "account_category_path：科目類別的上下層關係。"),
-        ("calendar_day", "calendar_day：「匯入資料」上傳的國定假日與補班日清單。"),
-        ("authorized_preparer", "authorized_preparer：「匯入資料」上傳的授權編製人員清單。")
+        (JetSchemaCatalog.GlRdeValueTableName, $"{JetSchemaCatalog.GlRdeValueTableName}：攸關資料元素的值，一筆分錄的一個欄位一列。金額同樣乘上倍率存成整數。"),
+        (JetSchemaCatalog.AccountMappingTableName, $"{JetSchemaCatalog.AccountMappingTableName}：科目配對，每個會計科目編號配到的科目類別。"),
+        (JetSchemaCatalog.AccountCategoryTableName, $"{JetSchemaCatalog.AccountCategoryTableName}：科目類別。"),
+        (JetSchemaCatalog.AccountCategoryPathTableName, $"{JetSchemaCatalog.AccountCategoryPathTableName}：科目類別的上下層關係。"),
+        (JetSchemaCatalog.CalendarDayTableName, $"{JetSchemaCatalog.CalendarDayTableName}：「匯入資料」上傳的國定假日與補班日清單。"),
+        (JetSchemaCatalog.AuthorizedPreparerTableName, $"{JetSchemaCatalog.AuthorizedPreparerTableName}：「匯入資料」上傳的授權編製人員清單。")
     ];
 
     /// <summary>
@@ -186,7 +187,7 @@ internal static partial class FilterConditionSqlRenderer
     private static partial Regex JoinToken();
 
     // 查詢裡指到 gl 資料表的別名，例如「gl g」「gl d」。別名一律小寫，SQL 關鍵字是大寫，所以兩者不會混淆。
-    [GeneratedRegex(@"\bgl\s+(?<alias>[a-z][a-z0-9_]*)\b", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"\b" + JetSchemaCatalog.GlTableName + @"\s+(?<alias>[a-z][a-z0-9_]*)\b", RegexOptions.CultureInvariant)]
     private static partial Regex GlAlias();
 
     [GeneratedRegex(@"\bfield_id\s*=\s*(?<parameter>@p\d+)", RegexOptions.CultureInvariant)]

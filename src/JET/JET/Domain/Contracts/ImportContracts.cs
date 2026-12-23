@@ -297,20 +297,20 @@ public interface IProjectDatabaseInitializer
 {
     /// <summary>
     /// 沒有資料庫就建立資料表，已經建好的只檢查版本。這個多載不寫入以案件資料庫為準的案件設定，
-    /// 只給直接讀寫資料表、不經過開案的程式使用。建案時改用另一個多傳設定的多載。
+    /// 只給直接讀寫資料表、不經過開啟案件的程式使用。建立案件時改用另一個多傳設定的多載。
     /// </summary>
     Task EnsureCreatedAsync(string projectId, CancellationToken cancellationToken);
 
     /// <summary>
-    /// 建案時呼叫。沒有資料庫就建立，並在建表的同一個交易裡寫入 <paramref name="settings"/>，
+    /// 建立案件時呼叫。沒有資料庫就建立，並在建表的同一個交易裡寫入 <paramref name="settings"/>，
     /// 讓建好的案件資料庫一定有案件設定。已經建好的只檢查版本。
     /// </summary>
     Task EnsureCreatedAsync(string projectId, ProtectedProjectSettings settings, CancellationToken cancellationToken);
 
     /// <summary>
-    /// 檢查既有案件的資料庫，但不傳入案件設定。開案時呼叫的是另一個傳入 settingsIfCreating 的多載。
+    /// 檢查既有案件的資料庫，但不傳入案件設定。開啟案件時呼叫的是另一個傳入 settingsIfCreating 的多載。
     /// SQLite 的實作要求資料庫已經建好而且是現行版本，不會建立新的資料庫。
-    /// 例外是上一次建案在建好資料庫之前就中斷，這時 SQLite 的實作會在這裡建好資料表，但不寫入案件設定。
+    /// 例外是上一次建立案件在建好資料庫之前就中斷，這時 SQLite 的實作會在這裡建好資料表，但不寫入案件設定。
     /// 要一併寫入案件設定時，改用傳入 settingsIfCreating 的多載。
     /// 實作沒有覆寫這個方法時，預設呼叫 <see cref="EnsureCreatedAsync(string, CancellationToken)"/>，資料庫不存在就直接建立。
     /// </summary>
@@ -318,7 +318,7 @@ public interface IProjectDatabaseInitializer
         EnsureCreatedAsync(projectId, cancellationToken);
 
     /// <summary>
-    /// 開案時呼叫，行為和不傳設定的多載相同。只有上一次建案在建好資料庫之前中斷、要在這裡把資料庫建完時，
+    /// 開啟案件時呼叫，行為和不傳設定的多載相同。只有上一次建立案件在建好資料庫之前中斷、要在這裡把資料庫建完時，
     /// 才呼叫 <paramref name="settingsIfCreating"/> 取得案件設定，並在建表的同一個交易裡寫入。
     /// </summary>
     Task EnsureExistingAsync(

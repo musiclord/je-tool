@@ -3,7 +3,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { overviewDialogFixture, wwwroot } = require('./support/frontend-fixtures.cjs');
-const echarts = require(wwwroot + '/vendor/echarts/5.5.0/echarts.min.js');
+const echarts = require(wwwroot + '/vendor/echarts/6.1.0/echarts.min.js');
 
 // 以流程總覽的正式設定繪製 SVG。圖表最窄為 720px，總覽展開到最大寬度時，扣掉邊框與內距後為 984px。
 const options = overviewDialogFixture().window.JetOverviewBi.options;
@@ -29,6 +29,12 @@ for (const [title, height, labels, option] of charts) {
         chart.setOption(option, true);
         const svg = chart.renderToSVGString();
         const elements = chart.getZr().storage.getDisplayList();
+        if (option.xAxis.type === 'category') {
+          const ticks = elements.filter(element => !element.invisible && element.type === 'line'
+            && element.shape.x1 === element.shape.x2 && element.shape.y1 === height - option.grid.bottom
+            && element.shape.y2 > element.shape.y1);
+          assert.equal(ticks.length, option.xAxis.data.length, '每個類別下方都要有刻度');
+        }
         for (const label of labels) {
           assert.ok(svg.includes('>' + label + '</text>'), label + ' 應完整畫出');
           const text = elements.find(element => element.style.text === label);

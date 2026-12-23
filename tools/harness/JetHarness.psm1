@@ -21,6 +21,8 @@ if ($null -eq ('Jet.Harness.BoundedProcessRunner' -as [type])) {
 # 載入的函式在本模組的範圍執行，上面的嚴格模式、錯誤處理設定與 $script: 變數照常適用；對外仍只匯出 Invoke-JetHarness。
 # 新增或改名檔案時，同步改 Get-JetRunnerIdentity 的檔案清單，收據才會記到它的雜湊。
 . (Join-Path $PSScriptRoot 'JetHarness.Foundation.ps1')
+. (Join-Path $PSScriptRoot 'JetHarness.Evidence.ps1')
+. (Join-Path $PSScriptRoot 'JetHarness.Team.ps1')
 . (Join-Path $PSScriptRoot 'JetHarness.Artifacts.ps1')
 . (Join-Path $PSScriptRoot 'JetHarness.Results.ps1')
 . (Join-Path $PSScriptRoot 'JetHarness.Steps.ps1')
@@ -88,16 +90,19 @@ function Invoke-JetPublicFrontendSteps {
         [Parameter(Mandatory)] [string] $RepositoryRoot,
         [Parameter(Mandatory)] [string] $RunDirectory,
         [Parameter(Mandatory)] $Registry,
-        [Parameter(Mandatory)] [int] $TimeoutSeconds
+        [Parameter(Mandatory)] [int] $TimeoutSeconds,
+        [int] $MaxThreads = 0
     )
     $boundedTree = Get-JetMemoryBoundedTreeSettings -Registry $Registry
     foreach ($suite in @('mapping', 'preview')) {
         $script = "frontend-$suite-contract.tests.ps1"
+        # preview 只有一個測試檔，沒有同時執行的數量可以限制。
+        [string[]]$threadArguments = @(if ($suite -ceq 'mapping' -and $MaxThreads -gt 0) { '-MaxThreads', [string]$MaxThreads })
         $step = Invoke-JetChildStep `
             -RepositoryRoot $RepositoryRoot -RunDirectory $RunDirectory `
             -Name "public-frontend-$suite" -FileName ([Environment]::ProcessPath) `
-            -Arguments @('-NoProfile', '-File', (Join-Path $RepositoryRoot "tools/tests/$script"), '-RepositoryRoot', $RepositoryRoot) `
-            -DisplayCommand @('pwsh', '-NoProfile', '-File', "tools/tests/$script") `
+            -Arguments (@('-NoProfile', '-File', (Join-Path $RepositoryRoot "tools/tests/$script"), '-RepositoryRoot', $RepositoryRoot) + $threadArguments) `
+            -DisplayCommand (@('pwsh', '-NoProfile', '-File', "tools/tests/$script") + $threadArguments) `
             -MaximumCapturedBytes ([int]$Registry.limits.maximumCapturedBytesPerStream) `
             -TimeoutSeconds $TimeoutSeconds `
             -EnvironmentVariablesToRemove @($Registry.testSettings.environmentVariablesToRemove) `
@@ -113,10 +118,12 @@ function Invoke-JetHarness {
         [Parameter(Mandatory = $true)] [string] $RepositoryRoot,
         [Parameter(Mandatory = $true)] [string] $Command,
         [Parameter(Mandatory = $true)] [string] $Configuration,
+        [string] $TeamJson = '',
         [switch] $NoRestore,
         [switch] $CollectCoverage,
         [Parameter(Mandatory = $true)] [AllowEmptyString()] [string] $Filter,
         [string] $MutationScope = '',
+        [string] $MaxThreads = '',
         [Parameter(Mandatory = $true)] [string] $WaitSeconds,
         [Parameter(Mandatory = $true)] [string] $TimeoutSeconds,
         [Parameter(Mandatory = $true)] [string] $EvidenceRoot,
@@ -129,8 +136,12 @@ function Invoke-JetHarness {
         $repositoryFull = [IO.Path]::GetFullPath($RepositoryRoot)
         if ($Command -ceq 'Context') {
             . (Join-Path $PSScriptRoot 'JetContext.ps1')
-            Write-JetEnvelope (Get-JetContext -RepositoryRoot $repositoryFull)
+            Write-JetEnvelope (Get-JetContext -RepositoryRoot $repositoryFull -TeamJson $TeamJson)
             return $script:ExitPassed
+        }
+        if ($TeamJson.Length -gt 0) {
+            Write-JetEnvelope (New-JetUsageEnvelope -Code 'invalid_arguments' -Message 'TeamJson 只適用於 Context。')
+            return $script:ExitUsage
         }
         $registry = Read-JetRegistry
     }
@@ -202,7 +213,7 @@ function Invoke-JetHarness {
         elseif (-not [string]::IsNullOrWhiteSpace($Filter)) {
             throw [ArgumentException]::new('Filter is accepted only by Focused.')
         }
-        # GuiScenario 只供診斷單跑一個情境；收據標記 partial，不算 Gui 通過。
+        # GuiScenario 只供診斷單跑一個情境。
         if ($Command -ceq 'Gui') {
             if (-not [string]::IsNullOrWhiteSpace($GuiScenario) -and
                 @($registry.guiSettings.scenarios | ForEach-Object { [string]$_.name }) -cnotcontains $GuiScenario) {
@@ -226,6 +237,19 @@ function Invoke-JetHarness {
         }
         if ($CollectCoverage -and $Command -notin @('Public', 'Focused')) {
             throw [ArgumentException]::new('CollectCoverage is accepted only by Public or Focused.')
+        }
+        # 0 表示這個命令不執行測試，不需要上限。
+        $parsedMaxThreads = 0
+        $runsTests = Test-JetMaxThreadsSupported -Command $Command -ContractScenario $ContractScenario
+        if (-not [string]::IsNullOrWhiteSpace($MaxThreads)) {
+            if (-not $runsTests) {
+                throw [ArgumentException]::new(
+                    'MaxThreads is accepted only by Focused, Public, Package, Gui, Excel, ReleaseCandidate, or Contract FrontendMapping.')
+            }
+            $parsedMaxThreads = ConvertTo-JetInteger -Value $MaxThreads -Name 'MaxThreads' -Minimum 1 -Maximum ([int]::MaxValue)
+        }
+        elseif ($runsTests) {
+            $parsedMaxThreads = Get-JetDefaultMaxThreads
         }
         if ($NoRestore -and $Command -notin @('Build', 'Focused', 'Public', 'Package')) {
             throw [ArgumentException]::new(
@@ -291,6 +315,7 @@ function Invoke-JetHarness {
 
     $context = $null
     try {
+        $startHead = (Get-JetRepositoryIdentity -RepositoryRoot $repositoryFull).head
         $context = New-JetRunContext `
             -RepositoryRoot $repositoryFull `
             -EvidenceRoot $evidenceFull `
@@ -382,11 +407,13 @@ function Invoke-JetHarness {
                             'Context' { 'context-contract.tests.ps1' }
                         }
                         $boundedTree = Get-JetMemoryBoundedTreeSettings -Registry $registry
+                        # 只有 FrontendMapping 通過前面的參數檢查，其他情境的 $parsedMaxThreads 一定是 0。
+                        [string[]]$threadArguments = @(if ($parsedMaxThreads -gt 0) { '-MaxThreads', [string]$parsedMaxThreads })
                         $steps.Add((Invoke-JetChildStep `
                             -RepositoryRoot $repositoryFull -RunDirectory $context.RunDirectory `
                             -Name 'contract-specialized' -FileName $pwshPath `
-                            -Arguments @('-NoProfile', '-File', (Join-Path $repositoryFull "tools/tests/$testScript"), '-RepositoryRoot', $repositoryFull) `
-                            -DisplayCommand @('pwsh', '-NoProfile', '-File', "tools/tests/$testScript") `
+                            -Arguments (@('-NoProfile', '-File', (Join-Path $repositoryFull "tools/tests/$testScript"), '-RepositoryRoot', $repositoryFull) + $threadArguments) `
+                            -DisplayCommand (@('pwsh', '-NoProfile', '-File', "tools/tests/$testScript") + $threadArguments) `
                             -MaximumCapturedBytes ([int]$registry.limits.maximumCapturedBytesPerStream) `
                             -TimeoutSeconds $parsedTimeoutSeconds `
                             -EnvironmentVariablesToRemove @($registry.testSettings.environmentVariablesToRemove) `
@@ -463,7 +490,8 @@ function Invoke-JetHarness {
                             -IncludeKind Method `
                             -IncludeValues @("*$Filter*") `
                             -SkipPolicy BlockOnSkip `
-                            -Parallelism Collections
+                            -Parallelism Collections `
+                            -MaxThreads $parsedMaxThreads
                         $steps.Add($selected)
                     }
                     if ($steps.Count -gt 0 -and $steps[$steps.Count - 1].status -ceq 'passed') {
@@ -484,7 +512,8 @@ function Invoke-JetHarness {
                             -IncludeKind Namespace `
                             -IncludeValues @($registry.testSettings.focusedGuardNamespaces) `
                             -SkipPolicy NoSkips `
-                            -Parallelism Collections
+                            -Parallelism Collections `
+                            -MaxThreads $parsedMaxThreads
                         $steps.Add($guards)
                     }
                 }
@@ -510,13 +539,15 @@ function Invoke-JetHarness {
                             -Registry $registry `
                             -TimeoutSeconds $parsedTimeoutSeconds `
                             -SkipPolicy PublicPolicy `
-                            -Parallelism Collections
+                            -Parallelism Collections `
+                            -MaxThreads $parsedMaxThreads
                         $steps.Add($public)
                     }
                     if ($steps.Count -gt 0 -and $steps[$steps.Count - 1].status -ceq 'passed') {
                         foreach ($frontendStep in @(Invoke-JetPublicFrontendSteps `
                                 -RepositoryRoot $repositoryFull -RunDirectory $context.RunDirectory `
-                                -Registry $registry -TimeoutSeconds $parsedTimeoutSeconds)) {
+                                -Registry $registry -TimeoutSeconds $parsedTimeoutSeconds `
+                                -MaxThreads $parsedMaxThreads)) {
                             $steps.Add($frontendStep)
                         }
                     }
@@ -539,7 +570,8 @@ function Invoke-JetHarness {
                                 -RunDirectory $context.RunDirectory `
                                 -Definition $definition `
                                 -Registry $registry `
-                                -TimeoutSeconds $parsedTimeoutSeconds
+                                -TimeoutSeconds $parsedTimeoutSeconds `
+                                -MaxThreads $parsedMaxThreads
                             $steps.Add($child)
                             if ($child.status -cne 'passed') {
                                 break
@@ -579,7 +611,8 @@ function Invoke-JetHarness {
                             -IncludeKind Method `
                             -IncludeValues @($registry.testSettings.packageMethodPatterns) `
                             -SkipPolicy NoSkips `
-                            -Parallelism Collections
+                            -Parallelism Collections `
+                            -MaxThreads $parsedMaxThreads
                         $steps.Add($packageTests)
                     }
                     $publishDirectory = Join-Path $context.ScratchDirectory 'publish'
@@ -649,7 +682,8 @@ function Invoke-JetHarness {
                             -IncludeKind Method `
                             -IncludeValues @($registry.testSettings.guiFixtureMethodPatterns) `
                             -SkipPolicy NoSkips `
-                            -Parallelism Collections
+                            -Parallelism Collections `
+                            -MaxThreads $parsedMaxThreads
                         $steps.Add($guiFixtureTests)
                     }
                     $selectedGuiScenarios = @($registry.guiSettings.scenarios | Where-Object {
@@ -696,7 +730,8 @@ function Invoke-JetHarness {
                             -RunDirectory $context.RunDirectory `
                             -ScratchDirectory $context.ScratchDirectory `
                             -Registry $registry `
-                            -TimeoutSeconds $parsedTimeoutSeconds
+                            -TimeoutSeconds $parsedTimeoutSeconds `
+                            -MaxThreads $parsedMaxThreads
                         $steps.Add($fixture)
                     }
                     foreach ($reportKind in @($registry.excelSettings.reportKinds)) {
@@ -873,10 +908,11 @@ function Invoke-JetHarness {
         lane = [string]$registry.commands[$Command].lane
         configuration = $Configuration
         filter = if ($Command -ceq 'Focused') { $Filter } else { $null }
+        mutationScope = if ($Command -ceq 'Mutation') { $MutationScope } else { $null }
         mutation = $mutationEvidence
         contractScenario = if ($Command -ceq 'Contract') { $ContractScenario } else { $null }
         guiScenario = if ($Command -ceq 'Gui' -and -not [string]::IsNullOrWhiteSpace($GuiScenario)) { $GuiScenario } else { $null }
-        partial = ($Command -ceq 'Gui' -and -not [string]::IsNullOrWhiteSpace($GuiScenario))
+        partial = $false
         startedUtc = $context.StartedUtc.ToString('O')
         completedUtc = $completedUtc.ToString('O')
         durationSeconds = [Math]::Round(($completedUtc - $context.StartedUtc).TotalSeconds, 3)
@@ -980,6 +1016,8 @@ function Invoke-JetHarness {
         error = $errorEvidence
     }
 
+    $receipt.partial = Test-JetPartialRun $receipt
+    $receipt.repository.startHead = $startHead
     if ($ContractScenario -ceq 'ReceiptFailure') {
         [void][IO.Directory]::CreateDirectory($context.ReceiptPath)
     }

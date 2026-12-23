@@ -79,6 +79,13 @@
     return FilterStep.viewState.cleanDraftKey !== null && key !== FilterStep.viewState.cleanDraftKey;
   }
 
+  // 判斷有沒有還沒存成情境的內容。剛複製、還沒改過的情境不算有修改，但它也還沒存成情境，
+  // 不會納入底稿，離開案件後也不保留，所以另外看草稿是不是有內容卻沒有連到已儲存情境。
+  function hasUnsavedConditions() {
+    var state = Store.getState();
+    return FilterStep.hasUnsavedScenarioChanges() || (!editedSavedScenario(state) && !draftIsBlank(state.filter.draft));
+  }
+
   function replacementWording(kind, name) {
     var verb = kind === 'copy' ? '複製' : '編輯';
     return { effect: verb + '「' + name + '」會捨棄', verb: verb };
@@ -308,7 +315,7 @@
               '</div>' +
               (confirmingRemoval
                 ? '<div class="saved-scenario__confirm" data-motion-key="' + Ui.esc('confirm-' + s.name) + '" role="group" aria-label="確認移除篩選情境">' +
-                    '<p class="form-notice form-notice--warning">若正在編輯這個情境，條件也會清空</p>' +
+                    '<p class="form-notice form-notice--warning">這個情境編輯中的條件也會清空</p>' +
                     '<div class="saved-scenario__confirm-actions">' +
                       '<button type="button" class="btn btn--ghost" data-action="cancel-remove-scenario" ' +
                         'data-index="' + i + '">取消</button>' +
@@ -332,9 +339,8 @@
       '<section class="rule-card" data-motion-list="saved">' +
         '<h3 class="rule-card__title" data-bind="saved-scenarios-title" tabindex="-1">已儲存篩選情境' +
           '<span class="check-item__count">' + saved.length + ' / 10</span></h3>' +
-        // 有情境無法套用目前規則時，原因、下一步與「重新檢查並儲存情境」只在上方「GL：查核期間內的分錄」那裡說明一次。
+        // 有情境無法套用目前規則時，原因、下一步與「重新檢查並儲存情境」只在步驟標題下方說明一次。
         // 這裡和下面的彙總、報告只寫目前狀態，避免同一畫面重複說明。
-        // 已儲存版本的篩選範圍同樣只在上方說一次，標題下不另外寫。
         items +
       '</section>'
     );
@@ -353,9 +359,10 @@
       : null;
     var canExport = !!committedScope && !!validationResultId &&
       state.filter.savedScenarios.length > 0;
-    // 只要曾經產生過報告或上游資料已變更，按鈕就叫「重新產生」，和第六步提示裡指的按鈕名稱一致。
-    var regenerate = !!report || (state.staleState && state.staleState.filter) ||
-      Ui.reportHistory(state, 'criteriaSelectionReport').length > 0;
+    // 有已儲存的情境，而且曾經產生過報告或上游資料已變更時，按鈕叫「重新產生」，和第六步提示裡指的按鈕名稱一致。
+    // 情境都清掉之後沒有可以重新產生的內容，下次儲存情境後產生的也是新的報告。
+    var regenerate = state.filter.savedScenarios.length > 0 && (!!report || (state.staleState && state.staleState.filter) ||
+      Ui.reportHistory(state, 'criteriaSelectionReport').length > 0);
     return (
       '<section class="report-output">' +
         '<div class="report-output__head">' +
@@ -371,9 +378,9 @@
         Ui.reportListHtml(report ? [report] : [],
           canExport ? '尚未產生目前版本的報告' :
             state.filterScenarioNeedsReload ? '暫時無法產生報告' :
-            (state.filter.savedScenarios.length > 0 && !committedScope
-              ? '已儲存的篩選情境尚未套用目前規則，無法產生報告'
-              : '尚未完成資料驗證，或尚未儲存篩選情境'), { reveal: true, motion: 'criteria' }) +
+            state.filter.savedScenarios.length > 0 && !committedScope ? '已儲存的篩選情境尚未套用目前規則，無法產生報告' :
+            validationResultId ? '如需報告，請先儲存情境' :
+            '尚未完成資料驗證，或尚未儲存篩選情境', { reveal: true, motion: 'criteria' }) +
       '</section>'
     );
   }
@@ -1026,6 +1033,7 @@
   FilterStep.draftIsBlank = draftIsBlank;
   FilterStep.editedSavedScenario = editedSavedScenario;
   FilterStep.hasUnsavedScenarioChanges = hasUnsavedScenarioChanges;
+  FilterStep.hasUnsavedConditions = hasUnsavedConditions;
   FilterStep.replacementWording = replacementWording;
   FilterStep.guardDraftReplacement = guardDraftReplacement;
   FilterStep.draftMetadataKey = draftMetadataKey;

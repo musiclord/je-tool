@@ -121,7 +121,7 @@ public sealed class ResultInvalidationProjectionAndFilterTests
 
         await host.DispatchAsync("validate.run");
         var before = await ReadSampleKeysAsync(host, context.ProjectId);
-        Assert.Equal(59, before.Count); // 前置檢查：正式 INF 表格固定為 59 筆，確認樣本已寫入
+        Assert.Equal(59, before.Count); // 前置檢查：沒有指定抽樣筆數時預設抽 59 筆，確認樣本已寫入
 
         // 重投影會讓 entry_id 全部重新編號，舊抽樣應隨結果失效清除。
         await host.DispatchAsync("mapping.commit.gl", JsonSerializer.Serialize(new
@@ -131,7 +131,7 @@ public sealed class ResultInvalidationProjectionAndFilterTests
             amountMode = context.Demo.GetProperty("gl").GetProperty("amountMode").GetString()
         }));
 
-        Assert.Empty(await ReadSampleKeysAsync(host, context.ProjectId)); // 隨結果失效清除
+        Assert.Empty(await ReadSampleKeysAsync(host, context.ProjectId)); // 驗證結果失效時，先前抽出的樣本一起清除
 
         await host.DispatchAsync("validate.run");
         var after = await ReadSampleKeysAsync(host, context.ProjectId);

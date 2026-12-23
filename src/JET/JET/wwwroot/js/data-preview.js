@@ -42,8 +42,8 @@
   // 內容是 GL、TB 的分錄或科目的資料集，筆數單位用「筆」，其餘資料集用「列」。
   var ENTRY_DATASETS = ['gl', 'glExcluded', 'tb', 'accountMapping'];
 
-  // PBC 原始資料與標準化資料成對直接呈現。科目配對是驗證步驟的主要工作資料，
-  // 同樣保持直接可見，避免步驟按鈕換位後只亮「其他資料」而看不出目前資料集。
+  // PBC 原始資料與標準化後的資料成對放在頁籤上。科目配對是資料驗證與測試這一步的主要工作資料，也直接放在頁籤上，
+  // 使用者從這一步按「資料預覽」打開它時，才看得出目前顯示的是科目配對，不會只看到「其他資料」被標示。
   var MAIN_TABS = [
     { value: 'pbcGl', label: 'PBC-GL' },
     { value: 'gl', label: 'GL' },
@@ -142,9 +142,9 @@
   var successfulPreview = null;
   var previewBusy = false;
   var retryPage = 1;
-  var compactMediaQuery = null;           // 判斷半屏模式只看這一個 viewport 條件
+  var compactMediaQuery = null;           // 視窗寬度在 1360px 以下時自動收合面板，只用這一個 viewport 條件判斷
   var autoCollapsed = false;              // 只有系統自動收合的面板，回到寬螢幕時才自動展開
-  var loadedOnce = false;                 // 首次自動載入的節制旗標
+  var loadedOnce = false;                 // 進入流程畫面後是否已經自動載入過，用來避免重複載入
   var lastDataGeneration = 0;             // 上次已反映的 state.dataGeneration（底層資料世代基準）
   var lastCollapsed = false;              // 上次的收合狀態（用來偵測由收合切換成展開的時機）
   var dirty = false;                      // 收合期間發生資料世代變動，展開時補抓一次

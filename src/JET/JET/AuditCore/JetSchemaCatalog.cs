@@ -78,33 +78,50 @@ internal static class JetSchemaCatalog
     /// </summary>
     public const string GlTableName = "gl";
 
+    // 其他會當成值傳遞的表名。SQL 裡直接寫表名，不用常數，讀的人和核對母體條件的測試才認得出讀了哪張表。
+    // 表名和資料集種類的值同字時（gl、tb、account_mapping），資料集種類仍由 DatasetKindNames 決定，不用這裡的常數。
+    public const string PbcGlTableName = "pbc_gl";
+    public const string PbcTbTableName = "pbc_tb";
+    public const string TbTableName = "tb";
+    public const string AccountMappingTableName = "account_mapping";
+    public const string AuthorizedPreparerTableName = "authorized_preparer";
+    public const string CalendarDayTableName = "calendar_day";
+    public const string ValidationResultTableName = "validation_result";
+    public const string PrescreenResultTableName = "prescreen_result";
+    public const string FieldMappingTableName = "field_mapping";
+    public const string FieldMappingPreviousTableName = "field_mapping_previous";
+    public const string AccountCategoryTableName = "account_category";
+    public const string AccountCategoryPathTableName = "account_category_path";
+    public const string GlControlTotalTableName = "gl_control_total";
+    public const string GlRdeValueTableName = "gl_rde_value";
+
     /// <summary>
     /// 登錄表：案件資料庫的每一張實體表剛好一列。順序大致照資料流：來源、暫存、報表、系統。
     /// </summary>
     public static readonly IReadOnlyList<SchemaTableEntry> All =
     [
         // ── Source：匯入的資料（DataView） ──────────────────
-        new("pbc_gl", "PBC-GL", SchemaLayer.Source, SchemaAudience.DataView,
+        new(PbcGlTableName, "PBC-GL", SchemaLayer.Source, SchemaAudience.DataView,
             "PBC-GL（匯入的總帳明細原樣，未經欄位配對整理）"),
-        new("pbc_tb", "PBC-TB", SchemaLayer.Source, SchemaAudience.DataView,
+        new(PbcTbTableName, "PBC-TB", SchemaLayer.Source, SchemaAudience.DataView,
             "PBC-TB(匯入的試算表原樣,未標準化)"),
-        new("account_mapping", "ACCOUNT_MAPPING", SchemaLayer.Source, SchemaAudience.DataView,
+        new(AccountMappingTableName, "ACCOUNT_MAPPING", SchemaLayer.Source, SchemaAudience.DataView,
             "科目 → 標準化分類對照(未預期借貸組合 / 科目配對分析所需)"),
-        new("authorized_preparer", "AUTHORIZED_PREPARER", SchemaLayer.Source, SchemaAudience.DataView,
+        new(AuthorizedPreparerTableName, "AUTHORIZED_PREPARER", SchemaLayer.Source, SchemaAudience.DataView,
             "授權編製人員清單(非授權編製人員規則所需)"),
-        new("calendar_day", "DATE_DIMENSION", SchemaLayer.Source, SchemaAudience.DataView,
+        new(CalendarDayTableName, "DATE_DIMENSION", SchemaLayer.Source, SchemaAudience.DataView,
             "日期維度:事務所假日 / 補班日(週末假日過帳核准規則所需)"),
 
         // ── Staging（ETL）：標準化後的 GL 分錄與 TB 餘額（DataView） ──────────────────
         new(GlTableName, "GL、GL(未納入測試)", SchemaLayer.Staging, SchemaAudience.DataView,
             "標準化分錄(由 PBC-GL 投影而來;同一張表依查核期間與過帳狀態分成 GL 與 GL(未納入測試))"),
-        new("tb", "TB", SchemaLayer.Staging, SchemaAudience.DataView,
+        new(TbTableName, "TB", SchemaLayer.Staging, SchemaAudience.DataView,
             "標準化試算表餘額(本期變動額;完整性測試所需)"),
 
         // ── Target（Report）：測試結果摘要與命中（StructureOnly） ────────────────
-        new("validation_result", "VALIDATION_OVERVIEW", SchemaLayer.Target, SchemaAudience.StructureOnly,
+        new(ValidationResultTableName, "VALIDATION_OVERVIEW", SchemaLayer.Target, SchemaAudience.StructureOnly,
             "資料驗證結果摘要(以摘要呈現,非逐列瀏覽)"),
-        new("prescreen_result", "PRESCREEN_RESULT", SchemaLayer.Target, SchemaAudience.StructureOnly,
+        new(PrescreenResultTableName, "PRESCREEN_RESULT", SchemaLayer.Target, SchemaAudience.StructureOnly,
             "預篩選結果摘要(以摘要呈現,非逐列瀏覽)"),
         new("filter_hit", "FILTER_HITS", SchemaLayer.Target, SchemaAudience.StructureOnly,
             "進階篩選命中的行層落地(以高風險條件彙總與命中頁呈現)"),
@@ -114,13 +131,13 @@ internal static class JetSchemaCatalog
             "INF 抽樣抽中的分錄樣本(以專用頁呈現)"),
 
         // ── System：組態與匯入批次（StructureOnly） ────────────────────────────
-        new("field_mapping", "FIELD_MAPPING_INFO", SchemaLayer.System, SchemaAudience.StructureOnly,
+        new(FieldMappingTableName, "FIELD_MAPPING_INFO", SchemaLayer.System, SchemaAudience.StructureOnly,
             "已完成的欄位對應(GL / TB 各一列;匯出底稿與 round-trip 所需)"),
-        new("field_mapping_previous", "FIELD_MAPPING_PREVIOUS", SchemaLayer.System, SchemaAudience.Hidden,
+        new(FieldMappingPreviousTableName, "FIELD_MAPPING_PREVIOUS", SchemaLayer.System, SchemaAudience.Hidden,
             "重新匯入前最後一次確認的欄位對應(GL / TB 各一列;只在重開案件時帶回草稿,不參與計算)"),
-        new("account_category", "ACCOUNT_CATEGORY", SchemaLayer.System, SchemaAudience.StructureOnly,
+        new(AccountCategoryTableName, "ACCOUNT_CATEGORY", SchemaLayer.System, SchemaAudience.StructureOnly,
             "案件範圍的科目分類 ID、標籤、順序與審計語意角色"),
-        new("account_category_path", "ACCOUNT_CATEGORY_PATH", SchemaLayer.System, SchemaAudience.Hidden,
+        new(AccountCategoryPathTableName, "ACCOUNT_CATEGORY_PATH", SchemaLayer.System, SchemaAudience.Hidden,
             "本地分類本身與所有下層的關係，供階層條件查詢使用"),
         new("filter_scenario", "FILTER_CRITERIA", SchemaLayer.System, SchemaAudience.StructureOnly,
             "使用者著作的進階篩選情境(條件樹)"),
@@ -134,7 +151,7 @@ internal static class JetSchemaCatalog
             "Legacy 等價欄位定義(source / post-mapping target；供 internal facts port 使用)"),
         new("gl_rde_field", "GL_RDE_FIELD", SchemaLayer.System, SchemaAudience.Hidden,
             "GL 動態 RDE 的 stable field ID、來源、標籤、型別與順序"),
-        new("gl_control_total", "GL_CONTROL_TOTAL", SchemaLayer.System, SchemaAudience.Hidden,
+        new(GlControlTotalTableName, "GL_CONTROL_TOTAL", SchemaLayer.System, SchemaAudience.Hidden,
             "存入筆數與合計核對的控制總數(單列中間計算;投影時落地供 validate 對值)"),
         new("result_stale_state", "RESULT_STALE_STATE", SchemaLayer.System, SchemaAudience.Hidden,
             "上游資料修改後，驗證、預篩選與篩選結果的過期狀態"),
@@ -145,12 +162,12 @@ internal static class JetSchemaCatalog
         new("operation_log", "OPERATION_LOG", SchemaLayer.System, SchemaAudience.Hidden,
             "會改變或銷毀已保存審計資料之操作的最小 append-only 留痕"),
         new("schema_info", "SCHEMA_INFO", SchemaLayer.System, SchemaAudience.Hidden,
-            "案件的結構版本(開案時核對，可升級的較早版本升到現行版本，其他版本不開啟)"),
+            "保存篩選資料的修訂編號、GL 日期提醒與授權編製人員清單的匯入資訊"),
         new("pbc_account_mapping", "ACCOUNT_MAPPING_PBC", SchemaLayer.Staging, SchemaAudience.Hidden,
             "科目配對匯入原貌暫存(實體表不曝光;accountMapping 以固定三欄有界預覽)"),
         new("pbc_authorized_preparer", "AUTHORIZED_PREPARER_PBC", SchemaLayer.Staging, SchemaAudience.Hidden,
             "授權編製人員匯入原貌暫存(投影至 AUTHORIZED_PREPARER 後即不再對外;ETL scratch)"),
-        new("gl_rde_value", "GL_RDE_VALUE", SchemaLayer.Staging, SchemaAudience.Hidden,
+        new(GlRdeValueTableName, "GL_RDE_VALUE", SchemaLayer.Staging, SchemaAudience.Hidden,
             "GL entry 的非空白 typed RDE 值(文字、日期或 scaled 金額)"),
     ];
 

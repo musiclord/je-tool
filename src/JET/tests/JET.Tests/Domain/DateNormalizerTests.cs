@@ -162,16 +162,16 @@ public sealed class DateNormalizerTests
     // 視為無法辨識的日期：寬鬆解析只接受寫出四位數年份與日的寫法，
     // 不自行補上執行當年、不補成 1 日，也不把一兩位數讀成年份。
     [Theory]
-    [InlineData("12/31")]        // 補成執行當年
+    [InlineData("12/31")]        // 不能補成執行當年
     [InlineData("12-31")]
     [InlineData("Dec 31")]
     [InlineData("December 31")]
-    [InlineData("2025-12")]      // 補成 12 月 1 日
+    [InlineData("2025-12")]      // 不能補成 12 月 1 日
     [InlineData("2025-01")]      // 月份的 01 不能當成日
     [InlineData("Dec 2025")]
-    [InlineData("31 Dec")]       // 讀成 2031-12-01
-    [InlineData("1 Dec")]        // 讀成 2001-12-01
-    [InlineData("Dec 31, 25")]   // 兩位數 25 讀成 2025 年
+    [InlineData("31 Dec")]       // 不能讀成 2031-12-01
+    [InlineData("1 Dec")]        // 不能讀成 2001-12-01
+    [InlineData("Dec 31, 25")]   // 不能把兩位數 25 讀成 2025 年
     [InlineData("11-Jun-25")]
     public void TryNormalize_IncompleteDate_Rejected(string raw)
     {

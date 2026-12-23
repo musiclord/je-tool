@@ -14,8 +14,7 @@ namespace JET.Application;
 /// </summary>
 public sealed class SupportLogExportHandler(
     ISupportDiagnosticLogStore supportLog,
-    IProjectExportLocator projectLocator,
-    string supportLogDirectory,
+    IProjectLogFileWriter logFiles,
     ISupportCaseHistory caseHistory) : IApplicationActionHandler
 {
     public string Action => "support.log.export";
@@ -40,8 +39,7 @@ public sealed class SupportLogExportHandler(
         var history = await SupportCaseHistoryExport.ReadAsync(
             caseHistory, supportLog, projectId, correlationId, cancellationToken).ConfigureAwait(false);
         var lineCount = 0;
-        var filePath = await ProjectLogFileWriter.WriteAsync(
-            projectLocator,
+        var filePath = await logFiles.WriteAsync(
             projectId,
             ProjectLogFile.Support,
             CountAsync(history.LinesAsync(Header(scope, history.Summary), cancellationToken), () => lineCount++),
@@ -60,10 +58,9 @@ public sealed class SupportLogExportHandler(
         var lines = new[] { Header("all", history: null) }
             .Concat(supportLog.Snapshot().Select(SupportDiagnosticNdjson.SerializeLine))
             .ToArray();
-        var filePath = await ProjectLogFileWriter.WriteToDirectoryAsync(
-            supportLogDirectory,
+        var filePath = await logFiles.WriteToLogDirectoryAsync(
             ProjectLogFile.Support,
-            ProjectLogFileWriter.ToAsyncLines(lines),
+            ProjectLogLines.ToAsyncLines(lines),
             cancellationToken).ConfigureAwait(false);
 
         return new
@@ -132,7 +129,7 @@ public sealed class SupportLogExportHandler(
 public sealed class DevLogExportFileHandler(
     IDiagnosticLogStore diagnosticLog,
     string? sinkFilePath,
-    IProjectExportLocator projectLocator,
+    IProjectLogFileWriter logFiles,
     IReadOnlyDictionary<string, object?>? monitorSettings = null) : IApplicationActionHandler
 {
     private const string SnapshotEventName = "dev.snapshot";
@@ -156,8 +153,7 @@ public sealed class DevLogExportFileHandler(
 
             source = "fileSink";
             lineCount = 1;
-            filePath = await ProjectLogFileWriter.WriteAsync(
-                projectLocator,
+            filePath = await logFiles.WriteAsync(
                 projectId,
                 ProjectLogFile.Diagnostic,
                 PrependAsync(
@@ -184,11 +180,10 @@ public sealed class DevLogExportFileHandler(
                 .Prepend(SnapshotLine(source, projectId, correlationId))
                 .ToArray();
             lineCount = lines.Length;
-            filePath = await ProjectLogFileWriter.WriteAsync(
-                projectLocator,
+            filePath = await logFiles.WriteAsync(
                 projectId,
                 ProjectLogFile.Diagnostic,
-                ProjectLogFileWriter.ToAsyncLines(lines, cancellationToken),
+                ProjectLogLines.ToAsyncLines(lines, cancellationToken),
                 cancellationToken).ConfigureAwait(false);
         }
 
@@ -315,18 +310,8 @@ public sealed class DevLogExportFileHandler(
                 && string.Equals(entryCorrelationId, correlationId, StringComparison.Ordinal));
 }
 
-/// <summary>
-/// 一種可以輸出成檔案的日誌：檔名開頭，以及失敗訊息裡對使用者與開發人員說的名稱。
-/// 支援日誌與診斷日誌共用寫檔的程式，失敗時各自寫出按下的是哪一種。
-/// </summary>
-internal readonly record struct ProjectLogFile(string Prefix, string Name)
-{
-    public static ProjectLogFile Support { get; } = new("JET-support", "支援日誌");
-
-    public static ProjectLogFile Diagnostic { get; } = new("JET-dev-log", "診斷日誌");
-}
-
-internal static class ProjectLogFileWriter
+/// <summary>把已經在記憶體裡的日誌行交給逐行寫檔的介面。</summary>
+internal static class ProjectLogLines
 {
     public static async IAsyncEnumerable<string> ToAsyncLines(
         IEnumerable<string> lines,
@@ -337,160 +322,6 @@ internal static class ProjectLogFileWriter
             cancellationToken.ThrowIfCancellationRequested();
             yield return line;
             await Task.Yield();
-        }
-    }
-
-    public static async Task<string> WriteAsync(
-        IProjectExportLocator projectLocator,
-        string projectId,
-        ProjectLogFile log,
-        IAsyncEnumerable<string> lines,
-        CancellationToken cancellationToken)
-    {
-        // 診斷匯出必須能處理尚未成功載入的案件。只透過既有定位器檢查 projectId 與目的地，
-        // 不讀取 project.json，也不讓其中儲存的 id 改變輸出位置或繞過連結目錄檢查。
-        var projectDirectory = Path.GetFullPath(projectLocator.GetProjectDirectory(projectId));
-        if (!Directory.Exists(projectDirectory))
-        {
-            throw new JetActionException(
-                JetErrorCodes.ProjectNotFound,
-                $"找不到案件資料夾，無法輸出{log.Name}。");
-        }
-
-        var attributes = File.GetAttributes(projectDirectory);
-        if ((attributes & FileAttributes.ReparsePoint) != 0)
-        {
-            throw new JetActionException(
-                JetErrorCodes.SupportLogExportFailed,
-                $"案件資料夾連結到其他位置，未輸出{log.Name}。");
-        }
-
-        return await WriteFileAsync(
-                projectDirectory,
-                log.Prefix,
-                lines,
-                $"{log.Name}無法寫入案件資料夾，請確認磁碟空間與資料夾權限。",
-                cancellationToken)
-            .ConfigureAwait(false);
-    }
-
-    /// <summary>
-    /// 不屬於任何案件的日誌（例如全部支援紀錄）寫到 JET 的日誌資料夾。資料夾不存在時建立，檔名規則與案件資料夾相同。
-    /// </summary>
-    public static async Task<string> WriteToDirectoryAsync(
-        string directory,
-        ProjectLogFile log,
-        IAsyncEnumerable<string> lines,
-        CancellationToken cancellationToken)
-    {
-        var fullDirectory = Path.GetFullPath(directory);
-        // 無法寫入資料夾時顯示的錯誤訊息，不包含底層例外型別。
-        var writeFailure = $"{log.Name}無法寫入 JET 的日誌資料夾，請確認磁碟空間與資料夾權限。";
-        try
-        {
-            Directory.CreateDirectory(fullDirectory);
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            throw new JetActionException(
-                JetErrorCodes.SupportLogExportFailed,
-                writeFailure,
-                innerException: exception);
-        }
-
-        return await WriteFileAsync(fullDirectory, log.Prefix, lines, writeFailure, cancellationToken)
-            .ConfigureAwait(false);
-    }
-
-    private static async Task<string> WriteFileAsync(
-        string projectDirectory,
-        string prefix,
-        IAsyncEnumerable<string> lines,
-        string writeFailureMessage,
-        CancellationToken cancellationToken)
-    {
-        var token = Guid.NewGuid().ToString("N");
-        var fileName = $"{prefix}-{DateTimeOffset.UtcNow:yyyyMMdd-HHmmssfff}-{token[..8]}.txt";
-        var destinationPath = Path.Combine(projectDirectory, fileName);
-        var temporaryPath = Path.Combine(projectDirectory, $".{prefix}-{token}.tmp");
-        // 失敗分成兩種處理：讀取來源時發生錯誤（例如逐行讀取的診斷日誌檔無法開啟或讀取失敗）會照原樣往外丟，
-        // 讓呼叫端依例外型別決定是否改用其他來源。只有寫入輸出檔失敗時才會包裝成 support_log_export_failed。
-        var sourceFaulted = false;
-        try
-        {
-            await using (var stream = new FileStream(
-                temporaryPath,
-                FileMode.CreateNew,
-                FileAccess.Write,
-                FileShare.None,
-                bufferSize: 64 * 1024,
-                FileOptions.Asynchronous | FileOptions.WriteThrough))
-            await using (var writer = new StreamWriter(stream))
-            {
-                await using var source = lines.GetAsyncEnumerator(cancellationToken);
-                while (true)
-                {
-                    bool hasLine;
-                    try
-                    {
-                        hasLine = await source.MoveNextAsync().ConfigureAwait(false);
-                    }
-                    catch
-                    {
-                        sourceFaulted = true;
-                        throw;
-                    }
-
-                    if (!hasLine)
-                    {
-                        break;
-                    }
-
-                    var line = source.Current;
-                    if (line.AsSpan().IndexOfAny('\r', '\n') >= 0)
-                    {
-                        throw new InvalidDataException("Diagnostic NDJSON line contains a newline.");
-                    }
-
-                    await writer.WriteLineAsync(line.AsMemory(), cancellationToken).ConfigureAwait(false);
-                }
-
-                await writer.FlushAsync(cancellationToken).ConfigureAwait(false);
-            }
-
-            File.Move(temporaryPath, destinationPath);
-            return destinationPath;
-        }
-        catch (Exception exception) when (
-            !sourceFaulted
-            && exception is IOException or UnauthorizedAccessException or InvalidDataException)
-        {
-            DeleteTemporaryBestEffort(temporaryPath);
-            throw new JetActionException(
-                JetErrorCodes.SupportLogExportFailed,
-                writeFailureMessage,
-                innerException: exception);
-        }
-        catch
-        {
-            // 讀來源失敗（包含日誌檔開啟或讀取的 I/O 例外）與其他沒預期到的例外：先刪掉同一個資料夾裡的暫存檔，
-            // 不留下半份輸出，再照原樣丟出。
-            DeleteTemporaryBestEffort(temporaryPath);
-            throw;
-        }
-    }
-
-    private static void DeleteTemporaryBestEffort(string path)
-    {
-        try
-        {
-            if (File.Exists(path))
-            {
-                File.Delete(path);
-            }
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
         }
     }
 }

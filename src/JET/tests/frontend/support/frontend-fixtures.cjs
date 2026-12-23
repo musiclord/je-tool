@@ -167,6 +167,16 @@ function fakeMatchMedia(initial = false) {
   return { matchMedia, lists, queries: () => lists.map(list => list.media) };
 }
 
+// 重複移除到內容不再變化，前後的字接起來又成為標籤或註解時也不會留下。
+function removeAll(text, pattern) {
+  let previous;
+  do { previous = text; text = text.replace(pattern, ''); } while (text !== previous);
+  return text;
+}
+// 拿掉 HTML 標籤，只留使用者看得到的字。
+const textWithoutTags = html => removeAll(html, /<[^>]*>/g);
+const withoutComments = html => removeAll(html, /<!--[\s\S]*?-->/g);
+
 const plain = value => JSON.parse(JSON.stringify(value));
 
 // Minimal tree DOM for real rule-list render/bind and app renderContent lifecycles (not a second pager implementation).
@@ -379,6 +389,11 @@ function usageJourneyFixture(step = 'export', fixtureOptions = {}) {
   const store = window.JetStore, state = store.getState();
   store.setProject({ projectId: 'usage-synthetic', periodStart: '2025-01-01', periodEnd: '2025-11-30', prepStartDate: '2025-11-20' });
   store.setRuleDefaults(LOADED_RULE_DEFAULTS);
+  // 走到第六步的案件，前面的匯入與欄位配對都已完成。
+  if (step === 'export') for (const kind of ['gl', 'tb']) {
+    store.setImportResult(kind, { batchId: kind, rowCount: 2, columns: ['Account'] });
+    store.setMappingCommitted(kind, { mapping: {}, mode: kind === 'gl' ? 'dual' : 'debitCredit' });
+  }
   store.setResult('validate', { resultRef: { resultId: 'v1' }, completenessTest: { eligibility: { isEligible: true } } });
   store.setSavedScenarios([savedBlankDescription('第一個'), savedBlankDescription('第二個'), savedBlankDescription('第三個')]);
   store.setFilterResultRef({ revision: 'r1', populationScope: 'auditPeriod' });
@@ -610,7 +625,7 @@ function stepScreensFixture() {
     return { dom, click(selector) { const control = dom.querySelector(selector); assert.ok(control, selector + ' rendered'); control.fire(); } };
   }
   return { store, ui, window, requests, elements, controls, previewDom, v: window.exposedValidation, filter: window.exposedFilter,
-    mapping: window.exposedMapping, importer: window.exposedImport, app: window.exposedApp, text: html => html.replace(/<[^>]+>/g, '') };
+    mapping: window.exposedMapping, importer: window.exposedImport, app: window.exposedApp, text: textWithoutTags };
 }
 
 function validationResultData(resultId = 'v8') {
@@ -803,7 +818,7 @@ const profile = value => ({ blankCount: 0, distinctCount: 1, values: [{ value, c
 // 切出 index.html 的一段正式標記並拿掉 HTML 註解（假 DOM 不認得註解，會把註解文字當成畫面文字）。
 // 結果不包含 end，需要結尾標籤時由呼叫端自己補。
 function indexMarkup(start, end) {
-  return sliceBetween(readWwwroot('index.html'), start, end).replace(/<!--[\s\S]*?-->/g, '');
+  return withoutComments(sliceBetween(readWwwroot('index.html'), start, end));
 }
 
 // isReady 永遠回 true，這裡明確寫出來。
@@ -940,7 +955,7 @@ function fullAppFixture({ autoReply = { 'log.append': {} } } = {}) {
   const context = vm.createContext({ window, document: dom.document, setTimeout: timers.setTimeout, clearTimeout: timers.clearTimeout, CSS: window.CSS, console });
   dom.document.body = dom.content;
   const html = readWwwroot('index.html');
-  dom.content.innerHTML = html.slice(html.indexOf('<body>') + 6, html.indexOf('<noscript>')).replace(/<!--[\s\S]*?-->/g, '');
+  dom.content.innerHTML = withoutComments(html.slice(html.indexOf('<body>') + 6, html.indexOf('<noscript>')));
   // 假 DOM 沒有版面配置，標題列高度與訊息欄底線這兩個只影響呈現的量測，一律給固定的零大小。
   const box = () => ({ top: 0, bottom: 0, left: 0, right: 0, width: 0, height: 0 });
   for (const node of dom.content.querySelectorAll('.app-shell, .app-header, .case-summary, .toc-col, .messages')) {
@@ -1001,7 +1016,7 @@ async function bootFullApp(projects = [], options) {
 
 module.exports = {
   // 共用常數與小工具
-  wwwroot, root, settle, plain, copy, readWwwroot, sliceBetween, exposeAt, indexMarkup, cssEscape,
+  textWithoutTags, wwwroot, root, settle, plain, copy, readWwwroot, sliceBetween, exposeAt, indexMarkup, cssEscape,
   timerQueue, fakeClock, fakeCharts, fakeMatchMedia, recordingJetApi,
   // 假 DOM
   treeDom, parsedControlDom, lazyControlDom,

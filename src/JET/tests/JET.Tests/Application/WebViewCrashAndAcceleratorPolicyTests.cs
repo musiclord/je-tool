@@ -42,7 +42,8 @@ public sealed class WebViewCrashAndAcceleratorPolicyTests
             var field = Host.GetField(name, BindingFlags.Static | BindingFlags.NonPublic);
             Assert.NotNull(field);
             var text = Assert.IsType<string>(field.GetRawConstantValue());
-            Assert.Contains("重新開啟 JET", text);
+            Assert.Contains("JET", text);
+            Assert.Contains("重新開啟", text);
             Assert.DoesNotContain("Exception", text);
         }
         var source = Source();

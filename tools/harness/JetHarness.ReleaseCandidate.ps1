@@ -408,7 +408,8 @@ function Invoke-JetReleaseCandidateChildStep {
         [Parameter(Mandatory = $true)] [string] $RunDirectory,
         [Parameter(Mandatory = $true)] $Definition,
         [Parameter(Mandatory = $true)] $Registry,
-        [Parameter(Mandatory = $true)] [int] $TimeoutSeconds
+        [Parameter(Mandatory = $true)] [int] $TimeoutSeconds,
+        [int] $MaxThreads = 0
     )
 
     $name = "release-candidate-$([string]$Definition.name)"
@@ -427,6 +428,11 @@ function Invoke-JetReleaseCandidateChildStep {
     if ([bool]$Definition.noRestore) {
         $arguments.Add('-NoRestore')
     }
+    $limitThreads = $MaxThreads -gt 0 -and (Test-JetMaxThreadsSupported -Command ([string]$Definition.command))
+    if ($limitThreads) {
+        $arguments.Add('-MaxThreads')
+        $arguments.Add([string]$MaxThreads)
+    }
 
     [string[]]$environmentVariablesToRemove = @($Registry.testSettings.environmentVariablesToRemove)
     [string[]]$sensitiveValues = [string[]]::new(0)
@@ -438,6 +444,9 @@ function Invoke-JetReleaseCandidateChildStep {
     )
     if ([bool]$Definition.noRestore) {
         $displayCommand += '-NoRestore'
+    }
+    if ($limitThreads) {
+        $displayCommand += @('-MaxThreads', [string]$MaxThreads)
     }
 
     $step = Invoke-JetChildStep `

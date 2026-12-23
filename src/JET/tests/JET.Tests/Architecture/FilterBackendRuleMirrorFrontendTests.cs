@@ -104,7 +104,7 @@ public sealed class FilterBackendRuleMirrorFrontendTests
         Assert.Contains("data.infSampling", ReadFrontend("js", "ui-core.js"), StringComparison.Ordinal);
     }
 
-    // 前端測試夾具 LOADED_RULE_DEFAULTS 代替 project.load 把預設值放進畫面。第五步比較規則另由開案契約測試逐項核對。
+    // 前端測試夾具 LOADED_RULE_DEFAULTS 代替 project.load 把預設值放進畫面。第五步比較規則另由開啟案件契約測試逐項核對。
     [Fact]
     public void LoadedRuleDefaultsFixture_MatchesBackendDefaults()
     {
@@ -251,8 +251,8 @@ public sealed class FilterBackendRuleMirrorFrontendTests
 
     /// <summary>
     /// 第五步各入口的停用原因讀 ui-core.js 的規則需求表，這張表逐項鏡像後端
-    /// <see cref="JetRuleRequirements"/>，順序也相同，因為原因依表列的順序寫。預篩選比對每一個可篩選的鍵。條件型別比對每一種型別，
-    /// 需要條件自己所選 GL 欄位的型別另列一份清單。GL 語意欄位的清單比對欄位目錄。
+    /// <see cref="JetRuleRequirements"/>，順序也相同，因為原因依表列的順序寫。預篩選比對每一個可篩選的鍵，條件型別比對每一種型別。
+    /// 有些型別需要哪個 GL 欄位，由條件自己選的欄位決定，這些型別另列一份清單。GL 語意欄位的清單比對欄位目錄。
     /// </summary>
     [Fact]
     public void RulePrerequisiteTables_MirrorTheBackendRequirementTable()
@@ -296,9 +296,9 @@ public sealed class FilterBackendRuleMirrorFrontendTests
     }
 
     /// <summary>
-    /// 停用時的文字由後端第五步畫面用的原因句 <see cref="JetRuleRequirements.ScreenReason"/> 決定，前端不另造句。
+    /// 停用時的文字由後端的原因句 <see cref="JetRuleRequirements.Reason"/> 決定，前端不另造句。
     /// 不帶分類名稱的句子逐項逐字出現在前端。帶分類名稱的句子用合成名稱算出後端的句子，名稱前後的文字也逐字出現在前端。
-    /// GL 欄位的句子只寫缺什麼，前端接上的下一步逐字照後端 <see cref="JetRuleRequirements.ScreenGlFieldNextStep"/>。
+    /// GL 欄位的句子只寫缺什麼，前端接上的下一步逐字照後端 <see cref="JetRuleRequirements.GlFieldNextStep"/>。
     /// 欄位名稱和欄位配對的名稱相同。
     /// </summary>
     [Fact]
@@ -311,7 +311,7 @@ public sealed class FilterBackendRuleMirrorFrontendTests
                      .Where(kind => kind != JetRulePrerequisiteKind.GlField && !labelled.Contains(kind)))
         {
             Assert.Contains(
-                "'" + JetRuleRequirements.ScreenReason(new JetRulePrerequisite(kind), AccountCategoryLabels.BuiltIn) + "'",
+                "'" + JetRuleRequirements.Reason(new JetRulePrerequisite(kind), AccountCategoryLabels.BuiltIn) + "'",
                 reasons,
                 StringComparison.Ordinal);
         }
@@ -323,7 +323,7 @@ public sealed class FilterBackendRuleMirrorFrontendTests
         var labels = new AccountCategoryLabels("\u0001", "\u0002", "\u0003", "\u0004");
         foreach (var kind in labelled)
         {
-            foreach (var piece in JetRuleRequirements.ScreenReason(new JetRulePrerequisite(kind), labels)
+            foreach (var piece in JetRuleRequirements.Reason(new JetRulePrerequisite(kind), labels)
                          .Split(sentinels, StringSplitOptions.RemoveEmptyEntries))
             {
                 Assert.Contains("'" + piece + "'", reasons, StringComparison.Ordinal);
@@ -331,17 +331,16 @@ public sealed class FilterBackendRuleMirrorFrontendTests
         }
 
         var unmapped = ReadStringVar(core, "GL_FIELD_UNMAPPED");
-        Assert.Equal(JetRuleRequirements.ScreenGlFieldNextStep, ReadStringVar(core, "GL_FIELD_NEXT_STEP"));
+        Assert.Equal(JetRuleRequirements.GlFieldNextStep, ReadStringVar(core, "GL_FIELD_NEXT_STEP"));
         foreach (var field in JetFieldCatalog.GlFields)
         {
             var label = JetFieldCatalog.GlSemanticFieldMappingLabel(field.SemanticIdentity);
             Assert.Contains("{ key: '" + field.SemanticIdentity + "', label: '" + label + "'", core, StringComparison.Ordinal);
             var prerequisite = new JetRulePrerequisite(JetRulePrerequisiteKind.GlField, field.SemanticIdentity);
-            Assert.Equal("「" + label + "」" + unmapped, JetRuleRequirements.ScreenReason(prerequisite, AccountCategoryLabels.BuiltIn));
-            // 第四步存下的句子寫進報告，照舊用步驟編號指出到哪裡補，和畫面的下一步不同。
             var reason = JetRuleRequirements.Reason(prerequisite, AccountCategoryLabels.BuiltIn);
             Assert.Equal("「" + label + "」" + unmapped, reason);
-            Assert.Equal(reason + "，請回第三步欄位配對補上。", JetRuleRequirements.PrescreenSentence(prerequisite, AccountCategoryLabels.BuiltIn));
+            // 第四步的畫面把同一個下一步接成完整的一句。
+            Assert.Equal(reason + "，請回「欄位配對」補上。", JetRuleRequirements.PrescreenSentence(prerequisite, AccountCategoryLabels.BuiltIn));
         }
     }
 

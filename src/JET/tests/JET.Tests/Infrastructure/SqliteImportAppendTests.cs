@@ -76,7 +76,7 @@ public sealed class SqliteImportAppendTests
             ImportRepo = new LocalImportRepository(Database);
             ProjectId = Guid.NewGuid().ToString("N");
             Directory.CreateDirectory(Folder.GetProjectDirectory(ProjectId));
-            // 只有建案會建立案件資料庫，讀寫前的檢查不順便建表，所以照建案的做法先建表。
+            // 案件資料庫只在建立案件時產生，讀寫前的檢查不順便建表，所以照建立案件的做法先建表。
             Database.EnsureCreatedAsync(ProjectId, CancellationToken.None).GetAwaiter().GetResult();
         }
 
@@ -339,7 +339,7 @@ public sealed class SqliteImportAppendTests
                 CancellationToken.None));
 
         Assert.Equal(JetErrorCodes.ColumnMismatch, ex.Code);
-        Assert.Equal("檔案「h2.csv」的欄位與其他來源不一致（來源多出：COL_8）。本次未匯入。請先在 Excel 把欄位對齊後再匯入。", ex.Message);
+        Assert.Equal("檔案「h2.csv」的欄位與其他來源不一致（來源多出：COL_8），請先在 Excel 對齊欄位再匯入", ex.Message);
         Assert.Equal(3, await env.ScalarAsync("SELECT COUNT(*) FROM pbc_gl"));
         Assert.Equal(1, await env.ScalarAsync("SELECT COUNT(*) FROM import_batch_source"));
         Assert.Equal(1, await env.ScalarAsync("SELECT COUNT(*) FROM import_batch WHERE source_file_name = 'q1.csv' AND row_count = 3"));

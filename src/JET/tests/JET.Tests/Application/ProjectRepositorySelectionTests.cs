@@ -8,7 +8,7 @@ using Xunit;
 namespace JET.Tests.Application;
 
 /// <summary>
-/// 同一個 host 內切換案件時，建案、載入與刪除都必須用那個案件自己的資料庫。
+/// 同一個 host 內切換案件時，建立案件、載入與刪除都必須用那個案件自己的資料庫。
 /// 斷言只看檔案、錯誤碼與 session 是否仍指向原案件，不看內部物件。
 /// 作用中案件與另一個案件都是 SQLite 案件。
 /// </summary>
@@ -54,7 +54,7 @@ public sealed class ProjectRepositorySelectionTests
         using var host = new HandlerTestHost(projectsRootPath: root.Path);
         await host.DispatchAsync("project.create", CreatePayload(activeCase, ProjectDocument.DefaultDatabaseProvider));
 
-        // 同名的空資料夾沒有設定檔，通過名稱檢查，建案在建立案件資料夾時才失敗。
+        // 同名的空資料夾沒有設定檔，通過名稱檢查，要到建立案件資料夾時才失敗。
         Directory.CreateDirectory(Path.Combine(root.Path, blockedCase));
         await Assert.ThrowsAsync<JetActionException>(
             () => host.DispatchAsync("project.create", CreatePayload(blockedCase, ProjectDocument.DefaultDatabaseProvider)));

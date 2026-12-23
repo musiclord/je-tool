@@ -24,15 +24,14 @@ public sealed class ExportProgressEventTests
     /// 而且不碰報告 store（資料庫組的 ReportStore）。
     /// </remarks>
     [Fact]
-    public void AccountMappingHandler_WritesWorkFileThroughProjectLocatorNotReportStore()
+    public void AccountMappingHandler_WritesWorkFileThroughWorkFileWriterNotReportStore()
     {
-        // 範本是工作檔，所以 handler 只用案件資料夾定位器與建立輸出檔的埠，不依賴報告 store。
+        // 範本是工作檔，所以 handler 只用寫出工作檔的介面，不依賴報告 store。
         Assert.NotNull(typeof(ExportAccountMappingTemplateHandler).GetConstructor(
         [
             typeof(IAccountMappingTemplateWriter),
             typeof(IProjectStore),
-            typeof(IProjectExportLocator),
-            typeof(IExportOutputFiles),
+            typeof(IProjectWorkFileWriter),
             typeof(ProjectSession),
             typeof(IJetEventPublisher)
         ]));

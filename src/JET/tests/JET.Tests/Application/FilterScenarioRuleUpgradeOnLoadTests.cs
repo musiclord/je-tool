@@ -9,7 +9,7 @@ using Xunit;
 namespace JET.Tests.Application;
 
 /// <summary>
-/// JET 更新篩選規則後不要求逐案重新儲存情境。開案時整批仍符合目前規則就自動改版，
+/// JET 更新篩選規則後不要求逐案重新儲存情境。開啟案件時整批仍符合目前規則就自動改版，
 /// 只要有一個不符合，整批都不動並列出問題。
 /// </summary>
 public sealed class FilterScenarioRuleUpgradeOnLoadTests
@@ -313,7 +313,7 @@ public sealed class FilterScenarioRuleUpgradeOnLoadTests
 
     /// <summary>
     /// 已儲存情境的定義裡有讀不出來的文字（不成對代理字元的跳脫寫法）時，不論出現在篩選範圍、規則版本、來源、條件、
-    /// 編輯來源、規則版本較舊的情境裡沒有用到的欄位或欄名，都和整份讀不出來的情境一樣：開案照常，這個情境列成「條件內容無法讀取」、
+    /// 編輯來源、規則版本較舊的情境裡沒有用到的欄位或欄名，都和整份讀不出來的情境一樣：案件照常開啟，這個情境列成「條件內容無法讀取」、
     /// 條件組是空的，定義原文不動，其他情境不受影響，使用者可以移除它。
     /// JET 自己寫不出這種內容，所以直接改資料庫裡的原文。
     /// </summary>

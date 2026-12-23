@@ -47,14 +47,14 @@
      頂列、中欄與畫布是同一張暖紙，工作面是放在上面的近白紙面。 */
   --color-canvas: #f5f3ed;
   --color-surface: #fffefb;
-  --color-surface-raised: #ffffff;   /* 輸入框、選單、對話框 */
+  --color-surface-raised: #ffffff;   /* 輸入框、白底按鈕與分段切換選中的一格，選單與對話框改成不透明時也用這個顏色 */
   --color-surface-sunken: #f0ede8;   /* 表頭、條件組、內凹區：和暖紙畫布、紙面工作面各差一階 */
   --color-surface-hover: #e9e6de;    /* 滑鼠移上、分段切換的底 */
   /* 直接放在畫布上的托盤：第五步的條件總覽，以及第五步、第六步獨立的報告區。顏色比畫布明顯低一階。
      如果和工作面裡的內凹區同色，和畫布只差一點，主要得靠細線分開。
      托盤上的一般文字、說明文字與藍字仍至少 4.5:1。 */
   --color-tray: #e9e6de;
-  --color-surface-lit: #f7f5f0;      /* 滑鼠移上去的紙面卡片：只比工作面暗一點，才不會看起來像停用 */
+  --color-surface-lit: #f7f5f0;      /* 滑鼠移上去的清單列，以及展開中的傳票列與資料預覽的底色：只比工作面暗一點，才不會看起來像停用 */
 
   /* 邊線 */
   --color-border: #e5e2d8;
@@ -115,7 +115,7 @@
   /* 內容捲到標題列下面時，玻璃霧一點：藍色按鈕剛好經過「案件名稱」這類小字底下時，字仍有 5.2:1 的對比。 */
   --glass-bar-under: rgba(var(--glass-tint), 0.6);
   --glass-bar-under-blur: blur(12px) saturate(180%);
-  --glass-fill: rgba(var(--glass-tint), 0.8);               /* 選單、對話框與條件飛入時的影子 */
+  --glass-fill: rgba(var(--glass-tint), 0.8);               /* 選單、對話框、圖表提示框，以及加入條件時飛過去的標籤 */
   --glass-blur: blur(20px) saturate(170%);
   --glass-lens: rgba(255, 255, 255, 0.2);                   /* 滑動中的選取：幾乎全透，底下的字透得過來 */
   --glass-lens-blur: saturate(150%) brightness(1.04);
@@ -138,7 +138,7 @@
   /* 圓角依角色：表格直角，控制項 6px，工作面與對話框 12px，狀態標籤膠囊，流程節點圓形。
      包住控制項的框和控制項同心：外圓角 = 內圓角 + 內距，例如頂部操作組與選單 10px、內距 4px、裡面的按鈕 6px。 */
   --radius-control: 6px;
-  --radius-card: 8px;      /* 可點的卡片，例如常用篩選條件與案件列 */
+  --radius-card: 8px;      /* 條件組、報告的檔案卡，以及托盤裡的白紙清單，例如常用篩選條件 */
   --radius-group: calc(var(--radius-control) + 4px);
   --radius-surface: 12px;
   --radius-pill: 999px;
@@ -167,7 +167,7 @@
   --toolbar-group-bg: rgba(255, 255, 255, 0.5);   /* 操作組是貼在玻璃上的一層淡白，玻璃上不再疊第二片玻璃 */
   --toolbar-group-line: var(--glass-line);
   --toolbar-focus: var(--color-accent);
-  --toolbar-signal: var(--color-accent);   /* 「總覽」圖示裡標出目前焦點的那一點 */
+  --toolbar-signal: var(--color-accent);   /* 「總覽」圖示裡固定用重點色的第 5 點 */
   --brand-tile: var(--color-accent);       /* 字標 JE 的底 */
   --brand-glyph: var(--color-on-accent);   /* 字標 JE 的字 */
 
@@ -215,7 +215,7 @@
   --motion-glide: 412ms;    /* 選取滑到新的位置：duration 0.28 秒 */
   --motion-open: 412ms;     /* 長出來、展開、原地換掉：duration 0.28 秒 */
   --motion-close: 324ms;    /* 收起來：duration 0.22 秒 */
-  --motion-pop: 368ms;      /* 箭頭轉過去、卡片拿起時的影子：duration 0.25 秒 */
+  --motion-pop: 368ms;      /* 箭頭轉過去、選單與對話框從模糊變清楚：duration 0.25 秒 */
   --motion-fade: 150ms;     /* 淡入：出現的字、窗格、選單與對話框 */
   --motion-fade-out: 120ms; /* 淡出：比淡入再快一點，要拿掉的東西很快就消失 */
   --ease-press: cubic-bezier(0.2, 0.9, 0.3, 1);   /* 按下時鼓起：很快到位，不回彈 */
@@ -475,8 +475,8 @@ button, input, select, textarea {
 }
 
 /* 開啟案件且視窗寬度至少 900px 時，標題列只有一列，小筆電（1280×720）也一樣。900 到 1535px 的收緊見下一段。
-   案件摘要移到第一列，從中欄的左緣排到操作組前面。名稱特別長時，案件名稱與客戶名稱以刪節號縮短，
-   查核期間完整顯示。完整名稱在第一步看得到。
+   案件摘要移到第一列，從中欄的左緣排到操作組前面。放不下時先縮短客戶名稱，還不夠才縮短案件名稱，都以刪節號表示，
+   查核期間完整顯示。滑鼠停在名稱上看得到全名。
    摘要的上下緣跟著標題列本身，和標誌、操作組置中在同一條水平線上。標題列的高度由標誌兩行字決定，
    不寫死成固定高度，否則摘要會比另外兩組高出幾個像素。 */
 @media (min-width: 900px) {
@@ -499,6 +499,12 @@ button, input, select, textarea {
 
   .app-shell:has(.app-body:not([hidden])) .case-summary__item:last-child {
     flex: none;
+  }
+
+  /* 最小寬度留得下「客戶名稱」標籤與開頭兩個字。 */
+  .app-shell:has(.app-body:not([hidden])) .case-summary__item:nth-child(2) {
+    flex-shrink: 1000;
+    min-width: 142px;
   }
 }
 
@@ -1066,6 +1072,17 @@ button, input, select, textarea {
   white-space: normal;
 }
 
+/* 步驟仍可操作但結果不能沿用時，優先讓使用者看見原因與下一步。 */
+.stepflow-item--attention .stepflow-item__flag {
+  color: var(--color-muted);
+  background: var(--color-surface-sunken);
+}
+
+.stepflow-item--attention :is(.stepflow-item__summary, .stepflow-item__cond) {
+  color: var(--color-warning);
+  font-weight: 600;
+}
+
 /* 操作失敗或被阻擋時，目前步驟標題下方的提示框。和標題、內容的距離照工作面的間距，
    紅色與琥珀色沿用 .form-notice。 */
 .stepflow-item__failure {
@@ -1217,6 +1234,10 @@ button, input, select, textarea {
   background: var(--color-surface-sunken);
   border-radius: var(--radius-control);
   border: 1px solid var(--color-border);
+}
+
+.report-output > :is(.validation-output-status, .form-notice) {
+  margin: var(--space-3) 0;
 }
 
 /* 報告與底稿清單：同一工作面裡的一列一份檔案，以細線分隔。 */
@@ -1478,6 +1499,33 @@ button, input, select, textarea {
   -webkit-backdrop-filter: var(--glass-bar-under-blur);
   backdrop-filter: var(--glass-bar-under-blur);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.92), 0 -12px 24px -18px rgba(var(--shade), 0.5);
+}
+
+/* 「標為已讀」疊在開關那一列的箭頭左邊，出現與消失時箭頭的位置不動。 */
+.messages__bar {
+  position: relative;
+}
+
+.messages__read {
+  position: absolute;
+  top: 50%;
+  right: 20px;
+  transform: translateY(-50%);
+  padding: 2px 6px;
+  border: none;
+  border-radius: var(--radius-control);
+  background: none;
+  font-family: var(--font-sans);
+  font-size: var(--text-xs);
+  line-height: 20px;
+  white-space: nowrap;
+  color: var(--color-muted);
+  cursor: pointer;
+}
+
+.messages__read:hover {
+  color: var(--color-text);
+  background: var(--color-surface);
 }
 
 .messages__rail {
@@ -1936,8 +1984,7 @@ button, input, select, textarea {
   overflow-wrap: anywhere;
 }
 
-/* 狀態標籤共用同一個尺寸：20px 高、12px 字、4px 圓角。顏色只分中性、通過、需要注意、錯誤與選取。
-   資料庫種類是中性灰，靠文字區分。 */
+/* 資料庫種類的標籤是 20px 高、12px 字、6px 圓角，底色一律是中性灰，靠文字區分。 */
 .project-provider {
   display: inline-flex;
   align-items: center;
@@ -2471,6 +2518,7 @@ dl.kv-list .kv-list__row:last-child {
    樣式見下方「中間工作區的按鈕只有兩種」那一段。展開中那一列的動作鈕會往下凹。
    清單和上方說明對齊同一條左緣，沒有另外縮排。 */
 .import-tasklist {
+  container: import-tasks / inline-size;
   margin: 0;
   padding: 0 var(--space-4);
   background: var(--color-surface);
@@ -2484,6 +2532,13 @@ dl.kv-list .kv-list__row:last-child {
 
 .import-task:first-child {
   border-top: 0;
+}
+
+/* 必要的 GL、TB 和選用的清單之間多留間距並加深分隔線，使用者才看得出是兩組。兩組的欄位仍對齊同一排。 */
+.import-task:has(.import-task__tag--req) + .import-task:has(.import-task__tag--opt) {
+  margin-top: var(--space-2);
+  padding-top: var(--space-2);
+  border-color: var(--color-border-strong);
 }
 
 .import-task:last-child {
@@ -2561,6 +2616,27 @@ dl.kv-list .kv-list__row:last-child {
   transition: border-color 150ms var(--ease-soft),
     background-color 150ms var(--ease-soft);
   border-bottom-color: var(--color-border-control-strong);
+}
+
+/* 打開右側資料預覽而清單變窄時，列數移到名稱的下一行，動作鈕留在名稱那一行的右邊。 */
+@container import-tasks (max-width: 480px) {
+  .import-task__row {
+    display: grid;
+    grid-template-columns: 14px minmax(0, 1fr) auto;
+    row-gap: var(--space-1);
+  }
+
+  .import-task__name {
+    width: auto;
+  }
+
+  .import-task__meta {
+    grid-area: 2 / 2 / 3 / 4;
+  }
+
+  .import-task__action {
+    grid-area: 1 / 3;
+  }
 }
 
 .import-task__action:hover {
@@ -3070,7 +3146,7 @@ dl.kv-list .kv-list__row:last-child {
   font-weight: 600;
 }
 
-/* 必填欄位在自己那一列標「必填」，和第四步的狀態標籤同一種尺寸。還沒選是琥珀色，選好後是灰色。
+/* 必填欄位在自己那一列標「必填」，還沒選時是琥珀色，選好後是灰色。
    兩種配對介面都在表格上方用一行寫還差幾個，對照表格再接每個必填欄位的名稱標籤，標籤不能點。 */
 .mapping-table__req-tag,
 .map-required__tag {
@@ -3460,35 +3536,15 @@ dl.kv-list .kv-list__row:last-child {
   margin-top: 22px;
 }
 
-/* 篩選範圍：標題寫出第五步篩選的是哪些分錄。已儲存的篩選情境還沒套用目前規則時，下方才出現狀態列，
-   列出有問題的情境與重新儲存的按鈕，讓使用者知道這些情境都重新儲存或移除之後，才會顯示彙總，也才能產生報告。 */
-.population-scope {
-  margin: 0 0 var(--space-4);
-  padding: var(--space-4) 0 0;
-  border-top: 1px solid var(--color-border);
-}
-
-.population-scope__head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px 18px;
-}
-
-.population-scope__title {
-  margin: 0;
-  font-size: var(--text-lg);
-  color: var(--color-ink);
-}
-
-.population-scope__status {
+/* 已儲存的篩選情境還沒套用目前規則時，第五步上方列出有問題的情境與重新儲存的按鈕。
+   使用者把這些情境重新儲存或移除之後，才會顯示彙總，也才能產生報告。 */
+.saved-scenario-check {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2) var(--space-3);
-  margin: var(--space-3) calc(-1 * var(--space-3)) 0;
+  margin: 0 0 var(--space-3);
   padding: var(--space-3);
   font-size: var(--text-xs);
   color: var(--color-text);
@@ -3497,7 +3553,7 @@ dl.kv-list .kv-list__row:last-child {
 }
 
 /* 有情境無法套用目前規則時，狀態條維持一般底色，只用裡面的紅框表示問題。 */
-.population-scope__status > .form-notice {
+.saved-scenario-check > .form-notice {
   flex-basis: 100%;
   margin: 0;
 }
@@ -3519,8 +3575,8 @@ dl.kv-list .kv-list__row:last-child {
   padding-left: 1.2em;
 }
 
-/* 彙總區扁平檢視：條件清單放進一塊淡色底，組合器是這塊底的標題，下面接清單，看得出條件屬於同一組。
-   這塊底沒有邊框，以免和外層 rule-card 形成框中框。 */
+/* 條件組鋪一塊淡色底，上面是「第 N 組」的標題列，下面接這一組的條件清單，看得出條件屬於同一組。
+這塊底沒有邊框，以免和外層 rule-card 形成框中框。 */
 .scenario-flat {
   margin-bottom: 12px;
   padding: 12px 14px;
@@ -3839,7 +3895,7 @@ body.is-resizing-column .column-resize:active {
   outline-offset: -2px;
 }
 
-/* 起點不畫標記。透明區域讓下一次點擊只結束捲動，不會觸發下方的按鈕。 */
+/* 使用者按中鍵捲動表格時，按下的位置不畫標記。::before 用透明區域蓋住整個畫面，下一次點擊只會結束捲動，不會觸發下方的按鈕。 */
 .table-scroll-anchor {
   position: fixed;
   z-index: 1000;
@@ -4125,6 +4181,8 @@ th[aria-sort="descending"] .th-sort:hover .th-sort__mark::after {
 
 .step-footer__nav {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   gap: var(--space-2);
   margin-left: auto;
 }
@@ -4142,6 +4200,30 @@ th[aria-sort="descending"] .th-sort:hover .th-sort__mark::after {
 .rule-card__head .rule-card__title {
   margin: 0;
 }
+
+/* 整個工作面的按鈕靠右。寬度不夠並排時，設定欄位另起一列，按鈕留在標題旁。 */
+.rule-card__head:has(> .form__field) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  margin-bottom: var(--space-3);
+}
+
+.rule-card__head > .form__field {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  grid-column: 1 / -1;
+  grid-row: 2;
+}
+
+@container (min-width: 641px) {
+  .rule-card__head:has(> .form__field) > .rule-card__title { grid-column: 1 / -1; }
+  .rule-card__head > .form__field { grid-column: 1; }
+}
+
+.validation-sample-size .form__input { width: 8em; }
+.validation-sample-size .form__hint { margin: 0; font-size: var(--text-xs); color: var(--color-muted); }
 
 .rule-list {
   container: rule-list / inline-size;
@@ -4293,8 +4375,8 @@ th[aria-sort="descending"] .th-sort:hover .th-sort__mark::after {
   }
 }
 
-/* 兩項彙總各自只有標題、狀態與「檢視」，並排時靠上對齊。按「檢視」後明細接在兩格下方、佔滿整寬，
-   另一格不會被撐高，內容也不會被推到中間。較窄視窗展開右欄時也一樣。 */
+/* 兩項彙總各自只有標題與狀態，並排時靠上對齊。使用者點開其中一項後，明細接在兩格下方、佔滿整寬，
+另一格不會被撐高，內容也不會被推到中間。較窄視窗展開右欄時也一樣。 */
 .prescreen-primary > .rule-detail {
   margin: 0 0 var(--space-4);
 }
@@ -5044,8 +5126,8 @@ body.is-resizing-preview {
   display: inline-flex;
 }
 
-/* 選單按鈕（例如「其他資料」「操作」）與按鈕形式的展開區（例如「檢視」「查看結果」「預覽」）：
-   字後面接同一種細箭頭，畫法見上方共用的細箭頭。 */
+/* 選單按鈕（例如「其他資料」「操作」）與按鍵形式的展開區（例如「進階設定」與匯入工作的「匯入」「設定」「更改」）：
+字後面接同一種細箭頭，畫法見上方共用的細箭頭。 */
 .jet-menu__toggle,
 .jet-disclosure {
   display: inline-flex;
@@ -5530,7 +5612,6 @@ body.is-resizing-preview .data-preview {
   max-width: 100%;
 }
 
-/* 抬頭上方 20px、下方 16px，底部 1px 細線。 */
 .overview__head {
   display: flex;
   align-items: flex-start;
@@ -5940,7 +6021,7 @@ body.is-resizing-preview .data-preview {
 }
 
 /* ---- 流程總覽：「分錄分析」裡的圖表（BI）------------------------------------------
-   圖表由程式內附的 ECharts 5.5.0 以 SVG 繪製，字體和整個介面一樣用程式內附的
+   圖表由程式內附的 ECharts 以 SVG 繪製，字體和整個介面一樣用程式內附的
    Instrument Sans 與 Noto Sans TC。外觀維持平面、單色與 1px 細線，顏色只用來表達意義。 */
 .overview__bi {
   min-width: 0;
@@ -6289,8 +6370,8 @@ body.is-resizing-preview .data-preview {
 }
 
 /* ---- 匯出完成摘要：顯示在第六步裡面的完成狀態 -------------------------
-   第六步完成區的提示框只用底色，沒有加框。
-   勾號和流程軸線的「完成」同一種綠色實心圓，綠色只用在這個符號上。做出的檔案和報告區一樣用灰色文件圖示列出。 */
+   第六步完成區的提示框只用淡綠底色，沒有加框。
+   勾號和流程軸線的「完成」同一種綠色實心圓。已產生的檔案種類寫成一行文字，檔案本身列在報告區。 */
 .completion {
   display: flex;
   align-items: flex-start;
@@ -6876,6 +6957,7 @@ button.category-tree__toggle:focus-visible { outline: 2px solid var(--color-acce
 
 @container (max-width: 420px) {
   .stats-bar--validation { grid-template-columns: minmax(0, 1fr); }
+  .stats-bar--validation > .stat-card { padding-block: var(--space-2); }
 }
 
 .panel--wide:has(> .stats-bar) { container-type: inline-size; }
@@ -7045,7 +7127,7 @@ button.category-tree__toggle:focus-visible { outline: 2px solid var(--color-acce
 .filter-workspace .rule-card__sub { margin-top: var(--space-2); }
 /* 底線頁籤：第四步的「在 JET 配對」「用 Excel 配對」和第五步的「篩選與檢視」「已儲存情境」都是同一種畫法。 */
 /* 底線頁籤不留左右內距，文字與底線都從同一條左緣開始。頁籤之間用 24px 分開。 */
-.filter-work-tabs { display: flex; gap: var(--space-6); margin: var(--space-2) 0 var(--space-5); border-bottom: 1px solid var(--filter-border); }
+.filter-work-tabs { display: flex; gap: var(--space-6); margin-bottom: var(--space-5); border-bottom: 1px solid var(--filter-border); }
 .filter-work-tabs button { margin-bottom: -1px; padding: var(--space-2) 0; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--color-muted); cursor: pointer; font: inherit; font-weight: 500; line-height: 20px; }
 .filter-work-tabs button:hover { color: var(--color-ink); }
 .filter-work-tabs button[aria-selected="true"] { color: var(--filter-accent); border-bottom-color: var(--color-accent); font-weight: 600; }
@@ -7075,10 +7157,23 @@ button.category-tree__toggle:focus-visible { outline: 2px solid var(--color-acce
 /* 條件組合與預覽結果各自一個工作面，中間 24px。欄寬可以縮到 0，寬表在自己的框內水平捲動，工作面才不會被撐出中欄。 */
 .filter-workspace .filter-current { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; border: 0; background: transparent; }
 .filter-workspace .filter-current > .rule-card { min-width: 0; border: 1px solid var(--filter-border); margin: 0; border-radius: var(--radius-surface); background: var(--color-surface); }
+/* 還沒有預覽結果時，這塊工作面不畫底色與框，只留標題和一句目前狀態。使用者修改條件後，請使用者更新結果的提示也放在同一個位置。 */
+.filter-current > .rule-card:has(> .filter-preview__body > .empty-state) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2) var(--space-4);
+  padding: 0;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+.filter-current .rule-card__title:has(+ .filter-preview__body > .empty-state) { font-size: var(--text-md); }
+.filter-current .filter-preview__body > .empty-state { margin: 0; padding: 0; background: transparent; border: 0; text-align: left; }
 .filter-save-feedback { color: var(--color-text); font-size: var(--text-sm); margin: 12px 0 0; }
 .filter-workspace .scenario-flat, .filter-workspace .scenario-set { background: transparent; margin: 0 0 14px; }
 .filter-workspace .scenario-set { padding: 16px; border: 1px solid var(--color-border-strong); border-radius: var(--radius-control); background: var(--color-surface); }
-/* 組的外框標出新增目標，條件的藍色底仍只用於選取的單一條件。 */
+/* 從條件總覽加入的條件會放進有藍色外框的這一組，藍色底只用在選取中的那一條條件。 */
 .filter-workspace .scenario-set--active { border-color: var(--color-accent); background: var(--color-surface); box-shadow: 0 0 0 1px var(--color-accent); }
 .filter-workspace .scenario-set:focus-visible { outline: 2px dashed var(--color-accent); outline-offset: 3px; }
 .filter-workspace .scenario-set:focus:not(:focus-visible) { outline: none; }
@@ -7127,10 +7222,6 @@ button.category-tree__toggle:focus-visible { outline: 2px solid var(--color-acce
 .filter-group-tools { display: flex; align-items: center; }
 .filter-unavailable { margin-top: var(--space-4); border-top: 1px solid var(--filter-border); }
 .filter-unavailable > summary { font-size: var(--text-sm); }
-.filter-workspace .population-scope { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-5); padding: var(--space-3) 0; margin-bottom: var(--space-2); }
-.filter-workspace .population-scope__head { margin: 0; }
-.filter-workspace .population-scope__title { font-size: var(--text-sm); margin: 0; }
-.filter-workspace .population-scope__status { flex-basis: 100%; }
 
 /* 一條條件是一個可直接編輯及移除的單位。 */
 .filter-workspace .rule-row { display: block; padding: var(--space-3); }
@@ -7151,7 +7242,7 @@ button.category-tree__toggle:focus-visible { outline: 2px solid var(--color-acce
 .filter-readback { margin-top: 8px; font-size: var(--text-xs); }
 .filter-workspace .saved-scenario { overflow: visible; }
 
-/* 條件依閱讀順序排列，操作欄在窄表內仍可直接點選。 */
+/* 借貸科目組合條件的設定：查找方式、借方分類、貸方分類與查找說明由上往下排列。 */
 .filter-workspace .filter-account-pair { display: grid; gap: var(--space-4); }
 .filter-workspace .filter-pair-mode { display: grid; gap: var(--space-2); font-size: var(--text-md); }
 .filter-workspace .filter-pair-mode select { width: 100%; max-width: 100%; }
@@ -7165,6 +7256,12 @@ button.category-tree__toggle:focus-visible { outline: 2px solid var(--color-acce
 .filter-workspace [data-period-end-days] { width: 70px; }
 .filter-workspace .filter-save-panel { display: grid; gap: 12px; }
 .filter-workspace .filter-save-panel textarea { box-sizing: border-box; max-width: 100%; resize: vertical; }
+.filter-workspace .filter-save-panel + .form-notice { margin-top: var(--space-3); }
+/* 編輯情境時有四個按鈕，條件組合較窄時縮小左右內距，四個仍排在同一行。更窄時右邊三個一起換行。 */
+.filter-save-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2); }
+@container composer (max-width: 420px) {
+  .filter-workspace .filter-primary-actions .btn { padding-inline: var(--space-2); }
+}
 .filter-workspace .filter-voucher-host > .preview-table__wrap { position: relative; isolation: isolate; }
 
 /* 共用條件列：標題在上，控制項垂直置中，區間成對換行。 */
@@ -7173,6 +7270,8 @@ button.category-tree__toggle:focus-visible { outline: 2px solid var(--color-acce
 .filter-workspace .filter-rule-selected { display: inline-flex; align-items: center; flex: none; min-height: 20px; font-family: var(--font-sans); font-size: var(--text-xs); line-height: 18px; color: var(--color-on-accent); background: var(--color-accent); padding: 0 var(--space-2); border-radius: var(--radius-control); }
 .filter-workspace .rule-row__controls { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .filter-workspace:has(.rule-row--compound) .filter-primary-actions { position: relative; }
+/* 分類清單有很多列，前面的下拉選單對齊清單的最上面。 */
+.filter-workspace .rule-row__controls:has(> .category-select) { align-items: flex-start; }
 .filter-workspace .rule-row__controls > label { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .filter-workspace .rule-row__controls > .rule-field__hint,
 .filter-workspace .filter-rule-notes,
@@ -7244,7 +7343,7 @@ button.category-tree__toggle:focus-visible { outline: 2px solid var(--color-acce
 .report-item__label { font-size: var(--text-md); font-weight: 600; }
 .report-item__name { font-size: var(--text-xs); overflow-wrap: anywhere; color: var(--color-muted); }
 .report-item__meta { font-size: var(--text-xs); font-variant-numeric: tabular-nums; }
-/* 符合情形和第幾組第幾條排在同一行，位置用較淡的字接在後面。欄寬由表頭決定，太長以省略號收尾，完整讀回在滑鼠提示，點一下那一格也會換行顯示。 */
+/* 符合情形和第幾組第幾條排在同一行，位置用較淡的字接在後面。欄寬由表頭決定，太長時以省略號收尾。使用者把滑鼠停在上面會看到完整說明，點一下那一格也會在原地換行顯示。 */
 .filter-match-reason { display: block; max-width: 10.5em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .filter-match-reason__where { margin-left: var(--space-2); font-weight: 400; color: var(--color-muted); }
 .filter-readback { padding: 8px 0; }
@@ -7518,7 +7617,7 @@ button.category-tree__toggle:focus-visible { outline: 2px solid var(--color-acce
 
 /* ---- 各步驟的對齊與按鈕外觀調整 --------------------------------- */
 
-/* 第五步左欄的標題和右欄工作面標題同一條基線。左欄的清單借出焦點用的 3px 內距，清單邊緣對齊左欄標題。 */
+/* 第五步左欄的標題和右欄工作面標題同一條基線。左欄的清單為了焦點框留了 3px 內距，所以用負的左右外距往外移 3px，清單邊緣才會對齊左欄標題。 */
 .filter-workspace .filter-entry { padding-top: calc(var(--surface-pad) + 1px); }
 .filter-workspace .filter-entry-scroll { margin-inline: -3px; }
 
@@ -8104,6 +8203,18 @@ button.category-tree__toggle:focus-visible { outline: 2px solid var(--color-acce
   border-radius: var(--radius-card);
 }
 
+/* 這張表接在版本紀錄下方，留出間距並寫檔名，和最下面那份底稿的卡片分開。 */
+.sheet-counts {
+  margin-top: var(--space-5);
+}
+
+.sheet-counts__title {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
 /* ---- 分類的上下層 -------------------------------------------------------------------------------
    每一層往內縮 24px。下層分類用 1px 的深灰線接到上層，和白底的對比至少 3:1：同一個上層底下的分類共用一條直線，
    最後一個下層的線停在它的中間（└）。validate-step.js 依分類樹算出每一格要畫直線、├ 還是 └。
@@ -8409,7 +8520,7 @@ button.category-tree__toggle:focus-visible { outline: 2px solid var(--color-acce
 }
 
 /* 加入條件時，從按下的地方帶到條件組的標籤：條件的名稱背後一片小小的玻璃（::before），浮在內容上，所以是玻璃。
-   大小不變，字從卡片上的樣子漸漸變成條件標題的樣子。它不接收滑鼠，飛完就移除。位置與時間由 app.js 的 bindArrival 控制。 */
+   大小不變，字從浮起來時就是條件標題的顏色、字級與粗細。它不接收滑鼠，飛完就移除。位置與時間由 app.js 的 bindArrival 控制。 */
 .arrival-token {
   position: fixed;
   z-index: 60;
@@ -8820,7 +8931,3 @@ html.window-inactive .messages {
     border-color: CanvasText;
   }
 }
-
-.validation-sample-size { margin: 12px 0; }
-.validation-sample-size .form__label { margin-right: var(--space-2); }
-.validation-sample-size .form__input { max-width: 140px; }

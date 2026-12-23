@@ -43,7 +43,7 @@ public sealed class AppearanceFrontendTests
     {
         var source = ReadFrontend("js", "app.js") + ReadFrontend("js", "ui-core.js");
 
-        // 畫面和 AuditCore 正本一樣不使用「母體」，也不出現「不適用不等於零」這種短句。
+        // 畫面文字不寫「母體分布」，也不出現「不適用不等於零」這種短句。
         Assert.DoesNotContain("母體分布", source, StringComparison.Ordinal);
         Assert.DoesNotContain("不適用不等於零", source, StringComparison.Ordinal);
         Assert.DoesNotContain("不含綜合風險分數或審計判斷", source, StringComparison.Ordinal);
@@ -66,13 +66,13 @@ public sealed class AppearanceFrontendTests
         Assert.DoesNotContain("src=\"//", loadableMarkup, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("href=\"//", loadableMarkup, StringComparison.OrdinalIgnoreCase);
 
-        const string echartsPath = "./vendor/echarts/5.5.0/echarts.min.js";
+        const string echartsPath = "./vendor/echarts/6.1.0/echarts.min.js";
         const string overviewPath = "./js/overview-bi.js";
         const string appPath = "./js/app.js";
         var echartsIndex = markup.IndexOf(echartsPath, StringComparison.Ordinal);
         var overviewIndex = markup.IndexOf(overviewPath, StringComparison.Ordinal);
         var appIndex = markup.IndexOf(appPath, StringComparison.Ordinal);
-        Assert.True(echartsIndex >= 0, "index.html 未載入 vendored ECharts 5.5.0。");
+        Assert.True(echartsIndex >= 0, "index.html 未載入 vendored ECharts 6.1.0。");
         Assert.True(echartsIndex < overviewIndex, "ECharts 必須先於 overview-bi.js 載入。");
         Assert.True(overviewIndex < appIndex, "overview-bi.js 必須先於 app.js 載入。");
 
@@ -81,16 +81,17 @@ public sealed class AppearanceFrontendTests
             "../assets/fonts/noto-sans-tc/NotoSansTC-VariableFont_wght.ttf",
             css,
             StringComparison.Ordinal);
-        // 全介面只載入 Noto Sans TC，不載入沒有畫面用到的 Noto Serif TC。
+        // 中文字型只載入 Noto Sans TC，不載入沒有畫面用到的 Noto Serif TC。
         Assert.DoesNotContain("Noto Serif TC", css, StringComparison.Ordinal);
         Assert.DoesNotContain("noto-serif-tc", css, StringComparison.Ordinal);
 
         var assets = new[]
         {
-            ("vendor/echarts/5.5.0/echarts.min.js", 500_000L),
-            ("vendor/echarts/5.5.0/LICENSE.txt", 500L),
-            ("vendor/echarts/5.5.0/NOTICE.txt", 100L),
-            ("vendor/echarts/5.5.0/LICENSE-d3.txt", 500L),
+            ("vendor/echarts/6.1.0/echarts.min.js", 500_000L),
+            ("vendor/echarts/6.1.0/LICENSE.txt", 500L),
+            ("vendor/echarts/6.1.0/NOTICE.txt", 100L),
+            ("vendor/echarts/6.1.0/LICENSE-zrender.txt", 500L),
+            ("vendor/echarts/6.1.0/LICENSE-d3.txt", 500L),
             ("assets/fonts/noto-sans-tc/NotoSansTC-VariableFont_wght.ttf", 1_000_000L),
             ("assets/fonts/noto-sans-tc/OFL.txt", 1_000L)
         };
@@ -104,12 +105,12 @@ public sealed class AppearanceFrontendTests
         }
 
         Assert.Contains(
-            "5.5.0",
-            ReadFrontend("vendor", "echarts", "5.5.0", "echarts.min.js"),
+            "6.1.0",
+            ReadFrontend("vendor", "echarts", "6.1.0", "echarts.min.js"),
             StringComparison.Ordinal);
         Assert.Contains(
             "Apache License",
-            ReadFrontend("vendor", "echarts", "5.5.0", "LICENSE.txt"),
+            ReadFrontend("vendor", "echarts", "6.1.0", "LICENSE.txt"),
             StringComparison.Ordinal);
         Assert.Contains(
             "SIL OPEN FONT LICENSE",
@@ -245,7 +246,7 @@ public sealed class AppearanceFrontendTests
         Assert.Contains("box-shadow: var(--glass-rim), 0 0 0 0.5px var(--glass-line), var(--shadow-overlay);", css, StringComparison.Ordinal);
         Assert.Equal(4, System.Text.RegularExpressions.Regex.Matches(overview, @"extraCssText: TOOLTIP_GLASS").Count);
 
-        // 選取在滑動時浮起來變成玻璃，到位後落回原本的一片。底線頁籤只有底線滑過去。
+        // 標示選取項目的底色滑動時會浮起來變成玻璃，到位後恢復成平時的實心底色。底線式的頁籤只有底線滑過去。
         Assert.Contains("backdrop-filter: var(--glass-lens-blur);", css, StringComparison.Ordinal);
         Assert.Contains("pseudoElement: '::after'", app, StringComparison.Ordinal);
         // 滑到一半遇到畫面更新時接著原本的進度繼續滑。滑到一半改去別的地方時，從當下的形狀轉向。
@@ -575,7 +576,7 @@ public sealed class AppearanceFrontendTests
         Assert.Contains("global.JetFocus.move(control, { preventScroll: true });", filter, StringComparison.Ordinal);
         // 新的一列照常長出來，只有標題等標籤放下。
         Assert.Contains("var holds = hide(title);", app, StringComparison.Ordinal);
-        // 長出來時用彈簧並帶著此刻的速度。移除前先輕微快速地晃一下，同一次重繪的其他動態因此晚一點開始，所以呼叫帶 velocity 與 delay。
+        // 新的元素長出來時用彈簧，並接著它此刻的速度繼續動。使用者移除元素時，那個元素會先輕微快速地晃一下，同一次重繪的其他動態因此晚一點開始，所以這個呼叫帶 velocity 與 delay。
         Assert.Contains("run(root, item.key, item.element, item.size, item.presence, 1, { velocity: item.velocity, delay: lead });", app, StringComparison.Ordinal);
 
         // 收放時 flex 項目放開最小尺寸，gap 也跟著收放。舊的放在同一個空隙裡新出現的東西前面，換了順序的在原位收起、在新位置長出。
@@ -615,7 +616,7 @@ public sealed class AppearanceFrontendTests
         Assert.Contains("var keys = codeMotionKeys(values, group);", mapping, StringComparison.Ordinal);
         Assert.Contains("'<label class=\"map-options__code-value\" data-motion=\"inline\" data-motion-key=\"' + Ui.esc(keys[index]) + '\">", mapping, StringComparison.Ordinal);
 
-        // 原地展開區收起與剛出現時的大小一定贏過元件自己的內外距，在 flex 裡也真的改變高度。常用篩選條件的白紙收起時一起淡掉。
+        // 原地展開區收起時與剛出現時的大小要蓋過元件自己的內距與外距，放在 flex 容器裡也要真的改變高度。常用篩選條件與預篩選的清單不用 hidden 收起，所以白底樣式不依 hidden 區分。
         Assert.Contains("[data-collapsible] {\n  min-height: 0;", css, StringComparison.Ordinal);
         Assert.Contains("[data-collapsible][hidden] {\n  height: 0 !important;", css, StringComparison.Ordinal);
         Assert.Contains("@starting-style {\n  [data-collapsible]:not([hidden]) {\n    height: 0 !important;", css, StringComparison.Ordinal);
@@ -633,7 +634,7 @@ public sealed class AppearanceFrontendTests
         Assert.Contains(".toc-col[data-under-messages] .messages {", css, StringComparison.Ordinal);
         Assert.Contains("column.toggleAttribute('data-under-messages', column.scrollHeight - column.scrollTop - column.clientHeight > 1);", app, StringComparison.Ordinal);
 
-        // 樣式不掛在收起中的舊元素會被拿掉的 data-bind 上。高對比佈景時，原地展開區與訊息區直接換。
+        // 收起中的舊元素會被拿掉 data-bind，所以樣式不掛在這個屬性上。高對比佈景時，原地展開區與訊息區直接換成結果，不播放動態。
         Assert.Contains(".import-card--calendar > .calendar-nonworking__hint", css, StringComparison.Ordinal);
         Assert.DoesNotContain("[data-bind=\"import-card-calendar\"] >", css, StringComparison.Ordinal);
         // 「用 Excel 配對」是上方一排操作、下方結果清單，明細在結果清單裡就地展開。
@@ -666,11 +667,11 @@ public sealed class AppearanceFrontendTests
         Assert.Contains("--motion-open: 412ms;", css, StringComparison.Ordinal);
         Assert.Contains("--motion-close: 324ms;", css, StringComparison.Ordinal);
 
-        // 選取依區塊識別認出重繪後的同一組，滑到一半改去別的地方時帶著此刻的速度接著走。
+        // 重繪後依外層區塊的 data-motion-key 認出同一組選項。選取的底色滑到一半改去別的地方時，會接著此刻的速度繼續滑。
         Assert.Contains("var holder = group.closest('[data-motion-key]');", app, StringComparison.Ordinal);
         Assert.Contains("var velocity = moving ? velocityAt(last.motion, now) : null;", app, StringComparison.Ordinal);
 
-        // 標了識別的東西底下直接一層的區塊也會比對。同一個東西重繪後高度或文字變了時，原地改變高度或交叉淡化。
+        // 帶 data-motion-key 的元素，直接放在它裡面的子區塊也會比對。同一個區塊重繪後高度或文字變了時，在原地改變高度或交叉淡化。
         Assert.Contains("var implicitKey = key + '>' + name + '#' + counts[name];", app, StringComparison.Ordinal);
         Assert.Contains("function change(root, key, element, options) {", app, StringComparison.Ordinal);
         Assert.Contains("if (item.fade) { item.copy = old.cloneNode(true); }", app, StringComparison.Ordinal);
@@ -679,14 +680,14 @@ public sealed class AppearanceFrontendTests
         // 舊的那一份放在不會讓新畫面變形的位置，內容不同的整塊則先後淡換。
         Assert.Contains("function seat(ghost, parent, spots, around) {", app, StringComparison.Ordinal);
         Assert.Contains("through: Math.max(pair.from, pair.item.size.natural.height) > THROUGH_HEIGHT", app, StringComparison.Ordinal);
-        // 裡面沒有接住的高度改變，由內往外補到外層的高度上。收放期間不讓 flex 清單把它壓扁。
+        // 裡面的動態沒有帶到的高度變化（例如表格換了列數）由外層自己補上，從內層往外層依序檢查。收放期間 flex 清單不能把元素壓扁。
         Assert.Contains(".sort(function (a, b) { return depthOf(b.element) - depthOf(a.element); })", app, StringComparison.Ordinal);
         Assert.Contains("frame.flexShrink = '0';", app, StringComparison.Ordinal);
         // 打字時不交叉淡化，捲動容器本身不改高度。
         Assert.Contains("function typing(root) {", app, StringComparison.Ordinal);
         Assert.Contains("item.grow = !item.scrolls && item.before.height > 0 && Math.abs(item.to - item.before.height) > 2;", app, StringComparison.Ordinal);
 
-        // 第三步的提示、對照表、表格上方的必填欄位那一行與資料處理都有識別。各步驟的主畫面也有，所以底下直接一層的區塊都會比對。
+        // 第三步的提示、對照表、表格上方的必填欄位那一行與資料處理都帶 data-motion-key。各步驟的主畫面也帶，所以直接放在主畫面裡的子區塊都會比對。
         Assert.Contains("data-motion-key=\"mapping-banner-' + kind + '\">", mapping, StringComparison.Ordinal);
         // 同功能的元件只有一套，頁籤也一樣。對照表外框同時是第三步頁籤的面板，這裡檢查外框帶識別，後面再接面板屬性。
         Assert.Contains("'<div class=\"map-layout\" data-motion-key=\"map-layout-' + kind + '\"' + mapLayoutPanelAttributes(kind) + '>' +", mapping, StringComparison.Ordinal);

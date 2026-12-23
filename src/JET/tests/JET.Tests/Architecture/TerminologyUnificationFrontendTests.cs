@@ -20,7 +20,7 @@ public sealed partial class TerminologyUnificationFrontendTests
         var filter = ProductSources.FilterStepFrontend();
         // 全系統的資料名稱統一：指納入測試的分錄時稱 GL。
         Assert.Contains("在 GL 中依匯入後的科目或人員分組，空白欄位不列入。", filter, StringComparison.Ordinal);
-        // 舊目錄的說明不上畫面，只留在測試夾具，用語同樣是 GL。
+        // 測試夾具裡的舊版篩選條件目錄不會顯示在畫面上，它的說明同樣用 GL 這個名稱。
         // 畫面上的統計條件說明由上面「在 GL 中依匯入後的科目或人員分組」那一句承擔。
         Assert.Contains("統計以 GL 為準。", ReadLegacyCatalogueFixture(), StringComparison.Ordinal);
         Assert.Contains("'<p class=\"rule-explanation\">在 GL 中依匯入後的科目或人員分組，空白欄位不列入。'", filter, StringComparison.Ordinal);
@@ -59,7 +59,7 @@ public sealed partial class TerminologyUnificationFrontendTests
         var filter = ProductSources.FilterStepFrontend();
         Assert.Contains("['vouchers', '傳票張數（同號只算一張）']", filter, StringComparison.Ordinal);
         Assert.Contains("(rule.countUnit === 'vouchers' ? '傳票張數（同號只算一張）' : '分錄筆數')", filter, StringComparison.Ordinal);
-        // 舊目錄說明只留在測試夾具，畫面上的計算單位選項是上面那一句。
+        // 下面這句說明只出現在測試夾具的舊版篩選條件目錄裡，畫面上的計算單位選項是上面那一句。
         Assert.Contains("要計張時改選傳票張數（同號只算一張）。", ReadLegacyCatalogueFixture(), StringComparison.Ordinal);
         // overview-bi.js 的數量用共用的 Ui.countText 顯示。
         Assert.Contains("'傳票 ' + Ui.countText(item.hitVouchers) + ' 張（同號只算一張）'", ReadFrontend("js", "overview-bi.js"), StringComparison.Ordinal);

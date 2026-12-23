@@ -91,7 +91,7 @@ public sealed class ProjectRepositoryCatalogTests
     }
 
     /// <summary>
-    /// 刪案時用被刪案件那一組的報告 store 取得刪案租約，租約期間同一案件的報告不能寫入。
+    /// 刪除案件時用被刪案件那一組的報告 store 取得刪除案件租約，租約期間同一案件的報告不能寫入。
     /// </summary>
     [Fact]
     public async Task DeletionLease_BlocksReportWritesToTheSameCase()

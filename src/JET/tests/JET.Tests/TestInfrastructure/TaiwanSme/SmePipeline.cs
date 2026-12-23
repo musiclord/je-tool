@@ -11,7 +11,7 @@ namespace JET.Tests.TestInfrastructure.TaiwanSme;
 internal delegate Task<JsonElement> SmeDispatch(string action, JsonElement payload);
 
 /// <summary>
-/// 台灣中小企業案件的建案流程與比對：建案、匯入、配對、分類、驗證、預篩選、篩選、匯出。
+/// 台灣中小企業案件的整套流程與比對：建立案件、匯入、配對、分類、驗證、預篩選、篩選、匯出。
 /// 每一步只呼叫正式 action，完成後把 JET 的驗證摘要、預篩選與情境命中，和 <see cref="SmeOracle"/>
 /// 獨立算出的答案逐筆比對，結果寫在 <see cref="SmeCaseLog"/>。
 /// </summary>
@@ -97,7 +97,7 @@ internal static class SmePipeline
         await log.DispatchAsync(dispatch, "project.releaseLock", new { }).ConfigureAwait(false);
     }
 
-    /// <summary>只建案與匯入兩個檔案，停在欄位配對，留給使用者自己操作第三步。</summary>
+    /// <summary>只建立案件與匯入兩個檔案，停在欄位配對，留給使用者自己操作第三步。</summary>
     public static async Task RunMappingPendingAsync(
         SmeDispatch dispatch, string projectName, string projectCode, SmeSourceFiles files, SmeCaseLog log)
     {
@@ -286,7 +286,7 @@ internal static class SmePipeline
 }
 
 /// <summary>
-/// 一個案件的建案紀錄：每個動作的耗時、每項比對的結果與失敗原因。給了資料夾時另存每個動作的回應，
+/// 一個案件的執行紀錄：每個動作的耗時、每項比對的結果與失敗原因。給了資料夾時另存每個動作的回應，
 /// 方便對照。echo 用來把不一致與失敗即時印出來。
 /// </summary>
 internal sealed class SmeCaseLog(string projectName, string? directory = null, Action<string>? echo = null)

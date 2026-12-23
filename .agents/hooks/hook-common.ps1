@@ -21,7 +21,9 @@ $OutputEncoding = $utf8
 function Read-JetHookPayload {
     try {
         if (-not [Console]::IsInputRedirected) { return $null }
-        $raw = [Console]::In.ReadToEnd()
+        # Claude Code 與 Codex 都用 UTF-8 傳入 JSON。繁體中文 Windows 的主控台預設用 Big5 解讀，中文會破壞 JSON，所以指定用 UTF-8 讀取。
+        $reader = [IO.StreamReader]::new([Console]::OpenStandardInput(), $utf8)
+        try { $raw = $reader.ReadToEnd() } finally { $reader.Dispose() }
         if ([string]::IsNullOrWhiteSpace($raw)) { return $null }
         return ($raw | ConvertFrom-Json)
     } catch {

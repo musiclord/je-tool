@@ -191,7 +191,7 @@ public sealed class OpenXmlMappingMetadataReader : IMappingMetadataReader
         var glTitle = FindTitleRow(grid, GlSectionTitle)
             ?? throw new JetActionException(
                 JetErrorCodes.MappingMetadataMissing,
-                "「自動化工具-檔案欄位資訊」裡找不到 GL 的欄位對照表，請改選工作底稿，或直接在下方選擇欄位。");
+                "「自動化工具-檔案欄位資訊」裡找不到 GL 的欄位對照表，請改選工作底稿或直接選擇欄位");
 
         return new FieldInfoSheet(
             tbTitle is { } tbRow ? ReadSection(grid, tbRow) : [],
@@ -317,7 +317,7 @@ public sealed class OpenXmlMappingMetadataReader : IMappingMetadataReader
         {
             throw new JetActionException(
                 JetErrorCodes.UnsupportedFileType,
-                "由底稿匯入欄位只支援 .xlsx，請改選工作底稿，或直接在下方選擇欄位。");
+                "由底稿匯入欄位只支援 .xlsx，請改選工作底稿或直接選擇欄位");
         }
         if (!File.Exists(filePath))
         {
@@ -385,7 +385,7 @@ public sealed class OpenXmlMappingMetadataReader : IMappingMetadataReader
 
     private static JetActionException FieldInfoSheetMissing() => new(
         JetErrorCodes.MappingMetadataMissing,
-        "這份檔案沒有「自動化工具-檔案欄位資訊」工作表，請改選工作底稿，或直接在下方選擇欄位。");
+        "這份檔案沒有「自動化工具-檔案欄位資訊」工作表，請改選工作底稿或直接選擇欄位");
 
     private static JetActionException Invalid(string message) => new(
         JetErrorCodes.MappingMetadataInvalid,

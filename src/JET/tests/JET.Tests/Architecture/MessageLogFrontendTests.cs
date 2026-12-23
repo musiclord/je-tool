@@ -43,8 +43,8 @@ public sealed class MessageLogFrontendTests
             Assert.Contains($"Ui.run('{label}'", combined, StringComparison.Ordinal);
         }
 
-        // 成功時只留一則：有自己完成句的操作用 completionMessage，由 Ui.run 接上耗時記一則。
-        // 沒有選檔這類 resolved no-op 由 completionMessage 回傳空字串排除。
+        // 操作成功時只記一則訊息。操作有自己的完成訊息時由 completionMessage 提供，Ui.run 會在後面接上耗時再記下來。
+        // 使用者取消選檔這類沒有實際執行的情形，completionMessage 傳回空字串，這次操作就不會記成成功。
         Assert.True(
             Regex.Matches(combined, @"logCompletion\s*:\s*true|completionMessage\s*:").Count >= 13,
             "關鍵長操作必須明示 opt-in；不得讓所有 Ui.run 無差別增加成功訊息。");

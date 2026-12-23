@@ -264,7 +264,7 @@ public abstract class GlRuleSqlEquivalenceTests
     [Theory]
     [InlineData(2, new[] { "D01", "D02", "D06" })] // 整數部分是 10^2 的倍數：100.00、1,000.00、2,000,000.00
     [InlineData(3, new[] { "D02", "D06" })]        // 整數部分是 10^3 的倍數：1,000.00、2,000,000.00
-    [InlineData(6, new[] { "D06" })]               // 固定預設 6：只剩 D06（|2,000,000.00| 為 10^6 整數倍）
+    [InlineData(6, new[] { "D06" })]               // 整數部分是 10^6 的倍數：2,000,000.00
     public async Task EndsWithZeroDigits_FixedFixture_FixedDigitsBoundaries(int digits, string[] expectedDocs)
     {
         // 條件寫成同一個子條件組裡的「整數尾數符合」N 個 0

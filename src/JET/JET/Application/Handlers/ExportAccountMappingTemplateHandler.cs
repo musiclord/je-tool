@@ -11,8 +11,7 @@ namespace JET.Application;
 public sealed class ExportAccountMappingTemplateHandler(
     IAccountMappingTemplateWriter writer,
     IProjectStore projectStore,
-    IProjectExportLocator projectLocator,
-    IExportOutputFiles outputFiles,
+    IProjectWorkFileWriter workFiles,
     ProjectSession session,
     IJetEventPublisher? eventPublisher = null) : IApplicationActionHandler
 {
@@ -71,9 +70,7 @@ public sealed class ExportAccountMappingTemplateHandler(
 
         int? rowCount = null;
         var fileName = ProjectFileNames.AccountMappingTemplate(projectId);
-        var result = await ProjectWorkFileWriter.WriteAsync(
-            projectLocator,
-            outputFiles,
+        var result = await workFiles.WriteAsync(
             projectId,
             fileName,
             async (stream, ct) =>

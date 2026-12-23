@@ -35,7 +35,7 @@ function reopenedCase(rdeFields, scenarios, neverBlankGlFields) {
   const f = usageJourneyFixture('filter');
   // 有些句子要帶案件裡一定有值的欄位才寫得出來，夾具裡沒有這一項的句子就不帶。
   f.state.mapping.gl.committed = { options: { rdeFields: plain(rdeFields) }, ...(neverBlankGlFields ? { neverBlankGlFields: plain(neverBlankGlFields) } : {}) };
-  // 開案回應不帶已經不在配對裡的欄位名稱，這裡也不帶。
+  // 開啟案件的回應不帶已經不在配對裡的欄位名稱，這裡也不帶。
   f.store.setSavedScenarios(scenarios);
   return f;
 }

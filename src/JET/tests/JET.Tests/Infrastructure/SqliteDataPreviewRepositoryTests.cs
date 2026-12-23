@@ -46,7 +46,7 @@ public sealed class SqliteDataPreviewRepositoryTests
     public async Task GetPreviewAsync_Calendar_ReturnsImportedHolidayAndMakeupDaysSortedByDate()
     {
         using var fixture = new Fixture();
-        // 只有建案會建立案件資料庫，讀寫前的檢查不順便建表，所以照建案的做法先建表。
+        // 案件資料庫只在建立案件時產生，讀寫前的檢查不順便建表，所以照建立案件的做法先建表。
         await fixture.Database.EnsureCreatedAsync(fixture.ProjectId, CancellationToken.None);
 
         // 固定資料有 2 個假日（其中一個有名稱）與 1 個補班日，刻意不照日期順序匯入，用來確認 ORDER BY date。

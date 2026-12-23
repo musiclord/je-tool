@@ -25,6 +25,7 @@ function lines(text,width,wide=16,narrow=8.2){
 }
 // Row height in points for the given number of text lines.
 const tall=(count,least)=>Math.max(least,count*20+12);
+const textHeight=(text,width)=>Math.max(24,lines(text,width,15,7.4)*16+8);
 function base(w,name,title,widths,rows=100){
  const s=w.worksheets.add(name);s.showGridLines=false;
  const last=col(widths.length-1);
@@ -50,7 +51,7 @@ function field(s,row,label,value,last,rows=1){
 function textField(s,row,label,value,last,width){
  block(s,'A'+row+':A'+row,label,light);
  block(s,'B'+row+':'+last+row,value);
- s.getRange('A'+row+':'+last+row).format.rowHeight=Math.max(24,lines(value,width,15,7.4)*16+8);
+ s.getRange('A'+row+':'+last+row).format.rowHeight=textHeight(value,width);
  return row+1;
 }
 // Rows of 24 pt that a merged value needs when it is as wide as the given pixel width.
@@ -61,12 +62,10 @@ function table(s,row,heads,rows,height=54){
  if(rows.length){const r=s.getRange('A'+(row+1)+':'+end+(row+rows.length));r.values=rows;r.format.borders={insideHorizontal:{style:'thin',color:'#DBE2E7'}};r.format.rowHeight=height;}
  return row+rows.length;
 }
-// Number columns: the heading and the numbers share one alignment, and counts show a thousands separator.
-function numbers(s,columns,head,last,alignment){
- for(const c of columns){
-  s.getRange(c+head+':'+c+last).format.horizontalAlignment=alignment;
-  s.getRange(c+(head+1)+':'+c+last).setNumberFormat('#,##0');
- }
+// Align the report headings and values together. Keep numeric counts and rates as numbers.
+function reportTable(s,head,last,end,countColumns){
+ s.getRange('A'+head+':'+end+last).format.horizontalAlignment='left';
+ for(const c of countColumns)s.getRange(c+(head+1)+':'+c+last).setNumberFormat('#,##0');
 }
 function fill(s,range,values){
  s.getRange(range).format.fill=yellow;
@@ -88,7 +87,11 @@ function grouped(s,head,heads,widths,groups,merged,least){
   const first=r,heights=[];
   for(const values of g.rows){
    s.getRange('A'+r+':'+end+r).values=[values.map((v,i)=>merged.includes(i)?null:v)];
-   heights.push(tall(Math.max(1,...values.map((v,i)=>merged.includes(i)||v==null?1:lines(v,widths[i]))),least));
+   // Explicitly separated paragraphs use the same spacing as the report's text fields.
+   heights.push(Math.max(least,...values.map((v,i)=>{
+    if(merged.includes(i)||v==null)return 0;
+    return String(v).includes('\n')?textHeight(v,widths[i]):tall(lines(v,widths[i]),least);
+   })));
    data.push(r);r++;
   }
   const need=tall(Math.max(1,...merged.map(i=>lines(g.rows[0][i],widths[i]))),least), sum=heights.reduce((a,b)=>a+b,0);
@@ -182,7 +185,7 @@ async function save(w,name,ranges){
  row=field(s,row,'軟體與版本',product,'F');
  row=field(s,row,'執行日期',tests.date,'F');
  // The record keeps the major versions of the SDK and Node.js; they are written the way the technical document names them.
- row=textField(s,row,'測試環境',['作業系統：'+env.os,'建置工具：.NET '+env.dotnetSdk+' SDK','測試框架：'+env.testFramework,'前端測試：Node.js '+env.node].join('\n'),'F',valueWidth);
+ row=textField(s,row,'測試環境',[env.os,'.NET '+env.dotnetSdk+' SDK',env.testFramework,'Node.js '+env.node].join('、'),'F',valueWidth);
  row=field(s,row,'測試資料',tests.scope,'F');
  row=textField(s,row,'執行命令',tests.command,'F',valueWidth);
  row=textField(s,row,'涵蓋率量測方式',tests.coverage.measure,'F',valueWidth);
@@ -192,9 +195,10 @@ async function save(w,name,ranges){
  row=field(s,row,'結果',reported.every(x=>x.status==='passed')?'通過':'未通過','F');
  const suites=reported.map(x=>[names[x.name],x.total,x.passed,x.failed,x.skipped,x.status==='passed'?'通過':'未通過']);
  const end=table(s,row+1,['測試專案','測試案例數','通過','失敗','略過','結果'],suites,30);
- numbers(s,['B','C','D','E'],row+1,end,'center');
- s.getRange('F'+(row+1)+':F'+end).format.horizontalAlignment='center';
- ranges.push([s.name,'A1:F'+end]);
+ reportTable(s,row+1,end,'F',['B','C','D','E']);
+ const lastResult=textField(s,end+2,'其他測試範圍',
+  '後端測試另核對 SQLite 篩選結果，以及「案件記錄.txt」中每份工作底稿的檔名與匯出版本。圖表測試核對總覽的金額級距與後端資料是否一致。','F',valueWidth)-1;
+ ranges.push([s.name,'A1:F'+lastResult]);
 
  const gw=[190,110,90,90,420];
  const g=base(w,'核心查核邏輯','核心查核邏輯的測試結果',gw);
@@ -203,8 +207,13 @@ async function save(w,name,ranges){
  core.forEach((x,i)=>{
   g.getRange('A'+(5+i)+':E'+(5+i)).format.rowHeight=tall(lines(x[4],gw[4]),44);
  });
- numbers(g,['B','C','D'],4,ge,'center');
- ranges.push([g.name,'A1:E'+ge]);
+ reportTable(g,4,ge,'E',['B','C','D']);
+ const noteWidth=gw.slice(1).reduce((a,b)=>a+b,0);
+ const next=textField(g,ge+2,'日期判讀',
+  'DateNormalizerTests 另測試民國年換算開啟與關閉時的日期判讀，以及帶有時差或 Z 的日期時間。這些測試計入後端測試總數，未計入「納入測試的分錄範圍」的案例數。','E',noteWidth);
+ const lastCore=textField(g,next,'篩選測試統計',
+  '進階條件篩選與預篩選都計入 SqliteGlRuleSqlEquivalenceTests。FilterCompletenessTests 仍核對文字、日期與金額的比較條件。','E',noteWidth)-1;
+ ranges.push([g.name,'A1:E'+lastCore]);
 
  // The test items of the six core audit logics: what is tested, the input conditions and the expected result, as written in Build-ReviewData.py.
  // Each item shows how many test cases check it and their result. A result recorded for another version of the case file is shown as not run.
@@ -213,13 +222,14 @@ async function save(w,name,ranges){
  const outcome=id=>({passed:'通過',failed:'失敗'})[ran.results[id]]||'未執行';
  const verdict=ids=>ids.some(id=>outcome(id)==='失敗')?'失敗':ids.some(id=>outcome(id)==='未執行')?'未執行':'通過';
  const every=items.flatMap(x=>x.cases), passed=every.filter(id=>outcome(id)==='通過').length;
- const kw=[180,300,340,70,70];
+ const kw=[216,312,352,68,58];
  const k=base(w,'測試案例','核心查核邏輯的測試案例',kw,20+items.length*2);
  let krow=4;
  krow=field(k,krow,'自動化測試',caseSource.testFile,'E');
  krow=field(k,krow,'測試資料',caseSource.file,'E');
  krow=field(k,krow,'執行日期',ran.date||'','E');
- krow=field(k,krow,'結果','共 '+every.length+' 個測試案例，通過 '+passed+' 個','E');
+ const summary=every.length>0&&passed===every.length?every.length+' 個案例全數通過':'共 '+every.length+' 個案例，通過 '+passed+' 個';
+ krow=field(k,krow,'結果',summary,'E');
  // Each logic is a band across the table; every test item under it is a row of its own, so a page break can fall between items.
  const sections=[];let logic=null;
  for(const x of items){
@@ -227,23 +237,25 @@ async function save(w,name,ranges){
   sections.push({rows:[[x.item,x.input,x.expected,x.cases.length,verdict(x.cases)]]});
  }
  const listed=grouped(k,krow+1,['測試項目','輸入條件','預期結果','案例數','結果'],kw,sections,[],44);
- k.getRange('D'+(krow+1)+':E'+listed.end).format.horizontalAlignment='center';
+ k.getRange('A'+(krow+1)+':E'+listed.end).format.horizontalAlignment='left';
  ranges.push([k.name,'A1:E'+listed.end]);
 
- // The last column says, for each module, which code the tests do not run and how that code is verified instead.
- // Its rows use the same line estimate as textField, because the generous table estimate leaves a wide empty band around several lines of notes.
- // The rate is centred so that it does not run into the notes that start at the left edge of the next column.
+ // Only measured C# lines contribute to the total. Keep the JavaScript note outside the table.
  const cw=[190,110,110,90,420];
- const c=base(w,'程式碼涵蓋率','後端程式碼行涵蓋率',cw);
- const ce=table(c,4,['原始碼模組','已涵蓋行數','可執行行數','行涵蓋率','未涵蓋的範圍與測試方式'],tests.coverage.modules.map(m=>[m.module,m.covered,m.total,null,m.note]),30);
+ const c=base(w,'程式碼涵蓋率','程式碼行涵蓋率',cw);
+ const ce=table(c,4,['後端 C# 模組','已涵蓋行數','可執行行數','行涵蓋率','未涵蓋的範圍與測試方式'],tests.coverage.modules.map(m=>[m.module,m.covered,m.total,null,m.note]),30);
  tests.coverage.modules.forEach((m,i)=>{const n=5+i;c.getRange('D'+n).formulas=[['=B'+n+'/C'+n]];c.getRange('A'+n+':E'+n).format.rowHeight=Math.max(30,lines(m.note,cw[4],15,7.4)*16+16);});
  const n=ce+1;
  c.getRange('A'+n+':C'+n).values=[['合計',tests.coverage.covered,tests.coverage.total]];c.getRange('D'+n).formulas=[['=B'+n+'/C'+n]];
  c.getRange('A'+n+':E'+n).format.font.bold=true;c.getRange('A'+n+':E'+n).format.rowHeight=30;
- numbers(c,['B','C'],4,n,'right');
- numbers(c,['D'],4,n,'center');
+ reportTable(c,4,n,'E',['B','C']);
  c.getRange('D5:D'+n).setNumberFormat('0.0%');
- ranges.push([c.name,'A1:E'+n]);
+ let last=n;
+ if(tests.coverage.frontendNote){
+  c.getRange('A'+(n+1)+':E'+(n+1)).format.rowHeight=12;
+  last=textField(c,n+2,'前端 JavaScript',tests.coverage.frontendNote,'E',cw.slice(1).reduce((a,b)=>a+b,0))-1;
+ }
+ ranges.push([c.name,'A1:E'+last]);
  await save(w,'Code Review/Unit test Report',ranges);
 }
 // 版本更新紀錄.xlsx is filled in by hand in Excel, so this script neither creates nor overwrites it.

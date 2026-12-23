@@ -51,7 +51,7 @@ public sealed partial class SixReportWorkflowJourneyTests
                 .AddRow("JV-002","2025-06-06","2026-01-02","5101","待分類科目",null,"100.00",0, 3m, "合成丙", "2025-06-06"),
             prepStartDate: "2025-12-31", configureTb: tb => tb.AddRow("1101","現金",2_000_100)
                 .AddRow("4101","收入",-2_000_000).AddRow("5101","待分類科目",-100));
-        // 欄位配對和建案時相同，只多勾選三個攸關資料元素。
+        // 欄位配對和建立案件時相同，只多勾選三個攸關資料元素。
         await host.DispatchAsync("mapping.commit.gl", JsonSerializer.Serialize(new
         {
             mapping = glBuilder!.BuildFlagModeMapping(),

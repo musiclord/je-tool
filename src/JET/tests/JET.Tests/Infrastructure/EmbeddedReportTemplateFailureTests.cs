@@ -240,7 +240,7 @@ public sealed class EmbeddedReportTemplateFailureTests
             name => Assert.NotNull(sheets[name].Elements<SheetProtection>().SingleOrDefault()));
     }
 
-    // 受保護的工作表有續頁時，續頁的欄設定要用這個值，範本缺了這個值就回報範本無法填入。
+    // 受保護的工作表有續頁時，續頁的欄設定要用範本的預設欄寬，範本缺了預設欄寬就回報範本無法填入。
     [Fact]
     public async Task WorkingPaperTemplateWithoutDefaultColumnWidth_ReportsFileReadErrorWhenAProtectedSheetContinues()
     {

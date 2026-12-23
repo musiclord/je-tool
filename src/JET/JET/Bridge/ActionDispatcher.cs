@@ -39,7 +39,7 @@ public sealed class ActionDispatcher
         IProjectDatabaseCheckpoint? databaseCheckpoint = null,
         // 操作監看模組只記錄步驟、SQL 與花費的時間，不會改變執行過程與結果。傳 null 時不監看。
         IOperationMonitor? operationMonitor = null,
-        // 處理紀錄模組在操作成功後寫下處理經過給使用者看，不會改變執行過程與結果。傳 null 時不寫。
+        // 案件記錄模組在操作成功後寫下處理經過給使用者看，不會改變執行過程與結果。傳 null 時不寫。
         IProcessingLog? processingLog = null)
     {
         var map = new Dictionary<string, IApplicationActionHandler>(StringComparer.Ordinal);
@@ -69,7 +69,7 @@ public sealed class ActionDispatcher
 
     /// <summary>
     /// 視窗關閉前，用會改資料的 action 共用的同一道閘，確認目前沒有作業在進行。取不到閘時立刻回傳 null，
-    /// 不等待進行中的作業結束。呼叫端要一直持有取得的閘，直到 runtime 不再接受新請求、開始等待進行中的請求結束為止。
+    /// 不等待進行中的作業結束。真的要關閉時，呼叫端要一直持有取得的閘，直到 runtime 不再接受新請求、開始等待進行中的請求結束為止。
     /// 這樣即使直接關閉視窗，也繞不過 dispatcher 和 handler 共用的閘。
     /// </summary>
     internal IDisposable? TryAcquireExecutionLease() => _executionGate.TryAcquire();
@@ -116,7 +116,6 @@ public sealed class ActionDispatcher
 
         // 監看範圍從這裡到方法返回為止，包含記錄檔併回。結束時的摘要寫在 action.end、action.error 或 action.cancelled 之後。
         using var operationWatch = _operationMonitor?.BeginOperation(action, cancellationToken);
-        using var processingScope = BeginProcessing(action);
         var exclusive = ActionExecutionPolicy.IsExclusive(action);
         IDisposable? executionLease = null;
 
@@ -142,7 +141,7 @@ public sealed class ActionDispatcher
                 ? await Task.Run(() => HandleWithCheckpointAsync(handler, payload, cancellationToken), cancellationToken).ConfigureAwait(false)
                 : await HandleWithCheckpointAsync(handler, payload, cancellationToken).ConfigureAwait(false);
             _lastUnsuccessful.TryRemove(retryKey, out _);
-            // 處理紀錄在放閘之前寫：寫的時候別的變更型作業還不能改案件，讀到的條件與筆數就是這次的結果。
+            // 案件記錄在放閘之前寫：寫的時候別的變更型作業還不能改案件，讀到的條件與筆數就是這次的結果。
             await RecordProcessingAsync(action, payload, result).ConfigureAwait(false);
             var resultRefs = SupportResultRefs.Describe(result);
             using (resultRefs is null ? null : _logger.BeginScope(new Dictionary<string, object?> { ["result_refs"] = resultRefs }))
@@ -240,20 +239,7 @@ public sealed class ActionDispatcher
         }
     }
 
-    private IDisposable? BeginProcessing(string action)
-    {
-        try
-        {
-            return _processingLog?.BeginAction(action);
-        }
-        catch (Exception)
-        {
-            // 處理紀錄只做記錄，開始不了也不影響這次操作。
-            return null;
-        }
-    }
-
-    /// <summary>處理紀錄只做記錄：寫不進去或自己出錯時，這次操作照樣回報成功，回應也不變。</summary>
+    /// <summary>案件記錄只做記錄：寫不進去或自己出錯時，這次操作照樣回報成功，回應也不變。</summary>
     private async Task RecordProcessingAsync(string action, JsonElement payload, object? result)
     {
         if (_processingLog is null)
@@ -267,7 +253,7 @@ public sealed class ActionDispatcher
         }
         catch (Exception)
         {
-            // 處理紀錄自己會把寫不進去的原因記進支援日誌，這裡只確保操作的結果不受影響。
+            // 案件記錄自己會把寫不進去的原因記進支援日誌，這裡只確保操作的結果不受影響。
         }
     }
 

@@ -2,6 +2,9 @@
 <html lang="zh-Hant">
 <head>
   <meta charset="utf-8">
+  <!-- 頁面只執行和載入 JET 附帶的檔案，也不連線到其他地方。瀏覽器只管這一行之後的內容，所以要排在樣式與程式前面。
+       進度條寬度與分類縮排寫在元素的 style 屬性裡，因此只對 style 屬性開放行內樣式。 -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self'; font-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>JE Tool</title>
   <link rel="stylesheet" href="./css/app.css">
@@ -24,7 +27,7 @@
   <script defer src="./js/steps/filter-step.js"></script>
   <script defer src="./js/steps/export-step.js"></script>
   <script defer src="./js/data-preview.js"></script>
-  <script defer src="./vendor/echarts/5.5.0/echarts.min.js"></script>
+  <script defer src="./vendor/echarts/6.1.0/echarts.min.js"></script>
   <script defer src="./js/overview-bi.js"></script>
   <script defer src="./js/dev-panel.js"></script>
   <script defer src="./js/dev-log-panel.js"></script>
@@ -54,9 +57,9 @@
         <button type="button" class="btn btn--ghost" data-action="open-project-folder"
           title="在檔案總管開啟案件資料夾" hidden>開啟資料夾</button>
         <button type="button" class="btn btn--ghost" data-action="app-back-picker" data-bind="back-picker"
-          title="回到案件清單" hidden>回首頁</button>
+          title="回首頁不會保留未儲存的內容" hidden>回首頁</button>
         <button type="button" class="btn btn--ghost" data-action="app-exit"
-          title="未儲存草稿不會保留">退出</button>
+          title="退出不會保留未儲存的內容">退出</button>
       </div>
     </header>
 
@@ -105,12 +108,15 @@
                   title="輸出去識別的支援日誌">輸出支援日誌</button>
               </div>
             </div>
-            <button type="button" class="messages__rail" data-action="messages-toggle"
-              title="展開訊息" aria-expanded="false" aria-controls="messages-panel">
-              <span class="messages__rail-label">訊息</span>
-              <span class="messages__badge" data-bind="message-badge" data-collapsible-inline role="img" hidden>0</span>
-              <span class="messages__chevron" aria-hidden="true"></span>
-            </button>
+            <div class="messages__bar">
+              <button type="button" class="messages__rail" data-action="messages-toggle"
+                title="展開訊息" aria-expanded="false" aria-controls="messages-panel">
+                <span class="messages__rail-label">訊息</span>
+                <span class="messages__badge" data-bind="message-badge" data-collapsible-inline role="img" hidden>0</span>
+                <span class="messages__chevron" aria-hidden="true"></span>
+              </button>
+              <button type="button" class="messages__read" data-action="messages-read" hidden>標為已讀</button>
+            </div>
           </aside>
         </div>
 

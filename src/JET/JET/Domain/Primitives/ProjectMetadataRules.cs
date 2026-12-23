@@ -5,16 +5,16 @@ namespace JET.Domain;
 /// <summary>檢查案件的查核期間，並提醒財報準備日可能有誤。提醒不會改變審計條件裡日期的語意。</summary>
 public static class ProjectMetadataRules
 {
-    /// <summary>準備日偏離查核期間時的提醒。建案畫面輸入時的即時提醒照抄這一句。</summary>
+    /// <summary>準備日偏離查核期間時的提醒。建立案件的畫面在輸入當下顯示的提醒照抄這一句。</summary>
     public const string PreparationDateWarning = "期末財報準備日與查核期間不相符，請確認年份。";
 
-    /// <summary>查核起始日的年份不在 1900 到 2100 時的訊息。建案畫面送出前的檢查照抄這一句。</summary>
+    /// <summary>查核起始日的年份不在 1900 到 2100 時的訊息。建立案件的畫面送出前的檢查照抄這一句。</summary>
     public const string PeriodStartYearOutOfRange = "查核起始日的年份須在 1900 到 2100 之間";
 
-    /// <summary>查核截止日的年份不在 1900 到 2100 時的訊息。建案畫面送出前的檢查照抄這一句。</summary>
+    /// <summary>查核截止日的年份不在 1900 到 2100 時的訊息。建立案件的畫面送出前的檢查照抄這一句。</summary>
     public const string PeriodEndYearOutOfRange = "查核截止日的年份須在 1900 到 2100 之間";
 
-    /// <summary>查核起始日晚於查核截止日時的訊息。建案畫面送出前的檢查照抄這一句。</summary>
+    /// <summary>查核起始日晚於查核截止日時的訊息。建立案件的畫面送出前的檢查照抄這一句。</summary>
     public const string PeriodStartAfterEnd = "查核起始日不可晚於查核截止日";
 
     /// <summary>
@@ -31,7 +31,7 @@ public static class ProjectMetadataRules
             throw new JetActionException(JetErrorCodes.InvalidPayload, PeriodStartAfterEnd, "periodStart");
     }
 
-    // 查核期間建案後不能修改，所以年份明顯打錯時在建案當下就擋下來。這個範圍和來源資料寬鬆解析日期時接受的年份相同，
+    // 查核期間在建立案件後不能修改，所以年份明顯打錯時在建立案件的當下就擋下來。這個範圍和來源資料寬鬆解析日期時接受的年份相同，
     // 確認配對後提醒年份異常的日期也用同一個範圍。
     private static bool IsSupportedPeriodYear(string date)
         => DateOnly.ParseExact(date, "yyyy-MM-dd", CultureInfo.InvariantCulture).Year is >= 1900 and <= 2100;

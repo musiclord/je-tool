@@ -99,8 +99,8 @@ internal sealed class FormalWorkbookArchive : IDisposable
     }
 
     /// <summary>
-    /// <paramref name="package"/> 寫進的正式輸出檔收集共用字串的地方。不屬於正式輸出，或正式輸出選了
-    /// <see cref="FormalWorkbookLayout.AsWritten"/> 時回傳 null，文字寫成 inline string。
+    /// 取得 <paramref name="package"/> 這份活頁簿寫成正式輸出檔時，用來收集共用字串的 <see cref="WorkbookSharedStrings"/>。
+    /// 活頁簿不屬於正式輸出，或正式輸出選了 <see cref="FormalWorkbookLayout.AsWritten"/> 時回傳 null，文字寫成 inline string。
     /// </summary>
     internal static WorkbookSharedStrings? SharedStringsOf(OpenXmlPackage package)
     {

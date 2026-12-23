@@ -397,7 +397,7 @@ public sealed class TbImportBranchTests
 
         Assert.Equal(JetErrorCodes.ColumnMismatch, error.Code);
         // 追加與一次匯入多個檔案共用同一句訊息。
-        Assert.Equal("檔案「tb-mismatch.csv」的欄位與其他來源不一致（來源多出：金額，來源缺少：科目名稱、變動金額）。本次未匯入。請先在 Excel 把欄位對齊後再匯入。", error.Message);
+        Assert.Equal("檔案「tb-mismatch.csv」的欄位與其他來源不一致（來源多出：金額，來源缺少：科目名稱、變動金額），請先在 Excel 對齊欄位再匯入", error.Message);
         await AssertUnchangedAsync(host, projectId, provider, before);
     }
 
@@ -506,7 +506,7 @@ public sealed class TbImportBranchTests
             ImportAsync(host, new { sources = new object[] { new { filePath = north }, new { filePath = mismatch } } }));
 
         Assert.Equal(JetErrorCodes.ColumnMismatch, error.Code);
-        Assert.Equal("檔案「tb-mismatch.csv」的欄位與其他來源不一致（來源多出：金額，來源缺少：科目名稱、變動金額）。本次未匯入。請先在 Excel 把欄位對齊後再匯入。", error.Message);
+        Assert.Equal("檔案「tb-mismatch.csv」的欄位與其他來源不一致（來源多出：金額，來源缺少：科目名稱、變動金額），請先在 Excel 對齊欄位再匯入", error.Message);
         await AssertUnchangedAsync(host, projectId, provider, before);
     }
 

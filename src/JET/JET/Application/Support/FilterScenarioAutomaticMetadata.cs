@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using JET.Domain;
 
@@ -108,7 +109,13 @@ internal static class FilterScenarioAutomaticMetadata
     {
         if (card is not null)
         {
-            return FilterCommonConditions.Find(card)!.Label;
+            // 季底前借記收入那張卡填好有效的天數後，名稱把 X 換成天數。
+            var label = FilterCommonConditions.Find(card)!.Label;
+            return card == FilterCommonConditions.QuarterEndRevenueDebit
+                && FilterScenarioPayloadParser.ParseInt(rule, "windowDays") is >= QuarterEndWindows.MinWindowDays
+                    and <= QuarterEndWindows.MaxWindowDays and var days
+                ? label.Replace(" X ", $" {days.ToString(CultureInfo.InvariantCulture)} ", StringComparison.Ordinal)
+                : label;
         }
 
         var text = context.RenderCondition(rule, compact: true);
@@ -222,11 +229,13 @@ internal sealed record FilterScenarioMetadataContext(
 /// </summary>
 internal static class FilterCommonConditions
 {
+    internal const string QuarterEndRevenueDebit = "revenueDebitNearQuarterEnd";
+
     internal sealed record Card(string Key, string Label, string? DefaultRationale);
 
     internal static IReadOnlyList<Card> All { get; } =
     [
-        new("revenueDebitNearQuarterEnd", "在該季度前 X 天借記收入的會計分錄",
+        new(QuarterEndRevenueDebit, "在該季度前 X 天借記收入的會計分錄",
             "期末前 X天內收入科目有迴轉分錄，表示收入認列過程中可能存在不適當的調整或更正(案件團隊須提供天數)"),
         new("fixedAssetDebitExpenseCredit", "借記固定資產(PPE，不含在建)且貸記費用之分錄",
             "借記固定資產科目(如不動產、廠房和設備(PPE))但貸記營業費用或維修費用等費用科目之分錄組合不符合公司營業流程的瞭解，因此屬於為非預期的過帳，可能為舞弊類型分錄及其他調整的特質。"),

@@ -1,4 +1,3 @@
-using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using JET.Domain;
@@ -163,7 +162,7 @@ public sealed class FilterScenarioRenameTests
     }
 
     [Fact]
-    public async Task ExportedCriteriaReport_IsMarkedForRegeneration_AndTheProcessingLogRecordsTheRename()
+    public async Task ExportedCriteriaReport_IsMarkedForRegeneration_WithoutChangingTheProcessingLog()
     {
         using var host = new HandlerTestHost();
         var projectId = await PrepareAsync(host);
@@ -174,15 +173,12 @@ public sealed class FilterScenarioRenameTests
         await host.DispatchAsync("export.criteriaSelectionReport", JsonSerializer.Serialize(new { validationResultId, revision }));
         Assert.False(CriteriaReport(await host.DispatchAsync("project.load", JsonSerializer.Serialize(new { projectId }))).GetProperty("stale").GetBoolean());
 
+        var logPath = Path.Combine(host.ProjectsRoot, projectId, "案件記錄.txt");
+        var before = await File.ReadAllBytesAsync(logPath);
         await RenameAsync(host, 1, "情境甲", "情境甲改名", "改過的合成動機");
 
         Assert.True(CriteriaReport(await host.DispatchAsync("project.load", JsonSerializer.Serialize(new { projectId }))).GetProperty("stale").GetBoolean());
-        var logPath = Path.Combine(host.ProjectsRoot, projectId, $"{projectId}_GL處理紀錄.txt");
-        var log = Encoding.UTF8.GetString(await File.ReadAllBytesAsync(logPath)).Replace("\r\n", "\n", StringComparison.Ordinal);
-        Assert.Contains("修改篩選情境名稱與動機", log, StringComparison.Ordinal);
-        Assert.Contains("情境 1：情境甲改名\n", log, StringComparison.Ordinal);
-        Assert.Contains("原本的名稱：情境甲\n", log, StringComparison.Ordinal);
-        Assert.Contains("篩選動機：改過的合成動機\n", log, StringComparison.Ordinal);
+        Assert.Equal(before, await File.ReadAllBytesAsync(logPath));
     }
 
     // ── 佈置 ────────────────────────────────────────────────────────────────────

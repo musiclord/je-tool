@@ -27,30 +27,18 @@ COMMANDS=[
 ]
 # 涵蓋率表裡直接放在 JET 資料夾、不屬於任何子資料夾的那一組原始檔；技術文件第 6 節把這一層稱為 Host。
 ROOT_MODULE='Host'
-# 「程式碼涵蓋率」工作表最後一欄的文字，寫各模組沒涵蓋的是哪一類程式，以及相鄰的程式怎麼測試。
-# 一格寫好幾類時一行寫一類。重新量測後依逐行資料確認每一句仍是事實。
-# 量到沒有說明的模組，或說明裡有這次沒量到的模組時，轉換停止。
+# 每個模組用一段話說明測試範圍與未涵蓋的情形。重新量測後，依逐行資料核對說明。
 COVERAGE_NOTES={
- 'Application':[
-  '未涵蓋的程式為請求格式不符、檔案讀寫失敗及使用者取消時的錯誤處理，以及介面規定實作但 JET 未呼叫的成員。各請求的正常流程與主要的錯誤情形由單元測試執行。',
- ],
- 'AuditCore':[
-  '未涵蓋的程式為參數不合規定、資料庫回傳的結果與預期不符，或輸入內容少見時的處理。各項查核邏輯由單元測試與「測試案例」工作表的案例執行。',
- ],
- 'Bridge':[
-  '透過 WebView2 傳送 JSON 訊息的程式須有實際的視窗才會執行，因此未涵蓋。請求的分派、取消、錯誤碼的轉換與事件的格式由單元測試執行。',
- ],
- 'Domain':[
-  '未涵蓋的程式為設定或來源值不合規定時的檢查、少見的來源值寫法，以及介面的預設實作。同一規則的其他情形由單元測試執行。',
- ],
- 'Infrastructure':[
-  '未涵蓋的程式為檔案讀寫或資料庫失敗、範本或已存資料格式不符時的錯誤處理，建立 Access 連線與 Debug 組態診斷日誌的程式，以及 JET 未使用的方法與介面成員。來源檔的讀取、案件資料庫的存取，以及報告與工作底稿的輸出由單元測試執行，輸出的檔案於產生後核對內容。',
- ],
- 'Host':[
-  '單元測試未啟動完整桌面流程，未涵蓋部分啟動程式與主視窗、WebView2、檔案選取對話框等視窗操作。使用者全名的查詢與案件根資料夾的解析由單元測試執行。',
- ],
+ 'Application':'已測試請求處理及常見錯誤。部分格式錯誤、讀寫失敗與取消作業的情形未涵蓋。',
+ 'AuditCore':'以單元測試及「測試案例」核對查核結果。未涵蓋部分輸入或查詢結果異常的情形。',
+ 'Bridge':'已測試請求分派、取消、錯誤碼及事件格式。WebView2 須開啟視窗才能傳送訊息，這部分未涵蓋。',
+ 'Domain':'已測試來源值、欄位及篩選規則。部分無效設定與少見的資料格式未涵蓋。',
+ 'Infrastructure':'已核對檔案讀寫、資料庫存取及匯出結果。未涵蓋 Access 連線、診斷日誌及部分讀寫錯誤。',
+ 'Host':'單元測試核對案件路徑及關閉主視窗的流程，並模擬全名查詢，未執行完整的桌面操作。未涵蓋的啟動流程與視窗操作不涉及查核邏輯。',
 }
-EXIT_CRITERIA = '上列命令執行的測試案例全數通過。'
+FRONTEND_NOTE='金額與查核結果由後端計算，前端未量測行涵蓋率。另以自動化測試核對畫面與請求欄位。'
+MEASURE='以 {tool} 量測後端 C# 行涵蓋率，排除自動產生的檔案。同一檔案的同一行只計一次。'
+EXIT_CRITERIA = '上述測試須全數通過。'
 def tool_version(*command):
  # 轉換當下實際查到的版本，只取主要版本；查不到就停止，不填推測的值。
  text=subprocess.run(command,cwd=ROOT,capture_output=True,text=True,check=True).stdout.strip()
@@ -192,7 +180,7 @@ for name,lines in sorted(seen.items()):
 groups=[]
 for module,(covered,total) in sorted(modules.items(),key=lambda item:(item[0]==ROOT_MODULE,item[0])):
  if module not in COVERAGE_NOTES:raise ValueError('No coverage note for module '+module)
- groups.append({'module':module,'covered':covered,'total':total,'rate':covered/total if total else None,'note':'\n'.join(COVERAGE_NOTES[module])})
+ groups.append({'module':module,'covered':covered,'total':total,'rate':covered/total if total else None,'note':COVERAGE_NOTES[module]})
 unused=sorted(set(COVERAGE_NOTES)-{g['module'] for g in groups})
 if unused:raise ValueError('Coverage note for a module that was not measured: '+', '.join(unused))
 env=environment()
@@ -207,7 +195,7 @@ for row in review['scope']:
  names=row['tests'].split('、')
  selected=[x for x in records if any('.'+name+'.' in x['fqn'] for name in names if name!=case_class) or ('.'+case_class+'.' in x['fqn'] and case_of(x)==row['title'])]
  checks.append({'title':row['title'],'classes':names,'total':len(selected),'passed':sum(x['outcome']=='Passed' for x in selected),'failed':sum(x['outcome']=='Failed' for x in selected)})
-data={'title':'單元測試報告','date':local_date(r['startedUtc']),'status':r['status'],'runId':r['runId'],'receipt':receipt_path.relative_to(ROOT).as_posix() if receipt_path else '','revision':(r.get('repository') or {}).get('head','')[:7],'configuration':r['configuration'],'command':'\n'.join(COMMANDS),'scope':'合成測試資料','environment':env,'exitCriteria':EXIT_CRITERIA,'steps':steps,'reviewTests':checks,'reviewCases':review_cases(records,local_date(r['startedUtc'])),'coverage':{'covered':sum(g['covered'] for g in groups),'total':sum(g['total'] for g in groups),'modules':groups,'files':files,'measure':'行涵蓋率（line coverage），以 '+env['coverageTool']+' 量測後端的 C# 程式，由於前端只負責操作與呈現，而金額與查核結果是由後端計算（詳閱 Design Principle.docx 第 4.2 節），因此另由前端測試核對畫面內容、送出的請求，以及請求欄位與後端的一致性。'}}
+data={'title':'單元測試報告','date':local_date(r['startedUtc']),'status':r['status'],'runId':r['runId'],'receipt':receipt_path.relative_to(ROOT).as_posix() if receipt_path else '','revision':(r.get('repository') or {}).get('head','')[:7],'configuration':r['configuration'],'command':'\n'.join(COMMANDS),'scope':'合成測試資料','environment':env,'exitCriteria':EXIT_CRITERIA,'steps':steps,'reviewTests':checks,'reviewCases':review_cases(records,local_date(r['startedUtc'])),'coverage':{'covered':sum(g['covered'] for g in groups),'total':sum(g['total'] for g in groups),'modules':groups,'files':files,'measure':MEASURE.format(tool=env['coverageTool']),'frontendNote':FRONTEND_NOTE}}
 data['additionalChecks']=[]
 if args.excel_receipt:
  ep=Path(args.excel_receipt).resolve()

@@ -268,7 +268,7 @@ public sealed class PrescreenRunHandlerTests(DemoProjectFixture fixture) : IClas
 
         // 兩張卡用同一個方法合併兩側的原因。缺傳票核准日的配對時，
         // 兩張卡都照常顯示總帳日期那一側，「只檢查了總帳日期」放在 approvalNaReason，naReason 只在整張卡無法執行時才有。
-        const string onlyGlDateChecked = "只檢查了總帳日期。「傳票核准日」尚未選擇來源欄，請回第三步欄位配對補上。";
+        const string onlyGlDateChecked = "只檢查了總帳日期。「傳票核准日」尚未選擇來源欄，請回「欄位配對」補上。";
         var weekendActivity = data.GetProperty("weekendActivity");
         Assert.Equal("na", weekendActivity.GetProperty("status").GetString());
         Assert.Equal(JsonValueKind.Null, weekendActivity.GetProperty("naReason").ValueKind);
@@ -307,7 +307,7 @@ public sealed class PrescreenRunHandlerTests(DemoProjectFixture fixture) : IClas
         var holidayActivity = data.GetProperty("holidayActivity");
         Assert.Equal("na", holidayActivity.GetProperty("status").GetString());
         Assert.Equal(
-            "尚未上傳國定假日清單，請先在第二步「國定假日與補班日」上傳。「傳票核准日」尚未選擇來源欄，請回第三步欄位配對補上。",
+            "尚未上傳國定假日清單，請先到「匯入資料」的「國定假日與補班日」上傳。「傳票核准日」尚未選擇來源欄，請回「欄位配對」補上。",
             holidayActivity.GetProperty("naReason").GetString());
         Assert.Equal(JsonValueKind.Null, holidayActivity.GetProperty("approvalNaReason").ValueKind);
         Assert.Equal(0, holidayActivity.GetProperty("postingCount").GetInt64());

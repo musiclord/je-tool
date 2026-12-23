@@ -13,7 +13,7 @@ package "Host（JET）" {
     +RequestExit() : void
   }
   class AppCompositionRoot <<static>> {
-    +CreateRuntime(IHostShell, IJetEventPublisher?) : JetApplicationRuntime
+    +CreateRuntime(IHostShell, IJetEventPublisher?) : JetApplicationRuntime {static}
   }
 }
 
@@ -63,14 +63,14 @@ package "Application Layer（JET/Application）" {
 
 package "Domain Layer（JET/AuditCore）" {
   class JetAuditProgram <<static>> {
-    ~Plan(ValidationRequest) : ValidationPlan
-    ~Finalize(ValidationPlan, ValidationFacts) : ValidationResult
-    ~Plan(WorkingPaperRequest) : WorkingPaperPlan
-    ~Finalize(WorkingPaperPlan, WorkingPaperPlanningFacts) : WorkingPaperPlan
+    ~Plan(ValidationRequest) : ValidationPlan {static}
+    ~Finalize(ValidationPlan, ValidationFacts) : ValidationResult {static}
+    ~Plan(WorkingPaperRequest) : WorkingPaperPlan {static}
+    ~Finalize(WorkingPaperPlan, WorkingPaperPlanningFacts) : WorkingPaperPlan {static}
   }
   class AccountComparisonProcedure <<static>> {
-    ~Plan(AccountComparisonRequest) : AccountComparisonPlan
-    ~Finalize(AccountComparisonPlan, AccountComparisonFacts) : ProcedureVerdict
+    ~Plan(AccountComparisonRequest) : AccountComparisonPlan {static}
+    ~Finalize(AccountComparisonPlan, AccountComparisonFacts) : ProcedureVerdict {static}
   }
   interface IValidationFactsPort {
     +ExecuteAsync(ValidationPlan, Func<ValidationFacts, ResultRecord>, CancellationToken) : Task<ResultRecord>
@@ -99,11 +99,11 @@ package "Infrastructure Layer（JET/Infrastructure）" {
   }
 }
 
-Form1 --> AppCompositionRoot : CreateRuntime
+Form1 ..> AppCompositionRoot : CreateRuntime
 Form1 ..> JetWebMessageBridge : 建立
 Form1 ..> WebViewEventPublisher : 建立
 Form1 ..|> IHostShell
-AppCompositionRoot --> IHostShell : 參數 hostShell
+AppCompositionRoot ..> IHostShell : 作為參數
 AppCompositionRoot ..> ActionDispatcher : 建立
 AppCompositionRoot ..> ProjectSession : 建立
 AppCompositionRoot ..> SqliteProjectDatabase : 建立
@@ -113,15 +113,26 @@ ActionDispatcher --> IApplicationActionHandler : HandleAsync
 ValidateRunHandler ..|> IApplicationActionHandler
 ExportWorkingPaperStreamHandler ..|> IApplicationActionHandler
 ValidateRunHandler --> ProjectSession : RequireActive
-ValidateRunHandler --> JetAuditProgram : Plan、Finalize
-ValidateRunHandler --> IValidationFactsPort : ExecuteAsync
-JetAuditProgram --> AccountComparisonProcedure : Plan、Finalize
+ValidateRunHandler ..> JetAuditProgram : Plan、Finalize
+ValidateRunHandler ..> IValidationFactsPort : ExecuteAsync
+JetAuditProgram ..> AccountComparisonProcedure : Plan、Finalize
 LocalValidationRunRepository ..|> IValidationFactsPort
 LocalValidationRunRepository --> ILocalProjectDatabase : CreateConnection
 SqliteProjectDatabase ..|> ILocalProjectDatabase
 ExportWorkingPaperStreamHandler --> ProjectSession : RequireActive
-ExportWorkingPaperStreamHandler --> JetAuditProgram : Plan、Finalize
-ExportWorkingPaperStreamHandler --> IWorkingPaperPlanWriter : WriteAsync
+ExportWorkingPaperStreamHandler ..> JetAuditProgram : Plan、Finalize
+ExportWorkingPaperStreamHandler ..> IWorkingPaperPlanWriter : WriteAsync
 ExportWorkingPaperStreamHandler --> IJetEventPublisher : Publish
 WorkingPaperWriter ..|> IWorkingPaperPlanWriter
+
+legend right
+  <b>圖例</b>
+  實線箭頭 關聯
+  虛線箭頭 相依
+  虛線加空心三角形 實作介面
+  + 公開
+  - 私有
+  ~~ 組件內部
+  __底線__ 靜態成員
+endlegend
 @enduml

@@ -60,8 +60,8 @@ public sealed class LocalDataPreviewRepository(ILocalProjectDatabase database) :
 
         return dataset switch
         {
-            DataPreviewDataset.PbcGl => await StagingPreviewAsync(connection, "gl", "pbc_gl", limit, cancellationToken, offset),
-            DataPreviewDataset.PbcTb => await StagingPreviewAsync(connection, "tb", "pbc_tb", limit, cancellationToken, offset),
+            DataPreviewDataset.PbcGl => await StagingPreviewAsync(connection, DatasetKind.Gl.ToStorageName(), JetSchemaCatalog.PbcGlTableName, limit, cancellationToken, offset),
+            DataPreviewDataset.PbcTb => await StagingPreviewAsync(connection, DatasetKind.Tb.ToStorageName(), JetSchemaCatalog.PbcTbTableName, limit, cancellationToken, offset),
             DataPreviewDataset.Gl => await GlPreviewAsync(connection, glColumns!, moneyScale, limit, cancellationToken, offset),
             DataPreviewDataset.GlExcluded => await GlExcludedPreviewAsync(
                 connection, glColumns!, moneyScale, limit, cancellationToken, offset, exclusionReason),

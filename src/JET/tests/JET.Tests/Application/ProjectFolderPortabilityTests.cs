@@ -154,7 +154,7 @@ public sealed class ProjectFolderPortabilityTests
             Assert.Equal(Path.GetFullPath(targetProjectDirectory), shell.RevealedPaths[1]);
 
             // 情境定義保留、命中已清空時，查詢第一頁要在新根補算命中。上游修改會清除下游，
-            // 變更非工作日會連情境一起清掉，所以這裡改用開案時規則升版的整批取代來製造這個狀態。
+            // 變更非工作日會連情境一起清掉，所以這裡改用開啟案件時規則升版的整批取代來製造這個狀態。
             await SavedScenarioReplay.ReplaceLikeRuleUpgradeAsync(target, projectId, databaseProvider);
             var lazyPage = await target.DispatchAsync(
                 "query.filterHitsPage",

@@ -72,7 +72,7 @@ public static class ActionExecutionPolicy
         JetActionNames.ProjectReleaseLock,
     };
 
-    // 併行：可以和變更型作業同時執行，不占用閘。會寫入目前案件資料庫的只有 log.append，而且寫入的紀錄數量有上限。
+    // 併行：可以和變更型作業同時執行，不占用閘。其中不取閘就寫入目前案件資料庫的只有 log.append，而且寫入的紀錄數量有上限。
     private static readonly HashSet<string> ConcurrentActions = new(StringComparer.Ordinal)
     {
         "system.ping",
@@ -81,7 +81,7 @@ public static class ActionExecutionPolicy
         "project.deletePreview",
         "operation.cancel",     // 變更型作業進行中也要能執行，才能取消正在執行的那個請求
 
-        "project.loadDemo", // 只取 demo metadata，尚未建案
+        "project.loadDemo", // 只取 demo metadata，尚未建立案件
         "demo.exportGlFile",
         "demo.exportTbFile",
         "demo.exportAccountMappingFile",
@@ -107,7 +107,7 @@ public static class ActionExecutionPolicy
         "query.accountMappingBlankPage",
         "query.accountMappingDifferencePage",
         "query.accountMappingPage",
-        "log.append", // 併行 action 中唯一會寫目前案件資料庫的例外：只寫 message_log，不碰案件資料
+        "log.append", // 併行 action 中只有它不取閘就寫目前案件資料庫，而且只寫 message_log，不碰案件資料
         "log.recent",
         "host.selectFile",
         "host.selectFiles",
@@ -116,11 +116,11 @@ public static class ActionExecutionPolicy
         "dev.db.overview",
         "dev.db.tableData",
         "dev.log.exportFile", // 讀取日誌檔或 ring buffer，在選定案件資料夾寫入獨立的 DEV 文字檔
-        "support.log.export", // 寫選定案件資料夾中的獨立支援文字檔，不改業務資料或報告清單
+        "support.log.export", // 在選定的案件資料夾寫一份獨立的支援文字檔，沒有指定案件時寫到 JET 的日誌資料夾，不改業務資料或報告清單
     };
 
     // 確實會開啟目前案件資料庫的 action。其中的變更型作業結束後，dispatcher 會把記錄檔併回，見 CheckpointsProjectDatabase。
-    // 沒列在這裡的就不併回。project.load 也不在其中，開案失敗由 handler 自己處理。project.create、project.delete、
+    // 沒列在這裡的就不併回。project.load 也不在其中，開啟案件失敗由 handler 自己處理。project.create、project.delete、
     // project.releaseLock 會建立、刪除或離開案件，同樣不列在這裡。
     private static readonly HashSet<string> ProjectDatabaseActions = new(StringComparer.Ordinal)
     {
@@ -200,8 +200,8 @@ public static class ActionExecutionPolicy
 
     /// <summary>
     /// dispatcher 是否在這個 action 結束後，把目前案件資料庫的記錄檔併回，做法見 IProjectDatabaseCheckpoint。
-    /// 會開啟目前案件資料庫的變更型作業，不論成功、失敗或取消都會併回。建案、開案、刪案與離開案件不在其中，
-    /// 離開案件與開案失敗時由 handler 自己關閉資料庫。
+    /// 會開啟目前案件資料庫的變更型作業，不論成功、失敗或取消都會併回。建立案件、開啟案件、刪除案件與離開案件不在其中，
+    /// 離開案件與開啟案件失敗時由 handler 自己關閉資料庫。
     /// </summary>
     public static bool CheckpointsProjectDatabase(string action)
         => ExclusiveActions.Contains(action) && ProjectDatabaseActions.Contains(action);

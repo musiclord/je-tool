@@ -1,90 +1,49 @@
 @startuml
-' 範圍：執行時的元件、元件之間的介面與主要相依關係；外部元件僅列執行時載入的原生程式庫與系統元件。路徑以方案檔 JET.slnx 所在資料夾為起點。
 title 元件圖
 
-component "Host\nJET/Program.cs、Form1.cs、AppCompositionRoot.cs\n建立視窗與 WebView2，組裝各層物件" as host
-component "Excel 範本\nJET/Templates\n8 份 Excel 檔" as templates <<資源檔>>
-
-package "Presentation Layer" {
-  component "前端\nJET/wwwroot\nUI（HTML、CSS、JavaScript）" as frontend
-  component "Bridge\nJET/Bridge\n接收前端送出的請求並分派，回傳結果與事件" as bridge
+package "Host" as boundary_host {
+  component "AppCompositionRoot\n啟動時組裝各層物件" as composition_root
+  component "Form1\nWinForms\n管理視窗，承載 WebView2" as host
 }
-
-package "Application Layer" {
-  component "Application\nJET/Application\n各請求的 handler，協調讀取、計算與儲存" as application
+package "Presentation Layer" as boundary_presentation {
+  component "Bridge\nJetWebMessageBridge\nActionDispatcher\nWebViewEventPublisher\n檢查並分派前端請求" as bridge
+  component "wwwroot\nHTML、CSS、JavaScript\n操作步驟與查核結果" as frontend
 }
-
-package "Domain Layer" {
-  component "AuditCore\nJET/AuditCore\n查核邏輯的判定與計算" as auditcore
-  component "Domain\nJET/Domain\ndata contract、基本型別、規則定義與資料存取介面" as domain
+package "Application Layer" as boundary_application {
+  interface "Ports\nIApplicationActionHandler\nIHostShell、IJetEventPublisher\nIOperationCancellationService" as app_ports
+  component "Application\nHandlers、Support\n匯入、驗證、篩選與匯出" as app
 }
-
-package "Infrastructure Layer" {
-  component "案件資料存取\nJET/Infrastructure/Persistence、Infrastructure/Sql\n執行 SQL，讀寫 jet.db 與 project.json" as persistence
-  component "檔案存取\nJET/Infrastructure/FileIO\n讀取 Excel、文字檔與 Access 資料表；寫入輸出檔" as fileio
-  component "報告與工作底稿輸出\nJET/Infrastructure/Export\n依範本輸出 Excel 報告與工作底稿" as export
-  component "支援日誌、操作監看與處理紀錄\nJET/Infrastructure/Diagnostics、Infrastructure/ProcessingLog\n寫入支援日誌與 GL、TB 處理紀錄" as diagnostics
+package "Domain Layer" as boundary_domain {
+  interface "IProjectStore、\nIValidationFactsPort 等\n資料存取與匯出介面" as data_ports
+  component "Domain\nContracts、Primitives、Rules\n定義欄位、金額與日期規則" as domain
+  component "AuditCore\nJetAuditProgram\nValidationProcedures 等\n產生查核 SQL、判定結果" as auditcore
 }
-
-package "外部元件" {
-  component "Microsoft Edge WebView2 Runtime" as webview2
-  component "SQLite 原生程式庫（e_sqlite3）" as sqlite
-  component "Microsoft Access Database Engine（ACE OLE DB 16.0）" as ace
-  component "Windows ADSI（WinNT 提供者）" as adsi
+package "Infrastructure Layer" as boundary_infrastructure {
+  component "ProcessingLog、\nDiagnostics\n.txt、.ndjson\n寫入案件記錄與支援日誌" as diagnostics
+  component "FileIO、Export\nOpen XML SDK\nExcelDataReader、OLE DB\n讀取來源檔，匯出報告與底稿" as fileio
+  component "Persistence、Sql\nMicrosoft.Data.Sqlite\n執行 SQL，讀寫案件資料" as persistence
 }
+database "jet.db\nSQLite\n匯入資料與查核結果" as db
 
-interface "Web message" as WebMessageChannel
-interface "IApplicationActionHandler\n（Application 定義）" as IApplicationActionHandler
-interface "IHostShell\n（Application 定義）" as IHostShell
-interface "IJetEventPublisher\n（Application 定義）" as IJetEventPublisher
-interface "IValidationFactsPort、IProjectStore 等\n（AuditCore、Domain 定義）" as CaseDataInterfaces
-interface "ITabularFileReader、IReportStore 等\n（Domain 定義）" as FileAccessInterfaces
-interface "IWorkingPaperPlanWriter 等\n（AuditCore 定義）" as ReportOutputInterfaces
-interface "ISupportDiagnosticLogStore\n（Domain 定義）" as ISupportDiagnosticLogStore
-interface "IOperationMonitor、IProcessingLog\n（Domain 定義）" as OperationLogInterfaces
-interface "ISqlDialect\n（AuditCore 定義）" as ISqlDialect
-
-bridge - WebMessageChannel
-frontend ..> WebMessageChannel : requestId、action、payload
-application - IApplicationActionHandler
-bridge ..> IApplicationActionHandler : HandleAsync
-host - IHostShell
-application ..> IHostShell : 選取檔案、開啟資料夾、結束程式
-bridge - IJetEventPublisher
-application ..> IJetEventPublisher : 進度事件
-persistence - CaseDataInterfaces
-application ..> CaseDataInterfaces : 讀寫案件資料
-fileio - FileAccessInterfaces
-application ..> FileAccessInterfaces : 讀取來源檔、寫入輸出檔
-export - ReportOutputInterfaces
-application ..> ReportOutputInterfaces : 輸出報告與工作底稿
-diagnostics - ISupportDiagnosticLogStore
-application ..> ISupportDiagnosticLogStore : 輸出支援日誌
-diagnostics - OperationLogInterfaces
-bridge ..> OperationLogInterfaces : 作業的開始、結束與結果
-persistence - ISqlDialect
-auditcore ..> ISqlDialect : SQL 方言
-
-host ..> frontend : 載入本機頁面
-host ..> webview2 : 建立瀏覽器環境
-bridge ..> webview2 : 收發 JSON 訊息
-host ..> adsi : 查詢使用者全名
-application ..> auditcore : JetAuditProgram.Plan、Finalize
-application ..> domain : data contract
-auditcore ..> domain : data contract
-persistence ..> auditcore : 使用 SQL 條件
-export ..> auditcore : WorkingPaperPlan 等
-fileio ..> auditcore : JetSchemaCatalog
-persistence ..> sqlite : Microsoft.Data.Sqlite
-fileio ..> ace : OLE DB
-export ..> templates : 讀取範本
-
-note bottom of host
-  啟動時建立 Bridge、Application
-  與 Infrastructure Layer 各元件的物件，
-  並以建構子注入。
-end note
-note left of domain
-  data contract 指各層之間傳遞資料的型別。
-end note
+host ..> composition_root : 啟動組裝
+host ..> bridge : 建立
+frontend ..> bridge : postMessage\n傳送請求
+host ..|> app_ports : IHostShell
+bridge ..|> app_ports : IJetEventPublisher 等
+bridge ..> app : HandleAsync\n分派請求
+app ..> app_ports : 呼叫
+app ..> data_ports : 讀寫與匯出
+app ..> domain : 套用規則
+app ..> auditcore : Plan、Finalize
+auditcore ..> domain : 套用規則
+auditcore ..> db : 引用資料表名稱
+boundary_infrastructure ..|> data_ports : 實作
+boundary_infrastructure ..> domain : 套用規則
+boundary_infrastructure ..> auditcore : 取得 SQL 與計畫
+persistence ..> db : 建立並讀寫
+bridge ..> boundary_domain : ActionExecutionGate 等
+composition_root ..> bridge : 組裝 ActionDispatcher
+composition_root ..> boundary_application : 組裝
+composition_root ..> boundary_domain : 組裝
+composition_root ..> boundary_infrastructure : 組裝
 @enduml

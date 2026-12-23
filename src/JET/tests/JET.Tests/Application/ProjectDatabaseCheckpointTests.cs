@@ -13,7 +13,7 @@ namespace JET.Tests.Application;
 /// <summary>
 /// SQLite 先把資料寫進記錄檔再併回資料庫檔。如果不併回，一百萬筆的匯入後記錄檔會一直有幾百 MB，
 /// JET 開著時只複製資料庫檔也會拿到不完整的副本。所以每項改資料的作業結束後併回並清空記錄檔，
-/// 離開案件、開案失敗與結束 JET 時關閉這個案件的連線（見 IProjectDatabaseCheckpoint）。
+/// 離開案件、開啟案件失敗與結束 JET 時關閉這個案件的連線（見 IProjectDatabaseCheckpoint）。
 /// </summary>
 /// <remarks>
 /// SQLite 的測試會另外開一條不進連線池的連線，測試期間一直開著。其他測試清空全部連線池時，最後一條連線關閉也會併回並刪掉記錄檔。
@@ -189,7 +189,7 @@ public sealed class ProjectDatabaseCheckpointTests
             await creator.DispatchAsync("project.releaseLock");
         }
 
-        // 刪掉一張不能補上的資料表：開案會在讀過資料庫之後被拒絕。
+        // 刪掉一張不能補上的資料表：開啟案件會在讀過資料庫之後被拒絕。
         var databasePath = DatabasePath(projects, name, provider);
         await ExecuteDirectAsync(databasePath, provider, "DROP TABLE calendar_day;");
 
@@ -198,9 +198,9 @@ public sealed class ProjectDatabaseCheckpointTests
             () => host.DispatchAsync("project.load", JsonSerializer.Serialize(new { projectId = name })));
         Assert.Equal(JetErrorCodes.InvalidProjectSchema, rejected.Code);
 
-        // 沒有進入這個案件，開案途中開過的連線也要關掉，使用者才能在 JET 開著時搬移或刪除這個資料夾。
+        // 沒有進入這個案件，開啟案件途中開過的連線也要關掉，使用者才能在 JET 開著時搬移或刪除這個資料夾。
         AssertNoSideFiles(databasePath, provider);
-        Assert.True(CanOpenExclusively(databasePath), "開案被拒後 JET 不應再開著案件資料庫");
+        Assert.True(CanOpenExclusively(databasePath), "開啟案件被拒後 JET 不應再開著案件資料庫");
     }
 
     [Fact]
@@ -223,7 +223,7 @@ public sealed class ProjectDatabaseCheckpointTests
         await host.DispatchAsync("project.delete", JsonSerializer.Serialize(new { projectId = name }));
         Assert.False(File.Exists(databasePath));
 
-        // 同名重建後若沿用舊的資料庫，會讀到上一個案件匯入的 GL。離開案件後再直接讀資料庫檔，建案寫入的內容已經併回。
+        // 同名重建後若沿用舊的資料庫，會讀到上一個案件匯入的 GL。離開案件後再直接讀資料庫檔，建立案件寫入的內容已經併回。
         await host.DispatchAsync("project.create", CreatePayload(name, provider));
         await host.DispatchAsync("project.releaseLock");
         Assert.Equal(0, await ScalarDirectAsync(databasePath, provider, "SELECT COUNT(*) FROM pbc_gl;"));
@@ -263,7 +263,7 @@ public sealed class ProjectDatabaseCheckpointTests
         using var guard = OpenGuard(databasePath, provider);
         await host.DispatchAsync("filter.commit", ScenarioPayload());
 
-        // 用開案時規則升版的整批取代，把結果標成過期。這次寫入不經過 dispatcher，所以記錄檔裡會留著沒併回的資料。
+        // 用開啟案件時規則升版的整批取代，把結果標成過期。這次寫入不經過 dispatcher，所以記錄檔裡會留著沒併回的資料。
         await SavedScenarioReplay.ReplaceLikeRuleUpgradeAsync(host, context.ProjectId, provider);
         if (provider == ProjectDocument.DefaultDatabaseProvider)
         {

@@ -21,6 +21,9 @@ internal static class Program
     private const int DefaultPort = 4244;
     private const string Principal = @"JET-BROWSER\auditor";
     private const string JetApiScript = "<script defer src=\"./js/jet-api.js\"></script>";
+    // 正式頁面不准連線。瀏覽器主機的 bridge 用 HTTP 傳 action，所以送出頁面時只把這一項改成可以連回同一台主機。
+    private const string ProductConnectSource = "connect-src 'none'";
+    private const string HostConnectSource = "connect-src 'self'";
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
     public static async Task<int> Main(string[] args)
@@ -214,7 +217,16 @@ internal static class Program
             return;
         }
 
+        if (!html.Contains(ProductConnectSource, StringComparison.Ordinal))
+        {
+            context.Response.StatusCode = StatusCodes.Status500InternalServerError;
+            await context.Response.WriteAsync("index.html 的內容安全原則找不到 connect-src 'none'，瀏覽器主機無法只放行自己的連線。")
+                .ConfigureAwait(false);
+            return;
+        }
+
         html = html
+            .Replace(ProductConnectSource, HostConnectSource, StringComparison.Ordinal)
             .Replace(JetApiScript, "<script defer src=\"/__jet/bridge.js\"></script>\n  " + JetApiScript, StringComparison.Ordinal)
             .Replace("<title>JE Tool</title>", "<title>JE Tool（瀏覽器開發主機）</title>", StringComparison.Ordinal);
         context.Response.ContentType = "text/html; charset=utf-8";

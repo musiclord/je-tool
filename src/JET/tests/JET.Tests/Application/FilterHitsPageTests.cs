@@ -68,14 +68,14 @@ public sealed class FilterHitsPageTests
     [Fact]
     public async Task LazyMaterialize_WhenResultEmptyButScenarioExists_BackfillsThenReturns()
     {
-        // 惰性補算：情境定義留在 filter_scenario，但 filter_hit 已清空（模擬開案時規則升版、結果還沒重算的狀態），
+        // 惰性補算：情境定義留在 filter_scenario，但 filter_hit 已清空（模擬開啟案件時規則升版、結果還沒重算的狀態），
         // 呼叫 filterHitsPage 取頁前應重用 materializer 補算後再回傳，且筆數仍等於獨立重算結果。
         using var host = new HandlerTestHost();
         var ctx = await DemoProjectPipeline.SetupAsync(host);
         await host.DispatchAsync("filter.commit", ScenarioPayload("非授權編製人員"));
 
         // 結果要用產品本身的流程讓它失效，同時保留情境定義，所以這裡不直接手動刪表。
-        // 上游修改會清除下游，改行事曆會連情境一起清掉，所以這裡改用開案時規則升版的方式整批取代情境。
+        // 上游修改會清除下游，改行事曆會連情境一起清掉，所以這裡改用開啟案件時規則升版的方式整批取代情境。
         await SavedScenarioReplay.ReplaceLikeRuleUpgradeAsync(host, ctx.ProjectId);
         Assert.Equal(0, await DemoProjectPipeline.QueryScalarAsync(host, ctx.ProjectId,
             "SELECT COUNT(*) FROM filter_hit;"));

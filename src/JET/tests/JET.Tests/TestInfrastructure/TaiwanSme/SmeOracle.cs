@@ -2,7 +2,7 @@ namespace JET.Tests.TestInfrastructure.TaiwanSme;
 
 /// <summary>
 /// 依產生器自己的資料與規則文字，獨立算出 JET 應該選到哪些分錄。只用 LINQ 逐筆判斷，
-/// 不呼叫 JET 的任何計算。種子流程拿這些答案和 JET 的實際結果逐筆比對。
+/// 不呼叫 JET 的任何計算。<see cref="SmePipeline"/> 拿這些答案和 JET 的實際結果逐筆比對。
 /// 規則出處：AuditCore GlRulePredicates 的述詞說明。
 /// </summary>
 internal sealed class SmeOracle

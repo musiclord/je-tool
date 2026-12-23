@@ -20,14 +20,14 @@ internal sealed class ProjectCreateFactsPort(
         IProjectCreateBackendAttempt? backendAttempt = null;
         var lockAcquiredThisCall = false;
 
-        // 檔案鎖要先讀到 project.json，所以先發布設定檔。取得一把「本次新建」的案件鎖之後才建立資料庫。
+        // 案件資料夾要已經存在才能取得案件鎖，所以先發布設定檔。確認案件鎖是這次呼叫新取得的之後，才建立資料庫。
         try
         {
             await projectStore.CreateAsync(document, cancellationToken);
         }
         catch (ProjectStoreCollisionException exception)
         {
-            // JsonFileProjectStore 的同名檢查也擋得住兩個建案在檢查過後同時發布的情形。
+            // JsonFileProjectStore 的同名檢查也擋得住兩個建立案件的操作在檢查過後同時發布的情形。
             // 錯誤要標在畫面的哪個欄位由這裡決定：這裡知道名稱是使用者填的還是系統產生的，通用的 project store 不知道。
             throw new JetActionException(
                 JetErrorCodes.InvalidPayload,
@@ -58,8 +58,8 @@ internal sealed class ProjectCreateFactsPort(
             }
             if (lockOutcome is not LockOutcome.Acquired { NewlyAcquired: true })
             {
-                // 新案件不能沿用同一個帳號已經持有的鎖，一定要是這次新取得的。前一次建案釋放鎖失敗時鎖還留著，
-                // 這裡直接丟出例外，後一次建案才不會拿著那把會隨前一次回復而消失的鎖繼續建案。
+                // 新案件不能沿用同一個帳號已經持有的鎖，一定要是這次新取得的。前一次建立案件釋放鎖失敗時鎖還留著，
+                // 這裡直接丟出例外，後一次建立案件才不會拿著那把會隨前一次回復而消失的鎖繼續建立案件。
                 throw new ProjectCreateExistingWorkLockException();
             }
             lockAcquiredThisCall = true;
@@ -92,12 +92,12 @@ internal sealed class ProjectCreateFactsPort(
         await facts.BackendAttempt.CommitAsync(cancellationToken);
         try
         {
-            // 資料庫建好、建案確定之後才刪建案中的標記。
+            // 資料庫建好、確定案件建立成功之後才刪「建立中」標記。
             await projectStore.CompleteCreateAsync(facts.Document.ProjectId, cancellationToken);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            // 建案已經完成，標記刪不掉不影響結果。下次開案確認資料庫已經建好後會再刪一次。
+            // 案件已經建立完成，標記刪不掉不影響結果。下次開啟案件確認資料庫已經建好後會再刪一次。
         }
     }
 
@@ -120,7 +120,7 @@ internal sealed class ProjectCreateFactsPort(
     {
         var cleanupFailed = false;
 
-        // 案件鎖必須先釋放，再回復資料庫。順序反過來的話，同一個帳號等待中的建案可能先繼承舊鎖，隨後又被這次的釋放刪掉。
+        // 案件鎖必須先釋放，再回復資料庫。順序反過來的話，同一個帳號等待中的建立案件操作可能先繼承舊鎖，隨後又被這次的釋放刪掉。
         if (lockAcquiredThisCall)
         {
             try
@@ -160,7 +160,7 @@ internal sealed class ProjectCreateFactsPort(
         }
         catch (Exception)
         {
-            // 案件資料夾刪不掉時不往外丟，免得蓋掉原本建案失敗的例外。
+            // 案件資料夾刪不掉時不往外丟，免得蓋掉原本建立案件失敗的例外。
         }
     }
 }

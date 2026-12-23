@@ -9,9 +9,9 @@ namespace JET.Tests.AuditCore;
 // 預期值是規則需求表的句子，缺幾項就依表列順序各寫一句。
 public sealed class PrescreenProceduresTests
 {
-    private const string ApprovalDateMissing = "「傳票核准日」尚未選擇來源欄，請回第三步欄位配對補上。";
-    private const string HolidayCalendarMissing = "尚未上傳國定假日清單，請先在第二步「國定假日與補班日」上傳。";
-    private const string PrepStartDateMissing = "尚未填寫期末財報準備日，請先在第一步按「修改案件資料」填寫。";
+    private const string ApprovalDateMissing = "「傳票核准日」尚未選擇來源欄，請回「欄位配對」補上。";
+    private const string HolidayCalendarMissing = "尚未上傳國定假日清單，請先到「匯入資料」的「國定假日與補班日」上傳。";
+    private const string PrepStartDateMissing = "尚未填寫期末財報準備日，請先到「建立案件」按「修改案件資料」填寫。";
 
     [Fact]
     public void Plan_WithoutAccountMapping_MarksUnexpectedPairNotApplicable()
@@ -19,13 +19,13 @@ public sealed class PrescreenProceduresTests
         var verdict = Verdict(Plan(Snapshot(hasAccountMapping: false)), "unexpected_account_pair");
 
         Assert.False(verdict.IsApplicable);
-        Assert.Equal("科目配對中尚無任何科目設定分類，請先在第四步設定。", verdict.NaReason);
+        Assert.Equal("科目配對中尚無任何科目設定分類，請先到「資料驗證與測試」設定。", verdict.NaReason);
     }
 
     // 缺收入分類與缺對方分類和第五步一樣各寫各的分類名稱，所以每組資料帶預期的原因。
     [Theory]
-    [InlineData(false, true, "科目配對中尚無歸類為「Revenue」的科目，請先在第四步設定。")]
-    [InlineData(true, false, "科目配對中尚無歸類為「Receivables」「Cash」或「Receipt in advance」的科目，請先在第四步設定。")]
+    [InlineData(false, true, "科目配對中尚無歸類為「Revenue」的科目，請先到「資料驗證與測試」設定。")]
+    [InlineData(true, false, "科目配對中尚無歸類為「Receivables」「Cash」或「Receipt in advance」的科目，請先到「資料驗證與測試」設定。")]
     public void Plan_WithoutRequiredAccountCategories_MarksUnexpectedPairNotApplicable(
         bool hasRevenue,
         bool hasCounterpart,
@@ -70,7 +70,7 @@ public sealed class PrescreenProceduresTests
         var verdict = Verdict(Plan(Snapshot(hasCreatedBy: false)), "preparer_summary");
 
         Assert.False(verdict.IsApplicable);
-        Assert.Equal("「傳票建立人員」尚未選擇來源欄，請回第三步欄位配對補上。", verdict.NaReason);
+        Assert.Equal("「傳票建立人員」尚未選擇來源欄，請回「欄位配對」補上。", verdict.NaReason);
     }
 
     [Fact]
@@ -79,15 +79,15 @@ public sealed class PrescreenProceduresTests
         var verdict = Verdict(Plan(Snapshot(hasAuthorizedPreparers: false)), "non_authorized_preparer");
 
         Assert.False(verdict.IsApplicable);
-        Assert.Equal("尚未匯入授權編製人員清單，請先在第二步匯入。", verdict.NaReason);
+        Assert.Equal("尚未匯入授權編製人員清單，請先到「匯入資料」匯入。", verdict.NaReason);
     }
 
     [Fact]
     public void Plan_WithoutApprovalDate_PreservesBothExistingReasons()
     {
-        // 缺傳票核准日時，兩個不同用途的原因都會寫出。
-        // 原因由規則需求表產生，核准側規則本身只寫缺什麼。「只檢查了總帳日期」是週末與假日卡合併原因時附上的，
-        // 所以第二個用途查卡片的核准側說明。
+        // 沒有配對傳票核准日，也沒有填期末財報準備日時，「期末財報準備日起核准之分錄」的原因會寫出缺這兩項，週末與假日的核准規則只寫缺核准日。
+        // 「只檢查了總帳日期」是週末卡與假日卡合併總帳日期與核准日兩條規則的原因時才加上的，
+        // 所以下面另外核對 ActivityReasons 傳回的核准側說明。
         var snapshot = Snapshot(hasApprovalDate: false, prepStartDate: null);
         var plan = Plan(snapshot);
 

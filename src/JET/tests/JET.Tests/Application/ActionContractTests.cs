@@ -594,7 +594,7 @@ public sealed class ActionContractTests(DemoProjectFixture fixture) : IClassFixt
         Assert.Equal(
             SuspiciousKeywordDefaults.Defaults,
             JsonShape.Arr(data, "suspiciousKeywordDefaults").EnumerateArray().Select(static word => word.GetString()!).ToArray());
-        // 前端合成案件與正式開案使用相同的比較方式、提示和金額基準。
+        // 前端合成案件與正式開啟案件使用相同的比較方式、提示和金額基準。
         var options = JsonShape.Obj(data, "fieldValueOptions");
         var expected = JsonElement.Parse(File.ReadAllText(TestRepositoryPaths.Fixture("field-value-options.json")));
         Assert.True(JsonElement.DeepEquals(expected, options), "第五步比較規則與前端測試夾具不同。");
@@ -610,7 +610,7 @@ public sealed class ActionContractTests(DemoProjectFixture fixture) : IClassFixt
         JsonShape.HasExactKeys(
             glMapping,
             "mapping", "amountMode", "approvalDateMode", "postingStatusPolicy",
-            "manualAutoPolicy", "rdeFields", "fillDownFields", "fillDownCount", "sourceBatchId", "committedUtc", "availableGlFields",
+            "manualAutoPolicy", "projectedRowCount", "rdeFields", "fillDownFields", "fillDownCount", "sourceBatchId", "committedUtc", "availableGlFields",
             // neverBlankGlFields：第五步依後端算好的清單，不替 GL 中一定有值的欄位提供「空白」的比較方式。
             "neverBlankGlFields",
             // zerosThreshold：尾數 0 的個數照舊版由 GL 算出，第四步卡片與第五步「尾數連續多個 0」的預設讀這裡。
@@ -628,7 +628,10 @@ public sealed class ActionContractTests(DemoProjectFixture fixture) : IClassFixt
         Assert.Contains("glDate", JsonShape.Arr(glMapping, "neverBlankGlFields").EnumerateArray().Select(static field => field.GetString()));
         var tbMapping = JsonShape.Obj(mapping, "tb");
         JsonShape.HasExactKeys(
-            tbMapping, "mapping", "changeMode", "sourceBatchId", "committedUtc");
+            tbMapping, "mapping", "changeMode", "projectedRowCount", "sourceBatchId", "committedUtc");
+        // projectedRowCount：重新開啟案件後，第三步摘要照樣顯示 GL 與 TB 的筆數。
+        Assert.Equal(JsonValueKind.Number, glMapping.GetProperty("projectedRowCount").ValueKind);
+        Assert.Equal(JsonValueKind.Number, tbMapping.GetProperty("projectedRowCount").ValueKind);
 
         var categorySnapshot = JsonShape.Obj(data, "accountCategory");
         JsonShape.HasExactKeys(categorySnapshot, "revision", "categories");
@@ -678,7 +681,7 @@ public sealed class ActionContractTests(DemoProjectFixture fixture) : IClassFixt
         });
         var filterResultRef = data.GetProperty("filterResultRef");
         Assert.Contains(filterResultRef.ValueKind, new[] { JsonValueKind.Null, JsonValueKind.Object });
-        // 開案時用目前規則檢查已儲存情境的結果。這個 seed 已是目前版本，所以是 current。
+        // 開啟案件時用目前規則檢查已儲存情境的結果。這個 seed 已是目前版本，所以是 current。
         var scenarioCheck = JsonShape.Obj(data, "filterScenarioCheck");
         JsonShape.HasExactKeys(scenarioCheck, "status", "recalculatedCount", "problems");
         Assert.Equal("current", scenarioCheck.GetProperty("status").GetString());

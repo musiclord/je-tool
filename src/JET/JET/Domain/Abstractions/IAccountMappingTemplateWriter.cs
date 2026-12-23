@@ -6,9 +6,8 @@ namespace JET.Domain;
 /// 使用者填好 C 欄後，同一個檔案可以直接用 <c>import.accountMapping.fromFile</c> 匯入。
 /// 範本的標頭和匯入認得的標頭相同，測試會檢查寫出後再匯入的結果。
 ///
-/// 介面放在 Domain、實作放在 Infrastructure，和底稿寫出程式的放法相同。Infrastructure 引用 Domain 是正常的依賴方向，
-/// 所以實作不必列進「Infrastructure 可以依賴 Application」的例外清單。這個介面不要放到 Application 的 Ports，
-/// IDemoFileWriter 就是放在那裡，所以它的實作才需要列進例外清單。
+/// 介面放在 Domain、實作放在 Infrastructure，和底稿寫出程式的放法相同。Infrastructure 不能引用 Application，
+/// 所以由 Infrastructure 實作的介面不要放到 Application 的 Ports。
 /// 實作先複製固定範本，再用 Open XML 重寫 AccountMapping 與 List 兩張工作表。C 欄的分類下拉選單取 List 工作表的分類名稱。
 /// <c>output</c> 由呼叫端負責開啟與關閉。寫出程式不會關閉它，呼叫端才能在寫完後讀取它的長度。
 /// </summary>

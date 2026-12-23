@@ -159,7 +159,7 @@ public sealed class PrescreenDirectTemplatePackageTests
         using var root = new TempProjectRoot();
         var database = new SqliteProjectDatabase(
             new JetProjectFolder(root.Path));
-        // 只有建案會建立案件資料庫，讀寫前的檢查不順便建表，所以照建案的做法先建表。
+        // 案件資料庫只在建立案件時產生，讀寫前的檢查不順便建表，所以照建立案件的做法先建表。
         await database.EnsureCreatedAsync("aggregate-width-project", CancellationToken.None);
         // R6 的標題沿用已確認 GL 配對裡的來源欄名，讓欄名忠實反映來源，
         // 所以 writer 層的 fixture 需要先存好配對狀態。
@@ -1112,6 +1112,30 @@ public sealed class PrescreenDirectTemplatePackageTests
         Assert.DoesNotContain("R3", sheetNames);
     }
 
+    // 第四步存下的原因句寫了要到哪個步驟補。報告是交給主管複核的文件，只寫為什麼沒有執行。
+    [Fact]
+    public async Task Summary_NotApplicableReasonLeavesOutTheScreenInstruction()
+    {
+        using var workbook = new XLWorkbook(new MemoryStream(
+            await WriteSummaryWithEveryOutcomeAsync("科目配對中尚無任何科目設定分類，請先到「資料驗證與測試」設定。"),
+            writable: false));
+
+        Assert.Equal(
+            "N/A（科目配對中尚無任何科目設定分類）",
+            workbook.Worksheet("Pre-screening_Report").Cell("D10").GetString());
+    }
+
+    // 傳票核准日的原因句跟著預篩選結果存在案件裡。較早版本存下的句子，下一步的寫法不同，報告仍寫舊版 JET 的原句。
+    [Fact]
+    public async Task Summary_ApprovalDateReasonStoredByAnEarlierVersion_UsesTheLegacySentence()
+    {
+        using var workbook = new XLWorkbook(new MemoryStream(
+            await WriteSummaryWithEveryOutcomeAsync(approvalDateReason: "「傳票核准日」尚未選擇來源欄，請回第三步欄位配對補上。"),
+            writable: false));
+
+        Assert.Equal("沒有設定傳票核准日欄位", workbook.Worksheet("Pre-screening_Report").Cell("D8").GetString());
+    }
+
     // 摘要頁照範本只有 14 列：第 8 到 13 列是六項預先篩選程序，第 14 列是空白摘要，JET 不另外加列。
     // JET 只寫表頭的 E1、E2、E4、E5，第 8 列與第 11 列的說明，以及第 8 到 14 列的狀態、結果、傳票數量與分錄筆數。
     // 其他格子的內容和範本相同。
@@ -1194,7 +1218,9 @@ public sealed class PrescreenDirectTemplatePackageTests
         }
     }
 
-    private static async Task<byte[]> WriteSummaryWithEveryOutcomeAsync()
+    private static async Task<byte[]> WriteSummaryWithEveryOutcomeAsync(
+        string accountPairReason = "測試未執行",
+        string approvalDateReason = "「傳票核准日」尚未選擇來源欄，請回「欄位配對」補上。")
     {
         using var host = new HandlerTestHost();
         var projectId = await ReportExportFixture.SetupProjectAsync(host);
@@ -1202,9 +1228,9 @@ public sealed class PrescreenDirectTemplatePackageTests
             new JetProjectFolder(host.ProjectsRoot));
         var writer = CreateWriter(database, new LocalPrescreenPageRepository(database));
         var projection = new PrescreenReportProjection(
-            PrepPeriodApproval: new("na", "「傳票核准日」尚未選擇來源欄，請回第三步欄位配對補上。"),
+            PrepPeriodApproval: new("na", approvalDateReason),
             SuspiciousKeywords: new("V", null, 0),
-            UnexpectedAccountPair: new("na", "測試未執行"),
+            UnexpectedAccountPair: new("na", accountPairReason),
             TrailingZeros: new("V", null, 2),
             PreparerSummary: new("V", null, 1),
             RareAccounts: new("V", null, 2),
@@ -1257,7 +1283,7 @@ public sealed class PrescreenDirectTemplatePackageTests
         using var root = new TempProjectRoot();
         var database = new SqliteProjectDatabase(
             new JetProjectFolder(root.Path));
-        // 照建案的做法先建表。
+        // 照建立案件的做法先建表。
         await database.EnsureCreatedAsync("manual-column-project", CancellationToken.None);
         await new LocalMappingStateStore(database).SaveAsync(
             "manual-column-project",

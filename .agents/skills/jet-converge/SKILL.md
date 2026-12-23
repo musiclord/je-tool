@@ -16,8 +16,7 @@ description: "Use only when the user explicitly invokes $jet-converge to reconci
 
 ## 不可跨越的界線
 
-- 本 skill 只做查證、訪談、比較、裁決與必要的文件回寫。除非使用者在收斂後另行要求，不寫產品程式、
-  不建 issue、不 stage、不 commit、不 push。
+- 訪談只做查證、比較、釐清使用者的決定與必要的文件回寫。建立 issue 或執行 Git 交付仍須使用者明確授權。
 - 對話、本機記憶、task 摘要與歷史文件是線索，不是現行規格。每項結論都要回到目前程式、測試、現行文件
   或使用者本輪明示裁定。
 - 不把所有想法升格為需求。沒有來源、已被取代、重複或偏離核心業務的項目，要照實分類。
@@ -109,4 +108,5 @@ description: "Use only when the user explicitly invokes $jet-converge to reconci
 `docs/development-status.md`，且必須保留背景、目前邊界與重啟條件。已被取代但仍有解釋價值的內容才進
 `docs/history/`。
 
-到此停止。實作、驗證與 Git 交付需要使用者後續明示。
+使用者確認共同理解後，依 `.agents/harness/convergence-and-memory.md` 的「停止條件」處理。
+只要求整理時就交付整理結果。原任務已授權開發時，繼續完成該範圍的實作與驗證。

@@ -114,6 +114,25 @@ function Get-MarkdownLinks {
     return $links
 }
 
+function Test-MarkdownEntry {
+    # PowerShell 隨附的 Markdown 解析器能區分一般文字、連結、圖片、程式碼和 HTML 註解。
+    param([string] $Text, [string] $Expected, [switch] $Link)
+
+    if ([string]::IsNullOrWhiteSpace($Text)) { return $false }
+    $lines = $Text -split "\r?\n"
+    $document = ConvertFrom-Markdown -InputObject $Text
+    foreach ($item in [Markdig.Syntax.MarkdownObjectExtensions]::Descendants($document.Tokens)) {
+        if ($Link) {
+            if ($item -is [Markdig.Syntax.Inlines.LinkInline] -and -not $item.IsImage -and
+                [Uri]::UnescapeDataString(([string]$item.Url -split '#', 2)[0]) -ceq $Expected) { return $true }
+        }
+        elseif ($item -is [Markdig.Syntax.Inlines.LiteralInline] -and $lines[$item.Line].Trim() -ceq $Expected) {
+            return $true
+        }
+    }
+    return $false
+}
+
 function Find-SizeRule {
     # 依序比對，第一條符合的規則決定上限：「*」符合所有檔，結尾是「/」的符合整個目錄，其餘要完全相同。
     param([object[]] $Rules, [string] $RelativePath)
@@ -521,7 +540,12 @@ try {
         if (-not $fileText.ContainsKey($markerFile)) {
             continue
         }
-        if (-not $fileText[$markerFile].Contains([string]$marker.text, [StringComparison]::Ordinal)) {
+        $found = if ($marker['markdownLine']) {
+            Test-MarkdownEntry -Text $fileText[$markerFile] -Expected $marker.text
+        } else {
+            $fileText[$markerFile].Contains([string]$marker.text, [StringComparison]::Ordinal)
+        }
+        if (-not $found) {
             $errors.Add([ordered]@{
                 code = 'required_marker_missing'
                 file = $markerFile
@@ -591,9 +615,13 @@ try {
         $targetFull = [IO.Path]::GetFullPath((Join-Path $repositoryFull $targetRelative))
         $sourceDirectory = Split-Path -Parent ([IO.Path]::GetFullPath((Join-Path $repositoryFull $referenceFile)))
         $relativeFromSource = [IO.Path]::GetRelativePath($sourceDirectory, $targetFull).Replace('\', '/')
-        $mentioned = $fileText[$referenceFile].Contains($targetRelative, [StringComparison]::Ordinal) -or
-            $fileText[$referenceFile].Contains($relativeFromSource, [StringComparison]::Ordinal)
-        if (-not $mentioned) {
+        $mentioned = if ($reference['markdownLink']) {
+            Test-MarkdownEntry -Text $fileText[$referenceFile] -Expected $relativeFromSource -Link
+        } else {
+            $fileText[$referenceFile].Contains($targetRelative, [StringComparison]::Ordinal) -or
+                $fileText[$referenceFile].Contains($relativeFromSource, [StringComparison]::Ordinal)
+        }
+        if (-not $mentioned -and -not $reference['markdownLink']) {
             foreach ($link in (Get-MarkdownLinks -Text $fileText[$referenceFile])) {
                 $candidate = ([string]$link.Target -split '#')[0]
                 if ([string]::IsNullOrEmpty($candidate)) { continue }
@@ -661,17 +689,44 @@ try {
         $otherRulings = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
         $sections = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
         $section = ''
-        foreach ($line in ($fileText[$referenceRulingsFile] -split "\r?\n")) {
-            $heading = [regex]::Match($line, '^##\s+(.+?)\s*$')
-            if ($heading.Success) {
-                $section = $heading.Groups[1].Value
+        $firstLine = @{}
+        $inRulingTable = $false
+        $rulingLines = $fileText[$referenceRulingsFile] -split "\r?\n"
+        # 解析器會在最後附上一個收集連結定義的區塊，行號固定是 0。留著它，最後一張表的結尾會算成第 0 行，整張表就讀不到。
+        $blocks = @((ConvertFrom-Markdown -InputObject $fileText[$referenceRulingsFile]).Tokens |
+            Where-Object { $_ -isnot [Markdig.Syntax.LinkReferenceDefinitionGroup] })
+        for ($index = 0; $index -lt $blocks.Count; $index++) {
+            $block = $blocks[$index]
+            $start = $rulingLines[$block.Line]
+            if ($block -is [Markdig.Syntax.HeadingBlock] -and $block.Level -eq 2) {
+                $section = $start -creplace '^##\s+|\s+$', ''
                 [void]$sections.Add($section)
-                continue
             }
-            $row = [regex]::Match($line, '^\|\s*(\d{4}-\d{2}-\d{2}-\d{2})\s*\|')
-            if (-not $row.Success) { continue }
-            if ($excludedSections -ccontains $section) { [void]$otherRulings.Add($row.Groups[1].Value) }
-            else { [void]$currentRulings.Add($row.Groups[1].Value) }
+            # 總表有些資料列與上一列之間隔著空行，解析器會把這些續列當成段落。
+            if ($block -is [Markdig.Extensions.Tables.Table]) {
+                $inRulingTable = $start -cmatch '^\|\s*編號\s*\|\s*(裁定|原本的裁定|做法)\s*\|'
+            }
+            elseif ($block -isnot [Markdig.Syntax.ParagraphBlock] -or -not $start.StartsWith('|')) {
+                $inRulingTable = $false
+            }
+            if (-not $inRulingTable) { continue }
+            $end = if ($index + 1 -lt $blocks.Count) { $blocks[$index + 1].Line } else { $rulingLines.Count }
+            for ($lineIndex = $block.Line; $lineIndex -lt $end; $lineIndex++) {
+                if ($rulingLines[$lineIndex] -cnotmatch '^\|\s*(\d{4}-\d{2}-\d{2}-\d{2})\s*\|') { continue }
+                $id = $Matches[1]
+                if ($firstLine.ContainsKey($id)) {
+                    $errors.Add([ordered]@{
+                        code = 'ruling_id_duplicate'
+                        file = $referenceRulingsFile
+                        line = $lineIndex + 1
+                        firstLine = $firstLine[$id]
+                        ruleId = [string]$rulingReferences.id
+                        target = $id
+                    })
+                } else { $firstLine[$id] = $lineIndex + 1 }
+                if ($excludedSections -ccontains $section) { [void]$otherRulings.Add($id) }
+                else { [void]$currentRulings.Add($id) }
+            }
         }
         foreach ($excluded in $excludedSections) {
             if (-not $sections.Contains([string]$excluded)) {

@@ -262,7 +262,7 @@ public sealed class FilterScenarioSaveBranchTests
         var projectId = await PrepareAsync(host, provider);
         await SaveAsync(host, null, null, Scenario("情境甲", "debit"));
         await SaveAsync(host, null, null, Scenario("情境乙", "credit"));
-        // 情境乙仍是目前版本，只是條件用的欄位已不在配對裡：開案與儲存都會把它列為待修。
+        // 情境乙仍是目前版本，只是條件用的欄位已不在配對裡：開啟案件與儲存都會把它列為待修。
         var invalid = JsonNode.Parse((await ReadScenariosAsync(host, projectId, provider))[1].DefinitionJson)!.AsObject();
         invalid["groups"]![0]!["conditions"]!.AsArray().Insert(0, JsonNode.Parse(
             "{\"join\":\"AND\",\"type\":\"fieldValue\",\"fieldId\":\"" + UnknownRdeFieldId + "\",\"operator\":\"isBlank\"}"));

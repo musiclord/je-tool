@@ -777,12 +777,98 @@ try {
             -Message 'Mutation must reject scope, configuration and timeout errors before tool execution.'
     }
     $scenarioNames.Add('MutationUsageBoundary')
+
+    # New-JetTestArguments 收到大於 0 的 MaxThreads 時才加 --max-threads。使用者沒有指定時的預設值由呼叫端先算好，在後面核對。
+    $threadArguments = & $harnessModule {
+        param($Registry)
+        $common = @{ ResultsDirectory = 'synthetic'; MinimumExpectedTests = 1; Registry = $Registry; Parallelism = 'Collections' }
+        [pscustomobject]@{
+            Default = @(New-JetTestArguments @common)
+            Limited = @(New-JetTestArguments @common -MaxThreads 3)
+        }
+    } $registry
+    Assert-Contract -Condition ($threadArguments.Default -cnotcontains '--max-threads') `
+        -Message 'Without MaxThreads the test program must keep its own thread default.'
+    $threadIndex = [Array]::IndexOf($threadArguments.Limited, '--max-threads')
+    Assert-Contract -Condition ($threadIndex -ge 0 -and $threadArguments.Limited[$threadIndex + 1] -ceq '3' -and
+        ((@($threadArguments.Limited | Where-Object { $_ -cne '--max-threads' -and $_ -cne '3' }) -join '|') -ceq
+            ($threadArguments.Default -join '|'))) `
+        -Message 'MaxThreads must add only --max-threads and its value to the test arguments.'
+    # 沒有指定 MaxThreads 時，會執行測試的命令也要有上限，電腦才留得出執行緒給使用者。
+    $defaultThreads = & $harnessModule {
+        foreach ($processors in @(1, 2, 8, 16, 64)) { Get-JetDefaultMaxThreads -ProcessorCount $processors }
+    }
+    Assert-Contract -Condition (($defaultThreads -join ',') -ceq '1,1,4,6,6') `
+        -Message "The default must leave at least half of the processors free and stop at six: $($defaultThreads -join ',')"
+    # 新增的路線漏傳 MaxThreads 時，那條路線會照樣吃滿 CPU，所以核對每一個呼叫都有帶。
+    $threadConsumers = @('Invoke-JetTestStep', 'Invoke-JetExcelFixtureStep', 'Invoke-JetPublicFrontendSteps', 'Invoke-JetReleaseCandidateChildStep')
+    $threadCalls = @(foreach ($sourcePath in $harnessModuleSourcePaths) {
+            $sourceAst = [Management.Automation.Language.Parser]::ParseFile($sourcePath, [ref]$null, [ref]$null)
+            $sourceAst.FindAll({ param($node) $node -is [Management.Automation.Language.CommandAst] -and
+                    $threadConsumers -ccontains $node.GetCommandName() }, $true)
+        })
+    $callsWithoutThreads = @($threadCalls | Where-Object {
+            @($_.CommandElements | Where-Object {
+                    $_ -is [Management.Automation.Language.CommandParameterAst] -and $_.ParameterName -ceq 'MaxThreads' }).Count -ne 1 })
+    Assert-Contract -Condition (@($threadCalls | ForEach-Object { $_.GetCommandName() } | Sort-Object -Unique).Count -eq $threadConsumers.Count -and
+        $callsWithoutThreads.Count -eq 0) `
+        -Message "Every step that runs tests must receive MaxThreads: $(@($callsWithoutThreads | ForEach-Object { "$($_.GetCommandName()) line $($_.Extent.StartLineNumber)" }) -join ', ')"
+    # ReleaseCandidate 只把 MaxThreads 交給會執行測試的子命令，其他子命令收到時會因參數不適用而失敗。
+    $candidateThreads = & $harnessModule {
+        param($Registry)
+        function Invoke-JetChildStep {
+            param($RepositoryRoot, $RunDirectory, $Name, $FileName, $Arguments, $DisplayCommand, $MaximumCapturedBytes,
+                $TimeoutSeconds, $WorkingDirectory, $EnvironmentVariablesToRemove, $SensitiveValuesToRedact)
+            # 回報逾時，讓子步驟不必讀取收據就返回。
+            [ordered]@{ name = $Name; status = 'blocked'; classification = [ordered]@{ reason = $null }
+                process = [ordered]@{ timedOut = $true; cancelled = $false }
+                arguments = ($Arguments -join ' '); display = ($DisplayCommand -join ' ') }
+        }
+        foreach ($threads in @(0, 2)) {
+            foreach ($definition in @($Registry.releaseCandidateSettings.steps)) {
+                $child = Invoke-JetReleaseCandidateChildStep -RepositoryRoot 'synthetic' -SnapshotRoot 'synthetic' `
+                    -RunDirectory 'synthetic' -Definition $definition -Registry $Registry -TimeoutSeconds 300 -MaxThreads $threads
+                [pscustomobject]@{ Command = [string]$definition.command; Threads = $threads
+                    Passed = $child.arguments.Contains('-MaxThreads 2', [StringComparison]::Ordinal)
+                    Shown = $child.display.Contains('-MaxThreads 2', [StringComparison]::Ordinal)
+                    Mentioned = ($child.arguments + $child.display).Contains('MaxThreads', [StringComparison]::Ordinal) }
+            }
+        }
+    } $registry
+    Assert-Contract -Condition (@($candidateThreads | Where-Object { $_.Threads -eq 0 -and $_.Mentioned }).Count -eq 0) `
+        -Message 'ReleaseCandidate must not mention MaxThreads when it was not given.'
+    Assert-Contract -Condition ((@($candidateThreads | Where-Object { $_.Threads -eq 2 -and $_.Passed -and $_.Shown } |
+                    ForEach-Object Command) -join ',') -ceq 'Public,Package,Gui,Excel' -and
+        @($candidateThreads | Where-Object { $_.Threads -eq 2 -and $_.Mentioned }).Count -eq 4) `
+        -Message 'ReleaseCandidate must pass MaxThreads only to the children that run tests.'
+    foreach ($threadUsage in @(
+            @('-Command', 'Restore', '-MaxThreads', '2'),
+            @('-Command', 'Build', '-MaxThreads', '2'),
+            @('-Command', 'Documentation', '-MaxThreads', '2'),
+            @('-Command', 'Contract', '-MaxThreads', '2'),
+            @('-Command', 'Mutation', '-Configuration', 'Release', '-MaxThreads', '2'),
+            @('-Command', 'Focused', '-Filter', 'ScaffoldTests', '-MaxThreads', '0'),
+            @('-Command', 'Focused', '-Filter', 'ScaffoldTests', '-MaxThreads', '2.0x'),
+            @('-Command', 'Focused', '-Filter', 'ScaffoldTests', '-MaxThreads', 'unlimited'))) {
+        $rejectedThreads = Invoke-Runner -Label ('max-threads-usage-' + [Guid]::NewGuid().ToString('N')) -Arguments $threadUsage
+        Assert-Contract -Condition ($rejectedThreads.NativeExitCode -eq 3 -and $rejectedThreads.Envelope.status -ceq 'usage_error' -and
+            ([string]$rejectedThreads.Envelope.error.message).Contains('MaxThreads', [StringComparison]::Ordinal)) `
+            -Message "MaxThreads must be a positive integer on a command that runs tests: $($threadUsage -join ' ')"
+    }
+    $scenarioNames.Add('MaxThreadsBoundary')
     # The new read-only entry is tested alongside the existing runner contracts, without weakening them.
     $orientation = Invoke-Runner -Label 'context' -Arguments @('-Command', 'Context')
     Assert-Contract -Condition ($orientation.NativeExitCode -eq 0 -and $orientation.Envelope.status -ceq 'observed' -and
         $orientation.Envelope.readOnly -and -not [bool]$registry.commands.Context.requiresExclusiveLock) `
         -Message 'Context must provide read-only observations without becoming a test gate.'
     Assert-Contract -Condition (@($help.Envelope.commands) -ccontains 'Context') -Message 'Help must expose Context.'
+    $teamInput = '{"phase":"plan","members":[{"id":"one","writes":["tools/example.ps1"]},{"id":"two","writes":["tools/example.ps1"]}]}'
+    $teamObservation = Invoke-Runner -Label 'context-team' -Arguments @('-Command', 'Context', '-TeamJson', $teamInput)
+    Assert-Contract -Condition ($teamObservation.NativeExitCode -eq 0 -and $teamObservation.Envelope.status -ceq 'observed' -and
+        $teamObservation.Envelope.team.findings.code -ccontains 'write_conflict') -Message 'Forward the plan to Context and show conflicts without blocking.'
+    $wrongTeamCommand = Invoke-Runner -Label 'team-wrong-command' -Arguments @('-Command', 'Contract', '-TeamJson', $teamInput)
+    Assert-Contract -Condition ($wrongTeamCommand.NativeExitCode -eq 3 -and $wrongTeamCommand.Envelope.status -ceq 'usage_error') `
+        -Message 'Do not silently run a verification command with an ignored plan.'
     foreach ($specialized in @('MutationBoundary', 'OwnedProcessTree', 'FrontendMapping', 'Context')) {
         $run = Invoke-Runner -Label $specialized -Arguments @('-Command', 'Contract', '-ContractScenario', $specialized, '-TimeoutSeconds', '120')
         $scenarioNames.Add($specialized)
@@ -792,6 +878,12 @@ try {
         $specializedStep = @($specializedReceipt.steps | Where-Object name -CEQ 'contract-specialized')[0]
         Assert-Contract -Condition ($specializedStep.process.ownedProcessTree -and $specializedStep.process.cleanupSucceeded -and $specializedStep.process.belowNormalApplied) `
             -Message "$specialized must record owned process cleanup and below-normal priority."
+        if ($specialized -ceq 'FrontendMapping') {
+            # 這一次沒有帶 MaxThreads，收據裡的命令要有這台電腦的預設上限。
+            $expectedThreads = '-MaxThreads ' + (& $harnessModule { Get-JetDefaultMaxThreads })
+            Assert-Contract -Condition ((@($specializedStep.command) -join ' ').Contains($expectedThreads, [StringComparison]::Ordinal)) `
+                -Message "A command that runs tests must apply the default limit: $(@($specializedStep.command) -join ' ')"
+        }
     }
 
     $excelWrongConfiguration = Invoke-Runner -Label 'excel-wrong-configuration' -Arguments @(
@@ -905,6 +997,63 @@ try {
         $markerFixture.Report.status -ceq 'failed' -and
         $markerFixture.Report.errors[0].code -ceq 'required_marker_missing') `
         -Message 'A missing agent adapter marker must fail the documentation check.'
+
+    # 沿用實際入口規則。範例和說明仍提到每個檔名，但沒有可用的匯入或連結。
+    $adapterRules = Get-Content -LiteralPath (Join-Path $repositoryRoot 'tools/harness/documentation-check.json') -Raw -Encoding utf8 |
+        ConvertFrom-Json -AsHashtable
+    $adapterPolicy = [ordered]@{
+        schemaVersion = 2
+        files = @('AGENTS.md', 'CLAUDE.md', 'GEMINI.md', '.github/copilot-instructions.md', 'rulings.md')
+        forbiddenClaims = $documentationPolicy.forbiddenClaims
+        styleWarnings = $documentationPolicy.styleWarnings
+        manualReview = $documentationPolicy.manualReview
+        requiredMarkers = @($adapterRules.requiredMarkers | Where-Object id -CIn @('claude-imports-agents', 'gemini-imports-agents'))
+        requiredReferences = @($adapterRules.requiredReferences | Where-Object id -CEQ 'copilot-to-agents')
+        rulingReferences = @{
+            id = 'synthetic-number'; file = 'rulings.md'; roots = @('src'); extensions = @('.cs')
+            excludedSections = @('已被取代的裁定')
+        }
+    }
+    $adapterPolicyPath = Join-Path $documentationFixtureRoot 'documentation-adapter-check.json'
+    [IO.File]::WriteAllText($adapterPolicyPath, ($adapterPolicy | ConvertTo-Json -Depth 8), $utf8)
+    [void][IO.Directory]::CreateDirectory((Join-Path $documentationFixtureRoot '.github'))
+    [IO.File]::WriteAllText((Join-Path $documentationFixtureRoot 'AGENTS.md'), '# 規則', $utf8)
+    $claudePath = Join-Path $documentationFixtureRoot 'CLAUDE.md'
+    $geminiPath = Join-Path $documentationFixtureRoot 'GEMINI.md'
+    $copilotPath = Join-Path $documentationFixtureRoot '.github/copilot-instructions.md'
+    $rulingsFixturePath = Join-Path $documentationFixtureRoot 'rulings.md'
+    [IO.File]::WriteAllLines($claudePath, @('匯入 `@AGENTS.md`。', '<!--', '@AGENTS.md', '-->', '請看 @AGENTS.md'), $utf8)
+    [IO.File]::WriteAllLines($geminiPath, @('~~~~', '~~~', '@./AGENTS.md', '~~~~', '', '    @./AGENTS.md'), $utf8)
+    [IO.File]::WriteAllLines($copilotPath, @('AGENTS.md', '`[規則](../AGENTS.md)`', '<!-- [規則](../AGENTS.md) -->',
+            '```md', '[規則](../AGENTS.md)', '```', '![圖](../AGENTS.md)'), $utf8)
+    $numberRows = @(
+        '## 現行', '| 編號 | 裁定 |', '|:---|:---|', '| 2026-01-01-01 | 參考 2026-01-01-02 |', '',
+        '## 已被取代的裁定', '| 編號 | 原本的裁定 |', '|:---|:---|', '| 2026-01-01-01 | 舊規定 |', '',
+        '```', '| 編號 | 裁定 |', '|:---|:---|', '| 2026-01-01-01 | 範例 |', '```', '',
+        '<!--', '| 編號 | 做法 |', '|:---|:---|', '| 2026-01-01-01 | 範例 |', '-->', '',
+        '| 引用 | 用途 |', '|:---|:---|', '| 2026-01-01-01 | 查閱 |')
+    [IO.File]::WriteAllLines($rulingsFixturePath, $numberRows, $utf8)
+    $invalidAdapters = Invoke-DocumentationFixture -FixtureRoot $documentationFixtureRoot -PolicyPath $adapterPolicyPath `
+        -ReportPath (Join-Path $documentationFixtureRoot 'documentation-invalid-adapters.json') -Label 'documentation-invalid-adapters'
+    $adapterErrors = @($invalidAdapters.Report.errors | ForEach-Object { "$($_.code) $($_.file)" })
+    Assert-Contract -Condition ($invalidAdapters.NativeExitCode -eq 1 -and $adapterErrors.Count -eq 4 -and
+        $adapterErrors -ccontains 'required_marker_missing CLAUDE.md' -and $adapterErrors -ccontains 'required_marker_missing GEMINI.md' -and
+        $adapterErrors -ccontains 'required_reference_missing .github/copilot-instructions.md' -and
+        $adapterErrors -ccontains 'ruling_id_duplicate rulings.md') `
+        -Message 'Examples cannot replace agent entry points. Duplicate ruling identifiers must be reported across sections.'
+    $duplicate = @($invalidAdapters.Report.errors | Where-Object code -CEQ 'ruling_id_duplicate')[0]
+    Assert-Contract -Condition ($duplicate.firstLine -eq 4 -and $duplicate.line -eq 9 -and $duplicate.target -ceq '2026-01-01-01') `
+        -Message 'A duplicate identifier must point to both definitions.'
+
+    [IO.File]::AppendAllText($claudePath, "`n@AGENTS.md`n", $utf8)
+    [IO.File]::AppendAllText($geminiPath, "`n@./AGENTS.md`n", $utf8)
+    [IO.File]::AppendAllText($copilotPath, '請讀 [`AGENTS.md`](../AGENTS.md)。', $utf8)
+    $numberRows[8] = '| 2026-01-01-02 | 舊規定 |'
+    [IO.File]::WriteAllLines($rulingsFixturePath, $numberRows, $utf8)
+    $validAdapters = Invoke-DocumentationFixture -FixtureRoot $documentationFixtureRoot -PolicyPath $adapterPolicyPath `
+        -ReportPath (Join-Path $documentationFixtureRoot 'documentation-valid-adapters.json') -Label 'documentation-valid-adapters'
+    Assert-Contract -Condition ($validAdapters.NativeExitCode -eq 0 -and $validAdapters.Report.status -ceq 'passed') `
+        -Message 'Recognize active imports and the relative link. Ignore example tables and references to existing identifiers.'
 
     # 長度上限先只提醒，改成 error 後才失敗；裁定總表落實位置寫的檔案不存在時失敗。
     [IO.File]::WriteAllText(

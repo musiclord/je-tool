@@ -11,7 +11,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const vm = require('node:vm');
-const { usageJourneyFixture, remapAppFixture: baseRemapAppFixture, settle, plain, savedBlankDescription, validationResultData, remapPaper, readWwwroot } = require('./support/frontend-fixtures.cjs');
+const { usageJourneyFixture, remapAppFixture: baseRemapAppFixture, settle, plain, savedBlankDescription, validationResultData, remapPaper, remapPrescreen, readWwwroot } = require('./support/frontend-fixtures.cjs');
 
 // 這個檔案在 remapAppFixture 上多做兩件事，因為只有這裡用到，所以沒有收進共用的支援模組。
 // 它會載入流程總覽分析區需要的 overview-bi.js。renderContent 排統計數字時會讀 getComputedStyle，但 vm 沒有版面，所以讓它回傳不影響結果的固定值。
@@ -62,6 +62,68 @@ function buildState(f, { level, stalePaper = false }) {
 }
 
 function overviewOf(f) { const element = f.dom.element(); element.innerHTML = f.app.overviewHtml(f.state); return element; }
+
+test('a working paper without scenarios does not ask for a filter rerun or another save', () => {
+  const f = remapAppFixture();
+  buildState(f, { level: 4 });
+  f.store.setStepIndex(4);
+  f.store.setStepFlowCollapsed(true);
+  const value = key => overviewOf(f).querySelector('[data-overview-fact-key="' + key + '"] .overview-step-fact__value').textContent;
+  const summary = () => {
+    f.app.renderContent(f.state, f.store.STEPS[4]);
+    return f.$('.stepflow-item--current .stepflow-item__summary').textContent;
+  };
+  assert.equal(value('filter.saved-scenarios'), '0 個');
+  assert.doesNotMatch(value('filter.current-result'), /重新|已有結果|已匯出/);
+  assert.match(summary(), /設定並儲存篩選情境/);
+  const report = paper('without-scenarios', { scenarioRevision: null });
+  report.sourceRef.scenarioPositions = [];
+  f.store.setReports([report]);
+  for (const text of [summary(), value('filter.current-result')]) {
+    assert.match(text, /已匯出.*底稿/);
+    assert.match(text, /沒有.*儲存.*情境/);
+    assert.match(text, /不含.*篩選結果/);
+    assert.doesNotMatch(text, /重新|設定並儲存/);
+  }
+  f.store.setReports([{ ...report, stale: true }]);
+  assert.doesNotMatch(summary(), /已匯出/);
+});
+
+test('saved scenarios do not make a locked step clickable before validation is usable again', () => {
+  const f = remapAppFixture();
+  buildState(f, { level: 5 });
+  f.store.setStepIndex(3);
+  f.store.setResult('validate', null);
+  f.store.setStaleState({ validation: true });
+  f.app.renderStepNav(f.state, f.store.STEPS);
+  assert.equal(f.$('.toc-item[data-step-index="4"]').disabled, true);
+  assert.match(f.$('.toc-progress').textContent, /3\/6/);
+  assert.match(overviewOf(f).querySelectorAll('.overview-stage__status')[4].textContent, /等待前置步驟/);
+  f.app.renderContent(f.state, f.store.STEPS[3]);
+  assert.match(f.$('.stepflow-item--locked .stepflow-item__name').textContent, /進階條件篩選/);
+  f.store.setResult('validate', validationResultData('v2'));
+  f.app.renderStepNav(f.state, f.store.STEPS);
+  assert.equal(f.$('.toc-item[data-step-index="4"]').disabled, false);
+  assert.match(f.$('.toc-progress').textContent, /5\/6/);
+  assert.equal(f.state.filter.savedScenarios.length, 3);
+});
+
+test('the overview distinguishes an unusable prescreen result from an optional first run', () => {
+  const f = remapAppFixture();
+  buildState(f, { level: 4 });
+  f.store.setStepIndex(3);
+  const line = () => overviewOf(f).querySelector('[data-overview-fact-key="prescreen.current-result"]').textContent;
+  assert.match(line(), /尚未執行/);
+  f.store.setStaleState({ prescreen: true });
+  assert.match(line(), /選用.*無法沿用/);
+  f.store.setResult('prescreen', {
+    resultRef: { resultId: 'p1', generatedUtc: '2026-01-01T00:00:00Z' },
+    concentration: { status: 'NA' }, rulePeriod: { population: 2, rules: [] }
+  });
+  assert.match(line(), /已有結果/);
+  f.store.setStaleState({ prescreen: true });
+  assert.doesNotMatch(line(), /已有結果|尚未執行|2026/);
+});
 
 test('the workflow keeps six steps with mapping on its own and export last, and the table of contents lists exactly those', () => {
   const f = remapAppFixture();
@@ -184,6 +246,16 @@ test('exporting a workingPaper completes the case inside step six, and a re-run 
     'both versions stay in the history');
 });
 
+// 左側目錄、流程總覽與第六步用同一個完成判斷。前面的步驟失效時，第六步不會獨自顯示流程已完成。
+test('step six does not claim the case is complete while the sidebar treats the step as unfinished', () => {
+  const f = usageJourneyFixture('export', { redraw: true });
+  f.store.setReports([remapPaper('fresh')]);
+  assert.ok(f.$('.completion'), 'a current working paper completes the case');
+  f.store.setResult('validate', { resultRef: { resultId: 'v1' }, completenessTest: { eligibility: { isEligible: false, reason: '請按「重新執行驗證」' } } });
+  assert.equal(f.window.JetUi.stepComplete(f.state, 5), false);
+  assert.equal(f.$('.completion'), null);
+});
+
 test('a criteria report counts toward completion only when it covers every saved scenario, whatever is ticked for export', () => {
   const f = usageJourneyFixture('export', { redraw: true });
   const tags = () => f.$('.completion').querySelectorAll('.completion__tag').map(node => node.textContent);
@@ -204,6 +276,24 @@ test('a criteria report counts toward completion only when it covers every saved
   assert.equal(f.window.JetUi.stepGate(f.state, 5).ok, true, 'step six needs saved scenarios, not an intermediate report file');
 });
 
+// 完成摘要列出目前版本的預篩選報告、條件篩選報告與工作底稿，順序照產生的步驟。
+// 沒有產生，或預篩選已經重新執行而報告是舊的，就不列。
+test('the completion summary lists the prescreen report only when it belongs to the current prescreen result', () => {
+  const f = usageJourneyFixture('export', { redraw: true });
+  const output = () => f.$('.completion__tags').textContent;
+  const prescreen = resultId => ({ reportId: 'prescreen-' + resultId, kind: 'prescreenReport', fileName: 'prescreen.xlsx', fileState: 'asPublished', stale: false,
+    generatedUtc: '2026-01-01T00:00:00Z', sourceRef: { prescreenResultId: resultId } });
+  f.store.setResult('prescreen', remapPrescreen('p1'));
+  f.store.setReports([remapPaper('fresh'), criteria('criteria-all', [1, 2, 3]), prescreen('p1')]);
+  assert.equal(output(), '已產生預篩選報告、條件篩選報告、工作底稿');
+  f.store.setReports([remapPaper('fresh'), prescreen('p1')]);
+  assert.equal(output(), '已產生預篩選報告、工作底稿');
+  f.store.setReports([remapPaper('fresh'), prescreen('p0')]);
+  assert.equal(output(), '已產生工作底稿', 'a report of an earlier prescreen result is not listed');
+  f.store.setReports([remapPaper('fresh'), prescreen('p1')]); f.store.setStaleState({ prescreen: true }); f.store.touch();
+  assert.equal(output(), '已產生工作底稿', 'an outdated prescreen result has no current report');
+});
+
 test('the overview counts a criteria report as current only when it covers every saved scenario', () => {
   const f = remapAppFixture();
   buildState(f, { level: 6 }); f.store.setStepIndex(4);
@@ -215,7 +305,7 @@ test('the overview counts a criteria report as current only when it covers every
 });
 
 // 流程總覽第五步的「條件篩選」與「條件篩選報告」兩行，只在已儲存的情境有可用版本時寫出結果。
-// 開案檢查發現情境還要修改時，後端不給可用版本，這兩行就寫成需要重新執行與尚未產生。用字只比對意思。
+// 開啟案件檢查發現情境還要修改時，後端不給可用版本，這兩行就寫成需要重新執行與尚未產生。用字只比對意思。
 test('the overview filter result and criteria report lines show a result only while the saved scenarios have a usable version', () => {
   const f = remapAppFixture();
   buildState(f, { level: 6 }); f.store.setStepIndex(4);
@@ -238,7 +328,7 @@ test('the overview asks to reopen the case when saved scenario results cannot be
   f.store.setStepIndex(4);
   const value = () => overviewOf(f).querySelector('[data-overview-fact-key="filter.current-result"]').textContent;
   const next = () => overviewOf(f).querySelector('.overview-step-detail__attention').textContent;
-  assert.match(value(), /篩選情境已儲存.*無法讀取結果/);
+  assert.match(value(), /篩選情境已儲存，請重新開啟案件以讀取結果/);
   assert.doesNotMatch(value(), /需重新執行|已有結果/);
   assert.match(next(), /重新開啟案件/);
   f.store.setStepIndex(5);
@@ -367,7 +457,7 @@ test('a workingPaper tied to a result saved under a retired scope does not compl
 
 test('step six lists each saved scenario that still needs editing and keeps export off until they are fixed', () => {
   const f = usageJourneyFixture('export', { redraw: true });
-  // 開案檢查發現還有情境要修改時，後端不給可用版本（resultRef 是 null），並逐筆列出待修改的情境。這裡只核對清單結構與名稱。
+  // 開啟案件檢查發現還有情境要修改時，後端不給可用版本（resultRef 是 null），並逐筆列出待修改的情境。這裡只核對清單結構與名稱。
   f.store.setFilterResultRef(null);
   f.store.setFilterScenarioCheck({ status: 'needsEdit', recalculatedCount: 1,
     problems: [{ position: 1, name: '第一個', messages: ['合成原因一'] }, { position: 3, name: '第三個', messages: ['合成原因三'] }] });

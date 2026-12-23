@@ -151,14 +151,14 @@ public static class ProjectFolderMessages
         + "是較早版本的 JET 建立的，目前版本無法開啟，請刪除後重新建立案件並匯入資料。";
 
     /// <summary>
-    /// 本機案件的資料庫檔案不見了。只有建案會建立資料庫，開案與讀寫都不會默默建出空的資料庫，
+    /// 本機案件的資料庫檔案不見了。只有建立案件會建立資料庫，開啟案件與讀寫都不會默默建出空的資料庫，
     /// 案件清單比照無法開啟的案件列出這一句。下一步和設定檔無法讀取時相同。
     /// </summary>
     public static string DatabaseMissing(string projectName) =>
         $"案件「{projectName}」的資料庫檔案遺失，請從備份還原案件資料夾，或另建案件重新匯入。";
 
     /// <summary>
-    /// 建案的名稱和既有 DuckDB 或 SQL Server 案件的資料夾相同。這類案件不列在案件清單，JET 也不動它的資料夾，
+    /// 建立案件的名稱和既有 DuckDB 或 SQL Server 案件的資料夾相同。這類案件不列在案件清單，JET 也不動它的資料夾，
     /// 使用者要刪除時得自己到案件位置刪除。如果只說「已存在」，使用者在清單上會找不到原因。
     /// </summary>
     public static string RetiredProviderNameTaken(string projectName) =>

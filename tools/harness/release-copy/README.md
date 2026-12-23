@@ -4,12 +4,17 @@
 `je-tool-clean` 資料夾。發布副本是交給 GD 測試環境與公司私有 GitHub repo 的程式庫。它不帶 AI 工具的設定、
 驗證框架與開發紀錄，也不帶這台電腦的使用者名稱、帳號與信箱。
 
-首次 SAT 送審的主要版本是 `1.0.0.0`，詳細版本是 `1.0.0+d05ab`。
-工具從送審專案的 `JET/JET/Directory.Build.props` 讀取版號，從 `manifest.json` 的 `productCommit` 取得完整來源提交，
-再取出該次提交的程式、前端、範本與合成測試。詳細版本的提交縮寫須與完整來源相符。
+首次發布只用 `1.0.0.0`（裁定 2026-12-16-02）。私人提交識別碼只在 `je-tool` 用來指定來源，發布副本與 SAT 文件都不列出或解釋。
+工具從送審專案的 `JET/JET/Directory.Build.props` 讀取版號，依 `manifest.json` 的 `productCommit` 取出指定提交的程式、前端、範本與合成測試。
+現行工具仍要求產品版本附上來源提交的縮寫，單改版號會讓同步失敗。調整步驟見[首次發布只用版本號 1.0.0.0](../../../docs/specs/2026-11-30-next-release-feedback-plan.md#2026-12-16-首次發布只用版本號-1000)。
+
 SAT 文件另依 `manifest.json` 的 `satFormatCommit` 取自 2026-11-25 的定稿，再帶入首次送審的版本說明與測試紀錄。
 開發版繼續迭代。需要補充給審查人員的資料時，在這個儲存庫修改送審文件或交付設定，再用工具產生發布副本。
 SAT 流程中要改用開發版較新的提交當首次送審版本時，照下面「改指定首次送審的版本」做。
+
+2026-12-21 起，SAT 改以開發版為基礎，發布副本暫時停在原本送審的 `1.0.0+d05ab`，當作原本固定版本的參考。
+使用者確認開發版符合 SAT 標準並指示同步之前，提交推送開發版時不執行這個工具（裁定 2026-12-21-06）。
+使用者指示同步時，先照「改指定首次送審的版本」把來源改成當時的開發版提交，再照「提交推送時」同步。
 
 ## 檔案
 
@@ -45,6 +50,8 @@ pwsh -NoProfile -File tools/harness/release-copy/JetReleaseCopy.ps1 -Source Work
 例如技術文件可換成核准的修訂稿，複核活頁簿則設 `keepDestination`，保留 GD 原檔，略過寫入和暫存。
 
 ### 提交推送時
+
+這一節只在使用者指示同步發布副本時照做。平常提交推送只推這個儲存庫（裁定 2026-12-21-06）。
 
 1. 照 `AGENTS.md` 的 Git 規則提交並推送這個儲存庫。工具從已提交的檔案取送審補充，產品則固定取首次送審的提交。
 2. 把發布副本的提交訊息寫進 `local/` 底下的 UTF-8 文字檔，檔名自訂，例如 `local/release-message.txt`。
@@ -82,8 +89,7 @@ pwsh -NoProfile -File tools/harness/release-copy/JetReleaseCopy.ps1 -Source Work
 ## 改指定首次送審的版本
 
 SAT 流程進行中，如果需要把開發版之後的修改或新功能帶進首次送審，就改指定送審版本（裁定 2026-12-08-20）。開發版照常開發與驗證，
-確認沒有問題後，再把那個提交指定成新的首次送審版本。對公司來說，這仍然是首次提交：主要版本維持 `1.0.0.0`，
-詳細版本換成 `1.0.0+` 加上新提交的前五碼。要改用哪個提交由使用者決定，Agent 不自行更換。
+確認沒有問題後，由使用者指定新的首次送審提交。Agent 不自行更換。改指定後仍是首次發布，版號維持 `1.0.0.0`。
 
 這個流程會在這個儲存庫留下兩次提交，使用者 2026-12-08 已經接受（裁定 2026-12-08-49）。`manifest.json` 的 `productCommit` 要填一個已經存在的提交的完整雜湊，
 所以第 2 步先提交開發版的程式與送審文件，第 6 步再提交第 3 到第 5 步的修改，也就是指向它的發布副本設定、首次送審文件與新的裁定。
@@ -105,8 +111,7 @@ SAT 流程進行中，如果需要把開發版之後的修改或新功能帶進�
    送審版的程式和這個提交完全相同，所以這裡的桌面與 Excel 檢查也代表送審版。
 3. **改發布副本的設定。** 這一步的修改在第 6 步一起提交。
    - `manifest.json` 的 `productCommit` 和 `satFormatCommit` 都改成第 2 步提交的完整 40 碼。
-   - `root-files/JET/JET/Directory.Build.props` 的 `InformationalVersion` 和 `root-files/README.md` 的詳細版本，改成 `1.0.0+` 加新提交的前五碼。
-     工具會核對版本號裡的提交縮寫和 `productCommit` 是否一致，不一致就停下。
+   - 依上方計畫調整同步工具後，核對 `root-files/JET/JET/Directory.Build.props` 的 `InformationalVersion` 和 `root-files/README.md` 都只寫 `1.0.0.0`。
    - `submission-comments.json` 是對舊送審版程式的註解修正，行號換了提交就對不上。改成不帶任何檔案的清單：
      `files` 留空，`sourceSha256` 與 `resultSha256` 都填空內容的 SHA-256 值
      `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855`。
@@ -114,7 +119,7 @@ SAT 流程進行中，如果需要把開發版之後的修改或新功能帶進�
    放進 `tools/harness/sat-documents/first-submission/`，取代舊檔。
    改寫用的來源 `tools/harness/sat-documents/first-submission-source/` 也換成新版本的來源（裁定 2026-12-08-57）。
    - 測試結果與涵蓋率在新提交上照 Technical Document 第 12 節的三行命令重新量測。
-   - `git_code_changes_log.txt` 的第一行寫「首次提交：JET 1.0.0.0（詳細版本 1.0.0+前五碼）」。文件不寫完整的 commit ID（裁定 2026-12-09-01）。
+   - `git_code_changes_log.txt` 的第一行寫「首次提交：JET 1.0.0.0」（裁定 2026-12-16-02）。
    - Office 檔的敏感度標籤照目前首次送審文件的做法，從 2026-11-25 提交 `a941d9c` 的原檔搬回（裁定 2026-12-08-02）。
    - 改完用 `tools/harness/sat-documents/Update-WordFields.ps1` 更新 Word 的目錄與頁碼，再開啟每份文件核對。
 5. **更新寫著舊送審版本的地方，並新增裁定。** 新增一則裁定，引用使用者指定新提交的原話，取代 2026-12-03-02 指定的 `d05abf29`。
@@ -128,7 +133,7 @@ SAT 流程進行中，如果需要把開發版之後的修改或新功能帶進�
 6. **檢查、提交、同步。**
    1. 先用 `-Source WorkingTree -SkipTests` 確認發布副本的組成與掃描都通過，再跑 `tools/verify.ps1 -Command Documentation`。
    2. 照「提交推送時」提交推送這個儲存庫，再用 `-Mirror -CommitMessageFile -Push` 同步、提交並推送發布副本。
-      同步時工具會建置送審版，核對建置出的 JET 的詳細版本與檔案版本，不符就停下。
+      同步時工具會建置送審版，核對 `JET.exe` 的產品版本與檔案版本，不符就停下。
 
 ## 參數
 
@@ -154,10 +159,12 @@ SAT 流程進行中，如果需要把開發版之後的修改或新功能帶進�
 
 之後工具在 `artifacts/release-copy/` 底下工作，每次執行前清空，任何一步沒通過就停下並列出原因。
 
-1. 組成。照 `manifest.json` 把檔案複製到 `artifacts/release-copy/copy`：`src/JET` 放到 `JET/`，`docs/SAT` 照原路徑，
-   系統架構圖放到 `docs/architecture/system-architecture.png`，`data/` 只帶十份範例工作簿，`root-files/` 的內容放到根目錄。
+1. 依 `manifest.json` 在 `artifacts/release-copy/copy` 組成副本。`src/JET` 放到 `JET/`，`docs/SAT` 沿用原路徑。
+   `data/` 只帶十份範例工作簿，`root-files/` 的內容放到根目錄。
    `manifest.json` 的 `firstSubmissionDocuments` 列出要從 `tools/harness/sat-documents/first-submission/` 帶入的文件。
-   這些文件取代 11 月 25 日定稿裡的同名檔案。其他 SAT 附件沿用該次定稿。
+   這些文件取代 11 月 25 日定稿裡的同名檔案。系統架構圖取自指定送審版本，同時放在
+   `docs/architecture/system-architecture.png` 和 `docs/SAT/Diagrams/System Architecture.png`。
+   SAT 附件中的架構圖須與技術文件第 6 節的圖相同。其他附件沿用 11 月 25 日定稿。
    `Format-SubmissionComments.ps1` 依清單逐段核對並替換註解。整批檔案的原文和修改結果都符合記錄的 SHA-256 雜湊值，工具才寫入副本。
    `Format-SubmissionTests.ps1` 隨後整理合成測試的命名空間與特殊空白的寫法，並修正型別標註與 xUnit 寫法造成的建置警告。
    測試資料、案例數、預期值與斷言條件保持不變。

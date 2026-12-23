@@ -137,7 +137,7 @@
     warning.hidden = !unusual;
   }
 
-  // 查核期間建案後不能修改，年份明顯打錯時在送出前指出是哪一欄。
+  // 查核期間在建立案件後不能修改，年份明顯打錯時在送出前指出是哪一欄。
   // 兩句和後端 ProjectMetadataRules 的 PeriodStartYearOutOfRange、PeriodEndYearOutOfRange 一字不差。
   var periodYearMessages = {
     periodStart: '查核起始日的年份須在 1900 到 2100 之間',
@@ -169,9 +169,9 @@
     var values = metadataDraft.values;
     return '<form class="form" data-bind="project-update-form" data-motion-key="metadata-form">' +
       '<h3>修改案件資料</h3>' +
-      // 表單只放建案後還能改的三欄，案件名稱與查核期間在上方摘要唯讀顯示，所以不另外說明哪些欄不能改。
-      formRow('clientName', '客戶名稱', 'text', false, values.clientName) +
+      // 表單只放建立案件後還能改的三欄，案件名稱與查核期間在上方摘要唯讀顯示，所以不另外說明哪些欄不能改。
       formRow('projectCode', '案件編號', 'text', false, values.projectCode) +
+      formRow('clientName', '客戶名稱', 'text', false, values.clientName) +
       formRow('prepStartDate', '期末財報準備日', 'date', false, values.prepStartDate) +
       Ui.downstreamResetNoticeHtml(Store.getState()) +
       preparationWarningHtml() +
@@ -193,7 +193,7 @@
         clientName: project.clientName || '', projectCode: project.projectCode || '', prepStartDate: project.prepStartDate || ''
       } };
       Store.touch();
-      focusMetadata('[data-bind="project-update-form"] [name="clientName"]');
+      focusMetadata('[data-bind="project-update-form"] [name="projectCode"]');
     }); }
     var cancel = container.querySelector('[data-action="cancel-project-metadata"]');
     if (cancel) { cancel.addEventListener('click', function () {
@@ -288,6 +288,7 @@
         '</div>';
 
       Ui.bindStepFooter(container);
+      Ui.setStepEditing(container, metadataDraft);
       bindMetadataEditor(container, state.project);
       return;
     }

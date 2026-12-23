@@ -45,7 +45,7 @@ public sealed class ProjectCreateHandler : IApplicationActionHandler
             throw JetPayloadRejection.Create(JetErrorCodes.InvalidPayload, "database_provider_unsupported");
         }
 
-        // 案件的資料庫組在建案時就選定：建案過程與成功後的 session 都用這一組，不另外回頭讀 project.json。
+        // 案件的資料庫組在建立案件時就選定：建立案件的過程與成功後的 session 都用這一組，不另外回頭讀 project.json。
         var repositories = _repositoryCatalog.For(databaseProvider);
         var projectCreateFactsPort = repositories.ProjectCreateFacts;
 
@@ -97,7 +97,7 @@ public sealed class ProjectCreateHandler : IApplicationActionHandler
         }
 
         // 案件編號與客戶名稱是選填 metadata，沒有填時存空字串，清單與報告照樣讀得到。
-        // 這兩欄只是顯示用的資訊，空白時也不能擋住建案。
+        // 這兩欄只是顯示用的資訊，空白時也不能擋住建立案件。
         var projectCode = PayloadReader.GetOptionalString(payload, "projectCode")?.Trim() ?? string.Empty;
         var clientName = PayloadReader.GetOptionalString(payload, "clientName")?.Trim() ?? string.Empty;
 
@@ -169,9 +169,9 @@ public sealed class ProjectCreateHandler : IApplicationActionHandler
                 await _sessionDeparture.LeaveOtherProjectAsync(document.ProjectId);
             }
             _session.Enter(document.ProjectId, repositories);
-            // finalize 與 session 都完成後才結算建案。結算不理會請求取消，只做一次。
+            // finalize 與 session 都完成後才結算這次建立案件。結算不理會請求取消，只做一次。
             await projectCreateFactsPort.CompleteAsync(facts, CancellationToken.None);
-            // 建案確定之後才建立支援紀錄資料夾並記下這次開啟。之前失敗時，回復刪除案件資料夾不受紀錄檔影響。
+            // 確定案件建立成功之後才建立支援紀錄資料夾並記下這次開啟。之前失敗時，回復刪除案件資料夾不受紀錄檔影響。
             SupportCaseDiagnostics.CaseOpened(
                 _supportHistory, _logger, document.ProjectId, document.DatabaseProvider, createdNow: true);
             return response;
@@ -186,10 +186,10 @@ public sealed class ProjectCreateHandler : IApplicationActionHandler
             }
             catch (Exception)
             {
-                // 離開 session 失敗時不往外丟，保留原本完成建案或結算時的例外。
+                // 離開 session 失敗時不往外丟，保留原本在完成建立或結算時發生的例外。
             }
 
-            // 完成建案、建立回應、進入 session、結算這四步任何一步失敗，都走同一個回復流程，而且不理會請求取消：
+            // 完成建立案件、建立回應、進入 session、結算這四步任何一步失敗，都走同一個回復流程，而且不理會請求取消：
             // 先釋放這次取得的案件鎖，再回復資料庫，兩者都成功才刪除案件資料夾。
             await projectCreateFactsPort.RollbackAsync(facts, CancellationToken.None);
             throw;
@@ -197,7 +197,7 @@ public sealed class ProjectCreateHandler : IApplicationActionHandler
     }
 
     /// <summary>
-    /// 新案件在資料可靠性測試抽樣用的隨機種子，只在建案時用亂數產生一次。開案時補完中斷的建案也用這裡。
+    /// 新案件在資料可靠性測試抽樣用的隨機種子，只在建立案件時用亂數產生一次。開啟案件時補完建立到一半的案件也用這裡。
     /// Domain 不產生亂數，只規定種子的範圍。
     /// </summary>
     internal static long NewSampleSeed() =>

@@ -18,7 +18,7 @@ public interface IProjectDatabaseCheckpoint
     Task CheckpointAsync(string projectId, CancellationToken cancellationToken);
 
     /// <summary>
-    /// 離開案件、開案失敗與結束 JET 時呼叫。先併回並清空記錄檔，再關閉 JET 對這個案件資料庫的所有連線。
+    /// 離開案件、開啟案件失敗與結束 JET 時呼叫。先併回並清空記錄檔，再關閉 JET 對這個案件資料庫的所有連線。
     /// 正在執行的查詢用完連線後才關閉。資料庫檔不存在時不建立新檔。
     /// </summary>
     Task CloseAsync(string projectId, CancellationToken cancellationToken);

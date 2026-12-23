@@ -550,7 +550,7 @@ public sealed class LocalGlRepository(ILocalProjectDatabase database, ILogger<Lo
             await using var writer = database.CreateBulkRowWriter(
                 connection,
                 transaction,
-                "gl_rde_value",
+                JetSchemaCatalog.GlRdeValueTableName,
                 RdeValueColumns);
             var values = new object?[RdeValueColumns.Length];
             foreach (var item in page)

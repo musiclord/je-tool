@@ -26,7 +26,7 @@
   // 其他檔案定義的常數：只讀，定義它的檔案先載入。
   var EMPTY_FIRST_GROUP = FilterStep.EMPTY_FIRST_GROUP;
 
-  // 樣態選單裡常用篩選條件專用的型別。前置條件不足的不列出，已選的條件不能用時原因寫在卡片上（見 ruleSubjectHtml）。
+  // 樣態選單裡常用篩選條件專用的型別。前置條件不足的不列出，已選的條件不能用時原因寫在卡片上（見 requirementHintHtml）。
   function isPatternMenuCommonType(type) {
     return Ui.FILTER_RULE_TYPES.some(function (t) { return t.value === type && t.group === 'common'; });
   }
@@ -586,7 +586,7 @@
   }
 
   // 開合記在同一份 viewState.disclosures，但有兩種壽命：條件列裡的「查找說明」跟著草稿，儲存、取消編輯或移除編輯中的情境時收起。
-  // 條件總覽的「尚不可用」跟著這次開案，換草稿不收，換案件時整份 viewState 重建才收。
+  // 條件總覽的「尚不可用」跟著這次開啟的案件，換草稿不收，換案件時整份 viewState 重建才收。
   var CASE_DISCLOSURES = ['unavailable-common'];
   function clearDraftDisclosures() {
     var kept = {};
@@ -594,6 +594,13 @@
       if (FilterStep.viewState.disclosures[key]) { kept[key] = true; }
     });
     FilterStep.viewState.disclosures = kept;
+  }
+
+  // 季底前借記收入那張卡填好有效的天數後，自動名稱把 X 換成天數。卡片上的名稱與動機維持清單原文。
+  function cardTopic(card, rule) {
+    var days = Number(rule.windowDays);
+    return card.key === 'revenueDebitNearQuarterEnd' && Number.isInteger(days) && days >= 1 && days <= 92
+      ? card.label.replace(' X ', ' ' + days + ' ') : card.label;
   }
 
   // 建議的名稱與動機只描述已選條件，不自行加上條件以外的判斷。沒有條件時兩欄留空。名稱列出前兩項條件，超過兩項加上總數，
@@ -604,7 +611,7 @@
     if (!rules.length) { return { name: '', rationale: '' }; }
     function shortLabel(rule) {
       var card = cardOfRule(rule);
-      if (card) { return card.label; }
+      if (card) { return cardTopic(card, rule); }
       var text = ruleSummaryLabel(rule, 0, true);
       if (Array.from(text).length <= 28) { return text; }
       if (rule.type === 'fieldValue') {
@@ -785,6 +792,7 @@
   FilterStep.addFieldShortcut = addFieldShortcut;
   FilterStep.disclosureAttributes = disclosureAttributes;
   FilterStep.clearDraftDisclosures = clearDraftDisclosures;
+  FilterStep.cardTopic = cardTopic;
   FilterStep.automaticMetadata = automaticMetadata;
   FilterStep.syncSuggestedMetadata = syncSuggestedMetadata;
   FilterStep.sourceButton = sourceButton;

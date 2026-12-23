@@ -2,7 +2,13 @@
   "$schema": "https://json.schemastore.org/claude-code-settings.json",
   "attribution": {
     "commit": "",
-    "pr": ""
+    "pr": "",
+    "sessionUrl": false
+  },
+  "language": "繁體中文（台灣）",
+  "env": {
+    "CLAUDE_CODE_SUBAGENT_MODEL": "claude-opus-5-6",
+    "CLAUDE_CODE_SUBAGENT_EFFORT": "high"
   },
   "permissions": {
     "deny": [
@@ -124,10 +130,29 @@
       "PowerShell(git * clean)",
       "PowerShell(git * stash)",
       "PowerShell(git * add)",
+      "Bash(git stage *)",
+      "Bash(git switch *)",
+      "Bash(git rm *)",
+      "Bash(git update-index *)",
+      "Bash(git merge *)",
+      "Bash(git rebase *)",
+      "Bash(git pull *)",
+      "Bash(git cherry-pick *)",
+      "Bash(git revert *)",
+      "PowerShell(git stage *)",
+      "PowerShell(git switch *)",
+      "PowerShell(git rm *)",
+      "PowerShell(git update-index *)",
+      "PowerShell(git merge *)",
+      "PowerShell(git rebase *)",
+      "PowerShell(git pull *)",
+      "PowerShell(git cherry-pick *)",
+      "PowerShell(git revert *)",
       "PowerShell(*JetReleaseCopy.ps1* -C*)",
       "PowerShell(*JetReleaseCopy.ps1* -c*)",
       "PowerShell(*JetReleaseCopy.ps1* -P*)",
-      "PowerShell(*JetReleaseCopy.ps1* -p*)"
+      "PowerShell(*JetReleaseCopy.ps1* -p*)",
+      "mcp__computer-use__*"
     ]
   },
   "hooks": {

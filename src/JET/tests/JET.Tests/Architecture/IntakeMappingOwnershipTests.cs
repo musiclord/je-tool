@@ -71,7 +71,7 @@ public sealed class IntakeMappingOwnershipTests
     }
 
     /// <remarks>
-    /// 建案 backend 轉接器 ProjectCreateBackendPort 要存在且為 internal。
+    /// 建立案件用的 backend 轉接器 ProjectCreateBackendPort 要存在且為 internal。
     /// </remarks>
     [Fact]
     public void TypedIntakeMappingInfrastructureAdapters_AreInternal()

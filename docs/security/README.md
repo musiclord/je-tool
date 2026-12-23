@@ -2,6 +2,17 @@
 
 這裡放 `security-audit` agent 的執行紀錄。使用方式見 [skill](../../.agents/skills/security-audit/SKILL.md)，安裝版本見 [來源](../../.agents/skills/security-audit/UPSTREAM.md)。
 
+## 檢查一次改動
+
+例如變更檔案匯出時，先查哪些輸入會影響寫入位置、哪些檔案可能受到影響，再核對原有保護與合成測試。
+回報時說明實際查過的程式位置、成立條件、影響和可能推翻結論的證據。只有推測或缺少必要環境時，標成待驗證並寫出還要查什麼。
+舊報告涉及的程式已改動時，重新核對受影響的路徑。只查一次改動時，結果直接回覆，不建立稽核目錄。
+
+這個做法參考 [Cloudflare 的安全稽核技能](https://github.com/cloudflare/security-audit-skill)對檢查範圍與證據的區分。
+本機仍依上面列出的固定版本執行。只有使用者明確要求完整稽核或相應報告時，才啟動完整流程。
+
+## 完整稽核紀錄
+
 每次完整稽核新增 `run-1/`、`run-2/` 這類目錄，使用下一個未使用的整數，保留先前紀錄。
 開始前確認該次目錄已被 Git 忽略，例如執行 `git check-ignore docs/security/run-1/`。
 

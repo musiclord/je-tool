@@ -36,7 +36,8 @@ prefix_rule(
 )
 
 prefix_rule(
-    pattern = ["git", ["commit", "push", "remote", "reset", "checkout", "restore", "clean", "stash", "add"]],
+    pattern = ["git", ["commit", "push", "remote", "reset", "checkout", "restore", "clean", "stash", "add",
+        "stage", "switch", "rm", "update-index", "merge", "rebase", "pull", "cherry-pick", "revert"]],
     decision = "prompt",
     justification = "AGENTS.md：沒有使用者明確指令時，不得執行會改變 Git 狀態或遠端的操作。",
     match = ["git commit -m x", "git push", "git stash list", "git add docs/README.md"],

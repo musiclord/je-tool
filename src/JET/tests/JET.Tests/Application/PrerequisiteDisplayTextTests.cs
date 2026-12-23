@@ -48,11 +48,11 @@ public sealed class PrerequisiteDisplayTextTests
         // 第四步與第五步要給同一個原因，句子寫出缺什麼、到哪裡補。
         // 「只檢查了總帳日期」這句放在週末與假日卡的核准側說明前面。
         var labels = AccountCategoryLabels.BuiltIn;
-        Assert.Equal("「傳票核准日」尚未選擇來源欄，請回第三步欄位配對補上。", JetRuleRequirements.PrescreenSentence(
+        Assert.Equal("「傳票核准日」尚未選擇來源欄，請回「欄位配對」補上。", JetRuleRequirements.PrescreenSentence(
             new JetRulePrerequisite(JetRulePrerequisiteKind.GlField, JetFieldCatalog.GlApprovalDate), labels));
-        Assert.Equal("「傳票建立人員」尚未選擇來源欄，請回第三步欄位配對補上。", JetRuleRequirements.PrescreenSentence(
+        Assert.Equal("「傳票建立人員」尚未選擇來源欄，請回「欄位配對」補上。", JetRuleRequirements.PrescreenSentence(
             new JetRulePrerequisite(JetRulePrerequisiteKind.GlField, JetFieldCatalog.GlCreatedBy), labels));
-        Assert.Equal("只檢查了總帳日期。「傳票核准日」尚未選擇來源欄，請回第三步欄位配對補上。", PrescreenProcedures.OnlyGlDateChecked
+        Assert.Equal("只檢查了總帳日期。「傳票核准日」尚未選擇來源欄，請回「欄位配對」補上。", PrescreenProcedures.OnlyGlDateChecked
             + JetRuleRequirements.PrescreenSentence(
                 new JetRulePrerequisite(JetRulePrerequisiteKind.GlField, JetFieldCatalog.GlApprovalDate), labels));
     }

@@ -73,7 +73,7 @@ public sealed class ProjectDeleteHandler : IApplicationActionHandler
     private async Task<object> DeleteAsync(string projectId, string databaseProvider, CancellationToken cancellationToken)
     {
         // 被刪的案件不一定是作用中案件，所以依它自己的 project.json 選資料庫組，不讀也不改 session 的那一組。
-        // 未知種類在取刪案鎖之前回 unsupported_provider。
+        // 未知種類在取刪除案件鎖之前回 unsupported_provider。
         var repositories = _repositoryCatalog.For(databaseProvider);
         var deletionLockService = repositories.DeletionLockService;
         var reportStore = repositories.ReportStore;
@@ -96,7 +96,7 @@ public sealed class ProjectDeleteHandler : IApplicationActionHandler
         };
         await using var heldDeletionLease = deletionLease;
 
-        // 拿到刪案鎖之後，才取得報告 store 的鎖，這把鎖放在案件資料夾外面。刪案時只用它擋住其他正在讀寫報告檔的程式，
+        // 拿到刪除案件鎖之後，才取得報告 store 的鎖，這把鎖放在案件資料夾外面。刪除案件時只用它擋住其他正在讀寫報告檔的程式，
         // 不先讀取或復原報告的 journal，因為 journal 馬上會跟著案件資料夾一起刪掉。這把鎖一直持有到資料庫與案件資料夾都處理完。
         SupportOperationStage.Enter("report_lease");
         await using var reportDeletionLease = await reportStore.AcquireProjectDeletionLeaseAsync(

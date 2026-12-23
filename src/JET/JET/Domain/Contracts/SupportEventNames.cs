@@ -9,6 +9,7 @@ public static class SupportEventNames
     public const string ActionCancelled = "action.cancelled";
     public const string ActionStepFailed = "action.step_failed";
     public const string ActionPayloadRejected = "action.payload_rejected";
+    public const string HistoryProcess = "support.history_process";
     public const string HistoryStarted = "support.history_started";
     public const string HistoryGap = "support.history_gap";
     public const string CaseOpened = "support.case_opened";
@@ -25,6 +26,6 @@ public static class SupportEventNames
     public const string SqlPlan = "sql.plan";
     public const string ExportProgress = "export.progress";
 
-    // 處理紀錄模組無法把處理紀錄寫進案件資料夾時記一筆，內容只有操作代號、哪一份紀錄、錯誤類型與還沒寫進去的筆數。
+    // 案件記錄寫入失敗時，只記下操作代號、失敗的環節、錯誤類型與還沒寫入的筆數。
     public const string ProcessingLogWriteFailed = "processing_log.write_failed";
 }

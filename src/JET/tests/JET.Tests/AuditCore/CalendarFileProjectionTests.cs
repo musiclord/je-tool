@@ -35,14 +35,17 @@ public sealed class CalendarFileProjectionTests
         CalendarDayType dayType, IReadOnlyList<string> columns, params StagingRow[] rows) =>
         JetAuditProgram.ProjectCalendarFileAsync(Plan(dayType), columns, Rows(rows), CancellationToken.None);
 
-    [Fact]
-    public async Task MissingDateColumn_ThrowsProjectionFailedNamingTheColumn()
+    // 兩份清單的欄名都從第 2 列讀。找不到日期欄時，訊息要說出是哪一欄，以及欄名要放在哪一列。
+    [Theory]
+    [InlineData(CalendarDayType.Holiday, "檔案第 2 列沒有 Date_of_Holiday 欄，請把欄名放在第 2 列。")]
+    [InlineData(CalendarDayType.Makeup, "檔案第 2 列沒有 Date_of_MakeUpday 欄，請把欄名放在第 2 列。")]
+    public async Task MissingDateColumn_ThrowsProjectionFailedNamingTheColumnAndTheRow(CalendarDayType dayType, string message)
     {
         var error = await Assert.ThrowsAsync<JetActionException>(() =>
-            ProjectAsync(CalendarDayType.Holiday, ["something", "else"], Row(3, ("something", "2025-01-01"))));
+            ProjectAsync(dayType, ["something", "else"], Row(3, ("something", "2025-01-01"))));
 
         Assert.Equal(JetErrorCodes.ProjectionFailed, error.Code);
-        Assert.Contains("Date_of_Holiday", error.Message);
+        Assert.Equal(message, error.Message);
     }
 
     [Fact]

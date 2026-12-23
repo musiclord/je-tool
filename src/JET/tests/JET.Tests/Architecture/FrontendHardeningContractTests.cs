@@ -94,6 +94,36 @@ public sealed class FrontendHardeningContractTests
     }
 
     [Fact]
+    public void PressingCloseAgainWhileTheFrontendIsStuck_ClosesThroughTheSharedGate()
+    {
+        var form = File.ReadAllText(Path.Combine(SolutionRoot(), "JET", "Form1.cs"));
+        var frontendExit = ExtractCSharpMethod(form, "RequestFrontendExitAsync");
+
+        // 先前的離開要求還沒回覆時，先判斷前端是不是卡住，才直接關閉。直接關閉走 RequestExit，
+        // 由 OnFormClosing 先取共用的閘，不在這裡釋放 runtime。判斷本身由 Form1CloseTests 核對。
+        AssertOrder(frontendExit, "CanCloseWithoutFrontendReply(", "RequestExit()", "ExecuteScriptAsync(");
+        Assert.DoesNotContain("_runtime", frontendExit, StringComparison.Ordinal);
+
+        // 前端回覆離開要求或送出訊息，代表先前的卡住已經結束，那一次顯示過的提示不能沿用到下一次。
+        AssertOrder(frontendExit, "ExecuteScriptAsync(", "_webViewUnresponsiveNoticeShown = false");
+        Assert.Matches(@"WebMessageReceived \+= \(_, _\) => _webViewUnresponsiveNoticeShown = false;", form);
+    }
+
+    [Fact]
+    public void BusyNoticeWhileTheFrontendIsStuck_UsesTheDialogAndStaysSilentOnceTheWindowIsClosing()
+    {
+        var form = File.ReadAllText(Path.Combine(SolutionRoot(), "JET", "Form1.cs"));
+        var busyFallback = ExtractCSharpMethod(form, "NotifyBusyNativeExitAsync");
+        var requestExit = ExtractCSharpMethod(form, "RequestExit");
+
+        // 離開要求還沒回覆，代表前端也顯示不了作業進行中的提示，要直接改用對話框，不再送腳本去等。
+        AssertOrder(busyFallback, "_frontendExitRequestedAt is not null", "ExecuteScriptAsync(");
+        // 視窗拆除時，WebView2 才結束等候中的腳本。這時不能再跳出作業進行中的對話框，也不能再排一次關閉。
+        AssertOrder(busyFallback, "catch (Exception)", "IsDisposed || Disposing", "MessageBox.Show(");
+        AssertOrder(requestExit, "IsDisposed || Disposing", "BeginInvoke(");
+    }
+
+    [Fact]
     public void RuntimeFrontend_DoesNotExposeTestCaseLoadersInAnyConfiguration()
     {
         var frontendRoot = Path.Combine(SolutionRoot(), "JET", "wwwroot");

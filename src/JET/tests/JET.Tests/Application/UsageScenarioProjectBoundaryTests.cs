@@ -25,7 +25,7 @@ public sealed class UsageScenarioProjectBoundaryTests
         var error = await Assert.ThrowsAsync<JetActionException>(() =>
             host.DispatchAsync("project.create", payload.ToJsonString()));
         Assert.Equal(JetErrorCodes.InvalidPayload, error.Code);
-        // 畫面上的訊息不露出系統內部用詞。建案畫面會先擋下空白日期，走到這裡代表是程式送錯資料，所以訊息用非預期錯誤那一句。
+        // 畫面上的訊息不露出系統內部用詞。建立案件的畫面會先擋下空白日期，走到這裡代表是程式送錯資料，所以訊息用非預期錯誤那一句。
         // 這裡比對完整訊息，並核對支援日誌記下的檢查代號。
         Assert.Equal(JetPayloadRejection.UnexpectedErrorMessage, error.Message);
         Assert.Equal("payload_required_text_missing", JetPayloadRejection.CheckOf(error));

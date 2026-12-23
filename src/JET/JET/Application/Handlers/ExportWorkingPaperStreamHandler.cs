@@ -203,7 +203,10 @@ public sealed class ExportWorkingPaperStreamHandler : IApplicationActionHandler
                         ct,
                         reportProgress.WriterProgress);
                     reportProgress.FinalizingWorkbook();
-                }, document.PeriodStart, document.PeriodEnd);
+                }, document.PeriodStart, document.PeriodEnd)
+        {
+            WorkingPaperProjectCode = document.ProjectCode
+        };
         // 正式組裝的報告清單會寫操作紀錄。只有經過這個介面發布，才拿得到寫不進操作紀錄時的提醒。
         Report report;
         string? operationLogWarning = null;

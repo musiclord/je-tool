@@ -56,7 +56,7 @@
 }
 ```
 
-`error.field` 只能由後端在能明確指出欄位時提供。前端不得從錯誤文字猜欄位；目前建案名稱錯誤會
+`error.field` 只能由後端在能明確指出欄位時提供。前端不得從錯誤文字猜欄位；目前建立案件名稱錯誤會
 使用 `projectName`。`error.details` 出現在兩種錯誤。`invalid_scenario` 這類能歸屬到條件列的錯誤，每一項帶第幾組、
 第幾條（從 1 起算，無法歸屬時為 null）與那一條的原因；`message` 仍是全部原因合併的整段文字。步驟五用
 `details` 把對應的條件列標紅並就地說原因，沒有 `details` 的錯誤維持整段訊息。
@@ -68,7 +68,7 @@
 `message` 是開頭一句「有 N 列的值無法讀取，本次配對未儲存。」，清單只列出一部分時這一句改成「有 N 列的值無法讀取，本次配對未儲存，僅列出部分的值與列號。」，
 然後接上各項文字；每項以「來源欄「X」」開頭。
 第三步逐項列出，並依 `sourceColumn` 提供「前往設定」；其他錯誤的 `sourceColumn` 為 null。
-`correlationId` 串起同一次 action 的開始、結束或錯誤事件；Debug 組建在 picker 上開案或刪除失敗時，
+`correlationId` 串起同一次 action 的開始、結束或錯誤事件；Debug 組建在 picker 上開啟案件或刪除失敗時，
 「輸出診斷日誌」用它帶出該次紀錄。picker 的「輸出支援日誌」不帶 `projectId` 與 `correlationId`，
 匯出全部去識別紀錄。完整錯誤碼登錄位於 `Domain/JetActionException.cs`。
 
@@ -149,7 +149,7 @@ Excel 空白分類則沿用既有的 Others 處理方式，清單顯示其目前
 原本另有同步線上案件的 `project.list` 與線上案件的心跳 `project.heartbeat`，隨 SQL Server 暫時移除（裁定 2026-11-06-08）。
 
 正式前端建立案件時，`projectName`、`periodStart` 與 `periodEnd` 必填，`projectCode`、`clientName`、
-`prepStartDate` 選填。建案一律建立 SQLite 案件，畫面不送 `databaseProvider`；送了也只接受 `sqlite`，其他值回 `invalid_payload`
+`prepStartDate` 選填。建立案件一律建立 SQLite 案件，畫面不送 `databaseProvider`；送了也只接受 `sqlite`，其他值回 `invalid_payload`
 （裁定 2026-11-06-08）。名稱撞到以前建立的 DuckDB 或 SQL Server 案件時回 `invalid_payload`，`error.field` 是 `projectName`，
 句子說明這個名稱被不列在清單上的舊案件佔用，請改名或到 JET 的案件位置刪除那個資料夾（裁定 2026-11-06-09）。
 資料庫種類建立後不能更改。建案者不由表單提供；
@@ -162,14 +162,14 @@ JET 也不動這些資料夾：`project.json` 記錄 SQLite 以外的種類，�
 清單不隱藏無法讀取的 SQLite 案件與判斷不出種類的案件。正常列格式不變；損壞列只回
 `{ projectId, databaseProvider: null, loadError: { code, message } }`，說明檢查鎖檔、從備份復原或另建案件重新匯入，
 不捏造資料庫種類、名稱、期間或時間。其他正常案件仍可開啟。
-本機案件的資料庫檔不見或是 0 位元組時也列成錯誤列，`code` 是 `file_read_error`；建案中的標記還在時照常列出（裁定 2026-11-05-72）。
+本機案件的資料庫檔不見或是 0 位元組時也列成錯誤列，`code` 是 `file_read_error`；「建立中」標記還在時照常列出（裁定 2026-11-05-72）。
 設定檔的 `projectId` 與實際資料夾名稱不同時，也列成錯誤列，識別碼取資料夾名稱，刪除只作用於該資料夾（裁定 2026-11-10-01）。
 `moneyScale` 缺少或不是正數時沿用設定檔無法讀取的錯誤，不補預設值。
 首次發布的設定檔另外寫了進位方式 `roundingMode`。金額的進位方式固定，不是案件設定，所以讀取時不理會這一欄，
 `project.load` 與 `project.update` 回應的 `project` 也不帶它。
 
-建案時查核起始日不得晚於截止日，否則回 `invalid_payload`，`field` 為 `periodStart`，不建立案件。
-建案時查核起始日與查核截止日的年份都要在 1900 到 2100 之間，否則同樣回 `invalid_payload`，不建立案件。
+建立案件時查核起始日不得晚於截止日，否則回 `invalid_payload`，`field` 為 `periodStart`，不建立案件。
+建立案件時查核起始日與查核截止日的年份都要在 1900 到 2100 之間，否則同樣回 `invalid_payload`，不建立案件。
 `field` 是年份不合的那一欄：起始日不合時是 `periodStart`，只有截止日不合時是 `periodEnd`。訊息是
 「查核起始日的年份須在 1900 到 2100 之間」，截止日的訊息把欄位名稱換成「查核截止日」。
 年份檢查排在起訖順序檢查之前。不是 `yyyy-MM-dd` 的日期（包括年份多於四位數）照舊在讀取 payload 時拒絕，回非預期錯誤那一句，不帶 `field`。
@@ -201,7 +201,10 @@ JET 也不動這些資料夾：`project.json` 記錄 SQLite 以外的種類，�
 
 第五步從 `project.load` 取得 `fieldValueOptions`。其中 `operators` 分別列出 `text`、`date`、`amount` 可用的比較方式，
 `negative` 列出否定比較，`noValue` 列出不必輸入值的比較。`amountBases` 提供 `absolute` 與 `signed` 兩個金額比較基準。
-這些選項只在開案時傳給畫面。情境仍只儲存使用者選定的條件。
+這些選項只在開啟案件時傳給畫面。情境仍只儲存使用者選定的條件。
+
+`project.load` 回應的 `mapping.gl` 與 `mapping.tb` 各含 `projectedRowCount`，是目前已確認的配對寫入的筆數，和當時 `mapping.commit.gl`、`mapping.commit.tb` 的回應相同。
+GL 取自同一個交易寫下的 `gl_control_total`，TB 由 `tb` 資料表計數。第三步的摘要靠它在重新開啟案件後照樣寫出筆數。
 
 `project.load` 回應的 `mapping.gl` 另含 `availableGlFields`，是已確認的 GL 配對裡有來源的 GL 語意欄位，例如 `voucherNumber`、`createdBy`。
 清單由 `JetFieldCatalog.AvailableGlFields` 算出：欄位有來源欄，或欄位目錄標示它有衍生來源，就列入。傳票文件項次 `lineItem`
@@ -219,7 +222,7 @@ JET 也不動這些資料夾：`project.json` 記錄 SQLite 以外的種類，�
 `project.load` 回應的 `mapping.gl` 另含 `dateNotices`，是確認這份配對時 `mapping.commit.gl` 回應的同一份日期提醒，沒有時是空陣列；
 欄位與保存方式見「欄位配對與科目分類」一節的 `dateNotices` 說明。
 
-`project.load` 回應另含 `filterScenarioCheck: { status, recalculatedCount, problems }`，說明開案時用目前篩選規則
+`project.load` 回應另含 `filterScenarioCheck: { status, recalculatedCount, problems }`，說明開啟案件時用目前篩選規則
 檢查已儲存情境的結果。已是目前規則版本的情境也逐一檢查（裁定 2026-10-13-25）。`status` 為 `current`（沒有情境，或都已是目前規則而且檢查合格）、`recalculated`（整批已改用目前規則，
 `recalculatedCount` 是改用目前規則的情境數，舊命中已清除，查看或匯出時才依需要重算，條件篩選報告與底稿依新的 revision 標為過期）、`needsEdit`
 （至少一個情境不符合目前規則，或條件內容讀不出來，整批不動，`filterResultRef` 為 null）或 `inconsistent`（位置重複或超出範圍，
@@ -235,11 +238,11 @@ JET 也不動這些資料夾：`project.json` 記錄 SQLite 以外的種類，�
 相同，但不帶 `sourceBatchId`。它不是有效配對，驗證、篩選與匯出都不讀它，`mapping.commit.gl` 只從中沿用攸關資料元素
 欄位識別碼（見下方欄位配對一節）。前端只拿來預填草稿，只保留新資料仍有的來源欄，
 並把新資料沒有的欄位寫出來請審計員重新選。那一側有有效配對、沒有匯入資料，或從來沒有確認過配對時為 null；
-存下的那一份讀不出來時（例如配對格式改版或內容被改壞）也是 null，開案與確認配對照常。
+存下的那一份讀不出來時（例如配對格式改版或內容被改壞）也是 null，開啟案件與確認配對照常。
 
 `project.load` 不會因為報告檔而拒絕載入。報告檔在 JET 之外被改寫、改名或刪除時，回應的 `reports`
 每筆多一個 `fileState`（`asPublished`、`modifiedOutside`、`missing`）讓前端標示，重新匯出即可。
-`project.delete` 只取得案件外的報告租約，刪案不受報告檔狀態影響。
+`project.delete` 只取得案件外的報告租約，刪除案件不受報告檔狀態影響。
 設定檔損壞、舊版或查核期間無效而無法開啟的案件，`project.delete` 仍可刪除：確定是 SQLite 案件時，也就是設定檔記錄 SQLite，
 或沒有記錄種類、資料夾裡有 `jet.db` 而沒有 `jet.duckdb` 時，照一般流程刪除資料庫與資料夾。記錄的是其他種類或判斷不出來時，
 回應原本讀取設定檔的錯誤，不刪任何資料。設定檔讀得出來、記錄 SQLite 以外的種類時，在動任何檔案之前回 `unsupported_provider`，
@@ -316,7 +319,7 @@ GL 與 TB 的匯入或配對確認都回傳五個 true，使用同一條失效�
 `mappingOnlyCount`（配對檔有、本案沒有的科目數）及 `unmappedCount`（本案有、配對檔未列的科目數）。
 本案科目是有效 GL 與 TB 的聯集，排除空白科目編號，不包含配對檔帶來的額外科目。
 檔案有列但分類留白的科目仍視為 Others，另由 `blankCategoryCount` 計數；額外科目照常保存，不阻擋匯入。
-兩項新筆數不存進開案摘要；清單查詢見下方 `query.accountMappingDifferencePage`。匯入完成後才讀取筆數，
+兩項新筆數不存進開啟案件摘要；清單查詢見下方 `query.accountMappingDifferencePage`。匯入完成後才讀取筆數，
 讀取失敗不撤銷匯入，兩個值回 null，支援日誌記下摘要失敗。畫面顯示「尚未核對」，展開清單時重新查詢。
 
 分類欄的值先比對案件的分類代號與分類名稱，名稱不分大小寫；再比對內建分類原本的英文名稱；留白視為 Others。
@@ -345,7 +348,7 @@ JET 產生的科目配對範本照舊版只看試算表的名稱：試算表有�
 只要有欄位依順序判斷，匯入回應的 `columnMappingWarning` 就會說明來源欄與用途，畫面顯示提醒但不阻擋匯入；否則回 null。
 回應另有 `warnings` 字串陣列：科目配對範本是文字檔且有用引號包住、內含換行的欄位時，加一則和 GL、TB 匯入同一句的提醒，
 支援日誌也記同一種 `import.multiline_fields` 事件；沒有時是空陣列。
-匯入與舊案遷移共用此規則。資料預覽一律讀已儲存的科目配對，不重新判讀欄名；沒有存名稱的科目，名稱照全科目表的取法顯示。
+匯入與舊案件遷移共用此規則。資料預覽一律讀已儲存的科目配對，不重新判讀欄名；沒有存名稱的科目，名稱照全科目表的取法顯示。
 Excel 的 autoFilter 與隱藏列不限制匯入範圍，資料列仍全部讀入。
 `.xlsx` 科目配對範本的第一個標頭不足三欄時，沿原有做法改讀第三列標頭；略過前兩個實際列號，空白列也算在內，
 不會略過第三列標頭或第一筆資料。
@@ -575,7 +578,7 @@ GL 的成功回應另有 `dateNotices`，沒有需要提醒的日期時是空陣
 資料表結構與案件資料庫版本不變。`project.load` 回應的 `mapping.gl` 帶回同一份 `dateNotices`，第三步摘要照樣列出。
 重新匯入 GL 時跟著已確認的配對一起清掉；這次確認配對失敗而回復時，上一次的配對與提醒一起留著。
 在這個做法之前確認過的案件沒有存下提醒，`dateNotices` 是空陣列，重新確認配對後才有。
-存下的內容讀不出來時也回空陣列，支援紀錄只記步驟代碼 `gl_date_notices_read` 與例外型別，不擋開案。
+存下的內容讀不出來時也回空陣列，支援紀錄只記步驟代碼 `gl_date_notices_read` 與例外型別，不擋開啟案件。
 GL 或 TB 已有確認過的配對，或重新匯入後第一次確認時，JET 寫一筆重新配對的操作紀錄。寫不進去時配對仍已生效，
 `warnings` 另加「變更已儲存，但這次變更沒有寫入操作紀錄。」，和重新匯入相同。本機案件確認前讀不到操作紀錄、
 無法判斷這次要不要記時，不寫紀錄，`warnings` 同樣加這一句。
@@ -645,7 +648,7 @@ GL 或 TB 已有確認過的配對，或重新匯入後第一次確認時，JET 
 只有傳票核准日那一側不能執行時，`naReason` 為 null，`approvalNaReason` 是「只檢查了總帳日期。」再接那一側的原因，
 `postingCount` 照常計算，`approvalCount` 為 null。兩側都能執行時，兩個原因都是 null。
 預篩選沒有回溯過帳規則（裁定 2026-10-08-03）：`prescreen.run` 不回傳 `backdatedPosting`，`query.prescreenPage` 也不接受這個規則鍵。
-舊情境含回溯過帳條件時，開案的規則版本檢查會列出這條條件已停用，審計員刪除這條條件後再儲存即可。
+舊情境含回溯過帳條件時，開啟案件的規則版本檢查會列出這條條件已停用，審計員刪除這條條件後再儲存即可。
 `rareAccounts.distinctAccountCount` 是 GL 裡的相異科目數，不是前 50 個科目摘要的列數，第四步「較少使用之科目」卡片的狀態顯示這個數字。
 編製者彙總仍使用既有的去空白、不分大小寫規則分組；空白組的資料值不改，只有畫面與報告將它顯示為「（空白）」。實際人員代碼恰為「（空白）」時，仍是另一組。
 `preparerSummary.preparers` 最多 50 列；`preparerSummary.totalPreparerCount` 是查核期間的完整人數，空白人員組算一位，
@@ -868,7 +871,7 @@ GL 或 TB 已有確認過的配對，或重新匯入後第一次確認時，JET 
 沒有上傳國定假日清單時，`isHoliday`、`isNotHoliday` 與預篩選的假日過帳、假日核准同樣回 `invalid_scenario`，原因是
 「尚未上傳國定假日清單，請先在第二步「國定假日與補班日」上傳」；`isNonBusinessDay` 也看週末，沒有清單時照常可用（裁定 2026-11-05-55）。
 沒有上傳補班日清單時，`isMakeupDay` 與 `isNotMakeupDay` 同樣回 `invalid_scenario`，原因是「尚未上傳補班日清單，請先在第二步「國定假日與補班日」上傳」（裁定 2026-11-05-66）。
-這項檢查用在所有比較方式（裁定 2026-10-22-05）；擴大範圍時篩選版本沒有推進，因為能存下的情境命中不變，舊情境由開案的逐筆檢查列為待修正。
+這項檢查用在所有比較方式（裁定 2026-10-22-05）；擴大範圍時篩選版本沒有推進，因為能存下的情境命中不變，舊情境由開啟案件的逐筆檢查列為待修正。
 文字讀回仍用「且」「或」，不改變條件的左至右合併順序。
 現行篩選版本為 `filter-2026-10-14-v20`，篩選條件每條只表達一件事（裁定 2026-10-14-08）；預篩選版本為 `prescreen-2026-10-08-v10`。
 用較早版本算出的命中需重新計算，舊預篩選結果視為過期、需重新執行預篩選。已停用的寫法列為待修正，定義不自動轉換。
@@ -893,7 +896,7 @@ GL 或 TB 已有確認過的配對，或重新匯入後第一次確認時，JET 
 還有早期版本的 `text`、`textSet`、`dateRange`、`numRange`、`typed`（裁定 2026-11-26-10）。
 這些寫法不讀回，也不寫出替代操作（裁定 2026-10-30-25）。這十種停用的型別在解析時就回 `invalid_scenario`，
 原因是「此條件的類型已停用，請刪除此條件」；其餘寫法當成無法讀取的條件，那一條寫「此條件內容有誤，請刪除後重新設定」。
-開案時經既有待修正檢查列出問題，原因寫「條件內容無法讀取」或上面那句，保留原定義，不自動轉換。
+開啟案件時經既有待修正檢查列出問題，原因寫「條件內容無法讀取」或上面那句，保留原定義，不自動轉換。
 
 `accountSide`、`accountPair` 和 `specialAccountCategoryPair` 的 `categorySelection` 可選 `role`、`node`、`subtree`，
 依序表示相同分類用途、僅分類本身、包含下層分類。借貸組合的兩側使用同一選取方式；兩側要各自選取時可組合單側條件。
@@ -924,7 +927,7 @@ GL 或 TB 已有確認過的配對，或重新匯入後第一次確認時，JET 
 只有存檔內容損毀或程式送錯資料才會出現的錯誤，`message` 與 `details[].message` 一律是「此條件內容有誤，請刪除後重新設定」，
 能歸屬到條件時帶組號與條號，不能歸屬時兩者為 null；原本的檢查只以程式寫死的英文代號記進支援日誌的
 `filter.scenario_unreadable` 事件（`action`、`scenario_position`、`group_no`、`condition_no`、`reason_code` 欄），不含情境名稱或條件內容。
-開案與一次處理一個情境時列出的待修正原因若有這類損毀，也記同一個事件。
+開啟案件與一次處理一個情境時列出的待修正原因若有這類損毀，也記同一個事件。
 通過驗證後，篩選條件編譯時的檢查仍沒過，只會是程式錯誤。這時回 `invalid_scenario`，`message` 是
 「發生非預期的錯誤，請再試一次。」；檢查代號與位置記進支援日誌的 `filter.compile_check_failed` 事件
 （`action`、`group_no`、`condition_no`、`compile_check` 欄），不含欄位名稱或輸入值（裁定 2026-10-14-01）。
@@ -955,7 +958,7 @@ filter.scenario.recheck { populationScope?: "auditPeriod" }
 儲存只計算並存下這一個情境的命中，以及每筆分錄符合第幾組第幾條；其他情境的定義、保存時間與存好的結果照原樣，
 不重算（裁定 2026-10-30-33）。修改只換掉這個情境自己的結果。移除在同一個交易只刪掉這個情境的定義與結果，後面的情境在清單上的位置往前補，
 它們的結果不動，也不重算。這兩種寫入後 `filterScenarioCheck.status` 為 `current`，`resultRef` 帶新的 revision；清單空了時 `resultRef` 為 null。
-其他情境還不是目前規則版本，或存好的結果已標成過期（例如開案時整批改用新規則之後），寫入照整批處理：全部情境換成同一個保存時間、
+其他情境還不是目前規則版本，或存好的結果已標成過期（例如開啟案件時整批改用新規則之後），寫入照整批處理：全部情境換成同一個保存時間、
 改用目前規則並重算全部命中，篩選結果不再過期；`recalculatedCount` 是這次順帶改用目前規則的其他情境數。
 `recheck` 一律照整批處理。還有情境不符合時只寫定義、清掉全部情境的命中，`status` 為 `needsEdit`，`resultRef` 為 null。
 這時查詢高風險條件彙總與命中，只要有情境還不是目前規則版本，就回 `stale_result`。情境都已是目前規則版本、只是有情境不合格時，
@@ -990,7 +993,7 @@ filter.scenario.rename  { position: int, expectedName: string, name: string, rat
 保存時間會改變 `resultRef.revision`，所以已匯出的條件篩選報告與底稿照既有方式標成要重新匯出（裁定 2026-11-30-07），
 這次回應的 `reports` 已經帶著這個標示。
 回應和上面三個 action 相同，`position` 是這個情境的位置，`filterScenarioCheck.recalculatedCount` 一律是 0。
-這次寫入前就有情境不符合目前規則時，`status` 為 `needsEdit`、`resultRef` 為 null，和開案時的檢查相同。
+這次寫入前就有情境不符合目前規則時，`status` 為 `needsEdit`、`resultRef` 為 null，和開啟案件時的檢查相同。
 錯誤與資料庫不變的規則同 `filter.scenario.save`；它也是變更型。
 
 情境可帶 `editorOrigins`，現行是第 2 版：`{ version: 2, nameIsAutomatic?: boolean, rationaleIsAutomatic?: boolean, groups: [{ cards: [...] }] }`。
@@ -1014,7 +1017,7 @@ filter.scenario.rename  { position: int, expectedName: string, name: string, rat
 `export.validationReports` 只發布資料驗證報告與資料可靠性抽樣清單兩份，同名檔覆蓋。
 `export.workingPaperStream` 仍檢查 `validationResultId`、`scenarioRevision` 及選取的情境位置，寫檔直接用儲存情境時存好的結果，
 不重新計算；只照重算前的同一套檢查確認所選情境仍能套用目前規則。`export.criteriaSelectionReport` 同樣直接用存好的結果，檢查全部情境。
-存好的結果標成過期時（例如開案時整批改用新規則之後），兩者才先用目前規則重算。
+存好的結果標成過期時（例如開啟案件時整批改用新規則之後），兩者才先用目前規則重算。
 沒有已儲存情境也能匯出底稿（裁定 2026-10-29-16）：這時 `scenarioRevision` 送 null 或不送，`scenarioPositions` 送空陣列，
 回應的 `publishedReport.sourceRef.scenarioRevision` 是 null；之後一儲存情境，這份底稿就標成過期。
 有情境時 `scenarioRevision` 仍必須是目前版本，送 null 回 `stale_result`。有情境但一個都沒勾選時也照樣匯出（裁定 2026-10-30-15），
@@ -1052,9 +1055,11 @@ Payload 的 `resultId` 是選填，畫面會附上目前驗證結果的編號，
 排在截斷的提醒之後。失敗記在支援日誌的 `project_audit.write_failed`（裁定 2026-10-19-20）。
 `export.accountMappingTemplate` 沒有 `warnings`：範本只寫科目代號、科目名稱與分類名稱，案件資料裡這三種文字都有字數上限，
 不會超過 Excel 每格上限。
-清單即將超過 4,096 筆時，只移除已確認檔案不存在的底稿紀錄。
-產生內容後、正式發布前會再次確認，途中被放回或無法確認的檔案仍保留。若仍超限，本次不發布新檔，
-使用者可自行整理不需要的舊底稿後重試。
+報告清單最多 4,096 筆，清單檔上限為 4 MiB。任一上限將被超過時，只整理已確認檔案不存在的底稿紀錄。
+正式發布前再次確認檔案狀態，途中被放回或無法確認的檔案仍保留。替換清單前以暫存檔的實際大小核對容量。
+若仍超限，保留原清單並撤回本次匯出的檔案。使用者可備份並封存舊底稿後重試。
+若須移除缺檔項目，JET 在替換清單前先依原清單補齊「案件記錄.txt」的底稿匯出紀錄。
+若無法補記，JET 保留原清單、撤回本次匯出的檔案並回傳 `file_read_error`。
 
 ### 訊息、原生視窗與開發工具
 
@@ -1152,51 +1157,34 @@ false 表示程式內部丟出取消例外。
 慢查詢另記一筆 `sql.plan`，內容是另開一條唯讀連線執行 `EXPLAIN QUERY PLAN` 得到的執行計畫，不實際執行查詢；
 只處理單一的 SELECT 或 WITH 查詢，同一段 SQL 只做一次，做不出來時改寫 `plan_error`。
 
-處理紀錄是給審計員追蹤 GL 與 TB 處理經過的文字檔，和上面給維護者除錯用的支援日誌、診斷日誌分開（裁定 2026-11-19-11）。
-每個案件 GL、TB 各一份，放在案件資料夾，檔名「案件名稱_GL處理紀錄.txt」「案件名稱_TB處理紀錄.txt」，UTF-8 加 BOM、Windows 換行。
-下表的操作成功後，處理紀錄模組依操作的輸入與回應寫一筆；失敗、取消的操作，以及查詢、開案與刪除案件都不寫。
-每一筆的標題列寫步驟名稱、完成的本機時間 `yyyy-MM-dd HH:mm:ss` 與執行人員，下面寫用到的條件與處理後的筆數。
-執行人員和建案者用同一個方法取得：Windows 帳號的使用者全名，取不到時用帳號短名。
+案件資料夾中的「案件記錄.txt」用 UTF-8 加 BOM 與 Windows 換行（裁定 2026-12-18-03）。
+檔首依發布順序從新到舊列出每份工作底稿的匯出版本、檔名、案件名稱、案件編號、匯出人員與日期。
+每個欄位各占一行，欄名和內容之間加上半形冒號與空格。匯入和配對的步驟名稱前加「■」，與下方的資料隔一行（裁定 2026-12-18-06）。
+「GL 處理記錄」和「TB 處理記錄」的標題上下各有一條橫線。各段只記錄成功匯入的來源與確認配對後的轉換（裁定 2026-12-18-05）。
+每段開頭列出處理日期與執行人員，日期或人員變動時才再列一次。執行人員優先採 Windows 帳號的使用者全名，取不到時用帳號短名。
 
-| 操作 | 步驟名稱 | 寫進 |
+| 操作 | 步驟名稱 | 記錄內容 |
 |:---|:---|:---|
-| `project.create` | 建立案件 | GL、TB |
-| `project.update` | 修改案件資料 | GL、TB |
-| `import.gl.fromFile` | 匯入 GL | GL |
-| `import.tb.fromFile` | 匯入 TB | TB |
-| `import.accountMapping.fromFile` | 匯入科目配對 | GL |
-| `accountMapping.save` | 儲存科目配對 | GL |
-| `accountCategory.save` | 儲存科目分類 | GL |
-| `import.authorizedPreparer.fromFile` | 匯入授權編製人員清單 | GL |
-| `import.authorizedPreparer.clear` | 清除授權編製人員清單 | GL |
-| `import.holiday`、`import.holiday.fromFile` | 匯入國定假日 | GL |
-| `import.makeupDay`、`import.makeupDay.fromFile` | 匯入補班日 | GL |
-| `calendar.setNonWorkingDays` | 設定每週休息日 | GL |
-| `mapping.commit.gl` | 確認 GL 欄位配對 | GL |
-| `mapping.commit.tb` | 確認 TB 欄位配對 | TB |
-| `validate.run` | 資料驗證 | GL 寫全部的檢查；TB 寫查核期間與 GL 與 TB 逐科目比對 |
-| `prescreen.run` | 預篩選 | GL |
-| `filter.scenario.save` | 儲存篩選情境 | GL |
-| `filter.commit` | 儲存全部篩選情境 | GL |
-| `filter.scenario.recheck` | 重新檢查篩選情境 | GL |
-| `filter.scenario.remove` | 移除篩選情境 | GL |
-| `filter.scenario.rename` | 修改篩選情境名稱與動機 | GL |
-| `export.validationReports` | 匯出資料驗證報告 | GL、TB |
-| `export.prescreenReport` | 匯出預篩選報告 | GL |
-| `export.criteriaSelectionReport` | 匯出條件篩選報告 | GL |
-| `export.workingPaperStream` | 匯出工作底稿 | GL |
-| `export.accountMappingTemplate` | 產生科目配對範本 | GL |
+| `import.gl.fromFile` | 匯入 PBC-GL | 取代或追加、各來源檔名、讀取方式、筆數與合計欄數 |
+| `mapping.commit.gl` | 確認 GL 欄位配對 | 往下填補的欄位與格數、格式、欄位轉換、納入條件和筆數。另列未納入測試的原因與筆數。 |
+| `import.tb.fromFile` | 匯入 PBC-TB | 取代或追加、各來源檔名、讀取方式、筆數與合計欄數 |
+| `mapping.commit.tb` | 確認 TB 欄位配對 | 金額格式、欄位轉換、變動金額算式與筆數。成功時整批納入 TB。 |
+| `export.workingPaperStream` | 匯出工作底稿 | 檔首，每份底稿各一筆 |
 
-欄位配對那一筆照第三步的欄位順序寫「JET 欄位 ← 來源欄名」，金額、核准日與過帳狀態的算法沿用底稿「自動化工具-檔案欄位資訊」的說明句。
-儲存、整批儲存或重新檢查情境之後，模組照畫面打開已儲存情境的方式送一次 `query.filterVoucherPage`，`pageSize` 為 1，
-把回應的 `conditionText`、`conditionSql`、`voucherCount` 與 `summaryRowCount` 寫進紀錄，所以條件與筆數和第五步畫面一字不差；
-這次的結果沒有算好時不送，只寫哪些情境需要修改。只改名稱與動機時條件沒有變，所以也不送，只寫情境的位置與新名稱、名稱有改時原本的名稱，
-以及篩選動機。匯出那一筆寫檔案的完整路徑，並讀 `export.progress` 裡只給日誌讀的工作表列數，
-列出有資料列的工作表與條件篩選報告的明細表，明細表另寫標了「Y」的列數；底稿沒有這些進度時改讀回應的 `sheetStats`。
-紀錄只往後加，不改寫已寫下的內容；檔案還不存在時先寫開頭，寫明紀錄從什麼時候開始。
-寫不進檔案時操作照常完成，這幾筆留在記憶體，下一次寫同一份紀錄時依原順序補上，最多留 200 筆。
-這時支援日誌記一筆 `processing_log.write_failed`，帶 `log_target`（`gl` 或 `tb`）、`error_type` 與還沒寫進去的筆數 `pending_entries`；
-讀情境的條件失敗時 `log_target` 是 `scenario`，其他錯誤是 `none`。這個事件不帶內容或路徑。
+確認配對時，依 `batchId` 核對已儲存的配對。用 SQL 寫法列出來源欄、算式與底稿欄名，示意 JET 的轉換規則。
+GL 的筆數取自同次配對的 `gl_control_total`。TB 取成功回應的 `projectedRowCount`。
+第五步的選樣 SQL 留在 `query.filterVoucherPage` 回應的 `conditionSql`，案件記錄不查詢情境。
+
+工作底稿發布時，`reports.json` 的 `workingPaperExport` 保存 `appVersion`、`projectCode`、`operatorName`。
+檔名與匯出日期取自同筆 `relativeFileName` 和 `generatedUtc`。這些新增欄位只在本機清單使用，前端回應維持原樣。
+開啟案件或匯出時，JET 會補上檔頭缺少的底稿。舊清單缺版本時，先在案件支援日誌找出成功匯出該 `publishedReport.reportId`
+的 `action.end`，再以相同的 `processInstance` 核對 `support.history_process` 的 `app_version`。
+無法確認的欄位顯示「未記錄」。舊版留下的兩份處理紀錄保留原檔。
+
+查詢、開啟案件、刪除案件、取消與失敗都不新增處理步驟。寫入時逐行保留舊記錄，等同一資料夾的暫存檔寫完才替換。
+作業完成後的記錄寫入失敗不影響原操作。尚未寫入的處理步驟最多保留 200 筆，這次執行期間下次寫入同一案件時依序補上。
+支援日誌以 `processing_log.write_failed` 記錄 `log_target`（案件檔 `case` 或其他錯誤 `none`）、
+`error_type` 和 `pending_entries`，不含路徑與內容。
 
 例外列出整條例外鏈。每層寫型別、系統錯誤碼與可取得的位置代碼，例如 JSON 的行與位元組位置、資料庫錯誤碼；
 再列丟出處的前三層方法與所有 JET 方法的名稱和 IL 位移，其餘框架方法只寫省略幾層。不輸出例外訊息、檔案路徑或原始碼行號。
@@ -1241,7 +1229,7 @@ false 表示程式內部丟出取消例外。
 correlation、沒有案件 id。sink 不可讀時退回 ring buffer，並於回應標記 `source`。
 這份原始紀錄可能含 SQL、參數及案件資料，只能留在本機診斷；輸出固定為該案件目錄內的
 `JET-dev-log-*.txt`。兩個檔案匯出都回傳 `filePath` 與 `lineCount`，並以同目錄暫存檔完成後原子改名。
-找不到案件資料夾、案件資料夾連結到其他位置或寫不進去時，兩者都回 `support_log_export_failed`，訊息寫出按下的是哪一種：
+找不到案件資料夾時兩者都回 `project_not_found`；案件資料夾連結到其他位置或寫不進去時都回 `support_log_export_failed`。訊息寫出按下的是哪一種：
 `support.log.export` 寫「支援日誌」，`dev.log.exportFile` 寫「診斷日誌」（裁定 2026-11-17-18）。
 `dev.log.exportFile` 的第一行是 `dev.snapshot`，寫出 JET 的版本、模組代號與組建設定，這次用的來源與篩選條件，
 程式的啟動時間，作業系統、.NET 版本與處理器數，JET 可使用的記憶體總量 `total_memory_mb`，以及監看模組的門檻；`lineCount` 含這一行。

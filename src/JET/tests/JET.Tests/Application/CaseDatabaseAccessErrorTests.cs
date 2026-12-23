@@ -74,7 +74,7 @@ public sealed class CaseDatabaseAccessErrorTests
         // 從唯讀的位置複製回來的案件資料夾，裡面每個檔案都是唯讀。
         var caseDirectory = Path.Combine(projects, name);
         var files = Directory.GetFiles(caseDirectory, "*", SearchOption.AllDirectories);
-        // 支援紀錄是 JET 自己的操作紀錄，開案後會照常追加，所以不列入比對。案件設定檔平常就由 JET 設成唯讀，開案時照常寫回最近開啟時間，
+        // 支援紀錄是 JET 自己的操作紀錄，開啟案件後會照常追加，所以不列入比對。案件設定檔平常就由 JET 設成唯讀，開啟案件時照常寫回最近開啟時間，
         // 所以另外比對最近開啟時間以外的內容。
         var projectJson = Path.Combine(caseDirectory, JetProjectFolder.ProjectJsonFileName);
         var before = files
@@ -224,7 +224,7 @@ public sealed class CaseDatabaseAccessErrorTests
         Path.GetRelativePath(caseDirectory, path)
             .StartsWith(SupportCaseHistoryStore.DirectoryName + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>取出案件設定檔裡最近開啟時間以外的內容，包括抽樣種子。開案時寫回最近開啟時間是正常的，所以把它排除。</summary>
+    /// <summary>取出案件設定檔裡最近開啟時間以外的內容，包括抽樣種子。開啟案件時寫回最近開啟時間是正常的，所以把它排除。</summary>
     private static string SettingsOtherThanLastOpened(string projectJson)
     {
         var settings = JsonNode.Parse(Encoding.UTF8.GetString(ReadShared(projectJson)).TrimStart('\uFEFF'))!.AsObject();

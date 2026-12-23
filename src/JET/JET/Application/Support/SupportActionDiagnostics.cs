@@ -444,7 +444,7 @@ public static partial class SupportResultRefs
 }
 
 /// <summary>
-/// 記錄操作中不影響結果的附帶步驟失敗，例如資料已儲存後更新不了案件步驟、刪案後清不掉資料夾、開案失敗後放不掉案件鎖，
+/// 記錄操作中不影響結果的附帶步驟失敗，例如資料已儲存後更新不了案件步驟、刪除案件後清不掉資料夾、開啟案件失敗後放不掉案件鎖，
 /// 以及案件資料庫收尾失敗。
 /// 畫面照原本規則回應。支援日誌記下步驟代號與例外的型別、位置。
 /// </summary>
@@ -458,7 +458,7 @@ internal static partial class SupportStepDiagnostics
 /// <summary>
 /// 建立或載入案件後的支援紀錄：先讓案件紀錄檔可以寫入，再記一筆開啟事件，帶 JET 版本與資料庫種類，
 /// 不記電腦、帳號或路徑，只記啟動代號與版本。開另一個案件時由後端離開的前一個案件，另記一筆離開事件。
-/// 這兩個方法都不丟例外，所以不會擋住開案。
+/// 這兩個方法都不丟例外，所以不會擋住開啟案件。
 /// </summary>
 internal static partial class SupportCaseDiagnostics
 {
@@ -477,7 +477,7 @@ internal static partial class SupportCaseDiagnostics
 
         try
         {
-            // 建案時 action 的範圍還沒有案件代號，這一筆另外標上新案件，才會寫進它的紀錄。
+            // 建立案件時 action 的範圍還沒有案件代號，這一筆另外標上新案件，才會寫進它的紀錄。
             using (logger.BeginScope(new Dictionary<string, object?> { ["support_project_id"] = projectId }))
             {
                 Opened(
@@ -492,7 +492,7 @@ internal static partial class SupportCaseDiagnostics
         }
         catch (Exception)
         {
-            // 呼叫端已經完成建案或載入。日誌寫不出來不能讓它回復。
+            // 呼叫端已經完成建立案件或載入。日誌寫不出來不能讓它回復。
         }
     }
 
@@ -510,7 +510,7 @@ internal static partial class SupportCaseDiagnostics
 
     /// <summary>
     /// 開啟或建立另一個案件時，後端已經放掉前一個案件鎖並離開它：在前一個案件的紀錄記一筆離開事件。
-    /// 這種離開沒有 project.releaseLock，匯出支援日誌時靠這一筆認出這個程式正常離開了案件。這個方法不丟例外，所以不會擋住開案。
+    /// 這種離開沒有 project.releaseLock，匯出支援日誌時靠這一筆認出這個程式正常離開了案件。這個方法不丟例外，所以不會擋住開啟案件。
     /// </summary>
     public static void CaseLeft(ILogger? logger, string projectId)
     {

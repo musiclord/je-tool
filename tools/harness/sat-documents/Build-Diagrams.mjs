@@ -1,28 +1,23 @@
-// Build docs/SAT/Diagrams: ERD, class diagram, component diagram and activity diagram.
+// Build docs/SAT/Diagrams: ERD, class diagram and activity diagram. The system architecture, component and
+// deployment diagrams come from Build-ArchitectureDiagrams.mjs.
 // Each diagram is written as PlantUML text (.txt) and as a PNG drawn with Graphviz.
 // The ERD tables and columns are parsed from the product's CREATE TABLE statements. Every class,
-// component, interface, relation and activity node in source/diagrams/*.json names a source file and
-// a string that must be found in it. Any mismatch stops the build, so a stale diagram cannot be
-// produced silently. The component diagram is checked the other way round as well: a reference between
-// two components that the C# source has, and that the diagram neither shows nor lists, stops the build.
+// relation and activity node in source/diagrams/*.json names a source file and a string that must be found
+// in it. Any mismatch stops the build, so a stale diagram cannot be produced silently.
 // PlantUML itself is not run here; the text keeps to documented syntax.
 // The text and the picture of a diagram come from the same data and must show the same things: the
 // same title, marks, line ends and order of members. A change to one output needs the other changed too.
-// The system overview picture embedded in the technical document (source/diagrams/framework.png) is
-// drawn here too. It is a simplified view of the component diagram and is checked against it.
 // All lines run horizontally and vertically only. Every picture has a fixed layout: the place of every
-// box is in the JSON source ("layout", or "at" in framework.json), the lines are routed here or follow
+// box is in the JSON source ("layout"), the lines are routed here or follow
 // the corner points the source gives, and the build stops when a box has no place, boxes overlap, a line
 // runs through a box, a label, a title or the frame of a group it does not belong to, or the lines cross
 // more often than the JSON source allows. Graphviz only draws; each picture is read back afterwards, and
 // a line that Graphviz drew slanted or curved stops the build as well.
 // Needs Node.js with @viz-js/viz and sharp (see README.md).
 // Usage: node Build-Diagrams.mjs <repo root> [--output <folder>] [--source <folder>] [--debug <folder>] [--only <names>]
-//   --only    builds some of the pictures only: names from erd, class, component, overview, activity,
-//             separated by commas. The overview reads component.json, so both must be up to date.
+//   --only    builds some of the pictures only: names from erd, class, activity, separated by commas.
 //   --output  every output goes to this folder: ERD and the "Structure Diagrams" and "Behavior diagrams"
-//             folders as in docs/SAT/Diagrams, and framework.png next to them. Without it the diagrams go
-//             to docs/SAT/Diagrams and framework.png to the folder of the JSON sources.
+//             folders as in docs/SAT/Diagrams. Without it the diagrams go to docs/SAT/Diagrams.
 //   --source  folder of the JSON sources, instead of tools/harness/sat-documents/source/diagrams.
 //   --debug   keeps the DOT text and the SVG of every picture and the computed layout of the fixed
 //             pictures in this folder, and the picture of a layout that was rejected.
@@ -42,7 +37,7 @@ function folderOption(name) {
   return path.resolve(value);
 }
 const outputOption = folderOption('--output'), sourceOption = folderOption('--source'), debugOut = folderOption('--debug');
-const DIAGRAMS = ['erd', 'class', 'component', 'overview', 'activity'];
+const DIAGRAMS = ['erd', 'class', 'activity'];
 let only = DIAGRAMS;
 if (args.includes('--only')) {
   const at = args.indexOf('--only');
@@ -54,16 +49,23 @@ if (args.length > 1 || args.some(arg => arg.startsWith('--'))) fail('Usage: node
 const repo = path.resolve(args[0] || process.cwd());
 const source = sourceOption ?? path.join(repo, 'tools/harness/sat-documents/source/diagrams');
 const out = outputOption ?? path.join(repo, 'docs/SAT/Diagrams');
-const frameworkOut = outputOption ?? source;
 const structureOut = path.join(out, 'Structure Diagrams'), behaviorOut = path.join(out, 'Behavior diagrams');
-for (const dir of [out, structureOut, behaviorOut, frameworkOut, ...(debugOut ? [debugOut] : [])]) await fs.mkdir(dir, { recursive: true });
+for (const dir of [out, structureOut, behaviorOut, ...(debugOut ? [debugOut] : [])]) await fs.mkdir(dir, { recursive: true });
 
 const readJson = async file => JSON.parse(await fs.readFile(file, 'utf8'));
 const viz = await instance();
 const esc = text => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-const INK = '#24323D', NAVY = '#24475D', LIGHT = '#E8EFF3', LINE = '#7A8A96', MUTED = '#5B6773', NOTE = '#FFF8DC';
-// Chinese labels need a font that has the glyphs; Arial would draw empty boxes.
-const CJK_FONT = 'Microsoft JhengHei';
+// One look for the pictures drawn here: black lines and text on white.
+const INK = '#000000', PAPER = '#FFFFFF';
+// Latin text in Arial; Arial has no Chinese glyphs, so Chinese text comes from the second font.
+const FONT = 'Arial,Microsoft JhengHei';
+// Line widths in points. The frame of a group is the thinnest, the box the thickest.
+const PEN = { frame: 0.6, line: 0.9, box: 1.2 };
+// Type sizes in points: the title of the picture, the names of boxes and groups (bold), all other text.
+// Graphviz drops the decimals of a type size, so these are whole numbers.
+const SIZE = { erd: { title: 14, name: 12, body: 11 }, class: { title: 13, name: 11, body: 10 }, activity: { title: 16, name: 14, body: 13, note: 12 } };
+const nodeDefaults = size => 'node [shape=plain, fontname="' + FONT + '", fontsize=' + size + ', fontcolor="' + INK + '", color="' + INK + '", fillcolor="' + PAPER + '", penwidth=' + PEN.box + '];';
+const EDGE_DEFAULTS = 'edge [color="' + INK + '", penwidth=' + PEN.line + '];';
 
 // The deliverables describe the solution folder only, so folder names of the development repository
 // must not reach the text files or the pictures. Neither may wording about how the product was developed.
@@ -96,55 +98,55 @@ function sourceChecker(root) {
   const require = async (file, text, what) => { if (!(await read(file)).includes(text)) fail(what + ': "' + text + '" not found in ' + file); };
   return { read, require };
 }
+// The legend of a diagram: a heading and one row for every mark. rows: { mark, text } with a mark of characters,
+// { line, end, text } with the attributes of a line and the length of its line end, or { text } alone. column 1
+// puts a row into a second column; a row of text alone stands below both. plant is the mark in the text file,
+// where ~ keeps a character from being read as formatting.
+const LEGEND_HEADING = '圖例';
+const plantLegend = rows => ['legend right', '  <b>' + LEGEND_HEADING + '</b>', ...rows.map(row => '  ' + [row.plant ?? row.mark, row.text].filter(Boolean).join(' ')), 'endlegend'];
 const plantHeader = spec => ['@startuml', ...spec.header.map(line => "' " + line), 'title ' + spec.title, ''];
 
 // Graphviz has no metrics for the Chinese font: it underestimates the width of a label and places
 // the text from that estimate. Labels are therefore HTML-like tables whose cells carry a width
-// computed here (em widths measured from the font), with the text left-aligned behind a spacer cell.
-function emOf(ch) {
-  if (ch.codePointAt(0) >= 0x2E80) return 1;
-  if (ch === ' ' || ch === ' ') return 0.28;
-  if ("ijlI.,:;'|!".includes(ch)) return 0.27;
-  if ('ftrJ()[]{}'.includes(ch)) return 0.37;
-  if ('-/\\_?*"s'.includes(ch)) return 0.47;
-  if ('<>=+~'.includes(ch)) return 0.73;
-  if (ch === 'm' || ch === 'M') return 0.95;
-  if (ch === 'w') return 0.8;
-  if (ch === 'W') return 1.02;
-  if (ch >= 'A' && ch <= 'Z') return 0.67;
-  if (ch >= '0' && ch <= '9') return 0.58;
-  return 0.56;
-}
-const textWidth = (text, size, bold = false) => Math.ceil([...text].reduce((sum, ch) => sum + emOf(ch), 0) * size * (bold ? 1.04 : 1)) + 3;
+// computed here, with the text left-aligned behind a spacer cell. The widths are those of Arial, in
+// thousandths of the type size; a Chinese character is as wide as the type size.
+const ARIAL = {
+  regular: { 191: "'", 222: 'ijl', 260: '|', 278: ' !,./:;I[\\]ft', 333: '()-`r', 334: '{}', 355: '"', 389: '*', 469: '^', 500: 'Jcksvxyz', 556: '#$0123456789?L_abdeghnopqu«»', 584: '+<=>~', 611: 'FTZ', 667: '&ABEKPSVXY', 722: 'CDHNRUw', 778: 'GOQ', 833: 'Mm', 889: '%', 944: 'W', 1015: '@' },
+  bold: { 238: "'", 278: ' ,./I\\ijl', 280: '|', 333: '!()-:;[]`ft', 389: '*r{}', 474: '"', 500: 'z', 556: '#$0123456789J_aceksvxy«»', 584: '+<=>^~', 611: '?FLTZbdghnopqu', 667: 'EPSVXY', 722: '&ABCDHKNRU', 778: 'GOQw', 833: 'M', 889: '%m', 944: 'W', 975: '@' }
+};
+const EM = Object.fromEntries(Object.entries(ARIAL).map(([weight, groups]) => [weight, new Map(Object.entries(groups).flatMap(([width, chars]) => [...chars].map(ch => [ch, width / 1000])))]));
+const emOf = (ch, bold) => EM[bold ? 'bold' : 'regular'].get(ch) ?? 1;
+const textWidth = (text, size, bold = false) => Math.ceil([...text].reduce((sum, ch) => sum + emOf(ch, bold), 0) * size) + 1;
 const NESTED = '<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="0">';
-// lines: { text, size, bold, underline, color, bg, align: 'left' | 'center', indent, hr }. All rows share one width.
-function htmlRows(lines, minWidth = 0) {
+// lines: { text, size, bold, underline, align: 'left' | 'center', indent, hr }. All rows share one width.
+// padding is the CELLPADDING of the table: Graphviz counts it as part of the width of a cell. side is extra room
+// left and right of the text.
+function htmlRows(lines, padding, side = 0) {
   const widths = lines.map(l => textWidth(l.text, l.size ?? 11, l.bold) + (l.indent ?? 0));
-  const full = Math.max(minWidth, ...widths);
+  const full = Math.max(...widths) + 2 * side;
   return lines.map((l, index) => {
-    const space = (l.indent ?? 0) + (l.align === 'left' ? 0 : Math.floor((full - widths[index]) / 2));
+    const space = (l.indent ?? 0) + (l.align === 'left' ? side : Math.floor((full - widths[index]) / 2));
     let inner = esc(l.text);
     if (l.underline) inner = '<U>' + inner + '</U>';
     if (l.bold) inner = '<B>' + inner + '</B>';
-    const font = '<FONT POINT-SIZE="' + (l.size ?? 11) + '"' + (l.color ? ' COLOR="' + l.color + '"' : '') + '>' + inner + '</FONT>';
-    const background = l.bg ? ' BGCOLOR="' + l.bg + '"' : '';
+    const font = '<FONT POINT-SIZE="' + (l.size ?? 11) + '">' + inner + '</FONT>';
     const row = space > 0
-      ? '<TR><TD ALIGN="LEFT"' + background + '>' + NESTED + '<TR><TD WIDTH="' + space + '"></TD><TD ALIGN="LEFT" WIDTH="' + (full - space) + '">' + font + '</TD></TR></TABLE></TD></TR>'
-      : '<TR><TD ALIGN="LEFT" WIDTH="' + full + '"' + background + '>' + font + '</TD></TR>';
+      ? '<TR><TD ALIGN="LEFT">' + NESTED + '<TR><TD WIDTH="' + space + '"></TD><TD ALIGN="LEFT" WIDTH="' + (full - space) + '">' + font + '</TD></TR></TABLE></TD></TR>'
+      : '<TR><TD ALIGN="LEFT" WIDTH="' + (full + 2 * padding) + '">' + font + '</TD></TR>';
     return row + (l.hr ? '<HR/>' : '');
   }).join('');
 }
-const label = (texts, style = {}, padding = 1) => '<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="' + padding + '">' + htmlRows(texts.map(text => ({ text, ...style }))) + '</TABLE>>';
+const label = (texts, style = {}, padding = 1) => '<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="' + padding + '">' + htmlRows(texts.map(text => ({ text, ...style })), padding) + '</TABLE>>';
 // The name of a relation has a white background and is drawn after every line, on a straight part of
 // its own line: the name interrupts the line it belongs to and no other line runs through it.
-const edgeLabel = (texts, style = {}) => '<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3" BGCOLOR="#FFFFFF">' + htmlRows(texts.map(text => ({ text, ...style }))) + '</TABLE>>';
-const boxed = (lines, attributes = '') => '<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="4" COLOR="' + LINE + '"' + attributes + '>' + htmlRows(lines) + '</TABLE>>';
+const edgeLabel = (texts, style = {}) => '<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3" BGCOLOR="' + PAPER + '">' + htmlRows(texts.map(text => ({ text, ...style })), 3) + '</TABLE>>';
+const boxed = (lines, attributes = '') => '<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3" COLOR="' + INK + '"' + attributes + '>' + htmlRows(lines, 3, 3) + '</TABLE>>';
 // Breaks a long line after one of the given separators so that no piece is wider than maxWidth.
 function wrap(text, size, maxWidth, separators) {
   const pieces = []; let current = '';
   const tokens = text.split(new RegExp('(?<=' + separators + ')'));
   for (const token of tokens) {
-    if (current && textWidth(current + token, size) > maxWidth) { pieces.push(current.trimEnd()); current = token; } else current += token;
+    if (current && textWidth(current + token, size) > maxWidth) { pieces.push(current.trimEnd()); current = token.trimStart(); } else current += token;
   }
   if (current) pieces.push(current.trimEnd());
   return pieces;
@@ -188,7 +190,7 @@ function drawnSegments(svg, name, ownerOf = title => title) {
 }
 
 // ---------------------------------------------------------------- Fixed layout with right-angled lines
-// The ERD and the class, component and activity diagrams are not left to dot, which draws long curves
+// The ERD and the class and activity diagrams are not left to dot, which draws long curves
 // and slanted lines that cross one another. Every box has a fixed place in the JSON source ("layout.at"),
 // in points with x to the right and y downward. The lines are routed here, one after another, on a grid of CELL
 // points: they run horizontally and vertically only, leave and enter a box at right angles, keep SPACE
@@ -492,7 +494,7 @@ function placeLabel(points, size, line, solids, frames, foreign, router, id) {
   let best = null, run = 0;
   for (let q = 1; q < points.length; q++) {
     const [p, r] = [points[q - 1], points[q]], flat = p[1] === r[1], length = Math.abs(r[0] - p[0]) + Math.abs(r[1] - p[1]);
-    const startGap = q === 1 ? (line.arrowFrom ?? 0) + 12 : 8, endGap = q === points.length - 1 ? (line.arrowTo ?? 0) + 12 : 8;
+    const startGap = q === 1 ? (line.arrowFrom ?? 0) + (line.labelGap ?? 12) : 8, endGap = q === points.length - 1 ? (line.arrowTo ?? 0) + (line.labelGap ?? 12) : 8;
     for (const [mode, side] of [['on', 0], ['beside', -1], ['beside', 1]]) {
       const half = (flat ? size.w : size.h) / 2, offset = side * ((flat ? size.h : size.w) / 2 + 4);
       for (let s = half + startGap; s <= length - half - endGap; s += CELL) {
@@ -564,8 +566,9 @@ const pos = (x, y) => 'pos="' + x.toFixed(2) + ',' + (-y).toFixed(2) + '"';
 function linePos(points, arrowFrom, arrowTo) {
   const p = points.map(q => [...q]), shorten = (end, next, length) => { const dx = Math.sign(next[0] - end[0]), dy = Math.sign(next[1] - end[1]); end[0] += dx * length; end[1] += dy * length; };
   const tip = [...p.at(-1)], tail = [...p[0]];
-  if (arrowTo) shorten(p[p.length - 1], p[p.length - 2], arrowTo);
-  if (arrowFrom) shorten(p[0], p[1], arrowFrom);
+  // The line runs on below its line ends and stops half a point before the box (see plainLineEnds).
+  if (arrowTo) shorten(p[p.length - 1], p[p.length - 2], 0.5);
+  if (arrowFrom) shorten(p[0], p[1], 0.5);
   const spline = [p[0]];
   for (let q = 1; q < p.length; q++) { const [a, b] = [p[q - 1], p[q]]; spline.push([a[0] + (b[0] - a[0]) / 3, a[1] + (b[1] - a[1]) / 3], [a[0] + 2 * (b[0] - a[0]) / 3, a[1] + 2 * (b[1] - a[1]) / 3], b); }
   const xy = q => q[0].toFixed(2) + ',' + (-q[1]).toFixed(2);
@@ -578,6 +581,25 @@ function labelsOnTop(svg) {
   const rest = svg.replace(LABEL, ''), end = rest.lastIndexOf('</g>');
   return rest.slice(0, end) + labels.join('') + rest.slice(end);
 }
+// Graphviz draws "vee" and "crow" as filled shapes of nine points and "tee" as a filled bar. UML and the
+// IE notation of the ERD draw them with plain strokes, so the open arrowhead and the crow's foot become two
+// strokes from the point to the wings, and the bar becomes one stroke. The wings of these and of the
+// triangle are drawn wider than Graphviz does. Triangles and circles are filled white: the line itself
+// runs on below them up to the box.
+function plainLineEnds(svg) {
+  const between = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t].map(v => v.toFixed(2)), WIDER = 0.15;
+  return svg.replace(/<g id="edge[\s\S]*?<\/g>/g, group => group.replace(/<polyline [^>]*\/>\n?/g, '').replace(/<polygon fill="[^"]*"([^>]*) points="([^"]*)"\/>/g, (shape, stroke, list) => {
+    const p = list.split(' ').map(point => point.split(',').map(Number));
+    if (p.length === 5) return '<path fill="none"' + stroke + ' d="M' + between(p[0], p[3], 0.5) + 'L' + between(p[1], p[2], 0.5) + '"/>';
+    const [a, tip, b] = p.length === 9 ? [p[1], p[0], p[7]] : p;
+    return '<path fill="' + (p.length === 9 ? 'none' : PAPER) + '"' + stroke + ' d="M' + between(a, b, -WIDER) + 'L' + tip + 'L' + between(a, b, 1 + WIDER) + (p.length === 9 ? '' : 'Z') + '"/>';
+  }).replace(/<ellipse fill="none"/g, '<ellipse fill="' + PAPER + '"'));
+}
+// Graphviz puts underlined text a fifth of its size higher than the plain text of the rows around it.
+const levelUnderlined = svg => svg.replace(/ y="(-?[\d.]+)"([^>]* text-decoration="underline" font-size="([\d.]+)")/g, (all, y, rest, size) => ' y="' + (Number(y) + size / 5).toFixed(2) + '"' + rest);
+// Graphviz draws the frame and the rules of a table one point wide, whatever the line width of the box is.
+const boldTables = svg => svg.replace(/(<polygon [^>]*stroke="#[^"]*") points/g, '$1 stroke-width="' + PEN.box + '" points');
+const finishSvg = svg => labelsOnTop(plainLineEnds(levelUnderlined(boldTables(svg))));
 const safeId = key => key.replace(/\W/g, '_');
 // Gives every line a key of its own: the second line with the same base key gets "_2", and so on.
 function uniqueKeys(lines) {
@@ -603,12 +625,26 @@ function arrange(lines, layout, file) {
 // Draws a picture with a fixed layout. statements: id -> DOT attributes of every box, frame title, line
 // label ("lbl_" + line key) and the picture title ("title"). place(sizes) returns the centre of every box;
 // points names the boxes that lines join at the middle of a side only (circles and diamonds).
-// frames: [{ id, title, members, dashed, titleAt, titleAlign, span, spanY, square, fill }], the frame drawn
+// frames: [{ id, title, members, dashed, titleAt, titleAlign, span, spanY }], the frame drawn
 // around its members, reaching at least from span[0] to span[1] and from spanY[0] to spanY[1] when given;
 // alignFrames gives every frame the same top and bottom edge, and titleGap is the room between the
 // picture title and the frames. lines: see routeAll; text is the text of the label.
+// legend: the rows of the legend (see plantLegend), at the top left corner layout.legend.
 // Returns the size of the PNG and the measurements of check().
 async function drawFixed(o) {
+  // Every piece of text of the legend: { id, left, row }, left counted from the edge of the legend. A mark stands
+  // in the middle of the width that a line takes.
+  const legend = [], LEGEND = { line: 30, text: 40, column: 220, row: Math.round(o.labelStyle.size * 1.6) };
+  if (o.legend) {
+    const filled = [0, 0];
+    for (const row of o.legend) { row.left = (row.column ?? 0) * LEGEND.column; row.row = row.mark || row.line ? ++filled[row.column ?? 0] : Math.max(...filled) + 1; }
+    const put = (id, text, left, row, style) => { legend.push({ id, left, row }); o.statements.set(id, 'label=' + label([text], { align: 'left', ...style }, 0)); };
+    put('legend', LEGEND_HEADING, 0, 0, { size: o.nameSize, bold: true });
+    o.legend.forEach((row, index) => {
+      if (row.mark) put('legend_mark' + index, row.mark, row.left + (LEGEND.line - textWidth(row.mark, o.labelStyle.size)) / 2, row.row, { ...o.labelStyle, underline: row.underline });
+      put('legend_text' + index, row.text, row.left + (row.mark || row.line ? LEGEND.text : 0), row.row, o.labelStyle);
+    });
+  }
   for (const line of o.lines) if (line.text) { line.label = true; o.statements.set('lbl_' + safeId(line.key), 'label=' + edgeLabel([line.text].flat(), o.labelStyle)); }
   const sizes = measure(o.defaults, [...o.statements].map(([id, attrs]) => id + ' [' + attrs + '];'));
   const size = id => sizes.get(id) ?? fail(o.name + ': no size for ' + id);
@@ -628,7 +664,7 @@ async function drawFixed(o) {
   if (o.layout.alignFrames) {
     // Every frame gets the same top and bottom edge, so that the groups stand side by side in one band.
     const top = Math.min(...frames.map(f => f.t)), bottom = Math.max(...frames.map(f => f.b));
-    for (const f of frames) { const shift = f.titleAt === 'bottom' ? bottom - f.b : top - f.t; Object.assign(f, { t: top, b: bottom }); f.title = { ...f.title, ...rect(f.title.x, f.title.y + shift, f.title.w, f.title.h) }; }
+    for (const f of frames) { const shift = f.titleAt === 'bottom' ? bottom - f.b : top - f.t; Object.assign(f, { t: top, b: f.ownBottom ? f.b : bottom }); f.title = { ...f.title, ...rect(f.title.x, f.title.y + shift, f.title.w, f.title.h) }; }
   }
   const problems = [];
   frames.forEach((f, q) => { for (const g of frames.slice(q + 1)) if (meets(f, g, 8)) problems.push('the frames ' + f.id + ' and ' + g.id + ' overlap'); });
@@ -636,14 +672,22 @@ async function drawFixed(o) {
     if (!f.members.includes(item.id) && meets(f, item, 6)) problems.push(item.id + ' lies on the frame ' + f.id);
     if (f.members.includes(item.id) && meets(f.title, item, 2)) problems.push(item.id + ' covers the title of the frame ' + f.id);
   }
-  // The picture title, centred above everything, or at the left edge with titleAlign 'left'.
+  // The picture title, above everything at the left edge.
   const everything = [...items.values(), ...frames], top = Math.min(...everything.map(r => r.t)), t = size('title');
-  const left = Math.min(...everything.map(r => r.l)), titleBox = { id: 'title', ...rect(o.titleAlign === 'left' ? left + t.w / 2 : (left + Math.max(...everything.map(r => r.r))) / 2, top - (o.layout.titleGap ?? 24) - t.h / 2, t.w, t.h) };
+  const left = Math.min(...everything.map(r => r.l)), titleBox = { id: 'title', ...rect(left + t.w / 2, top - (o.layout.titleGap ?? 24) - t.h / 2, t.w, t.h) };
   const lines = o.lines.map(line => ({ ...line, label: line.label ? size('lbl_' + safeId(line.key)) : null }));
-  const results = routeAll(items, frames, lines, [titleBox], problems, !!o.straightThrough);
-  const measured = check(results, items, [titleBox], frames, o.layout.maxCrossings ?? 0, !!o.straightThrough, problems);
-  const dot = ['digraph ' + o.name.replace(/\W/g, '') + ' {', 'graph [outputorder=nodesfirst, pad=0.3];', ...o.defaults, o.edgeDefaults];
-  for (const f of frames) dot.push('frame_' + f.id + ' [shape=box, style="' + [f.square ? '' : 'rounded', f.dashed ? 'dashed' : '', f.fill ? 'filled' : ''].filter(Boolean).join(',') + '"' + (f.fill ? ', fillcolor="' + f.fill + '"' : '') + ', color="' + LINE + '", label="", fixedsize=true, width=' + ((f.r - f.l) / 72).toFixed(4) + ', height=' + ((f.b - f.t) / 72).toFixed(4) + ', ' + pos((f.l + f.r) / 2, (f.t + f.b) / 2) + '];',
+  const solids = [titleBox];
+  if (o.legend) {
+    const [x, y] = o.layout.legend ?? fail(o.name + ': the layout has no place for the legend');
+    for (const part of legend) Object.assign(part, rect(x + part.left + size(part.id).w / 2, y + (part.row + 0.5) * LEGEND.row, size(part.id).w, size(part.id).h));
+    const r = Math.max(...legend.map(part => part.r)), b = Math.max(...legend.map(part => part.b)), box = { id: 'legend', ...rect((x + r) / 2, (y + b) / 2, r - x, b - y) };
+    for (const other of [...items.values(), ...frames]) if (meets(box, other, 6)) problems.push('the legend touches ' + other.id);
+    solids.push(box);
+  }
+  const results = routeAll(items, frames, lines, solids, problems, !!o.straightThrough);
+  const measured = check(results, items, solids, frames, o.layout.maxCrossings ?? 0, !!o.straightThrough, problems);
+  const dot = ['digraph ' + o.name.replace(/\W/g, '') + ' {', 'graph [outputorder=nodesfirst, pad=' + (o.margin ?? 0.3) + '];', ...o.defaults, o.edgeDefaults ?? EDGE_DEFAULTS];
+  for (const f of frames) dot.push('frame_' + f.id + ' [shape=box, style="' + (f.dashed ? 'dashed' : 'solid') + '", penwidth=' + PEN.frame + ', label="", fixedsize=true, width=' + ((f.r - f.l) / 72).toFixed(4) + ', height=' + ((f.b - f.t) / 72).toFixed(4) + ', ' + pos((f.l + f.r) / 2, (f.t + f.b) / 2) + '];',
     f.title.id + ' [' + o.statements.get(f.title.id) + ', ' + pos(f.title.x, f.title.y) + '];');
   dot.push('title [' + o.statements.get('title') + ', ' + pos(titleBox.x, titleBox.y) + '];');
   for (const item of items.values()) dot.push(item.id + ' [' + o.statements.get(item.id) + ', ' + pos(item.x, item.y) + '];');
@@ -651,25 +695,28 @@ async function drawFixed(o) {
     if (r.label) dot.push('lbl_' + safeId(r.line.key) + ' [' + o.statements.get('lbl_' + safeId(r.line.key)) + ', ' + pos(r.label.x, r.label.y) + '];');
     dot.push(r.line.from + ' -> ' + r.line.to + ' [' + r.line.attrs + ', ' + linePos(r.points, r.line.arrowFrom, r.line.arrowTo) + '];');
   }
+  for (const part of legend) dot.push(part.id + ' [' + o.statements.get(part.id) + ', ' + pos(part.x, part.y) + '];');
+  const samples = (o.legend ?? []).filter(row => row.line);
+  for (const row of samples) { const x = solids[1].l + row.left, y = solids[1].t + (row.row + 0.5) * LEGEND.row; dot.push('legend -> legend [' + row.line + ', ' + linePos([[x, y], [x + LEGEND.line, y]], 0, row.end) + '];'); }
   dot.push('}');
   await keepDebug(o.name + '.layout.json', JSON.stringify({ problems, measured, items: [...items.values()], frames, lines: [...results.values()].map(r => ({ key: r.line.key, points: r.points, label: r.label })) }, null, 1));
   if (problems.length) {
     // A rejected layout is never written to the output folder. With --debug its picture is kept for a look.
-    if (debugOut) await renderPng(dot.join('\n'), debugOut, o.name + ' (rejected)', labelsOnTop, o.density ?? 110, 'nop2');
+    if (debugOut) await renderPng(dot.join('\n'), debugOut, o.name + ' (rejected)', finishSvg, o.density ?? 110, 'nop2');
     fail(o.name + ': ' + [...new Set(problems)].join('; ') + (debugOut ? '. The rejected picture is in ' + debugOut : '. Run again with --debug <folder> to get a picture of the rejected layout'));
   }
   // Read the picture back: every line and every box must be in it once, and Graphviz must have drawn
   // every line along the given corner points, without a slanted or curved piece.
   let drawn = null;
   const png = await renderPng(dot.join('\n'), o.dir, o.name, svg => {
-    const lined = labelsOnTop(svg);
+    const lined = finishSvg(svg);
     drawn = { edges: (lined.match(/class="edge"/g) ?? []).length, nodes: (lined.match(/class="node"/g) ?? []).length, pieces: drawnSegments(lined, o.name).length };
     return lined;
   }, o.density ?? 110, 'nop2', o.pixelWidth ?? 0, o.fileName ?? o.name);
-  const pieces = [...results.values()].reduce((sum, r) => sum + r.points.length - 1, 0);
+  const pieces = samples.length + [...results.values()].reduce((sum, r) => sum + r.points.length - 1, 0);
   if (drawn.pieces !== pieces) fail(o.name + ': the picture holds ' + drawn.pieces + ' straight pieces of lines, expected ' + pieces);
-  const nodes = items.size + frames.length * 2 + 1 + [...results.values()].filter(r => r.label).length;
-  if (drawn.edges !== results.size || drawn.nodes !== nodes) fail(o.name + ': the picture holds ' + drawn.edges + ' lines and ' + drawn.nodes + ' boxes, expected ' + results.size + ' and ' + nodes);
+  const nodes = legend.length + items.size + frames.length * 2 + 1 + [...results.values()].filter(r => r.label).length;
+  if (drawn.edges !== results.size + samples.length || drawn.nodes !== nodes) fail(o.name + ': the picture holds ' + drawn.edges + ' lines and ' + drawn.nodes + ' boxes, expected ' + (results.size + samples.length) + ' and ' + nodes);
   return { png, ...measured, items, results };
 }
 // The place of a box in layout.at: [x, y] is its centre. [x, y, "<anchor>"] puts another point of the box
@@ -723,7 +770,7 @@ function parseSchema(text) {
 }
 if (only.includes('erd')) {
   const spec = await readJson(path.join(source, 'erd.json'));
-  const tables = parseSchema(await fs.readFile(path.join(repo, spec.schemaSource), 'utf8'));
+  const schemaText = await fs.readFile(path.join(repo, spec.schemaSource), 'utf8'), tables = parseSchema(schemaText);
   if (!(await fs.readFile(path.join(repo, spec.databaseFileEvidence.file), 'utf8')).includes(spec.databaseFileEvidence.text)) fail('Database file name not found: ' + spec.databaseFileEvidence.text);
   const grouped = spec.groups.flatMap(g => g.tables);
   const missing = [...tables.keys()].filter(t => !grouped.includes(t)), unknown = grouped.filter(t => !tables.has(t));
@@ -761,7 +808,16 @@ if (only.includes('erd')) {
   }
   for (const r of spec.relations)
     plant.push(r.to + ' ' + (r.toOptional ? '|o' : '||') + '--' + (r.oneToOne ? 'o|' : 'o{') + ' ' + r.from + ' : ' + r.shown.join(', '));
-  plant.push('@enduml');
+  // Line ends in IE notation, the shape next to the table first: two bars for exactly one, a bar and a
+  // circle for zero or one, a crow's foot and a circle for zero or many. The number is the length of the
+  // line end in points. "none" keeps the first bar away from the frame of the table.
+  const END = { one: ['noneteetee', 15], zeroOrOne: ['noneteeodot', 18], zeroOrMany: ['crowodot', 18] };
+  // The mark * stands for "required" above: a column of the primary key or a NOT NULL column.
+  const endRow = (end, plant, text) => ({ column: 1, line: 'arrowhead=' + END[end][0], end: END[end][1], plant, text });
+  const legend = [{ mark: '*', plant: '~*', text: '不可空白（主鍵或 NOT NULL）' }, { mark: 'PK', text: '主鍵' }, { mark: 'UK', text: '唯一值' },
+    endRow('one', '兩條短線', '剛好一'), endRow('zeroOrOne', '圓圈加短線', '零或一'), endRow('zeroOrMany', '圓圈加三叉線', '零或多'), { text: '連線表示資料表之間對應的欄位，資料庫未宣告外鍵' }];
+  if (/\bREFERENCES\b|\bFOREIGN\s+KEY\b/i.test(schemaText)) fail('The legend of the ERD says that no foreign key is declared, but the schema declares one');
+  plant.push('', ...plantLegend(legend), '@enduml');
   await writeText(out, 'ERD', plant);
 
   // Picture: fixed layout (see "Fixed layout with right-angled lines"). layout.at holds the place of every
@@ -769,31 +825,29 @@ if (only.includes('erd')) {
   // one frame to the other. The key of a line is "<child table>_<parent table>". The title and the notation
   // above the picture are the header lines of the text file after the first, without the PlantUML brackets.
   const layout = spec.layout ?? fail('erd.json has no layout');
+  // A rule below a row of four cells is drawn in four pieces with visible joints; below an empty row of one cell it is one line.
+  const RULE = '<TR><TD COLSPAN="4" CELLPADDING="0" HEIGHT="0"></TD></TR><HR/>';
   const statements = new Map();
   for (const group of spec.groups) {
-    statements.set('title_' + group.id, 'label=' + label([group.label], { size: 14, bold: true, color: NAVY }, 3));
+    statements.set('title_' + group.id, 'label=' + label([group.label], { size: SIZE.erd.name, bold: true }, 3));
     for (const name of group.tables) {
       const table = tables.get(name), [keys, others] = keyFirst(table);
-      const row = c => '<TR><TD>' + (required(table, c) ? '*' : ' ') + '</TD><TD ALIGN="LEFT">' + esc(c.name) + '</TD><TD ALIGN="LEFT"><FONT COLOR="' + MUTED + '">' + c.type + '</FONT></TD><TD>' + (mark(table, c) || ' ') + '</TD></TR>';
-      const tableRows = keys.map(row).join('') + (keys.length && others.length ? '<HR/>' : '') + others.map(row).join('');
-      statements.set(name, 'fontname="Arial", label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3" COLOR="' + LINE + '" BGCOLOR="#FFFFFF"><TR><TD COLSPAN="4" BGCOLOR="' + NAVY + '"><FONT COLOR="#FFFFFF"><B>' + esc(name) + '</B></FONT></TD></TR>' + tableRows + '</TABLE>>');
+      const row = c => '<TR><TD>' + (required(table, c) ? '*' : ' ') + '</TD><TD ALIGN="LEFT">' + esc(c.name) + '</TD><TD ALIGN="LEFT">' + c.type + '</TD><TD>' + (mark(table, c) || ' ') + '</TD></TR>';
+      const tableRows = keys.map(row).join('') + (keys.length && others.length ? RULE : '') + others.map(row).join('');
+      statements.set(name, 'fontname="Arial", label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2" COLOR="' + INK + '" BGCOLOR="' + PAPER + '"><TR><TD COLSPAN="4"><FONT POINT-SIZE="' + SIZE.erd.name + '"><B>' + esc(name) + '</B></FONT></TD></TR><HR/>' + tableRows + '</TABLE>>');
     }
   }
   const notation = spec.header.slice(1).map(line => line.replace(/<<(\w+)>>/g, '$1'));
-  statements.set('title', 'label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3">' + htmlRows([{ text: spec.title, size: 20, color: NAVY, align: 'left' }, ...notation.map(text => ({ text, size: 12, align: 'left' }))]) + '</TABLE>>');
-  // Line ends in IE notation, the shape next to the table first: two bars for exactly one, a bar and a
-  // circle for zero or one, a crow's foot and a circle for zero or many. The number is the length of the
-  // line end in points; the line itself stops where the line end begins.
-  const END = { one: ['teetee', 10], zeroOrOne: ['teeodot', 13], zeroOrMany: ['crowodot', 18] };
+  statements.set('title', 'label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3">' + htmlRows([{ text: spec.title, size: SIZE.erd.title, bold: true, align: 'left' }, ...notation.map(text => ({ text, size: SIZE.erd.body, align: 'left' }))], 3) + '</TABLE>>');
   const lines = arrange(uniqueKeys(spec.relations.map(r => {
     const child = END[r.oneToOne ? 'zeroOrOne' : 'zeroOrMany'], parent = END[r.toOptional ? 'zeroOrOne' : 'one'];
     const texts = r.shown.map((item, index, all) => item + (index + 1 < all.length ? ',' : ''));
-    return { key: r.from + '_' + r.to, from: r.from, to: r.to, text: texts, attrs: 'dir=both, arrowtail=' + child[0] + ', arrowhead=' + parent[0], arrowFrom: child[1], arrowTo: parent[1] };
+    return { key: r.from + '_' + r.to, from: r.from, to: r.to, text: texts, attrs: 'dir=both, arrowtail=' + child[0] + ', arrowhead=' + parent[0], arrowFrom: child[1], arrowTo: parent[1], labelGap: 6 };
   })), layout, 'erd.json');
   const frames = spec.groups.map(g => ({ id: g.id, title: 'title_' + g.id, members: g.tables, titleAt: 'top', ...(layout.frames?.[g.id] ?? {}) }));
-  const drawn = await drawFixed({ name: 'ERD', dir: out, statements, frames, lines, layout, labelStyle: { size: 10 }, titleAlign: 'left', density: 120, straightThrough: true, framePad: 28,
+  const drawn = await drawFixed({ name: 'ERD', dir: out, statements, frames, lines, layout, labelStyle: { size: SIZE.erd.body }, nameSize: SIZE.erd.name, legend, density: 120, straightThrough: true, framePad: 12, margin: 0.15,
     place: placeBoxes(grouped, layout, 'erd.json'),
-    defaults: ['node [shape=plain, fontname="' + CJK_FONT + '", fontsize=11, fontcolor="' + INK + '"];'], edgeDefaults: 'edge [color="' + LINE + '"];' });
+    defaults: [nodeDefaults(SIZE.erd.body)] });
   console.log('ERD:', tables.size, 'tables,', spec.relations.length, 'relations,', fixedSummary(drawn));
 }
 
@@ -805,7 +859,10 @@ if (only.includes('class')) {
   if (names.slice().sort().join() !== groupedNames.slice().sort().join()) fail('uml.json groups and classes differ');
   for (const c of spec.classes) {
     await check.require(c.file, c.declaration, 'Class declaration');
-    for (const member of c.members) await check.require(member.file ?? c.file, member.evidence, 'Member of ' + c.name);
+    for (const member of c.members) {
+      await check.require(member.file ?? c.file, member.evidence, 'Member of ' + c.name);
+      if (/\bstatic\b/.test(member.evidence) !== !!member.static) fail('uml.json: "static" of ' + c.name + ' ' + member.text + ' differs from the source');
+    }
   }
   for (const r of spec.relations) {
     if (!names.includes(r.from) || !names.includes(r.to)) fail('Relation uses an unknown class: ' + r.from + ' -> ' + r.to);
@@ -818,7 +875,9 @@ if (only.includes('class')) {
   const isField = member => !member.text.includes('(');
   for (const c of spec.classes) if (c.members.some((member, index) => isField(member) && index > 0 && !isField(c.members[index - 1]))) fail('uml.json: list the fields of ' + c.name + ' before its methods');
 
-  const arrow = { implements: '..|>', creates: '..>', uses: '-->' };
+  // uses: an object of the class holds the other one in a field (association). depends: it only calls static methods
+  // of the other one, gets it as a parameter or fetches it for one call (dependency).
+  const arrow = { implements: '..|>', creates: '..>', uses: '-->', depends: '..>' };
   const plant = [...plantHeader(spec), 'left to right direction', 'skinparam classAttributeIconSize 0', 'hide empty members', ''];
   for (const group of spec.groups) {
     plant.push('package "' + group.label + '" {');
@@ -831,372 +890,41 @@ if (only.includes('class')) {
     plant.push('}', '');
   }
   for (const r of spec.relations) plant.push(r.from + ' ' + arrow[r.kind] + ' ' + r.to + (relationLabel(r) ? ' : ' + relationLabel(r) : ''));
-  plant.push('@enduml');
+  const style = { implements: ['style=dashed', 'onormal'], creates: ['style=dashed', 'vee'], uses: ['style=solid', 'vee'], depends: ['style=dashed', 'vee'] };
+  const lineRow = (kind, plant, text) => ({ line: style[kind][0] + ', arrowhead=' + style[kind][1], end: ARROW[style[kind][1]], plant, text });
+  const legend = [lineRow('uses', '實線箭頭', '關聯'), lineRow('depends', '虛線箭頭', '相依'), lineRow('implements', '虛線加空心三角形', '實作介面'),
+    { mark: '+', text: '公開' }, { mark: '-', text: '私有' }, { mark: '~', plant: '~~', text: '組件內部' }, { mark: '底線', underline: true, plant: '__底線__', text: '靜態成員' }];
+  plant.push('', ...plantLegend(legend), '@enduml');
   await writeText(structureOut, 'Class Diagram', plant);
 
   // Picture: fixed layout (see "Fixed layout with right-angled lines"). layout.at holds the place of every
   // class; the frame of a group is drawn around its classes. layout.memberWidth is the width, in points, at
-  // which a long member is broken into two lines. The key of a line is "<from>_<to>".
+  // which a long member is broken into two lines, after a comma that is not between < and > or before the return type. The key of a line is "<from>_<to>".
   const layout = spec.layout ?? fail('uml.json has no layout');
   const statements = new Map();
   for (const group of spec.groups) {
-    statements.set('title_' + group.id, 'label=' + label([group.label], { size: 13, color: NAVY }, 3));
+    statements.set('title_' + group.id, 'label=' + label([group.label], { size: SIZE.class.name, bold: true }, 3));
     for (const name of group.classes) {
       const c = byName(name);
-      const lines = [...(c.stereotype ? [{ text: '«' + c.stereotype + '»', size: 10, bg: LIGHT }] : []), { text: name, bold: true, bg: LIGHT, hr: true }];
+      const lines = [...(c.stereotype ? [{ text: '«' + c.stereotype + '»', size: SIZE.class.body }] : []), { text: name, size: SIZE.class.name, bold: true, hr: true }];
       c.members.forEach((member, at) => {
-        wrap(member.text, 10, layout.memberWidth ?? 340, ', ').forEach((piece, index) => lines.push({ text: piece, size: 10, align: 'left', underline: !!member.static, indent: index ? 14 : 0 }));
+        wrap(member.text, SIZE.class.body, layout.memberWidth ?? 340, ', (?![^<>]*>)|\\)(?= : )').forEach((piece, index) => lines.push({ text: piece, size: SIZE.class.body, align: 'left', underline: !!member.static, indent: index ? 14 : 0 }));
         // A line between the fields and the methods, as PlantUML draws its two compartments.
         if (isField(member) && c.members[at + 1] && !isField(c.members[at + 1])) lines.at(-1).hr = true;
       });
       statements.set(name, 'label=' + boxed(lines));
     }
   }
-  statements.set('title', 'label=' + label([spec.title], { size: 18, color: NAVY }, 4));
-  const style = { implements: ['style=dashed', 'onormal'], creates: ['style=dashed', 'vee'], uses: ['style=solid', 'vee'] };
+  statements.set('title', 'label=' + label([spec.title], { size: SIZE.class.title, bold: true }, 3));
   const lines = arrange(uniqueKeys(spec.relations.map(r => {
     const [line, head] = style[r.kind];
     return { key: r.from + '_' + r.to, from: r.from, to: r.to, text: relationLabel(r), attrs: line + ', arrowhead=' + head, arrowTo: ARROW[head] };
   })), layout, 'uml.json');
   const frames = spec.groups.map(g => ({ id: g.id, title: 'title_' + g.id, members: g.classes, titleAt: 'top', ...(layout.frames?.[g.id] ?? {}) }));
-  const drawn = await drawFixed({ name: 'Class Diagram', dir: structureOut, statements, frames, lines, layout, labelStyle: { size: 10 },
+  const drawn = await drawFixed({ name: 'Class Diagram', dir: structureOut, statements, frames, lines, layout, labelStyle: { size: SIZE.class.body }, nameSize: SIZE.class.name, legend, density: 125, framePad: 14, margin: 0.15,
     place: placeBoxes(spec.classes.map(c => c.name), layout, 'uml.json'),
-    defaults: ['node [shape=plain, fontname="' + CJK_FONT + '", fontsize=11, fontcolor="' + INK + '"];'], edgeDefaults: 'edge [color="' + LINE + '"];' });
+    defaults: [nodeDefaults(SIZE.class.body)] });
   console.log('Class Diagram:', spec.classes.length, 'classes,', spec.relations.length, 'relations,', fixedSummary(drawn));
-}
-
-// ---------------------------------------------------------------- Component diagram
-if (only.includes('component')) {
-  const spec = await readJson(path.join(source, 'component.json'));
-  const root = path.join(repo, spec.sourceRoot), check = sourceChecker(root);
-  const ids = spec.components.map(c => c.id), placed = [...spec.groups.flatMap(g => g.components), ...spec.ungrouped];
-  if (ids.slice().sort().join() !== placed.slice().sort().join()) fail('component.json groups and components differ');
-  const byId = id => spec.components.find(c => c.id === id) ?? fail('Unknown component: ' + id);
-  for (const c of spec.components) {
-    for (const item of c.paths ?? []) await fs.access(path.join(root, item)).catch(() => fail('Component path not found: ' + item));
-    for (const e of c.evidence) await check.require(e.file, e.text, 'Component ' + c.id);
-    if (c.fileCount) {
-      const found = (await fs.readdir(path.join(root, c.fileCount.directory))).filter(name => name.endsWith(c.fileCount.extension)).length;
-      if (found !== c.fileCount.count) fail('Component ' + c.id + ' expects ' + c.fileCount.count + ' ' + c.fileCount.extension + ' files, found ' + found);
-    }
-  }
-  for (const i of spec.interfaces) {
-    for (const e of [i.declaration, ...(i.moreDeclarations ?? [])]) await check.require(e.file, e.text, 'Interface ' + i.id + ' declaration');
-    for (const e of [i.providedBy, ...(i.moreProviders ?? [])]) await check.require(e.file, e.text, 'Interface ' + i.id + ' provider');
-    byId(i.providedBy.component);
-    for (const u of i.usedBy) { byId(u.component); for (const e of [u, ...(u.more ?? [])]) await check.require(e.file, e.text, 'Interface ' + i.id + ' user ' + u.component); }
-  }
-  for (const d of spec.dependencies) { byId(d.from); byId(d.to); for (const e of [d, ...(d.more ?? [])]) await check.require(e.file, e.text, 'Dependency ' + d.from + ' -> ' + d.to); }
-  for (const n of spec.notes) { byId(n.of); for (const e of n.evidence) await check.require(e.file, e.text, 'Note of ' + n.of); }
-  // The picture shows the main dependencies. Every reference from one component to another that the C#
-  // source has must be drawn (a dependency, or the use of an interface the other component provides),
-  // stated in a note ("covers") or listed under "undrawn" with a reason; and every "covers" or "undrawn"
-  // entry must still be in the source. So a reference the picture is silent about stops the build, in
-  // whichever direction it runs. A reference is a using directive for a namespace the other component
-  // declares. Components that share a namespace are told apart by the type names one of them declares and
-  // the other mentions. A file outside every component folder belongs to the component whose paths are files.
-  async function sourceFiles(dir, top = true) {
-    const found = [];
-    for (const entry of await fs.readdir(dir, { withFileTypes: true })) {
-      const full = path.join(dir, entry.name);
-      if (entry.isDirectory()) { if (!(top && ['bin', 'obj'].includes(entry.name))) found.push(...await sourceFiles(full, false)); }
-      else if (entry.name.endsWith('.cs')) found.push(full);
-    }
-    return found;
-  }
-  {
-    const folders = c => (c.paths ?? []).filter(item => !item.endsWith('.cs'));
-    const rest = spec.components.find(c => c.paths?.length && !folders(c).length) ?? fail('No component owns the source files outside the component folders');
-    const code = new Map(), declares = new Map(), typeOwners = new Map();
-    for (const file of await sourceFiles(root)) {
-      const relative = path.relative(root, file).split(path.sep).join('/');
-      const owner = (spec.components.find(c => folders(c).some(folder => relative.startsWith(folder + '/'))) ?? rest).id;
-      const text = (await fs.readFile(file, 'utf8')).replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
-      if (!code.has(owner)) code.set(owner, []);
-      code.get(owner).push({ relative, text });
-      for (const [, name] of text.matchAll(/^\s*namespace\s+([\w.]+)/gm)) declares.set(name, (declares.get(name) ?? new Set()).add(owner));
-      for (const [, name] of text.matchAll(/\b(?:class|record\s+struct|record|struct|interface|enum)\s+([A-Z]\w*)/g)) typeOwners.set(name, (typeOwners.get(name) ?? new Set()).add(owner));
-    }
-    // Type names declared by exactly one component, as one pattern per component.
-    const typesOf = new Map([...code.keys()].map(id => {
-      const names = [...typeOwners].filter(([, owners]) => owners.size === 1 && owners.has(id)).map(([name]) => name);
-      return [id, names.length ? new RegExp('\\b(?:' + names.join('|') + ')\\b') : null];
-    }));
-    const found = new Map();
-    for (const [from, files] of code) {
-      const sharing = [...declares.values()].filter(owners => owners.has(from)).flatMap(owners => [...owners]).filter(id => id !== from);
-      for (const { relative, text } of files) {
-        const see = (to, what) => { if (!found.has(from + ' -> ' + to)) found.set(from + ' -> ' + to, relative + ' (' + what + ')'); };
-        const byType = to => { const type = typesOf.get(to)?.exec(text); if (type) see(to, type[0]); };
-        for (const [, name] of text.matchAll(/^\s*(?:global\s+)?using\s+(?:static\s+)?(?:\w+\s*=\s*)?(JET(?:\.\w+)*)\s*;/gm)) {
-          const namespace = [...declares.keys()].filter(known => name === known || name.startsWith(known + '.')).sort((a, b) => b.length - a.length)[0];
-          const targets = namespace ? [...declares.get(namespace)].filter(id => id !== from) : [];
-          if (targets.length === 1) see(targets[0], 'using ' + name); else targets.forEach(byType);
-        }
-        sharing.forEach(byType);
-      }
-    }
-    const drawn = new Set([...spec.dependencies.map(d => d.from + ' -> ' + d.to), ...spec.interfaces.flatMap(i => i.usedBy.map(u => u.component + ' -> ' + i.providedBy.component))]);
-    const stated = new Set();
-    for (const entry of [...spec.notes.flatMap(n => n.covers ?? []), ...spec.undrawn]) {
-      byId(entry.from); byId(entry.to);
-      const key = entry.from + ' -> ' + entry.to;
-      if (!found.has(key)) fail('component.json lists ' + key + ', which the source no longer has');
-      if (drawn.has(key) || stated.has(key)) fail('component.json lists ' + key + ' more than once');
-      stated.add(key);
-    }
-    for (const entry of spec.undrawn) if (!entry.reason) fail('An undrawn reference needs a reason: ' + entry.from + ' -> ' + entry.to);
-    for (const [key, where] of found) if (!drawn.has(key) && !stated.has(key)) fail(key + ' (' + where + ') is in the source, but the component diagram neither shows nor lists it');
-  }
-
-  const pathText = c => c.paths ? spec.pathPrefix + c.paths.join('、') : '';
-  const interfaceLines = i => [i.name, ...(i.definedIn ? ['（' + i.definedIn + ' 定義）'] : [])];
-  const component = (c, indent) => indent + 'component "' + [c.name, pathText(c), c.role].filter(Boolean).join('\\n') + '" as ' + c.id + (c.stereotype ? ' <<' + c.stereotype + '>>' : '');
-  const plant = [...plantHeader(spec)];
-  for (const id of spec.ungrouped) plant.push(component(byId(id), ''));
-  plant.push('');
-  for (const group of spec.groups) plant.push('package "' + group.label + '" {', ...group.components.map(id => component(byId(id), '  ')), '}', '');
-  for (const i of spec.interfaces) plant.push('interface "' + interfaceLines(i).join('\\n') + '" as ' + i.id);
-  plant.push('');
-  for (const i of spec.interfaces) {
-    plant.push(i.providedBy.component + ' - ' + i.id);
-    for (const u of i.usedBy) plant.push(u.component + ' ..> ' + i.id + ' : ' + u.label);
-  }
-  plant.push('');
-  for (const d of spec.dependencies) plant.push(d.from + ' ..> ' + d.to + ' : ' + d.label);
-  plant.push('');
-  for (const n of spec.notes) plant.push('note ' + n.side + ' of ' + n.of, ...n.lines.map(line => '  ' + line), 'end note');
-  plant.push('@enduml');
-  await writeText(structureOut, 'Component Diagram', plant);
-
-  // Picture: fixed layout (see "Fixed layout with right-angled lines"). The centre of every component and
-  // note is in layout.at. An interface is a circle on a short solid line from one side of its provider,
-  // with its name beside the circle; layout.interfaces gives the side, the place along it and where the
-  // name goes. layout.lines may fix the sides a line uses and the order in which the lines are routed.
-  const layout = spec.layout ?? fail('component.json has no layout');
-  const external = new Set(spec.groups.filter(g => g.external).flatMap(g => g.components));
-  const statements = new Map();
-  for (const c of spec.components) {
-    const lines = [...(c.stereotype ? [{ text: '«' + c.stereotype + '»', size: 11, bg: LIGHT }] : []), { text: c.name, size: 15, bold: true, bg: external.has(c.id) ? '#FFFFFF' : LIGHT },
-      ...(pathText(c) ? wrap(pathText(c), 11, 210, '、').map(text => ({ text, size: 11, color: MUTED })) : []),
-      // A role is broken after a comma or a semicolon; a piece that is still much too wide, after「、」as well.
-      ...(c.role ? wrap(c.role, 13, 210, '[，；]').flatMap(piece => textWidth(piece, 13) > 250 ? wrap(piece, 13, 210, '、') : [piece]).map(text => ({ text, size: 13 })) : [])];
-    statements.set(c.id, 'label=' + boxed(lines, external.has(c.id) ? ' STYLE="dashed"' : ''));
-  }
-  for (const n of spec.notes) statements.set(n.of + '_note', 'shape=note, style=filled, fillcolor="' + NOTE + '", color="' + LINE + '", margin="0.1,0.06", label=' + label(n.lines, { size: 12, align: 'left' }));
-  for (const i of spec.interfaces) {
-    statements.set('if_' + i.id, 'shape=circle, fixedsize=true, width=0.24, height=0.24, style=filled, fillcolor="#FFFFFF", color="' + INK + '", label=""');
-    statements.set('ifname_' + i.id, 'label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="0">' + htmlRows(interfaceLines(i).map(text => ({ text, size: 12, align: 'left' }))) + '</TABLE>>');
-  }
-  for (const g of spec.groups) statements.set('title_' + g.id, 'label=' + label([g.label], { size: 15, bold: true, color: NAVY }, 3));
-  statements.set('title', 'label=' + label([spec.title], { size: 20, color: NAVY }, 4));
-  const lines = [];
-  for (const i of spec.interfaces) {
-    const place = layout.interfaces?.[i.id] ?? fail('component.json layout: no place for the interface ' + i.id);
-    lines.push({ key: 'if_' + i.id, from: i.providedBy.component, to: 'if_' + i.id, fixed: place.side, attrs: 'dir=none, color="' + INK + '"' });
-    for (const u of i.usedBy) lines.push({ key: 'use_' + u.component + '_' + i.id, from: u.component, to: 'if_' + i.id, text: u.label, attrs: 'style=dashed, arrowhead=vee', arrowTo: 8 });
-  }
-  for (const d of spec.dependencies) lines.push({ key: 'dep_' + d.from + '_' + d.to, from: d.from, to: d.to, text: d.label, attrs: 'style=dashed, arrowhead=vee', arrowTo: 8 });
-  for (const n of spec.notes) lines.push({ key: 'note_' + n.of, from: n.of + '_note', to: n.of, attrs: 'style=dotted, dir=none', fromSides: [OPPOSITE[n.side]], toSides: [n.side] });
-  const routed = arrange(uniqueKeys(lines), layout, 'component.json');
-  const snap = value => Math.round(value / CELL) * CELL;
-  const placeAll = sizes => {
-    const at = placeBoxes([...spec.components.map(c => c.id), ...spec.notes.map(n => n.of + '_note')], layout, 'component.json')(sizes);
-    // A note stands on the side of its component that the source names (PlantUML: note <side> of).
-    for (const n of spec.notes) {
-      const [nx, ny] = at.get(n.of + '_note'), [cx, cy] = at.get(n.of), c = sizes.get(n.of);
-      const there = { left: nx < cx - c.w / 2, right: nx > cx + c.w / 2, top: ny < cy - c.h / 2, bottom: ny > cy + c.h / 2 }[n.side] ?? fail('The note of ' + n.of + ' has an unknown side: ' + n.side);
-      if (!there) fail('The note of ' + n.of + ' must be on its ' + n.side);
-    }
-    for (const i of spec.interfaces) {
-      const p = layout.interfaces[i.id], [px, py] = at.get(i.providedBy.component), ps = sizes.get(i.providedBy.component), pr = rect(px, py, ps.w, ps.h);
-      const r = sizes.get('if_' + i.id).w / 2, stub = p.stub ?? 24, along = p.at ?? 0.5;
-      const x = snap(p.side === 'top' || p.side === 'bottom' ? pr.l + (pr.r - pr.l) * along : p.side === 'left' ? pr.l - stub - r : pr.r + stub + r);
-      const y = snap(p.side === 'left' || p.side === 'right' ? pr.t + (pr.b - pr.t) * along : p.side === 'top' ? pr.t - stub - r : pr.b + stub + r);
-      at.set('if_' + i.id, [x, y]);
-      const n = sizes.get('ifname_' + i.id), gap = 6;
-      const across = p.align === 'start' ? x - r + n.w / 2 : p.align === 'end' ? x + r - n.w / 2 : x;
-      at.set('ifname_' + i.id, [p.name === 'right' ? x + r + gap + n.w / 2 : p.name === 'left' ? x - r - gap - n.w / 2 : across, p.name === 'above' ? y - r - gap - n.h / 2 : p.name === 'below' ? y + r + gap + n.h / 2 : y]);
-    }
-    return at;
-  };
-  const frames = spec.groups.map(g => ({ id: g.id, title: 'title_' + g.id, dashed: !!g.external, titleAt: g.external ? 'bottom' : 'top', ...(layout.frames?.[g.id] ?? {}),
-    members: [...g.components, ...spec.interfaces.filter(i => g.components.includes(i.providedBy.component)).flatMap(i => ['if_' + i.id, 'ifname_' + i.id]), ...spec.notes.filter(n => g.components.includes(n.of)).map(n => n.of + '_note')] }));
-  const drawn = await drawFixed({ name: 'Component Diagram', dir: structureOut, statements, place: placeAll, frames, lines: routed, layout, labelStyle: { size: 12 },
-    points: new Set(spec.interfaces.map(i => 'if_' + i.id)), defaults: ['node [shape=plain, fontname="' + CJK_FONT + '", fontsize=12, fontcolor="' + INK + '"];'], edgeDefaults: 'edge [color="' + LINE + '", arrowsize=0.8];' });
-  console.log('Component Diagram:', spec.components.length, 'components,', spec.interfaces.length, 'interfaces,', spec.interfaces.reduce((sum, i) => sum + 1 + i.usedBy.length, 0) + spec.dependencies.length, 'relations,', fixedSummary(drawn));
-}
-
-// ---------------------------------------------------------------- System overview
-// A simplified view of the component diagram, embedded in the technical document. Every layer, node
-// and flow in framework.json points at components and relations of component.json, which the block
-// above has just checked against the product source, or names a source file and a string of its own.
-if (only.includes('overview')) {
-  const spec = await readJson(path.join(source, 'framework.json'));
-  const parts = await readJson(path.join(source, spec.componentSpec));
-  if (parts.sourceRoot !== spec.sourceRoot) fail('framework.json and ' + spec.componentSpec + ' use different source roots');
-  const root = path.join(repo, spec.sourceRoot), check = sourceChecker(root);
-  const same = (a, b) => a.slice().sort().join() === b.slice().sort().join();
-  const part = id => parts.components.find(c => c.id === id) ?? fail('framework.json names an unknown component: ' + id);
-  if (spec.nodes.some(n => n.id === 'host')) fail('framework.json: "host" names the frame of the host and cannot be the id of a node');
-  const hostNode = { id: 'host', components: [spec.host.component] };
-  const node = id => id === 'host' ? hostNode : spec.nodes.find(n => n.id === id) ?? fail('framework.json names an unknown node: ' + id);
-  const ids = spec.nodes.map(n => n.id);
-  if (!same(ids, [...spec.layers.flatMap(l => l.nodes), ...spec.outside])) fail('framework.json layers and nodes differ');
-  for (const n of spec.nodes) if (n.at?.length !== 2 || !n.name?.length) fail('Overview node needs a name and a position: ' + n.id);
-  // A layer must be a group of the component diagram, and its nodes must cover exactly that group.
-  for (const layer of spec.layers) {
-    const group = parts.groups.find(g => g.id === layer.group) ?? fail('framework.json names an unknown group: ' + layer.group);
-    if (group.label !== layer.label) fail('Layer ' + layer.group + ' is called ' + group.label + ' in the component diagram');
-    const covered = layer.nodes.flatMap(id => node(id).components ?? fail('Layer node without components: ' + id));
-    covered.forEach(part);
-    if (!same(covered, group.components)) fail('Layer ' + layer.group + ' does not cover the same components as the component diagram');
-  }
-  for (const id of spec.outside) {
-    const n = node(id);
-    if (n.components || !n.evidence?.length) fail('A node outside the layers needs evidence of its own: ' + id);
-    for (const e of n.evidence) await check.require(e.file, e.text, 'Overview node ' + id);
-  }
-  // A flow runs the same way as the relation it is based on: from the user of an interface to its
-  // provider, and from the depending component to the one it depends on.
-  const owns = (n, componentId) => (n.components ?? []).includes(componentId);
-  for (const f of spec.flows) {
-    const from = node(f.from), to = node(f.to), what = 'Flow ' + f.from + ' -> ' + f.to;
-    if (to === hostNode) fail(what + ': a flow can start at the frame of the host, not end there');
-    if (!f.basis?.length) fail(what + ' has no basis');
-    for (const b of f.basis) {
-      if (b.interface) {
-        const i = parts.interfaces.find(x => x.id === b.interface) ?? fail(what + ': unknown interface ' + b.interface);
-        if (!i.usedBy.some(u => u.component === b.usedBy)) fail(what + ': ' + b.usedBy + ' does not use ' + b.interface + ' in the component diagram');
-        if (!owns(from, b.usedBy) || !owns(to, i.providedBy.component)) fail(what + ' runs against the use of ' + b.interface + ' in the component diagram');
-      } else if (b.dependency) {
-        if (!parts.dependencies.some(d => d.from === b.dependency.from && d.to === b.dependency.to)) fail(what + ': dependency ' + b.dependency.from + ' -> ' + b.dependency.to + ' is not in the component diagram');
-        if (!owns(from, b.dependency.from) || !owns(to, b.dependency.to)) fail(what + ' runs against the dependency ' + b.dependency.from + ' -> ' + b.dependency.to);
-      } else if (b.component) {
-        part(b.component);
-        if (!owns(from, b.component) && !owns(to, b.component)) fail(what + ': component ' + b.component + ' is at neither end');
-      } else await check.require(b.file, b.text, what);
-    }
-  }
-
-  // Picture: the document shows it 16.6 cm wide, so the layout is fixed instead of left to dot, which
-  // spreads this graph too wide or too tall for the text to stay readable. Every node carries its centre
-  // in points (x to the right, y downward); nodes with the same y form a row and share one height. The
-  // frames of the layers and of the host are computed from the nodes they hold. A flow is a straight
-  // line between two nodes of one row or one column, or runs through the corner points its "via" gives;
-  // a flow from "host" starts at the frame of the host. Graphviz (engine nop2) only draws. The checks
-  // below stop the build when two boxes overlap, when a line is not horizontal or vertical, crosses
-  // another line, or runs through a box or a label, and when a label touches a box, a frame or a label.
-  const PAD = 12, HEAD = 26, FRAME_FILL = '#FBFCFD';
-  const boxes = new Map(spec.nodes.map(n => {
-    const lines = [...n.name.map(text => ({ text, size: 15, bold: true })),
-      ...(n.showPath ? [{ text: spec.pathPrefix + n.components.flatMap(id => part(id).paths).join('、'), size: 12, color: MUTED }] : []),
-      ...(n.detail ?? []).map(text => ({ text, size: 13 }))];
-    // "width" makes a node wider than its text, so that a line can enter it beside the title of its frame.
-    return [n.id, { id: n.id, lines, x: n.at[0], y: n.at[1], w: Math.max(n.width ?? 0, Math.max(...lines.map(l => textWidth(l.text, l.size, l.bold))) + 2 * PAD), h: lines.reduce((sum, l) => sum + l.size * 1.3 + 4, 10) }];
-  }));
-  const rowHeight = new Map();
-  for (const b of boxes.values()) rowHeight.set(b.y, Math.max(rowHeight.get(b.y) ?? 0, b.h));
-  for (const b of boxes.values()) b.h = rowHeight.get(b.y);
-  const edgesOf = b => ({ l: b.x - b.w / 2, t: b.y - b.h / 2, r: b.x + b.w / 2, b: b.y + b.h / 2 });
-  const around = (rects, title) => {
-    const l = Math.min(...rects.map(r => r.l)) - PAD;
-    return { l, t: Math.min(...rects.map(r => r.t)) - HEAD, r: Math.max(l + textWidth(title, 14, true) + 2 * PAD, ...rects.map(r => r.r + PAD)), b: Math.max(...rects.map(r => r.b)) + PAD, title };
-  };
-  const frames = spec.layers.map(layer => ({ id: layer.group, ...around(layer.nodes.map(id => edgesOf(boxes.get(id))), layer.label) }));
-  const host = part(spec.host.component);
-  const hostFrame = around(frames, spec.host.label + '（' + host.paths.map(file => file.replace(/\.cs$/, '')).join('、') + '）');
-  const problems = [];
-  const touch = (a, b, margin = 0) => a.l < b.r + margin && a.r > b.l - margin && a.t < b.b + margin && a.b > b.t - margin;
-  for (const id of spec.outside) if (touch(edgesOf(boxes.get(id)), hostFrame)) problems.push('the node ' + id + ' is outside the layers but lies on the frame of the host');
-  const nodeRects = [...boxes.values()].map(b => ({ id: b.id, ...edgesOf(b) }));
-  nodeRects.forEach((a, q) => { for (const b of nodeRects.slice(q + 1)) if (touch(a, b, 4)) problems.push('boxes overlap: ' + a.id + ' and ' + b.id); });
-  frames.forEach((a, q) => { for (const b of frames.slice(q + 1)) if (touch(a, b, 4)) problems.push('the frames ' + a.id + ' and ' + b.id + ' overlap'); });
-  for (const f of frames) for (const r of nodeRects) if (!spec.layers.find(l => l.group === f.id).nodes.includes(r.id) && touch(f, r, 4)) problems.push(r.id + ' lies on the frame ' + f.id);
-
-  // The corner points of every flow, from the side of its first node to the side of its second, and
-  // the place of its label: above a horizontal line, beside a vertical one, in the stretch that is
-  // clear of both end nodes and of the frames around only one of them, or where "labelAt" puts it.
-  const allFrames = [...frames.map((f, index) => ({ ...f, members: spec.layers[index].nodes })), { ...hostFrame, id: 'host', members: spec.layers.flatMap(l => l.nodes) }];
-  const rectOf = id => id === 'host' ? hostFrame : edgesOf(boxes.get(id));
-  const routes = spec.flows.map(f => {
-    const what = 'the flow ' + f.from + ' -> ' + f.to, a = rectOf(f.from), b = rectOf(f.to);
-    const w = Math.max(...f.label.map(text => textWidth(text, 13))), h = f.label.length * 19;
-    let points;
-    if (f.via) {
-      // Level with the first and the last corner point, on the side that faces it.
-      const end = (r, p) => {
-        const inX = p[0] > r.l && p[0] < r.r, inY = p[1] > r.t && p[1] < r.b;
-        if (inX === inY) fail('framework.json: ' + what + ': the corner point ' + JSON.stringify(p) + ' is not level with one side of its node');
-        return inX ? [p[0], p[1] < r.t ? r.t : r.b] : [p[0] < r.l ? r.l : r.r, p[1]];
-      };
-      // A corner point on a straight stretch only says where the line runs; it is no corner.
-      const given = [end(a, f.via[0]), ...f.via, end(b, f.via.at(-1))];
-      points = given.filter((p, q) => q === 0 || q === given.length - 1 || !((given[q - 1][0] === p[0] && p[0] === given[q + 1][0]) || (given[q - 1][1] === p[1] && p[1] === given[q + 1][1])));
-    } else {
-      // Straight: both nodes in one row or one column. The frame of the host counts as lying in the row of the other node.
-      const ax = f.from === 'host' ? null : boxes.get(f.from).x, ay = f.from === 'host' ? boxes.get(f.to).y : boxes.get(f.from).y, bx = boxes.get(f.to).x, by = boxes.get(f.to).y;
-      if (ay === by) points = (f.from === 'host' ? (a.l + a.r) / 2 : ax) < bx ? [[a.r, ay], [b.l, ay]] : [[a.l, ay], [b.r, ay]];
-      else if (ax === bx) points = ay < by ? [[ax, a.b], [ax, b.t]] : [[ax, a.t], [ax, b.b]];
-      else fail('framework.json: ' + what + ' joins nodes of different rows and columns and needs "via"');
-    }
-    let at = f.labelAt;
-    if (!at) {
-      if (f.via) fail('framework.json: ' + what + ' has corner points and needs "labelAt"');
-      const flat = points[0][1] === points[1][1], forward = flat ? points[0][0] < points[1][0] : points[0][1] < points[1][1];
-      const [firstId, secondId] = forward ? [f.from, f.to] : [f.to, f.from];
-      const only = (own, other) => [rectOf(own), ...allFrames.filter(frame => frame.id !== own && frame.members.includes(own) && !frame.members.includes(other) && other !== frame.id)];
-      const clearFrom = Math.max(...only(firstId, secondId).map(r => flat ? r.r : r.b)), clearTo = Math.min(...only(secondId, firstId).map(r => flat ? r.l : r.t));
-      if (clearTo - clearFrom < (flat ? w : h) + 4) fail('No room for the label of flow ' + f.from + ' -> ' + f.to);
-      const middle = (clearFrom + clearTo) / 2;
-      at = flat ? [middle, points[0][1] - h / 2 - 4] : [points[0][0] + (f.labelSide === 'left' ? -1 : 1) * (w / 2 + 6), middle];
-    }
-    return { f, key: f.from + '->' + f.to, points, label: { l: at[0] - w / 2, r: at[0] + w / 2, t: at[1] - h / 2, b: at[1] + h / 2, x: at[0], y: at[1] } };
-  });
-  const segments = routes.flatMap(r => r.points.slice(1).map((p, q) => ({ a: r.points[q], b: p, owner: r })));
-  for (const s of segments) {
-    if (s.a[0] !== s.b[0] && s.a[1] !== s.b[1]) problems.push('the flow ' + s.owner.key + ' has a slanted piece');
-    const seg = { l: Math.min(s.a[0], s.b[0]), r: Math.max(s.a[0], s.b[0]), t: Math.min(s.a[1], s.b[1]), b: Math.max(s.a[1], s.b[1]) };
-    for (const r of nodeRects) if (r.id !== s.owner.f.from && r.id !== s.owner.f.to && touch(seg, r, 3)) problems.push('the flow ' + s.owner.key + ' runs through ' + r.id);
-    for (const r of routes) if (touch(seg, r.label, 1)) problems.push('the flow ' + s.owner.key + ' runs through the label of ' + r.key);
-    for (const frame of allFrames) if (touch(seg, { l: frame.l + PAD, r: frame.l + PAD + textWidth(frame.title, 14, true), t: frame.t + 2, b: frame.t + HEAD - 2 }, 2)) problems.push('the flow ' + s.owner.key + ' runs through the title of the frame ' + frame.id);
-    // A line may only cross the frames that hold one of its ends but not the other.
-    for (const frame of allFrames) if (frame.id !== s.owner.f.from && !frame.members.includes(s.owner.f.from) && !frame.members.includes(s.owner.f.to) && touch(seg, frame)) problems.push('the flow ' + s.owner.key + ' runs through the frame ' + frame.id);
-  }
-  const crossings = crossingsOf(segments);
-  if (crossings > (spec.maxCrossings ?? 0)) problems.push(crossings + ' crossings, the source allows ' + (spec.maxCrossings ?? 0));
-  routes.forEach((r, q) => {
-    for (const other of routes.slice(q + 1)) if (touch(r.label, other.label, 2)) problems.push('the labels of ' + r.key + ' and ' + other.key + ' touch');
-    for (const box of nodeRects) if (touch(r.label, box, 2)) problems.push('the label of ' + r.key + ' touches ' + box.id);
-    for (const frame of allFrames) if ([[frame.l, frame.t, frame.r, frame.t], [frame.l, frame.b, frame.r, frame.b], [frame.l, frame.t, frame.l, frame.b], [frame.r, frame.t, frame.r, frame.b]].some(([l, t, rr, b]) => touch(r.label, { l, t, r: rr, b }, 2))) problems.push('the label of ' + r.key + ' lies on the frame ' + frame.id);
-  });
-  if (problems.length) fail('System overview: ' + [...new Set(problems)].join('; '));
-
-  const inch = value => (value / 72).toFixed(4);
-  const sized = (w, h) => 'fixedsize=true, width=' + inch(w) + ', height=' + inch(h);
-  const frame = (id, f, fill, color) => [
-    id + ' [shape=box, style="rounded,filled", fillcolor="' + fill + '", color="' + color + '", label="", ' + sized(f.r - f.l, f.b - f.t) + ', ' + pos((f.l + f.r) / 2, (f.t + f.b) / 2) + '];',
-    id + '_title [shape=plain, label=' + label([f.title], { size: 14, bold: true, color: NAVY }, 0) + ', ' + pos(f.l + PAD + textWidth(f.title, 14, true) / 2, f.t + HEAD / 2 + 1) + '];'];
-  // Later nodes are drawn over earlier ones: the host frame first, then the layers, then the nodes.
-  const dot = ['digraph SystemOverview {', 'graph [outputorder=nodesfirst, pad=0.12];',
-    'node [fontname="' + CJK_FONT + '", fontsize=13, fontcolor="' + INK + '"];', 'edge [color="' + INK + '", arrowhead=vee, arrowsize=0.8];',
-    ...frame('host', hostFrame, '#FFFFFF', NAVY), ...frames.flatMap(f => frame('layer_' + f.id, f, FRAME_FILL, LINE))];
-  for (const [id, b] of boxes) {
-    const outside = spec.outside.includes(id);
-    dot.push(id + ' [shape=box, style="' + (outside ? 'rounded,filled' : 'filled') + '", fillcolor="' + (outside ? '#FFFFFF' : LIGHT) + '", color="' + LINE + '", ' + sized(b.w, b.h) + ', ' + pos(b.x, b.y)
-      + ', label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2">' + htmlRows(b.lines) + '</TABLE>>];');
-  }
-  routes.forEach((r, index) => {
-    const direction = r.f.bidirectional ? ', dir=both, arrowtail=vee' : '';
-    dot.push(r.f.from + ' -> ' + r.f.to + ' [' + linePos(r.points, r.f.bidirectional ? 8 : 0, 8) + direction + '];',
-      'flow' + index + ' [shape=plain, label=' + label(r.f.label, { size: 13 }, 1) + ', ' + pos(r.label.x, r.label.y) + '];');
-  });
-  dot.push('}');
-  // Read the picture back: every flow is in it, drawn along its corner points without a slanted piece.
-  let drawn = null;
-  const size = await renderPng(dot.join('\n'), frameworkOut, 'framework', svg => { drawn = { edges: (svg.match(/class="edge"/g) ?? []).length, pieces: drawnSegments(svg, 'System overview').length }; return svg; }, 110, 'nop2', 2000);
-  if (drawn.edges !== routes.length || drawn.pieces !== segments.length) fail('System overview: the picture holds ' + drawn.edges + ' lines in ' + drawn.pieces + ' straight pieces, expected ' + routes.length + ' and ' + segments.length);
-  console.log('System overview (' + spec.title + '):', spec.nodes.length, 'nodes,', spec.layers.length, 'layers,', spec.flows.length, 'flows,', size + ',', crossings, 'crossings,', segments.length - routes.length, 'bends');
 }
 
 // ---------------------------------------------------------------- Activity diagram
@@ -1260,7 +988,7 @@ if (only.includes('activity')) {
   const mergeInto = (pending, laneId) => {
     if (pending.length < 2) return pending;
     const id = 'merge' + (++merges);
-    node(id, laneId, 'shape=diamond, fixedsize=true, width=0.36, height=0.36, label="", color="' + INK + '"', true);
+    node(id, laneId, 'shape=diamond, fixedsize=true, width=0.36, height=0.36, label=""', true);
     link(pending, id);
     return [{ from: id }];
   };
@@ -1268,15 +996,15 @@ if (only.includes('activity')) {
     for (const step of flow) {
       pending = mergeInto(pending, step.lane);
       if (step.type === 'action') {
-        node(step.id, step.lane, 'shape=box, style="rounded,filled", fillcolor="' + LIGHT + '", color="' + LINE + '", margin="0.1,0.07", label=' + label(step.text, { size: 14 }));
+        node(step.id, step.lane, 'shape=box, style="rounded,filled", margin="0.1,0.07", label=' + label(step.text, { size: SIZE.activity.body }));
         if (step.note) {
-          node(step.id + '_note', step.lane, 'shape=note, style=filled, fillcolor="' + NOTE + '", color="' + LINE + '", margin="0.1,0.06", label=' + label(step.note, { size: 11.5, align: 'left' }));
-          lines.push({ key: step.id + '_note', from: step.id, to: step.id + '_note', attrs: 'style=dotted, arrowhead=none', fromSides: ['right'], toSides: ['left'], note: true });
+          node(step.id + '_note', step.lane, 'shape=note, style=filled, penwidth=' + PEN.line + ', margin="0.1,0.06", label=' + label(step.note, { size: SIZE.activity.note, align: 'left' }));
+          lines.push({ key: step.id + '_note', from: step.id, to: step.id + '_note', attrs: 'style=dashed, arrowhead=none', fromSides: ['right'], toSides: ['left'], note: true });
         }
         link(pending, step.id);
         pending = [{ from: step.id }];
       } else {
-        node(step.id, step.lane, 'shape=diamond, style=filled, fillcolor="#FFFFFF", color="' + INK + '", margin="0.01,0.01", label=' + label(step.text, { size: 13 }), true);
+        node(step.id, step.lane, 'shape=diamond, style=filled, margin="0.01,0.01", label=' + label(step.text, { size: SIZE.activity.body }), true);
         link(pending, step.id);
         pending = step.branches.flatMap(branch => draw(branch.flow, [{ from: step.id, guard: branch.guard }]));
       }
@@ -1284,18 +1012,18 @@ if (only.includes('activity')) {
     return pending;
   }
   const first = spec.flow[0].lane;
-  node('start', first, 'shape=circle, style=filled, fillcolor="' + INK + '", color="' + INK + '", fixedsize=true, width=0.26, label=""', true);
+  node('start', first, 'shape=circle, style=filled, fillcolor="' + INK + '", fixedsize=true, width=0.26, label=""', true);
   const last = mergeInto(draw(spec.flow, [{ from: 'start' }]), spec.endLane);
-  node('finish', spec.endLane, 'shape=doublecircle, style=filled, fillcolor="' + INK + '", color="' + INK + '", fixedsize=true, width=0.22, label=""', true);
+  node('finish', spec.endLane, 'shape=doublecircle, style=filled, fillcolor="' + INK + '", fixedsize=true, width=0.22, label=""', true);
   link(last, 'finish');
   const routed = arrange(uniqueKeys(lines), layout, 'activity.json');
-  for (const l of spec.lanes) statements.set('title_' + l.id, 'label=' + label([l.label], { size: 15, bold: true, color: NAVY }, 3));
-  statements.set('title', 'label=' + label([spec.title], { size: 18, color: NAVY }, 4));
-  const frames = spec.lanes.map(l => ({ id: l.id, title: 'title_' + l.id, members: laneMembers.get(l.id), titleAt: 'top', titleAlign: 'centre', square: true, fill: '#FBFCFD',
+  for (const l of spec.lanes) statements.set('title_' + l.id, 'label=' + label([l.label], { size: SIZE.activity.name, bold: true }, 3));
+  statements.set('title', 'label=' + label([spec.title], { size: SIZE.activity.title, bold: true }, 3));
+  const frames = spec.lanes.map(l => ({ id: l.id, title: 'title_' + l.id, members: laneMembers.get(l.id), titleAt: 'top', titleAlign: 'centre',
     span: layout.lanes?.[l.id] ?? fail('activity.json layout: no edges for the lane ' + l.id) }));
-  const drawn = await drawFixed({ name: 'Activity Diagram', dir: behaviorOut, statements, frames, lines: routed, layout: { ...layout, alignFrames: true }, labelStyle: { size: 13, bold: true }, points, straightThrough: true,
+  const drawn = await drawFixed({ name: 'Activity Diagram', dir: behaviorOut, statements, frames, lines: routed, layout: { ...layout, alignFrames: true }, labelStyle: { size: SIZE.activity.body }, points, straightThrough: true,
     place: placeBoxes([...statements.keys()].filter(id => id !== 'title' && !id.startsWith('title_')), layout, 'activity.json'),
-    defaults: ['node [shape=plain, fontname="' + CJK_FONT + '", fontsize=13, fontcolor="' + INK + '"];'], edgeDefaults: 'edge [color="' + INK + '", arrowhead=vee, arrowsize=0.8];' });
+    defaults: [nodeDefaults(SIZE.activity.body)], edgeDefaults: EDGE_DEFAULTS.replace('];', ', arrowhead=vee];') });
   const actions = all.filter(step => step.type === 'action').length, decisions = all.length - actions;
   console.log('Activity Diagram:', actions, 'actions,', decisions, 'decisions,', merges, 'merge nodes,', lines.filter(line => !line.note).length, 'flows,', fixedSummary(drawn));
 }

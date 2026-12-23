@@ -43,7 +43,7 @@ public static class JetJsonStorage
     /// </summary>
     public static JsonDocument Parse(string json)
     {
-        // 回應的封套、資料物件與清單還會包在已存內容外面。預留四層，避免開案成功後才在 Bridge 寫出時失敗。
+        // 回應的封套、資料物件與清單還會包在已存內容外面。預留四層，避免開啟案件成功後才在 Bridge 寫出時失敗。
         var document = JsonDocument.Parse(json, new JsonDocumentOptions { MaxDepth = 60 });
         try
         {

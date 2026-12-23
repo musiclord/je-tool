@@ -5,6 +5,7 @@
     { "from": "global.json", "to": "global.json" },
     { "from": "docs/SAT", "to": "docs/SAT" },
     { "from": "tools/harness/sat-documents/source/diagrams/framework.png", "to": "docs/architecture/system-architecture.png" },
+    { "from": "tools/harness/sat-documents/source/diagrams/framework.png", "to": "docs/SAT/Diagrams/System Architecture.png" },
     { "from": "data/AccountMapping.xlsx", "to": "data/AccountMapping.xlsx" },
     { "from": "data/CriteriaSelectionReport.xlsx", "to": "data/CriteriaSelectionReport.xlsx" },
     { "from": "data/Holiday2024CN.xlsx", "to": "data/Holiday2024CN.xlsx" },
@@ -35,8 +36,8 @@
   "reviewedSatChanges": [
     {
       "path": "docs/SAT/Technical Document.docx",
-      "destinationSha256": "b8459fde04edd527715004585e494e007d9d6a637ba5d35278ef869b6e6bdbb1",
-      "releaseSha256": "95b5dfaa9a5f64c5259b01383e1fa835f09a46455bae4293690728de06ee466c",
+      "destinationSha256": "95b5dfaa9a5f64c5259b01383e1fa835f09a46455bae4293690728de06ee466c",
+      "releaseSha256": "fd7be0eb52b09b824a0df958b3be39eec7887cb24008da7203c39f8653925d11",
       "keepDestination": false
     },
     {

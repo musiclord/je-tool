@@ -160,14 +160,15 @@
   function setsHtml(draft) {
     var editable = draft.groups.map(function (g, gi) { return { group: g, gi: gi }; });
 
-    // 新草稿還沒有條件組時，先畫一塊空的第 1 組，讓加入條件的那一列一開始就在。等使用者按下去才真的建立群組。
+    // 新草稿還沒有條件組時，先畫一塊空的第 1 組，使用者一開始就看得到加入子條件組與整張傳票的按鈕。
+    // 使用者加入條件或按「條件組」時，才真的在草稿裡建立這一組。
     if (editable.length === 0) {
       return setWellHtml(null, draft.groups.length, 1, false, true);
     }
 
     var multi = editable.length >= 2;
     var active = activeEditableGroup(draft);
-    var interJoin = scenarioJoin(draft); // 和讀回、新組繼承與 wire 正規化用同一個推導函式
+    var interJoin = scenarioJoin(draft); // 讀回文字、新增的條件組與送出前的整理也都用 scenarioJoin 取得組間的連接方式，畫面才會和送出的內容一致
     var wells = editable.map(function (e, idx) {
       var isFirst = idx === 0;
       var connector = isFirst ? '' : interSetConnectorHtml(draft.__preserveJoins ? effectiveConditionJoin(e.group) : interJoin, e.gi, groupMotionKey(e.group));
@@ -183,9 +184,10 @@
     return labels.map(function (l) { return Ui.esc(l); }).join(opHtml);
   }
 
-  // 原始 AST 第一條 rule 的 join 不參與由左往右的折疊。只有後面各條實際生效的 join 同時有 AND 與 OR 時，
-  // 才逐條寫出連接。混用的分支和 typed AST 一樣忽略大小寫與前後空白。連接方式一致時改用 groupCombinator，
-  // 而 groupCombinator 也用這個函式讀每條 join，所以大小寫與前後空白的處理和混用的分支相同。
+  // 讀出一條條件或一個條件組的 join，和後端解析時一樣忽略大小寫與前後空白。不是 OR 的值在這裡都當成 AND。
+  // 同一組的條件由左到右依序合併，第一條條件的左邊沒有條件可以連接，所以它的 join 不算。
+  // 第二條以後的 join 同時有 AND 與 OR 時，讀回文字才逐條寫出連接。連接方式一致時改用 groupCombinator，
+  // groupCombinator 也用這個函式讀每條 join，所以兩種情況處理大小寫與前後空白的方式相同。
   function effectiveConditionJoin(rule) {
     var raw = rule && typeof rule.join === 'string' ? rule.join.trim().toUpperCase() : '';
     return raw === 'OR' ? 'OR' : 'AND';
@@ -259,14 +261,38 @@
 
   // 把 Ui.esc 組出的讀回 HTML 轉回純文字：拿掉標籤，還原跳脫字元。
   function readBackPlainText(html) {
-    return String(html || '').replace(/<[^>]*>/g, '')
+    var text = String(html || '');
+    var previous;
+    // 拿掉一個標籤之後，前後的文字可能又接成標籤，所以重複到內容不再變化。
+    do {
+      previous = text;
+      text = text.replace(/<[^>]*>/g, '');
+    } while (text !== previous);
+    return text
       .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&')
       .trim();
   }
 
+  // 草稿裡的條件數。total 包含子條件組與整張傳票條件，conditions 只算真正的篩選條件。
+  function draftConditionCounts(draft) {
+    var counts = { total: 0, conditions: 0 };
+    function countRule(rule) {
+      counts.total++;
+      if (RULE_FAMILIES.compound.types.includes(rule.type)) {
+        (rule.conditions || []).forEach(countRule);
+      } else {
+        counts.conditions++;
+      }
+    }
+    draft.groups.forEach(function (group) { group.conditions.forEach(countRule); });
+    return counts;
+  }
+
   function scenarioBuilderHtml(draft) {
-    function ruleCount(rule) { return 1 + (rule.conditions || []).reduce(function (n, child) { return n + ruleCount(child); }, 0); }
-    var totalRules = draft.groups.reduce(function (n, g) { return n + g.conditions.reduce(function (sum, rule) { return sum + ruleCount(rule); }, 0); }, 0);
+    // 「完整篩選條件」要寫出組合層次，所以計數時連子條件組與整張傳票條件也算。儲存按鈕只看真正的篩選條件，草稿裡只有空的子條件組或整張傳票條件時，按鈕不用主要樣式。
+    var counts = draftConditionCounts(draft);
+    var totalRules = counts.total;
+    var hasCondition = counts.conditions > 0;
     var editing = typeof draft.__editingIndex === 'number';
     return '<section class="rule-card scenario-builder" data-builder-title tabindex="-1" aria-label="條件組合">' +
       (editing ? '<div class="filter-builder-heading" data-motion-key="editing-heading"><h3 class="rule-card__title" data-bind="editing-scenario-name">編輯情境：' + Ui.esc(draft.name) + '</h3></div>' : '') +
@@ -286,11 +312,12 @@
       '<p class="filter-save-feedback" data-motion-key="save-feedback" data-bind="save-feedback" data-collapsible role="status"' + (savedFeedbackText(draft) ? '' : ' hidden') + '>' + savedFeedbackText(draft) + '</p>' +
       '<div class="panel__actions filter-primary-actions" data-motion-key="primary-actions">' +
         '<button type="button" class="btn btn--ghost panel__action--start" data-action="preview-scenario">查看符合的傳票</button>' +
-        // 取消緊鄰主要按鈕左邊，和全站按鈕列相同。
+        // 取消緊鄰主要按鈕左邊，和全站按鈕列相同。儲存這一組包在一起，寬度不夠時整組換行。
+        '<div class="filter-save-actions">' +
         (editing ? '<button type="button" class="btn btn--ghost" data-action="save-scenario-copy">另存為新情境</button>' +
           '<button type="button" class="btn btn--ghost" data-action="cancel-edit-scenario">取消編輯</button>' : '') +
-        '<button type="button" class="btn" data-action="save-scenario">' + (editing ? '儲存變更' : '儲存情境') + '</button>' +
-      '</div></section>';
+        '<button type="button" class="btn' + (hasCondition ? '' : ' btn--ghost') + '" data-action="save-scenario">' + (editing ? '儲存變更' : '儲存情境') + '</button>' +
+      '</div></div></section>';
   }
 
   // 每條條件寫成一句話，依序是家族小標、對象、比較方式、值與移除按鈕。列上不放型別下拉選單，要換家族時移除再重新加入。
@@ -298,7 +325,7 @@
   function ruleRowHtml(rule, group, gi, ri, insideVoucher) {
     if (rule.type === 'group' || rule.type === 'voucher') { return compoundRuleHtml(rule, gi, ri, insideVoucher, group); }
     var family = ruleFamily(rule);
-    // 列標題寫條件的來源，樣態下拉寫是哪一條。常用篩選條件的樣態寫卡片名稱。
+    // 從預篩選或常用篩選條件加入的樣態條件，列標題寫來源，樣態下拉選單寫是哪一條，常用篩選條件在選單裡寫卡片名稱。自訂條件的列標題直接寫條件名稱。
     var patternHeading = family === 'pattern'
       ? ({ prescreen: '預篩選條件', common: '常用篩選條件' }[patternSource(rule)] ||
           ((patternTypeOptions().find(function (item) { return item.value === rule.type; }) ||
@@ -571,7 +598,7 @@
         var hint = Ui.prescreenConditionHint(rule.prescreenKey);
         var explanationHtml = hint.text ? '<p class="rule-field__hint"' + (hint.calculation ? ' title="' + Ui.esc(hint.calculation) + '"' : '') + '>' +
           Ui.esc(hint.text) + '</p>' : '';
-        // 缺期末財報準備日等前置條件時，原因寫在樣態選單上，有準備日時這裡寫出比較的日期。
+        // 缺期末財報準備日等前置條件時，原因由 requirementHintHtml 寫在卡片上，有準備日時這裡寫出比較的日期。
         if (rule.prescreenKey === 'prepPeriodApproval' && (Store.getState().project || {}).prepStartDate) {
           explanationHtml += '<p class="rule-field__hint">' + Ui.esc('期末財報準備日：' + (Store.getState().project || {}).prepStartDate) + '</p>';
         }
@@ -1104,6 +1131,7 @@
   FilterStep.readBackHtml = readBackHtml;
   FilterStep.readBackExpressionHtml = readBackExpressionHtml;
   FilterStep.readBackPlainText = readBackPlainText;
+  FilterStep.draftConditionCounts = draftConditionCounts;
   FilterStep.scenarioBuilderHtml = scenarioBuilderHtml;
   FilterStep.ruleRowHtml = ruleRowHtml;
   FilterStep.commonDescriptionHtml = commonDescriptionHtml;

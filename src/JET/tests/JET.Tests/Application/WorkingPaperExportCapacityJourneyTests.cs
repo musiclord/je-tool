@@ -46,9 +46,7 @@ public sealed class WorkingPaperExportCapacityJourneyTests
 
         var error = await Assert.ThrowsAsync<JetActionException>(() => ExportAsync(host, prepared));
         Assert.Equal(JetErrorCodes.FileReadError, error.Code);
-        Assert.Contains("不需要的舊底稿", error.Message, StringComparison.Ordinal);
-        // The message must give an actionable retry instruction, not the literal word 重試.
-        Assert.Contains("重新匯出", error.Message, StringComparison.Ordinal);
+        Infrastructure.ProjectReportStoreCapacityTests.AssertManifestFullMessage(error.Message);
         Assert.Empty(WorkingPaperExportTestSupport.FindWorkingPapers(folder));
         Assert.Empty(Directory.GetFiles(folder, "*.tmp", SearchOption.AllDirectories));
         Assert.Equal(before, await File.ReadAllBytesAsync(Path.Combine(folder, ProjectReportStore.ManifestFileName)));

@@ -508,6 +508,9 @@ public sealed class ImportAndMappingHandlersTests
             Assert.Equal(5, loaded.GetProperty("importState").GetProperty("gl").GetProperty("rowCount").GetInt32());
             Assert.Equal("dual", loaded.GetProperty("mapping").GetProperty("gl").GetProperty("amountMode").GetString());
             Assert.Equal("debitCredit", loaded.GetProperty("mapping").GetProperty("tb").GetProperty("changeMode").GetString());
+            // 第三步摘要的筆數和確認配對當下相同，重新開啟案件不會少掉。
+            Assert.Equal(5, loaded.GetProperty("mapping").GetProperty("gl").GetProperty("projectedRowCount").GetInt32());
+            Assert.Equal(2, loaded.GetProperty("mapping").GetProperty("tb").GetProperty("projectedRowCount").GetInt32());
             Assert.Equal(3, loaded.GetProperty("project").GetProperty("currentStep").GetInt32());
         }
         finally

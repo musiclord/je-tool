@@ -1,6 +1,6 @@
 # JET 的 AI Agent 相容方式
 
-更新日期：2026-12-08
+更新日期：2026-12-23
 
 Codex、Claude Code、VS Code、Gemini CLI 與 Google Antigravity 共用根目錄 `AGENTS.md`、現行規格和 `tools/verify.ps1`。平台設定只負責載入與執行既有規則，不另定產品方向。
 本次核對儲存庫設定、共用 hook 原始碼與下列官方文件；沒有重跑各平台的 session 載入測試。官方支援、設定存在與本機實際生效要分開判斷。
@@ -32,8 +32,9 @@ Codex、Claude Code、VS Code、Gemini CLI 與 Google Antigravity 共用根目�
 | `.github/copilot-instructions.md` | 不讀 | 不讀 | Copilot 讀；Local 依 `github.copilot.chat.codeGeneration.useInstructionFiles` 讀取 |
 | `.agents/skills/` | 讀 | 不讀 | 讀 |
 | `.claude/skills/` | 不讀 | 讀 | 讀 |
-| `.claude/settings.json` | 不讀 | 讀 attribution、permissions 與 hooks | 只有開啟 `chat.useClaudeHooks` 才讀 hooks，預設關閉 |
+| `.claude/settings.json` | 不讀 | 讀 language、env、attribution、permissions 與 hooks | 只有開啟 `chat.useClaudeHooks` 才讀 hooks，預設關閉 |
 | `.codex/hooks.json` 與 `.codex/rules/` | 只在信任本專案時讀 | 不讀 | 不讀 |
+| `.codex/config.toml` | 信任本專案時提供子代理的預設值 | 不讀 | 不讀 |
 
 Claude Code v2.1.277 起可以在沒有 `CLAUDE.md` 時直接讀 `AGENTS.md`；有 `CLAUDE.md` 時預設只讀 `CLAUDE.md`。
 JET 保留 `CLAUDE.md` 轉接檔，所以仍經由匯入讀到同一份 `AGENTS.md`，行為不因這項新支援而改變。
@@ -49,6 +50,21 @@ Codex 對未信任的專案會略過整個專案層 `.codex/`。非受管理的 
 `.codex/hooks.json` 改動後，改過的 hook 會被略過，直到重新信任。CLI 可用 `/hooks` 查看。2026-09-30 這台電腦的 `~/.codex/config.toml` 把 je-tool 設為 trusted；
 2026-10-16 在該檔已查不到這筆設定，信任狀態以 Codex 實際顯示為準。換機後要重新信任本專案，專案層 hook 與規則才會生效。
 本次沒有修改使用者信任狀態或全域設定。
+
+Codex 子代理的預設值寫在 [專案設定](../../.codex/config.toml) 的 `[agents]`，只設定 `default_subagent_model` 和
+`default_subagent_reasoning_effort`。模型與推理強度見 `AGENTS.md`「誰決定什麼」。依 [Codex 子代理說明](https://learn.chatgpt.com/docs/agent-configuration/subagents)，
+指派時明示的值優先。主對話的模型與其他專案維持原設定。
+
+Claude Code 子代理的預設值寫在 `.claude/settings.json` 的 `env`，用 `CLAUDE_CODE_SUBAGENT_MODEL` 和 `CLAUDE_CODE_SUBAGENT_EFFORT`
+把模型固定成 Opus 5.6，推理強度預設 high（裁定 2026-12-22-15、2026-12-23-17）。主工作階段可以依工作難度另外指定強度。原本只在規則裡寫模型名稱，`opus` 這個簡稱改成指向新版後，部分子代理就跟著換了版本。
+設定要重新開啟工作階段才生效，指派時明示的值優先。內建的 Explore 與 Plan 子代理不看 `CLAUDE_CODE_SUBAGENT_MODEL`，所以不會跟著改用 Opus 5.6。
+Codex 不讀這個檔案，兩邊的設定互不影響。
+
+Claude Code 內建的 Explore 與 Plan 子代理不載入 `CLAUDE.md` 與 `AGENTS.md`，其他子代理會載入。用這兩種子代理時，主工作階段要把適用的規則寫進交辦內容。
+這兩段依據 2026-12-22 查閱的 [Claude Code 子代理說明](https://code.claude.com/docs/en/sub-agents)與[環境變數說明](https://code.claude.com/docs/en/env-vars)。
+
+所有工具都能由主工作階段執行 `Context` 查看 `checksToReview`，多人分工時可以附 `-TeamJson` 核對，見 [`tools/README.md`](../../tools/README.md)。
+子代理接收主工作階段整理的結果，不自行執行會查 Git 的命令。沒有共用腳本的工具也照此方式核對。
 
 ## Gemini CLI 與 Google Antigravity
 
@@ -94,7 +110,7 @@ Gemini CLI 也能在設定檔的 `context.fileName` 把 `AGENTS.md` 列成情境
 | `jet-converge` | 收斂跨 session 的需求與裁定 | 只有使用者明示呼叫；Codex 的 `allow_implicit_invocation: false`，Claude 與 VS Code 的 `disable-model-invocation: true` |
 | `jet-readable-docs` | 寫清楚面向人的繁體中文，保留原有事實 | 可依任務自動使用 |
 | `security-audit` | 使用 Cloudflare 的流程檢查程式安全性 | 安全問題可依任務使用；完整稽核或報告須有明確要求，紀錄位置見 [docs/security/README.md](../../docs/security/README.md) |
-| `jet-frontend-design` | 延續已接受的視覺方向，設計與檢查前端，以及寫畫面文字與盲讀檢查；JET 前端用它，不用通用的 frontend-design | 可依任務自動使用；來源與詳細檢查按需讀 references |
+| `jet-frontend-design` | 延續已接受的視覺方向，設計與檢查前端，以及寫畫面文字與盲讀檢查。JET 前端先用它，通用的 frontend-design 或 impeccable 和它不同時，以它為準 | 可依任務自動使用；來源與詳細檢查按需讀 references |
 
 正本都在 `.agents/skills/`；`.claude/skills/` 只轉讀正本，不放第二份內容。沒有自動技能能力的工具仍能從 `AGENTS.md` 讀同一文件。
 是否提供 `$skill` 或 `/skill` 命令依工具判斷，不把某一平台的命令名稱寫成共同前提。
@@ -121,6 +137,8 @@ Codex 的專案指示預設合計上限為 32 KiB，包含其他目錄層，不�
 | `deny` | 用 Edit 寫入六個本機私人資料目錄：`data/test-case`、`data/temporary-test-case`、`data/legacy-parity-work`、`data/private`、`data/real-case`、`data/customer-data` | 私人資料可在本機讀取核對，不得寫入、複製進儲存庫或送出 |
 | `deny` | 修改 `docs/jet-template-v1.html` 與 `docs/jet-template-v2.html` | `AGENTS.md` 沒有這一條。`docs/README.md` 寫這兩份不參與一般文件重寫，裁定總表查不到出處 |
 | `ask` | `git commit`、`push`、`remote`、`reset`、`checkout`、`restore`、`clean`、`stash`、`add`。git 後面先接全域選項的寫法另寫成 `git * commit *` 與 `git * commit` 這類規則 | 沒有明確指令時不執行 |
+| `ask` | `git stage`、`switch`、`rm`、`update-index`、`merge`、`rebase`、`pull`、`cherry-pick`、`revert`，效果和上一列的命令相近 | 沒有明確指令時不執行 |
+| `ask` | `mcp__computer-use__*`，也就是操作實體滑鼠與鍵盤的工具。沒有實際觸發過 | 使用者當次要求時才用 |
 | `ask` | 執行 `JetReleaseCopy.ps1` 時帶 `-CommitMessageFile` 或 `-Push`。規則寫成 `*JetReleaseCopy.ps1* -C*` 這類，`-C`、`-c`、`-P`、`-p` 開頭的參數各一條，所以參數寫成縮寫或小寫也算 | 沒有明確指令時不執行，發布副本的提交與推送也一樣 |
 
 規則依 `deny`、`ask`、`allow` 的順序比對，先比對到的決定結果，所以 `deny` 壓過 `allow`。`ask` 不是永久封鎖，只是強制在執行前問過人。
@@ -148,6 +166,7 @@ Agent 依規定要在 `docs/history/test-change-records.md` 補紀錄，也要�
 
 `.claude/settings.json` 另把 `attribution` 的 `commit` 與 `pr` 設成空字串，Claude Code 就不在提交訊息與 PR 內文自動加上署名，
 對應 `AGENTS.md` 的「不加 `Co-Authored-By`、`Generated with` 等 AI 署名」（裁定 2026-11-26-17）。
+`attribution.sessionUrl` 設成 `false`，從其他裝置接續的工作階段才不會在提交訊息加上工作階段的連結。`language` 固定用繁體中文回覆，交辦子代理時仍要寫明。
 Codex 的設定說明查不到署名設定；Copilot coding agent 的提交作者是 Copilot，說明沒寫能不能關掉。這兩個平台仍只靠 `AGENTS.md`。
 依據：[Claude Code settings](https://code.claude.com/docs/en/settings-reference)。萬用字元與大小寫的比對方式，以及 Edit 規則涵蓋的範圍，
 依據 2026-12-08 查閱的 [Claude Code permissions](https://code.claude.com/docs/en/permissions)。
@@ -186,19 +205,27 @@ JET 也沒有 VS Code 原生的 `.github/hooks/`。
 | 腳本 | Claude | Codex | 現行作用 |
 |:---|:---|:---|:---|
 | `session-context.ps1` | SessionStart | SessionStart，matcher 只含 `startup` 與 `resume` | 讀 Git 狀態及近期收據，注入開場脈絡 |
-| `managed-doc-notice.ps1` | PostToolUse，僅 Edit 與 Write | 未註冊 | 改受管文件後提醒 Documentation 與重讀 |
-| `verification-debt.ps1` | Stop | Stop | 比較修改時間與通過收據，提醒尚未重跑的範圍與測試斷言變動 |
+| `managed-doc-notice.ps1` | PostToolUse，僅 Edit 與 Write | 未註冊 | 改受管文件後用一行字提醒 Documentation 與重讀 |
+| `verification-debt.ps1` | Stop | Stop | 核對版本、驗證範圍與開始時間，提醒需要確認的結果與測試斷言變動 |
 | `hook-common.ps1` | 由上述腳本載入 | 由上述腳本載入 | 解析輸入、尋找根目錄與輸出脈絡 |
 
 Codex 的 SessionStart 只在新開與恢復 session 時執行，壓縮上下文之後不會重新注入；需要時改執行
 `pwsh -NoProfile -File tools/verify.ps1 -Command Context`。VS Code 的 Local 與 Copilot 沒有這個 hook，接手時同樣用 `Context`。
-`managed-doc-notice.ps1` 只讀 Claude Edit 與 Write 的 `file_path`，Codex 改檔的輸入格式不同，所以不註冊。
+`managed-doc-notice.ps1` 只讀 Claude Edit 與 Write 的 `file_path`，Codex 改檔的輸入格式不同，所以不註冊。用 shell 或 Python 腳本改文件時也不會觸發，仍要自己執行 `Documentation`。
 
-共用腳本不讀私人案件。失敗時靜默結束；Stop 只輸出 `systemMessage`，不擋住 session（使用者 2026-10-02 裁定改成只提醒）。
-時間比較只是粗略提醒，不證明測試涵蓋範圍。Agent 仍須依本次改動選擇驗證，並說明未執行項目。
-`Contract` 會檢查兩個平台註冊同一份 hook 腳本、Codex 規則涵蓋 `AGENTS.md` 的命令禁令，以及 `jet-converge` 維持只能明示呼叫；
-只改其中一個平台的註冊會被擋下。
+兩個平台的開場與收尾都查最近 120 個執行目錄，依 `tools/harness/JetHarness.Evidence.ps1` 判斷單項診斷。
+開場依組態、情境和變異測試範圍分列結果。`Focused` 先取各篩選條件最近的結果，再依狀態列出數量，保留不同條件的失敗。
+查不到工作樹狀態時會說明。查不到的驗證結果也不能當成已通過。
+收尾按改動範圍查看在目前 HEAD 結束的最近一次相符結果。開始時版本不同或不明、檔案在驗證開始後才改動、
+檔案已刪除或最近一次失敗時，都會保留提醒。`ReleaseCandidate` 只檢查獨立快照，不能抵銷工作樹的提醒。
+時間比較無法證明涵蓋範圍。Agent 仍須按實際差異選擇驗證，並說明未執行項目。
 
+共用腳本不讀私人案件。Stop 只輸出 `systemMessage`，不阻止結束（使用者 2026-10-02 裁定）。
+`Contract -ContractScenario Context` 用合成資料測試開場與收尾，另核對目前格式的事件、執行命令、禁令和子代理預設值。
+`Documentation` 檢查兩個匯入行與 Copilot 連結。`tools/tests/verify-contract.tests.ps1` 另外核對兩個平台的註冊、
+Codex 的命令禁令及 `jet-converge` 的明示呼叫設定。這些檢查無法確認使用者的工具實際載入了哪些設定。
+
+`hook-common.ps1` 固定用 UTF-8 讀取輸入。繁體中文 Windows 的主控台預設用 Big5，沿用主控台的編碼會讓含中文的 JSON 解析失敗，提醒就不會出現。
 `hook-common.ps1` 依序從 `CLAUDE_PROJECT_DIR`、輸入的 `cwd` 與程序工作目錄找 Git 根目錄，確認有 `tools/verify.ps1`。
 注入脈絡使用 `hookSpecificOutput.additionalContext`。Codex 註冊命令另用 `git rev-parse --show-toplevel` 找腳本。
 來源是上述四份腳本、兩個平台的設定，以及 [Claude hooks](https://code.claude.com/docs/en/hooks) 與 [Codex hooks](https://learn.chatgpt.com/docs/hooks)。
@@ -212,10 +239,11 @@ Codex 桌面版有內建瀏覽器，Codex CLI 與 IDE 擴充套件沒有；Claud
 | 連接埠 | 用途 |
 |:---|:---|
 | 4243 | 固定素材的合成預覽 |
-| 4244 | 使用者在 Codex 檢查畫面的主機；Claude 不連線、不重啟也不清除，任何 Agent 清除或重建它的案件前先問使用者 |
+| 4244 | 使用者在 Codex 檢查畫面的主機，由 Codex 用命令啟動。Claude 不連線、不重啟也不清除，任何 Agent 清除或重建它的案件前先問使用者 |
 | 4245 | 使用者操作的瀏覽器主機 |
 | 4246 | Agent 無頭檢查用的瀏覽器主機 |
 
+`.claude/launch.json` 列 4243、4245、4246，以及預覽架構圖表用的 4248。不列 4244，避免在 Claude 誤開 Codex 用的主機（裁定 2026-12-22-16）。
 啟動設定名稱保留 Claude，只是既有名稱，不是操作權限。Preview 預設開 `localhost`，JET 預覽只接受 `127.0.0.1` 的主機標頭，
 所以每個設定的 `port`、`url` 與 `env.PORT` 一致，並以 `autoPort: false` 避免暗中換埠。服務占用先確認來源，不關閉不明程序。
 依據：[OpenAI Browser](https://learn.chatgpt.com/docs/browser)、[Claude Desktop Preview](https://code.claude.com/docs/en/desktop#configure-preview-servers)。
@@ -253,7 +281,7 @@ Codex 與 Claude 的本機 memory 可協助找回舊 session，但不是 JET 的
 - 使用者層或組織層指示可能有更高優先順序；遇到衝突要回報，不能假裝 repo 規則已生效。
 - repo 文件不能技術上阻止外部 Agent 執行 Git 或上傳資料。實際權限、sandbox 與人工審閱仍然必要。
 - Agent 是否使用某個模型、能否上網或有沒有子 Agent，不是產品執行條件，也不寫進 JET 的 runtime 設定。
-  指派子代理時要指定的模型是開發時的做法，寫在 `AGENTS.md` 的「跨 session 工作」（裁定 2026-12-08-10）。
+  指派子代理時要指定的模型是開發時的做法，寫在 `AGENTS.md` 的「誰決定什麼」（裁定 2026-12-16-01、2026-12-23-17）。
   工具選不到這個模型時，在回報裡寫明實際用了哪個模型，見 [`development-workflow.md`](development-workflow.md) 的「子代理與分工」（裁定 2026-12-08-34）。
 
 ## 依據

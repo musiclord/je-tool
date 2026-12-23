@@ -5,7 +5,7 @@ namespace JET.Infrastructure;
 
 /// <summary>
 /// project.create 的資料庫建立流程。設定檔發布並取得案件鎖之後，才建立案件資料庫。
-/// 建案失敗時刪除案件資料庫來回復，設定檔保留到回復完成。只建立 SQLite 案件。
+/// 建立案件失敗時刪除案件資料庫來回復，設定檔保留到回復完成。只建立 SQLite 案件。
 /// </summary>
 internal sealed class ProjectCreateBackendPort(ILocalProjectDatabase sqlite) : IProjectCreateBackendPort
 {

@@ -86,7 +86,7 @@ public static partial class AppCompositionRoot
             DatabaseDeleter = database,
             LockService = assembly.LocalFileLock,
             DeletionLockService = assembly.LocalFileLock,
-            // 建案的初始化與回滾都在 backend attempt 內完成。
+            // 建立案件的初始化與回滾都在 backend attempt 內完成。
             ProjectCreateFacts = new ProjectCreateFactsPort(
                 assembly.ProjectStore,
                 assembly.ProjectCreateBackend,

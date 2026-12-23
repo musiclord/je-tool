@@ -233,6 +233,7 @@
     categoryRemoval = null;
     categoryReturnToMapping = false;
     accountExcelOpen = false;
+    accountSheetPick = null;
     accountMappingOpenElsewhere = null;
     prescreenSignalsOpen = false;
   });
@@ -672,7 +673,7 @@
     },
     {
       title: '分錄摘要出現特定描述',
-      // 說明裡的字詞個數照開案時收到的預設清單，每次畫面重繪時再讀。
+      // 說明裡的字詞個數照開啟案件時收到的預設清單，每次畫面重繪時再讀。
       get desc() { return Ui.prescreenConditionDescription('suspiciousKeywords'); },
       status: function (p) { return p ? hitCountStatus(p.suspiciousKeywords) : null; },
       detail: function (p) {
@@ -833,7 +834,7 @@
         (ready ? '' :
           '<p class="panel__warn">GL 尚未確認配對，請先到「欄位配對」按「確認配對」。</p>') +
         statsBarHtml(v) +
-        validationCardHtml(v, ready, state) +
+        validationCardHtml(v, ready, state, eligibility) +
         '<section class="rule-card account-preparation" aria-labelledby="account-preparation-title">' +
           '<div class="rule-card__head"><h3 class="rule-card__title" id="account-preparation-title">科目配對</h3>' +
             '<button type="button" class="btn btn--ghost" data-action="toggle-category" data-focus-key="account-settings" aria-expanded="' + categoryOpen + '">' +
@@ -985,9 +986,9 @@
       '</p>';
   }
 
-  // 抽樣筆數的預設值與上限照開案時後端送來的 infSampling。還沒收到時，輸入框與「執行驗證」都不能按。
+  // 抽樣筆數的預設值與上限照開啟案件時後端送來的 infSampling。還沒收到時，輸入框與「執行驗證」都不能按。
   var sampleDraftProject = null, sampleDraftResult = null, sampleDraftSampling = null, sampleDraftValue = '';
-  function validationCardHtml(v, ready, state) {
+  function validationCardHtml(v, ready, state, eligibility) {
     var resultId = v && v.resultRef && v.resultRef.resultId;
     var sampling = state.ruleDefaults.infSampling;
     if (sampleDraftProject !== state.project || sampleDraftResult !== resultId || sampleDraftSampling !== sampling) {
@@ -999,20 +1000,22 @@
     }
     ready = ready && !!sampling;
     return (
-      '<section class="rule-card">' +
+      '<section class="rule-card" aria-labelledby="validation-title">' +
         '<div class="rule-card__head">' +
-          '<h3 class="rule-card__title">資料驗證</h3>' +
+          '<h3 class="rule-card__title" id="validation-title">資料驗證</h3>' +
+          '<div class="form__field validation-sample-size">' +
+            '<label class="form__label" for="inf-sample-size">資料可靠性測試抽樣筆數</label>' +
+            '<input class="form__input" id="inf-sample-size" data-focus-key="inf-sample-size" type="number" min="1"' +
+              (sampling ? ' max="' + sampling.maximumSampleSize + '"' : '') + ' step="1" required value="' +
+              Ui.esc(sampleDraftValue) + '" aria-describedby="inf-sample-hint"' + (ready ? '' : ' disabled') + '>' +
+            '<p class="form__hint" id="inf-sample-hint">' + (sampling ? '預設 ' + sampling.defaultSampleSize + ' 筆，' : '') + '分錄不足時全部抽出</p>' +
+          '</div>' +
           // 每個工作面只有一把藍色主要按鈕。已經有結果、結果也沒有過期時，重新執行改成白色次要按鈕，
           // 藍色留給現在該按的那一把。
-          '<button type="button" class="btn' + (v && !(state.staleState && state.staleState.validation) ? ' btn--ghost' : '') +
+          '<button type="button" class="btn' + (eligibility.isEligible && !(state.staleState && state.staleState.validation) ? ' btn--ghost' : '') +
             '" data-action="run-validate"' + (ready ? '' : ' disabled') +
             '>' + (v ? '重新執行驗證' : '執行驗證') + '</button>' +
         '</div>' +
-        '<div class="form__field validation-sample-size"><label class="form__label" for="inf-sample-size">資料可靠性測試抽樣筆數</label>' +
-          '<input class="form__input" id="inf-sample-size" data-focus-key="inf-sample-size" type="number" min="1"' +
-          (sampling ? ' max="' + sampling.maximumSampleSize + '"' : '') + ' step="1" required value="' +
-          Ui.esc(sampleDraftValue) + '"' + (ready ? '' : ' disabled') + '>' +
-          '<p class="form__hint">' + (sampling ? '預設 ' + sampling.defaultSampleSize + ' 筆，' : '') + '分錄不足時全部抽出</p></div>' +
         ruleListHtml(VALIDATION_ITEMS, v, 'v') +
         validationReportsHtml(state, v) +
       '</section>'
@@ -1445,7 +1448,7 @@
           Ui.disclosureAttributes(categoryAdvanced, 'category-guide') + '>進階設定</button>' : '') + '</div>' +
         // 開關關著時，說明只留分類名稱這一句。它在畫面上不展開，只供螢幕報讀軟體當作名稱欄的說明。
         '<dl class="category-guide" id="category-guide" data-motion-key="category-guide"' + (advanced ? '' : ' hidden') + '>' +
-          '<div><dt>分類名稱</dt><dd id="category-name-help">用於配對檔與篩選條件。內建分類的名稱固定，自己新增的分類可依案件命名。</dd></div>' +
+          '<div><dt>分類名稱</dt><dd id="category-name-help">用於配對檔與篩選條件，內建分類的名稱不能修改</dd></div>' +
           (advancedAvailable ?
             '<div><dt>分類用途</dt><dd id="category-role-help">自訂分類需要參與收入與現金等借貸組合檢查時才設定。</dd></div>' +
             '<div><dt>上層分類</dt><dd id="category-parent-help">需要將多個分類一起篩選時，可歸入同一上層。</dd></div>' : '') +
@@ -1884,12 +1887,18 @@
     var btn = container.querySelector('[data-action="import-account-mapping"]');
     if (!btn) { return; }
 
-    btn.addEventListener('click', function () {
-      // 匯入科目配對檔會取代第四步的科目分類。還有沒儲存的分類時，選檔前先詢問使用者，沒有時照舊直接選檔。
-      if (!Ui.pendingAccountCategoryCount()) { importAccountMappingFile(); return; }
-      Ui.confirmPendingAccountCategories('匯入會取代全部科目分類，未儲存的改動會清除。', '繼續匯入', { saveable: false })
-        .then(function (proceed) { if (proceed) { importAccountMappingFile(); } });
-    });
+    // 匯入科目配對檔會取代第四步的科目分類，所以還有沒儲存的分類時，選檔前與匯入選好的工作表前都先詢問使用者。
+    // 選檔後仍可切回「在 JET 配對」改分類，因此只在選檔前詢問不夠。詢問期間案件或選好的檔案換掉時，使用者同意的已不是眼前這一份，所以不繼續。
+    function confirmAccountMappingImport(proceed) {
+      if (!Ui.pendingAccountCategoryCount()) { proceed(); return; }
+      var project = Store.getState().project, pick = accountSheetPick;
+      Ui.confirmPendingAccountCategories('匯入會取代全部科目分類，包含 {count} 個科目尚未儲存的變更', '繼續匯入', { saveable: false })
+        .then(function (confirmed) {
+          if (confirmed && Store.getState().project === project && accountSheetPick === pick) { proceed(); }
+        });
+    }
+
+    btn.addEventListener('click', function () { confirmAccountMappingImport(importAccountMappingFile); });
 
     var sheetSelect = container.querySelector('[data-account-mapping-sheet]');
     if (sheetSelect) {
@@ -1902,14 +1911,16 @@
       sheetImport.addEventListener('click', function () {
         var pick = accountSheetPick;
         if (!pick) { return; }
-        Ui.run('匯入科目配對範本', function () {
-          return importAccountMappingSource({ filePath: pick.filePath, fileName: pick.fileName, sheetName: pick.sheetName })
-            .then(function (data) {
-              // 匯入失敗時保留這次的選擇，讓使用者改選工作表再試，匯入成功後才收起來。
-              if (accountSheetPick === pick) { accountSheetPick = null; Store.touch(); }
-              return data;
-            });
-        }, { completionMessage: accountMappingCompletion });
+        confirmAccountMappingImport(function () {
+          Ui.run('匯入科目配對範本', function () {
+            return importAccountMappingSource({ filePath: pick.filePath, fileName: pick.fileName, sheetName: pick.sheetName })
+              .then(function (data) {
+                // 匯入失敗時保留這次的選擇，讓使用者改選工作表再試，匯入成功後才收起來。
+                if (accountSheetPick === pick) { accountSheetPick = null; Store.touch(); }
+                return data;
+              });
+          }, { completionMessage: accountMappingCompletion });
+        });
       });
     }
     var sheetCancel = container.querySelector('[data-action="cancel-account-mapping-sheet"]');
@@ -2017,7 +2028,7 @@
   }
 
   // p 是 prescreen.run 的結果，畫 PRESCREEN_ITEMS。v 是 validate.run 的結果，畫這張卡裡的兩個空值子項。
-  // 兩個空值子項雖然列在這張卡，資料卻來自 validate.run，所以另外用 scope 'pn' 畫出來並傳入 v，和 'p' 分開。
+  // 兩個空值子項雖然列在這張卡，資料卻來自 validate.run，所以另外用 scope 'pn' 畫出來並傳入 v，和用 p 畫出的 'pa' 與 'ps' 兩張清單分開。
   function prescreenCardHtml(p, v, ready, state, eligibility) {
     var canRun = ready && eligibility.isEligible;
     var positioning = Ui.prescreenPositioningCopy(p);
@@ -2243,7 +2254,7 @@
         return;
       }
       if (!Ui.pendingAccountCategoryCount()) { runPrescreen(); return; }
-      Ui.confirmPendingAccountCategories('預篩選只會使用已儲存的分類。', '先不儲存')
+      Ui.confirmPendingAccountCategories('不儲存就執行預篩選會沿用 {count} 個科目原本的分類', '先不儲存')
         .then(function (proceed) { if (proceed) { runPrescreen(); } });
     });
 

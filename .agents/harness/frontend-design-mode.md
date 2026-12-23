@@ -44,17 +44,17 @@ node tools/harness/frontend-preview/server.cjs
 主機只綁定 `127.0.0.1`，action 交給正式 C# 程式，事件用 Server-Sent Events 傳送。
 資料、日誌與快取放在 `artifacts`；終端列出每個 action 的結果與 correlation id，可對照該主機資料夾下 `logs/` 的診斷日誌。
 `JET_BROWSER_HOST_SEED` 可選 `demo` 或 `taiwan-sme`；後者會建立常用篩選情境、自訂情境與待配對三個 SQLite 案件，並把結果和產生器的獨立答案比對。
-自訂情境案件原本是 DuckDB 案件，2026-11-06 改建成 SQLite（裁定 2026-11-06-08），既有的主機資料夾要重建合成案件才會換掉。合成資料的產生器在 `src/JET/tests/JET.Tests/TestInfrastructure/TaiwanSme/`，瀏覽器主機編譯同一份原始檔；主機自己的建案程式在 `tools/harness/browser-host/TaiwanSme/`。
+自訂情境案件原本是 DuckDB 案件，2026-11-06 改建成 SQLite（裁定 2026-11-06-08），既有的主機資料夾要重建合成案件才會換掉。合成資料的產生器在 `src/JET/tests/JET.Tests/TestInfrastructure/TaiwanSme/`，瀏覽器主機編譯同一份原始檔；主機自己的建立案件程式在 `tools/harness/browser-host/TaiwanSme/`。
 
 #### 台灣中小企業合成案件與交錯操作檢查
 
 4245 給使用者操作，4246 給 Agent 做無頭檢查，不碰 4244；同時執行的代理最多三個（裁定 2026-10-14-17）。
-4244 是使用者在 Codex 檢查畫面的主機，清除或重建它的案件前先問使用者。
+4244 是使用者在 Codex 檢查畫面的主機，清除或重建它的案件前先問使用者。它不在 `.claude/launch.json` 裡，由 Codex 用下面的命令啟動（裁定 2026-12-22-16）。
 
 | 連接埠 | 用途 | `.claude/launch.json` 名稱 | 資料與建置目錄 |
 |:---|:---|:---|:---|
 | 4243 | 固定素材預覽 | `JET synthetic frontend` | `artifacts/frontend-preview/` |
-| 4244 | 使用者在 Codex 檢查畫面；Claude 不連線、不重啟也不清除 | `JET browser host` | 不由這份流程操作 |
+| 4244 | 使用者在 Codex 檢查畫面；Claude 不連線、不重啟也不清除 | 沒有列入，由 Codex 用命令啟動 | `artifacts/browser-host-codex-20261215/` |
 | 4245 | 使用者操作 | `JET browser host (Claude)` | `artifacts/browser-host-claude/` |
 | 4246 | Agent 無頭檢查 | `JET browser host (Claude QA)` | `artifacts/browser-host-claude-qa/` |
 
@@ -69,6 +69,20 @@ try {
     dotnet run --project tools/harness/browser-host/BrowserHost.csproj -c Debug --no-launch-profile --artifacts-path artifacts/browser-host-claude-qa/build
 } finally {
     Remove-Item Env:PORT, Env:JET_BROWSER_HOST_DATA, Env:JET_BROWSER_HOST_SEED -ErrorAction SilentlyContinue
+}
+```
+
+Codex 要開 4244 時，用同一組命令，並換成自己的連接埠與資料夾：
+
+```powershell
+try {
+    $env:PORT = '4244'
+    $env:JET_BROWSER_HOST_DATA = 'browser-host-codex-20261215'
+    $env:JET_BROWSER_HOST_SEED = 'taiwan-sme'
+    $env:DOTNET_PROCESSOR_COUNT = '2'
+    dotnet run --project tools/harness/browser-host/BrowserHost.csproj -c Debug --no-launch-profile --artifacts-path artifacts/browser-host-codex-20261215/build
+} finally {
+    Remove-Item Env:PORT, Env:JET_BROWSER_HOST_DATA, Env:JET_BROWSER_HOST_SEED, Env:DOTNET_PROCESSOR_COUNT -ErrorAction SilentlyContinue
 }
 ```
 
@@ -90,8 +104,8 @@ try {
    不用「設計模式只能改 CSS」限制必要修正。日期邊界、金額基準、空白、借貸、同分錄或同傳票、AND 或 OR、
    版本失效及報告意義不因版面簡化而改變；要改這些語意，先列出操作前後的差異請使用者裁定。
 3. 用受影響的合成情境看實際畫面。依問題選長標頭、大筆數、空結果、錯誤、窄版、鍵盤焦點與連續操作，不要求每個小改都跑完所有情境。
-   新增或修改畫面文字時，另照 [jet-frontend-design 的「畫面文字」](../skills/jet-frontend-design/SKILL.md#畫面文字)交給沒看過程式的讀者盲讀；
-   這和第 5 步整合時的視覺獨立檢查不同，每次改字都要做。
+   新增或修改畫面文字時，另照 [jet-frontend-design 的「畫面文字」](../skills/jet-frontend-design/SKILL.md#畫面文字)檢查；
+   這和第 5 步整合時的視覺獨立檢查不同。
 4. 先執行受影響的 Focused；前端互動用 `Contract -ContractScenario FrontendMapping`，預覽工具用 `FrontendPreview`，文件用 `Documentation`。
    修正失敗後重跑受影響的檢查；已通過且未再受影響的部分不重複執行。完整 `Public` 留給跨層回歸或整合需要。
 5. 使用者確認版本並要求正式整合時，依驗收範圍執行 Build、Contract、Public、Package、Gui、Excel 與 Documentation。
@@ -99,7 +113,7 @@ try {
 6. 回報實際修改、已驗範圍與未執行項目。長期行為寫回前端說明，需求原話與下一動作依大型開發流程保存。
 
 `Gui` 已在另一個 Windows 桌面執行，不搶使用者的滑鼠或前景；仍會占用 CPU，執行時機依 `AGENTS.md`。
-第 5 步的完整 `Public`、`Package` 與 `Gui` 都會吃滿 CPU，執行前先問使用者方不方便，範圍見 `AGENTS.md` 的「測試」（裁定 2026-12-08-06）。
+第 5 步的 `Package`、`Gui` 與 `Excel` 會占用 CPU，在開工時一次問完。完整 `Public` 可以直接跑，見 `AGENTS.md` 的「時間與驗證的分寸」（裁定 2026-12-23-16）。
 `ReleaseCandidate` 需要乾淨的已提交來源，不能為了執行它自行做 Git 交付。命令細節以 [tools/README.md](../../tools/README.md) 為準。
 
 ## 設計工具的交接

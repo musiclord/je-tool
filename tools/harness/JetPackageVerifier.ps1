@@ -274,7 +274,10 @@ function Find-ByteSequence {
 }
 
 function Test-JetExecutable {
-    param([Parameter(Mandatory = $true)] [IO.FileInfo] $Executable)
+    param(
+        [Parameter(Mandatory = $true)] [IO.FileInfo] $Executable,
+        [Parameter(Mandatory = $true)] [string] $ProjectPath
+    )
 
     if ($Executable.Length -gt $script:maximumFileBytes) {
         return
@@ -330,6 +333,12 @@ function Test-JetExecutable {
             $version.ProductName -cne 'JET' -or
             $version.OriginalFilename -cne 'JET.dll') {
             Add-ValidationError -Code 'jet_executable_identity_invalid' -Path 'JET.exe'
+        }
+        $project = [xml](Get-Content -LiteralPath $ProjectPath -Raw -Encoding utf8)
+        $expected = $project.SelectSingleNode('/Project/PropertyGroup/JetReleaseVersion')?.InnerText
+        if ($expected -cnotmatch '^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$' -or
+            $version.FileVersion -cne $expected -or $version.ProductVersion -cne $expected) {
+            Add-ValidationError -Code 'jet_executable_version_invalid' -Path 'JET.exe'
         }
     }
     finally {
@@ -502,7 +511,7 @@ try {
         }
     }
     if ($actual.ContainsKey('JET.exe')) {
-        Test-JetExecutable -Executable $actual['JET.exe'].File
+        Test-JetExecutable -Executable $actual['JET.exe'].File -ProjectPath (Join-Path $resolvedSourceRoot 'JET.csproj')
     }
 
     $fileManifest = @($actual.Keys | Sort-Object | ForEach-Object {

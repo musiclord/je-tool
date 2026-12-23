@@ -9,8 +9,8 @@ namespace JET.Tests.Architecture;
 
 /// <summary>
 /// 開啟中的案件一律用案件資料庫記的設定作業，所以組裝根交給 handler 的案件設定 store 都要是
-/// <see cref="ProtectedSettingsProjectStore"/>。只有不靠這些設定作業的 handler 直接讀設定檔：案件清單、建案、
-/// 開案（自己比對兩邊並提醒）、刪除案件、刪除前的預覽，以及只顯示資料庫種類的開發者資料庫總覽。
+/// <see cref="ProtectedSettingsProjectStore"/>。只有不靠這些設定作業的 handler 直接讀設定檔：案件清單、建立案件、
+/// 開啟案件（自己比對兩邊並提醒）、刪除案件、刪除前的預覽，以及只顯示資料庫種類的開發者資料庫總覽。
 /// 這裡從組裝根取得實際註冊的每一個 handler 逐一核對，新增 handler 時接錯 store 會在這裡失敗。
 /// </summary>
 public sealed class ProtectedSettingsWiringTests

@@ -156,7 +156,7 @@
   var REPORT_HISTORY_PAGE_SIZE = 50;
 
   // 金額方式的名稱不用加號連接，以免被讀成相加。TB 沿用舊版的按鈕名稱，GL 只有雙欄方式沿用舊版名稱。
-  // note 是選取後顯示的計算說明，只有要相減或依正負號判斷的方式才有，直接取用一欄的方式沒有。
+  // note 是選取後顯示的計算說明。要相減、依正負號判斷借貸，或依借貸別決定正負號的方式才有，直接取用一欄的方式沒有。
   var GL_MODES = [
     { value: 'dual', label: '分別設定借貸金額', note: '以借方減去貸方，計算金額。' },
     { value: 'signed', label: '單一帶號金額欄', note: '正數視為借方，負數視為貸方。' },
@@ -174,7 +174,7 @@
   // 進階篩選的條件型別。label 逐鍵對應 Domain FilterConditionLabels.RuleTypes，
   // group 是前端呈現用的 metadata。
   // 每種型別需要的前置條件寫在下面的 FILTER_RULE_PREREQUISITES。
-  // group 只有 'common' 會用到，用在樣態下拉選單的「常用篩選條件」分組。畫面分組用的是 filter-step 的 RULE_FAMILIES 四個家族，
+  // group 只有 'common' 會用到，用來認出常用篩選條件專用的型別，決定條件列的標題與樣態下拉選單列出哪些條件。條件列的家族分組用的是 filter-step-rules.js 的 RULE_FAMILIES 四個家族，
   // 其他 group 值畫面不會讀。value 是 AST 型別鍵，屬於前後端的傳輸契約，調整標籤時不能跟著改。
   var FILTER_RULE_TYPES = [
     { value: 'fieldValue', label: '欄位值比較', group: 'field' },
@@ -183,7 +183,7 @@
     { value: 'drCrOnly', label: '借貸限定', group: 'nature' },
     { value: 'manualAuto', label: '人工/自動分錄', group: 'nature' },
     // 借貸科目組合在畫面上只有一張卡，預設的後端型別是 specialAccountCategoryPair。卡上的五種白話模式分屬兩個
-    // 後端型別，見 ACCOUNT_COMBINATION_OPTIONS。accountPair 只出現在型別下拉選單，以及讀回已儲存的這種條件時，快速加入不會用到它。
+    // 後端型別，見 ACCOUNT_COMBINATION_OPTIONS。使用者在卡片的「查找方式」選了查看對方科目的模式，或讀回已儲存的這種條件時，才會用到 accountPair。
     { value: 'accountPair', label: '借貸科目組合（看對方科目）', group: 'pattern', pickerHidden: true },
     { value: 'specialAccountCategoryPair', label: '借貸科目組合', group: 'pattern' },
     { value: 'entityFrequency', label: '科目與人員統計', group: 'pattern' },
@@ -202,7 +202,7 @@
   // 非營業日直接加入一條「總帳日期 在非營業日」，條件會排除補班日，和其他卡片一樣加入目前的條件組。
   // legacyOverrides 是只有這一條的子條件組，只用來認出已儲存情境裡的這張卡，按卡片時不會加入。
   // 摘要的預設關鍵字由 project.load 送來，常用篩選條件的卡片與欄位條件分頁傳票摘要底下的「含特定字詞」都用它預填。
-  // 每次都回傳新的陣列，多次加入時不會共用同一份。開案前是空陣列。
+  // 每次都回傳新的陣列，多次加入時不會共用同一份。開啟案件前是空陣列。
   function suspiciousKeywordDefaults() {
     var words = Store.getState().ruleDefaults.suspiciousKeywordDefaults;
     return words ? words.slice() : [];
@@ -272,7 +272,7 @@
     { value: 'prepPeriodApproval', label: '財報準備日起核准', prerequisites: ['gl:approvalDate', 'prepStartDate'],
       description: '傳票核准日在期末財報準備日當日或之後。' },
     { value: 'suspiciousKeywords', label: '摘要特定描述', prerequisites: ['gl:description'],
-      // 字詞個數照開案時收到的預設清單計算，還沒收到清單時不寫個數。
+      // 字詞個數照開啟案件時收到的預設清單計算，還沒收到清單時不寫個數。
       get description() {
         var count = suspiciousKeywordDefaults().length;
         return '摘要包含預設的' + (count ? ' ' + count + ' 個' : '') + '中英文關鍵字之一。';
@@ -336,7 +336,7 @@
   // 欄位目錄的 GL 語意欄位（後端 JetFieldCatalog.GlFields），依目錄順序。
   var GL_SEMANTIC_FIELDS = ['voucherNumber', 'lineItem', 'glDate', 'approvalDate', 'accountNumber', 'accountName', 'description', 'sourceModule',
     'createdBy', 'approvedBy', 'isManual', 'amount', 'postingStatus'];
-  // GL 欄位的原因句。後端給第五步畫面的句子不帶下一步，停用說明再接上下一步，逐字照後端 JetRuleRequirements.ScreenGlFieldNextStep。
+  // GL 欄位的原因句。後端的原因句不帶下一步，停用說明再接上下一步，逐字照後端 JetRuleRequirements.GlFieldNextStep。
   var GL_FIELD_UNMAPPED = '尚未選擇來源欄';
   var GL_FIELD_NEXT_STEP = '，請回「欄位配對」補上';
 
@@ -362,13 +362,13 @@
   // 借貸科目組合卡的模式選單。這只是前端的呈現方式，送往後端的仍是 accountPair 與 specialAccountCategoryPair 兩種型別。
   // accountPair 的 exact 與 specialAccountCategoryPair 的 drAndCr 述詞相同，新加入的條件只用後者，exact 只在讀回已儲存的這種條件時使用。
   var ACCOUNT_COMBINATION_OPTIONS = [
-    { type: 'specialAccountCategoryPair', mode: 'drAndCr', label: '借方是 A 且貸方是 B', hint: '同一張傳票同時有 A 借方與 B 貸方；輸出 A 借列與 B 貸列。' },
+    { type: 'specialAccountCategoryPair', mode: 'drAndCr', label: '借方是 A 且貸方是 B' },
     // 兩個否定模式照舊版的做法，把同一張傳票對方那一側的分錄一起輸出。
-    { type: 'specialAccountCategoryPair', mode: 'drNotCr', label: '借方是 A 且整張傳票沒有 B 貸方', hint: '輸出 A 借列與同傳票所有貸方列。A、B 都選 Cash 就是「借現金、貸非現金」。' },
-    { type: 'specialAccountCategoryPair', mode: 'notDrCr', label: '貸方是 B 且整張傳票沒有 A 借方', hint: '輸出 B 貸列與同傳票所有借方列。A、B 都選 Cash 就是「貸現金、借非現金」。' },
-    { type: 'accountPair', mode: 'debitAnchor', label: '借方是 A，看它的對方科目', hint: '輸出 A 借列與同傳票所有貸方列。' },
-    { type: 'accountPair', mode: 'creditAnchor', label: '貸方是 B，看它的對方科目', hint: '輸出 B 貸列與同傳票所有借方列。' },
-    { type: 'accountPair', mode: 'exact', label: '借方是 A 且貸方是 B（舊格式）', hint: '同一張傳票同時有 A 借方與 B 貸方；結果列出符合的借方與貸方分錄。', legacy: true }
+    { type: 'specialAccountCategoryPair', mode: 'drNotCr', label: '借方是 A 且整張傳票沒有 B 貸方' },
+    { type: 'specialAccountCategoryPair', mode: 'notDrCr', label: '貸方是 B 且整張傳票沒有 A 借方' },
+    { type: 'accountPair', mode: 'debitAnchor', label: '借方是 A，看它的對方科目' },
+    { type: 'accountPair', mode: 'creditAnchor', label: '貸方是 B，看它的對方科目' },
+    { type: 'accountPair', mode: 'exact', label: '借方是 A 且貸方是 B（舊格式）', legacy: true }
   ];
 
   // 第五步「欄位條件」分頁裡每個欄位的常用查法。依欄位分組，收在欄位的「加入」按鈕打開的選單裡，
@@ -697,7 +697,9 @@
 
   // 進度接進訊息時，開頭「工作底稿：正在…」的冒號拿掉，免得一句出現兩個冒號。
   // 忙碌畫面上的進度保留原文，只有訊息面板用這個寫法。
+  // 請使用者先取消或等候的提示和進度寫在忙碌畫面的同一行，但它不是進度，不接進訊息。
   function progressInMessage(detail) {
+    if (detail === departureRetryMessage({ activeRequestId: true }) || detail === departureRetryMessage({})) { return ''; }
     return String(detail || '').replace(/^([^：，「」]+)：(?=正在)/, '$1');
   }
 
@@ -707,7 +709,7 @@
   }
 
   // 操作是否已把錯誤寫在自己的就地錯誤框。
-  // inlineError 可以是布林值，或收到錯誤後回傳真假的函式。沒有標的操作一律顯示步驟提示框。
+  // inlineError 可以是布林值，或收到錯誤後回傳真假的函式。沒有設定 inlineError 的操作一律顯示步驟提示框。
   function showsErrorInline(options, error) {
     if (typeof options.inlineError === 'function') { return !!options.inlineError(error); }
     return !!options.inlineError;
@@ -820,6 +822,7 @@
   // 訊息面板的寫法和 Ui.run 相同：取消記成一般說明並附上耗時，另一項作業還在進行記成需要注意，其他錯誤記成錯誤。
   // promiseFactory 執行期間送出的請求都是背景讀取，app.js 用 isStartingBackgroundRead 認出它們，取消鈕不會改成對準這些請求。
   var startingBackgroundReads = 0;
+  var runningBackgroundReads = 0;
   function runBackground(label, promiseFactory) {
     var startedAt = monotonicNowMilliseconds();
     var promise;
@@ -829,6 +832,7 @@
     } finally {
       startingBackgroundReads--;
     }
+    runningBackgroundReads++;
     return promise
       .catch(function (error) {
         var interruption = interruptionMessage(label, error, monotonicNowMilliseconds() - startedAt, '');
@@ -837,6 +841,12 @@
           return;
         }
         Store.addMessage(label + '失敗：' + errorText(error), 'error');
+      })
+      .finally(function () {
+        runningBackgroundReads--;
+        // 背景讀取都做完後，請使用者等候的步驟提示就不成立了。
+        var notice = Store.getState().operationFailure;
+        if (!runningBackgroundReads && notice && notice.waiting) { Store.clearOperationFailure(); }
       });
   }
 
@@ -874,7 +884,18 @@
     var state = Store.getState();
     var message = departureRetryMessage(state);
     Store.setBusyDetail(message);
-    Store.addMessage(message, 'warn');
+    reportDeparture(departure, message, 'warn');
+  }
+
+  // 沒有離開成功的原因記在訊息區。沒有忙碌遮罩時，也寫在目前步驟的標題下方，使用者才知道為什麼還留在原地。
+  // 案件清單沒有步驟標題，只記在訊息區。
+  function reportDeparture(departure, message, level) {
+    var state = Store.getState();
+    Store.addMessage(message, level);
+    if (state.view === 'workflow' && !state.busy) {
+      Store.setOperationFailure({ label: departure, message: message, level: level, stepIndex: state.currentStepIndex,
+        waiting: level === 'warn' });
+    }
   }
 
   function handleProjectDepartureFailure(error, departure) {
@@ -886,14 +907,13 @@
       } else {
         Store.setBusy(false);
       }
-      Store.addMessage(message, 'warn');
+      reportDeparture(departure, message, 'warn');
       return;
     }
     Store.setBusy(false);
     // 沒有原因時不寫「未知錯誤」。
-    Store.addMessage(
-      errorText(error, '') ? '無法離開案件：' + errorText(error, '') : '無法離開案件，請再試一次。',
-      'error');
+    var reason = errorText(error, '') ? '無法離開案件：' + errorText(error, '') : '無法離開案件，請再試一次。';
+    reportDeparture(departure, reason, 'error');
   }
 
   function isRequired(field, mode) {
@@ -986,7 +1006,7 @@
     return true;
   }
 
-  // 原因句逐字照後端 JetRuleRequirements.ScreenReason，不含句號，到哪裡補寫步驟名稱。
+  // 原因句逐字照後端 JetRuleRequirements.Reason，不含句號，到哪裡補寫步驟名稱。
   // 分類名稱用第四步分類設定裡，這個用途的內建分類目前的名稱。
   function rulePrerequisiteReason(state, prerequisite) {
     if (prerequisite.indexOf('gl:') === 0) { return '「' + glFieldLabel(prerequisite.slice(3)) + '」' + GL_FIELD_UNMAPPED; }
@@ -1474,7 +1494,7 @@
     return th.getAttribute('data-column-key') || th.getAttribute('data-sort-key') || columnLabel(th);
   }
 
-  // 自動排版的寬度可能已超出調整範圍。第一次移動時不能反向跳回上下限。
+  // 瀏覽器自動排出的欄寬可能比 COLUMN_MIN_WIDTH 窄或比 COLUMN_MAX_WIDTH 寬。這時把上下限放寬到那個寬度，使用者剛開始調整時，欄寬才不會突然跳到上下限。
   function columnLimits(initial, minimum) {
     return { min: Math.max(Math.min(COLUMN_MIN_WIDTH, initial), minimum || 0),
       max: Math.max(COLUMN_MAX_WIDTH, initial, minimum || 0) };
@@ -1648,7 +1668,7 @@
     applyColumnWidthsToKind(kind, table);
   }
 
-  // WebView2 縮放後，原生中鍵捲動可能選到相鄰表格。直接沿用按下時的容器和畫面座標。
+  // WebView2 縮放後，瀏覽器內建的中鍵捲動可能捲到相鄰的表格，所以由這裡自己處理。捲動的是按下中鍵時滑鼠所在的表格，速度依滑鼠離按下的位置多遠計算。
   var stopTableScroll = null;
   function startTableScroll(event) {
     if (stopTableScroll) {
@@ -1691,7 +1711,7 @@
       remainderY %= 1;
       frame = global.requestAnimationFrame(advance);
     }
-    // 點放中鍵後仍可移動滑鼠。按住拖曳則在放開時停止。
+    // 使用者按一下中鍵就放開時，之後移動滑鼠仍會捲動。按住中鍵拖曳時，放開中鍵就停止。
     function release(e) {
       if (e.button === 1 && dragged) { stop(); }
     }
@@ -1803,8 +1823,9 @@
 
   // 點一下被截斷的格子，就在原地換行顯示全文，那一列跟著變高，欄寬不變。再點一次收回一行。
   // 展開只是格子上的一個 class，不加元素，也不記在其他地方，所以翻頁、排序或任何重畫重建資料列之後都回到一行。
-  // 下面這些點擊不切換：跨欄的列；點在按鈕、連結或輸入框上；連點的第二下以後，免得雙擊選字時又收回；
-  // 拖曳選字結束時；整列是開合開關的列，例如傳票列。數字格不點開，因為在原本的欄寬內顯示全文就得從數字中間斷行。
+  // 跨欄的列、按鈕、連結、輸入框，以及整列是開合開關的列，例如傳票列，點擊時都不切換。
+  // 連點的第二下以後與拖曳選字結束時也不切換，免得選字時又收回。
+  // 數字格不點開，因為在原本的欄寬內顯示全文就得從數字中間斷行。
   function toggleCellExpand(table, event) {
     if (!event || event.detail > 1) { return; }
     var target = event.target;
@@ -2031,6 +2052,8 @@
   // 但沒有情境就產生了目前版本的工作底稿時，第五步算完成，因為使用者已經選擇不篩選。
   // 最後一步看是否已有目前版本的工作底稿。
   function stepComplete(state, index) {
+    // 重開案件時可能保留情境版本，但前面的驗證結果已無法沿用。
+    if (!isStepReachable(state, index)) { return false; }
     var last = Store.STEPS.length - 1;
     if (index === last) { return !!currentWorkingPaperReport(state); }
     if (index === last - 1) { return !filterScenarioMissing(state) || !!currentWorkingPaperReport(state); }
@@ -2602,7 +2625,7 @@
       return;
     }
     if (!pendingDepartureConfirmed && pendingAccountCategoryCount()) {
-      confirmPendingAccountCategories('退出後，這些改動不會保留。', '不儲存，直接退出').then(function (proceed) {
+      confirmPendingAccountCategories('直接退出會捨棄 {count} 個科目的分類變更', '不儲存，直接退出', { leavingCase: true }).then(function (proceed) {
         if (proceed) { departAfterPendingConfirmed(exitApp); }
       });
       return;
@@ -2611,6 +2634,7 @@
       ? persistProgress(state.currentStepIndex)
       : Promise.resolve();
 
+    Store.clearOperationFailure();
     Store.setBusy(true, '退出');
     save.then(function () {
       return releaseProjectLease();
@@ -2631,7 +2655,7 @@
   /* ---- 案件載入與切換 ------------------------------------------------------ */
 
   // 案件清單共用的最新回應檢查。每次重新整理清單都會讓前一張 ticket 失效。
-  // 開案、建立新案或回到案件清單前，另外呼叫 invalidate，避免晚到的成功或失敗結果蓋掉新的畫面狀態。
+  // 開啟案件、建立新案或回到案件清單前，另外呼叫 invalidate，避免晚到的成功或失敗結果蓋掉新的畫面狀態。
   var pickerProjectResponseGuard = createLatestResponseGuard();
 
   function invalidateProjectListRequests() {
@@ -2681,7 +2705,7 @@
       return;
     }
     if (!pendingDepartureConfirmed && pendingAccountCategoryCount()) {
-      confirmPendingAccountCategories('回首頁後，這些改動不會保留。', '不儲存，直接回首頁').then(function (proceed) {
+      confirmPendingAccountCategories('直接回首頁會捨棄 {count} 個科目的分類變更', '不儲存，直接回首頁', { leavingCase: true }).then(function (proceed) {
         if (proceed) { departAfterPendingConfirmed(backToPickerFromHeader); }
       });
       return;
@@ -2696,6 +2720,7 @@
   // 離開案件回到案件清單的唯一做法：先請後端放掉案件，放掉了才切回案件清單，回傳的 Promise 以 true 結束。
   // 放不掉時留在目前畫面、說明原因，以 false 結束。beforeRelease 是放掉之前要先做完的事，沒有就不傳。
   function releaseProjectThenGoBackToPicker(beforeRelease) {
+    Store.clearOperationFailure();
     Store.setBusy(true, '回首頁');
     return (beforeRelease ? beforeRelease() : Promise.resolve()).then(function () {
       return releaseProjectLease();
@@ -2719,7 +2744,7 @@
     var opened = false;
     var failure = null;
     return run('開啟案件', function () {
-      // 真的開始開案才作廢還沒回來的案件清單、清掉清單上方的提示。清單還在讀的時候按下，這次不會開始，清單照常換上。
+      // 真的開始開啟案件時，才作廢還沒讀回來的案件清單，並清掉清單上方的提示。使用者在案件清單還在讀取時按下開啟，這次開啟不會開始，讀回來的清單照常顯示。
       pickerProjectResponseGuard.invalidate();
       Store.setPickerFeedback(null);
       return global.JetApi.projectLoad({ projectId: projectId }).then(function (data) {
@@ -2728,7 +2753,7 @@
         opened = true;
 
         // 還原存在案件資料庫的訊息歷史（log.recent）。讀不到紀錄時，訊息面板從空的開始，
-        // 開案前的訊息不留下，案件照常載入。
+        // 開啟案件前的訊息不留下，案件照常載入。
         return global.JetApi.logRecent({}).then(function (log) {
           Store.seedMessages(log.messages || []);
         }).catch(function () { Store.seedMessages([]); }).then(function () {
@@ -2858,27 +2883,29 @@
     return '案件設定檔裡的' + labels.join('、') + '和案件資料庫記錄的不同，JET 已照案件資料庫改回。';
   }
 
-  // 開案回應的 recalculatedCount 是改用新規則的情境數。第一次查看結果或匯出時才重算。
+  // 開啟案件的回應的 recalculatedCount 是改用新規則的情境數。第一次查看結果或匯出時才重算。
   function filterScenarioUpgradeMessage(check) {
     if (!check || check.status !== 'recalculated') { return null; }
-    return '全部 ' + check.recalculatedCount + ' 個篩選情境已改用新規則，原條件不變。請重新產生條件篩選報告與底稿';
+    return check.recalculatedCount + ' 個篩選情境已改用新規則，請重新產生條件篩選報告與底稿';
   }
 
   // 待修正清單最後的下一步與沒有逐筆清單時的整批說明。
   var FILTER_SCENARIO_NEXT_STEP = '請到「進階條件篩選」修改後儲存，或移除不需要的情境。';
   var FILTER_SCENARIO_RECHECK_NEEDED = '已儲存的篩選情境無法套用目前規則，' +
     '請到「進階條件篩選」按「重新檢查並儲存情境」。';
-  var FILTER_RESULT_UNAVAILABLE = '篩選情境已儲存，暫時無法讀取結果';
+  var FILTER_RESULT_UNAVAILABLE = '篩選情境已儲存，請重新開啟案件以讀取結果';
 
   function trimSentenceEnd(text) {
     return String(text || '').replace(/[。；\s]+$/, '');
   }
 
   // 更改前面已設定的資料，會清除後面步驟的篩選情境。已有篩選情境，或只有未儲存的第五步草稿時，
-  // 才用一句話提醒。
-  function downstreamResetNoticeHtml(state) {
-    return state && Store.filterWorkToClear(state.filter)
-      ? '<p class="panel__hint panel__hint--wide" data-bind="downstream-reset-notice">更改已設定好的資料，會清除後面步驟的設定。</p>'
+  // 才用一句話提醒。重新匯入或重新確認 GL、TB 另外會清除已儲存的科目配對，
+  // 所以第二步與第三步傳入 clearsAccountMapping，只有科目配對時也提醒。
+  function downstreamResetNoticeHtml(state, options) {
+    var losesAccountMapping = !!(state && options && options.clearsAccountMapping && state.importState.accountMapping);
+    return state && (Store.filterWorkToClear(state.filter) || losesAccountMapping)
+      ? '<p class="panel__hint panel__hint--wide" data-bind="downstream-reset-notice">更改已設定好的資料會清除後面步驟的設定</p>'
       : '';
   }
 
@@ -2886,7 +2913,7 @@
   // 資料不一致而沒有逐筆清單時，請使用者重新檢查。
   function filterScenarioProblemsHtml(state) {
     if (state.filterScenarioNeedsReload) {
-      return '<p class="form-notice form-notice--warning">' + FILTER_RESULT_UNAVAILABLE + '。請重新開啟案件，無須重新設定</p>';
+      return '<p class="form-notice form-notice--warning">' + FILTER_RESULT_UNAVAILABLE + '</p>';
     }
     var check = state.filterScenarioCheck;
     var problems = check && Array.isArray(check.problems) ? check.problems : [];
@@ -2925,7 +2952,7 @@
       Store.replaceMappingDraft('gl', data.mapping.gl.mapping || {});
       Store.setMappingMode('gl', data.mapping.gl.amountMode || 'dual');
       Store.replaceGlMappingOptions(glMappingOptionsFrom(data.mapping.gl));
-      // 完整快照讓配對步驟判斷草稿是否偏離已提交的版本。重新開啟案件時沒有標準化列數，所以是 null。
+      // 完整快照讓配對步驟判斷草稿是否偏離已提交的版本。
       // 可用欄位由後端依欄位目錄算好，第五步照它停用入口，前端不從配對內容自己推算。
       Store.setMappingCommitted('gl', {
         committedUtc: data.mapping.gl.committedUtc,
@@ -2940,7 +2967,7 @@
         zerosThreshold: data.mapping.gl.zerosThreshold || null,
         // 確認配對時的日期提醒跟著配對一起儲存，重開案件後第三步摘要照樣列出。
         dateNotices: Array.isArray(data.mapping.gl.dateNotices) ? data.mapping.gl.dateNotices : [],
-        projectedRowCount: null
+        projectedRowCount: data.mapping.gl.projectedRowCount
       });
     } else if (previousMapping.gl && data.importState && data.importState.gl) {
       // 重新匯入後還沒重新確認：帶回上次確認的配對當草稿，使用者檢查後按確認即可，不必逐欄重選。
@@ -2963,7 +2990,7 @@
         committedUtc: data.mapping.tb.committedUtc,
         mapping: data.mapping.tb.mapping || {},
         mode: data.mapping.tb.changeMode || 'debitCredit',
-        projectedRowCount: null
+        projectedRowCount: data.mapping.tb.projectedRowCount
       });
     } else if (previousMapping.tb && data.importState && data.importState.tb) {
       Store.setMappingCommitted('tb', null);
@@ -3038,6 +3065,12 @@
         '<div class="step-footer__nav">' + prevBtn + nextBtn + '</div>' +
       '</footer>'
     );
+  }
+
+  // 使用者正在編輯，畫面上另有儲存、確認或匯入這類主要按鈕時，「下一步」改成次要樣式。這裡只換「下一步」的外觀，不重畫頁尾，所以焦點和前往下一步的條件都不變。
+  function setStepEditing(container, editing) {
+    var next = container.querySelector('[data-action="step-next"]');
+    if (next) { next.className = editing ? 'btn btn--ghost' : 'btn'; }
   }
 
   function bindStepFooter(container) {
@@ -3431,6 +3464,7 @@
     // 面板片段
     stepFooterHtml: stepFooterHtml,
     bindStepFooter: bindStepFooter,
+    setStepEditing: setStepEditing,
     noProjectPanel: noProjectPanel,
     bindNoProjectPanel: bindNoProjectPanel,
     // 共用 helper

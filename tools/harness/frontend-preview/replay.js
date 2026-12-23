@@ -30,7 +30,7 @@
   function dispatch(bundle, action, payload) {
     const p = payload || {};
     if (action === 'system.ping') return { devToolsEnabled: false };
-    // 啟動時原本也查 SQL Server 設定、開案後送心跳，身分也帶使用者編號；都隨 SQL Server 移除（裁定 2026-11-06-08）。
+    // 啟動時原本也查 SQL Server 設定、開啟案件後送心跳，身分也帶使用者編號；都隨 SQL Server 移除（裁定 2026-11-06-08）。
     if (action === 'system.whoAmI') return { principal: 'PREVIEW\\auditor', shortName: 'auditor（範例）' };
     if (action === 'project.listLocal') return { projects: [] };
     if (action === 'mapping.valueProfile') {

@@ -126,10 +126,10 @@ public sealed class OverviewConcentrationFrontendTests
         Assert.DoesNotContain("https://", source, StringComparison.OrdinalIgnoreCase);
 
         // ECharts 與模組都必須本地載入，且依序排在 app.js 之前。
-        var echartsIndex = markup.IndexOf("./vendor/echarts/5.5.0/echarts.min.js", StringComparison.Ordinal);
+        var echartsIndex = markup.IndexOf("./vendor/echarts/6.1.0/echarts.min.js", StringComparison.Ordinal);
         var moduleIndex = markup.IndexOf("./js/overview-bi.js", StringComparison.Ordinal);
         var appIndex = markup.IndexOf("./js/app.js", StringComparison.Ordinal);
-        Assert.True(echartsIndex >= 0, "index.html 未載入本地 ECharts 5.5.0。");
+        Assert.True(echartsIndex >= 0, "index.html 未載入本地 ECharts 6.1.0。");
         Assert.True(moduleIndex > 0, "index.html 未載入 overview-bi.js。");
         Assert.True(echartsIndex < moduleIndex, "ECharts 必須先於 overview-bi.js 載入。");
         Assert.True(moduleIndex < appIndex, "overview-bi.js 必須先於 app.js 載入。");

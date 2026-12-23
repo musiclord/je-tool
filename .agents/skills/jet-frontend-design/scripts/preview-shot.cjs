@@ -7,39 +7,10 @@
 //        [--width=1536] [--height=864] [--css=extra.css] [--overview] [--full] [--port=4243] [--channel=msedge]
 //
 // Requires playwright-core, which this repository does not install. Set JET_PLAYWRIGHT_CORE to its folder,
-// or reuse the copy the Playwright MCP plugin left in the npm npx cache. The script never downloads anything.
+// or reuse a copy already on this machine (headless.cjs lists where it looks). The script never downloads anything.
 const fs = require('node:fs');
 const path = require('node:path');
-
-function parseArgs(argv) {
-  const options = {};
-  for (const arg of argv) {
-    const match = /^--([a-z-]+)(?:=(.*))?$/.exec(arg);
-    if (!match) throw new Error(`Unknown argument: ${arg}`);
-    options[match[1]] = match[2] === undefined ? true : match[2];
-  }
-  return options;
-}
-
-function findPlaywrightCore() {
-  const fromEnv = process.env.JET_PLAYWRIGHT_CORE;
-  if (fromEnv) {
-    if (!fs.existsSync(path.join(fromEnv, 'package.json'))) throw new Error(`JET_PLAYWRIGHT_CORE has no package.json: ${fromEnv}`);
-    return fromEnv;
-  }
-  const npxRoot = path.join(process.env.LOCALAPPDATA || '', 'npm-cache', '_npx');
-  const candidates = fs.existsSync(npxRoot)
-    ? fs.readdirSync(npxRoot)
-        .map(name => path.join(npxRoot, name, 'node_modules', 'playwright-core'))
-        .filter(dir => fs.existsSync(path.join(dir, 'package.json')))
-        .sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs)
-    : [];
-  if (candidates.length === 0) {
-    throw new Error('playwright-core not found. Set JET_PLAYWRIGHT_CORE to an existing playwright-core folder; ' +
-      'ask the user before installing anything.');
-  }
-  return candidates[0];
-}
+const { parseArgs, findPlaywrightCore, addPageStyle } = require('./headless.cjs');
 
 async function main() {
   const options = parseArgs(process.argv.slice(2));
@@ -70,8 +41,8 @@ async function main() {
       const status = document.getElementById('preview-status');
       return status && !/正在載入/.test(status.textContent);
     }, null, { timeout: 30000 });
-    await page.addStyleTag({ content: 'aside[aria-label="設計預覽工具"]{display:none !important}' });
-    if (options.css) await page.addStyleTag({ path: path.resolve(String(options.css)) });
+    await addPageStyle(page, 'aside[aria-label="設計預覽工具"]{display:none !important}');
+    if (options.css) await addPageStyle(page, fs.readFileSync(path.resolve(String(options.css)), 'utf8'));
     if (step !== null) {
       await page.evaluate(index => {
         const items = document.querySelectorAll('.toc-item');

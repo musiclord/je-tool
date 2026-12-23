@@ -6,7 +6,7 @@
   本檔只把後端 validate.run 回傳的 amountDistribution，以及 prescreen.run 回傳的 rulePeriod 與
   concentration 資料格式化後呈現。ECDF、符合比例、累積占比、「其他」彙總與前五占比都已由後端算好，
   前端不得再做任何數字的加總、排序或百分比換算。
-  ECharts 5.5.0 隨程式附在本機，只負責用 SVG renderer 繪製圖表，不連外網，也不保存業務狀態。
+  ECharts 隨程式附在本機，只負責用 SVG renderer 繪製圖表，不連外網，也不保存業務狀態。
 */
 (function (global) {
   'use strict';
@@ -123,7 +123,7 @@
   function prescreenLabel(key) { return Ui.prescreenConditionLabel(key); }
 
   function rulePeriodChartOption(rulePeriod) {
-    // 最右側的刻度以軸端為中心。極小的百分比會用到六位小數。
+    // 橫軸最右側的刻度文字以軸端為中心，有一半會超出繪圖區，極小的百分比又會寫到六位小數，所以右側留 42px。
     var grid = { left: 198, right: 42, top: 20, bottom: GRID_BOTTOM_WITH_AXIS_NAME };
     var labelMargin = 12;
     // 不適用的規則不放進圖表，適用但沒有命中的規則仍以 0 保留。
@@ -144,7 +144,7 @@
       textStyle: { fontFamily: CHART_FONT, color: VALUE_FILL },
       aria: {
         enabled: true,
-        description: '適用的預篩選規則全查核期間符合比例分布；沒有符合分錄的項目仍顯示為零。'
+        description: '適用的預篩選規則全查核期間符合比例分布。沒有符合分錄的項目仍顯示為零。'
       },
       tooltip: {
         extraCssText: TOOLTIP_GLASS,
@@ -231,7 +231,7 @@
       textStyle: { fontFamily: CHART_FONT, color: VALUE_FILL },
       aria: {
         enabled: true,
-        description: '分錄金額級距與累積分布；零元另計，累積分布以非零元分錄為分母。'
+        description: '分錄金額級距與累積分布。零元另計，累積分布以非零元分錄為分母。'
       },
       tooltip: {
         extraCssText: TOOLTIP_GLASS,
@@ -257,7 +257,7 @@
         type: 'category',
         data: ticks,
         axisLine: { lineStyle: { color: AXIS_STROKE } },
-        axisTick: { alignWithLabel: true, lineStyle: { color: AXIS_STROKE } },
+        axisTick: { show: true, alignWithLabel: true, lineStyle: { color: AXIS_STROKE } },
         axisLabel: {
           interval: 0,
           rotate: 45,
@@ -377,7 +377,7 @@
         type: 'category',
         data: rows.map(function (row) { return row.label; }),
         axisLine: { lineStyle: { color: AXIS_STROKE } },
-        axisTick: { alignWithLabel: true, lineStyle: { color: AXIS_STROKE } },
+        axisTick: { show: true, alignWithLabel: true, lineStyle: { color: AXIS_STROKE } },
         axisLabel: {
           interval: 0,
           rotate: rows.length > 7 ? 35 : 0,
@@ -623,15 +623,18 @@
    * 預篩選規則全期命中分布直接呈現後端的 rulePeriod，分母、傳票去重與符合比例都不在前端補算。
    * 預篩選結果一定帶有 rulePeriod，所以這裡不另外處理缺少它的情形。
    */
-  function rulePeriodHtml(prescreen) {
-    if (!prescreen) {
-      return rulePeriodSectionHtml(messageHtml(
-        'empty',
-        '尚未執行預篩選（選用）',
-        ''));
+  function rulePeriodHtml(prescreen, stale) {
+    if (stale || !prescreen) {
+      return rulePeriodSectionHtml(prescreenUnavailableHtml(stale));
     }
 
     return rulePeriodSectionHtml(rulePeriodPanelHtml(prescreen.rulePeriod));
+  }
+
+  function prescreenUnavailableHtml(stale) {
+    return stale
+      ? messageHtml('empty', '預篩選結果無法沿用', '如需查看，請在「資料驗證與測試」執行預篩選')
+      : messageHtml('empty', '尚未執行預篩選（選用）', '');
   }
 
   function amountDistributionSectionHtml(inner) {
@@ -714,12 +717,9 @@
    * 集中度分析區塊。prescreen 是 state.results.prescreen，可能是 null。
    * 尚未執行預篩選或後端判定不適用時，一律用文字說明取代圖表，避免把 0 當成統計結果顯示。
    */
-  function concentrationHtml(prescreen, activeTab) {
-    if (!prescreen) {
-      return sectionHtml(messageHtml(
-        'empty',
-        '尚未執行預篩選（選用）',
-        ''), '');
+  function concentrationHtml(prescreen, activeTab, stale) {
+    if (stale || !prescreen) {
+      return sectionHtml(prescreenUnavailableHtml(stale), '');
     }
 
     var concentration = prescreen.concentration;

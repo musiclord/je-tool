@@ -4,7 +4,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { mappingRenderFixture } = require('./support/frontend-fixtures.cjs');
 
-// 配對順序與欄位目錄相反。依目錄列出所有用途，報告上的同一欄只提示一次。
+// 測試故意讓配對的順序和欄位目錄相反，確認提示仍依目錄的順序列出同一個來源欄的所有用途。幾個用途對到報告上的同一欄時，那一欄只提示一次。
 for (const confirmed of [false, true]) {
   const stage = confirmed ? '確認配對後' : '編輯時';
   function headers(kind, columns, mapping, mode) {

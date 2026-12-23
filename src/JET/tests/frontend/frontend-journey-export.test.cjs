@@ -17,7 +17,7 @@
 const nodeTest = require('node:test');
 const test = (name, fn) => nodeTest(name, { timeout: 30000 }, fn);
 const assert = require('node:assert/strict');
-const { plain, savedBlankDescription, remapPrescreen, flush, bootFullApp: boot, noDunderKeys, LOADED_RULE_DEFAULTS } = require('./support/frontend-fixtures.cjs');
+const { plain, savedBlankDescription, remapPrescreen, validationResultData, flush, bootFullApp: boot, noDunderKeys, LOADED_RULE_DEFAULTS } = require('./support/frontend-fixtures.cjs');
 
 const CASE = { projectId: '合成匯出案', databaseProvider: 'sqlite' };
 const EXPORT_INDEX = 5;
@@ -65,6 +65,43 @@ function notice(f) { const node = step(f).querySelector('[data-bind="prescreen-e
 function exportActions(f, from = 0) { return f.posted.slice(from).map(r => r.action).filter(action => !['log.append', 'project.saveProgress'].includes(action)); }
 
 const WORKING_PAPER_PAYLOAD = { validationResultId: 'v1', scenarioRevision: 'r1', scenarioPositions: [1, 2] };
+
+// 底稿卡片分成圖示、檔名與按鈕三欄。工作表列數表放進卡片時會擠進圖示那一欄而被截斷，所以表格要接在版本紀錄清單下方。
+test('worksheet counts are listed below the version record instead of inside the paper card', async () => {
+  const f = await openExport();
+  toggleReport(f, false);
+  pressExport(f); await flush();
+  const paper = listedReport('published', 'workingPaper', WORKING_PAPER_PAYLOAD);
+  f.reply('export.workingPaperStream', { publishedReport: paper, reports: [paper],
+    sheetStats: [{ sheetName: '合成核對表', rowsWritten: 9876 }] });
+  await flush();
+  const counts = step(f).querySelector('.report-output > .sheet-counts');
+  assert.ok(counts !== null, 'the worksheet counts sit directly under the version record');
+  assert.match(counts.textContent, /published\.xlsx.*合成核對表.*9,876/, 'the counts name the working paper they belong to');
+  assert.doesNotMatch(step(f).querySelector('[data-report-id="published"]').textContent, /合成核對表|9,876/);
+});
+
+test('paging back to the exported working paper keeps worksheet counts outside every version card', async () => {
+  const f = await openExport();
+  toggleReport(f, false);
+  pressExport(f); await flush();
+  const paper = listedReport('published', 'workingPaper', WORKING_PAPER_PAYLOAD);
+  const prior = Array.from({ length: 50 }, (_, i) => listedReport('old-' + i, 'workingPaper', { validationResultId: 'v0' }));
+  f.reply('export.workingPaperStream', { publishedReport: paper, reports: [...prior, paper],
+    sheetStats: [{ sheetName: '合成核對表', rowsWritten: 9876 }] });
+  await flush();
+  assert.ok(step(f).querySelector('[data-report-id="published"]'));
+  f.click('[data-history-page="1"]'); await flush();
+  assert.equal(step(f).querySelector('[data-report-id="published"]'), null);
+  assert.match(step(f).querySelector('.sheet-counts').textContent, /published\.xlsx/, 'other pages still name the exported paper');
+  assert.doesNotMatch(step(f).querySelector('[data-report-id="old-0"]').textContent, /合成核對表|9,876/);
+  f.click('[data-history-page="-1"]'); await flush();
+  assert.ok(step(f).querySelector('[data-report-id="published"]'));
+  assert.match(step(f).querySelector('.report-output > .sheet-counts').textContent, /published\.xlsx.*合成核對表.*9,876/);
+  for (const card of step(f).querySelectorAll('[data-report-id]')) {
+    assert.doesNotMatch(card.textContent, /合成核對表|9,876/);
+  }
+});
 
 test('the prescreen report is ticked by default and named on the button, unticking makes only the working paper, and reopening the case ticks it again', async () => {
   const f = await openExport();
@@ -126,6 +163,10 @@ test('with a current prescreen result the report for that run is made first and 
   f.reply(sent, { publishedReport: paper, reports: [prescreenReport, paper], sheetStats: [{ sheetName: '合成情境表', rowsWritten: 2 }] }); await flush();
   assert.deepEqual(plain(f.state().reports.map(a => a.reportId)), ['prescreen-1', 'paper-1']);
   assert.match(step(f).textContent, /paper-1\.xlsx/);
+  const counts = step(f).querySelector('.report-output > .sheet-counts');
+  assert.ok(counts !== null, 'the combined export lists worksheet counts below the version record');
+  assert.deepEqual(counts.querySelectorAll('tbody td').map(cell => cell.textContent), ['合成情境表', '2']);
+  assert.doesNotMatch(step(f).querySelector('[data-report-id="paper-1"]').textContent, /合成情境表/);
   assert.deepEqual(f.messages().slice(0, 2).map(m => m.text), ['已在案件資料夾產生工作底稿（1 張工作表），耗時不到 0.1 秒。', '已在案件資料夾產生預篩選報告。']);
 });
 
@@ -193,11 +234,65 @@ for (const choice of ['stay', 'continue', 'save']) test('unsaved account categor
   };
   const from = f.posted.length;
   pressExport(f); await flush();
-  assert.deepEqual(calls, [['預篩選只會使用已儲存的分類。', '先不儲存']]);
+  assert.deepEqual(calls, [['不儲存就執行預篩選會沿用 {count} 個科目原本的分類', '先不儲存']]);
   // 儲存清掉情境後畫面回到第五步，第五步會自己查詢資料預覽，所以這裡只看匯出相關的三個 action。
   const exportSequence = exportActions(f, from).filter(action => ['prescreen.run', 'export.prescreenReport', 'export.workingPaperStream'].includes(action));
   assert.deepEqual(exportSequence, choice === 'continue' ? ['prescreen.run'] : [],
     choice === 'save' ? 'saving clears the scenarios, so this export stops' : 'nothing is sent before the auditor chooses to continue');
+});
+
+// 第四步改了一個科目的分類沒有儲存，就到第六步按匯出。這裡用正式的對話框。
+async function pressExportWithUnsavedCategory(scenarios) {
+  const f = await openExport({ prescreen: null });
+  f.store.setResult('validate', validationResultData('v1'));
+  if (!scenarios) { f.store.setSavedScenarios([]); f.store.setFilterResultRef(null); }
+  f.store.setStepIndex(3); await flush();
+  f.reply('query.accountMappingPage', { rows: [{ accountNumber: '1000', accountName: '合成科目', categoryId: 'builtin.cash' }], nextCursor: null }); await flush();
+  const set = (selector, property, value) => { const node = f.$(selector); node[property] = value; node.dispatch('change'); };
+  set('[data-account-select-page]', 'checked', true); set('[data-account-bulk-category]', 'value', 'builtin.revenue'); await flush();
+  f.click('[data-account-apply]'); await flush();
+  assert.equal(f.ui.accountMappingEditor.pendingCount(), 1);
+  f.store.setStepIndex(EXPORT_INDEX); await flush();
+  pressExport(f); await flush();
+  const save = f.$('[data-bind="account-pending-modal"]').querySelector('.modal__actions [data-pending-choice="save"]');
+  save.dispatch('click'); await flush();
+  return f;
+}
+const categorySaved = { batchId: 'mapping-saved', rowCount: 1, hasAnyCategory: true,
+  invalidatedResults: { validation: false, prescreen: true, filter: true, filterScenarios: true, accountMapping: false },
+  staleState: { validation: false, prescreen: true, filter: false }, reports: [] };
+const EXPORT_ACTIONS = ['prescreen.run', 'export.prescreenReport', 'export.workingPaperStream'];
+const sentExports = f => f.posted.map(r => r.action).filter(action => EXPORT_ACTIONS.includes(action));
+const exportStepNotice = f => f.$('.stepflow-item--current > .stepflow-item__failure');
+
+// 儲存科目分類清掉篩選情境後，這次匯出就停止。對話框剛說過儲存會清除情境，所以提示只寫情境已清除與接下來做什麼。
+test('when saving the categories clears the scenarios, the stopped export says so below the step title and can be started again', async () => {
+  const f = await pressExportWithUnsavedCategory(true);
+  assert.equal(exportStepNotice(f), null, 'nothing is said before the save finishes');
+  f.reply('accountMapping.save', categorySaved); await flush();
+  assert.equal(f.state().filter.savedScenarios.length, 0);
+  assert.deepEqual(sentExports(f), [], 'the export stays stopped');
+  assert.equal(f.state().currentStepIndex, EXPORT_INDEX);
+  const notice = exportStepNotice(f);
+  assert.ok(notice !== null, 'the auditor is told below the step title');
+  assert.ok(notice.classList.contains('form-notice--warning'), 'amber: nothing failed');
+  assert.match(notice.textContent, /篩選情境已清除/);
+  assert.match(notice.textContent, /重新設定.*產生工作底稿/, 'what to do next');
+  assert.ok(notice.textContent.split(/[，。]/).length <= 2, 'one sentence with at most one comma');
+  // 取消勾選預篩選報告後按鈕會換名稱，提示不寫按鈕名稱，才不會請使用者按畫面上已經沒有的按鈕。
+  assert.ok(!notice.textContent.includes(exportButton(f).text));
+
+  // 再按一次就照目前的狀態匯出，提示也拿掉。
+  pressExport(f); await flush();
+  assert.equal(exportStepNotice(f), null);
+  assert.deepEqual(sentExports(f), ['prescreen.run']);
+});
+
+test('without saved scenarios the export goes on after the categories are saved, with no notice', async () => {
+  const f = await pressExportWithUnsavedCategory(false);
+  f.reply('accountMapping.save', categorySaved); await flush();
+  assert.deepEqual(sentExports(f), ['prescreen.run']);
+  assert.equal(exportStepNotice(f), null);
 });
 
 test('when validation says the data cannot continue, the step shows the backend reason and export stays off', async () => {
@@ -292,6 +387,30 @@ test('export progress shows each reported phase on the busy screen without perce
   // 正式後端匯出成功時一定會帶回這份底稿（ExportWorkingPaperStreamHandler）。
   const finished = listedReport('paper-progress', 'workingPaper', { validationResultId: 'v1', scenarioRevision: 'r1', scenarioPositions: [1, 2] });
   f.reply('export.workingPaperStream', { publishedReport: finished, reports: [finished], sheetStats: [] }); await flush();
+});
+
+// 剛複製、還沒改過的情境也沒有存成情境，不會納入底稿，第六步同樣要提醒。
+// 第五步改編輯別的情境時，沒改過的副本照舊直接換掉，不詢問。
+test('a scenario that was just copied is announced as unsaved in the export step, but is still replaced without a question', async () => {
+  const f = await openExport({ prescreen: 'p1' });
+  const reminder = () => step(f).querySelector('[data-bind="export-unsaved-draft"]');
+  const goto = async index => { f.store.setStepIndex(index); await flush(); };
+  await goto(4);
+  f.click('[data-action="edit-scenario"][data-index="0"]'); await flush();
+  await goto(EXPORT_INDEX);
+  assert.ok(reminder() === null, 'a saved scenario opened for editing and left unchanged needs no reminder');
+  await goto(4);
+  f.click('[data-action="copy-scenario"][data-index="0"]'); await flush();
+  assert.equal(f.ui.FilterStep.hasUnsavedScenarioChanges(), false, 'the copy has not been changed');
+  await goto(EXPORT_INDEX);
+  assert.ok(reminder() !== null, 'the copy is not saved as a scenario yet');
+  assert.match(reminder().textContent, /尚未儲存.*儲存成情境.*納入底稿/);
+  await goto(4);
+  f.click('[data-action="edit-scenario"][data-index="1"]'); await flush();
+  assert.equal(f.$('[data-bind="filter-pending-modal"]'), null, 'an unchanged copy is replaced without asking');
+  assert.equal(f.state().filter.draft.__editingIndex, 1, 'the other scenario is being edited');
+  await goto(EXPORT_INDEX);
+  assert.ok(reminder() === null);
 });
 
 test('the scenario choice says it uses the saved conditions, exporting needs no criteria report, and the step uses no internal wording', async () => {

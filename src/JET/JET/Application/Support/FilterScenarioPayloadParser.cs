@@ -370,7 +370,7 @@ public static class FilterScenarioPayloadParser
         return values;
     }
 
-    private static int? ParseInt(JsonElement rule, string name)
+    internal static int? ParseInt(JsonElement rule, string name)
     {
         if (rule.ValueKind != JsonValueKind.Object || !rule.TryGetProperty(name, out var property))
         {

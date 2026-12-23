@@ -11,6 +11,7 @@ namespace JET.Tests.Application;
 // 共用 tests/JET.Tests/Fixtures/filter-scenario-automatic-metadata.json。
 // 案例包含舊式文字條件的關鍵字，補上的文字裡關鍵字的寫法和畫面相同。
 // 案例也包含同一組裡混用「且」與「或」的情形，分成只有這一組和旁邊另有一組兩種。
+// 季底前借記收入那張卡的名稱寫實際填的天數，需要有歸類為收入的科目，所以每個案例都先設定一個收入科目。
 
 /// <summary>
 /// 直接呼叫儲存情境的 action、名稱與動機留白時，後端補上的名稱與動機和畫面自動帶入的逐字相同。
@@ -48,6 +49,9 @@ public sealed class FilterScenarioAutomaticMetadataTests
         Assert.NotEmpty(id);
         using var host = new HandlerTestHost();
         await InlineWorkbookProject.SetupAsync(host, ConfigureGl, validateForDownstream: true);
+        await host.DispatchAsync("accountMapping.save", """
+            {"changes":[{"accountNumber":"4101","categoryId":"builtin.revenue"}]}
+            """);
         foreach (var name in JsonSerializer.Deserialize<string[]>(existingNamesJson)!)
         {
             await host.DispatchAsync("filter.scenario.save", JsonSerializer.Serialize(new

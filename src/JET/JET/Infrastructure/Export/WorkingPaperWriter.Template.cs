@@ -812,7 +812,8 @@ internal sealed partial class WorkingPaperWriter
         };
 
     /// <param name="createRewritten">
-    /// 建立放改寫內容的暫存檔，沒有指定時照一般匯出建立。測試從這裡留住暫存檔，核對取消之後它已經關閉並刪除。
+    /// 建立暫存檔的方法，這個暫存檔用來放改寫後的內容。沒有指定時用 <see cref="ExportSpoolFile.Create"/> 建立。
+    /// 測試從這裡留住暫存檔，核對取消之後它已經關閉並刪除。
     /// </param>
     internal static void RemoveCoverEmbeddedDocument(
         WorksheetPart worksheetPart,

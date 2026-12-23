@@ -83,6 +83,7 @@
       "members": [
         {
           "text": "+CreateRuntime(IHostShell, IJetEventPublisher?) : JetApplicationRuntime",
+          "static": true,
           "evidence": "public static JetApplicationRuntime CreateRuntime(IHostShell hostShell, IJetEventPublisher? eventPublisher = null)"
         }
       ]
@@ -242,19 +243,23 @@
       "members": [
         {
           "text": "~Plan(ValidationRequest) : ValidationPlan",
+          "static": true,
           "evidence": "internal static ValidationPlan Plan(ValidationRequest request)"
         },
         {
           "text": "~Finalize(ValidationPlan, ValidationFacts) : ValidationResult",
+          "static": true,
           "evidence": "internal static ValidationResult Finalize("
         },
         {
           "text": "~Plan(WorkingPaperRequest) : WorkingPaperPlan",
+          "static": true,
           "file": "AuditCore/JetAuditProgram.WorkingPaper.cs",
           "evidence": "internal static WorkingPaperPlan Plan(WorkingPaperRequest request)"
         },
         {
           "text": "~Finalize(WorkingPaperPlan, WorkingPaperPlanningFacts) : WorkingPaperPlan",
+          "static": true,
           "file": "AuditCore/JetAuditProgram.WorkingPaper.cs",
           "evidence": "internal static WorkingPaperPlan Finalize("
         }
@@ -268,10 +273,12 @@
       "members": [
         {
           "text": "~Plan(AccountComparisonRequest) : AccountComparisonPlan",
+          "static": true,
           "evidence": "internal static AccountComparisonPlan Plan(AccountComparisonRequest request)"
         },
         {
           "text": "~Finalize(AccountComparisonPlan, AccountComparisonFacts) : ProcedureVerdict",
+          "static": true,
           "evidence": "internal static ProcedureVerdict Finalize("
         }
       ]
@@ -366,7 +373,7 @@
     {
       "from": "Form1",
       "to": "AppCompositionRoot",
-      "kind": "uses",
+      "kind": "depends",
       "label": "CreateRuntime",
       "file": "Form1.cs",
       "evidence": "AppCompositionRoot.CreateRuntime("
@@ -395,8 +402,8 @@
     {
       "from": "AppCompositionRoot",
       "to": "IHostShell",
-      "kind": "uses",
-      "label": "參數 hostShell",
+      "kind": "depends",
+      "label": "作為參數",
       "file": "AppCompositionRoot.cs",
       "evidence": "CreateRuntime(IHostShell hostShell"
     },
@@ -469,7 +476,7 @@
     {
       "from": "ValidateRunHandler",
       "to": "JetAuditProgram",
-      "kind": "uses",
+      "kind": "depends",
       "label": "Plan、Finalize",
       "file": "Application/Handlers/ValidateRunHandler.cs",
       "evidence": "JetAuditProgram.Finalize(plan, facts)"
@@ -477,7 +484,7 @@
     {
       "from": "ValidateRunHandler",
       "to": "IValidationFactsPort",
-      "kind": "uses",
+      "kind": "depends",
       "label": "ExecuteAsync",
       "file": "Application/Handlers/ValidateRunHandler.cs",
       "evidence": "repositories.ValidationFacts.ExecuteAsync("
@@ -485,7 +492,7 @@
     {
       "from": "JetAuditProgram",
       "to": "AccountComparisonProcedure",
-      "kind": "uses",
+      "kind": "depends",
       "label": "Plan、Finalize",
       "file": "AuditCore/JetAuditProgram.cs",
       "evidence": "AccountComparisonProcedure.Finalize("
@@ -523,7 +530,7 @@
     {
       "from": "ExportWorkingPaperStreamHandler",
       "to": "JetAuditProgram",
-      "kind": "uses",
+      "kind": "depends",
       "label": "Plan、Finalize",
       "file": "Application/Handlers/ExportWorkingPaperStreamHandler.cs",
       "evidence": "JetAuditProgram.Finalize(plan, facts)"
@@ -531,7 +538,7 @@
     {
       "from": "ExportWorkingPaperStreamHandler",
       "to": "IWorkingPaperPlanWriter",
-      "kind": "uses",
+      "kind": "depends",
       "label": "WriteAsync",
       "file": "Application/Handlers/ExportWorkingPaperStreamHandler.cs",
       "evidence": "planWriter.WriteAsync("
@@ -554,60 +561,61 @@
   ],
   "layout": {
     "maxCrossings": 1,
-    "titleGap": 84,
-    "memberWidth": 256,
+    "titleGap": 56,
+    "legend": [1290, 652],
+    "memberWidth": 198,
     "alignFrames": true,
     "at": {
-      "Form1": [267, 310, "tr"],
-      "AppCompositionRoot": [267, 490, "tr"],
-      "WebViewEventPublisher": [509, 180, "t"],
-      "JetWebMessageBridge": [509, 300, "t"],
-      "ActionDispatcher": [509, 490, "t"],
-      "IHostShell": [951, 0, "t"],
-      "IJetEventPublisher": [951, 180, "t"],
-      "ExportWorkingPaperStreamHandler": [951, 320, "t"],
-      "IApplicationActionHandler": [951, 480, "t"],
-      "ValidateRunHandler": [951, 660, "t"],
-      "ProjectSession": [951, 820, "t"],
-      "IWorkingPaperPlanWriter": [1407, 0, "t"],
-      "AccountComparisonProcedure": [1407, 180, "t"],
-      "JetAuditProgram": [1407, 360, "t"],
-      "IValidationFactsPort": [1407, 650, "t"],
-      "WorkingPaperWriter": [1802, 10, "t"],
-      "SqliteProjectDatabase": [1802, 280, "t"],
-      "ILocalProjectDatabase": [1802, 460, "t"],
-      "LocalValidationRunRepository": [1802, 660, "t"]
+      "Form1": [188, 280, "tr"],
+      "AppCompositionRoot": [188, 412, "tr"],
+      "WebViewEventPublisher": [390, 164, "t"],
+      "JetWebMessageBridge": [390, 264, "t"],
+      "ActionDispatcher": [390, 432, "t"],
+      "IHostShell": [784, 0, "t"],
+      "IJetEventPublisher": [784, 176, "t"],
+      "ExportWorkingPaperStreamHandler": [784, 296, "t"],
+      "IApplicationActionHandler": [784, 412, "t"],
+      "ValidateRunHandler": [784, 544, "t"],
+      "ProjectSession": [784, 676, "t"],
+      "IWorkingPaperPlanWriter": [1120, 0, "t"],
+      "AccountComparisonProcedure": [1120, 152, "t"],
+      "JetAuditProgram": [1120, 336, "t"],
+      "IValidationFactsPort": [1120, 544, "t"],
+      "WorkingPaperWriter": [1400, 0, "t"],
+      "SqliteProjectDatabase": [1400, 212, "t"],
+      "ILocalProjectDatabase": [1400, 376, "t"],
+      "LocalValidationRunRepository": [1400, 552, "t"]
     },
     "lines": {
-      "Form1_AppCompositionRoot": {"fromSides": ["bottom"], "toSides": ["top"]},
-      "Form1_JetWebMessageBridge": {"fromSides": ["right"], "toSides": ["left"]},
-      "Form1_WebViewEventPublisher": {"fromSides": ["right"], "toSides": ["left"]},
-      "Form1_IHostShell": {"via": [[150, -62], [696, -62], [696, 72]]},
-      "AppCompositionRoot_IHostShell": {"via": [[52, -86], [720, -86], [720, 36]]},
-      "AppCompositionRoot_ActionDispatcher": {"fromSides": ["right"], "toSides": ["left"]},
-      "AppCompositionRoot_ProjectSession": {"via": [[200, 962], [951, 962]]},
-      "AppCompositionRoot_SqliteProjectDatabase": {"via": [[110, 986], [1980, 986], [1980, 331]]},
+      "Form1_AppCompositionRoot": {"via": [[132, 384]]},
+      "Form1_JetWebMessageBridge": {"via": [[224, 328]]},
+      "Form1_WebViewEventPublisher": {"via": [[228, 292], [228, 200]]},
+      "Form1_IHostShell": {"via": [[112, -52], [556, -52], [556, 68]]},
+      "AppCompositionRoot_IHostShell": {"via": [[0, 436], [0, -76], [580, -76], [580, 24]]},
+      "AppCompositionRoot_ActionDispatcher": {"via": [[224, 460]]},
+      "AppCompositionRoot_ProjectSession": {"via": [[148, 800], [784, 800]]},
+      "AppCompositionRoot_SqliteProjectDatabase": {"via": [[88, 824], [1536, 824], [1536, 264]]},
       "JetWebMessageBridge_ActionDispatcher": {"fromSides": ["bottom"], "toSides": ["top"]},
       "WebViewEventPublisher_IJetEventPublisher": {"fromSides": ["right"], "toSides": ["left"]},
-      "ActionDispatcher_IApplicationActionHandler": {"via": [[700, 532]]},
+      "ActionDispatcher_IApplicationActionHandler": {"via": [[568, 488]]},
       "ValidateRunHandler_IApplicationActionHandler": {"fromSides": ["top"], "toSides": ["bottom"], "fromPrefer": 0.35, "toPrefer": 0.35},
       "ExportWorkingPaperStreamHandler_IApplicationActionHandler": {"fromSides": ["bottom"], "toSides": ["top"], "fromPrefer": 0.65, "toPrefer": 0.65},
       "ValidateRunHandler_ProjectSession": {"fromSides": ["bottom"], "toSides": ["top"]},
       "ExportWorkingPaperStreamHandler_IJetEventPublisher": {"fromSides": ["top"], "toSides": ["bottom"]},
-      "ExportWorkingPaperStreamHandler_ProjectSession": {"via": [[792, 361], [792, 871]]},
-      "ValidateRunHandler_IValidationFactsPort": {"fromSides": ["right"], "toSides": ["left"], "fromPrefer": 0.75},
-      "ValidateRunHandler_JetAuditProgram": {"fromSides": ["right"], "toSides": ["left"], "fromPrefer": 0.25},
-      "ExportWorkingPaperStreamHandler_JetAuditProgram": {"fromSides": ["right"], "toSides": ["left"], "fromPrefer": 0.75},
-      "ExportWorkingPaperStreamHandler_IWorkingPaperPlanWriter": {"fromSides": ["right"], "toSides": ["left"], "fromPrefer": 0.25},
+      "ExportWorkingPaperStreamHandler_ProjectSession": {"via": [[644, 308], [644, 728]]},
+      "ValidateRunHandler_IValidationFactsPort": {"via": [[952, 600]]},
+      "ValidateRunHandler_JetAuditProgram": {"via": [[952, 572], [952, 488]]},
+      "ExportWorkingPaperStreamHandler_JetAuditProgram": {"via": [[952, 356]]},
+      "ExportWorkingPaperStreamHandler_IWorkingPaperPlanWriter": {"via": [[952, 324], [952, 72]]},
       "JetAuditProgram_AccountComparisonProcedure": {"fromSides": ["top"], "toSides": ["bottom"]},
-      "LocalValidationRunRepository_IValidationFactsPort": {"fromSides": ["left"], "toSides": ["right"]},
+      "LocalValidationRunRepository_IValidationFactsPort": {"via": [[1260, 584]]},
       "LocalValidationRunRepository_ILocalProjectDatabase": {"fromSides": ["top"], "toSides": ["bottom"]},
       "SqliteProjectDatabase_ILocalProjectDatabase": {"fromSides": ["bottom"], "toSides": ["top"]},
-      "WorkingPaperWriter_IWorkingPaperPlanWriter": {"fromSides": ["left"], "toSides": ["right"]}
+      "WorkingPaperWriter_IWorkingPaperPlanWriter": {"via": [[1260, 56]]}
     },
     "frames": {
-      "host": {"titleAlign": "right"},
-      "application": {"span": [744, 744]}
+      "application": {"span": [604, 604]},
+      "infrastructure": {"ownBottom": true}
     }
   }
 }

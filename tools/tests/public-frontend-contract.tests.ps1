@@ -30,7 +30,7 @@ $module = Import-Module $modulePath -Force -PassThru
                 throw 'Public frontend tests must cap the memory of their child tree with the registry limit.'
             }
             [pscustomobject]@{ name = $Name; status = $(if ($script:failFrontend) { 'failed' } else { 'passed' });
-                script = [IO.Path]::GetFileName($Arguments[2]) }
+                script = [IO.Path]::GetFileName($Arguments[2]); arguments = ($Arguments -join ' '); display = ($DisplayCommand -join ' ') }
         }
         $registry = [pscustomobject]@{ limits = @{ maximumCapturedBytesPerStream = 262144; maximumProcessTreeMemoryMegabytes = 6144 };
             testSettings = @{ environmentVariablesToRemove = @('JET_PROJECTS_ROOT') } }
@@ -40,6 +40,15 @@ $module = Import-Module $modulePath -Force -PassThru
             $steps[0].script -cne 'frontend-mapping-contract.tests.ps1' -or
             $steps[1].name -cne 'public-frontend-preview' -or $steps[1].script -cne 'frontend-preview-contract.tests.ps1') {
             throw 'Public must retain both frontend scripts in order and their independent results.'
+        }
+        if (@($steps | Where-Object { ($_.arguments + $_.display).Contains('MaxThreads') }).Count -ne 0) {
+            throw 'Public must not limit the frontend tests when MaxThreads was not given.'
+        }
+        # MaxThreads 只交給一次跑多個測試檔的 FrontendMapping；FrontendPreview 只有一個測試檔。
+        $limited = @(Invoke-JetPublicFrontendSteps -RepositoryRoot $root -RunDirectory $root -Registry $registry -TimeoutSeconds 120 -MaxThreads 2)
+        if (-not $limited[0].arguments.EndsWith('-MaxThreads 2') -or -not $limited[0].display.EndsWith('-MaxThreads 2') -or
+            ($limited[1].arguments + $limited[1].display).Contains('MaxThreads')) {
+            throw 'Public must pass MaxThreads to the frontend mapping tests and only to them.'
         }
         $script:failFrontend = $true
         $failed = @(Invoke-JetPublicFrontendSteps -RepositoryRoot $root -RunDirectory $root -Registry $registry -TimeoutSeconds 120)

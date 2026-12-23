@@ -108,5 +108,48 @@
     },
     "name": "僅借方、傳票摘要 包含任一文字「合成」等4項條件",
     "rationale": "檢視符合以下條件的分錄：（（僅借方 或 傳票摘要 包含任一文字「合成」） 且 傳票摘要 非空白） 或 僅貸方。"
+  },
+  {
+    "id": "quarter-end-card-names-its-days",
+    "existingNames": [],
+    "scenario": {
+      "groups": [
+        { "join": "AND", "matchScope": "row", "conditions": [
+          { "type": "revenueDebitNearQuarterEnd", "join": "AND", "windowDays": "5" }
+        ] }
+      ],
+      "editorOrigins": { "version": 2, "nameIsAutomatic": true, "rationaleIsAutomatic": true, "groups": [ { "cards": ["revenueDebitNearQuarterEnd"] } ] }
+    },
+    "name": "在該季度前 5 天借記收入的會計分錄",
+    "rationale": "期末前 X天內收入科目有迴轉分錄，表示收入認列過程中可能存在不適當的調整或更正(案件團隊須提供天數)"
+  },
+  {
+    "id": "quarter-end-card-beside-another-card",
+    "existingNames": ["在該季度前 5 天借記收入的會計分錄"],
+    "scenario": {
+      "groups": [
+        { "join": "AND", "matchScope": "row", "conditions": [
+          { "type": "revenueDebitNearQuarterEnd", "join": "AND", "windowDays": "10" },
+          { "type": "fieldValue", "join": "AND", "field": "description", "operator": "isBlank", "includeBlank": false }
+        ] }
+      ],
+      "editorOrigins": { "version": 2, "nameIsAutomatic": true, "rationaleIsAutomatic": true, "groups": [ { "cards": ["revenueDebitNearQuarterEnd", "blankDescription"] } ] }
+    },
+    "name": "在該季度前 10 天借記收入的會計分錄、空白摘要",
+    "rationale": "期末前 X天內收入科目有迴轉分錄，表示收入認列過程中可能存在不適當的調整或更正(案件團隊須提供天數)\n空白摘要"
+  },
+  {
+    "id": "quarter-end-name-already-used",
+    "existingNames": ["在該季度前 5 天借記收入的會計分錄"],
+    "scenario": {
+      "groups": [
+        { "join": "AND", "matchScope": "row", "conditions": [
+          { "type": "revenueDebitNearQuarterEnd", "join": "AND", "windowDays": "5" }
+        ] }
+      ],
+      "editorOrigins": { "version": 2, "nameIsAutomatic": true, "rationaleIsAutomatic": true, "groups": [ { "cards": ["revenueDebitNearQuarterEnd"] } ] }
+    },
+    "name": "在該季度前 5 天借記收入的會計分錄 2",
+    "rationale": "期末前 X天內收入科目有迴轉分錄，表示收入認列過程中可能存在不適當的調整或更正(案件團隊須提供天數)"
   }
 ]

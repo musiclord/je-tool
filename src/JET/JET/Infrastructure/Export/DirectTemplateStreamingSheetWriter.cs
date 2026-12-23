@@ -28,7 +28,7 @@ internal sealed class DirectTemplateStreamingSheetWriter : IDisposable
 
     /// <param name="name">工作表名稱，寫進錯誤訊息。</param>
     /// <param name="part">要重寫的範本工作表。</param>
-    /// <param name="firstDynamicRow">第一筆資料列，範本裡這一列以上的列照原樣保留。</param>
+    /// <param name="firstDynamicRow">第一筆資料列的列號，範本裡在這一列之前的列照原樣保留。</param>
     /// <param name="dynamicRange">
     /// 資料列會寫出的格子範圍，從 <paramref name="firstDynamicRow"/> 起往下。不寫資料列時用 <see cref="SheetUsedRange.Empty"/>。
     /// </param>

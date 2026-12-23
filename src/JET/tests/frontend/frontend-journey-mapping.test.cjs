@@ -27,7 +27,7 @@ require('./support/resource-guard.cjs');
 // 失焦時也不重建，避免確認鈕在滑鼠按下與放開之間被換掉。重建後的焦點與捲動由 app.js 的 renderContent 統一還原。
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { mappingRenderFixture, plain, settle, readWwwroot } = require('./support/frontend-fixtures.cjs');
+const { mappingRenderFixture, usageJourneyFixture, plain, settle, readWwwroot } = require('./support/frontend-fixtures.cjs');
 
 const GL_COLUMNS = ['Doc', 'Date', 'Account', 'Name', 'Memo', 'Debit', 'Credit', 'Amount', 'Side', 'Manual', 'Posting', 'Approve', 'Dept', 'Region'];
 const TB_COLUMNS = ['TbAccount', 'TbName', 'TbDebit', 'TbCredit'];
@@ -539,7 +539,7 @@ test('mapping: the list shows each field\'s report name, written once for the am
   assert.ok(confirmedNotes.slice(7).every(note => note === null), 'unassigned columns have no report name');
 });
 
-// 試算表直接配對年度變動金額時，來源欄在報告上就是改了名字，所以寫報告上的名稱。用兩欄以上算出變動金額時才寫用來算出。
+// 試算表直接配對年度變動金額時，報告上的欄位就是這個來源欄改了名字，所以提示寫「底稿欄位名稱」。變動金額由兩欄以上算出時，提示才寫「用來算出」。
 test('mapping: a TB change amount mapped directly shows its report name, while amount columns that are combined say what they compute', async () => {
   const f = journey({ ui: 'grid', tb: TB_COLUMNS });
   const note = (column, kind) => {
@@ -1064,8 +1064,39 @@ test('mapping: the confirmed summary and the classification gate both say the ma
     '<p class="rule-card__gate">GL 尚未確認配對</p>');
 });
 
-// 第五步依後端算好的可用欄位停用入口。開案與確認配對的回應都帶 availableGlFields，
-// 畫面原樣存進已確認的配對，不自己從配對內容推算。測試裡的清單照後端在這些情況下會送的內容寫死。
+// 重新開啟案件後，GL 與 TB 的摘要照樣寫出確認配對時的筆數。後端沒有給筆數時不寫。
+test('mapping: reopening a case keeps the confirmed row counts in the GL and TB summaries', () => {
+  const f = journey();
+  const open = counts => f.window.JetUi.applyLoadedProject({ project: { projectId: 'reopened', currentStep: 2 },
+    importState: { gl: { batchId: 'gl-r', columns: GL_COLUMNS, rowCount: 30496 }, tb: { batchId: 'tb-r', columns: ['Code', 'Name', 'Change'], rowCount: 200 } },
+    mapping: { gl: { mapping: DUAL, amountMode: 'dual', approvalDateMode: 'unmapped', committedUtc: '2025-12-31T00:00:00Z', ...(counts && { projectedRowCount: 30496 }) },
+      tb: { mapping: { accountNumber: 'Code', accountName: 'Name', changeAmount: 'Change' }, changeMode: 'direct', committedUtc: '2025-12-31T00:00:00Z', ...(counts && { projectedRowCount: 200 }) } } },
+  { stayOnCurrentStep: true });
+  const facts = kind => f.body().querySelector('[data-bind="mapping-' + kind + '"]').querySelector('.mapping-summary__facts').textContent;
+  open(true);
+  assert.match(facts('gl'), /共 30,496 筆/); assert.match(facts('tb'), /共 200 筆/);
+  open(false);
+  assert.doesNotMatch(facts('gl') + facts('tb'), /筆/);
+});
+
+// 確認配對後標題自己一行，狀態另起一行。重新配對時「下一步」改成次要按鈕，取消後恢復。
+test('mapping: the confirmed state sits below its own title, and editing the mapping makes the next step secondary', () => {
+  const f = usageJourneyFixture('mapping', { redraw: true });
+  f.store.setImportResult('gl', { batchId: 'gl', columns: GL_COLUMNS, rowCount: 3 });
+  f.store.replaceMappingDraft('gl', DUAL);
+  f.store.setMappingCommitted('gl', { mapping: DUAL, mode: 'dual', projectedRowCount: 3 });
+  const next = () => f.$('[data-action="step-next"]');
+  const status = f.$('.mapping-summary__status');
+  assert.match(status.textContent, /已確認配對/);
+  assert.equal(status.parentElement.querySelector('.mapping-section__title'), null, 'the title is not on the status line');
+  assert.equal(next().classList.contains('btn--ghost'), false);
+  f.click('[data-action="remap-gl"]');
+  assert.equal(next().classList.contains('btn--ghost'), true);
+  assert.equal(next().disabled, false);
+  f.click('[data-action="restore-gl"]');
+  assert.equal(next().classList.contains('btn--ghost'), false);
+});
+
 test('mapping: the confirmed GL mapping keeps the available fields the backend sends when the case opens and when the mapping is confirmed', async () => {
   const f = journey();
   const onOpen = ['voucherNumber', 'lineItem', 'glDate', 'accountNumber', 'accountName', 'description', 'amount'];
@@ -1082,7 +1113,7 @@ test('mapping: the confirmed GL mapping keeps the available fields the backend s
   assert.deepEqual(plain(f.store.getState().mapping.gl.committed).availableGlFields, onConfirm);
 });
 
-// GL 中每一筆都有值的欄位也由後端算好，開案與確認配對的回應都帶 neverBlankGlFields。
+// GL 中每一筆都有值的欄位也由後端算好，開啟案件與確認配對的回應都帶 neverBlankGlFields。
 // 畫面原樣存進已確認的配對，第五步照它收起「空白」的選項。測試裡的清單照後端在這些情況下會送的內容寫死。
 test('mapping: the confirmed GL mapping keeps the never-blank fields the backend sends when the case opens and when the mapping is confirmed', async () => {
   const f = journey();
@@ -1614,7 +1645,7 @@ test('redraw: after a new import, the old grid preview is never shown whether it
     assert.ok(!/失敗/.test(f.need('.map-grid').textContent), outcome + ': a failure of the old import is not shown');
   }
 
-  // 重新開啟同一個案件、同一批匯入時，開案前發出的讀取也不算數，換到表格時會重新讀，不顯示開案前的回應。
+  // 重新開啟同一個案件、同一批匯入時，開啟案件前發出的讀取也不算數，換到表格時會重新讀，不顯示開啟案件前的回應。
   const f = journey({ ui: 'grid' });
   const old = f.last('queryDataPreview');
   f.store.setMappingUiMode('classic');
@@ -2410,7 +2441,7 @@ test('mapping: the message keeps the plain count when no date is unrecognized', 
 });
 
 // 確認配對時的日期提醒和配對一起存在案件資料庫，重開案件時，第三步摘要的同一個位置照樣列出，
-// 這樣訊息面板那則配對提醒的明細才找得到。開案時不再多寫一則訊息。
+// 這樣訊息面板那則配對提醒的明細才找得到。開啟案件時不再多寫一則訊息。
 // 後端存下、讀回與清除由 GlDateNoticeReopenTests 核對。
 test('mapping: a reopened case shows the date notices saved with the confirmed mapping', () => {
   const f = journey();
@@ -2435,7 +2466,7 @@ test('mapping: a reopened case shows the date notices saved with the confirmed m
   assert.equal(box.querySelectorAll('[data-action="preview-date-excluded"]').length, 1);
   assert.deepEqual(plain(f.store.getState().messages.filter(message => /日期/.test(message.text))), []);
 
-  // 沒有存下提醒的案件（確認配對時沒有提醒，或開案回應沒有這一項），摘要裡沒有這一塊。
+  // 沒有存下提醒的案件（確認配對時沒有提醒，或開啟案件的回應沒有這一項），摘要裡沒有這一塊。
   reopen([]);
   assert.equal(f.$('[data-bind="mapping-date-notices"]'), null);
   reopen(null);

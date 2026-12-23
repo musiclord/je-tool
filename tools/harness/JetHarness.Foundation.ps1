@@ -480,6 +480,26 @@ function ConvertTo-JetInteger {
     return $parsed
 }
 
+# 會執行 JET.Tests 的命令與一次跑多個前端測試檔的 FrontendMapping 才接受 MaxThreads。
+# Mutation 已經固定依序執行測試，其他命令不執行這些測試。
+function Test-JetMaxThreadsSupported {
+    param(
+        [Parameter(Mandatory = $true)] [string] $Command,
+        [string] $ContractScenario = 'Normal'
+    )
+
+    return $Command -cin @('Focused', 'Public', 'Package', 'Gui', 'Excel', 'ReleaseCandidate') -or
+        ($Command -ceq 'Contract' -and $ContractScenario -ceq 'FrontendMapping')
+}
+
+# 沒有指定 MaxThreads 時的上限：最多 6 個，而且不超過 CPU 執行緒數的一半。
+# 在 16 個執行緒的電腦上，完整公開測試限制在 6 個時和不限制花的時間差不多，因為最久的一類測試本來就依序執行。
+function Get-JetDefaultMaxThreads {
+    param([int] $ProcessorCount = [Environment]::ProcessorCount)
+
+    return [Math]::Max(1, [Math]::Min(6, [Math]::Floor($ProcessorCount / 2)))
+}
+
 function Resolve-JetEvidenceRoot {
     param(
         [Parameter(Mandatory = $true)] [string] $RepositoryRoot,
@@ -513,12 +533,14 @@ function Get-JetRunnerIdentity {
         'tools/verify.ps1',
         'tools/harness/JetHarness.psm1',
         'tools/harness/JetHarness.Foundation.ps1',
+        'tools/harness/JetHarness.Evidence.ps1',
         'tools/harness/JetHarness.Artifacts.ps1',
         'tools/harness/JetHarness.Results.ps1',
         'tools/harness/JetHarness.Steps.ps1',
         'tools/harness/JetHarness.Lanes.ps1',
         'tools/harness/JetHarness.ReleaseCandidate.ps1',
         'tools/harness/JetContext.ps1',
+        'tools/harness/JetHarness.Team.ps1',
         'tools/harness/JetHarness.Process.cs',
         'tools/harness/JetDocumentationCheck.ps1',
         'tools/harness/JetPackageVerifier.ps1',

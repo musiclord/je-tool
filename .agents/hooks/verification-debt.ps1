@@ -8,8 +8,8 @@
     `AGENTS.md` 的收尾規則要求回報實際驗證與未能確認的項目。這個 hook 把兩件事機械化，結果以一行提醒交給
     使用者，讓人判斷 agent 的收尾回報有沒有漏：
 
-    1. 驗證欠帳。比較工作樹中已改動檔案的最後修改時間，與 `artifacts/harness/runs/` 中對應命令最近一次
-       `passed` 收據的完成時間；收據較舊就算未重跑。
+    1. 比較同一 HEAD 上最近一次相符的驗證結果與改檔時間。驗證進行中修改的檔案仍需確認。
+
     2. 測試斷言變動。`src/JET/tests/` 或 `tools/harness/development-repository-tests/` 有改動時，
        比對 HEAD 與工作樹，數出移除的 `Assert.`、移除的
        `[Fact]` 或 `[Theory]`，以及新增的 `Skip =`。對應 `AGENTS.md`「測試」邊界。
@@ -27,97 +27,23 @@ try {
     $root = Resolve-JetHookRoot -Payload $payload
     if ($null -eq $root) { exit 0 }
 
-    $porcelain = @(& git -C $root status --porcelain -uall 2>$null)
+    $porcelain = @(& git -C $root --no-optional-locks -c core.quotepath=false status --porcelain --no-renames -uall 2>$null)
     if ($LASTEXITCODE -ne 0 -or $porcelain.Count -eq 0) { exit 0 }
 
     $changed = [Collections.Generic.List[string]]::new()
     foreach ($line in $porcelain) {
         if ($line.Length -le 3) { continue }
         $path = $line.Substring(3).Trim('"')
-        if ($path -match '\s->\s') { $path = ($path -split '\s->\s')[-1] }
         $path = $path.Replace('\', '/')
         if ([string]::IsNullOrWhiteSpace($path)) { continue }
         $changed.Add($path)
     }
     if ($changed.Count -eq 0) { exit 0 }
 
-    $policyPath = Join-Path $root 'tools/harness/documentation-check.json'
-    $managedDocs = @()
-    if (Test-Path -LiteralPath $policyPath -PathType Leaf) {
-        try {
-            $managedDocs = @((Get-Content -LiteralPath $policyPath -Raw -Encoding utf8 | ConvertFrom-Json).files)
-        } catch { $managedDocs = @() }
-    }
-
-    # ---- 1. 驗證欠帳 -------------------------------------------------------
-    $areas = [ordered]@{
-        'Documentation' = @{ Label = '受管文件'; Paths = @() }
-        'Contract'      = @{ Label = '驗證框架本身（tools/）'; Paths = @() }
-        'Public'        = @{ Label = '產品程式與測試（src/）'; Paths = @() }
-    }
-    foreach ($path in $changed) {
-        if ($managedDocs -contains $path) { $areas['Documentation'].Paths += $path; continue }
-        # 放在驗證框架底下、只在開發儲存庫才用得到的測試由 Public 執行。
-        if ($path.StartsWith('tools/harness/development-repository-tests/')) { $areas['Public'].Paths += $path; continue }
-        if ($path.StartsWith('tools/')) { $areas['Contract'].Paths += $path; continue }
-        if ($path.StartsWith('src/')) { $areas['Public'].Paths += $path; continue }
-    }
-    $relevant = @($areas.Keys | Where-Object { $areas[$_].Paths.Count -gt 0 })
-
-    $lastPassed = @{}
-    $runsRoot = Join-Path $root 'artifacts/harness/runs'
-    if ($relevant.Count -gt 0 -and (Test-Path -LiteralPath $runsRoot -PathType Container)) {
-        $recent = Get-ChildItem -LiteralPath $runsRoot -Directory -ErrorAction SilentlyContinue |
-                  Sort-Object Name -Descending |
-                  Select-Object -First 120
-        foreach ($dir in $recent) {
-            $receiptPath = Join-Path $dir.FullName 'receipt.json'
-            if (-not (Test-Path -LiteralPath $receiptPath -PathType Leaf)) { continue }
-            try {
-                $receipt = Get-Content -LiteralPath $receiptPath -Raw -Encoding utf8 | ConvertFrom-Json
-            } catch { continue }
-            if ([string]$receipt.status -cne 'passed') { continue }
-            # 只跑單一情境或單一篩選的診斷收據不算該命令通過。
-            $partialProperty = $receipt.PSObject.Properties['partial']
-            if ($null -ne $partialProperty -and [bool]$partialProperty.Value) { continue }
-            $command = [string]$receipt.command
-            if ([string]::IsNullOrWhiteSpace($command) -or $lastPassed.ContainsKey($command)) { continue }
-            try {
-                $lastPassed[$command] = [datetime]::Parse(
-                    [string]$receipt.completedUtc, $null,
-                    [Globalization.DateTimeStyles]::AdjustToUniversal -bor [Globalization.DateTimeStyles]::AssumeUniversal)
-            } catch { continue }
-        }
-    }
-
-    # ReleaseCandidate 依序涵蓋 Contract、Documentation、Public，可以替它們背書。
-    $covers = @{
-        'Documentation' = @('Documentation', 'ReleaseCandidate')
-        'Contract'      = @('Contract', 'ReleaseCandidate')
-        'Public'        = @('Public', 'ReleaseCandidate')
-    }
-
-    $outstanding = [Collections.Generic.List[string]]::new()
-    foreach ($command in $relevant) {
-        $paths = @($areas[$command].Paths)
-        $newest = [datetime]::MinValue
-        foreach ($path in $paths) {
-            $full = Join-Path $root $path
-            if (-not (Test-Path -LiteralPath $full -PathType Leaf)) { continue }
-            $stamp = (Get-Item -LiteralPath $full).LastWriteTimeUtc
-            if ($stamp -gt $newest) { $newest = $stamp }
-        }
-        if ($newest -eq [datetime]::MinValue) { continue }
-
-        $covered = $false
-        foreach ($candidate in $covers[$command]) {
-            if ($lastPassed.ContainsKey($candidate) -and $lastPassed[$candidate] -gt $newest) {
-                $covered = $true
-                break
-            }
-        }
-        if (-not $covered) { $outstanding.Add($command) }
-    }
+    . (Join-Path $PSScriptRoot '../../tools/harness/JetHarness.Evidence.ps1')
+    $head = & git -C $root rev-parse --verify HEAD 2>$null
+    if ($LASTEXITCODE -ne 0) { $head = $null }
+    $outstanding = @(Get-JetChecksToReview -Root $root -Changed $changed -Head $head)
 
     # ---- 2. 測試斷言變動 ---------------------------------------------------
     $driftNote = $null
@@ -138,7 +64,12 @@ try {
                 }
             }
             if ($assertRemoved -gt 0 -or $factRemoved -gt 0 -or $skipAdded -gt 0) {
-                $driftNote = "測試斷言相對 HEAD 有變動：移除 Assert $assertRemoved 行、移除 [Fact] 或 [Theory] $factRemoved 個、新增 Skip $skipAdded 個，回報時要寫明原因"
+                $facts = @(
+                    if ($assertRemoved -gt 0) { "移除 Assert $assertRemoved 行" }
+                    if ($factRemoved -gt 0) { "移除 [Fact] 或 [Theory] $factRemoved 個" }
+                    if ($skipAdded -gt 0) { "新增 Skip $skipAdded 個" }
+                )
+                $driftNote = "測試和上一個提交相比，$($facts -join '、')，回報時請寫明原因"
             }
         }
     }
@@ -147,10 +78,10 @@ try {
 
     $parts = [Collections.Generic.List[string]]::new()
     if ($outstanding.Count -gt 0) {
-        $parts.Add("改過的範圍還沒有新的通過收據：$($outstanding -join '、')（回報時要寫明未執行與原因）")
+        $parts.Add("請核對改動後的驗證範圍與結果：$($outstanding -join '、')（時間或版本無法比對時也會提醒）")
     }
     if ($null -ne $driftNote) { $parts.Add($driftNote) }
-    $result = [ordered]@{ systemMessage = "JET 收尾提醒：$($parts -join '；')。" }
+    $result = [ordered]@{ systemMessage = "JET 收尾提醒`n$($parts -join "`n")" }
     [Console]::Out.WriteLine(($result | ConvertTo-Json -Depth 4 -Compress))
     exit 0
 }

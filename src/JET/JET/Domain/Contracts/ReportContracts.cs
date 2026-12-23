@@ -114,6 +114,9 @@ public sealed record Report(
     bool Stale,
     ReportFileState FileState = ReportFileState.AsPublished)
 {
+    // 匯出時的版本和人員隨底稿保存在清單裡，開啟案件時不從目前的程式或帳號補值。
+    internal WorkingPaperExport? WorkingPaperExport { get; init; }
+
     // 只供本機畫面使用。搬移案件後由 store 重新算出，不會寫進 manifest。
     [System.Text.Json.Serialization.JsonIgnore]
     public string? FullPath { get; init; }
@@ -130,4 +133,10 @@ public sealed record ReportWriteRequest(
     ReportSourceRefs SourceRef,
     ReportContentWriter WriteContentAsync,
     string? PeriodStart = null,
-    string? PeriodEnd = null);
+    string? PeriodEnd = null)
+{
+    internal string? WorkingPaperProjectCode { get; init; }
+}
+
+/// <summary>工作底稿發布時的資料。檔名與匯出時間由報告清單提供。</summary>
+internal sealed record WorkingPaperExport(string AppVersion, string ProjectCode, string OperatorName);
